@@ -1,0 +1,164 @@
+// The operator's holds (docs/server.md#operator-holds): a held archived profile has every claim wait for the operator; a held account (by its Steam id, like a ban) has its claims, renames and uploads wait
+// and posts an alert for each sign-in, start and claim lookup. A hold watches and delays, it never refuses or bans. Set by `admin hold-profile` / `hold-account`, listed by `review list` and `admin hold --list`.
+using System.Globalization;
+
+namespace Resurgence.Server;
+
+public static class Holds
+{
+    // held_profiles: the archived uids whose claims wait. held_accounts: the Steam ids watched (not tied to an account row, so a delete of the account or a new account of the same Steam id stays held, as banned_steam).
+    // held_renames: the rename of a held account, waiting for the operator. `id` is the request's own number (never reused: the operator decides that exact request); one request per account while it waits
+    // (the wait counts as the account's last own rename: the cooldown). No foreign key, like handle_history: DeleteAccount drops the row and Restorer.Adopt moves it. Every start, guarded by IF NOT EXISTS (Store.Version unchanged).
+    const string Tables = """
+        CREATE TABLE IF NOT EXISTS held_profiles (archived_uid INTEGER PRIMARY KEY, handle TEXT NOT NULL, ts INTEGER NOT NULL, reason TEXT NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS held_accounts (steam_id64 TEXT PRIMARY KEY, ts INTEGER NOT NULL, reason TEXT NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS held_renames (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL UNIQUE, handle TEXT NOT NULL, ts INTEGER NOT NULL);
+        """;
+
+    public const int MaxReason = 200;
+
+    /// <summary>At every start: make the tables, and turn the hand-written placeholder rows of `claims` (state `held`, written before the holds existed) into profile holds and delete them.
+    /// A real claim is never in that state, so the check is the state alone; a second run finds none.</summary>
+    public static void Migrate(Db con)
+    {
+        con.Script(Tables);
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('handle_history') WHERE name = 'asked_ts'")! == 0)
+            con.Script("ALTER TABLE handle_history ADD COLUMN asked_ts INTEGER");  // additive, an older server ignores it: when the player asked for a rename the operator approved later (`ts` is when the name changed)
+        foreach (var r in con.Rows("SELECT account_id, archived_uid, handle FROM claims WHERE state = 'held' ORDER BY id"))  // one line each: the account id of a placeholder is lost with the row
+            Console.WriteLine($"holds: placeholder claim of account {r[0]} became a hold of archived profile {r[1]} ({r[2]})");
+        con.Script("""
+            INSERT OR IGNORE INTO held_profiles (archived_uid, handle, ts, reason) SELECT archived_uid, handle, ts, COALESCE(NULLIF(note, ''), 'placeholder claim') FROM claims WHERE state = 'held';
+            DELETE FROM claims WHERE state = 'held';
+            """);
+    }
+
+    public static bool ProfileHeld(this Store store, long uid)
+    {
+        using var con = store.Open();
+        return con.Scalar("SELECT 1 FROM held_profiles WHERE archived_uid = ?", uid) is not null;
+    }
+
+    /// <summary>Is the account's Steam id held (by the Steam id, so a new account of it is held too).</summary>
+    public static bool AccountHeld(this Store store, long account)
+    {
+        using var con = store.Open();
+        return con.Scalar("SELECT 1 FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64 WHERE a.id = ?", account) is not null;
+    }
+
+    static string Cut(string? reason)
+    {
+        var r = (reason ?? "").Trim();
+        return r.Length > MaxReason ? r[..MaxReason] : r;
+    }
+
+    public static void HoldProfile(this Store store, ArchivedPlayer p, string? reason)
+    {
+        using var con = store.Open();
+        con.Begin();
+        con.Exec("INSERT INTO held_profiles (archived_uid, handle, ts, reason) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (archived_uid) DO UPDATE SET handle = ?2, ts = ?3, reason = ?4", p.Uid, p.Handle, Store.Now(), Cut(reason));
+        con.Commit();
+    }
+
+    /// <summary>Lift the hold of the profile named by archived user id or by handle (any case) as it was held; the archive is not needed. The held handle, else null: it was not held.</summary>
+    public static string? UnholdProfile(this Store store, string who)
+    {
+        using var con = store.Open();
+        con.Begin();
+        who = who.Trim();
+        var row = con.Rows("SELECT archived_uid, handle FROM held_profiles WHERE handle = ? COLLATE NOCASE", who).FirstOrDefault()  // a name first, as a claim reads it
+                  ?? (long.TryParse(who, NumberStyles.None, CultureInfo.InvariantCulture, out var uid) ? con.Rows("SELECT archived_uid, handle FROM held_profiles WHERE archived_uid = ?", uid).FirstOrDefault() : null);
+        if (row is not null) con.Exec("DELETE FROM held_profiles WHERE archived_uid = ?", row[0]);
+        con.Commit();
+        return (string?)row?[1];
+    }
+
+    public static void HoldAccount(this Store store, string steam, string? reason)
+    {
+        using var con = store.Open();
+        con.Begin();
+        con.Exec("INSERT INTO held_accounts (steam_id64, ts, reason) VALUES (?1, ?2, ?3) ON CONFLICT (steam_id64) DO UPDATE SET ts = ?2, reason = ?3", steam, Store.Now(), Cut(reason));
+        con.Commit();
+    }
+
+    public static bool UnholdAccount(this Store store, string steam)
+    {
+        using var con = store.Open();
+        con.Begin();
+        var lifted = con.Exec("DELETE FROM held_accounts WHERE steam_id64 = ?", steam) > 0;
+        con.Commit();
+        return lifted;
+    }
+
+    /// <summary>`admin hold-account` / `unhold-account`: the Steam id an operator names: itself (17 digits; an account of it may not exist) or the one of an account (user id or handle). Status and Error say why it is null: 404 no such account, 409 no Steam id.</summary>
+    public static (string? Steam, int Status, string? Error) Target(State state, string who)
+    {
+        who = who.Trim();
+        if (AdminApi.IsSteamId(who)) return (who, 200, null);
+        if (who == "" || AdminApi.ResolveAccount(state, who) is not { } id) return (null, 404, $"no account {who}");
+        return state.Store.SteamId64(id) is { } steam ? (steam, 200, null) : (null, 409, $"account {who} has no Steam id: nothing to hold");
+    }
+
+    /// <summary>The holds as the lines `review list` and `admin hold --list` print: kind, target, time and reason, tab separated; profiles first, then accounts, each oldest first.</summary>
+    public static List<string> Lines(this Store store)
+    {
+        static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
+        using var con = store.Open();
+        var lines = con.Rows("SELECT archived_uid, handle, ts, reason FROM held_profiles ORDER BY ts, archived_uid")
+            .Select(r => $"held profile\tarchived {r[0]}\thandle {r[1]}\t{At((long)r[2])}\t{r[3]}").ToList();
+        lines.AddRange(con.Rows("SELECT h.steam_id64, (SELECT a.id FROM accounts a WHERE a.steam_id64 = h.steam_id64), h.ts, h.reason FROM held_accounts h ORDER BY h.ts, h.steam_id64")
+            .Select(r => $"held account\tsteam id {r[0]}\taccount {(r[1] is long a ? a.ToString(CultureInfo.InvariantCulture) : "none")}\t{At((long)r[2])}\t{r[3]}"));
+        return lines;
+    }
+
+    /// <summary>A rename of a held account that waits for the operator: Id is the request's own number, Old the account's handle now.</summary>
+    public sealed record WaitingRename(long Id, long Account, string Old, string New, long Ts);
+
+    /// <summary>Keep the account's rename request, in one write transaction that also checks the account still exists and its Steam id is still held (a delete, an adoption of its user id or an unhold in between queues nothing),
+    /// and that his cooldown has run out. A request still waiting whose cooldown has run out is replaced: the old number becomes stale (one log line). False: nothing was queued.</summary>
+    public static bool WaitRename(this Store store, long account, string handle, long at, int days)
+    {
+        using var con = store.Open(account);
+        con.Begin();
+        if (con.Rows("SELECT id, ts FROM held_renames WHERE account_id = $a").FirstOrDefault() is { } old)
+        {
+            if ((long)old[1] + days * 86400L > at) return false;  // still in its cooldown: this is not a newer rename
+            con.Exec("DELETE FROM held_renames WHERE id = ?", old[0]);
+            Console.WriteLine($"holds: rename request n{old[0]} of account {account} was never decided and is replaced by a newer one");
+        }
+        if (con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = $a AND kind = 'self'") is long last && last + days * 86400L > at) return false;
+        var added = con.Exec("INSERT INTO held_renames (account_id, handle, ts) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64 WHERE a.id = ?1)", account, handle, at) > 0;
+        if (!added) return false;
+        con.Commit();
+        return true;
+    }
+
+    /// <summary>The waiting rename requests, oldest first (one when `id` is given).</summary>
+    public static List<WaitingRename> WaitingRenames(this Store store, long? id = null)
+    {
+        using var con = store.Open();
+        return [.. con.Rows("SELECT r.id, r.account_id, a.handle, r.handle, r.ts FROM held_renames r JOIN accounts a ON a.id = r.account_id WHERE ?1 IS NULL OR r.id = ?1 ORDER BY r.id", id)
+            .Select(r => new WaitingRename((long)r[0], (long)r[1], (string)r[2], (string)r[3], (long)r[4]))];
+    }
+
+    /// <summary>The handle the account's waiting rename request asks for, null when none waits.</summary>
+    public static string? RenameWaitingFor(this Store store, long account)
+    {
+        using var con = store.Open();
+        return con.Scalar("SELECT handle FROM held_renames WHERE account_id = ?", account) as string;
+    }
+
+    /// <summary>Inside the transaction that renames the account: remove exactly request `id` for exactly this handle. False: it is gone or was replaced, and nothing may be written.</summary>
+    public static bool Take(Db con, long id, string handle) => con.Exec("DELETE FROM held_renames WHERE id = ? AND account_id = $a AND handle = ?", id, handle) > 0;
+
+    /// <summary>The operator's reject of request `id`: it goes and the player gets a notice, in one transaction. False: no such request (decided already).</summary>
+    public static bool RejectRename(this Store store, long id)
+    {
+        if (store.WaitingRenames(id) is not [var w]) return false;
+        using var con = store.Open(w.Account);
+        con.Begin();
+        if (!Take(con, id, w.New)) return false;
+        Uploads.Notify(con, "Your rename was not made.");
+        con.Commit();
+        return true;
+    }
+}

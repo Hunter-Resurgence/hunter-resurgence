@@ -58,6 +58,8 @@ const string AdminUsage = """
     admin ban-ip --list prints each ban with its reason, time, the accounts seen on it and whether Cloudflare has its rule (a lifted ban whose rule could not be removed is listed as lifted); admin ban-ip --sync creates the missing rules and removes those of lifted bans. admin unban-ip <ip | cidr> lifts a ban and removes its rule.
     admin boards-check <db file> [--local <account id>] MIGRATES AND WRITES the copy of a state.db it is given (a schema before 54 gets its `bests` table filled): never give it the live file. It makes every leaderboard twice, from the players' data as before schema 54 and from `bests`, and prints both times, the time of the best 100 of every species (score and range) of the current season and of the Hall of Fame of the season before, the time of rebuilding every account's rows (the slowest, and its place by harvests; each rolled back) and the rows on which the two differ; exit 1 when any (docs/server.md#leaderboards-and-seasons). --local is the recorded player's account, on no board; without it, the settings' recorded player (the install's connect sample), as the server takes it.
     admin campaign-check <db file> [runs] works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file, never the live file): the state starts on it (migrates, and fills `event_counts` when the rule of the event changed), then the standing of the event of settings.json that has a campaign is made twice, recounted from every account's harvests as the panel did before the table, and read from `event_counts`, and the whole panel answer of the first hunter of the board is timed three ways: the old way with the standing kept, the old way right after it expired (a recount) and from the table. It prints the times (median of `runs`, 5 by default), the time of the fill alone, the whole panel answer of every account that gets one, in parts (median, p90 and slowest, alone and while a writer holds the write lock), and the lines on which the two standings differ (each account's count, the total, the board, the tiers); exit 1 when any (docs/server.md#per-player-aggregates).
+    admin hold-profile <archived name | user id> [reason] makes every claim of that archived profile wait for the operator (whatever its hunterscore and account; a `claim` of yours still works); the player sees the same note as for any waiting claim. admin unhold-profile <archived name | user id> lifts it.
+    admin hold-account <account: user id or handle | Steam id (17 digits)> [reason] watches an account without banning it: its claims, renames and uploads wait for the operator, and each of its sign-ins, starts and claim lookups posts a line (account, action, time, address) to the review channel; hunts, the store and multiplayer are unchanged. It is kept by Steam id, so a new account of it is held too. admin unhold-account <same> lifts it. admin hold --list lists the holds (docs/server.md#operator-holds).
     admin avatars [--account <id or handle>] [--dry-run] sets the uploaded avatar of every account (or one) whose avatar is the default or a dead upload link, from the avatar host (it must be in picture_link_hosts);
     it prints one line per account: id, handle, set / no uploaded avatar / fetch failed. --dry-run fetches nothing.
     admin rescore [--account <id or handle>] [--kill <id>] [--apply] scores the stored harvests again with today's rules (every account, one, or with --kill, that account's one harvest) and prints one JSON line per harvest whose score changes:
@@ -120,6 +122,7 @@ const string ReviewUsage = """
     --account <account id> (zips only): refuse, and change nothing, when the waiting zip belongs to another account: copy it from the alert or from list.
     list shows each kept zip: id, account, the zip's user id and handle, time and note; "steam id matches" is information, not proof.
     A claim line: c<id>, claim, account, archived user id, archived handle, hunterscore, time, "backup restored" when the account restored its own backup, note; then, when the claiming Steam id was banned before and the ban lifted, "steam id banned before: <ban date>, lifted <date>".
+    A hold line: `held profile` (archived user id, handle) or `held account` (Steam id, account), then the time and the reason. A rename line: n<request>, rename, account, old -> new name, time: a held account's rename waits; `approve n<request>` renames it as the player's own rename (his cooldown starts at his request; the rules are checked again, and it applies only the name that was listed) and `reject n<request>` keeps the name and tells the player.
     A banned line: banned, Steam id, account (none: it has no account), the number of sign-in attempts and the time of the last, for a Steam id banned now that tried to sign in (nothing to approve: `admin unban` lifts the ban).
     A refused line: r<account>-<8 hex>, refused, account, handle, time, size, reason. Those are zips the reader could not read; they stay until you reject them.
     approve restores a zip by the community rules (once per game user id, never a user id another account holds; an account that has played keeps
@@ -923,6 +926,51 @@ void Admin(string[] a)
         if (!apply) Console.WriteLine($"Dry run: nothing was written. Add --apply to rename account {done!.Account} from {done.Old} to {done.New}.");
         return;
     }
+    if (a is ["hold-profile", var holdProfile, .. var holdProfileWhy])
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (OpenClaims(loaded).HoldProfile(holdProfile, string.Join(' ', holdProfileWhy)) is not { } held) { Die($"no archived player {holdProfile}"); return; }
+        Console.WriteLine($"held the archived profile {held.Handle} (user id {held.Uid}): every claim of it waits for the operator");
+        return;
+    }
+    if (a is ["unhold-profile", var unholdProfile])
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (loaded.Store.UnholdProfile(unholdProfile) is not { } lifted) { Die($"the archived profile {unholdProfile} is not held"); return; }
+        Console.WriteLine($"lifted the hold of the archived profile {lifted}");
+        return;
+    }
+    if (a is ["hold-account" or "unhold-account", var holdAccount, .. var holdAccountWhy] && (a[0] == "hold-account" || holdAccountWhy.Length == 0))
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var (steam, _, error) = Holds.Target(loaded, holdAccount);
+        if (steam is null) { Die(error!); return; }
+        var holder = loaded.Store.AccountBySteam(steam) is { } owner ? $" and its account {owner}" : " (it has no account)";
+        if (a[0] == "hold-account")
+        {
+            loaded.Store.HoldAccount(steam, string.Join(' ', holdAccountWhy));
+            Console.WriteLine($"held Steam id {steam}{holder}: its claims, renames and uploads wait for the operator, and its sign-ins, starts and claim lookups are alerted");
+        }
+        else if (loaded.Store.UnholdAccount(steam)) Console.WriteLine($"lifted the hold of Steam id {steam}{holder}");
+        else Die($"Steam id {steam} is not held");
+        return;
+    }
+    if (a is ["hold", "--list"])
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var holds = loaded.Store.Lines();
+        foreach (var line in holds) Console.WriteLine(line);
+        if (holds.Count == 0) Console.WriteLine("nothing is held");
+        return;
+    }
     if (a.Length > 0 && a[0] == "ban")
     {
         if (a.Length < 2) Die(AdminUsage);
@@ -1081,11 +1129,13 @@ void Review(string[] a)
         a = [.. a[..at], .. a[(at + 2)..]];
     }
     var isClaim = false;
+    long? renameOf = null;  // n<account>: the rename of a held account
     string? refusedId = null;
     var reason = "";
     bool Id(string s)  // 12 is a kept zip, c12 a claim, r2000000001-1a2b3c4d a refused zip
     {
         if (s.Length > 1 && s[0] is 'r' or 'R' && s.Contains('-')) { refusedId = s.ToLowerInvariant(); return true; }
+        if (s.Length > 1 && s[0] is 'n' or 'N' && long.TryParse(s[1..], out var renamed)) { renameOf = renamed; return true; }
         isClaim = s.Length > 1 && (s[0] is 'c' or 'C');
         return long.TryParse(isClaim ? s[1..] : s, out id);
     }
@@ -1097,7 +1147,7 @@ void Review(string[] a)
     var uploads = new Uploads(state, settings.DataDir) { Pictures = PictureLinks.FromCfg(settings.Cfg) };
     var claims = OpenClaims(state);
     long? zipAccount = null;
-    if (a[0] != "list" && !isClaim && refusedId is null)
+    if (a[0] != "list" && !isClaim && refusedId is null && renameOf is null)
     {
         zipAccount = uploads.AccountOf(id);
         if (onlyAccount is { } want && uploads.WrongAccount(id, want) is { } wrong) Die($"refused: {wrong}");
@@ -1119,9 +1169,22 @@ void Review(string[] a)
             var banTries = state.Store.BanAttempts();
             foreach (var (steam, attempts, last) in banTries)
                 Console.WriteLine($"banned\tsteam id {steam}\taccount {state.Store.AccountBySteam(steam)?.ToString() ?? "none"}\t{attempts} sign-in attempts\tlast {DateTimeOffset.FromUnixTimeSeconds(last):u}");
-            if (kept.Count + waiting.Count + refusedZips.Count + banTries.Count == 0) Console.WriteLine("nothing waits for review");
+            var renames = state.Store.WaitingRenames();
+            foreach (var w in renames)
+                Console.WriteLine($"n{w.Id}\trename\taccount {w.Account}\thandle {w.Old} -> {w.New}\t{DateTimeOffset.FromUnixTimeSeconds(w.Ts):u}\theld account");
+            var holds = state.Store.Lines();
+            foreach (var line in holds) Console.WriteLine(line);
+            if (kept.Count + waiting.Count + refusedZips.Count + banTries.Count + renames.Count + holds.Count == 0) Console.WriteLine("nothing waits for review");
             break;
         case "approve":
+            if (renameOf is { } renaming)  // n<request>: the request's own number, never an account's
+            {
+                if (state.Store.WaitingRenames(renaming).SingleOrDefault() is not { } wanted) { Die($"no waiting rename n{renaming}"); break; }
+                var result = Handles.Decide(state, wanted.Account, wanted.New, wanted.Ts, con => Holds.Take(con, renaming, wanted.New), claims);
+                if (result != "ok") Die(result == "stale" ? $"refused: n{renaming} is decided, or the player has renamed himself since he asked; reject it to drop it" : $"refused: the rename of account {wanted.Account} to {wanted.New} is not possible now ({result}); it stays waiting, reject it to drop it");
+                Console.WriteLine($"approved n{renaming}: account {wanted.Account} is now {wanted.New}, its own-rename cooldown runs from the request");
+                break;
+            }
             if (refusedId is not null) Die("a refused zip cannot be approved: reject it to delete it");
             var keep = a is [_, _, "--keep-handle"];
             if (isClaim)
@@ -1138,6 +1201,12 @@ void Review(string[] a)
             Console.Write(done.Report);
             break;
         default:
+            if (renameOf is { } declined)
+            {
+                if (!state.Store.RejectRename(declined)) Die($"no waiting rename n{declined}");
+                Console.WriteLine($"rejected n{declined}: the account keeps its name and may rename again");
+                break;
+            }
             if (refusedId is not null)
             {
                 if (!uploads.RejectRefused(refusedId)) Die($"no refused zip {refusedId}");

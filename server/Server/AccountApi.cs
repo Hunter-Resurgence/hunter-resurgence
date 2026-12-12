@@ -87,7 +87,7 @@ public static class AccountApi
                         ["enabled"] = claims.Enabled,
                         ["claimed"] = claims.Of(account) is { } c ? new JsonObject { ["state"] = c.State == "revoked" ? "rejected" : c.State, ["handle"] = c.Handle, ["ts"] = c.Ts } : null,  // a revoked claim reads as a rejected one: it stays the account's one claim
                     });
-                var found = claims.Lookup(account, name);
+                var found = claims.Lookup(account, name, ctx.Items[Req.IpKey] as string);
                 if (found.Limited) return Json(429, new JsonObject { ["status"] = "limit", ["message"] = "You used your lookups for today. Try again tomorrow." });
                 if (found.Player is not { } p) return Json(200, new JsonObject { ["found"] = false });
                 return Json(200, new JsonObject
@@ -547,7 +547,7 @@ public static class AccountApi
                 var old = state.Store.HandleOf(account);
                 var (status, until) = Handles.Own(state, account, handle[0], apply, claims);
                 if (status != "ok") return Json(status == "invalid" ? 400 : 409, new JsonObject { ["status"] = status, ["until"] = status == "cooldown" ? until : (long?)null });
-                if (apply) Console.WriteLine($"rename: account {account} {old} is now {handle[0].Trim()}");
+                if (apply) Console.WriteLine($"rename: account {account} {old} {(state.Store.AccountHeld(account) ? "waits to become" : "is now")} {handle[0].Trim()}");  // a held account's rename waits for the operator
                 var days = state.RenameCooldownDays;
                 return Json(200, new JsonObject { ["status"] = "ok", ["handle"] = handle[0].Trim(), ["applied"] = apply, ["nextAt"] = apply && days > 0 ? (long)state.Clock() + days * 86400L : (long?)null });
             })

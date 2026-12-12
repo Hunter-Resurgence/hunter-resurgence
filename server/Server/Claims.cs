@@ -66,12 +66,41 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     }
 
     /// <summary>The archived player named exactly `name` (any case), counted as one of the account's lookups of the day.</summary>
-    public LookupResult Lookup(long account, string name)
+    public LookupResult Lookup(long account, string name, string? ip = null)
     {
         if (!archive.Enabled) return new(null, false, false);
         if (!Spend(account)) return new(null, true, false);
+        Watch(account, "claim lookup", ip);  // a counted lookup only: the ones past the day's cap are refused and not alerted
         var player = archive.Find(name);
         return new(player, false, player is not null && NameFree(account, player.Handle));
+    }
+
+    /// <summary>A held account did something (`action`: sign-in, start game, claim lookup): one line to the operator's alert channel with the account, the action, the time and the client address (null: unknown). Nothing for any other account,
+    /// and nothing the player can see (docs/server.md#operator-holds).</summary>
+    public void Watch(long account, string action, string? ip)
+    {
+        if (!Store.AccountHeld(account)) return;
+        var at = (long)state.Clock();
+        var address = ip is null ? "" : new string([.. ip.Where(c => char.IsAsciiHexDigit(c) || c is '.' or ':')]);  // a proxy's header text: only address characters
+        Alert(Alerts.Text("\U0001F441", "Held account", null, ("handle", Alerts.Handle(Store.HandleOf(account) ?? "")), ("account", account), ("action", action),
+            ("time", $"{DateTimeOffset.FromUnixTimeSeconds(at):u}"), ("address", address == "" ? null : $"`{address}`")));
+    }
+
+    /// <summary>The rename of a held account waits for the operator (`review list`, `review approve|reject n<request>`): the player was told it is done, as for any rename.</summary>
+    public bool WaitRename(long account, string handle)
+    {
+        if (!Store.WaitRename(account, handle, (long)state.Clock(), state.RenameCooldownDays)) return false;
+        Alert(Alerts.Text("\u270F\uFE0F", "Rename waiting for review", "review list", ("account", account), ("handle", Alerts.Handle(Store.HandleOf(account) ?? "")), ("wants", Alerts.Handle(handle))));
+        return true;
+    }
+
+    /// <summary>`admin hold-profile`: hold the archived player named `who` (name in any case, else user id) so that every claim of it waits for the operator. Null Player: no such archived player.</summary>
+    public ArchivedPlayer? HoldProfile(string who, string? reason)
+    {
+        who = who.Trim();
+        var player = archive.Find(who) ?? (long.TryParse(who, NumberStyles.None, CultureInfo.InvariantCulture, out var uid) ? archive.Find(uid) : null);
+        if (player is not null) Store.HoldProfile(player, reason);
+        return player;
     }
 
     /// <summary>The archived player named `name`, not counted as a lookup: for the sign-up page, where there is no account yet.</summary>
@@ -123,6 +152,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                 return new(409, "confirm", BackupRestored(account)
                     ? "This account has played and restored its own backup. A claim replaces nothing of that backup: it only adds what the backup lacks; hunts, kills and photos made here stay. Confirm to go on."
                     : "This account has played. A claim replaces its items, skills, achievements, trophies and lodges; items bought in the store here, hunts, kills and photos made here stay. Confirm to go on.");
+            if (Store.ProfileHeld(player.Uid) || Store.AccountHeld(account)) return Review(account, player, useOldName, "waiting for the operator: held");  // a hold waits as any claim does: same status, same text, same notice; it is the operator's reason even for a score of 10,000 or more
             if (player.Hunterscore >= ReviewScore) return Review(account, player, useOldName, $"waiting for the operator: hunterscore {ReviewScore} or more");
             using (var con = Store.Open())
                 if (con.Scalar("SELECT 1 FROM claims WHERE archived_uid = ? AND account_id <> ? AND state <> 'revoked'", player.Uid, account) is not null)
@@ -144,12 +174,13 @@ public sealed class Claims(State state, Archive archive, string dataDir)
             con.Begin();
             id = con.Insert("INSERT INTO claims (account_id, archived_uid, handle, hunterscore, state, ts, note, keep_handle) VALUES (?, ?, ?, ?, 'waiting', ?, ?, ?)",
                             account, p.Uid, p.Handle, p.Hunterscore, Store.Now(), note, useOldName ? 0L : 1L);
-            Uploads.Notify(con, "Your claim of an old profile waits for an operator. Nothing was restored yet.");
+            Uploads.Notify(con, "Your claim of an old profile waits for an operator. Nothing was restored yet.");  // the same for a held profile or account: nothing tells them apart
             con.Commit();
         }
         // the archive's own text: Alerts.Handle keeps only plain name characters
         Alert(Alerts.Text("\U0001F4DC", "Claim waiting for review", "review list", ("claim", $"c{id}"), ("handle", Alerts.Handle(p.Handle)), ("account", account),
-            ("archived id", p.Uid), ("hunterscore", p.Hunterscore), ("steam", Alerts.Steam(Store.SteamId64(account))), ("backup restored", BackupRestored(account) ? "yes, the claim adds only what the backup lacks" : null), ("earlier ban", EarlierBan(account))));
+            ("archived id", p.Uid), ("hunterscore", p.Hunterscore), ("steam", Alerts.Steam(Store.SteamId64(account))), ("backup restored", BackupRestored(account) ? "yes, the claim adds only what the backup lacks" : null), ("earlier ban", EarlierBan(account)),
+            ("held", string.Join(" and ", new[] { Store.ProfileHeld(p.Uid) ? "profile" : null, Store.AccountHeld(account) ? "account" : null }.OfType<string>()) is { Length: > 0 } held ? held : null)));
         return new(200, "review", "Received. An operator will check it. Nothing was restored yet.");
     }
 

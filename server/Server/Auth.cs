@@ -57,8 +57,25 @@ public static class Handles
         var (now, days) = ((long)state.Clock(), state.RenameCooldownDays);  // one time and one setting for the archive check and the rename's own checks
         var mine = handle.Equals(state.Store.HandleOf(account), StringComparison.OrdinalIgnoreCase) || state.Store.ReservedFor(account, handle, now, days);  // a name he holds or left lately (any of his renames) is his, archived or not
         if (!mine && claims?.ArchivedNameOfAnother(account, handle) == true) return ("taken", 0);
-        var (refusal, until) = state.Store.Rename(account, handle, apply, self: true, now, days);
+        if (state.Store.RenameWaitingFor(account) == handle) return ("same", 0);  // as when his name is already the one he asks
+        var held = claims is not null && state.Store.AccountHeld(account);  // a held account's rename is checked as any (a waiting one is its last rename: the cooldown), then waits for the operator and the player is told it is done (docs/server.md#operator-holds)
+        var (refusal, until) = state.Store.Rename(account, handle, apply && !held, self: true, now, days);
+        if (apply && held && refusal is null && !claims!.WaitRename(account, handle)) return ("cooldown", now + days * 86400L);  // the account was deleted, moved or released since the check: nothing was queued, so no success is told
         return (refusal == "reserved" ? "taken" : refusal ?? "ok", until);
+    }
+
+    /// <summary>The operator's approve of a held account's waiting rename request, which asked for `handle` at `requestedAt`: the player's own rename rules again as of now (`invalid`, `banned`, `hunt`, `claim`, `same`, `taken`: a name another account took or
+    /// left lately, or an archived player's), then the rename with the player's cooldown started at the request, and `decided` (which removes exactly that request) in the same transaction. `stale`: the request is gone. `ok`: done.</summary>
+    public static string Decide(State state, long account, string handle, long requestedAt, Func<Db, bool> decided, Claims? claims = null)
+    {
+        if (Problem(handle) is not null) return "invalid";
+        if (state.RenameBlock(account) is { } blocked) return blocked;
+        if (state.Store.HandleOf(account) == handle) return "same";
+        if (state.Store.LastAppliedSelfRename(account) is { } applied && applied >= requestedAt) return "stale";  // the player renamed himself after this request: it must not undo that
+        var (now, days) = ((long)state.Clock(), state.RenameCooldownDays);
+        if (!(handle.Equals(state.Store.HandleOf(account), StringComparison.OrdinalIgnoreCase) || state.Store.ReservedFor(account, handle, now, days)) && claims?.ArchivedNameOfAnother(account, handle) == true) return "taken";
+        var (refusal, _) = state.Store.Rename(account, handle, apply: true, self: true, now, days, requestedAt, decided);
+        return refusal == "reserved" ? "taken" : refusal ?? "ok";
     }
 }
 
@@ -422,6 +439,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>The account is known: a launcher or an app waits (ask the player to confirm), or this browser gets its cookie.</summary>
     Reply Finish(Req r, Login login, long account)
     {
+        claims?.Watch(account, "sign-in", r.Ip);
         state.Ips.Seen(account, r.Ip);
         if (login.Link is not null || login.App is not null)
         {
@@ -684,6 +702,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// a form with `tutorial` opens that tutorial's session instead; 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
     /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
     public Reply Launch(Req r, GameTokens tokens)
+    {
+        var reply = LaunchReply(r, tokens);
+        if (reply.Status == 200 && claims is not null && Account(r) is { } account) claims.Watch(account, "start game", r.Ip);  // a start that passed its checks, not a refused one (docs/server.md#operator-holds)
+        return reply;
+    }
+
+    Reply LaunchReply(Req r, GameTokens tokens)
     {
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["error"] = "banned" });  // before the session is looked up: the website's middleware signed the player out already
