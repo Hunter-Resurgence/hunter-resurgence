@@ -65,6 +65,7 @@ public sealed class RestoreBackupPageTests : UiContext
         var text = Services.GetRequiredService<IStringLocalizer<Strings>>();
         Assert.Contains(text["Restore.Delete.Discord"].Value, box.TextContent);
         Assert.Contains(text["Data.Keep.Bounty"].Value, box.TextContent);
+        Assert.Contains(text["Data.Keep.Holds"].Value, box.TextContent);
     }
 
     [Fact]
