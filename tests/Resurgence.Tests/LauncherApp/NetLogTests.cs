@@ -116,7 +116,8 @@ public sealed class NetLogTests : IDisposable
     {
         var path = Make(Root, "run.netlog", TimeSpan.FromSeconds(1), "Log initialized\nV1 -> POST https://host/api/connect\nV1 <- 200: https://host/api/connect | body: {}\n");
         using var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Delete);
-        _ = Task.Delay(250).ContinueWith(_ => held.Dispose());
+        // its own thread, not the pool's: the parallel tests block the pool's threads in readers like this one, and a queued release then comes after the reader has given up (#1751)
+        new Thread(() => { Thread.Sleep(250); held.Dispose(); }).Start();
         Assert.Equal((true, 200), GameLog.Connect(Root, DateTimeOffset.UtcNow.AddMinutes(-5)));
     }
 
