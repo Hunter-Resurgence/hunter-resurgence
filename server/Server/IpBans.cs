@@ -9,6 +9,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using System.Threading.Channels;
+using Microsoft.Data.Sqlite;
 
 namespace Resurgence.Server;
 
@@ -69,10 +71,18 @@ public static class IpRange
 }
 
 /// <summary>What a ban did: the range (as written in the list) and whether Cloudflare has its rule.</summary>
-public sealed record IpBanResult(string Range, bool Mirrored);
+public sealed record IpBanResult(string Range, bool Mirrored, bool Pending = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null)
+{
+    /// <summary>The Cloudflare state in words, for the command line.</summary>
+    public string Describe() => IpBans.Describe(Mirrored, Pending, Error, lifted: false);
+}
 
 /// <summary>A row of `ban-ip --list`: Lifted is a lifted ban whose Cloudflare rule is still there (<see cref="IpBans.SyncAsync"/> removes it); Accounts are the accounts seen on the range (<see cref="IpBans.List"/>).</summary>
-public sealed record IpBanRow(string Range, long Ts, string Reason, bool Mirrored, bool Lifted, List<long> Accounts);
+public sealed record IpBanRow(string Range, long Ts, string Reason, bool Mirrored, bool Lifted, List<long> Accounts, bool Pending = false, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Error = null)
+{
+    /// <summary>The Cloudflare state in words, for the command line.</summary>
+    public string Describe() => IpBans.Describe(Mirrored, Pending, Error, Lifted);
+}
 
 /// <summary>The ban's addresses of an account (<see cref="IpBans.BanAccountAsync"/>): the ranges banned, and the addresses it did not ban with why.</summary>
 public sealed record AccountIpBans(List<IpBanResult> Banned, List<string> Skipped);
@@ -187,7 +197,8 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         }
     }
 
-    /// <summary>Bans the address or range (<see cref="IpRange.Parse"/>) and mirrors it at Cloudflare; a ban again replaces the time and the reason. Error says why Done is null: not an address, or a range that must stay open.</summary>
+    /// <summary>Bans the address or range (<see cref="IpRange.Parse"/>); a ban again replaces the time and the reason. The ban holds in the server at once; its Cloudflare rule is made by the running server (<see cref="StartLoop"/>): in the server's own process (the admin API) the reply waits for it,
+    /// in a command line the row only says it is pending. Error says why Done is null: not an address, or a range that must stay open.</summary>
     public async Task<(IpBanResult? Done, string? Error)> BanAsync(string target, string reason)
     {
         if (IpRange.Parse(target) is not { } range) return (null, $"{target.Trim()} is not an IP address or a range");
@@ -195,136 +206,199 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         var cidr = range.ToString();
         reason = reason.Trim();
         using var con = store.Open();
-        con.Exec("INSERT INTO banned_ips (cidr, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (cidr) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL", cidr, now(), reason.Length > 200 ? reason[..200] : reason);
+        con.Exec("INSERT INTO banned_ips (cidr, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (cidr) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL, rev = rev + 1", cidr, now(), reason.Length > 200 ? reason[..200] : reason);
         Invalidate();
-        await SettleAsync(cidr);
-        return (new(cidr, con.Scalar("SELECT rule_id FROM banned_ips WHERE cidr = ?", cidr) is string), null);
+        await SettleAfterWriteAsync(cidr);
+        return (Result(con, cidr), null);
     }
 
-    /// <summary>What a failed Cloudflare call says in the log: our own text (a status and Cloudflare's numeric error code) or the kind of the failure; never a text a provider or the network wrote.</summary>
+    /// <summary>The state of a ban's mirror: Mirrored (a rule is known), Pending (the row was written since Cloudflare was settled and Cloudflare is set up here: the running server will do it) and the last error the server logged for it.</summary>
+    IpBanResult Result(Db con, string cidr)
+    {
+        var r = con.Rows("SELECT rule_id, synced < rev, last_error FROM banned_ips WHERE cidr = ?", cidr).FirstOrDefault();
+        return new(cidr, r?[0] is string, r is not null && (long)r[1]! != 0 && cloudflare is not null, r?[2] as string);
+    }
+
+    /// <summary>The state of a ban's mirror in words: mirrored, pending (the running server settles it), failed (and the last error; the server tries again), or not mirrored for lack of Cloudflare settings.</summary>
+    public static string Describe(bool mirrored, bool pending, string? error, bool lifted) =>
+        error is not null && (pending || !mirrored) ? $"Cloudflare: failed ({error}), the running server tries again"
+        : pending ? "Cloudflare: pending, the running server " + (lifted ? "removes the rule" : "mirrors it")
+        : mirrored ? "mirrored at Cloudflare" : "not mirrored (no Cloudflare settings)";
+
+    /// <summary>What a failed Cloudflare call says in the log and in the ban's row: our own text (a status and Cloudflare's numeric error code) or the kind of the failure; never a text a provider or the network wrote.</summary>
     static string Why(Exception e) => e is CloudflareError ? e.Message : e.GetType().Name;
 
-    /// <summary>Lifts the ban of the address or range as <see cref="BanAsync"/> reads it and removes its Cloudflare rule. Done false (with Error): it was not banned. Pending: the rule could not be removed (logged); the ban is listed as lifted until <see cref="SyncAsync"/>.</summary>
+    /// <summary>Lifts the ban of the address or range as <see cref="BanAsync"/> reads it. The row stays, lifted, until the running server has removed its Cloudflare rule. Done false (with Error): it was not banned. Pending: the rule is still there, the server will remove it (see <see cref="List"/>).</summary>
     public async Task<(bool Done, bool Pending, string? Error)> UnbanAsync(string target)
     {
         if (IpRange.Parse(target) is not { } range) return (false, false, $"{target.Trim()} is not an IP address or a range");
         var cidr = range.ToString();
         using var con = store.Open();
-        if (con.Exec("UPDATE banned_ips SET lifted_ts = ? WHERE cidr = ? AND lifted_ts IS NULL", now(), cidr) == 0) return (false, false, $"{cidr} is not banned");
+        if (con.Exec("UPDATE banned_ips SET lifted_ts = ?, rev = rev + 1 WHERE cidr = ? AND lifted_ts IS NULL", now(), cidr) == 0) return (false, false, $"{cidr} is not banned");
         Invalidate();
-        await SettleAsync(cidr);
+        await SettleAfterWriteAsync(cidr);
         return (true, con.Scalar("SELECT 1 FROM banned_ips WHERE cidr = ?", cidr) is not null, null);
     }
 
-    readonly SemaphoreSlim cloudflareGate = new(1, 1);
-    readonly string holder = Guid.NewGuid().ToString("N");
-    const int LeaseSeconds = 60, LeaseWaitSeconds = 120;
+    // ---- Cloudflare: one owner
 
-    /// <summary>The turn at Cloudflare across processes: one row (`cloudflare_lock`) says who holds it until when, taken and renewed by one statement, so the server, the admin API and every command line on this database settle one at a time. A holder that died frees it when its lease runs out
-    /// (renewed before each call, so a long sync keeps it). False: it stayed taken for <see cref="LeaseWaitSeconds"/> seconds. The lease runs on the machine's clock (the state's clock is the tests').</summary>
-    async Task<bool> LeaseAsync(Db con)
+    /// <summary>What the loop does next: settle one range (Only), or a pass over the rows waiting (and the whole zone when it is due, or Force). Done gets the counts.</summary>
+    sealed record Work(string? Only, bool Force, TaskCompletionSource<(int Created, int Removed, int Failed)> Done);
+
+    /// <summary>A full reconcile (the zone's rules of ours against the rows, the unmatched ones deleted) at least this often, and after `--sync`; and how long a pass that failed waits before the next one that nobody asked for.</summary>
+    public const int ReconcileEverySeconds = 1800, BackoffSeconds = 60;
+    Channel<Work>? work;
+    long lastFull, nextTry;
+
+    /// <summary>True once <see cref="StartLoop"/> runs in this process: this process talks to Cloudflare.</summary>
+    public bool Mirrors => work is not null;
+    internal bool HasCloudflare => cloudflare is not null;
+
+    /// <summary>The one owner of the mirror: the running server calls this once. A single task takes every piece of work in turn (the admin API's ban and unban, a timer's pass over the rows that wait, a forced one), so nothing else needs a lock; the command lines only write the rows
+    /// (`rev` goes up with each write; `synced` is the one the last settle read) and never call Cloudflare. A pass runs every <paramref name="every"/> (default 5 seconds, like the reload of the bans); when it fails the next one nobody asked for waits <see cref="BackoffSeconds"/>.</summary>
+    public void StartLoop(CancellationToken stop, TimeSpan? every = null)
     {
-        con.Exec("INSERT OR IGNORE INTO cloudflare_lock (id, holder, until_ts) VALUES (1, '', 0)");
-        for (var waited = 0; ; waited++)
+        var channel = work = Channel.CreateUnbounded<Work>(new UnboundedChannelOptions { SingleReader = true });
+        _ = Task.Run(async () =>
         {
-            if (Renew(con)) return true;
-            if (waited >= LeaseWaitSeconds * 20) return false;
-            await Task.Delay(50);
-        }
+            using var timer = new PeriodicTimer(every ?? TimeSpan.FromSeconds(Reload));
+            _ = Task.Run(async () =>
+            {
+                try { while (await timer.WaitForNextTickAsync(stop)) channel.Writer.TryWrite(new(null, false, new())); }
+                catch (OperationCanceledException) { }
+            }, CancellationToken.None);
+            try
+            {
+                await foreach (var w in channel.Reader.ReadAllAsync(stop))
+                    w.Done.TrySetResult(await PassAsync(w));
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                channel.Writer.TryComplete();
+                while (channel.Reader.TryRead(out var w)) w.Done.TrySetResult(default);
+            }
+        }, CancellationToken.None);
     }
 
-    bool Renew(Db con)
+    /// <summary>Asks the loop for a pass and waits for it: over the rows that wait (and the whole zone when it is due), or with <paramref name="force"/> over everything. (0, 0, 0) without a loop in this process.</summary>
+    public async Task<(int Created, int Removed, int Failed)> TickAsync(bool force = false) => await Ask(new(null, force, new()));
+
+    async Task<(int Created, int Removed, int Failed)> Ask(Work w)
     {
-        var t = Store.Now();
-        return con.Exec("UPDATE cloudflare_lock SET holder = ?1, until_ts = ?2 WHERE id = 1 AND (holder = ?1 OR until_ts <= ?3)", holder, t + LeaseSeconds, t) > 0;
+        if (work is not { } channel || !channel.Writer.TryWrite(w)) return default;
+        return await w.Done.Task;
     }
 
-    /// <summary>Makes Cloudflare match the ban row of <paramref name="only"/> (null: every row, and the rules of ours that no row wants): an active ban gets its rule (one found by its range is the ban's, one made again if it is gone, a second one deleted), a lifted ban's rules are deleted and its row with them.
-    /// One Cloudflare operation at a time, and what is decided is what the database says once the turn comes, so a ban and an unban of the same range in any order end as the last of them says. What Cloudflare has is read by range, never trusted from a stored id: a create whose answer was lost, a rule
-    /// deleted by hand and a rule left by an unban that failed are all found. Failures are logged and counted; the row stays for the next try. Without Cloudflare settings a lifted row has nothing to wait for and goes.</summary>
-    async Task<(int Created, int Removed, int Failed)> SettleAsync(string? only)
+    async Task SettleAfterWriteAsync(string cidr)
+    {
+        if (cloudflare is null) SettleLocally();
+        else await Ask(new(cidr, false, new()));
+    }
+
+    /// <summary>Without Cloudflare settings there is nothing to wait for: a lifted ban goes, an active one is as settled as it will be.</summary>
+    void SettleLocally()
     {
         using var con = store.Open();
-        string Where(string sql) => only is null ? sql : sql + " WHERE cidr = ?1";
-        object[] args = only is null ? [] : [only];
-        if (cloudflare is null)
-        {
-            con.Exec(Where("DELETE FROM banned_ips") + (only is null ? " WHERE" : " AND") + " lifted_ts IS NOT NULL AND rule_id IS NULL", args);
-            return (0, 0, 0);
-        }
-        await cloudflareGate.WaitAsync();
-        var leased = false;
+        con.Exec("DELETE FROM banned_ips WHERE lifted_ts IS NOT NULL");
+        con.Exec("UPDATE banned_ips SET synced = rev WHERE synced < rev");
+    }
+
+    async Task<(int Created, int Removed, int Failed)> PassAsync(Work w)
+    {
         try
         {
-            if (!(leased = await LeaseAsync(con)))
+            if (cloudflare is null) { SettleLocally(); return default; }
+            if (w.Only is not null) return await SettleAsync(w.Only, false);
+            var t = now();
+            if (!w.Force && t < nextTry) return default;
+            using var con = store.Open();
+            var full = w.Force || lastFull == 0 || t - lastFull >= ReconcileEverySeconds || con.Scalar("SELECT 1 FROM ip_ban_meta WHERE k = 'reconcile'") is not null;
+            var result = await SettleAsync(null, full);
+            if (full && result.Failed == 0)
             {
-                log($"ip ban {only ?? "sync"}: Cloudflare is busy with another process: tried again at the next ban, unban or sync");
-                return (0, 0, 1);
+                lastFull = t;
+                con.Exec("DELETE FROM ip_ban_meta WHERE k = 'reconcile'");
             }
-            // read once the turn is ours: what is decided is what the database says now, whichever process wrote it
-            var rows = con.Rows(Where("SELECT cidr, lifted_ts FROM banned_ips"), args).Select(r => (Cidr: (string)r[0], Lifted: r[1] is long)).ToList();
-            if (rows.Count == 0 && only is not null) return (0, 0, 0);
-            (int created, int removed, int failed) = (0, 0, 0);
-            List<(string Id, IPNetwork Range)> ours;
-            try { ours = await cloudflare.ListAsync(); }
-            catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
+            nextTry = result.Failed > 0 ? t + BackoffSeconds : 0;
+            return result;
+        }
+        catch (SqliteException e)  // the database, not Cloudflare: the loop goes on
+        {
+            log($"ip ban: the bans could not be settled: {e.GetType().Name}");
+            return (0, 0, 1);
+        }
+    }
+
+    /// <summary>Makes Cloudflare match the ban rows of <paramref name="only"/>, or those that wait (`synced` below `rev`), or with <paramref name="full"/> every row and, after them, every rule of ours that no row names. Run by the loop only. One list of the zone's rules of ours (by their notes, by
+    /// <see cref="CloudflareRules.ListAsync"/>) is read first and nothing is deleted on an incomplete read; each row is then decided by what the database says and what Cloudflare has, by range, never by a stored id: an active ban gets its rule (one found is the ban's, a second is deleted, a missing one is
+    /// made, after the stored id is cleared), a lifted ban's rules are deleted and its row with them. A row written meanwhile (`rev` changed) stays waiting. A failure is logged, kept on the row (`last_error`) and counted.</summary>
+    async Task<(int Created, int Removed, int Failed)> SettleAsync(string? only, bool full)
+    {
+        using var con = store.Open();
+        var rows = (only is not null ? con.Rows("SELECT cidr, lifted_ts, rev FROM banned_ips WHERE cidr = ?", only)
+            : full ? con.Rows("SELECT cidr, lifted_ts, rev FROM banned_ips")
+            : con.Rows("SELECT cidr, lifted_ts, rev FROM banned_ips WHERE synced < rev"))
+            .Select(r => (Cidr: (string)r[0], Lifted: r[1] is long, Rev: (long)r[2]!)).ToList();
+        if (rows.Count == 0 && !full) return default;
+        (int created, int removed, int failed) = (0, 0, 0);
+        void Fail(string cidr, Exception e)
+        {
+            log($"ip ban {cidr}: not settled at Cloudflare: {Why(e)}");
+            con.Exec("UPDATE banned_ips SET last_error = ? WHERE cidr = ?", Why(e), cidr);
+            failed++;
+        }
+        List<(string Id, IPNetwork Range)> ours;
+        try { ours = await cloudflare!.ListAsync(); }
+        catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
+        {
+            foreach (var row in rows) con.Exec("UPDATE banned_ips SET last_error = ? WHERE cidr = ?", Why(e), row.Cidr);
+            log($"ip ban {only ?? "sync"}: Cloudflare was not read: {Why(e)}");
+            return (0, 0, Math.Max(1, rows.Count));
+        }
+        foreach (var (cidr, lifted, rev) in rows)
+        {
+            var range = IPNetwork.Parse(cidr);
+            var mine = ours.Where(o => o.Range.ToString() == cidr).ToList();
+            try
             {
-                log($"ip ban {only ?? "sync"}: Cloudflare was not read: {Why(e)}");
-                return (0, 0, Math.Max(1, rows.Count));
-            }
-            foreach (var (cidr, lifted) in rows)
-            {
-                var range = IPNetwork.Parse(cidr);
-                var mine = ours.Where(o => o.Range.ToString() == cidr).ToList();
-                try
+                if (lifted || IpRange.Refusal(range, proxies) is not null)  // a range that may not be banned any more (a proxy was added to the settings) gets no rule either
                 {
-                    if (!Renew(con)) { log($"ip ban {cidr}: the Cloudflare turn was lost"); return (created, removed, failed + 1); }
-                    if (lifted || IpRange.Refusal(range, proxies) is not null)  // a range that may not be banned any more (a proxy was added to the settings) gets no rule either
-                    {
-                        foreach (var rule in mine) { await cloudflare.DeleteAsync(rule.Id); removed++; }
-                        if (lifted) con.Exec("DELETE FROM banned_ips WHERE cidr = ? AND lifted_ts IS NOT NULL", cidr);
-                        else
-                        {
-                            con.Exec("UPDATE banned_ips SET rule_id = NULL WHERE cidr = ? AND lifted_ts IS NULL", cidr);  // the rule is gone: not mirrored
-                            log($"ip ban {cidr}: no Cloudflare rule, the range may not be banned");
-                            failed++;
-                        }
-                        continue;
-                    }
-                    string id;
-                    if (mine.Count > 0)
-                    {
-                        id = mine[0].Id;
-                        foreach (var extra in mine.Skip(1)) { await cloudflare.DeleteAsync(extra.Id); removed++; }
-                    }
+                    foreach (var rule in mine) { await cloudflare.DeleteAsync(rule.Id); removed++; }
+                    con.Exec("UPDATE banned_ips SET rule_id = NULL WHERE cidr = ?", cidr);
+                    if (lifted) con.Exec("DELETE FROM banned_ips WHERE cidr = ? AND lifted_ts IS NOT NULL AND rev = ?", cidr, rev);  // written again meanwhile: it waits
                     else
                     {
-                        con.Exec("UPDATE banned_ips SET rule_id = NULL WHERE cidr = ? AND lifted_ts IS NULL", cidr);  // Cloudflare was read and has no rule: the stored id is stale, and stays gone if the create fails
-                        (id, _) = (await cloudflare.CreateAsync(range), created++);
-                    }
-                    con.Exec("UPDATE banned_ips SET rule_id = ? WHERE cidr = ? AND lifted_ts IS NULL", id, cidr);
-                }
-                catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
-                {
-                    log($"ip ban {cidr}: not settled at Cloudflare: {Why(e)}");
-                    failed++;
-                }
-            }
-            if (only is null)  // a rule of ours that no ban row names (a create that was lost before its row said so, an unban that was forgotten) goes
-                foreach (var rule in ours.Where(o => rows.All(r => r.Cidr != o.Range.ToString())))
-                    try { await cloudflare.DeleteAsync(rule.Id); removed++; }
-                    catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
-                    {
-                        log($"ip ban {rule.Range}: the rule nobody wants is still there: {Why(e)}");
+                        con.Exec("UPDATE banned_ips SET synced = ?, last_error = 'the range may not be banned' WHERE cidr = ?", rev, cidr);
+                        log($"ip ban {cidr}: no Cloudflare rule, the range may not be banned");
                         failed++;
                     }
-            return (created, removed, failed);
+                    continue;
+                }
+                string id;
+                if (mine.Count > 0)
+                {
+                    id = mine[0].Id;
+                    foreach (var extra in mine.Skip(1)) { await cloudflare.DeleteAsync(extra.Id); removed++; }
+                }
+                else
+                {
+                    con.Exec("UPDATE banned_ips SET rule_id = NULL WHERE cidr = ?", cidr);  // Cloudflare was read and has no rule: a stored id is stale, and stays gone if the create fails
+                    (id, _) = (await cloudflare.CreateAsync(range), created++);
+                }
+                con.Exec("UPDATE banned_ips SET rule_id = ?, synced = ?, last_error = NULL WHERE cidr = ?", id, rev, cidr);
+            }
+            catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException) { Fail(cidr, e); }
         }
-        finally
-        {
-            if (leased) con.Exec("UPDATE cloudflare_lock SET until_ts = 0 WHERE id = 1 AND holder = ?", holder);
-            cloudflareGate.Release();
-        }
+        if (full)  // a rule of ours that no ban row names (a create that was lost before its row said so, an unban that was forgotten) goes
+            foreach (var rule in ours.Where(o => rows.All(r => r.Cidr != o.Range.ToString())))
+                try { await cloudflare.DeleteAsync(rule.Id); removed++; }
+                catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
+                {
+                    log($"ip ban {rule.Range}: the rule nobody wants is still there: {Why(e)}");
+                    failed++;
+                }
+        return (created, removed, failed);
     }
 
     /// <summary>Bans every address the account used in the stored window (its connects' too), an IPv6 address as its /64. An address that may not be banned (a private one a hunt of a LAN host recorded) is listed in Skipped.</summary>
@@ -354,18 +428,25 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         using var con = store.Open();
         // the accounts that exist (a deleted account's rows have a negative id), by their stored addresses and by those of their hunts, as --with-ips reads them
         var seen = con.UncheckedRows("SELECT account_id, ip FROM account_ips WHERE account_id > 0 UNION SELECT account_id, ip FROM expeditions WHERE ip IS NOT NULL").Select(r => ((long)r[0], IpRange.Address((string)r[1]))).Where(s => s.Item2 is not null).ToList();
-        return [.. con.Rows("SELECT cidr, ts, reason, rule_id, lifted_ts FROM banned_ips ORDER BY ts DESC, cidr").Select(r =>
+        return [.. con.Rows("SELECT cidr, ts, reason, rule_id, lifted_ts, synced < rev, last_error FROM banned_ips ORDER BY ts DESC, cidr").Select(r =>
         {
             var range = IPNetwork.Parse((string)r[0]);
-            return new IpBanRow((string)r[0], (long)r[1], (string)r[2], r[3] is string, r[4] is long, [.. seen.Where(s => range.Contains(s.Item2!)).Select(s => s.Item1).Distinct().Order()]);
+            return new IpBanRow((string)r[0], (long)r[1], (string)r[2], r[3] is string, r[4] is long, [.. seen.Where(s => range.Contains(s.Item2!)).Select(s => s.Item1).Distinct().Order()],
+                cloudflare is not null && (long)r[5]! != 0, r[6] as string);
         })];
     }
 
-    /// <summary>Makes Cloudflare match the bans (<see cref="SettleAsync"/> for every row): a rule for every active ban that has none (also one deleted by hand), the removal of the rules of lifted bans and of every rule of ours that no ban names. The counts of each and of the failures (logged); throws when the settings have no token and zone.</summary>
+    /// <summary>Asks for the whole zone to be reconciled with the bans: every row is marked as written again and the reconcile is asked for (`ip_ban_meta`), and the running server does it at its next pass (the admin API's sync is that pass, awaited): a rule for every active ban that has none (also one deleted
+    /// by hand), the removal of the rules of lifted bans and of every rule of ours that no ban names. The counts are of the pass that ran (0, 0, 0 from a command line: <see cref="Mirrors"/> is false there). Throws when the settings have no token and zone.</summary>
     public async Task<(int Created, int Removed, int Failed)> SyncAsync()
     {
         if (cloudflare is null) throw new InvalidOperationException("cloudflare_api_token and cloudflare_zone_id are not set");
-        return await SettleAsync(null);
+        using (var con = store.Open())
+        {
+            con.Exec("UPDATE banned_ips SET rev = rev + 1");
+            con.Exec("INSERT OR REPLACE INTO ip_ban_meta (k, v) VALUES ('reconcile', 1)");
+        }
+        return await TickAsync(force: true);
     }
 }
 

@@ -77,6 +77,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     readonly List<string> logs = [];
     SignIn signIn = null!;
     Loopback? server;
+    readonly CancellationTokenSource stop = new();
 
     public ValueTask InitializeAsync()
     {
@@ -89,6 +90,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
 
     protected override async ValueTask StopServersAsync()
     {
+        stop.Cancel();
         if (server is not null) await server.DisposeAsync();
     }
 
@@ -102,9 +104,14 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     /// <summary>The state's IpBans, with Cloudflare's API faked (or unset) and the log of the test.</summary>
     IpBans Ips(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null) => state.Ips = Instance(cloudflareOn, proxies);
 
-    /// <summary>An IpBans of its own on the state's store, as the command line is beside the server: its own lock in memory, the same database. <paramref name="perPage"/>: the size of the pages it asks Cloudflare for.</summary>
-    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100) =>
-        new(state.Store, proxies ?? [], cloudflareOn ? new CloudflareRules(new HttpClient(cloudflare), Token, Zone) { PerPage = perPage } : null, () => (long)state.Clock(), logs.Add);
+    /// <summary>An IpBans of its own on the state's store. With Cloudflare on it is the running server's (<paramref name="server"/>, the default: it owns the loop, whose timer is <paramref name="every"/>, an hour unless the test wants it) or, with <paramref name="server"/> false, a command line's: the same database, no loop, never a call to Cloudflare.
+    /// <paramref name="perPage"/>: the size of the pages it asks Cloudflare for.</summary>
+    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100, bool server = true, TimeSpan? every = null)
+    {
+        var ips = new IpBans(state.Store, proxies ?? [], cloudflareOn ? new CloudflareRules(new HttpClient(cloudflare), Token, Zone) { PerPage = perPage } : null, () => (long)state.Clock(), logs.Add);
+        if (cloudflareOn && server) ips.StartLoop(stop.Token, every ?? TimeSpan.FromHours(1));
+        return ips;
+    }
 
     List<string> Of(long account) => [.. state.Store.AddressesOf(account).Select(a => a.Ip).Order()];
 
@@ -327,7 +334,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         var unban = ips.UnbanAsync("203.0.113.7");  // waits for its turn at Cloudflare
         cloudflare.HoldCreate.SetResult();
         Assert.True((await unban).Done);
-        Assert.False((await ban).Done!.Mirrored);
+        await ban;
         Assert.Empty(cloudflare.Rules);  // the rule that arrived is deleted by the unban, which reads Cloudflare once the create is over
         Assert.Empty(ips.List());
         Assert.False(ips.Banned("203.0.113.7"));
@@ -419,30 +426,78 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task ABanAndAnUnbanInTwoProcessesOnOneDatabaseSettleOneAfterTheOtherEvenWithACreateInFlight()
+    public async Task ACommandLinesBanOrUnbanOnlyWritesTheRowAndNeverCallsCloudflareTheServersPassSettlesItWithACreateInFlight()
     {
         var server = Instance(cloudflareOn: true);  // the running server
-        var cli = Instance(cloudflareOn: true);  // the command line: its own instance, its own lock in memory
+        var cli = Instance(cloudflareOn: true, server: false);  // the command line: the same database, no loop
         cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var ban = server.BanAsync("203.0.113.7", "");
         while (!cloudflare.Calls.Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the server's create is in flight
-        var unban = cli.UnbanAsync("203.0.113.7");  // reads nothing before the server's turn is over
-        await Task.Delay(200, TestContext.Current.CancellationToken);
-        Assert.False(unban.IsCompleted);
+        var calls = cloudflare.Calls.Count;
+        var (done, pending, _) = await cli.UnbanAsync("203.0.113.7");  // answers at once: it waits for nobody
+        Assert.True(done && pending);
+        Assert.Equal(calls, cloudflare.Calls.Count);
         cloudflare.HoldCreate.SetResult();
-        Assert.True((await unban).Done);
         await ban;
-        Assert.Empty(cloudflare.Rules);  // the rule the server made is deleted by the command line's turn
-        Assert.Empty(server.List());
+        Assert.Single(cloudflare.Rules);  // the rule the server made meanwhile...
+        Assert.Equal((0, 1, 0), await server.TickAsync());  // ...is deleted by its next pass, which reads the row as the command line left it
+        Assert.Empty(cloudflare.Rules);
+        Assert.Empty(cli.List());
     }
 
     [Fact]
-    public async Task ATurnLeftByAProcessThatDiedIsTakenWhenItsLeaseHasRunOut()
+    public async Task ACommandLinesBanIsPendingAndTheServersPassMirrorsItAndAFailedPassKeepsTheErrorOnTheRowUntilTheNextOne()
     {
-        using (var con = state.Store.Open())
-            con.Exec("INSERT OR REPLACE INTO cloudflare_lock (id, holder, until_ts) VALUES (1, 'dead', ?)", Store.Now() - 1);
-        var ips = Ips(cloudflareOn: true);
-        Assert.True((await ips.BanAsync("203.0.113.7", "")).Done!.Mirrored);
+        var server = Instance(cloudflareOn: true);
+        var cli = Instance(cloudflareOn: true, server: false);
+        var (done, _) = await cli.BanAsync("203.0.113.7", "x");
+        Assert.True(done!.Pending && !done.Mirrored);
+        Assert.Equal("Cloudflare: pending, the running server mirrors it", done.Describe());
+        Assert.Empty(cloudflare.Rules);
+        Assert.True(cli.Banned("203.0.113.7"));  // the ban holds at once
+        cloudflare.Fail = true;
+        Assert.Equal((0, 0, 1), await server.TickAsync());
+        var row = Assert.Single(cli.List());
+        Assert.True(row.Pending && !row.Mirrored);
+        Assert.NotNull(row.Error);
+        Assert.DoesNotContain(Token, row.Error);
+        Assert.StartsWith("Cloudflare: failed (", row.Describe());
+        cloudflare.Fail = false;
+        Assert.Equal((0, 0, 0), await server.TickAsync());  // the pass that failed backs off: nobody asked, it waits
+        Assert.Empty(cloudflare.Rules);
+        state.Clock = () => now + IpBans.BackoffSeconds + 1;
+        Assert.Equal((1, 0, 0), await server.TickAsync());
+        row = Assert.Single(cli.List());
+        Assert.True(row.Mirrored && !row.Pending && row.Error is null);
+        Assert.Equal("mirrored at Cloudflare", row.Describe());
+        Assert.Single(cloudflare.Rules);
+        Assert.Equal((0, 0, 0), await server.TickAsync(force: true));  // found, nothing made twice
+    }
+
+    [Fact]
+    public async Task ACommandLinesSyncMarksEveryRowAndTheServerReconcilesTheZoneAtItsNextPass()
+    {
+        var server = Instance(cloudflareOn: true);
+        var cli = Instance(cloudflareOn: true, server: false);
+        await server.BanAsync("203.0.113.7", "");
+        cloudflare.Rules.Add(("stray", "ip", "203.0.113.99", "server ban"));  // a rule of ours that no row names
+        cloudflare.Rules.RemoveAll(r => r.Value == "203.0.113.7");  // and the ban's own rule deleted by hand
+        Assert.Equal((0, 0, 0), await cli.SyncAsync());  // the command line marks and calls nothing
+        Assert.Single(cloudflare.Rules);
+        Assert.True(Assert.Single(cli.List()).Pending);
+        Assert.Equal((1, 1, 0), await server.TickAsync());  // its pass reads the mark: the full reconcile
+        Assert.Equal("203.0.113.7", Assert.Single(cloudflare.Rules).Value);
+        Assert.False(Assert.Single(cli.List()).Pending);
+    }
+
+    [Fact]
+    public async Task TheServersTimerSettlesAPendingRowOfACommandLineByItself()
+    {
+        var server = Instance(cloudflareOn: true, every: TimeSpan.FromMilliseconds(30));
+        await Instance(cloudflareOn: true, server: false).BanAsync("203.0.113.7", "");
+        for (var i = 0; i < 200 && server.List().Single().Pending; i++) await Task.Delay(25, TestContext.Current.CancellationToken);
+        Assert.True(Assert.Single(server.List()).Mirrored);
+        Assert.Single(cloudflare.Rules);
     }
 
     [Fact]
@@ -993,7 +1048,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         var http = game.Http;
         var banned = await http.PostAsync("http://localhost/admin/ban-ip?target=203.0.113.7&reason=leak", null);
         Assert.Equal(HttpStatusCode.OK, banned.StatusCode);
-        Assert.Equal("""{"range":"203.0.113.7/32","mirrored":false}""", await banned.Content.ReadAsStringAsync());
+        Assert.Equal("""{"range":"203.0.113.7/32","mirrored":false,"pending":false}""", await banned.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync("http://localhost/admin/ban-ip?target=10.0.0.1", null)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync("http://localhost/admin/ban-ip?target=nobody", null)).StatusCode);
         var list = await http.GetStringAsync("http://localhost/admin/ban-ip");

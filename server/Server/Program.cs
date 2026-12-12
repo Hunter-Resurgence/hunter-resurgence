@@ -936,7 +936,7 @@ void Admin(string[] a)
         Console.WriteLine($"banned Steam id {done!.Steam}" + (done.Account is { } banned ? $" and its account {banned}" : " (it has no account)"));
         if (done.Addresses is { } addresses)
         {
-            foreach (var ban in addresses.Banned) Console.WriteLine($"banned {ban.Range}" + (ban.Mirrored ? "" : " (not mirrored at Cloudflare)"));
+            foreach (var ban in addresses.Banned) Console.WriteLine($"banned {ban.Range}" + $" ({ban.Describe()})");
             foreach (var skipped in addresses.Skipped) Console.WriteLine($"skipped: {skipped}");
             if (addresses.Banned.Count == 0) Console.WriteLine("the account has no address to ban");
         }
@@ -953,7 +953,7 @@ void Admin(string[] a)
         {
             var bans = ips.List();
             foreach (var ban in bans)
-                Console.WriteLine($"{ban.Range}\t{(ban.Lifted ? "lifted (the Cloudflare rule is still there)" : ban.Mirrored ? "mirrored" : "not mirrored")}\t{At(ban.Ts)}\t{(ban.Reason == "" ? "-" : ban.Reason)}\taccounts {(ban.Accounts.Count == 0 ? "-" : string.Join(' ', ban.Accounts))}");
+                Console.WriteLine($"{ban.Range}\t{(ban.Lifted ? "lifted, " : "")}{ban.Describe()}\t{At(ban.Ts)}\t{(ban.Reason == "" ? "-" : ban.Reason)}\taccounts {(ban.Accounts.Count == 0 ? "-" : string.Join(' ', ban.Accounts))}");
             if (bans.Count == 0) Console.WriteLine("no banned address");
         }
         else if (a is ["ban-ip", "--sync"])
@@ -961,8 +961,8 @@ void Admin(string[] a)
             try
             {
                 var (created, removed, failed) = ips.SyncAsync().GetAwaiter().GetResult();
-                Console.WriteLine($"Cloudflare: {created} rules created, {removed} removed, {failed} failed");
-                if (failed > 0) Environment.Exit(1);
+                if (ips.Mirrors) { Console.WriteLine($"Cloudflare: {created} rules created, {removed} removed, {failed} failed"); if (failed > 0) Environment.Exit(1); }
+                else Console.WriteLine("every ban is marked for the zone to be reconciled: the running server does it within seconds (ban-ip --list shows how far)");
             }
             catch (InvalidOperationException e) { Die(e.Message); }
         }
@@ -970,13 +970,13 @@ void Admin(string[] a)
         {
             var (done, error) = ips.BanAsync(target, string.Join(' ', why)).GetAwaiter().GetResult();
             if (done is null) Die(error!);
-            Console.WriteLine($"banned {done!.Range}" + (done.Mirrored ? ", mirrored at Cloudflare" : " (not mirrored at Cloudflare: see ban-ip --list, ban-ip --sync)"));
+            Console.WriteLine($"banned {done!.Range}" + $" ({done.Describe()})");
         }
         else if (a is ["unban-ip", var lift])
         {
             var (done, pending, error) = ips.UnbanAsync(lift).GetAwaiter().GetResult();
             if (!done) Die(error!);
-            Console.WriteLine($"lifted the ban of {IpRange.Parse(lift)!.Value}" + (pending ? " (its Cloudflare rule is still there: ban-ip --sync removes it)" : ""));
+            Console.WriteLine($"lifted the ban of {IpRange.Parse(lift)!.Value}" + (pending ? " (Cloudflare: pending, the running server removes the rule)" : ""));
         }
         else Die(AdminUsage);
         return;

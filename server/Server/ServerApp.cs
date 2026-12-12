@@ -269,6 +269,8 @@ public static class ServerApp
         // the admin API with the requesting origin echoed, and the browser would then send the POST
         app.MapFallback("/{**path}", () => TypedResults.NotFound()).RequireHost(LocalHosts).ExcludeFromDescription();
         app.MapGame(o.Game);
+        if (o.Game.State?.Ips is { HasCloudflare: true } mirror)  // the one process that talks to Cloudflare (docs/server.md#ip-bans)
+            app.Lifetime.ApplicationStarted.Register(() => mirror.StartLoop(app.Lifetime.ApplicationStopping));
         if (o.Game.State is { } hunts)
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {
