@@ -108,12 +108,12 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     /// <summary>The state's IpBans, with Cloudflare's API faked (or unset) and the log of the test.</summary>
     IpBans Ips(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null) => state.Ips = Instance(cloudflareOn, proxies);
 
-    /// <summary>An IpBans of its own on the state's store. With Cloudflare on it is the running server's (<paramref name="server"/>, the default: it owns the loop; its timer is an hour, so a test drives the pass it queues with <see cref="IpBans.TickAsync"/>) or, with <paramref name="server"/> false, a command line's: the same database, no loop, never a call to Cloudflare.
+    /// <summary>An IpBans of its own on the state's store. With Cloudflare on it is the running server's (<paramref name="server"/>, the default: it owns the loop; its timer is an hour unless <paramref name="every"/> says otherwise, so a test drives the pass it queues with <see cref="IpBans.TickAsync"/>) or, with <paramref name="server"/> false, a command line's: the same database, no loop, never a call to Cloudflare.
     /// <paramref name="perPage"/>: the size of the pages it asks Cloudflare for.</summary>
-    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100, bool server = true)
+    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100, bool server = true, TimeSpan? every = null)
     {
         var ips = new IpBans(state.Store, proxies ?? [], cloudflareOn ? new CloudflareRules(new HttpClient(cloudflare), Token, Zone) { PerPage = perPage } : null, () => (long)state.Clock(), logs.Add);
-        if (cloudflareOn && server) ips.StartLoop(stop.Token, TimeSpan.FromHours(1));  // the timer never fires in a test: TickAsync is the pass it queues
+        if (cloudflareOn && server) ips.StartLoop(stop.Token, every ?? TimeSpan.FromHours(1));  // the timer is an hour unless a test wants it: TickAsync is the pass it queues
         return ips;
     }
 
@@ -567,9 +567,11 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         await ips.BanAsync("198.51.100.0/24", "");
         Settings.TryNetwork("198.51.100.250", out var proxy);
         var later = state.Ips = Instance(cloudflareOn: true, [proxy]);  // the proxy was added to the settings since
-        Assert.Equal((0, 1, 1), await later.SyncAsync());
+        Assert.Equal((0, 1, 0), await later.SyncAsync());  // settled, not failed
         Assert.Empty(cloudflare.Rules);
-        Assert.False(later.List().Single().Mirrored);
+        var row = later.List().Single();
+        Assert.False(row.Mirrored || row.Pending);
+        Assert.StartsWith("not mirrored (the range", row.Describe());
     }
 
     [Fact]
@@ -1083,8 +1085,49 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         var ips = Ips(cloudflareOn: true);
         Assert.False((await ips.BanAsync("198.51.96.0/20", "")).Done!.Mirrored);
         Assert.DoesNotContain(cloudflare.Calls, c => c.Method == HttpMethod.Post);
-        Assert.Contains("Cloudflare has no rule for 198.51.96.0/20", Assert.Single(logs));
+        Assert.Contains("not mirrored at Cloudflare, Cloudflare has no rule for this range", Assert.Single(logs));
         Assert.True(ips.Banned("198.51.100.1"));
+    }
+
+    [Fact]
+    public async Task ARangeCloudflareCanNeverMirrorIsSettledNotFailedSoLaterPassesCallNothingAndLogNothing()
+    {
+        var server = Instance(cloudflareOn: true);
+        await Instance(cloudflareOn: true, server: false).BanAsync("198.51.96.0/20", "");
+        Assert.Equal((0, 0, 0), await server.TickAsync(force: true));  // the first pass: reasoned once
+        var row = Assert.Single(server.List());
+        Assert.False(row.Pending || row.Mirrored);
+        Assert.StartsWith("not mirrored (Cloudflare has no rule for this range", row.Describe());
+        var (calls, lines) = (cloudflare.Calls.Count, logs.Count);
+        Assert.Equal((0, 0, 0), await server.TickAsync());  // nothing waits: no call
+        Assert.Equal(calls, cloudflare.Calls.Count);
+        Assert.Equal((0, 0, 0), await server.TickAsync(force: true));  // a full pass reads the zone and settles it again, quietly and with no failure
+        Assert.Equal(lines, logs.Count);
+        Assert.Equal((0, 0, 0), await server.TickAsync());  // and it does not keep the passes full or backed off
+    }
+
+    [Fact]
+    public async Task TheTimersTicksAreDroppedWhileAPassRunsInsteadOfQueuingUp()
+    {
+        await Instance(cloudflareOn: true, server: false).BanAsync("203.0.113.7", "");  // waits for the server
+        cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = Instance(cloudflareOn: true, every: TimeSpan.FromMilliseconds(5));
+        await Until(() => cloudflare.Calls.ToArray().Any(c => c.Method == HttpMethod.Post));  // the timer's pass is in its create
+        await Until(() => server.SkippedTicks >= 3);  // the timer went on ticking meanwhile: those ticks were dropped
+        cloudflare.HoldCreate.SetResult();
+        await Until(() => !server.List().Single().Pending);
+        Assert.Single(cloudflare.Rules);
+    }
+
+    /// <summary>Waits for something another task does, by polling; the limit only keeps a broken test from hanging.</summary>
+    static async Task Until(Func<bool> done)
+    {
+        var end = Environment.TickCount64 + 30_000;
+        while (!done())
+        {
+            Assert.True(Environment.TickCount64 < end, "timed out");
+            await Task.Delay(1, TestContext.Current.CancellationToken);
+        }
     }
 
     // ---- the admin API and what it shows

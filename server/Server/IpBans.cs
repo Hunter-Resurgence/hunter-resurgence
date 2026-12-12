@@ -220,7 +220,8 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
 
     /// <summary>The state of a ban's mirror in words: mirrored, pending (the running server settles it), failed (and the last error; the server tries again), or not mirrored for lack of Cloudflare settings.</summary>
     public static string Describe(bool mirrored, bool pending, string? error, bool lifted) =>
-        error is not null && (pending || !mirrored) ? $"Cloudflare: failed ({error}), the running server tries again"
+        error is not null && pending ? $"Cloudflare: failed ({error}), the running server tries again"
+        : error is not null && !mirrored ? $"not mirrored ({error})"
         : pending ? "Cloudflare: pending, the running server " + (lifted ? "removes the rule" : "mirrors it")
         : mirrored ? "mirrored at Cloudflare" : "not mirrored (no Cloudflare settings)";
 
@@ -242,12 +243,16 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     // ---- Cloudflare: one owner
 
     /// <summary>What the loop does next: settle one range (Only), or a pass over the rows waiting (and the whole zone when it is due, or Force). Done gets the counts.</summary>
-    sealed record Work(string? Only, bool Force, TaskCompletionSource<(int Created, int Removed, int Failed)> Done);
+    sealed record Work(string? Only, bool Force, TaskCompletionSource<(int Created, int Removed, int Failed)> Done, bool Timed = false);
 
     /// <summary>A full reconcile (the zone's rules of ours against the rows, the unmatched ones deleted) at least this often, and after `--sync`; and how long a pass that failed waits before the next one that nobody asked for.</summary>
     public const int ReconcileEverySeconds = 1800, BackoffSeconds = 60;
     Channel<Work>? work;
-    long lastFull, nextTry;
+    long lastFull, nextTry, skippedTicks;
+    int tickQueued;
+
+    /// <summary>The timer's ticks that found one still waiting or running and were dropped (a tick is only a question whether something waits: one at a time is enough).</summary>
+    internal long SkippedTicks => Interlocked.Read(ref skippedTicks);
 
     /// <summary>True once <see cref="StartLoop"/> runs in this process: this process talks to Cloudflare.</summary>
     public bool Mirrors => work is not null;
@@ -263,7 +268,12 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
             using var timer = new PeriodicTimer(every ?? TimeSpan.FromSeconds(Reload));
             _ = Task.Run(async () =>
             {
-                try { while (await timer.WaitForNextTickAsync(stop)) channel.Writer.TryWrite(new(null, false, new())); }
+                try
+                {
+                    while (await timer.WaitForNextTickAsync(stop))
+                        if (Interlocked.Exchange(ref tickQueued, 1) == 0) channel.Writer.TryWrite(new(null, false, new(), Timed: true));
+                        else Interlocked.Increment(ref skippedTicks);
+                }
                 catch (OperationCanceledException) { }
             }, CancellationToken.None);
             try
@@ -276,7 +286,11 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
                     {
                         log($"ip ban: a pass failed: {e.GetType().Name}");
                     }
-                    finally { w.Done.TrySetResult(result); }
+                    finally
+                    {
+                        if (w.Timed) Volatile.Write(ref tickQueued, 0);
+                        w.Done.TrySetResult(result);
+                    }
                 }
             }
             catch (OperationCanceledException) { }
@@ -335,10 +349,10 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     async Task<(int Created, int Removed, int Failed)> SettleAsync(string? only, bool full)
     {
         using var con = store.Open();
-        var rows = (only is not null ? con.Rows("SELECT cidr, lifted_ts, rev FROM banned_ips WHERE cidr = ?", only)
-            : full ? con.Rows("SELECT cidr, lifted_ts, rev FROM banned_ips")
-            : con.Rows("SELECT cidr, lifted_ts, rev FROM banned_ips WHERE synced < rev"))
-            .Select(r => (Cidr: (string)r[0], Lifted: r[1] is long, Rev: (long)r[2]!)).ToList();
+        var rows = (only is not null ? con.Rows("SELECT cidr, lifted_ts, rev, synced < rev FROM banned_ips WHERE cidr = ?", only)
+            : full ? con.Rows("SELECT cidr, lifted_ts, rev, synced < rev FROM banned_ips")
+            : con.Rows("SELECT cidr, lifted_ts, rev, 1 FROM banned_ips WHERE synced < rev"))
+            .Select(r => (Cidr: (string)r[0], Lifted: r[1] is long, Rev: (long)r[2]!, Waiting: (long)r[3]! != 0)).ToList();
         if (rows.Count == 0 && !full) return default;
         (int created, int removed, int failed) = (0, 0, 0);
         void Fail(string cidr, Exception e)
@@ -355,22 +369,24 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
             log($"ip ban {only ?? "sync"}: Cloudflare was not read: {Why(e)}");
             return (0, 0, Math.Max(1, rows.Count));
         }
-        foreach (var (cidr, lifted, rev) in rows)
+        foreach (var (cidr, lifted, rev, waiting) in rows)
         {
             var range = IPNetwork.Parse(cidr);
             var mine = ours.Where(o => o.Range.ToString() == cidr).ToList();
             try
             {
-                if (lifted || IpRange.Refusal(range, proxies) is not null)  // a range that may not be banned any more (a proxy was added to the settings) gets no rule either
+                // a lifted ban; a range Cloudflare has no rule for (IPv4 /17 to /23 and /25 to /31, IPv6 other than /32, /48, /64 and /128); a range that may not be banned any more (a proxy was added to the settings): no rule, and the rules found by range go
+                var unmirrorable = lifted ? null : !CloudflareRules.Takes(range) ? "Cloudflare has no rule for this range (it takes an address, IPv4 /16 and /24, IPv6 /32, /48 and /64)" : IpRange.Refusal(range, proxies) is { } refused ? $"the range {refused}: no rule" : null;
+                if (lifted || unmirrorable is not null)
                 {
                     foreach (var rule in mine) { await cloudflare.DeleteAsync(rule.Id); removed++; }
                     con.Exec("UPDATE banned_ips SET rule_id = NULL WHERE cidr = ?", cidr);
                     if (lifted) con.Exec("DELETE FROM banned_ips WHERE cidr = ? AND lifted_ts IS NOT NULL AND rev = ?", cidr, rev);  // written again meanwhile: it waits
                     else
                     {
-                        con.Exec("UPDATE banned_ips SET synced = ?, last_error = 'the range may not be banned' WHERE cidr = ?", rev, cidr);
-                        log($"ip ban {cidr}: no Cloudflare rule, the range may not be banned");
-                        failed++;
+                        // settled, not failed: nothing to retry, so no waiting row, no backoff and no full pass kept up; the reason is the row's and is logged once, when the row was waiting
+                        con.Exec("UPDATE banned_ips SET synced = ?, last_error = ? WHERE cidr = ?", rev, unmirrorable, cidr);
+                        if (waiting) log($"ip ban {cidr}: not mirrored at Cloudflare, {unmirrorable}");
                     }
                     continue;
                 }
@@ -459,6 +475,9 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
         (string?)cfg["cloudflare_api_token"] is { } token && (string?)cfg["cloudflare_zone_id"] is { } zone ? new(http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1 << 20 }, token, zone) : null;
 
     /// <summary>The rule's target and value for a range, null when Cloudflare has no rule for it: it takes an address, IPv4 /24 and /16 and IPv6 /64, /48 and /32 ranges.</summary>
+    /// <summary>Whether Cloudflare has a rule for the range at all.</summary>
+    internal static bool Takes(IPNetwork range) => Configuration(range) is not null;
+
     static (string Target, string Value)? Configuration(IPNetwork range) => (range.BaseAddress.AddressFamily, range.PrefixLength) switch
     {
         (AddressFamily.InterNetwork, 32) => ("ip", range.BaseAddress.ToString()),
