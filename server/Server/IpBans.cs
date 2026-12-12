@@ -272,9 +272,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
             {
                 try
                 {
-                    while (await timer.WaitForNextTickAsync(stop))
-                        if (Interlocked.Exchange(ref tickQueued, 1) == 0) channel.Writer.TryWrite(new(null, false, new(), Timed: true));
-                        else Interlocked.Increment(ref skippedTicks);
+                    while (await timer.WaitForNextTickAsync(stop)) Tick();
                 }
                 catch (OperationCanceledException) { }
             }, CancellationToken.None);
@@ -302,6 +300,16 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
                 while (channel.Reader.TryRead(out var w)) w.Done.TrySetResult(default);
             }
         }, CancellationToken.None);
+    }
+
+    /// <summary>The timer's tick: queues a pass over the rows that wait unless a timed one is still queued or running, in which case the tick is dropped (<see cref="SkippedTicks"/>) and null comes back. Else the pass's result, once it ran.</summary>
+    internal Task<(int Created, int Removed, int Failed)>? Tick()
+    {
+        if (Interlocked.Exchange(ref tickQueued, 1) != 0) { Interlocked.Increment(ref skippedTicks); return null; }
+        var w = new Work(null, false, new(), Timed: true);
+        if (work is { } channel && channel.Writer.TryWrite(w)) return w.Done.Task;
+        Volatile.Write(ref tickQueued, 0);  // no loop, or it stopped
+        return null;
     }
 
     /// <summary>Asks the loop for a pass and waits for it: over the rows that wait (and the whole zone when it is due), or with <paramref name="force"/> over everything. (0, 0, 0) without a loop in this process.</summary>
