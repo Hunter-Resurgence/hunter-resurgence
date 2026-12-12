@@ -17,6 +17,8 @@ sealed class FakeCloudflare : HttpMessageHandler
     public readonly List<(string Id, string Target, string Value, string Notes)> Rules = [];
     /// <summary>Held at a create until the test sets it: the create is in flight.</summary>
     public TaskCompletionSource? HoldCreate;
+    /// <summary>Set when a create arrives (before <see cref="HoldCreate"/> holds it): the create is in flight.</summary>
+    public readonly TaskCompletionSource CreateStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     int next;
     static readonly string[] ListFilters = ["notes", "mode", "match", "page", "per_page", "order", "direction"];
 
@@ -48,6 +50,7 @@ sealed class FakeCloudflare : HttpMessageHandler
         if (request.Method == HttpMethod.Post)
         {
             if (FailPost) return new(HttpStatusCode.Forbidden) { Content = new StringContent("""{"success":false,"errors":[{"code":10000,"message":"no"}],"result":null}""") };
+            CreateStarted.TrySetResult();
             if (HoldCreate is { } hold) await hold.Task;
             var body = JsonNode.Parse(Calls[^1].Body)!;
             string id;
@@ -108,12 +111,12 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     /// <summary>The state's IpBans, with Cloudflare's API faked (or unset) and the log of the test.</summary>
     IpBans Ips(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null) => state.Ips = Instance(cloudflareOn, proxies);
 
-    /// <summary>An IpBans of its own on the state's store. With Cloudflare on it is the running server's (<paramref name="server"/>, the default: it owns the loop; its timer is an hour unless <paramref name="every"/> says otherwise, so a test drives the pass it queues with <see cref="IpBans.TickAsync"/>) or, with <paramref name="server"/> false, a command line's: the same database, no loop, never a call to Cloudflare.
+    /// <summary>An IpBans of its own on the state's store. With Cloudflare on it is the running server's (<paramref name="server"/>, the default: it owns the loop; its timer is an hour, so a test drives the pass it queues with <see cref="IpBans.TickAsync"/> or <see cref="IpBans.Tick"/>) or, with <paramref name="server"/> false, a command line's: the same database, no loop, never a call to Cloudflare.
     /// <paramref name="perPage"/>: the size of the pages it asks Cloudflare for.</summary>
-    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100, bool server = true, TimeSpan? every = null)
+    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100, bool server = true)
     {
         var ips = new IpBans(state.Store, proxies ?? [], cloudflareOn ? new CloudflareRules(new HttpClient(cloudflare), Token, Zone) { PerPage = perPage } : null, () => (long)state.Clock(), logs.Add);
-        if (cloudflareOn && server) ips.StartLoop(stop.Token, every ?? TimeSpan.FromHours(1));  // the timer is an hour unless a test wants it: TickAsync is the pass it queues
+        if (cloudflareOn && server) ips.StartLoop(stop.Token, TimeSpan.FromHours(1));  // the timer never fires in a test: TickAsync and Tick are the passes it queues
         return ips;
     }
 
@@ -334,7 +337,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         var ips = Ips(cloudflareOn: true);
         cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var ban = ips.BanAsync("203.0.113.7", "");
-        while (!cloudflare.Calls.ToArray().Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the create is in flight
+        await InFlight();
         var unban = ips.UnbanAsync("203.0.113.7");  // waits for its turn at Cloudflare
         cloudflare.HoldCreate.SetResult();
         Assert.True((await unban).Done);
@@ -454,7 +457,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         var cli = Instance(cloudflareOn: true, server: false);  // the command line: the same database, no loop
         cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var ban = server.BanAsync("203.0.113.7", "");
-        while (!cloudflare.Calls.ToArray().Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the server's create is in flight
+        await InFlight();  // the server's create
         var calls = cloudflare.Calls.Count;
         var (done, pending, _) = await cli.UnbanAsync("203.0.113.7");  // answers at once: it waits for nobody
         Assert.True(done && pending);
@@ -1141,24 +1144,22 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     {
         await Instance(cloudflareOn: true, server: false).BanAsync("203.0.113.7", "");  // waits for the server
         cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var server = Instance(cloudflareOn: true, every: TimeSpan.FromMilliseconds(5));
-        await Until(() => cloudflare.Calls.ToArray().Any(c => c.Method == HttpMethod.Post));  // the timer's pass is in its create
-        await Until(() => server.SkippedTicks >= 3);  // the timer went on ticking meanwhile: those ticks were dropped
+        var server = Instance(cloudflareOn: true);  // its timer is an hour: the test ticks
+        var pass = server.Tick();
+        Assert.NotNull(pass);
+        await InFlight();  // the tick's pass is in its create
+        for (var i = 0; i < 3; i++) Assert.Null(server.Tick());  // ticks meanwhile are dropped, not queued
+        Assert.Equal(3, server.SkippedTicks);
         cloudflare.HoldCreate.SetResult();
-        await Until(() => !server.List().Single().Pending);
+        Assert.Equal((1, 0, 0), await pass);
+        Assert.False(server.List().Single().Pending);
         Assert.Single(cloudflare.Rules);
+        Assert.Equal((0, 0, 0), await server.Tick()!);  // the pass is over: the next tick runs again
+        Assert.Equal(3, server.SkippedTicks);
     }
 
-    /// <summary>Waits for something another task does, by polling; the limit only keeps a broken test from hanging.</summary>
-    static async Task Until(Func<bool> done)
-    {
-        var end = Environment.TickCount64 + 30_000;
-        while (!done())
-        {
-            Assert.True(Environment.TickCount64 < end, "timed out");
-            await Task.Delay(1, TestContext.Current.CancellationToken);
-        }
-    }
+    /// <summary>Waits until a create reaches the fake Cloudflare (held there by <see cref="FakeCloudflare.HoldCreate"/>); the limit only keeps a broken test from hanging.</summary>
+    Task InFlight() => cloudflare.CreateStarted.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
     // ---- the admin API and what it shows
 
