@@ -10,7 +10,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Threading.Channels;
-using Microsoft.Data.Sqlite;
 
 namespace Resurgence.Server;
 
@@ -270,7 +269,15 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
             try
             {
                 await foreach (var w in channel.Reader.ReadAllAsync(stop))
-                    w.Done.TrySetResult(await PassAsync(w));
+                {
+                    var result = (0, 0, 1);
+                    try { result = await PassAsync(w); }
+                    catch (Exception e)  // whatever a pass throws (the database, an answer that could not be read): the type only, the loop is the only owner and goes on, and the request waiting for it is answered
+                    {
+                        log($"ip ban: a pass failed: {e.GetType().Name}");
+                    }
+                    finally { w.Done.TrySetResult(result); }
+                }
             }
             catch (OperationCanceledException) { }
             finally
@@ -306,28 +313,20 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
 
     async Task<(int Created, int Removed, int Failed)> PassAsync(Work w)
     {
-        try
+        if (cloudflare is null) { SettleLocally(); return default; }
+        if (w.Only is not null) return await SettleAsync(w.Only, false);
+        var t = now();
+        if (!w.Force && t < nextTry) return default;
+        using var con = store.Open();
+        var full = w.Force || lastFull == 0 || t - lastFull >= ReconcileEverySeconds || con.Scalar("SELECT 1 FROM ip_ban_meta WHERE k = 'reconcile'") is not null;
+        var result = await SettleAsync(null, full);
+        if (full && result.Failed == 0)
         {
-            if (cloudflare is null) { SettleLocally(); return default; }
-            if (w.Only is not null) return await SettleAsync(w.Only, false);
-            var t = now();
-            if (!w.Force && t < nextTry) return default;
-            using var con = store.Open();
-            var full = w.Force || lastFull == 0 || t - lastFull >= ReconcileEverySeconds || con.Scalar("SELECT 1 FROM ip_ban_meta WHERE k = 'reconcile'") is not null;
-            var result = await SettleAsync(null, full);
-            if (full && result.Failed == 0)
-            {
-                lastFull = t;
-                con.Exec("DELETE FROM ip_ban_meta WHERE k = 'reconcile'");
-            }
-            nextTry = result.Failed > 0 ? t + BackoffSeconds : 0;
-            return result;
+            lastFull = t;
+            con.Exec("DELETE FROM ip_ban_meta WHERE k = 'reconcile'");
         }
-        catch (SqliteException e)  // the database, not Cloudflare: the loop goes on
-        {
-            log($"ip ban: the bans could not be settled: {e.GetType().Name}");
-            return (0, 0, 1);
-        }
+        nextTry = result.Failed > 0 ? t + BackoffSeconds : 0;
+        return result;
     }
 
     /// <summary>Makes Cloudflare match the ban rows of <paramref name="only"/>, or those that wait (`synced` below `rev`), or with <paramref name="full"/> every row and, after them, every rule of ours that no row names. Run by the loop only. One list of the zone's rules of ours (by their notes, by
@@ -350,7 +349,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         }
         List<(string Id, IPNetwork Range)> ours;
         try { ours = await cloudflare!.ListAsync(); }
-        catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
+        catch (Exception e)
         {
             foreach (var row in rows) con.Exec("UPDATE banned_ips SET last_error = ? WHERE cidr = ?", Why(e), row.Cidr);
             log($"ip ban {only ?? "sync"}: Cloudflare was not read: {Why(e)}");
@@ -388,12 +387,12 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
                 }
                 con.Exec("UPDATE banned_ips SET rule_id = ?, synced = ?, last_error = NULL WHERE cidr = ?", id, rev, cidr);
             }
-            catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException) { Fail(cidr, e); }
+            catch (Exception e) { Fail(cidr, e); }
         }
         if (full)  // a rule of ours that no ban row names (a create that was lost before its row said so, an unban that was forgotten) goes
             foreach (var rule in ours.Where(o => rows.All(r => r.Cidr != o.Range.ToString())))
                 try { await cloudflare.DeleteAsync(rule.Id); removed++; }
-                catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
+                catch (Exception e)
                 {
                     log($"ip ban {rule.Range}: the rule nobody wants is still there: {Why(e)}");
                     failed++;
@@ -478,24 +477,32 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
     {
         var rules = new List<(string, IPNetwork)>();
         var read = 0;
+        int? total;
         for (var page = 1; ; page++)
         {
             // an incomplete read is no proof that a rule is absent: more pages than this server reads is an error, never a short list
             if (page > MaxPages) throw new CloudflareError("Cloudflare's list is longer than this server reads");
             var reply = await SendAsync(HttpMethod.Get, $"firewall/access_rules/rules?mode=block&match=all&notes={Uri.EscapeDataString(Notes)}&per_page={PerPage}&page={page}", null);
-            var items = reply?["result"] as JsonArray ?? [];
+            // an answer that is no list (a missing or odd `result`) is no empty list: nothing is concluded from it
+            var items = Get(reply, "result") as JsonArray ?? throw new CloudflareError("Cloudflare's list could not be read");
             foreach (var rule in items)
-                if ((string?)rule?["notes"] == Notes && (string?)rule["id"] is { Length: > 0 } id && (string?)rule["configuration"]?["value"] is { } value
-                    && (((string?)rule["configuration"]?["target"]) switch
-                    {
-                        "ip" or "ip6" => IPAddress.TryParse(value, out var a) ? new IPNetwork(a, a.AddressFamily == AddressFamily.InterNetwork ? 32 : 128) : (IPNetwork?)null,
-                        "ip_range" => IPNetwork.TryParse(value, out var n) ? n : null,
-                        _ => null,
-                    }) is { } range)
-                    rules.Add((id, range));
+            {
+                if (Str(Get(rule, "id")) is not { Length: > 0 } id || Str(Get(rule, "notes")) is not { } notes) throw new CloudflareError("Cloudflare's list could not be read");
+                if (notes != Notes) continue;  // the notes filter is a match of a part of the text
+                if (Get(rule, "configuration") is not JsonObject cfg || Str(cfg["value"]) is not { } value || Str(cfg["target"]) is not { } target) throw new CloudflareError("Cloudflare's list could not be read");
+                var range = target switch
+                {
+                    "ip" or "ip6" => IPAddress.TryParse(value, out var a) ? new IPNetwork(a, a.AddressFamily == AddressFamily.InterNetwork ? 32 : 128) : (IPNetwork?)null,
+                    "ip_range" => IPNetwork.TryParse(value, out var n) ? n : null,
+                    _ => null,
+                };
+                if (range is { } known) rules.Add((id, known));  // a rule of ours with a target or value this server does not make is left alone
+            }
             // the documented result_info: page, per_page, count and total_count (the rules that match); without a total, a short page is the last
             read += items.Count;
-            if (items.Count == 0 || (reply?["result_info"]?["total_count"] is JsonValue all && all.TryGetValue<int>(out var total) ? read >= total : items.Count < PerPage)) break;
+            total = Get(Get(reply, "result_info"), "total_count") is JsonValue all && all.TryGetValue<int>(out var all32) && all32 >= 0 ? all32 : null;
+            if (items.Count == 0 && total > read) throw new CloudflareError("Cloudflare's list ended before its total");
+            if (items.Count == 0 || (total is { } count ? read >= count : items.Count < PerPage)) break;
         }
         return rules;
     }
@@ -507,7 +514,7 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
         if (Configuration(range) is not var (target, value)) throw new CloudflareError($"Cloudflare has no rule for {range}");
         var body = new JsonObject { ["mode"] = "block", ["configuration"] = new JsonObject { ["target"] = target, ["value"] = value }, ["notes"] = Notes };
         var reply = await SendAsync(HttpMethod.Post, "firewall/access_rules/rules", body);
-        return (string?)reply?["result"]?["id"] is { Length: > 0 } id ? id : throw new CloudflareError("Cloudflare answered without a rule id");
+        return Str(Get(Get(reply, "result"), "id")) is { Length: > 0 } id ? id : throw new CloudflareError("Cloudflare answered without a rule id");
     }
 
     /// <summary>Deletes the rule; one that is already gone (404) counts as deleted.</summary>
@@ -516,6 +523,11 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
         if (rule.Any(c => !char.IsAsciiLetterOrDigit(c))) throw new CloudflareError("not a Cloudflare rule id");
         await SendAsync(HttpMethod.Delete, "firewall/access_rules/rules/" + rule, null, missingIsFine: true);
     }
+
+    /// <summary>A member of an object, null when the node is none or no object: Cloudflare's answer is never trusted to have its documented shape.</summary>
+    static JsonNode? Get(JsonNode? node, string key) => (node as JsonObject)?[key];
+
+    static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     async Task<JsonNode?> SendAsync(HttpMethod method, string path, JsonNode? body, bool missingIsFine = false)
     {
@@ -528,8 +540,8 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
         JsonNode? reply = null;
         try { reply = JsonNode.Parse(text); }
         catch (JsonException) { }
-        if (response.IsSuccessStatusCode && (bool?)reply?["success"] == true) return reply;
-        var why = reply?["errors"] is JsonArray { Count: > 0 } errors && errors[0]?["code"] is JsonValue c && c.TryGetValue<long>(out var code) ? $" (code {code})" : "";
+        if (response.IsSuccessStatusCode && Get(reply, "success") is JsonValue ok && ok.TryGetValue<bool>(out var success) && success) return reply;
+        var why = Get(reply, "errors") is JsonArray { Count: > 0 } errors && Get(errors[0], "code") is JsonValue c && c.TryGetValue<long>(out var code) ? $" (code {code})" : "";
         throw new CloudflareError($"Cloudflare answered {(int)response.StatusCode}{why}");
     }
 }

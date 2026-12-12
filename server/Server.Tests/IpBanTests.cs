@@ -10,7 +10,9 @@ namespace Resurgence.Server.Tests;
 sealed class FakeCloudflare : HttpMessageHandler
 {
     public readonly List<(HttpMethod Method, string Path, string? Auth, string Body)> Calls = [];
-    public bool Fail, Echo, Drop, LoseCreate, FailPost;
+    public bool Fail, Echo, Drop, LoseCreate, FailPost, Throw;
+    /// <summary>When set, every request is answered 200 with this text, whatever it asks.</summary>
+    public string? Raw;
     /// <summary>The rules Cloudflare holds: id, target, value, notes.</summary>
     public readonly List<(string Id, string Target, string Value, string Notes)> Rules = [];
     /// <summary>Held at a create until the test sets it: the create is in flight.</summary>
@@ -21,6 +23,8 @@ sealed class FakeCloudflare : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         Calls.Add((request.Method, request.RequestUri!.AbsolutePath, request.Headers.Authorization?.ToString(), request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken)));
+        if (Throw) throw new InvalidOperationException("boom " + request.Headers.Authorization);
+        if (Raw is not null) return new(HttpStatusCode.OK) { Content = new StringContent(Raw) };
         if (Drop) throw new HttpRequestException("connection lost, " + request.Headers.Authorization);  // the network's own text may echo anything
         if (Echo)  // a provider that writes the Authorization header back into its message and its code
             return new(HttpStatusCode.Forbidden) { Content = new StringContent($$"""{"success":false,"errors":[{"code":"{{request.Headers.Authorization}}","message":"bad {{request.Headers.Authorization}}"}],"result":null}""") };
@@ -500,6 +504,60 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         Assert.Equal((0, 0, 1), await ips.SyncAsync());
         Assert.False(ips.List().Single().Mirrored);
         Assert.False((await ips.BanAsync("203.0.113.7", "again")).Done!.Mirrored);  // the stored id is stale and gone
+    }
+
+    [Theory]
+    [InlineData("""{"success":true,"errors":[],"result":"none"}""")]  // no list
+    [InlineData("""{"success":true,"errors":[]}""")]  // no result at all
+    [InlineData("""{"success":true,"errors":[],"result":null,"result_info":{"total_count":0}}""")]
+    [InlineData("""[]""")]  // not an object
+    [InlineData("not json")]
+    [InlineData("""{"success":"yes","result":[]}""")]  // success is no boolean
+    [InlineData("""{"success":true,"result":[7]}""")]  // an item that is no object
+    [InlineData("""{"success":true,"result":[{"id":5,"notes":"server ban"}]}""")]  // an id that is no text
+    [InlineData("""{"success":true,"result":[{"id":"a","notes":"server ban","configuration":"x"}]}""")]  // a rule of ours with no readable configuration
+    [InlineData("""{"success":true,"result":[{"id":"a","notes":"server ban","configuration":{"target":"ip","value":4}}]}""")]
+    [InlineData("""{"success":true,"result":[],"result_info":{"total_count":2}}""")]  // ends before its total
+    public async Task AnAnswerThatCannotBeReadIsAFailedPassNeverAnEmptyZoneSoAPendingUnbanStaysAndTheLoopGoesOn(string answer)
+    {
+        var server = Instance(cloudflareOn: true);
+        var cli = Instance(cloudflareOn: true, server: false);
+        await server.BanAsync("203.0.113.7", "");
+        await cli.UnbanAsync("203.0.113.7");
+        cloudflare.Raw = answer;
+        var (_, _, failed) = await server.TickAsync(force: true);  // answered, not hung
+        Assert.True(failed > 0);
+        var row = Assert.Single(server.List());  // the row is not dropped on an answer that proves nothing
+        Assert.True(row.Lifted && row.Pending && row.Error is not null);
+        Assert.DoesNotContain(logs, l => l.Contains(Token));
+        Assert.Single(cloudflare.Rules);
+        cloudflare.Raw = null;
+        Assert.Equal((0, 1, 0), await server.TickAsync(force: true));  // the loop is alive: the next pass settles it
+        Assert.Empty(server.List());
+        Assert.Empty(cloudflare.Rules);
+    }
+
+    [Fact]
+    public async Task AnAnswerThatCannotBeReadIsAFailedBanForTheAdminRequestWaitingForItAndNotAHang()
+    {
+        var server = Instance(cloudflareOn: true);
+        cloudflare.Raw = """{"success":true,"result":{"id":5}}""";  // a create with an id that is no text
+        var (done, _) = await server.BanAsync("203.0.113.7", "").WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.True(done!.Pending && !done.Mirrored && done.Error is not null);
+        Assert.True(server.Banned("203.0.113.7"));
+    }
+
+    [Fact]
+    public async Task AnExceptionOfTheCallNobodyExpectedFailsTheRowWithItsTypeOnlyAndTheLoopGoesOn()
+    {
+        var server = Instance(cloudflareOn: true);
+        cloudflare.Throw = true;
+        var (done, _) = await server.BanAsync("203.0.113.7", "").WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.Equal("InvalidOperationException", done!.Error);
+        Assert.DoesNotContain(logs, l => l.Contains(Token) || l.Contains("boom"));
+        cloudflare.Throw = false;
+        Assert.Equal((1, 0, 0), await server.TickAsync(force: true));
+        Assert.True(Assert.Single(server.List()).Mirrored);
     }
 
     [Fact]
