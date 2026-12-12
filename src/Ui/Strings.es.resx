@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Desde dónde se conectó cada cacería: el país y el proveedor de red se quedan con la cacería, y la dirección IP se guarda 14 días por seguridad y para resolver problemas, y después se borra. Al eliminar la cuenta se elimina todo esto de los datos del servidor; las copias de seguridad de la base de datos del operador (las diarias se reemplazan en 7 días) pueden conservarlo hasta que se eliminen. Las direcciones desde las que inicias sesión, arrancas el juego y usas el sitio web con la sesión iniciada se guardan 14 días desde el último uso. Las de una cuenta que el operador haya bloqueado, y las de sus cacerías, se guardan mientras dure el bloqueo, incluso después de eliminar la cuenta. Si el operador lo ha configurado, una dirección que bloquea también se envía a Cloudflare y permanece en la lista de bloqueos hasta que se levanta el bloqueo.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Cada zip de copia de seguridad que subes, sin modificar: se conserva para que un operador lo revise y, una vez restaurado, para que el operador pueda reiniciar tu cuenta y restaurarla de nuevo. Un zip contiene lo que la herramienta de copia de seguridad guardó de tu cuenta.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Cookies de inicio de sesión y tokens de juego, como hashes que no se pueden revertir.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>De cada inicio de sesión guardamos el tipo de navegador o de lanzador que usaste (por ejemplo «Firefox en Windows», su versión principal y su idioma) y cuántas páginas lees. Solo los usamos para detectar una cuenta usada por otra persona y para impedir la recopilación de datos. Se borran cuando termina la sesión, y los recuentos de lecturas a los 14 días.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Solo si vinculas Discord: tu id de Discord y los tokens que Discord dio al servidor para actualizar tus roles, guardados cifrados. No se guarda nada más de tu perfil de Discord. El servidor envía tu nombre de usuario y tu HunterScore a Discord para tus roles.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Solo si vinculas Discord: un registro de que la recompensa de 5000 gm$ y 250 em$ se pagó por tu id de Discord, guardado como un hash con clave que no se puede convertir de nuevo en el id.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Mensajes privados entre amigos: el texto y la hora de cada mensaje que enviaste o recibiste, los jugadores que bloqueaste y los mensajes que denunciaste, que el operador conserva hasta leerlos. Se eliminan junto con tu cuenta.</value></data>
@@ -1847,6 +1848,20 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Todavía no has desbloqueado ninguna imagen de cabecera.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Levantar expulsión</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>¿Seguro que quieres levantar la expulsión de {0} de tus partidas?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Dispositivos con sesión iniciada</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Dónde está iniciada la sesión de tu cuenta. Cierra una sesión que no reconozcas o cierra sesión en todas partes.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>No se encontró ninguna sesión.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Sitio web</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Lanzador</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Página de inicio del lanzador</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Sesión anterior</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Sesión iniciada el {0}, último uso {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>esta sesión</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Cerrar sesión</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>¿Cerrar la sesión de este dispositivo?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Cerrar sesión en todas partes</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Cierra todas las sesiones de la lista y todos los tokens de juego de tu cuenta. Una partida en curso se detiene en su siguiente petición y vuelves a iniciar sesión con Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>¿Cerrar sesión en todas partes, también en la partida en curso?</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Idioma</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Idioma:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Solo partidas en mi idioma</value></data>

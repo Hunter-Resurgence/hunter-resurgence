@@ -492,6 +492,12 @@ Development states of the mock launcher: `?mock=licence:owned` (the button insta
 
 Tests: `SteamInstallTests` (the button opens the install address, the missing Steam, the three licence results, "Check again" finds a game installed meanwhile, the failed start's dialog), `SettingsTests` and `SteamLicenceTests` of the server.
 
+## Signed-in devices
+
+The launcher's session is an `app` session of the server (made by the loopback exchange, [Sign-in](#sign-in)), and the server marks it as the launcher's when the exchange request carried the launcher's User-Agent. **Every call the launcher makes to the server must carry `HunterResurgence-Launcher/<version>`**: it is the one `ServerClient` (`LauncherServices.cs`) sets, and the server revokes an `app` session of the launcher that is used without it (rule D of the [session guard](server.md#session-guard); a copied launcher cookie used from curl or a script). Do not add a client of the server that leaves it out. The backup tool and older launchers (no User-Agent at the exchange) are never held to it.
+
+Settings, **Signed-in devices** (`/settings/devices`) is the same page as the website's ([website.md](website.md#signed-in-devices)): the account's sessions with **Sign out** for each and **Sign out everywhere**, which ends every session and game token of the account and so also this launcher's: the launcher then shows the signed-out state and the player signs in again.
+
 ## Settings: folders and caches
 
 The Settings menu's folder and cache entries are `ILauncherBridge.OpenFolder(kind)` and `ClearCache(kind)`, which return a `Result`: nothing is shown on success, and a failure is a text key the menu shows in a message. Nothing reaches the mock. The game folder is a window instead, opened from Game settings (see [website.md](website.md): the Settings menu): it also uses `ChooseGameFolder()` and `UseAutomaticGameFolder()`, and shows a failure in the window.

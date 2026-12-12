@@ -15,6 +15,10 @@ public sealed class ServerCookie
     /// <summary>The visitor's address as the website saw it (the website only; the launcher has none): every request to the server carries it as <c>X-Forwarded-For</c>, which the server believes from the website's address in its <c>trusted_proxies</c> only, to keep it for the signed-in account (docs/server.md#network-logs).</summary>
     public string? ClientIp { get; set; }
 
+    /// <summary>What the page request said about the visitor's browser (the website only): every request to the server carries it in <c>X-Web-*</c> headers, which the server believes from the website's address in its <c>website_peers</c> only,
+    /// to tell a browser that changes under one session, or a page fetched by a script, from the player's own (docs/server.md#session-guard).</summary>
+    public BrowserHeaders? Browser { get; set; }
+
     /// <summary>How long a session read is remembered (#1290): a page asks for it from a dozen components at once, and the answer does not change in a few seconds. What changes it (a sign-out, a choice of avatar, units, zone or name) calls <see cref="ForgetSession"/>.</summary>
     public static readonly TimeSpan SessionMemo = TimeSpan.FromSeconds(3);
 
@@ -82,8 +86,30 @@ public sealed class ServerCookie
         if (cookies.Count > 0) request.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", cookies));
         if (Host is not null) request.Headers.Host = Host;
         if (ClientIp is not null) request.Headers.TryAddWithoutValidation("X-Forwarded-For", ClientIp);
+        if (Browser is { } b)
+        {
+            if (b.Agent is not null) request.Headers.TryAddWithoutValidation("X-Web-Agent", b.Agent);
+            if (b.Platform is not null) request.Headers.TryAddWithoutValidation("X-Web-CH-Platform", b.Platform);
+            if (b.Mobile is not null) request.Headers.TryAddWithoutValidation("X-Web-CH-Mobile", b.Mobile);
+            if (b.Lang is not null) request.Headers.TryAddWithoutValidation("X-Web-Lang", b.Lang);
+            request.Headers.TryAddWithoutValidation("X-Web-Fetch", b.Fetch ? "1" : "0");
+        }
         return request;
     }
+}
+
+/// <summary>The browser of a page request as the website passes it on (<see cref="ServerCookie.Browser"/>): the User-Agent, the <c>Sec-CH-UA-Platform</c> and <c>Sec-CH-UA-Mobile</c> hints and the first language of <c>Accept-Language</c> (each null when the
+/// request had none), and whether the request had the <c>Sec-Fetch-Mode</c>, <c>Sec-Fetch-Dest</c> and <c>Sec-Fetch-Site</c> headers that every current browser sends on a page load and a script does not by default. Nothing is collected by script.</summary>
+public sealed record BrowserHeaders(string? Agent, string? Platform, string? Mobile, string? Lang, bool Fetch)
+{
+    /// <summary>Printable ASCII only (a header value that a client puts back on the wire), cut to <paramref name="max"/>; null for nothing left.</summary>
+    static string? Clean(string? text, int max) => new string((text ?? "").Where(c => c is >= ' ' and < '\u007f').Take(max).ToArray()) is { Length: > 0 } s ? s.Trim() : null;
+
+    /// <summary>The page request's headers, as <paramref name="header"/> reads them (null or empty for a header it did not carry).</summary>
+    public static BrowserHeaders Of(Func<string, string?> header) => new(
+        Clean(header("User-Agent"), 300), Clean(header("Sec-CH-UA-Platform"), 20), Clean(header("Sec-CH-UA-Mobile"), 4),
+        Clean(header("Accept-Language")?.Split(',')[0].Split(';')[0], 20),
+        new[] { "Sec-Fetch-Mode", "Sec-Fetch-Dest", "Sec-Fetch-Site" }.All(h => !string.IsNullOrEmpty(header(h))));
 }
 
 /// <summary>The session of the community server behind the same domain: the player is whoever the browser's cookie names at <see cref="ServerSessionApi.Me"/>.

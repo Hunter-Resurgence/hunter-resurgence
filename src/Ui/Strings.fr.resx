@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>D’où chaque chasse s’est connectée : le pays et le fournisseur d’accès restent avec la chasse, et l’adresse IP est conservée 14 jours pour la sécurité et le dépannage, puis effacée. La suppression du compte supprime tout cela des données du serveur ; les copies de sauvegarde de la base de l’opérateur (les quotidiennes sont remplacées en 7 jours) peuvent le contenir jusqu’à leur suppression. Les adresses depuis lesquelles vous vous connectez, lancez le jeu et utilisez le site web une fois connecté sont conservées 14 jours après leur dernier usage. Celles d’un compte que l’opérateur a banni, et celles de ses chasses, sont conservées tant que le bannissement dure, même après la suppression du compte. Si l’opérateur l’a mis en place, une adresse qu’il bannit est aussi envoyée à Cloudflare et reste sur la liste des bannissements jusqu’à la levée du bannissement.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Chaque zip de sauvegarde que vous envoyez, tel quel : conservé pour qu’un opérateur le vérifie, et après sa restauration, pour que l’opérateur puisse réinitialiser votre compte et le restaurer à nouveau. Un zip contient ce que l’outil de sauvegarde a enregistré de votre compte.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Cookies de connexion et jetons de jeu, sous forme de hachages impossibles à relire.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>Pour chaque connexion, nous conservons le type de navigateur ou de launcher utilisé (par exemple « Firefox sous Windows », sa version principale et sa langue) et le nombre de pages que vous lisez. Nous ne les utilisons que pour repérer un compte utilisé par quelqu’un d’autre et pour empêcher la collecte de données. Ils sont supprimés à la fin de la connexion, et les nombres de lectures après 14 jours.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Seulement si vous liez Discord : votre identifiant Discord et les jetons que Discord a donnés au serveur pour mettre à jour vos rôles, conservés chiffrés. Rien d'autre de votre profil Discord n'est conservé. Le serveur envoie votre pseudo et votre HunterScore à Discord pour vos rôles.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Seulement si vous liez Discord : une trace que la récompense de 5000 gm$ et 250 em$ a été versée pour votre identifiant Discord, conservée sous forme d'empreinte à clé qui ne permet pas de retrouver l'identifiant.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Les messages privés entre amis : le texte et l’heure de chaque message envoyé ou reçu, les joueurs que vous avez bloqués et les messages que vous avez signalés, que l’opérateur conserve jusqu’à ce qu’il les ait lus. Ils sont supprimés avec votre compte.</value></data>
@@ -1847,6 +1848,20 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Vous n’avez pas encore débloqué d’image d’en-tête.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Lever le bannissement</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Voulez-vous vraiment lever le bannissement de {0} de vos parties ?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Appareils connectés</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Les endroits où votre compte est connecté. Mettez fin à une connexion que vous ne reconnaissez pas, ou déconnectez-vous partout.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Aucune connexion trouvée.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Site web</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Page de démarrage du launcher</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Connexion antérieure</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Connecté le {0}, dernière utilisation {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>cette connexion</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Déconnecter</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Déconnecter cet appareil ?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Se déconnecter partout</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Met fin à toutes les connexions de la liste et à tous les jetons de jeu de votre compte. Un jeu en cours s’arrête à sa prochaine requête, et vous vous reconnectez avec Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Se déconnecter partout, y compris du jeu en cours ?</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Langue</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Langue :</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Uniquement les parties dans ma langue</value></data>

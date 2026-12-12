@@ -66,6 +66,45 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
 
     public Task<Result> UnbanAsync(string handle) => PostAsync($"{ServerAccountApi.Bans}/unban", "handle", handle, announce: false);
 
+    public async Task<IReadOnlyList<SignedInDevice>> DevicesAsync()
+    {
+        if (cookie.Value is null) return [];
+        try
+        {
+            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.Devices);
+            using var response = await http.SendAsync(request);
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerDevices>() is { Devices: { } devices })
+                return [.. devices.Select(d => new SignedInDevice(d.Id, d.Kind ?? "", d.Label, d.Lang, DateTimeOffset.FromUnixTimeSeconds(d.First).UtcDateTime, DateTimeOffset.FromUnixTimeSeconds(d.Last).UtcDateTime, d.Current))];
+            cookie.Refused(response, cookie.Value);
+            log.LogWarning("The server answered {Path} with {Status}: no devices", ServerAccountApi.Devices, (int)response.StatusCode);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            log.LogWarning("The server did not answer {Path} ({Reason}): no devices", ServerAccountApi.Devices, e.Message);
+        }
+        return [];
+    }
+
+    public Task<Result> RevokeDeviceAsync(string id) => PostAsync($"{ServerAccountApi.Devices}/revoke", "id", id, announce: false);
+
+    public async Task<Result> SignOutEverywhereAsync()
+    {
+        if (cookie.Value is null) return Result.Fail("Store.Oops");
+        try
+        {
+            using var request = cookie.Request(HttpMethod.Post, $"{ServerAccountApi.Devices}/signout-all");
+            request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+            using var response = await http.SendAsync(request);
+            if (response.IsSuccessStatusCode) return Result.Success;
+            log.LogWarning("The server refused {Path} ({Status})", $"{ServerAccountApi.Devices}/signout-all", (int)response.StatusCode);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+            log.LogWarning("The server did not answer {Path} ({Reason})", $"{ServerAccountApi.Devices}/signout-all", e.Message);
+        }
+        return Result.Fail("Store.Oops");
+    }
+
     public Task<Result> SetImperialAsync(bool imperial) => PostAsync(ServerAccountApi.Settings, "use_imperial", imperial ? "1" : "0");
 
     public Task<Result> SetTimeZoneAsync(string zone) => PostAsync(ServerAccountApi.Settings, "time_zone", zone);

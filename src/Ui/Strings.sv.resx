@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Varifrån varje jakt anslöt: landet och nätverksleverantören finns kvar vid jakten, och IP-adressen sparas i 14 dagar av säkerhets- och felsökningsskäl och raderas sedan. När kontot raderas raderas allt detta ur serverns data; operatörens säkerhetskopior av databasen (de dagliga ersätts inom 7 dagar) kan fortfarande innehålla det tills de raderas. Adresserna du loggar in från, startar spelet från och använder webbplatsen från som inloggad sparas i 14 dagar efter senaste användning. Adresserna för ett konto som operatören har bannlyst, och för dess jakter, sparas så länge bannlysningen varar, även efter att kontot har raderats. Om operatören har ställt in det skickas en adress han bannlyser också till Cloudflare och står kvar på bannlistan tills bannlysningen hävs.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Varje zip-fil med säkerhetskopia du laddar upp, oförändrad: sparas för att en operatör ska granska den, och efter att den återställts, så att operatören kan återställa ditt konto och återställa det igen. En zip-fil innehåller det som säkerhetskopieringsverktyget sparade från ditt konto.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Inloggningscookies och speltokens, som hashvärden som inte kan läsas tillbaka.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>För varje inloggning sparar vi vilken typ av webbläsare eller startprogram du använde (till exempel ”Firefox i Windows”, dess huvudversion och språk) och hur många sidor du läser. Vi använder dem bara för att upptäcka ett konto som används av någon annan och för att stoppa datainsamling. De raderas när inloggningen upphör, och läsräkningarna efter 14 dagar.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Bara om du länkar Discord: ditt Discord-id och de token som Discord gav servern för att uppdatera dina roller, lagrade krypterade. Inget annat från din Discord-profil lagras. Servern skickar ditt handle och din HunterScore till Discord för dina roller.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Bara om du länkar Discord: en post om att belöningen på 5000 gm$ och 250 em$ har betalats ut för ditt Discord-id, lagrad som en nyckelhash som inte kan göras om till id:t.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Privata meddelanden mellan vänner: texten och tiden för varje meddelande du har skickat eller tagit emot, spelarna du har blockerat och meddelandena du har rapporterat, som operatören sparar tills hen har läst dem. De raderas tillsammans med ditt konto.</value></data>
@@ -1847,6 +1848,20 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Du har inte låst upp någon rubrikbild än.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Häv bannlysning</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Är du säker på att du vill häva bannlysningen av {0} från dina spel?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Inloggade enheter</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Var ditt konto är inloggat. Avsluta en inloggning du inte känner igen, eller logga ut överallt.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Ingen inloggning hittades.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Webbplats</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Startprogram</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Startprogrammets startsida</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Tidigare inloggning</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Inloggad {0}, senast använd {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>den här inloggningen</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Logga ut</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Logga ut den här enheten?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Logga ut överallt</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Avslutar varje inloggning i listan och varje speltoken på ditt konto. Ett spel som körs stoppar vid sin nästa begäran, och du loggar in igen med Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Logga ut överallt, även från spelet som körs?</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Språk</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Språk:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Bara spel på mitt språk</value></data>

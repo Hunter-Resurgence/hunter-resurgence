@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Skąd połączyło się każde polowanie: kraj i dostawca sieci pozostają przy polowaniu, a adres IP jest przechowywany przez 14 dni ze względów bezpieczeństwa i diagnostyki, po czym jest usuwany. Usunięcie konta usuwa to wszystko z danych serwera; kopie zapasowe bazy danych operatora (dzienne są zastępowane w ciągu 7 dni) mogą go jeszcze zawierać do czasu ich usunięcia. Adresy, z których się logujesz, uruchamiasz grę i korzystasz z zalogowanej strony internetowej, są przechowywane przez 14 dni od ostatniego użycia. Adresy konta zablokowanego przez operatora oraz adresy jego polowań są przechowywane, dopóki trwa blokada, także po usunięciu konta. Jeśli operator to skonfigurował, zablokowany przez niego adres jest także wysyłany do Cloudflare i pozostaje na liście blokad, dopóki blokada nie zostanie zdjęta.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Każdy przesłany plik zip kopii, bez zmian: przechowywany do sprawdzenia przez operatora, a także po przywróceniu, aby operator mógł zresetować Twoje konto i przywrócić je ponownie. Zip zawiera to, co narzędzie do kopii zapasowej zapisało z Twojego konta.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Ciasteczka logowania i tokeny gry, jako skróty, których nie da się odczytać z powrotem.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>Przy każdym logowaniu przechowujemy typ używanej przeglądarki lub launchera (na przykład „Firefox w systemie Windows”, jego główną wersję i język) oraz liczbę czytanych stron. Używamy ich tylko do wykrycia konta używanego przez kogoś innego i do powstrzymania zbierania danych. Są usuwane po zakończeniu logowania, a liczniki odczytów po 14 dniach.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Tylko jeśli połączysz Discord: Twój identyfikator Discord i tokeny, które Discord przekazał serwerowi do aktualizacji Twoich ról, przechowywane w postaci zaszyfrowanej. Nic więcej z Twojego profilu Discord nie jest przechowywane. Serwer wysyła Twoją nazwę użytkownika i HunterScore do Discorda na potrzeby Twoich ról.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Tylko jeśli połączysz Discord: zapis, że nagroda 5000 gm$ i 250 em$ została wypłacona za Twój identyfikator Discord, przechowywany jako skrót z kluczem, którego nie da się zamienić z powrotem na identyfikator.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Prywatne wiadomości między znajomymi: treść i czas każdej wysłanej lub otrzymanej wiadomości, zablokowani przez ciebie gracze oraz zgłoszone przez ciebie wiadomości, które operator przechowuje, dopóki ich nie przeczyta. Są usuwane razem z twoim kontem.</value></data>
@@ -1847,6 +1848,20 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Nie odblokowałeś jeszcze żadnego obrazu nagłówka.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Zdejmij bana</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Czy na pewno chcesz zdjąć bana z gracza {0} w twoich grach?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Zalogowane urządzenia</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Gdzie Twoje konto jest zalogowane. Zakończ logowanie, którego nie rozpoznajesz, albo wyloguj się wszędzie.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Nie znaleziono logowania.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Strona internetowa</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Strona startowa launchera</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Wcześniejsze logowanie</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Zalogowano {0}, ostatnio użyto {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>to logowanie</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Wyloguj</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Wylogować to urządzenie?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Wyloguj wszędzie</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Kończy każde logowanie z listy i każdy token gry Twojego konta. Trwająca gra zatrzyma się przy następnym żądaniu, a Ty zalogujesz się ponownie przez Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Wylogować wszędzie, także z trwającej gry?</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Język</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Język:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Tylko gry w moim języku</value></data>

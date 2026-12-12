@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Mistä kukin metsästys yhdistettiin: maa ja verkkoyhteyden tarjoaja säilyvät metsästyksen mukana, ja IP-osoite säilytetään 14 päivää tietoturvaa ja vianmääritystä varten, minkä jälkeen se tyhjennetään. Tilin poistaminen poistaa kaiken tämän palvelimen tiedoista; ylläpitäjän tietokannan varmuuskopiot (päivittäiset korvataan 7 päivässä) voivat sisältää sen, kunnes ne poistetaan. Osoitteet, joista kirjaudut sisään, käynnistät pelin ja käytät verkkosivustoa kirjautuneena, säilytetään 14 päivää viimeisestä käytöstä. Ylläpitäjän estämän tilin osoitteet ja sen metsästysten osoitteet säilytetään koko eston ajan, myös tilin poistamisen jälkeen. Jos ylläpitäjä on ottanut sen käyttöön, hänen estämänsä osoite lähetetään myös Cloudflarelle ja pysyy estolistalla, kunnes esto puretaan.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Jokainen lähettämäsi varmuuskopio-zip muuttumattomana: säilytetään, jotta operaattori voi tarkistaa sen, ja palauttamisen jälkeen, jotta operaattori voi nollata tilisi ja palauttaa sen uudelleen. Zip sisältää sen, minkä varmuuskopiotyökalu tallensi tilistäsi.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Sisäänkirjautumisevästeet ja pelitunnisteet tiivisteinä, joita ei voi palauttaa luettavaan muotoon.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>Jokaisesta kirjautumisesta säilytämme käyttämäsi selaimen tai käynnistimen tyypin (esimerkiksi ”Firefox Windowsissa”, sen pääversion ja kielen) ja lukemiesi sivujen määrän. Käytämme niitä vain toisen käyttämän tilin tunnistamiseen ja tietojen keruun estämiseen. Ne poistetaan, kun kirjautuminen päättyy, ja lukumäärät 14 päivän kuluttua.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Vain jos yhdistät Discordin: Discord-tunnuksesi ja tokenit, jotka Discord antoi palvelimelle roolisi päivittämistä varten, salattuina. Muuta Discord-profiilistasi ei tallenneta. Palvelin lähettää käyttäjänimesi ja HunterScoresi Discordille rooliasi varten.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Vain jos yhdistät Discordin: merkintä siitä, että 5000 gm$ ja 250 em$ palkinto on maksettu Discord-tunnuksellesi, tallennettuna avaimellisena tiivisteenä, jota ei voi muuttaa takaisin tunnukseksi.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Kavereiden väliset yksityisviestit: jokaisen lähettämäsi tai vastaanottamasi viestin teksti ja aika, estämäsi pelaajat sekä ilmoittamasi viestit, joita ylläpitäjä säilyttää, kunnes on lukenut ne. Ne poistetaan tilisi mukana.</value></data>
@@ -1847,6 +1848,20 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Et ole vielä avannut yhtään otsikkokuvaa.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Poista esto</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Haluatko varmasti poistaa pelaajan {0} eston peleistäsi?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Kirjautuneet laitteet</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Missä tilisi on kirjautuneena. Lopeta kirjautuminen, jota et tunnista, tai kirjaudu ulos kaikkialta.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Kirjautumisia ei löytynyt.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Verkkosivusto</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Käynnistin</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Käynnistimen aloitussivu</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Aiempi kirjautuminen</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Kirjauduttu {0}, viimeksi käytetty {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>tämä kirjautuminen</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Kirjaa ulos</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Kirjataanko tämä laite ulos?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Kirjaudu ulos kaikkialta</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Lopettaa jokaisen luettelon kirjautumisen ja jokaisen tilisi pelitunnisteen. Käynnissä oleva peli pysähtyy seuraavaan pyyntöönsä, ja kirjaudut uudelleen Steamilla.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Kirjaudutaanko ulos kaikkialta, myös käynnissä olevasta pelistä?</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Kieli</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Kieli:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Vain pelit omalla kielelläni</value></data>

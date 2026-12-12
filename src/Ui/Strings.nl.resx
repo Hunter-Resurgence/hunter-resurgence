@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Vanwaar elke jacht verbonden was: het land en de netwerkprovider blijven bij de jacht, en het IP-adres wordt 14 dagen bewaard voor beveiliging en probleemoplossing en daarna gewist. Het verwijderen van het account verwijdert dit alles uit de gegevens van de server; back-ups van de database bij de beheerder (de dagelijkse worden binnen 7 dagen vervangen) kunnen het nog bevatten tot ze worden verwijderd. De adressen waarvandaan je inlogt, het spel start en de website gebruikt terwijl je bent ingelogd, worden 14 dagen na het laatste gebruik bewaard. Die van een account dat de beheerder heeft verbannen, en die van zijn jachten, blijven bewaard zolang de ban duurt, ook nadat het account is verwijderd. Als de beheerder dit heeft ingesteld, wordt een adres dat hij verbant ook naar Cloudflare gestuurd en blijft het op de banlijst staan tot de ban wordt opgeheven.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Elke back-upzip die je uploadt, ongewijzigd: bewaard zodat een operator hem kan controleren, en ook nadat hij is hersteld, zodat de operator je account kan resetten en opnieuw kan herstellen. Een zip bevat wat de back-uptool van je account heeft opgeslagen.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Inlogcookies en spelsleutels, als hashes die niet kunnen worden teruggelezen.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>Bij elke aanmelding bewaren we het type browser of launcher dat je gebruikte (bijvoorbeeld “Firefox op Windows”, de hoofdversie en de taal) en hoeveel pagina’s je leest. We gebruiken ze alleen om een account te herkennen dat door iemand anders wordt gebruikt en om het verzamelen van gegevens te stoppen. Ze worden verwijderd als de aanmelding eindigt, de leestellingen na 14 dagen.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Alleen als je Discord koppelt: je Discord-id en de tokens die Discord aan de server gaf om je rollen bij te werken, versleuteld bewaard. Verder wordt niets van je Discord-profiel bewaard. De server stuurt je gebruikersnaam en je HunterScore naar Discord voor je rollen.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Alleen als je Discord koppelt: een vermelding dat de beloning van 5000 gm$ en 250 em$ is uitbetaald voor je Discord-id, bewaard als hash met sleutel die niet terug te rekenen is naar het id.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Privéberichten tussen vrienden: de tekst en het tijdstip van elk bericht dat je hebt verstuurd of ontvangen, de spelers die je hebt geblokkeerd en de berichten die je hebt gemeld en die de beheerder bewaart tot hij ze heeft gelezen. Ze worden samen met je account verwijderd.</value></data>
@@ -1847,6 +1848,20 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Je hebt nog geen kopafbeelding ontgrendeld.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Ban opheffen</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Weet je zeker dat je de ban van {0} uit je spellen wilt opheffen?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Aangemelde apparaten</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Waar je account is aangemeld. Beëindig een aanmelding die je niet herkent, of meld je overal af.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Geen aanmelding gevonden.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Website</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Startpagina van de launcher</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Eerdere aanmelding</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Aangemeld op {0}, laatst gebruikt {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>deze aanmelding</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Afmelden</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Dit apparaat afmelden?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Overal afmelden</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Beëindigt elke aanmelding in de lijst en elk spel-token van je account. Een lopend spel stopt bij zijn volgende verzoek en je meldt je opnieuw aan met Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Overal afmelden, ook bij het lopende spel?</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Taal</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Taal:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Alleen spellen in mijn taal</value></data>

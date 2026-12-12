@@ -67,6 +67,24 @@ public sealed class MockAccountService : IAccountService
 
     public Task<Result> UnbanAsync(string handle) => Task.FromResult(bans.RemoveAll(b => b.Handle == handle) > 0 ? Result.Success : Result.Fail("Store.Oops"));
 
+    // three sign-ins to end: this browser, the launcher and an older sign-in; the list is the visitor's own, as the bans are
+    readonly List<SignedInDevice> devices =
+    [
+        new("0a1b2c3d4e5f6071", "web", "Firefox 133 \u00b7 Windows", "en", new(2026, 12, 1, 18, 20, 0, DateTimeKind.Utc), new(2026, 12, 12, 21, 5, 0, DateTimeKind.Utc), true),
+        new("1b2c3d4e5f607182", "app", "0.61.0", null, new(2026, 11, 20, 9, 30, 0, DateTimeKind.Utc), new(2026, 12, 12, 20, 40, 0, DateTimeKind.Utc), false),
+        new("2c3d4e5f60718293", "", null, null, new(2026, 11, 3, 14, 5, 0, DateTimeKind.Utc), new(2026, 11, 3, 14, 5, 0, DateTimeKind.Utc), false),
+    ];
+
+    public Task<IReadOnlyList<SignedInDevice>> DevicesAsync() => Task.FromResult<IReadOnlyList<SignedInDevice>>([.. devices]);
+
+    public Task<Result> RevokeDeviceAsync(string id) => Task.FromResult(devices.RemoveAll(d => d.Id == id) > 0 ? Result.Success : Result.Fail("Store.Oops"));
+
+    public Task<Result> SignOutEverywhereAsync()
+    {
+        devices.Clear();
+        return Task.FromResult(Result.Success);
+    }
+
     static RewardItem I(string text, int id) => new(text, id);
     static RewardItem Em(int n) => new($"{n} Em$", null);
 
