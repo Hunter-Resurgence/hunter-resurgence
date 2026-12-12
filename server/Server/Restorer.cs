@@ -315,6 +315,8 @@ public static class Restorer
         foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "mission_rewards", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots" })
             con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = ?", to, from);
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
+        con.Exec("UPDATE OR IGNORE account_ips SET account_id = ? WHERE account_id = ?", to, from);  // the addresses (#1758, no foreign key); one the new id has already stays
+        con.Exec("DELETE FROM account_ips WHERE account_id = ?", from);
         con.Exec("UPDATE OR IGNORE daily_link_claims SET account_id = ? WHERE account_id = ?", to, from);  // no foreign key: a row the new id has already for that link and day stays, the old id's is dropped
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", from);
         foreach (var (table, column) in new[] { ("referral_codes", "account_id"), ("referrals", "recruit_id"), ("referrals", "recruiter_id"), ("referral_payouts", "recruiter_id") })  // referrals (#929): the code, the entry and the recruits move with the account

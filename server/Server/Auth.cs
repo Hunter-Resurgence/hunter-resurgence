@@ -275,6 +275,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
 
     static string Clear(string name, string path) => $"{name}=; Path={path}; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
 
+    /// <summary>The Set-Cookie value that removes the session cookie.</summary>
+    internal static readonly string ClearSession = Clear(SessionCookie, "/");
+
     static readonly (string, string)[] PageHeaders =
         [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
          ("Referrer-Policy", "same-origin"), ("X-Frame-Options", "DENY")];
@@ -296,6 +299,17 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         login.Banned = why ?? "";
         logins[login.Id] = login;
         NoteBanAttempt(login, steamId);
+        return Problem(r, "banned");
+    }
+
+    /// <summary>The problem page of a sign-in from a banned address (<see cref="IpBans"/>): as a banned Steam id's, with no reason (the ban is of the network, not of the player; an address is never in the log or the page). One log line (time, Steam id, account if any, route), no count and no alert.</summary>
+    Reply BannedAddress(Req r, Login login, string steamId)
+    {
+        login.Steam = steamId;
+        login.Banned = "";
+        logins[login.Id] = login;
+        var route = login.App is not null ? "app" : login.Link is not null ? "launcher link" : "web";
+        Log($"banned sign-in {now():u} steam {steamId} account {Store.AccountBySteam(steamId)?.ToString() ?? "none"} route {route} address ban");
         return Problem(r, "banned");
     }
 
@@ -406,6 +420,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         }
         if (Store.BanReason(steamId) is { } why)  // a banned Steam id signs nothing in and makes no account, whether or not an account of it exists
             return Banned(r, login, steamId, why);
+        if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, steamId);  // a banned address signs nothing in, with any Steam id
         login.Steam = steamId;
         login.Expires = now() + Lifetimes.Login;
         if (Store.AccountBySteam(steamId) is { } account) return Finish(r, login, account);
@@ -425,6 +440,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     Reply Finish(Req r, Login login, long account)
     {
         claims?.Watch(account, "sign-in", r.Ip);
+        state.Ips.Seen(account, r.Ip);
         if (login.Link is not null || login.App is not null)
         {
             login.Account = account;
@@ -472,8 +488,10 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     {
         if (Current(r) is not { Steam: { } steamId, Account: null } login)
             return Problem(r, "expired");
+        if (login.Banned is not null) return Problem(r, "banned");  // a refused sign-in (of its address too) goes no further, whatever the form says
         if (Store.BanReason(steamId) is { } why)  // banned between the Steam round trip and the form
             return Banned(r, login, steamId, why);
+        if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, steamId);  // or its address was
         if (Store.AccountBySteam(steamId) is { } existing)  // another tab of this sign-in was faster
             return Finish(r, login, existing);
         var offer = claims is { Enabled: true };
@@ -550,7 +568,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string k) => form.TryGetValue(k, out var v) ? v[0] : "";
-        if (Current(r) is not { Steam: not null, Account: null } login || claims is not { Enabled: true } || F("csrf") != login.Id)
+        if (Current(r) is not { Steam: not null, Account: null, Banned: null } login || claims is not { Enabled: true } || F("csrf") != login.Id)
             return Json(404, new JsonObject { ["status"] = "expired" });
         if (Store.BanReason(login.Steam) is not null) return Json(404, new JsonObject { ["status"] = "expired" });  // as the name form: a banned Steam id gets nothing
         if (!claims.SpendFor(login.Steam)) return Json(429, new JsonObject { ["status"] = "limit" });
@@ -573,9 +591,11 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (Current(r) is not { Account: { } account } login || (login.Link is null && login.App is null)
             || (login.Link is { } code && !links.ContainsKey(code)))
             return Problem(r, "expired");
+        if (login.Banned is not null) return Problem(r, "banned");  // a refused confirmation is final: a second one from an allowed address completes nothing
         if (r.Method == "GET") return Redirect(Page(r, "confirm"));
         if (!OwnPost(r) || (Py.ParseQs(Encoding.UTF8.GetString(r.Body)).TryGetValue("csrf", out var csrf) ? csrf[0] : "") != login.Id)
             return Problem(r, "form");
+        if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, login.Steam!);  // banned between Steam's return and the confirmation
         if (!logins.TryRemove(login.Id, out _)) return Problem(r, "confirmed"); // a double click makes one code
         if (login.App is { } app)
         {
@@ -621,6 +641,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (entry.Account is not { } account)
             return Json(200, new JsonObject { ["status"] = "pending" });
         links.TryRemove(code, out _);
+        if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the launcher's own address (the browser's was checked at Steam's return)
+        state.Ips.Seen(account, r.Ip);
         var cookie = Store.CreateWebSession(account, Lifetimes.Cookie);
         return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.Cookie));
     }
@@ -636,6 +658,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (!Token(verifier, 43, 128) || !appCodes.TryRemove(code, out var entry) || entry.Expires <= now()
             || !CryptographicOperations.FixedTimeEquals(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)), entry.Challenge))
             return Json(400, new JsonObject { ["status"] = "invalid" });
+        if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the app's own address (the browser's was checked at Steam's return)
+        state.Ips.Seen(entry.Account, r.Ip);
         var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie);
         return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.Cookie));
     }
@@ -687,7 +711,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     Reply LaunchReply(Req r, GameTokens tokens)
     {
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
+        if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["error"] = "banned" });  // before the session is looked up: the website's middleware signed the player out already
         if (Account(r) is not { } account) return Json(401, new JsonObject { ["error"] = "signed out" });
+        state.Ips.Seen(account, r.Ip);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
         Reply Url(string? session = null)

@@ -56,7 +56,8 @@ public sealed class Places(Func<IPAddress, (double Lat, double Lon)?> find, Func
         return place;
     }
 
-    static bool Public(IPAddress ip)
+    /// <summary>A public address: not unspecified, loopback, private, link-local, shared (CGNAT) or multicast; also what the addresses of the players are recorded for (<see cref="IpBans.Seen"/>).</summary>
+    public static bool Public(IPAddress ip)
     {
         if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
         if (IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any)) return false;

@@ -26,7 +26,7 @@ public sealed class ServerMissionItemsService(HttpClient http, ServerCookie cook
     {
         if (cookie.Value is not { } sent) return null;
         if (cache.Get(DateTime.UtcNow) is not null && !await SessionHeldAsync(sent)) return null;
-        return (await cache.ReadAsync(http, cookie.Host, path, complete, log, sent, until)).Value;
+        return (await cache.ReadAsync(http, cookie.Host, path, complete, log, sent, until, clientIp: cookie.ClientIp)).Value;
     }
 
     // a server that cannot be asked does not end the session (and a held reply holds nothing private)

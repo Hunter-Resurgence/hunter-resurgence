@@ -249,6 +249,24 @@ public sealed class Store
         CREATE INDEX IF NOT EXISTS host_bans_banned ON host_bans (banned_id);
         """;
 
+    // the addresses of the accounts (#1758, docs/server.md#network-logs): one row per account and address with the first and the last time it was seen at a sign-in, a launch, a connect or a signed-in request, and the account's Steam id then
+    // (so a deleted account's rows can be kept while its ban lasts: ClearOldIps, DeleteAccount); banned_ips: the banned addresses and ranges (`cidr`), the time and reason, the time it was lifted (the row waits for its Cloudflare rule to go) and the
+    // id of the Cloudflare rule that mirrors it (NULL: none). Like friends, no foreign keys (the rows of a banned account outlive it): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in PlayerTables: `ban-ip` reads every account's rows.
+    const string IpTables = """
+        CREATE TABLE IF NOT EXISTS account_ips (
+            account_id INTEGER NOT NULL, ip TEXT NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL, steam_id64 TEXT,
+            PRIMARY KEY (account_id, ip)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS account_ips_last ON account_ips (last_ts);
+        CREATE TABLE IF NOT EXISTS banned_ips (
+            cidr TEXT PRIMARY KEY, ts INTEGER NOT NULL, reason TEXT NOT NULL, lifted_ts INTEGER, rule_id TEXT,
+            rev INTEGER NOT NULL DEFAULT 1, synced INTEGER NOT NULL DEFAULT 0, last_error TEXT) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS ip_ban_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID;
+        """;
+
+    // the accounts whose addresses are kept past the 14 days: banned now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
+    const string BannedAccounts = "SELECT id FROM accounts WHERE banned = 1 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
+    const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
+
     // every rename (#1268): the account, the handle it left and the one it took, when, and by whom (`self` the player, `admin` the operator). The handle left is reserved for that account for `rename_cooldown_days` (Reserved),
     // so nobody else takes it at once. Like friends, no foreign keys (an older server that does not know the table can still delete or re-id the account): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in
     // PlayerTables: the reservation is looked up across accounts.
@@ -831,6 +849,7 @@ public sealed class Store
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('banned_steam') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE banned_steam ADD COLUMN {column}");
         con.Script(HostBans);  // schema 42 (#937), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(IpTables);  // #1758, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the tables, so `Version` stays
         // schema 44 (#1041), every start and guarded by the table and the columns (not by the version): a trophy shot of another member's kill is that kill's photo (`photos.kill_id`, in the shooter's
         // account), and `taker` is the account whose game took and uploads it (its gallery links it)
         con.Script(HarvestLinks);
@@ -1221,6 +1240,8 @@ public sealed class Store
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
+        con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)
+        con.Exec("UPDATE OR REPLACE account_ips SET account_id = -account_id WHERE account_id = ?", id);  // what stays is evidence, not the account's: under a negative id, so that a restore that takes this user id later does not inherit it
         con.Exec("DELETE FROM bundle_share_payments WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
@@ -1673,16 +1694,27 @@ public sealed class Store
         PurgeDeletions(now);
     }
 
-    /// <summary>Days a hunt's address is kept (`expeditions.ip`); its country and network stay with the hunt.</summary>
+    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts.</summary>
     public const int IpDays = 14;
 
-    /// <summary>Clears the address of every hunt that started more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days; the number of hunts cleared.</summary>
+    /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
+    /// the addresses of an account that is banned now stay (the next purge after its unban clears them). The number of hunts cleared.</summary>
     public int ClearOldIps(long now)
     {
         using var con = Open();
+        var cutoff = now - (IpDays - 1) * 86400L;
+        con.Exec($"DELETE FROM account_ips WHERE last_ts < ? AND NOT {KeptForBan}", cutoff);
+        con.Exec($"DELETE FROM account_ips WHERE account_id < 0 AND NOT {KeptForBan}");  // what a deleted account's ban kept goes at the first purge after the ban ends, young or old
         // ponytail: one statement over every account (Db refuses that for a per-player table, `Unchecked` does not look): it only blanks a column, and it is cheaper than a call per account
         // ponytail: the purge runs once a day, so the cutoff is a day short of the promise: an address is at most IpDays old when it goes. Run it more often (and cut at IpDays) if a day's slack ever matters
-        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {now - (IpDays - 1) * 86400L}");  // the cutoff is a number, formatted in
+        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({BannedAccounts})");  // the cutoff is a number, formatted in
+    }
+
+    /// <summary>The addresses stored for the account (<see cref="IpBans.Seen"/>): address, first and last seen, newest first.</summary>
+    public List<(string Ip, long First, long Last)> AddressesOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT ip, first_ts, last_ts FROM account_ips WHERE account_id = ? ORDER BY last_ts DESC, ip LIMIT 100", account).Select(r => ((string)r[0], (long)r[1], (long)r[2]))];
     }
 
     /// <summary>Delete the deletion times older than the claim cooldown: at startup and in the daily purge.</summary>
