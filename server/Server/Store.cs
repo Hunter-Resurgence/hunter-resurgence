@@ -1688,6 +1688,7 @@ public sealed class Store
         using var con = Open();
         var cutoff = now - (IpDays - 1) * 86400L;
         con.Exec($"DELETE FROM account_ips WHERE last_ts < ? AND NOT {KeptForBan}", cutoff);
+        con.Exec($"DELETE FROM account_ips WHERE account_id < 0 AND NOT {KeptForBan}");  // what a deleted account's ban kept goes at the first purge after the ban ends, young or old
         // ponytail: one statement over every account (Db refuses that for a per-player table, `Unchecked` does not look): it only blanks a column, and it is cheaper than a call per account
         // ponytail: the purge runs once a day, so the cutoff is a day short of the promise: an address is at most IpDays old when it goes. Run it more often (and cut at IpDays) if a day's slack ever matters
         return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({BannedAccounts})");  // the cutoff is a number, formatted in

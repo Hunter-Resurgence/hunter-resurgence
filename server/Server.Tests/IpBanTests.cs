@@ -6,16 +6,17 @@ using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
-/// <summary>Cloudflare's API as the server's IP bans use it (#1758): every call is kept; `Fail` answers a refusal.</summary>
+/// <summary>Cloudflare's API as the server's IP bans use it (#1758), with the rules it holds: every call is kept; `Fail` answers a refusal. The list takes the filters Cloudflare documents (the notes, the mode, the match, the page) and refuses any other, as the real one does for an IPv6 target.</summary>
 sealed class FakeCloudflare : HttpMessageHandler
 {
     public readonly List<(HttpMethod Method, string Path, string? Auth, string Body)> Calls = [];
-    public bool Fail, Echo, Drop;
-    /// <summary>Rules Cloudflare already has (id, value), for the lookup before a create.</summary>
-    public readonly List<(string Id, string Value)> Existing = [];
+    public bool Fail, Echo, Drop, LoseCreate;
+    /// <summary>The rules Cloudflare holds: id, target, value, notes.</summary>
+    public readonly List<(string Id, string Target, string Value, string Notes)> Rules = [];
     /// <summary>Held at a create until the test sets it: the create is in flight.</summary>
     public TaskCompletionSource? HoldCreate;
     int next;
+    static readonly string[] ListFilters = ["notes", "mode", "match", "page", "per_page", "order", "direction"];
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -25,10 +26,35 @@ sealed class FakeCloudflare : HttpMessageHandler
             return new(HttpStatusCode.Forbidden) { Content = new StringContent($$"""{"success":false,"errors":[{"code":"{{request.Headers.Authorization}}","message":"bad {{request.Headers.Authorization}}"}],"result":null}""") };
         if (Fail)
             return new(HttpStatusCode.Forbidden) { Content = new StringContent("""{"success":false,"errors":[{"code":10000,"message":"Authentication error"}],"result":null}""") };
-        if (request.Method == HttpMethod.Post && HoldCreate is { } hold) await hold.Task;
-        var result = request.Method == HttpMethod.Post ? $"{{\"id\":\"rule{++next}\"}}"
-            : request.Method == HttpMethod.Get ? "[" + string.Join(",", Existing.Select(e => $"{{\"id\":\"{e.Id}\",\"notes\":\"server ban\",\"configuration\":{{\"value\":\"{e.Value}\"}}}}")) + "]"
-            : "{\"id\":\"gone\"}";
+        string result;
+        lock (Rules)
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
+                if (query.AllKeys.Any(k => !ListFilters.Contains(k)))
+                    return new(HttpStatusCode.BadRequest) { Content = new StringContent("""{"success":false,"errors":[{"code":1004,"message":"unsupported"}],"result":null}""") };
+                result = "[" + string.Join(",", Rules.Where(r => r.Notes.Contains(query["notes"] ?? "")).Select(r => $"{{\"id\":\"{r.Id}\",\"notes\":\"{r.Notes}\",\"mode\":\"block\",\"configuration\":{{\"target\":\"{r.Target}\",\"value\":\"{r.Value}\"}}}}")) + "]";
+                return new(HttpStatusCode.OK) { Content = new StringContent($"{{\"success\":true,\"errors\":[],\"result\":{result},\"result_info\":{{\"page\":1,\"total_pages\":1}}}}") };
+            }
+        }
+        if (request.Method == HttpMethod.Post)
+        {
+            if (HoldCreate is { } hold) await hold.Task;
+            var body = JsonNode.Parse(Calls[^1].Body)!;
+            string id;
+            lock (Rules) Rules.Add((id = $"rule{++next}", (string)body["configuration"]!["target"]!, (string)body["configuration"]!["value"]!, (string)body["notes"]!));
+            if (LoseCreate) throw new TaskCanceledException("the answer never came");  // made at Cloudflare, no answer here
+            result = $"{{\"id\":\"{id}\"}}";
+        }
+        else
+        {
+            var id = request.RequestUri.AbsolutePath[(request.RequestUri.AbsolutePath.LastIndexOf('/') + 1)..];
+            lock (Rules)
+                if (Rules.RemoveAll(r => r.Id == id) == 0)
+                    return new(HttpStatusCode.NotFound) { Content = new StringContent("""{"success":false,"errors":[{"code":1003,"message":"gone"}],"result":null}""") };
+            result = "{\"id\":\"" + id + "\"}";
+        }
         return new(HttpStatusCode.OK) { Content = new StringContent($"{{\"success\":true,\"errors\":[],\"result\":{result}}}") };
     }
 }
@@ -294,23 +320,73 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var ban = ips.BanAsync("203.0.113.7", "");
         while (!cloudflare.Calls.Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the create is in flight
-        Assert.True((await ips.UnbanAsync("203.0.113.7")).Done);  // no rule id yet: the row goes
+        var unban = ips.UnbanAsync("203.0.113.7");  // waits for its turn at Cloudflare
         cloudflare.HoldCreate.SetResult();
+        Assert.True((await unban).Done);
         Assert.False((await ban).Done!.Mirrored);
-        Assert.Single(cloudflare.Calls, c => c.Method == HttpMethod.Delete && c.Path.EndsWith("/rule1"));  // the rule that arrived late is deleted
+        Assert.Empty(cloudflare.Rules);  // the rule that arrived is deleted by the unban, which reads Cloudflare once the create is over
         Assert.Empty(ips.List());
         Assert.False(ips.Banned("203.0.113.7"));
     }
 
     [Fact]
-    public async Task ARuleThatCloudflareMadeButWhoseAnswerWasLostIsFoundAndUsedNotMadeTwice()
+    public async Task ABanThatCloudflareMadeButNeverAnsweredIsUnbannedBeforeAnySyncAndTheRuleIsStillDeleted()
     {
         var ips = Ips(cloudflareOn: true);
-        cloudflare.Existing.Add(("lost1", "203.0.113.7"));
-        Assert.True((await ips.BanAsync("203.0.113.7", "")).Done!.Mirrored);
-        Assert.DoesNotContain(cloudflare.Calls, c => c.Method == HttpMethod.Post);  // no second rule: Cloudflare would refuse the duplicate for ever
-        Assert.False((await ips.UnbanAsync("203.0.113.7")).Pending);
-        Assert.Contains(cloudflare.Calls, c => c.Method == HttpMethod.Delete && c.Path.EndsWith("/lost1"));
+        cloudflare.LoseCreate = true;
+        Assert.False((await ips.BanAsync("203.0.113.7", "")).Done!.Mirrored);  // the answer was lost: no rule id here
+        Assert.Single(cloudflare.Rules);
+        cloudflare.LoseCreate = false;
+        var (done, pending, _) = await ips.UnbanAsync("203.0.113.7");  // before any sync
+        Assert.True(done && !pending);
+        Assert.Empty(cloudflare.Rules);  // found by its range, not by an id
+        Assert.Empty(ips.List());
+    }
+
+    [Fact]
+    public async Task ABanThatCloudflareMadeButNeverAnsweredIsFoundAndUsedByTheNextTryNotMadeTwice()
+    {
+        var ips = Ips(cloudflareOn: true);
+        cloudflare.LoseCreate = true;
+        await ips.BanAsync("203.0.113.7", "");
+        cloudflare.LoseCreate = false;
+        Assert.Equal((0, 0, 0), await ips.SyncAsync());  // found: nothing is made or removed
+        Assert.Single(cloudflare.Rules);
+        Assert.True(ips.List().Single().Mirrored);
+    }
+
+    [Fact]
+    public async Task ARuleDeletedByHandAtCloudflareIsMadeAgainByASyncAndAnUnknownRuleOfOursIsRemoved()
+    {
+        var ips = Ips(cloudflareOn: true);
+        await ips.BanAsync("203.0.113.7", "");
+        cloudflare.Rules.Clear();  // deleted in the dashboard: the row still has its id
+        cloudflare.Rules.Add(("stray", "ip", "198.51.100.9", "server ban"));  // made by a run whose row is gone
+        cloudflare.Rules.Add(("other", "ip", "198.51.100.10", "someone else's"));  // not ours: never touched
+        Assert.Equal((1, 1, 0), await ips.SyncAsync());
+        Assert.Equal(["198.51.100.10", "203.0.113.7"], cloudflare.Rules.Select(r => r.Value).Order());
+    }
+
+    [Fact]
+    public async Task ABanAndAnUnbanOfOneRangeInAnyOrderEndAsTheLastOfThemSays()
+    {
+        var ips = Ips(cloudflareOn: true);
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(async i => { if (i % 2 == 0) await ips.BanAsync("203.0.113.7", ""); else await ips.UnbanAsync("203.0.113.7"); }));
+        var banned = ips.List().Any(b => !b.Lifted);
+        Assert.Equal(banned ? 1 : 0, cloudflare.Rules.Count);  // one rule if banned at the end, none if not, never two and never a stranded one
+        await ips.UnbanAsync("203.0.113.7");
+        Assert.Empty(cloudflare.Rules);
+    }
+
+    [Fact]
+    public async Task AnIpv6RangeIsListedAndReusedWithoutAnyFilterCloudflareDoesNotTake()
+    {
+        var ips = Ips(cloudflareOn: true);
+        Assert.True((await ips.BanAsync("2001:db8:1:2:3:4:5:6", "")).Done!.Mirrored);  // its /64
+        Assert.True((await ips.BanAsync("2001:db8:1:2:3:4:5:6/128", "")).Done!.Mirrored);  // an ip6 target
+        Assert.Equal(["ip6", "ip_range"], cloudflare.Rules.Select(r => r.Target).Order());
+        Assert.Equal((0, 0, 0), await ips.SyncAsync());
+        Assert.DoesNotContain(cloudflare.Calls, c => c.Method == HttpMethod.Get && c.Path.Contains("configuration"));
     }
 
     [Fact]
@@ -532,6 +608,8 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         await state.Ips.BanAsync("198.51.100.1", "");
         var confirm = signIn.Confirm(Rq("POST", "/auth/confirm", "198.51.100.1", cookie: $"hr_login={login}", body: "csrf=" + login));
         Assert.Equal("/signin/problem?reason=banned", Location(confirm));
+        var again = signIn.Confirm(Rq("POST", "/auth/confirm", "203.0.113.50", cookie: $"hr_login={login}", body: "csrf=" + login));  // the same login from an allowed address
+        Assert.Equal("/signin/problem?reason=banned", Location(again));
         Assert.Equal(200, signIn.PollLink(Rq("GET", "/auth/link/" + code, "203.0.113.50")).Status);  // still pending: nobody was confirmed
         Assert.Contains("pending", Encoding.UTF8.GetString(signIn.PollLink(Rq("GET", "/auth/link/" + code, "203.0.113.50")).Body));
     }
@@ -606,6 +684,46 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         AdminApi.Unban(state, Steam1);
         state.Store.ClearOldIps((long)now);
         Assert.Empty(Of(-one));
+    }
+
+    [Fact]
+    public async Task TheAddressesKeptForADeletedAccountsShortBanGoAtTheFirstPurgeAfterTheBanEndsWhateverTheirAge()
+    {
+        state.Ips.Seen(one, "203.0.113.7");
+        await AdminApi.BanAsync(state, "one", "r", withIps: false);
+        state.Store.DeleteAccount(one);
+        now += Day;  // a one-day ban: the evidence is a day old
+        state.Store.ClearOldIps((long)now);
+        Assert.Equal(["203.0.113.7"], Of(-one));  // the ban lasts
+        AdminApi.Unban(state, Steam1);
+        state.Store.ClearOldIps((long)now);  // the first purge after
+        Assert.Empty(Of(-one));
+        using var con = state.Store.Open();
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM account_ips WHERE account_id < 0"));
+    }
+
+    [Fact]
+    public async Task BanWithIpsOfADeletedAccountsSteamIdReachesTheRowsItsEarlierBanKept()
+    {
+        state.Ips.Seen(one, "203.0.113.7");
+        await AdminApi.BanAsync(state, "one", "r", withIps: false);
+        state.Store.DeleteAccount(one);
+        var (done, _, _) = await AdminApi.BanAsync(state, Steam1, "again", withIps: true);
+        Assert.Null(done!.Account);
+        Assert.Equal(["203.0.113.7/32"], done.Addresses!.Banned.Select(b => b.Range));
+        Assert.True(state.Ips.Banned("203.0.113.7"));
+    }
+
+    [Fact]
+    public void TheMemoriesNeverHoldMoreThanTheirCapAFullOneStopsRememberingAndASweepFreesRoom()
+    {
+        long clock = 1_000_000;
+        var ips = new IpBans(state.Store, [], null, () => clock) { Cap = 50 };
+        for (var i = 0; i < 200; i++) ips.WebRequest("unknown-" + i, "203.0.113." + (i % 250));  // unknown cookies, public addresses: each is one read
+        Assert.True(ips.Remembered <= 100, "two memories of 50: " + ips.Remembered);
+        clock += IpBans.SeenEvery;
+        ips.WebRequest("a-new-cookie", "198.51.100.1");  // the next call sweeps what is five minutes old
+        Assert.True(ips.Remembered <= 2, "after the sweep: " + ips.Remembered);
     }
 
     [Fact]
@@ -702,7 +820,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
 
         cloudflare.Calls.Clear();
         Assert.False((await ips.UnbanAsync("203.0.113.7")).Pending);
-        var call = Assert.Single(cloudflare.Calls);
+        var call = Assert.Single(cloudflare.Calls, c => c.Method == HttpMethod.Delete);  // after the list that finds it
         Assert.Equal(("DELETE", $"/client/v4/zones/{Zone}/firewall/access_rules/rules/rule1"), (call.Method.Method, call.Path));
         Assert.DoesNotContain(ips.List(), b => b.Range == "203.0.113.7/32");
     }
@@ -773,7 +891,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         cloudflare.Fail = false;
         cloudflare.Calls.Clear();
         Assert.True((await ips.BanAsync("203.0.113.8", "")).Done!.Mirrored);
-        Assert.Empty(cloudflare.Calls);
+        Assert.DoesNotContain(cloudflare.Calls, c => c.Method == HttpMethod.Post);  // the rule is still there: it is the ban's again
     }
 
     [Fact]
@@ -781,7 +899,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     {
         var ips = Ips(cloudflareOn: true);
         Assert.False((await ips.BanAsync("198.51.96.0/20", "")).Done!.Mirrored);
-        Assert.Empty(cloudflare.Calls);
+        Assert.DoesNotContain(cloudflare.Calls, c => c.Method == HttpMethod.Post);
         Assert.Contains("Cloudflare has no rule for 198.51.96.0/20", Assert.Single(logs));
         Assert.True(ips.Banned("198.51.100.1"));
     }

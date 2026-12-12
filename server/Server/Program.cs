@@ -934,7 +934,6 @@ void Admin(string[] a)
         var (done, _, error) = AdminApi.BanAsync(loaded, a[1], string.Join(' ', a[2..].Where(w => w != "--with-ips")), withIps).GetAwaiter().GetResult();  // the command line is synchronous
         if (done is null) Die(error!);
         Console.WriteLine($"banned Steam id {done!.Steam}" + (done.Account is { } banned ? $" and its account {banned}" : " (it has no account)"));
-        if (withIps && done.Account is null) Console.WriteLine("it has no account: no address to ban");
         if (done.Addresses is { } addresses)
         {
             foreach (var ban in addresses.Banned) Console.WriteLine($"banned {ban.Range}" + (ban.Mirrored ? "" : " (not mirrored at Cloudflare)"));

@@ -365,12 +365,12 @@ public static class AdminApi
         return (new BanResult(steam, account), 200, null);
     }
 
-    /// <summary><see cref="Ban"/> and, with <paramref name="withIps"/>, the ban of every address of the account it banned (<see cref="IpBans.BanAccountAsync"/>); a Steam id with no account has none.</summary>
+    /// <summary><see cref="Ban"/> and, with <paramref name="withIps"/>, the ban of every address of the account it banned (<see cref="IpBans.BanAccountAsync"/>); a Steam id with no account (deleted) is reached through the Steam id its kept rows carry.</summary>
     public static async Task<(BanResult? Done, int Status, string? Error)> BanAsync(State state, string who, string? reason, bool withIps)
     {
         var (done, status, error) = Ban(state, who, reason);
-        if (done is { Account: { } account } && withIps)
-            done = done with { Addresses = await state.Ips.BanAccountAsync(account, (reason ?? "").Trim()) };
+        if (done is not null && withIps)
+            done = done with { Addresses = await state.Ips.BanAccountAsync(done.Account, done.Steam, (reason ?? "").Trim()) };
         return (done, status, error);
     }
 

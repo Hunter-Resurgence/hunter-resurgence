@@ -573,6 +573,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (Current(r) is not { Account: { } account } login || (login.Link is null && login.App is null)
             || (login.Link is { } code && !links.ContainsKey(code)))
             return Problem(r, "expired");
+        if (login.Banned is not null) return Problem(r, "banned");  // a refused confirmation is final: a second one from an allowed address completes nothing
         if (r.Method == "GET") return Redirect(Page(r, "confirm"));
         if (!OwnPost(r) || (Py.ParseQs(Encoding.UTF8.GetString(r.Body)).TryGetValue("csrf", out var csrf) ? csrf[0] : "") != login.Id)
             return Problem(r, "form");
