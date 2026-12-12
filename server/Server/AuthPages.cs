@@ -48,6 +48,7 @@ public static class AuthPages
           poll(j.code)})};
         if($('play'))$('play').onclick=function(){call('POST','/auth/launch',function(s,j){
           if(s==200&&j&&j.url){if(window.ewlauncher)ewlauncher.startGame(j.url);else say('Open this page in the launcher to play.')}
+          else if(j&&j.error=='launcher_too_old')say('This launcher is too old to start a hunt. Download the new one with the link below.');
           else{say('Could not start the game. Sign in again.');if(s==401)location.reload()}},'lang='+LANG)};
         $('new').onclick=function(){if(window.ewlauncher&&ewlauncher.openURL){ewlauncher.openURL('hunter-resurgence://open');ewlauncher.exitLauncher()}
           else say('Open this page in the original launcher to open the new one.')};
