@@ -760,6 +760,17 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ABanRowEditedByHandIntoNoRangeIsSkippedSoSignInWorksAndTheOtherBansHold()
+    {
+        using (var con = state.Store.Open()) con.Exec("INSERT INTO banned_ips (cidr, ts, reason) VALUES ('not a range', 1, '')");
+        await state.Ips.BanAsync("203.0.113.7", "");
+        Assert.Equal("/", Location(await SignInFrom("198.51.100.1")));  // not a lock-out for everyone
+        Assert.Equal("/signin/problem?reason=banned", Location(await SignInFrom("203.0.113.7")));
+        Assert.Contains(logs, l => l.StartsWith("ip ban: 1 ban row(s) whose cidr is no range skipped") && !l.Contains("not a range"));
+        Assert.Equal(["203.0.113.7/32", "not a range"], state.Ips.List().Select(b => b.Range).Order());  // the operator sees it to fix it
+    }
+
+    [Fact]
     public async Task ABannedAddressOfTheLauncherIsRefusedAtTheExchange()
     {
         await state.Ips.BanAsync("203.0.113.7", "");

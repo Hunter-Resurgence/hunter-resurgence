@@ -186,8 +186,10 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         int started;
         lock (gate) started = generation;
         using var con = store.Open();
-        // a row that now overlaps a trusted proxy (added to the settings since) or is no longer a range that may be banned is not enforced
-        var ranges = con.Rows("SELECT cidr FROM banned_ips WHERE lifted_ts IS NULL").Select(r => IPNetwork.Parse((string)r[0])).Where(n => IpRange.Refusal(n, proxies) is null).ToArray();
+        // a row that now overlaps a trusted proxy (added to the settings since) or is no longer a range that may be banned is not enforced; nor is one edited by hand into no range, which must not lock every player out
+        var rows = con.Rows("SELECT cidr FROM banned_ips WHERE lifted_ts IS NULL").Select(r => IPNetwork.TryParse((string)r[0], out var n) ? n : (IPNetwork?)null).ToList();
+        if (rows.Count(n => n is null) is > 0 and var bad) log($"ip ban: {bad} ban row(s) whose cidr is no range skipped, not enforced (ban-ip --list shows them)");
+        var ranges = rows.OfType<IPNetwork>().Where(n => IpRange.Refusal(n, proxies) is null).ToArray();
         lock (gate)
         {
             if (started != generation) return;
@@ -445,8 +447,8 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         var seen = con.UncheckedRows("SELECT account_id, ip FROM account_ips WHERE account_id > 0 UNION SELECT account_id, ip FROM expeditions WHERE ip IS NOT NULL").Select(r => ((long)r[0], IpRange.Address((string)r[1]))).Where(s => s.Item2 is not null).ToList();
         return [.. con.Rows("SELECT cidr, ts, reason, rule_id, lifted_ts, synced < rev, last_error FROM banned_ips ORDER BY ts DESC, cidr").Select(r =>
         {
-            var range = IPNetwork.Parse((string)r[0]);
-            return new IpBanRow((string)r[0], (long)r[1], (string)r[2], r[3] is string, r[4] is long, [.. seen.Where(s => range.Contains(s.Item2!)).Select(s => s.Item1).Distinct().Order()],
+            var accounts = IPNetwork.TryParse((string)r[0], out var range) ? seen.Where(s => range.Contains(s.Item2!)).Select(s => s.Item1).Distinct().Order().ToList() : [];  // a cidr edited by hand into no range is listed, with no accounts
+            return new IpBanRow((string)r[0], (long)r[1], (string)r[2], r[3] is string, r[4] is long, [.. accounts],
                 cloudflare is not null && (long)r[5]! != 0, r[6] as string);
         })];
     }
