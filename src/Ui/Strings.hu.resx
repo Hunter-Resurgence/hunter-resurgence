@@ -1603,9 +1603,9 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>A szolgáltatást úgy nyújtjuk, ahogy van: nincs garancia arra, hogy működik, elérhető marad vagy megőrzi az adataidat.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>A szolgáltatás és a fiókok bármikor megváltozhatnak vagy megszűnhetnek.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Viselkedési szabályok</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne zaklass és ne sértegess más vadászokat, ne használd más fiókját, ne támadd meg és ne terheld túl a szolgáltatást, és ne tölts fel olyan mentést, amely nem a tiéd.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne zaklass és ne sértegess más vadászokat, ne használd más fiókját, és ne engedd, hogy más használja a tiédet (ide tartozik a bejelentkezésed, a sütijeid vagy a tokenjeid megosztása is), ne igényelj olyan archivált profilt, és ne tölts fel olyan mentést, amely nem a tiéd, továbbá ne támadd meg és ne terheld túl a szolgáltatást.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Ne használj csalásokat, memóriaszerkesztést vagy módosított játékfájlokat.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Az üzemeltető felfüggesztheti a szabályokat megszegő fiókokat.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Az üzemeltető felfüggesztheti vagy kitilthatja az összes érintett fiókot, ha ezeket a szabályokat megszegik.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Maga a játék a saját licence alatt marad; ezek a feltételek ezen nem változtatnak.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Az adataid kezelését a(z) {0} oldal ismerteti.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Ki üzemelteti ezt a szolgáltatást</value></data>

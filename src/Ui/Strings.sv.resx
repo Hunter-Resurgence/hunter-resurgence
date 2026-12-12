@@ -1603,9 +1603,9 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>Tjänsten tillhandahålls i befintligt skick, utan garanti för att den fungerar, förblir tillgänglig eller behåller dina uppgifter.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Tjänsten och dess konton kan ändras eller upphöra när som helst.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Uppföranderegler</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Trakassera eller förolämpa inte andra jägare, använd inte någon annans konto, attackera eller överbelasta inte tjänsten och ladda inte upp en säkerhetskopia som inte är din.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Trakassera eller förolämpa inte andra jägare, använd inte någon annans konto och låt inte någon annan använda ditt (det gäller även att dela din inloggning, dina cookies eller dina tokens), gör inte anspråk på en arkiverad profil och ladda inte upp en säkerhetskopia som inte är din, och attackera eller överbelasta inte tjänsten.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Använd inte fusk, minnesredigering eller modifierade spelfiler.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operatören kan stänga av konton som bryter mot dessa regler.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operatören kan tillfälligt eller permanent stänga av alla inblandade konton när dessa regler bryts.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Själva spelet omfattas av sin egen licens; dessa villkor ändrar inte den.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Hur dina uppgifter hanteras förklaras på sidan {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Vem som driver tjänsten</value></data>

@@ -1603,9 +1603,9 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>Hizmet olduğu gibi sunulur; çalışacağı, erişilebilir kalacağı veya verilerinizi saklayacağı garanti edilmez.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Hizmet ve hesapları herhangi bir zamanda değişebilir veya sona erebilir.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Davranış kuralları</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Diğer avcılara taciz veya hakaret etmeyin, başkasının hesabını kullanmayın, hizmete saldırmayın veya onu aşırı yüklemeyin, size ait olmayan bir yedek yüklemeyin.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Diğer avcılara taciz veya hakaret etmeyin, başkasının hesabını kullanmayın ve kendi hesabınızı başkasının kullanmasına izin vermeyin (buna oturum açma bilgilerinizi, çerezlerinizi veya token'larınızı paylaşmak da dahildir), size ait olmayan arşivlenmiş bir profili talep etmeyin veya size ait olmayan bir yedek yüklemeyin, hizmete saldırmayın veya onu aşırı yüklemeyin.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Hile, bellek düzenleme veya değiştirilmiş oyun dosyaları kullanmayın.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operatör, bu kuralları ihlal eden hesapları askıya alabilir.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operatör, bu kurallar ihlal edildiğinde ilgili tüm hesapları askıya alabilir veya yasaklayabilir.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Oyunun kendisi kendi lisansı altında kalır; bu koşullar onu değiştirmez.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Verilerinizin nasıl işlendiği {0} sayfasında açıklanır.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Bu hizmeti kim yürütüyor</value></data>

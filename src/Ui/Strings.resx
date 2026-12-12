@@ -1603,9 +1603,9 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>The service is provided as it is, with no guarantee that it works, stays available or keeps your data.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>The service and its accounts can change or stop at any time.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Rules of conduct</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Do not harass or insult other hunters, use another person's account, attack or overload the service, or upload a backup that is not yours.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Do not harass or insult other hunters, use another person's account or let someone else use yours (this includes sharing your sign-in, cookies or tokens), claim an archived profile or upload a backup that is not yours, or attack or overload the service.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Do not use cheats, memory editing or modified game files.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend accounts that break these rules.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend or ban every account involved when these rules are broken.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>The game itself stays under its own license; these terms do not change it.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>How your data is handled is explained on the {0} page.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Who runs this service</value></data>
