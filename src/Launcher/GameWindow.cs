@@ -37,8 +37,8 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
     /// <summary>The control reported that its rebuild after a display change failed (<see cref="LauncherLog.FromDisplayChange"/>).</summary>
     public void DrawingLost() => drawingLost = true;
 
-    /// <summary>The page control has to be built again: its drawing was lost, no game runs (a rebuild tears the browser down for a moment, which a running game does not need), the window is shown and no question is open.</summary>
-    public bool NeedsRedraw => drawingLost && rebuilds < MaxRebuilds && !game.Running && !Asking && get() != WindowState.Minimized;
+    /// <summary>The page control has to be built again: its drawing was lost, the window is shown (after a game, or brought back by hand during one, #1749: the swap of the control touches only the window's own content, never the game or the window's focus, order or state) and no question is open.</summary>
+    public bool NeedsRedraw => drawingLost && rebuilds < MaxRebuilds && !Asking && get() != WindowState.Minimized;
 
     /// <summary>The page control was built again.</summary>
     public void Redrawn() { drawingLost = false; rebuilds++; }
