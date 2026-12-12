@@ -1,0 +1,289 @@
+// The addresses the players used (one row per account and address) and the bans of addresses and ranges, mirrored as Cloudflare IP Access Rules (docs/server.md#network-logs).
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+
+namespace Resurgence.Server;
+
+/// <summary>Addresses as the server keeps them (IPv4-mapped IPv6 as IPv4) and the ranges an operator bans.</summary>
+public static class IpRange
+{
+    /// <summary>The address in <paramref name="text"/>, an IPv4-mapped one as IPv4; null when it is not an address (an IPv4 address has four parts).</summary>
+    public static IPAddress? Address(string? text)
+    {
+        text = text?.Trim();
+        if (string.IsNullOrEmpty(text) || !IPAddress.TryParse(text, out var ip) || ip.AddressFamily == AddressFamily.InterNetwork && text.Count(c => c == '.') != 3) return null;
+        return ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip;
+    }
+
+    /// <summary>The range an operator means by `ip` or `ip/prefix`: a single IPv4 address is that address, a single IPv6 address is its /64 (a home connection's addresses change inside it), a range is exactly that
+    /// range (host bits cleared). Null: not an address or a range.</summary>
+    public static IPNetwork? Parse(string? text)
+    {
+        text = text?.Trim() ?? "";
+        var slash = text.IndexOf('/');
+        if (Address(slash < 0 ? text : text[..slash]) is not { } ip) return null;
+        var v4 = ip.AddressFamily == AddressFamily.InterNetwork;
+        if (slash < 0) return Of(ip, v4 ? 32 : 64);
+        return int.TryParse(text[(slash + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var prefix) && prefix <= (v4 ? 32 : 128) ? Of(ip, prefix) : null;
+    }
+
+    static IPNetwork Of(IPAddress ip, int prefix)
+    {
+        var bytes = ip.GetAddressBytes();
+        for (var i = 0; i < bytes.Length; i++)
+            bytes[i] &= (byte)(prefix >= (i + 1) * 8 ? 255 : prefix <= i * 8 ? 0 : 255 << (8 - (prefix - i * 8)));
+        return new IPNetwork(new IPAddress(bytes), prefix);
+    }
+
+    static readonly IPNetwork[] NotPublic = [.. new[]
+    {
+        "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3",
+        "::/128", "::1/128", "fc00::/7", "fe80::/10", "fec0::/10", "ff00::/8",
+    }.Select(IPNetwork.Parse)];
+
+    static bool Overlap(IPNetwork a, IPNetwork b) => a.Contains(b.BaseAddress) || b.Contains(a.BaseAddress);  // ranges are nested or apart
+
+    /// <summary>Why <paramref name="range"/> must not be banned, null when it may be: it holds a private, loopback, link-local, shared (CGNAT) or multicast address, or one of the trusted proxies (a ban would lock the server's own front out).</summary>
+    public static string? Refusal(IPNetwork range, IReadOnlyList<IPNetwork> proxies) =>
+        NotPublic.Any(n => Overlap(range, n)) ? "holds a private, loopback, link-local or shared address"
+        : proxies.Any(p => Overlap(range, p)) ? "holds a trusted proxy" : null;
+}
+
+/// <summary>What a ban did: the range (as written in the list) and whether Cloudflare has its rule.</summary>
+public sealed record IpBanResult(string Range, bool Mirrored);
+
+/// <summary>A row of `ban-ip --list`: Lifted is a lifted ban whose Cloudflare rule is still there (<see cref="IpBans.SyncAsync"/> removes it); Accounts are the accounts seen on the range (<see cref="IpBans.List"/>).</summary>
+public sealed record IpBanRow(string Range, long Ts, string Reason, bool Mirrored, bool Lifted, List<long> Accounts);
+
+/// <summary>The ban's addresses of an account (<see cref="IpBans.BanAccountAsync"/>): the ranges banned, and the addresses it did not ban with why.</summary>
+public sealed record AccountIpBans(List<IpBanResult> Banned, List<string> Skipped);
+
+/// <summary>The addresses of the accounts, the bans of addresses and their mirror at Cloudflare. A ban is a row of `banned_ips` (<paramref name="store"/>; the command line and the server share the database), and <see cref="Banned"/> reads
+/// the active ones from a copy that is at most <see cref="Reload"/> ms old (a ban made in this process counts at once). <paramref name="proxies"/> are never banned.</summary>
+public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, CloudflareRules? cloudflare, Func<long> now, Action<string>? log = null)
+{
+    /// <summary>Seconds a row's `last_ts` may lag: an address already written for the account is not written again for this long, so a page load costs no write.</summary>
+    public const int SeenEvery = 300;
+    public const int Reload = 5000;
+    readonly Action<string> log = log ?? Console.WriteLine;
+    readonly ConcurrentDictionary<(long, string), long> written = new();
+    readonly ConcurrentDictionary<string, long> resolved = new();
+    volatile IPNetwork[] active = [];
+    long loaded = -1_000_000;
+
+    /// <summary>The bans of this server: a state's own, with the settings' trusted proxies and Cloudflare rule when the server or the command line has them.</summary>
+    public static IpBans For(State state, IReadOnlyList<IPNetwork>? proxies, JsonObject cfg, HttpClient? http = null) =>
+        state.Ips = new(state.Store, proxies ?? [], CloudflareRules.FromCfg(cfg, http), () => (long)state.Clock());
+
+    // ---- the addresses
+
+    static IPAddress? Recordable(string? text) => IpRange.Address(text) is { } ip && Places.Public(ip) ? ip : null;
+
+    /// <summary>A request that carries the session cookie <paramref name="cookie"/>, from <paramref name="text"/>: from a banned address it ends the session (the player is signed out), else the session's account used the address (<see cref="Seen"/>).</summary>
+    public void WebRequest(string cookie, string? text)
+    {
+        if (Banned(text)) store.DeleteWebSession(cookie);
+        else if (Recordable(text) is not null)
+        {
+            var (key, at) = (Store.Hash(cookie) + text, now());  // the session's hash, never the cookie itself
+            if (resolved.TryGetValue(key, out var last) && at - last < SeenEvery) return;  // a page's dozen requests are one read of the session
+            if (store.ResolveWebSession(cookie) is not { } account) return;
+            Seen(account, text);
+            if (resolved.Count > 50_000) resolved.Clear();
+            resolved[key] = at;
+        }
+    }
+
+    /// <summary>The account used this address now: its row is made, or its `last_ts` moved (at most every <see cref="SeenEvery"/> seconds). Private, loopback and unknown addresses are not recorded.</summary>
+    public void Seen(long account, string? text)
+    {
+        if (Recordable(text) is not { } ip) return;
+        var (key, at) = (ip.ToString(), now());
+        if (written.TryGetValue((account, key), out var last) && at - last < SeenEvery) return;
+        if (written.Count > 50_000) written.Clear();  // ponytail: forgets every pair at once (each costs one write again); a smarter eviction if that ever shows
+        using var con = store.Open();
+        con.Exec("INSERT INTO account_ips (account_id, ip, first_ts, last_ts, steam_id64) VALUES (?1, ?2, ?3, ?3, (SELECT steam_id64 FROM accounts WHERE id = ?1)) ON CONFLICT (account_id, ip) DO UPDATE SET last_ts = ?3", account, key, at);
+        written[(account, key)] = at;
+    }
+
+    // ---- the bans
+
+    /// <summary>Is the address inside a ban now.</summary>
+    public bool Banned(string? text)
+    {
+        if (IpRange.Address(text) is not { } ip) return false;
+        if (Environment.TickCount64 - loaded >= Reload) Load();
+        return active.Any(n => n.Contains(ip));
+    }
+
+    void Load()
+    {
+        using var con = store.Open();
+        active = [.. con.Rows("SELECT cidr FROM banned_ips WHERE lifted_ts IS NULL").Select(r => IPNetwork.Parse((string)r[0]))];
+        loaded = Environment.TickCount64;
+    }
+
+    /// <summary>Bans the address or range (<see cref="IpRange.Parse"/>) and mirrors it at Cloudflare; a ban again replaces the time and the reason. Error says why Done is null: not an address, or a range that must stay open.</summary>
+    public async Task<(IpBanResult? Done, string? Error)> BanAsync(string target, string reason)
+    {
+        if (IpRange.Parse(target) is not { } range) return (null, $"{target.Trim()} is not an IP address or a range");
+        if (IpRange.Refusal(range, proxies) is { } refused) return (null, $"{range} {refused}: not banned");
+        var cidr = range.ToString();
+        reason = reason.Trim();
+        using (var con = store.Open())
+            con.Exec("INSERT INTO banned_ips (cidr, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (cidr) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL", cidr, now(), reason.Length > 200 ? reason[..200] : reason);
+        loaded = -1_000_000;
+        return (new(cidr, await MirrorAsync(cidr, range)), null);
+    }
+
+    /// <summary>Makes sure Cloudflare has the rule of an active ban; a failure is logged and the ban stays as it is, not mirrored.</summary>
+    async Task<bool> MirrorAsync(string cidr, IPNetwork range)
+    {
+        using var con = store.Open();
+        if (con.Scalar("SELECT rule_id FROM banned_ips WHERE cidr = ?", cidr) is string) return true;
+        if (cloudflare is null) return false;
+        try
+        {
+            var id = await cloudflare.CreateAsync(range);
+            con.Exec("UPDATE banned_ips SET rule_id = ? WHERE cidr = ?", id, cidr);
+            return true;
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
+        {
+            log($"ip ban {cidr}: not mirrored at Cloudflare: {e.Message}");
+            return false;
+        }
+    }
+
+    /// <summary>Lifts the ban of the address or range as <see cref="BanAsync"/> reads it and removes its Cloudflare rule. Done false (with Error): it was not banned. Pending: the rule could not be removed (logged); the ban is listed as lifted until <see cref="SyncAsync"/>.</summary>
+    public async Task<(bool Done, bool Pending, string? Error)> UnbanAsync(string target)
+    {
+        if (IpRange.Parse(target) is not { } range) return (false, false, $"{target.Trim()} is not an IP address or a range");
+        var cidr = range.ToString();
+        using var con = store.Open();
+        if (con.Rows("SELECT rule_id FROM banned_ips WHERE cidr = ? AND lifted_ts IS NULL", cidr).FirstOrDefault() is not { } row) return (false, false, $"{cidr} is not banned");
+        con.Exec("UPDATE banned_ips SET lifted_ts = ? WHERE cidr = ?", now(), cidr);
+        loaded = -1_000_000;
+        return (true, !await Unmirror(con, cidr, row[0] as string), null);
+    }
+
+    async Task<bool> Unmirror(Db con, string cidr, string? rule)
+    {
+        if (rule is not null)
+        {
+            if (cloudflare is null) return false;
+            try { await cloudflare.DeleteAsync(rule); }
+            catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
+            {
+                log($"ip unban {cidr}: the Cloudflare rule is still there: {e.Message}");
+                return false;
+            }
+        }
+        con.Exec("DELETE FROM banned_ips WHERE cidr = ? AND lifted_ts IS NOT NULL", cidr);
+        return true;
+    }
+
+    /// <summary>Bans every address the account used in the stored window (its connects' too), an IPv6 address as its /64. An address that may not be banned (a private one a hunt of a LAN host recorded) is listed in Skipped.</summary>
+    public async Task<AccountIpBans> BanAccountAsync(long account, string reason)
+    {
+        List<string> seen;
+        using (var con = store.Open(account))
+            seen = [.. con.Rows("SELECT ip FROM account_ips WHERE account_id = $a UNION SELECT ip FROM expeditions WHERE account_id = $a AND ip IS NOT NULL").Select(r => (string)r[0])];
+        var done = new AccountIpBans([], []);
+        foreach (var range in seen.Select(IpRange.Parse).Where(r => r is not null).Select(r => r!.Value.ToString()).Distinct())
+        {
+            var (ban, error) = await BanAsync(range, reason);
+            if (ban is not null) done.Banned.Add(ban);
+            else done.Skipped.Add(error!);
+        }
+        foreach (var bad in seen.Where(s => IpRange.Parse(s) is null)) done.Skipped.Add($"{bad} is not an address");
+        return done;
+    }
+
+    /// <summary>Every ban, newest first, with the accounts stored for an address in its range.</summary>
+    public List<IpBanRow> List()
+    {
+        using var con = store.Open();
+        var seen = con.Rows("SELECT DISTINCT account_id, ip FROM account_ips").Select(r => ((long)r[0], IpRange.Address((string)r[1]))).Where(s => s.Item2 is not null).ToList();
+        return [.. con.Rows("SELECT cidr, ts, reason, rule_id, lifted_ts FROM banned_ips ORDER BY ts DESC, cidr").Select(r =>
+        {
+            var range = IPNetwork.Parse((string)r[0]);
+            return new IpBanRow((string)r[0], (long)r[1], (string)r[2], r[3] is string, r[4] is long, [.. seen.Where(s => range.Contains(s.Item2!)).Select(s => s.Item1).Distinct().Order()]);
+        })];
+    }
+
+    /// <summary>Makes Cloudflare match the bans: a rule for every active ban that has none, and the removal of the rules of lifted bans. The counts of each and of the failures (logged); throws when the settings have no token and zone.</summary>
+    public async Task<(int Created, int Removed, int Failed)> SyncAsync()
+    {
+        if (cloudflare is null) throw new InvalidOperationException("cloudflare_api_token and cloudflare_zone_id are not set");
+        (int created, int removed, int failed) = (0, 0, 0);
+        using var con = store.Open();
+        foreach (var r in con.Rows("SELECT cidr, rule_id, lifted_ts FROM banned_ips WHERE rule_id IS NULL AND lifted_ts IS NULL OR rule_id IS NOT NULL AND lifted_ts IS NOT NULL"))
+        {
+            var (cidr, rule) = ((string)r[0], r[1] as string);
+            var lifted = r[2] is long;
+            if (!(lifted ? await Unmirror(con, cidr, rule) : await MirrorAsync(cidr, IPNetwork.Parse(cidr)))) failed++;
+            else if (lifted) removed++;
+            else created++;
+        }
+        return (created, removed, failed);
+    }
+}
+
+/// <summary>The Cloudflare IP Access Rules of the zone (`/zones/{zone}/firewall/access_rules/rules`, token scope Zone: Firewall Services Edit): one `block` rule per ban. The token is only ever in the request's header: it is in no log line, error or reply.</summary>
+public sealed class CloudflareRules(HttpClient http, string token, string zone)
+{
+    const string Api = "https://api.cloudflare.com/client/v4/zones/";
+
+    /// <summary>On when both `cloudflare_api_token` and `cloudflare_zone_id` are set (<see cref="Settings"/>), else null: Cloudflare is never called.</summary>
+    public static CloudflareRules? FromCfg(JsonObject cfg, HttpClient? http = null) =>
+        (string?)cfg["cloudflare_api_token"] is { } token && (string?)cfg["cloudflare_zone_id"] is { } zone ? new(http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1 << 20 }, token, zone) : null;
+
+    /// <summary>The rule's target and value for a range, null when Cloudflare has no rule for it: it takes an address, IPv4 /24 and /16 and IPv6 /64, /48 and /32 ranges.</summary>
+    static (string Target, string Value)? Configuration(IPNetwork range) => (range.BaseAddress.AddressFamily, range.PrefixLength) switch
+    {
+        (AddressFamily.InterNetwork, 32) => ("ip", range.BaseAddress.ToString()),
+        (AddressFamily.InterNetworkV6, 128) => ("ip6", range.BaseAddress.ToString()),
+        (AddressFamily.InterNetwork, 16 or 24) or (AddressFamily.InterNetworkV6, 32 or 48 or 64) => ("ip_range", range.ToString()),
+        _ => null,
+    };
+
+    /// <summary>Creates the block rule and returns its id. InvalidOperationException (with Cloudflare's own message, never the token) for a refusal or a range Cloudflare has no rule for.</summary>
+    public async Task<string> CreateAsync(IPNetwork range)
+    {
+        if (Configuration(range) is not var (target, value)) throw new InvalidOperationException($"Cloudflare has no rule for {range}");
+        var body = new JsonObject { ["mode"] = "block", ["configuration"] = new JsonObject { ["target"] = target, ["value"] = value }, ["notes"] = "server ban" };
+        var reply = await SendAsync(HttpMethod.Post, "firewall/access_rules/rules", body);
+        return (string?)reply?["result"]?["id"] is { Length: > 0 } id ? id : throw new InvalidOperationException("Cloudflare answered without a rule id");
+    }
+
+    /// <summary>Deletes the rule; one that is already gone (404) counts as deleted.</summary>
+    public async Task DeleteAsync(string rule)
+    {
+        if (rule.Any(c => !char.IsAsciiLetterOrDigit(c))) throw new InvalidOperationException("not a Cloudflare rule id");
+        await SendAsync(HttpMethod.Delete, "firewall/access_rules/rules/" + rule, null, missingIsFine: true);
+    }
+
+    async Task<JsonNode?> SendAsync(HttpMethod method, string path, JsonNode? body, bool missingIsFine = false)
+    {
+        using var request = new HttpRequestMessage(method, Api + zone + "/" + path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null) request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+        using var response = await http.SendAsync(request);
+        if (missingIsFine && response.StatusCode == HttpStatusCode.NotFound) return null;
+        var text = await response.Content.ReadAsStringAsync();
+        JsonNode? reply = null;
+        try { reply = JsonNode.Parse(text); }
+        catch (JsonException) { }
+        if (response.IsSuccessStatusCode && (bool?)reply?["success"] == true) return reply;
+        var why = reply?["errors"] is JsonArray { Count: > 0 } errors ? $": {(string?)errors[0]?["message"]} (code {errors[0]?["code"]})" : "";
+        throw new InvalidOperationException($"Cloudflare answered {(int)response.StatusCode}{why}");
+    }
+}

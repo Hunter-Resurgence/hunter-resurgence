@@ -2,6 +2,7 @@
 // grants of items and currency, item definitions and the latest misses. Errors are RFC 7807 problem details.
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Resurgence.Server;
@@ -216,16 +217,61 @@ public static class AdminApi
                               + "most playtime first: the hunts since `playtime_since`, the gm$ of the harvests (`CSS Reward` wallet rows) on the hunts' reserves and, apart, the mission, community, daily and dog rewards since then. No 5-player floor. "
                               + "Computed on demand and kept an hour, like `GET /stats/hunting`.").ProducesProblem(503);
 
-        admin.MapPost("/ban", Results<Ok<BanResult>, ProblemHttpResult> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the ban, at most 200 characters")] string? reason) =>
+        admin.MapPost("/ban", async Task<Results<Ok<BanResult>, ProblemHttpResult>> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the ban, at most 200 characters")] string? reason,
+                                                                                    [Description("true: also ban every address the account used in the stored window (an IPv6 address as its /64), as `POST /admin/ban-ip` does")] bool? withIps) =>
             {
                 if (state is null) return NoState();
-                var (done, status, error) = Ban(state, who ?? "", reason);
+                var (done, status, error) = await BanAsync(state, who ?? "", reason, withIps ?? false);
                 return done is { } ban ? TypedResults.Ok(ban) : TypedResults.Problem(error, statusCode: status, title: status == 404 ? "Unknown account" : "No Steam id");
             })
              .WithName("BanSteamId").WithSummary("Ban a Steam id and its current account")
              .WithDescription("The Steam id can sign in no more, deleting the account does not lift the ban, and `banned` is set on its current account (its tokens stop working, public reads skip it). "
-                              + "`who` is an account (user id or handle) or a Steam id itself, 17 digits. Repeating replaces the reason. `{steam, account}`; 404 for an account that does not exist, 409 for one without a Steam id.")
+                              + "`who` is an account (user id or handle) or a Steam id itself, 17 digits. Repeating replaces the reason. `{steam, account}`; 404 for an account that does not exist, 409 for one without a Steam id. "
+                              + "With `withIps` the reply also has `addresses`: `{banned: [{range, mirrored}], skipped: [why]}`, the ranges banned and the addresses of the account that may not be banned.")
              .ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
+
+        admin.MapPost("/ban-ip", async Task<Results<Ok<IpBanResult>, ProblemHttpResult>> ([Description("An IP address or a range (`address/prefix`)")] string? target, [Description("Why; kept with the ban, at most 200 characters")] string? reason) =>
+            {
+                if (state is null) return NoState();
+                var (done, error) = await state.Ips.BanAsync(target ?? "", reason ?? "");
+                return done is { } ban ? TypedResults.Ok(ban) : TypedResults.Problem(error, statusCode: 400, title: "Not banned");
+            })
+             .WithName("BanIp").WithSummary("Ban an IP address or a range")
+             .WithDescription("An IPv4 address bans that address, an IPv6 address its /64, a range exactly that range. Sign-in, Start game and the game's connect from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. "
+                              + "The ban is also made a Cloudflare IP Access Rule (settings `cloudflare_api_token` and `cloudflare_zone_id`); `mirrored` is false when they are unset or Cloudflare refused (logged; `POST /admin/ban-ip/sync` tries again). "
+                              + "Repeating replaces the reason. 400 for something that is not an address or range, and for a range with a private, loopback, link-local or shared address or a `trusted_proxies` entry in it.")
+             .ProducesProblem(400).ProducesProblem(503);
+
+        admin.MapPost("/unban-ip", async Task<Results<Ok<IpUnbanResult>, ProblemHttpResult>> ([Description("The address or range as it was banned")] string? target) =>
+            {
+                if (state is null) return NoState();
+                var (done, pending, error) = await state.Ips.UnbanAsync(target ?? "");
+                return done ? TypedResults.Ok(new IpUnbanResult(IpRange.Parse(target)!.Value.ToString(), pending)) : TypedResults.Problem(error, statusCode: error!.EndsWith("banned") ? 404 : 400, title: "Not lifted");
+            })
+             .WithName("UnbanIp").WithSummary("Lift the ban of an IP address or a range")
+             .WithDescription("`{range, pending}`: `pending` is true when its Cloudflare rule could not be removed (logged; `POST /admin/ban-ip/sync` removes it). 400 for something that is not an address or range, 404 for one that is not banned.")
+             .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
+
+        admin.MapGet("/ban-ip", Results<Ok<List<IpBanRow>>, ProblemHttpResult> () => state is null ? NoState() : TypedResults.Ok(state.Ips.List()))
+             .WithName("GetIpBans").WithSummary("The banned IP addresses and ranges, newest first")
+             .WithDescription("Each `{range, ts, reason, mirrored, lifted, accounts}`: `mirrored` is whether Cloudflare has the rule, `lifted` a lifted ban whose rule is still at Cloudflare, `accounts` the accounts with a stored address in the range.").ProducesProblem(503);
+
+        admin.MapPost("/ban-ip/sync", async Task<Results<Ok<IpSyncResult>, ProblemHttpResult>> () =>
+            {
+                if (state is null) return NoState();
+                try
+                {
+                    var (created, removed, failed) = await state.Ips.SyncAsync();
+                    return TypedResults.Ok(new IpSyncResult(created, removed, failed));
+                }
+                catch (InvalidOperationException e)
+                {
+                    return TypedResults.Problem(e.Message, statusCode: 409, title: "No Cloudflare settings");
+                }
+            })
+             .WithName("SyncIpBans").WithSummary("Make Cloudflare's IP Access Rules match the bans")
+             .WithDescription("Creates the rule of every ban that has none and removes the rules of lifted bans: `{created, removed, failed}` (a failure is logged and tried again by the next sync). 409 without `cloudflare_api_token` and `cloudflare_zone_id`.")
+             .ProducesProblem(409).ProducesProblem(503);
 
         admin.MapPost("/unban", Results<Ok<BanResult>, ProblemHttpResult> ([Description("The Steam id, 17 digits")] string? steam) =>
             {
@@ -316,6 +362,15 @@ public static class AdminApi
         var why = (reason ?? "").Trim();
         var account = state.Store.Ban(steam, why.Length > 200 ? why[..200] : why, (long)state.Clock());
         return (new BanResult(steam, account), 200, null);
+    }
+
+    /// <summary><see cref="Ban"/> and, with <paramref name="withIps"/>, the ban of every address of the account it banned (<see cref="IpBans.BanAccountAsync"/>); a Steam id with no account has none.</summary>
+    public static async Task<(BanResult? Done, int Status, string? Error)> BanAsync(State state, string who, string? reason, bool withIps)
+    {
+        var (done, status, error) = Ban(state, who, reason);
+        if (done is { Account: { } account } && withIps)
+            done = done with { Addresses = await state.Ips.BanAccountAsync(account, (reason ?? "").Trim()) };
+        return (done, status, error);
     }
 
     /// <summary>`admin unban`: lifts the ban of a Steam id (17 digits) and of its current account. Status 400: not a Steam id, 404: it was not banned.</summary>
@@ -429,7 +484,13 @@ public static class AdminApi
         [property: Description("Amount to add; negative takes (at most 2^53 either way)")] double? Amount);
 
     public sealed record Balance(string Currency, double Amount);
-    public sealed record BanResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was banned or unbanned; null: it has none")] long? Account);
+    public sealed record BanResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was banned or unbanned; null: it has none")] long? Account,
+        [property: Description("With `withIps`: the ranges banned and the addresses skipped"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AccountIpBans? Addresses = null);
+
+    public sealed record IpUnbanResult([property: Description("The range lifted")] string Range, [property: Description("True: its Cloudflare rule is still there")] bool Pending);
+
+    public sealed record IpSyncResult(int Created, int Removed, int Failed);
+
     public sealed record RenameResult([property: Description("The account's user id")] long Account, [property: Description("Its handle before")] string Old, [property: Description("Its handle now (dry run: the one it would get)")] string New,
                                       [property: Description("true: written; false: a dry run")] bool Applied);
     public sealed record MessageText([property: Description("Plain text, 1 to 2000 characters")] string? Text);

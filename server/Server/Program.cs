@@ -52,8 +52,10 @@ const string AdminUsage = """
     It prints one JSON line per account and species that changes (account, species, name, trackingBefore, trackingAfter, spottingBefore, spottingAfter: the numbers of Skill/list) and a total line (accounts, rows, skipped, applied); `skipped` counts the qualifying accounts with no statistics row. Without --apply nothing is written and no write lock is taken; --apply changes each account in one transaction and marks its restore (a line in its report), so a second run lists nothing. It opens an existing database of this schema: a missing one or an older schema is refused (start the server once to migrate it), nothing is created or migrated. Run it once, with the server stopped, after `backup` (docs/server.md#restore-skills).
     admin weapon-families prints the table of every weapon item of the catalogue (Markdown, ascending by id): id, name, finish, the family (its representative's id) and why the item is in it (name, chain, shares, alone), then a count line. It writes nothing and the same catalogue prints the same bytes (docs/server.md#weapon-families).
     admin mission-weapons <folder> writes the two audit tables of the weapons the mission objectives accept into the folder: mission-objectives.md (every objective, its weapon condition and the accepted weapons) and weapon-missions.md (every weapon and the objectives that accept it). A community server's catalogue only; the same catalogue gives the same bytes (docs/server.md#weapons-of-a-mission).
-    admin ban <account: user id or handle | Steam id (17 digits)> [reason] bans the Steam id for good (no sign-in with it, deleting the account does not lift it) and sets banned on its current account, if any. The player reads the reason on the sign-in page: write it for him.
+    admin ban <account: user id or handle | Steam id (17 digits)> [reason] [--with-ips] bans the Steam id for good (no sign-in with it, deleting the account does not lift it) and sets banned on its current account, if any. The player reads the reason on the sign-in page: write it for him. --with-ips also bans every address the account used in the stored window (an IPv6 address as its /64), as ban-ip does.
     admin unban <Steam id> lifts the ban of the Steam id and of its account; the ban stays on record, the review list shows it on a claim of that Steam id.
+    admin ban-ip <ip | cidr> [reason] bans an address or a range (docs/server.md#network-logs): an IPv4 address bans itself, an IPv6 address its /64, a range exactly that range; the sign-in, Start game and the game's connect from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. The ban is also made a Cloudflare IP Access Rule when the settings have cloudflare_api_token and cloudflare_zone_id. A range with a private, loopback, link-local or shared address or a trusted_proxies entry in it is refused.
+    admin ban-ip --list prints each ban with its reason, time, the accounts seen on it and whether Cloudflare has its rule (a lifted ban whose rule could not be removed is listed as lifted); admin ban-ip --sync creates the missing rules and removes those of lifted bans. admin unban-ip <ip | cidr> lifts a ban and removes its rule.
     admin boards-check <db file> [--local <account id>] MIGRATES AND WRITES the copy of a state.db it is given (a schema before 54 gets its `bests` table filled): never give it the live file. It makes every leaderboard twice, from the players' data as before schema 54 and from `bests`, and prints both times, the time of the best 100 of every species (score and range) of the current season and of the Hall of Fame of the season before, the time of rebuilding every account's rows (the slowest, and its place by harvests; each rolled back) and the rows on which the two differ; exit 1 when any (docs/server.md#leaderboards-and-seasons). --local is the recorded player's account, on no board; without it, the settings' recorded player (the install's connect sample), as the server takes it.
     admin campaign-check <db file> [runs] works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file, never the live file): the state starts on it (migrates, and fills `event_counts` when the rule of the event changed), then the standing of the event of settings.json that has a campaign is made twice, recounted from every account's harvests as the panel did before the table, and read from `event_counts`, and the whole panel answer of the first hunter of the board is timed three ways: the old way with the standing kept, the old way right after it expired (a recount) and from the table. It prints the times (median of `runs`, 5 by default), the time of the fill alone, the whole panel answer of every account that gets one, in parts (median, p90 and slowest, alone and while a writer holds the write lock), and the lines on which the two standings differ (each account's count, the total, the board, the tiers); exit 1 when any (docs/server.md#per-player-aggregates).
     admin avatars [--account <id or handle>] [--dry-run] sets the uploaded avatar of every account (or one) whose avatar is the default or a dead upload link, from the avatar host (it must be in picture_link_hosts);
@@ -927,9 +929,57 @@ void Admin(string[] a)
         Directory.CreateDirectory(settings.DataDir);
         var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
         if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
-        var (done, _, error) = AdminApi.Ban(loaded, a[1], string.Join(' ', a[2..]));
+        var withIps = a.Contains("--with-ips");
+        IpBans.For(loaded, settings.TrustedProxies, settings.Cfg);
+        var (done, _, error) = AdminApi.BanAsync(loaded, a[1], string.Join(' ', a[2..].Where(w => w != "--with-ips")), withIps).GetAwaiter().GetResult();  // the command line is synchronous
         if (done is null) Die(error!);
         Console.WriteLine($"banned Steam id {done!.Steam}" + (done.Account is { } banned ? $" and its account {banned}" : " (it has no account)"));
+        if (withIps && done.Account is null) Console.WriteLine("it has no account: no address to ban");
+        if (done.Addresses is { } addresses)
+        {
+            foreach (var ban in addresses.Banned) Console.WriteLine($"banned {ban.Range}" + (ban.Mirrored ? "" : " (not mirrored at Cloudflare)"));
+            foreach (var skipped in addresses.Skipped) Console.WriteLine($"skipped: {skipped}");
+            if (addresses.Banned.Count == 0) Console.WriteLine("the account has no address to ban");
+        }
+        return;
+    }
+    if (a.Length > 0 && a[0] is "ban-ip" or "unban-ip")
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var ips = IpBans.For(loaded, settings.TrustedProxies, settings.Cfg);
+        static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
+        if (a is ["ban-ip", "--list"])
+        {
+            var bans = ips.List();
+            foreach (var ban in bans)
+                Console.WriteLine($"{ban.Range}\t{(ban.Lifted ? "lifted (the Cloudflare rule is still there)" : ban.Mirrored ? "mirrored" : "not mirrored")}\t{At(ban.Ts)}\t{(ban.Reason == "" ? "-" : ban.Reason)}\taccounts {(ban.Accounts.Count == 0 ? "-" : string.Join(' ', ban.Accounts))}");
+            if (bans.Count == 0) Console.WriteLine("no banned address");
+        }
+        else if (a is ["ban-ip", "--sync"])
+        {
+            try
+            {
+                var (created, removed, failed) = ips.SyncAsync().GetAwaiter().GetResult();
+                Console.WriteLine($"Cloudflare: {created} rules created, {removed} removed, {failed} failed");
+                if (failed > 0) Environment.Exit(1);
+            }
+            catch (InvalidOperationException e) { Die(e.Message); }
+        }
+        else if (a is ["ban-ip", var target, .. var why])
+        {
+            var (done, error) = ips.BanAsync(target, string.Join(' ', why)).GetAwaiter().GetResult();
+            if (done is null) Die(error!);
+            Console.WriteLine($"banned {done!.Range}" + (done.Mirrored ? ", mirrored at Cloudflare" : " (not mirrored at Cloudflare: see ban-ip --list, ban-ip --sync)"));
+        }
+        else if (a is ["unban-ip", var lift])
+        {
+            var (done, pending, error) = ips.UnbanAsync(lift).GetAwaiter().GetResult();
+            if (!done) Die(error!);
+            Console.WriteLine($"lifted the ban of {IpRange.Parse(lift)!.Value}" + (pending ? " (its Cloudflare rule is still there: ban-ip --sync removes it)" : ""));
+        }
+        else Die(AdminUsage);
         return;
     }
     if (a.Length > 0 && a[0] == "unban")

@@ -66,6 +66,8 @@ public static class GameApi
         {
             gs.MapExactPost(game, CONNECT, r => Own(game, r, a =>
                 {
+                    if (s.Ips.Banned(r.Ip)) return Denied(game, r);  // a banned address gets a banned account's refusal
+                    s.Ips.Seen(a, r.Ip);
                     log.Seen(r, a);
                     return new(200, Json(), s.ConnectReply(a, r.Header("X-Hun-Session"), r.Ip, r.DirectHost is null ? "kit" : "direct", r.Country, r.Asn), "state");
                 }))
@@ -75,7 +77,8 @@ public static class GameApi
                                + "reserve (from the `ethical` list), and `ingame_event` null, except for a player who plays the seasonal event "
                                + "that runs now (settings `event`), whose reply carries it with its content on its reserves; the `ethical` of a hunt whose first connect had that content "
                                + "carries the event's permitted ammunition (facts `events.<name>.ethical`) to the hunt's end, also after the event ends, and its kills are judged by it. "
-                               + "A player who joined a multiplayer game gets the event of the game's host instead (his own setting does not count): the event content of his reply and his hunt's event follow the host's hunt. Queues the server notice toast.")
+                               + "A player who joined a multiplayer game gets the event of the game's host instead (his own setting does not count): the event content of his reply and his hunt's event follow the host's hunt. Queues the server notice toast. "
+                               + "The request's address is kept for the account (`account_ips`, docs/server.md#network-logs); one inside a banned address range (`admin ban-ip`) gets the expired-token reply a banned account gets.")
               .Body<ConnectRequest>("application/json").Produces(200, contentType: "application/json");
             gs.MapExactPost(game, State.UPLOAD_PATH, r => Own(game, r, a =>
                 {

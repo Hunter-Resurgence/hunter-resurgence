@@ -1,0 +1,596 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>Cloudflare's API as the server's IP bans use it (#1758): every call is kept; `Fail` answers a refusal.</summary>
+sealed class FakeCloudflare : HttpMessageHandler
+{
+    public readonly List<(HttpMethod Method, string Path, string? Auth, string Body)> Calls = [];
+    public bool Fail;
+    int next;
+
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        Calls.Add((request.Method, request.RequestUri!.AbsolutePath, request.Headers.Authorization?.ToString(), request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken)));
+        if (Fail)
+            return new(HttpStatusCode.Forbidden) { Content = new StringContent("""{"success":false,"errors":[{"code":10000,"message":"Authentication error"}],"result":null}""") };
+        var result = request.Method == HttpMethod.Post ? $"{{\"id\":\"rule{++next}\"}}" : "{\"id\":\"gone\"}";
+        return new(HttpStatusCode.OK) { Content = new StringContent($"{{\"success\":true,\"errors\":[],\"result\":{result}}}") };
+    }
+}
+
+/// <summary>The addresses of the accounts, their 14 days, the bans of addresses and ranges, their enforcement and their Cloudflare mirror (#1758, docs/server.md#network-logs).</summary>
+public class IpBanTests : StateTestBase, IAsyncLifetime
+{
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+    const string Web = "web.test", Gs = "gameserver.test", Token = "cf-secret-token-0123456789", Zone = "0123456789abcdef0123456789abcdef";
+    const string Steam1 = "99999999999999991", Steam2 = "99999999999999992";
+    const long Day = 86400;
+    double now = 1_900_000_000;
+    long one, two;
+    readonly FakeCloudflare cloudflare = new();
+    readonly FakeSteam steam = new();
+    readonly List<string> logs = [];
+    SignIn signIn = null!;
+    Loopback? server;
+
+    public ValueTask InitializeAsync()
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Clock = () => now };
+        (one, two) = (Account("one", Steam1), Account("two", Steam2));
+        signIn = new SignIn(state, new SteamOpenId(new HttpClient(steam), () => DateTimeOffset.FromUnixTimeSeconds((long)now)), () => DateTimeOffset.FromUnixTimeSeconds((long)now)) { Log = logs.Add };
+        Ips(cloudflareOn: false);
+        return default;
+    }
+
+    protected override async ValueTask StopServersAsync()
+    {
+        if (server is not null) await server.DisposeAsync();
+    }
+
+    long Account(string handle, string? steamId = null)
+    {
+        var id = state.Store.NextServerId();
+        state.CreateAccount(id, handle, steamId);
+        return id;
+    }
+
+    /// <summary>The state's IpBans, with Cloudflare's API faked (or unset) and the log of the test.</summary>
+    IpBans Ips(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null)
+    {
+        var cfg = new JsonObject { ["cloudflare_api_token"] = cloudflareOn ? Token : null, ["cloudflare_zone_id"] = cloudflareOn ? Zone : null };
+        return state.Ips = new IpBans(state.Store, proxies ?? [], CloudflareRules.FromCfg(cfg, new HttpClient(cloudflare)), () => (long)state.Clock(), logs.Add);
+    }
+
+    List<string> Of(long account) => [.. state.Store.AddressesOf(account).Select(a => a.Ip).Order()];
+
+    async Task<Loopback> Server()
+    {
+        Settings.TryNetwork("127.0.0.1", out var proxy);
+        return server ??= await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp, [proxy], steamHttp: new HttpClient(steam), cloudflareHttp: new HttpClient(cloudflare));
+    }
+
+    static Req Rq(string method, string path, string? ip, string query = "", string? cookie = null, string body = "") => new(method, Web, path, query,
+        k => k == "Origin" ? "https://" + Web : k == "Cookie" ? cookie : k == "Content-Type" ? "application/x-www-form-urlencoded" : null, Encoding.UTF8.GetBytes(body), true, ip);
+
+    string Cookie(long account) => "hr_session=" + state.Store.CreateWebSession(account, TimeSpan.FromDays(1));
+
+    /// <summary>The sign-in of a browser at <paramref name="ip"/> to Steam's return (a launcher's `link` code goes with it): its login cookie and the reply to the return.</summary>
+    async Task<(string Login, Reply Back)> BeginAndReturn(string ip, string steamId = Steam1, string query = "")
+    {
+        var start = signIn.Start(Rq("GET", "/auth/steam/login", ip, query));
+        var login = start.Headers.Single(h => h.Name == "Set-Cookie" && h.Value.StartsWith("hr_login=")).Value.Split(';')[0]["hr_login=".Length..];
+        var nonce = DateTimeOffset.FromUnixTimeSeconds((long)now).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") + "x" + Guid.NewGuid().ToString("N");
+        var back = await signIn.Return(Rq("GET", "/auth/steam/return", ip, $"login={login}&" + FakeSteam.Assertion($"https://{Web}/auth/steam/return?login={login}", steamId, nonce), $"hr_login={login}"));
+        return (login, back);
+    }
+
+    async Task<Reply> SignInFrom(string ip, string steamId = Steam1) => (await BeginAndReturn(ip, steamId)).Back;
+
+    static string Location(Reply r) => r.Headers.Single(h => h.Name == "Location").Value;
+
+    // ---- the ranges
+
+    [Theory]
+    [InlineData("203.0.113.7", "203.0.113.7/32")]  // an IPv4 address is itself
+    [InlineData("::ffff:203.0.113.7", "203.0.113.7/32")]  // an IPv4-mapped one is IPv4
+    [InlineData("2001:db8:1:2:3:4:5:6", "2001:db8:1:2::/64")]  // an IPv6 address is its /64
+    [InlineData("2001:db8:1:2:3:4:5:6/128", "2001:db8:1:2:3:4:5:6/128")]  // a range by hand is exactly that range
+    [InlineData("198.51.100.77/24", "198.51.100.0/24")]
+    [InlineData("2001:db8:1:2::/48", "2001:db8:1::/48")]
+    [InlineData(" 203.0.113.7 ", "203.0.113.7/32")]
+    public void AnAddressOrARangeIsTheRangeTheOperatorMeans(string text, string range) => Assert.Equal(range, IpRange.Parse(text)!.Value.ToString());
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("nobody")]
+    [InlineData("203.0.113")]
+    [InlineData("203.0.113.7/33")]
+    [InlineData("2001:db8::/129")]
+    [InlineData("203.0.113.7/x")]
+    public void SomethingThatIsNoAddressOrRangeIsNone(string text) => Assert.Null(IpRange.Parse(text));
+
+    [Theory]
+    [InlineData("10.1.2.3")]
+    [InlineData("127.0.0.1")]
+    [InlineData("192.168.0.0/16")]
+    [InlineData("100.64.0.9")]  // shared (CGNAT)
+    [InlineData("169.254.9.9")]  // link-local
+    [InlineData("0.0.0.0/0")]  // holds them all
+    [InlineData("160.0.0.0/3")]  // private ranges in its middle
+    [InlineData("::1")]
+    [InlineData("fe80::1")]
+    [InlineData("fd00::5")]
+    [InlineData("::/0")]
+    public async Task APrivateOrLoopbackOrLinkLocalRangeIsNeverBanned(string target)
+    {
+        var (done, error) = await state.Ips.BanAsync(target, "x");
+        Assert.Null(done);
+        Assert.Contains("not banned", error);
+        Assert.False(state.Ips.Banned("203.0.113.7"));
+        Assert.Empty(state.Ips.List());
+    }
+
+    [Fact]
+    public async Task ARangeWithATrustedProxyInItIsNeverBannedAndOneBesideItIs()
+    {
+        Settings.TryNetwork("198.51.100.250", out var proxy);
+        var ips = Ips(cloudflareOn: false, [proxy]);
+        Assert.Null((await ips.BanAsync("198.51.100.250", "")).Done);
+        Assert.Null((await ips.BanAsync("198.51.100.0/24", "")).Done);  // holds it
+        Assert.NotNull((await ips.BanAsync("198.51.100.251", "")).Done);
+        Assert.False(ips.Banned("198.51.100.250"));
+    }
+
+    [Fact]
+    public async Task AnIpv4AddressBansItselfAnIpv6AddressItsSlash64AndARangeExactlyItself()
+    {
+        var ips = state.Ips;
+        await ips.BanAsync("203.0.113.7", "v4");
+        await ips.BanAsync("2001:db8:aaaa:bbbb:1:2:3:4", "v6");
+        await ips.BanAsync("198.51.100.0/24", "range");
+        await ips.BanAsync("2001:db8:cccc::/48", "wide v6");
+
+        Assert.True(ips.Banned("203.0.113.7"));
+        Assert.True(ips.Banned("::ffff:203.0.113.7"));  // mapped, as the server records it
+        Assert.False(ips.Banned("203.0.113.6"));  // IPv4 bans that address only
+        Assert.False(ips.Banned("203.0.113.8"));
+        Assert.True(ips.Banned("2001:db8:aaaa:bbbb:ffff:ffff:ffff:ffff"));  // the same /64
+        Assert.True(ips.Banned("2001:db8:aaaa:bbbb::"));
+        Assert.False(ips.Banned("2001:db8:aaaa:bbbc::1"));  // outside it
+        Assert.False(ips.Banned("2001:db8:aaaa:bbba:ffff::1"));
+        Assert.True(ips.Banned("198.51.100.0") && ips.Banned("198.51.100.255"));  // exactly the range
+        Assert.False(ips.Banned("198.51.99.255") || ips.Banned("198.51.101.0"));
+        Assert.True(ips.Banned("2001:db8:cccc:ffff::1"));
+        Assert.False(ips.Banned("2001:db8:cccd::1"));
+        Assert.False(ips.Banned(null) || ips.Banned("not an address"));
+        Assert.Equal(["198.51.100.0/24", "2001:db8:aaaa:bbbb::/64", "2001:db8:cccc::/48", "203.0.113.7/32"], state.Ips.List().Select(b => b.Range).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnUnbanOpensTheAddressAgainAndAnotherUnbanSaysItWasNotBanned()
+    {
+        await state.Ips.BanAsync("203.0.113.7", "why");
+        Assert.True(state.Ips.Banned("203.0.113.7"));
+        Assert.True((await state.Ips.UnbanAsync("203.0.113.7")).Done);
+        Assert.False(state.Ips.Banned("203.0.113.7"));
+        var (done, _, error) = await state.Ips.UnbanAsync("203.0.113.7");
+        Assert.False(done);
+        Assert.Equal("203.0.113.7/32 is not banned", error);
+        Assert.Empty(state.Ips.List());
+    }
+
+    // ---- the addresses
+
+    [Fact]
+    public async Task ASignInRecordsTheAddressIpv4AndIpv6AndAFailedOneOrAPrivateOneNone()
+    {
+        Assert.Equal("/", Location(await SignInFrom("203.0.113.7")));
+        Assert.Equal("/", Location(await SignInFrom("2001:db8:1:2::9")));
+        await SignInFrom("10.0.0.5");  // behind a proxy that is not trusted, or on a LAN: no address of the player
+        Assert.Equal(["2001:db8:1:2::9", "203.0.113.7"], Of(one));
+        Assert.Empty(Of(two));
+    }
+
+    [Fact]
+    public async Task ALaunchersSignInRecordsItsOwnAddressToo()
+    {
+        var code = (string)JsonNode.Parse(signIn.NewLink(Rq("POST", "/auth/link", "203.0.113.50")).Body)!["code"]!;
+        var (login, _) = await BeginAndReturn("203.0.113.50", query: "link=" + code);
+        Assert.Equal(["203.0.113.50"], Of(one));  // the browser's
+        var confirm = signIn.Confirm(Rq("POST", "/auth/confirm", "203.0.113.50", cookie: $"hr_login={login}", body: "csrf=" + login));
+        Assert.Equal(302, confirm.Status);
+        var poll = signIn.PollLink(Rq("GET", "/auth/link/" + code, "198.51.100.60"));  // the launcher's, from another address
+        Assert.Equal(200, poll.Status);
+        Assert.Equal(["198.51.100.60", "203.0.113.50"], Of(one));
+    }
+
+    [Fact]
+    public async Task ALaunchRecordsTheAddressAndRefusesABannedOneWithBanned()
+    {
+        var tokens = new GameTokens(state.Store, "gameserver.test");
+        var cookie = Cookie(one);
+        Assert.Equal(200, signIn.Launch(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens).Status);
+        Assert.Equal(["203.0.113.7"], Of(one));
+        await state.Ips.BanAsync("203.0.113.7", "");
+        var refused = signIn.Launch(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens);
+        Assert.Equal((403, "banned"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));
+        Assert.Equal(200, signIn.Launch(Rq("POST", "/auth/launch", "203.0.113.8", cookie: cookie), tokens).Status);  // another address works
+        await state.Ips.UnbanAsync("203.0.113.7");
+        Assert.Equal(200, signIn.Launch(Rq("POST", "/auth/launch", "203.0.113.7", cookie: cookie), tokens).Status);
+    }
+
+    [Fact]
+    public async Task AConnectRecordsTheAddressAndABannedAddressIsRefusedAsABannedAccountIs()
+    {
+        var game = await Server();
+        var session = state.Store.CreateToken(one);
+        Task<Reply> Connect(string ip) => game.SendAsync("POST", Gs, Replay.CONNECT, [("X-Hun-Session", session), ("X-Forwarded-For", ip)], "{}"u8.ToArray());
+
+        Assert.Equal(200, (await Connect("203.0.113.7")).Status);
+        Assert.Equal(200, (await Connect("2001:db8:7:7::1")).Status);
+        Assert.Equal(["2001:db8:7:7::1", "203.0.113.7"], Of(one));
+
+        await state.Ips.BanAsync("2001:db8:7:7::5", "");  // another address of the same /64
+        var refused = await Connect("2001:db8:7:7::1");
+        Assert.Equal((401, "denied"), (refused.Status, refused.Source));
+        Assert.Equal(200, (await Connect("203.0.113.7")).Status);
+        await state.Ips.UnbanAsync("2001:db8:7:7::5");
+        Assert.Equal(200, (await Connect("2001:db8:7:7::1")).Status);
+    }
+
+    [Fact]
+    public async Task ASignedInWebsiteRequestRecordsTheAddressAndASecondOneOnlyMovesLastSeenAfterTheInterval()
+    {
+        var game = await Server();
+        var cookie = ("Cookie", Cookie(one));
+        Task<Reply> Me(string ip) => game.SendAsync("GET", Web, "/auth/me", [cookie, ("X-Forwarded-For", ip)]);
+
+        Assert.Equal(200, (await Me("2001:db8:9::1")).Status);
+        Assert.Equal(200, (await Me("203.0.113.7")).Status);
+        var first = state.Store.AddressesOf(one).Single(a => a.Ip == "203.0.113.7");
+        Assert.Equal((first.First, first.Last), ((long)now, (long)now));
+        Assert.Equal(["2001:db8:9::1", "203.0.113.7"], Of(one));
+
+        now += 60;  // inside the interval: nothing is written
+        await Me("203.0.113.7");
+        Assert.Equal((first.First, first.Last), state.Store.AddressesOf(one).Where(a => a.Ip == "203.0.113.7").Select(a => (a.First, a.Last)).Single());
+
+        now += IpBans.SeenEvery;  // past it: the same row, last seen moved, first seen kept
+        await Me("203.0.113.7");
+        var again = state.Store.AddressesOf(one).Single(a => a.Ip == "203.0.113.7");
+        Assert.Equal((first.First, (long)now), (again.First, again.Last));
+        Assert.Equal(2, state.Store.AddressesOf(one).Count);  // one row per account and address
+        await game.SendAsync("GET", Web, "/auth/me", [("X-Forwarded-For", "198.51.100.1")]);  // no session: no account to record it for
+        Assert.Empty(Of(two));
+    }
+
+    [Fact]
+    public async Task ASignedInRequestFromABannedAddressSignsThePlayerOutForGood()
+    {
+        var game = await Server();
+        var cookie = ("Cookie", Cookie(one));
+        Task<Reply> Me(string ip) => game.SendAsync("GET", Web, "/auth/me", [cookie, ("X-Forwarded-For", ip)]);
+        Assert.Equal(200, (await Me("203.0.113.7")).Status);
+        await state.Ips.BanAsync("203.0.113.0/24", "");
+        Assert.Equal(401, (await Me("203.0.113.9")).Status);
+        Assert.Equal(401, (await Me("198.51.100.1")).Status);  // the session is gone, whatever the address
+    }
+
+    // ---- sign-in
+
+    [Fact]
+    public async Task ABannedAddressGetsTheBannedPageAtSignInWithAnySteamIdAndAnUnbanLetsItIn()
+    {
+        await state.Ips.BanAsync("2001:db8:5:5::1", "evader");
+        var (login, refused) = await BeginAndReturn("2001:db8:5:5::77");  // the same /64
+        Assert.Equal("/signin/problem?reason=banned", Location(refused));
+        Assert.Empty(Of(one));
+        var pending = signIn.Pending(new Req("GET", Web, "/auth/pending", "", k => k == "X-Requested-With" ? "XMLHttpRequest" : k == "Cookie" ? $"hr_login={login}" : null, [], true));
+        Assert.Equal(("banned", ""), (((string)JsonNode.Parse(pending.Body)!["step"]!), (string)JsonNode.Parse(pending.Body)!["reason"]!));  // no reason: the ban is of the network
+        Assert.Single(logs);
+        Assert.StartsWith("banned sign-in ", logs[0]);
+        Assert.EndsWith($"steam {Steam1} account {one} route web address ban", logs[0]);
+        Assert.DoesNotContain("2001:db8", logs[0]);  // never the address
+        Assert.Equal("/signin/problem?reason=banned", Location(await SignInFrom("2001:db8:5:5::88", "99999999999999993")));  // a new Steam id too
+
+        Assert.Equal("/", Location(await SignInFrom("2001:db8:5:6::1")));  // outside the /64
+        await state.Ips.UnbanAsync("2001:db8:5:5::1");
+        Assert.Equal("/", Location(await SignInFrom("2001:db8:5:5::77")));
+    }
+
+    [Fact]
+    public async Task ABannedAddressOfTheLauncherIsRefusedAtTheExchange()
+    {
+        await state.Ips.BanAsync("203.0.113.7", "");
+        var code = (string)JsonNode.Parse(signIn.NewLink(Rq("POST", "/auth/link", "198.51.100.1")).Body)!["code"]!;
+        var (login, _) = await BeginAndReturn("198.51.100.1", query: "link=" + code);
+        signIn.Confirm(Rq("POST", "/auth/confirm", "198.51.100.1", cookie: $"hr_login={login}", body: "csrf=" + login));
+        var poll = signIn.PollLink(Rq("GET", "/auth/link/" + code, "203.0.113.7"));  // the launcher is on the banned address
+        Assert.Equal((403, "banned"), (poll.Status, (string)JsonNode.Parse(poll.Body)!["status"]!));
+        Assert.DoesNotContain("203.0.113.7", Of(one));
+    }
+
+    // ---- retention
+
+    [Fact]
+    public void AnAddressOlderThan13DaysIsClearedByThePurgeAndTheNewerStays()
+    {
+        var seen = state.Ips;
+        seen.Seen(one, "203.0.113.7");
+        now += 12 * Day;
+        seen.Seen(one, "203.0.113.8");
+        now += 2 * Day;  // the first is 14 days old, the second 2
+        state.Store.ClearOldIps((long)now);
+        Assert.Equal(["203.0.113.8"], Of(one));
+        now += 12 * Day;
+        state.Store.ClearOldIps((long)now);
+        Assert.Empty(Of(one));
+    }
+
+    [Fact]
+    public void TheAddressesOfABannedAccountStayWhileItsBanLastsAndTheNextPurgeAfterTheUnbanClearsThem()
+    {
+        state.Ips.Seen(one, "203.0.113.7");
+        using (var con = state.Store.Open(one))
+            con.Exec("INSERT INTO expeditions (account_id, start_ts, ip) VALUES ($a, ?, '203.0.113.7')", (long)now);
+        state.Ips.Seen(two, "203.0.113.9");
+        AdminApi.Ban(state, "one", "r");
+        now += 40 * Day;
+        state.Store.ClearOldIps((long)now);
+        Assert.Equal(["203.0.113.7"], Of(one));  // kept: its ban lasts
+        Assert.Empty(Of(two));  // not banned: cleared
+        using (var con = state.Store.Open(one))
+            Assert.Equal("203.0.113.7", con.Scalar("SELECT ip FROM expeditions WHERE account_id = $a"));  // the hunt's address too
+
+        AdminApi.Unban(state, Steam1);
+        state.Store.ClearOldIps((long)now);
+        Assert.Empty(Of(one));
+        using (var con = state.Store.Open(one))
+            Assert.Equal(DBNull.Value, con.Scalar("SELECT ip FROM expeditions WHERE account_id = $a"));
+    }
+
+    [Fact]
+    public void DeletingAnAccountRemovesItsAddressesExceptForAnActiveBanThatTheNextPurgeAfterTheUnbanClears()
+    {
+        state.Ips.Seen(one, "203.0.113.7");
+        state.Ips.Seen(two, "203.0.113.9");
+        state.Store.DeleteAccount(two);
+        Assert.Empty(Of(two));  // not banned: gone with the account
+
+        AdminApi.Ban(state, Steam1, "r");
+        state.Store.DeleteAccount(one);  // the ban stays when the account goes, so do its addresses
+        Assert.Equal(["203.0.113.7"], Of(one));
+        now += 40 * Day;
+        state.Store.ClearOldIps((long)now);
+        Assert.Equal(["203.0.113.7"], Of(one));
+        AdminApi.Unban(state, Steam1);
+        state.Store.ClearOldIps((long)now);
+        Assert.Empty(Of(one));
+    }
+
+    [Fact]
+    public void ARestoreThatGivesTheAccountAnotherUserIdTakesItsAddressesAlong()
+    {
+        state.Ips.Seen(one, "203.0.113.7");
+        using (var con = state.Store.Open(one))
+        {
+            con.Begin();
+            Restorer.Adopt(con, one, 4_000_000_001);
+            con.Commit();
+        }
+        Assert.Empty(Of(one));
+        Assert.Equal(["203.0.113.7"], Of(4_000_000_001));
+    }
+
+    // ---- ban <account> --with-ips
+
+    [Fact]
+    public async Task BanWithIpsBansTheSteamIdAndEveryStoredAddressOfTheAccount()
+    {
+        state.Ips.Seen(one, "203.0.113.7");
+        state.Ips.Seen(one, "2001:db8:1:2:3:4:5:6");
+        state.Ips.Seen(two, "198.51.100.9");  // another player's
+        using (var con = state.Store.Open(one))
+        {
+            con.Exec("INSERT INTO expeditions (account_id, start_ts, ip) VALUES ($a, ?, '203.0.113.99')", (long)now);  // a hunt from before the record
+            con.Exec("INSERT INTO expeditions (account_id, start_ts, ip) VALUES ($a, ?, '10.1.2.3')", (long)now);  // a LAN host: may not be banned
+        }
+        var (done, status, _) = await AdminApi.BanAsync(state, "one", "evader", withIps: true);
+        Assert.Equal(200, status);
+        Assert.Equal((Steam1, one), (done!.Steam, done.Account));
+        Assert.True(state.Store.IsBanned(Steam1));
+        Assert.Equal(["2001:db8:1:2::/64", "203.0.113.7/32", "203.0.113.99/32"], done.Addresses!.Banned.Select(b => b.Range).Order().ToList());
+        Assert.Single(done.Addresses.Skipped);
+        Assert.Contains("10.1.2.3/32", done.Addresses.Skipped[0]);
+        Assert.True(state.Ips.Banned("2001:db8:1:2:ffff::1"));  // the /64
+        Assert.True(state.Ips.Banned("203.0.113.99"));
+        Assert.False(state.Ips.Banned("198.51.100.9"));
+        Assert.False(state.Ips.Banned("203.0.113.8"));
+
+        var (without, _, _) = await AdminApi.BanAsync(state, "two", "", withIps: false);  // without the flag: the Steam id only
+        Assert.Null(without!.Addresses);
+        Assert.False(state.Ips.Banned("198.51.100.9"));
+    }
+
+    // ---- Cloudflare
+
+    [Fact]
+    public async Task WithTokenAndZoneABanCreatesTheRuleAndAnUnbanDeletesIt()
+    {
+        var ips = Ips(cloudflareOn: true);
+        var (v4, _) = await ips.BanAsync("203.0.113.7", "private reason");
+        var (v6, _) = await ips.BanAsync("2001:db8:1:2:3:4:5:6", "");
+        var (range, _) = await ips.BanAsync("198.51.100.0/24", "");
+        Assert.All([v4!, v6!, range!], b => Assert.True(b.Mirrored));
+        Assert.All(cloudflare.Calls, c => Assert.Equal(("POST", $"/client/v4/zones/{Zone}/firewall/access_rules/rules", "Bearer " + Token), (c.Method.Method, c.Path, c.Auth)));
+        var bodies = cloudflare.Calls.Select(c => JsonNode.Parse(c.Body)!).ToList();
+        Assert.Equal(["block ip 203.0.113.7", "block ip_range 2001:db8:1:2::/64", "block ip_range 198.51.100.0/24"],
+            bodies.Select(b => $"{b["mode"]} {b["configuration"]!["target"]} {b["configuration"]!["value"]}"));
+        Assert.DoesNotContain("private reason", cloudflare.Calls[0].Body);  // the reason stays here
+        Assert.All(ips.List(), b => Assert.True(b.Mirrored));
+
+        cloudflare.Calls.Clear();
+        Assert.False((await ips.UnbanAsync("203.0.113.7")).Pending);
+        var call = Assert.Single(cloudflare.Calls);
+        Assert.Equal(("DELETE", $"/client/v4/zones/{Zone}/firewall/access_rules/rules/rule1"), (call.Method.Method, call.Path));
+        Assert.DoesNotContain(ips.List(), b => b.Range == "203.0.113.7/32");
+    }
+
+    [Fact]
+    public async Task AnIpv6HostRangeAndASingleIpv6AddressGoToCloudflareAsItsTwoTargets()
+    {
+        var ips = Ips(cloudflareOn: true);
+        await ips.BanAsync("2001:db8:1:2:3:4:5:6/128", "");
+        var rule = JsonNode.Parse(cloudflare.Calls[0].Body)!["configuration"]!;
+        Assert.Equal("ip6 2001:db8:1:2:3:4:5:6", $"{rule["target"]} {rule["value"]}");
+    }
+
+    [Fact]
+    public async Task WithoutTokenAndZoneNothingIsCalledAndTheServerBanHoldsListedAsNotMirrored()
+    {
+        var ips = Ips(cloudflareOn: false);
+        var (done, _) = await ips.BanAsync("203.0.113.7", "");
+        Assert.False(done!.Mirrored);
+        Assert.True(ips.Banned("203.0.113.7"));
+        Assert.False(ips.List().Single().Mirrored);
+        Assert.True((await ips.UnbanAsync("203.0.113.7")).Done);
+        Assert.Empty(cloudflare.Calls);
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(ips.SyncAsync);
+        Assert.Contains("cloudflare_api_token", e.Message);
+        Assert.Empty(cloudflare.Calls);
+    }
+
+    [Fact]
+    public async Task ARefusedRuleIsLoggedWithoutTheTokenTheBanHoldsAndASyncMakesTheRuleLater()
+    {
+        var ips = Ips(cloudflareOn: true);
+        cloudflare.Fail = true;
+        var (done, _) = await ips.BanAsync("203.0.113.7", "");
+        Assert.False(done!.Mirrored);
+        Assert.True(ips.Banned("203.0.113.7"));  // the server ban holds
+        Assert.False(ips.List().Single().Mirrored);  // and says so
+        var line = Assert.Single(logs);
+        Assert.Contains("203.0.113.7/32", line);
+        Assert.Contains("Cloudflare answered 403: Authentication error (code 10000)", line);
+        Assert.DoesNotContain(Token, line);
+
+        Assert.Equal((0, 0, 1), await ips.SyncAsync());  // still refused
+        cloudflare.Fail = false;
+        Assert.Equal((1, 0, 0), await ips.SyncAsync());
+        Assert.True(ips.List().Single().Mirrored);
+        Assert.Equal((0, 0, 0), await ips.SyncAsync());  // nothing left to do
+        Assert.DoesNotContain(logs, l => l.Contains(Token));
+    }
+
+    [Fact]
+    public async Task ARuleThatCouldNotBeDeletedIsListedAsLiftedUntilASyncRemovesIt()
+    {
+        var ips = Ips(cloudflareOn: true);
+        await ips.BanAsync("203.0.113.7", "");
+        cloudflare.Fail = true;
+        var (done, pending, _) = await ips.UnbanAsync("203.0.113.7");
+        Assert.True(done && pending);
+        Assert.False(ips.Banned("203.0.113.7"));  // the server's ban is lifted anyway
+        Assert.True(ips.List().Single().Lifted);
+        cloudflare.Fail = false;
+        Assert.Equal((0, 1, 0), await ips.SyncAsync());
+        Assert.Empty(ips.List());
+        // banning it again while its rule is still there reuses the rule
+        await ips.BanAsync("203.0.113.8", "");
+        cloudflare.Fail = true;
+        await ips.UnbanAsync("203.0.113.8");
+        cloudflare.Fail = false;
+        cloudflare.Calls.Clear();
+        Assert.True((await ips.BanAsync("203.0.113.8", "")).Done!.Mirrored);
+        Assert.Empty(cloudflare.Calls);
+    }
+
+    [Fact]
+    public async Task ARangeCloudflareHasNoRuleForIsNotMirroredAndNotCalled()
+    {
+        var ips = Ips(cloudflareOn: true);
+        Assert.False((await ips.BanAsync("198.51.96.0/20", "")).Done!.Mirrored);
+        Assert.Empty(cloudflare.Calls);
+        Assert.Contains("Cloudflare has no rule for 198.51.96.0/20", Assert.Single(logs));
+        Assert.True(ips.Banned("198.51.100.1"));
+    }
+
+    // ---- the admin API and what it shows
+
+    [Fact]
+    public async Task TheAdminApiBansListsSyncsAndUnbansAndNeverReturnsTheToken()
+    {
+        var game = await Server();
+        var http = game.Http;
+        var banned = await http.PostAsync("http://localhost/admin/ban-ip?target=203.0.113.7&reason=leak", null);
+        Assert.Equal(HttpStatusCode.OK, banned.StatusCode);
+        Assert.Equal("""{"range":"203.0.113.7/32","mirrored":false}""", await banned.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync("http://localhost/admin/ban-ip?target=10.0.0.1", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsync("http://localhost/admin/ban-ip?target=nobody", null)).StatusCode);
+        var list = await http.GetStringAsync("http://localhost/admin/ban-ip");
+        Assert.Contains("\"range\":\"203.0.113.7/32\"", list);
+        Assert.Contains("\"reason\":\"leak\"", list);
+        Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsync("http://localhost/admin/ban-ip/sync", null)).StatusCode);  // no Cloudflare settings
+        var lifted = await http.PostAsync("http://localhost/admin/unban-ip?target=203.0.113.7", null);
+        Assert.Equal("""{"range":"203.0.113.7/32","pending":false}""", await lifted.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await http.PostAsync("http://localhost/admin/unban-ip?target=203.0.113.7", null)).StatusCode);
+
+        var withIps = await http.PostAsync($"http://localhost/admin/ban?who={Steam2}&withIps=true", null);  // its account has no address yet: nothing more to ban
+        Assert.Equal($$$"""{"steam":"{{{Steam2}}}","account":{{{two}}},"addresses":{"banned":[],"skipped":[]}}""", await withIps.Content.ReadAsStringAsync());
+        var plain = await http.PostAsync($"http://localhost/admin/ban?who={Steam1}", null);  // without withIps the reply is as before
+        Assert.Equal($$$"""{"steam":"{{{Steam1}}}","account":{{{one}}}}""", await plain.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public void ReviewDiagnosticsListsTheAddressesOfTheAccount()
+    {
+        state.Ips.Seen(one, "203.0.113.7");
+        now += 100;
+        state.Ips.Seen(one, "2001:db8::1");
+        var lines = Diagnostics.Of(state.Store, one, (long)now).Lines().ToList();
+        var at = lines.FindIndex(l => l.StartsWith("addresses of the account"));
+        Assert.Equal(2, lines.Count - at - 1);
+        Assert.EndsWith(": 2", lines[at]);
+        Assert.StartsWith("  2001:db8::1\tfirst ", lines[at + 1]);
+        Assert.StartsWith("  203.0.113.7\tfirst ", lines[at + 2]);
+    }
+
+    [Fact]
+    public void TheCloudflareSettingsComeTogetherAndTheZoneIs32HexDigits()
+    {
+        var dir = Directory.CreateTempSubdirectory("cfsettings").FullName;
+        try
+        {
+            JsonObject Minimal()
+            {
+                var o = new JsonObject();
+                foreach (var k in Replay.HostKeys) o[k] = k[..^"_host".Length] + ".test";
+                o["install_dir"] = "game-copy";
+                o["listeners"] = new JsonArray(new JsonObject { ["address"] = "127.0.0.1", ["port"] = 80 });
+                return o;
+            }
+            Settings Load(JsonObject o)
+            {
+                var file = Path.Combine(dir, "settings.json");
+                File.WriteAllText(file, o.ToJsonString());
+                return Settings.Load(file);
+            }
+            Assert.Null(Load(Minimal()).Cfg["cloudflare_api_token"]);
+            var both = Minimal();
+            (both["cloudflare_api_token"], both["cloudflare_zone_id"]) = (Token, Zone);
+            Assert.Equal((Token, Zone), ((string?)Load(both).Cfg["cloudflare_api_token"], (string?)Load(both).Cfg["cloudflare_zone_id"]));
+            var only = Minimal();
+            only["cloudflare_api_token"] = Token;
+            Assert.Throws<InvalidDataException>(() => Load(only));
+            var bad = Minimal();
+            (bad["cloudflare_api_token"], bad["cloudflare_zone_id"]) = (Token, "not-a-zone");
+            Assert.Throws<InvalidDataException>(() => Load(bad));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+}
