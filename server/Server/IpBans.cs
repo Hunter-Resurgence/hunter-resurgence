@@ -496,7 +496,6 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
     {
         var rules = new List<(string, IPNetwork)>();
         var read = 0;
-        int? total;
         for (var page = 1; ; page++)
         {
             // an incomplete read is no proof that a rule is absent: more pages than this server reads is an error, never a short list
@@ -517,11 +516,13 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
                 };
                 if (range is { } known) rules.Add((id, known));  // a rule of ours with a target or value this server does not make is left alone
             }
-            // the documented result_info: page, per_page, count and total_count (the rules that match); without a total, a short page is the last
+            // the documented result_info: page, per_page (the size Cloudflare used, else the one asked), count, and total_count, which counts the zone's rules WITHOUT the notes filter, so it is
+            // only an upper bound: the list ends at an empty page, a page shorter than per_page, or once total_count rules were read
             read += items.Count;
-            total = Get(Get(reply, "result_info"), "total_count") is JsonValue all && all.TryGetValue<int>(out var all32) && all32 >= 0 ? all32 : null;
-            if (items.Count == 0 && total > read) throw new CloudflareError("Cloudflare's list ended before its total");
-            if (items.Count == 0 || (total is { } count ? read >= count : items.Count < PerPage)) break;
+            var info = Get(reply, "result_info");
+            var size = Get(info, "per_page") is JsonValue p && p.TryGetValue<int>(out var used) && used > 0 ? used : PerPage;
+            var total = Get(info, "total_count") is JsonValue all && all.TryGetValue<int>(out var count) && count >= 0 ? count : int.MaxValue;
+            if (items.Count < size || read >= total) break;
         }
         return rules;
     }

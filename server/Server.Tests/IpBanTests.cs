@@ -42,7 +42,7 @@ sealed class FakeCloudflare : HttpMessageHandler
                 var perPage = int.Parse(query["per_page"] ?? "20");
                 var page = int.Parse(query["page"] ?? "1");
                 result = "[" + string.Join(",", matching.Skip((page - 1) * perPage).Take(perPage).Select(r => $"{{\"id\":\"{r.Id}\",\"notes\":\"{r.Notes}\",\"mode\":\"block\",\"configuration\":{{\"target\":\"{r.Target}\",\"value\":\"{r.Value}\"}}}}")) + "]";
-                return new(HttpStatusCode.OK) { Content = new StringContent($"{{\"success\":true,\"errors\":[],\"result\":{result},\"result_info\":{{\"page\":{page},\"per_page\":{perPage},\"count\":{matching.Skip((page - 1) * perPage).Take(perPage).Count()},\"total_count\":{matching.Count}}}}}") };
+                return new(HttpStatusCode.OK) { Content = new StringContent($"{{\"success\":true,\"errors\":[],\"result\":{result},\"result_info\":{{\"page\":{page},\"per_page\":{perPage},\"count\":{matching.Skip((page - 1) * perPage).Take(perPage).Count()},\"total_count\":{Rules.Count}}}}}") };  // as documented: the total without the search parameters
             }
         }
         if (request.Method == HttpMethod.Post)
@@ -408,13 +408,31 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     public async Task ARuleOnTheSecondPageIsFoundWithTheDocumentedResultInfoAndAnUnbanDeletesIt()
     {
         var ips = state.Ips = Instance(cloudflareOn: true, perPage: 2);
+        foreach (var last in new[] { 1, 2, 3 }) cloudflare.Rules.Add(($"other{last}", "ip", "198.51.100." + last, "someone else's"));  // counted in total_count, never listed by our filter
         foreach (var last in new[] { 1, 2, 3, 4, 5 }) await ips.BanAsync("203.0.113." + last, "");
-        Assert.Equal(5, cloudflare.Rules.Count);
+        Assert.Equal(8, cloudflare.Rules.Count);
         Assert.Contains(cloudflare.Calls, c => c.Method == HttpMethod.Get && c.Path.EndsWith("/rules"));
         Assert.False((await ips.UnbanAsync("203.0.113.5")).Pending);  // the fifth rule is on page 3 of 2
         Assert.DoesNotContain(cloudflare.Rules, r => r.Value == "203.0.113.5");
         Assert.Equal((0, 0, 0), await ips.SyncAsync());  // every row found on its page: nothing made twice
-        Assert.Equal(4, cloudflare.Rules.Count);
+        Assert.Equal(7, cloudflare.Rules.Count);
+        await ips.UnbanAsync("203.0.113.3");
+        await ips.UnbanAsync("203.0.113.4");  // four of ours left on two full pages: the empty third ends the list, not the zone's total of seven
+        Assert.Equal((0, 0, 0), await ips.SyncAsync());
+        Assert.Equal(5, cloudflare.Rules.Count);
+    }
+
+    [Fact]
+    public async Task ARuleThatIsNotOursCountsInTheTotalButNeverStopsABanOrAnUnban()
+    {
+        var ips = Ips(cloudflareOn: true);
+        cloudflare.Rules.Add(("other", "ip", "198.51.100.10", "someone else's"));  // there before the first ban: total_count 1, our list empty
+        Assert.Equal((0, 0, 0), await ips.SyncAsync());
+        Assert.True((await ips.BanAsync("203.0.113.7", "")).Done!.Mirrored);
+        var (done, pending, error) = await ips.UnbanAsync("203.0.113.7");
+        Assert.True(done && !pending && error is null);
+        Assert.Empty(ips.List());
+        Assert.Equal("other", Assert.Single(cloudflare.Rules).Id);
     }
 
     [Fact]
@@ -517,7 +535,6 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     [InlineData("""{"success":true,"result":[{"id":5,"notes":"server ban"}]}""")]  // an id that is no text
     [InlineData("""{"success":true,"result":[{"id":"a","notes":"server ban","configuration":"x"}]}""")]  // a rule of ours with no readable configuration
     [InlineData("""{"success":true,"result":[{"id":"a","notes":"server ban","configuration":{"target":"ip","value":4}}]}""")]
-    [InlineData("""{"success":true,"result":[],"result_info":{"total_count":2}}""")]  // ends before its total
     public async Task AnAnswerThatCannotBeReadIsAFailedPassNeverAnEmptyZoneSoAPendingUnbanStaysAndTheLoopGoesOn(string answer)
     {
         var server = Instance(cloudflareOn: true);
@@ -1103,7 +1120,9 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         Assert.Equal(calls, cloudflare.Calls.Count);
         Assert.Equal((0, 0, 0), await server.TickAsync(force: true));  // a full pass reads the zone and settles it again, quietly and with no failure
         Assert.Equal(lines, logs.Count);
-        Assert.Equal((0, 0, 0), await server.TickAsync());  // and it does not keep the passes full or backed off
+        calls = cloudflare.Calls.Count;
+        Assert.Equal((0, 0, 0), await server.TickAsync());  // and it does not keep the passes full or backed off: no listing again
+        Assert.Equal(calls, cloudflare.Calls.Count);
     }
 
     [Fact]
