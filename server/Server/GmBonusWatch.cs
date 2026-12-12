@@ -17,7 +17,7 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
     (DateTime Time, long Length)? seen;  // none yet: the first look reads the file, so an edit made during the start is not missed
     string? applied = loaded?.ToJsonString(), appliedMissions = loadedMissions?.ToJsonString(), appliedSales = loadedSales?.ToJsonString(), appliedReferral = loadedReferral?.ToJsonString(), appliedBounty = loadedBounty?.ToJsonString(), appliedDirect = state.GameDirect ? "true" : "false",
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
-        appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedRules = state.Guard.Modes.ToJson().ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture);
     string? appliedLinks = state.DailyLinksJson;
     string? lastError;
 
@@ -56,6 +56,10 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
                 n => $"game_compression: the launcher's decompression patch {((bool)n! ? "on" : "off")}, read from {file}");
             Apply("rename_cooldown_days", "rename setting", () => JsonValue.Create(Settings.ParseRenameCooldown(root)), n => state.RenameCooldownDays = (int)n!, ref appliedRename,
                 n => $"rename_cooldown_days: {(int)n!} days between a player's own renames, read from {file}");
+            Apply("session_rules", "session rules", () => Settings.ParseSessionRules(root), n => state.Guard.Modes = SessionRules.Of((JsonObject)n!), ref appliedRules,
+                n => $"session_rules: {string.Join(", ", ((JsonObject)n!).Select(kv => $"{kv.Key} {kv.Value}"))}, read from {file}");
+            Apply("read_refuse_per_day", "read limit", () => JsonValue.Create(Settings.ParseReadRefusePerDay(root)), n => state.ReadRefusePerDay = (int)n!, ref appliedReadRefuse,
+                n => $"read_refuse_per_day: {((int)n! == 0 ? "off" : $"{(int)n!} reads a day")}, read from {file}");
             var wasDonation = state.Donation;
             Apply("donate_*", "donate settings", () => Donate.Parse(root, new JsonObject()), n => state.Donation = (JsonObject)n!, ref appliedDonation,
                 n => $"donate: {Donate.Changes(wasDonation, (JsonObject)n!)}, read from {file}");

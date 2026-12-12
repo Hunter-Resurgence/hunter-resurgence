@@ -54,6 +54,8 @@ const string AdminUsage = """
     admin mission-weapons <folder> writes the two audit tables of the weapons the mission objectives accept into the folder: mission-objectives.md (every objective, its weapon condition and the accepted weapons) and weapon-missions.md (every weapon and the objectives that accept it). A community server's catalogue only; the same catalogue gives the same bytes (docs/server.md#weapons-of-a-mission).
     admin ban <account: user id or handle | Steam id (17 digits)> [reason] [--with-ips] bans the Steam id for good (no sign-in with it, deleting the account does not lift it) and sets banned on its current account, if any. The player reads the reason on the sign-in page: write it for him. --with-ips also bans every address the account used in the stored window (an IPv6 address as its /64), as ban-ip does.
     admin unban <Steam id> lifts the ban of the Steam id and of its account; the ban stays on record, the review list shows it on a claim of that Steam id.
+    admin signout <account: user id or handle | Steam id (17 digits)> ends every cookie session (website, launcher) and every game token of the account, as the player's own "Sign out everywhere" does (docs/server.md#session-guard): a running game fails its next request. Nothing else is changed; the player signs in again with Steam.
+    admin devices <account: user id or handle | Steam id (17 digits)> lists the account's cookie sessions (id, kind, browser or launcher version, language, first and last use) and the read counts of its last 14 days (day, reads, busiest minute).
     admin ban-ip <ip | cidr> [reason] bans an address or a range (docs/server.md#network-logs): an IPv4 address bans itself, an IPv6 address its /64, a range exactly that range; the sign-in, Start game and the game's connect from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. The ban is also made a Cloudflare IP Access Rule when the settings have cloudflare_api_token and cloudflare_zone_id. A range with a private, loopback, link-local or shared address or a trusted_proxies entry in it is refused.
     admin ban-ip --list prints each ban with its reason, time, the accounts seen on it and whether Cloudflare has its rule (a lifted ban whose rule could not be removed is listed as lifted); admin ban-ip --sync creates the missing rules and removes those of lifted bans. admin unban-ip <ip | cidr> lifts a ban and removes its rule.
     admin boards-check <db file> [--local <account id>] MIGRATES AND WRITES the copy of a state.db it is given (a schema before 54 gets its `bests` table filled): never give it the live file. It makes every leaderboard twice, from the players' data as before schema 54 and from `bests`, and prints both times, the time of the best 100 of every species (score and range) of the current season and of the Hall of Fame of the season before, the time of rebuilding every account's rows (the slowest, and its place by harvests; each rolled back) and the rows on which the two differ; exit 1 when any (docs/server.md#leaderboards-and-seasons). --local is the recorded player's account, on no board; without it, the settings' recorded player (the install's connect sample), as the server takes it.
@@ -961,6 +963,26 @@ void Admin(string[] a)
         else Die($"Steam id {steam} is not held");
         return;
     }
+    if (a is ["signout" or "devices", var sessionsOf])
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (AdminApi.ResolveAccountOrSteam(loaded, sessionsOf) is not { } owner) { Die($"no account {sessionsOf}"); return; }
+        static string At(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture);
+        if (a[0] == "signout")
+            Console.WriteLine($"signed out account {owner}: {loaded.Store.SignOutEverywhere(owner)} cookie session(s) and every game token ended");
+        else
+        {
+            var devices = loaded.Store.DevicesOf(owner);
+            foreach (var d in devices)
+                Console.WriteLine($"{d.Id}\t{d.Kind ?? "earlier"}{(d.Launcher ? " (launcher)" : "")}\t{d.Label ?? "-"}\t{d.Lang ?? "-"}\tfirst {At(d.First)}\tlast {At(d.Last)}");
+            if (devices.Count == 0) Console.WriteLine("no cookie session");
+            foreach (var (day, reads, peak) in loaded.Store.ReadDaysOf(owner))
+                Console.WriteLine($"reads {DateTimeOffset.FromUnixTimeSeconds(day * 86400):yyyy-MM-dd}\t{reads} reads\tbusiest minute {peak}");
+        }
+        return;
+    }
     if (a is ["hold", "--list"])
     {
         Directory.CreateDirectory(settings.DataDir);
@@ -1291,7 +1313,7 @@ async Task Serve()
     {
         var app = ServerApp.Build(new ServerOptions(new Replay.Game(settings.Cfg, state, settings.MirrorDir) { PageTexts = PageTexts.Load((string)settings.Cfg["page_texts_dir"]!, Console.Out) }, settings.DataDir,
             Console: true, settings.TrustedProxies, settings.HostHeader, settings.MaxBodyBytes,
-            AdminListeners: settings.AdminListeners), k =>
+            AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers), k =>
         {
             foreach (var l in settings.Listeners)
             {

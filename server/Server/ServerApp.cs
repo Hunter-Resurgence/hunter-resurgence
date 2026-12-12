@@ -17,11 +17,13 @@ namespace Resurgence.Server;
 /// TrustedProxies: peers whose HostHeader names the game host the client asked for (a proxy between client and server).
 /// MaxBodyBytes: the request body limit of every endpoint but the admin API's. AdminListeners: the only listeners that
 /// serve the admin API (null: every listener). SteamHttp and DiscordHttp: how the sign-in asks Steam to confirm an assertion and how Linked Roles talk to
-/// Discord (default: a plain client; tests pass a fake one). LicenceHttp: how the licence check asks Steam's Web API (<see cref="SteamLicence"/>). CloudflareHttp: how the IP bans reach Cloudflare (<see cref="CloudflareRules"/>).</summary>
+/// Discord (default: a plain client; tests pass a fake one). LicenceHttp: how the licence check asks Steam's Web API (<see cref="SteamLicence"/>). CloudflareHttp: how the IP bans reach Cloudflare (<see cref="CloudflareRules"/>).
+/// WebsitePeers: the website's own addresses, which tell its requests from a copied cookie's (<see cref="SessionGuard"/>); none: the website-session rule is off.</summary>
 public sealed record ServerOptions(Replay.Game Game, string? WorkDir, bool Console,
     IReadOnlyList<IPNetwork>? TrustedProxies = null, string HostHeader = Settings.DefaultHostHeader, long MaxBodyBytes = Settings.DefaultMaxBodyBytes,
     IReadOnlyList<(IPAddress Address, int Port)>? AdminListeners = null,
-    HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null);
+    HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null,
+    IReadOnlyList<IPNetwork>? WebsitePeers = null);
 
 public static class ServerApp
 {
@@ -96,6 +98,11 @@ public static class ServerApp
         builder.Services.AddSingleton(new RequestLog(o.Console, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "misses.jsonl"), telemetryFile, crashHost, o.Game.State?.Store));
         builder.Services.AddSingleton(new SteamOpenId(o.SteamHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
         if (o.Game.State is { } ipState) IpBans.For(ipState, o.TrustedProxies, o.Game.Cfg, o.CloudflareHttp);  // the bans of addresses: the trusted proxies are never banned, the Cloudflare rule mirrors them (docs/server.md#network-logs)
+        if (o.Game.State is { } guarded)  // the rules against a copied cookie session, and their alerts to the review channel (docs/server.md#session-guard)
+        {
+            guarded.Guard.WebsitePeers = o.WebsitePeers ?? [];
+            guarded.Guard.Post = text => Alerts.Review(o.Game.Cfg, text);
+        }
         if (o.Game.State is { Online: true } && SteamLicence.FromCfg(o.Game.Cfg, o.LicenceHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 1 << 20 }) is { } licence)
             builder.Services.AddSingleton(licence);  // docs/server.md#steam-licence
         // Linked Roles (docs/server.md#discord-linked-roles): on only with the Discord application's id and secret in the settings; the role bot only with its token, the guild and both roles too
@@ -116,7 +123,7 @@ public static class ServerApp
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
             var up = o.Game.Cfg;
-            state.ReadAlert = (account, limit) => Alerts.ReadLimit(up, account, state.Store.HandleOf(account) ?? "", limit);
+            state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
             var uploads = new Uploads(state, o.WorkDir)
             {
                 Alert = text => Alerts.Review(up, text), Pictures = PictureLinks.FromCfg(up),
@@ -238,14 +245,25 @@ public static class ServerApp
                 }
             }
             // a signed-in request records its account's address; one from a banned address ends the session (the player is signed out)
-            if (o.Game.State is { } seen && SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie
-                && seen.Ips.WebRequest(cookie, ctx.Items[Req.IpKey] as string))
+            var signedIn = o.Game.State;
+            string? sessionCookie = null;
+            if (signedIn is not null && SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie)
             {
-                // this request goes on without the session whatever the database says at this moment (a parallel one may not have ended it yet), and the browser stops sending it
-                ctx.Request.Headers.Cookie = string.Join("; ", ctx.Request.Headers.Cookie.ToString().Split(';').Where(p => p.Split('=')[0].Trim() != SignIn.SessionCookie));
-                ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);
+                var (ip, from, network) = (ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
+                var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
+                    : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network));
+                if (outcome != SessionGuard.Outcome.Pass)
+                {
+                    // this request goes on without the session whatever the database says at this moment (a parallel one may not have ended it yet), and the browser stops sending it
+                    ctx.Request.Headers.Cookie = string.Join("; ", ctx.Request.Headers.Cookie.ToString().Split(';').Where(p => p.Split('=')[0].Trim() != SignIn.SessionCookie));
+                    if (outcome == SessionGuard.Outcome.Revoked) ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);
+                }
+                else sessionCookie = cookie;
             }
             await next();
+            // a refused read (429) of a session: the website and the launcher stop at "wait a minute", a script does not (rule A)
+            if (sessionCookie is not null && ctx.Response.StatusCode == StatusCodes.Status429TooManyRequests)
+                signedIn!.Guard.Refused(sessionCookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
         });
         app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten
         // failures, binding failures and unknown admin paths as problem details too; scoped, the replay's empty replies
@@ -307,6 +325,8 @@ public static class ServerApp
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("clearing of old addresses: " + e.Message); }  // retried the next day
                 try
                 {
+                    kept.FlushReadDays();  // today's counts so far (the day's end saves the rest), then the ones past 14 days go
+                    kept.Store.PurgeReadDays(Store.Now());
                     CrashReports.Purge(kept.Store, Store.Now());
                     app.Services.GetService<ProblemReports>()?.Purge(Store.Now());
                     kept.Store.PurgeDeletions(Store.Now());
@@ -314,6 +334,7 @@ public static class ServerApp
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("purge of reports and deletion records: " + e.Message); }  // retried the next day
             }
             Purge();
+            app.Lifetime.ApplicationStopping.Register(kept.FlushReadDays);  // a restart loses at most what the day counted since the last purge if the process is killed
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {
                 using var daily = new PeriodicTimer(TimeSpan.FromDays(1));
@@ -387,9 +408,10 @@ public sealed class Loopback : IAsyncDisposable
     Loopback(WebApplication app, HttpClient http) => (this.app, Http) = (app, http);
 
     public static async Task<Loopback> StartAsync(Replay.Game game, string? workDir = null, IReadOnlyList<IPNetwork>? trustedProxies = null, long maxBodyBytes = Settings.DefaultMaxBodyBytes,
-        IReadOnlyList<(IPAddress Address, int Port)>? adminListeners = null, HttpClient? steamHttp = null, HttpClient? discordHttp = null, HttpClient? licenceHttp = null, bool console = false, HttpClient? cloudflareHttp = null)
+        IReadOnlyList<(IPAddress Address, int Port)>? adminListeners = null, HttpClient? steamHttp = null, HttpClient? discordHttp = null, HttpClient? licenceHttp = null, bool console = false, HttpClient? cloudflareHttp = null,
+        IReadOnlyList<IPNetwork>? websitePeers = null)
     {
-        var app = ServerApp.Build(new ServerOptions(game, workDir, Console: console, trustedProxies, MaxBodyBytes: maxBodyBytes, AdminListeners: adminListeners, SteamHttp: steamHttp, DiscordHttp: discordHttp, LicenceHttp: licenceHttp, CloudflareHttp: cloudflareHttp), k => k.Listen(IPAddress.Loopback, 0));
+        var app = ServerApp.Build(new ServerOptions(game, workDir, Console: console, trustedProxies, MaxBodyBytes: maxBodyBytes, AdminListeners: adminListeners, SteamHttp: steamHttp, DiscordHttp: discordHttp, LicenceHttp: licenceHttp, CloudflareHttp: cloudflareHttp, WebsitePeers: websitePeers), k => k.Listen(IPAddress.Loopback, 0));
         await app.StartAsync();
         var port = new Uri(app.Urls.First()).Port;
         var http = new HttpClient(new SocketsHttpHandler

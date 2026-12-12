@@ -263,6 +263,13 @@ public sealed class Store
         CREATE TABLE IF NOT EXISTS ip_ban_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID;
         """;
 
+    // an account's busiest minute and its reads in one UTC day (`day` is the Unix time divided by 86400), kept 14 days (#1761, State.FlushReadDays): the numbers the read limits are judged by. No foreign key, like `account_ips`:
+    // DeleteAccount drops the rows and Restorer.Adopt moves them
+    const string ReadDaysTable = """
+        CREATE TABLE IF NOT EXISTS read_days (
+            account_id INTEGER NOT NULL, day INTEGER NOT NULL, reads INTEGER NOT NULL, peak INTEGER NOT NULL, PRIMARY KEY (account_id, day)) WITHOUT ROWID;
+        """;
+
     // the accounts whose addresses are kept past the 14 days: banned now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
     const string BannedAccounts = "SELECT id FROM accounts WHERE banned = 1 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
@@ -850,6 +857,13 @@ public sealed class Store
                 con.Script($"ALTER TABLE banned_steam ADD COLUMN {column}");
         con.Script(HostBans);  // schema 42 (#937), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(IpTables);  // #1758, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the tables, so `Version` stays
+        // additive columns (#1761), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: what a cookie session knows about itself. `kind`: web (the website's sign-in), app (the launcher's
+        // or another app's exchange) or link (the old start page), NULL for a session made before (answered as always); `label`: the browser (`Firefox 133 · Windows`) or the launcher's version; `browser`: the key a change of browser is
+        // told by (family, OS, mobile); `lang`: the first language of the browser; `launcher`: 1 on an app session whose creation request carried the launcher's User-Agent; `created_ts`, `last_ts`: first and last use
+        foreach (var column in new[] { "kind TEXT", "label TEXT", "browser TEXT", "lang TEXT", "launcher INTEGER NOT NULL DEFAULT 0", "created_ts INTEGER", "last_ts INTEGER" })
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('web_sessions') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE web_sessions ADD COLUMN {column}");
+        con.Script(ReadDaysTable);  // #1761, every start and guarded by its own IF NOT EXISTS (not by the version)
         // schema 44 (#1041), every start and guarded by the table and the columns (not by the version): a trophy shot of another member's kill is that kill's photo (`photos.kill_id`, in the shooter's
         // account), and `taker` is the account whose game took and uploads it (its gallery links it)
         con.Script(HarvestLinks);
@@ -1240,6 +1254,7 @@ public sealed class Store
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
+        con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)
         con.Exec("UPDATE OR REPLACE account_ips SET account_id = -account_id WHERE account_id = ?", id);  // what stays is evidence, not the account's: under a negative id, so that a restore that takes this user id later does not inherit it
         con.Exec("DELETE FROM bundle_share_payments WHERE account_id = ?", id);  // no foreign key (the table's comment)
@@ -1655,20 +1670,101 @@ public sealed class Store
 
     // ---- web sessions (the cookie of the website and of the start page)
 
-    public string CreateWebSession(long accountId, TimeSpan lifetime)
+    /// <summary>Seconds a session's `last_ts` may lag: a session in use writes once in this time, and its expiry moves with it (<see cref="Lifetimes.Cookie"/> after the last write: a session slides).</summary>
+    public const int SlideSeconds = 600;
+
+    /// <summary>A new session cookie. <paramref name="kind"/> says who asked (`web`, `app` or `link`; null only for a test's bare session), <paramref name="label"/> the launcher's version when the creating request was the launcher's,
+    /// <paramref name="launcher"/> that it was (rule D, <see cref="SessionGuard"/>).</summary>
+    public string CreateWebSession(long accountId, TimeSpan lifetime, string? kind = null, string? label = null, bool launcher = false)
     {
         var cookie = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var now = Now();
         using var con = Open();
-        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts) VALUES (?, ?, ?)", Hash(cookie), accountId, Now() + (long)lifetime.TotalSeconds);
+        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now);
         return cookie;
     }
 
+    /// <summary>A cookie session as stored (<see cref="FindWebSession"/>): who, what kind (null: made before #1761), whether the launcher made it, the browser key and label, the first use, the last write of `last_ts`.</summary>
+    public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last);
+
+    /// <summary>The session of a cookie; null when it is unknown, expired or its account is banned. A read that finds `last_ts` <see cref="SlideSeconds"/> old (or none) writes it and moves the expiry <see cref="Lifetimes.Cookie"/> on.</summary>
+    public WebSession? FindWebSession(string cookie)
+    {
+        var (hash, now) = (Hash(cookie), Now());
+        using var con = Open();
+        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
+                         + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", hash, now).FirstOrDefault();
+        if (r is null) return null;
+        var last = r[6] as long?;
+        if (last is not { } at || now - at >= SlideSeconds)
+            con.Exec("UPDATE web_sessions SET last_ts = ?2, expires_ts = MAX(expires_ts, ?2 + ?3) WHERE hash = ?1", hash, now, (long)Lifetimes.Cookie.TotalSeconds);
+        return new(hash, (long)r[0]!, r[1] as string, (long)r[2]! != 0, r[3] as string, r[4] as string, r[5] as long?, last);
+    }
+
     /// <summary>The account of a cookie; null when it is unknown, expired or its account is banned.</summary>
-    public long? ResolveWebSession(string cookie)
+    public long? ResolveWebSession(string cookie) => FindWebSession(cookie)?.Account;
+
+    /// <summary>The first sight of a web session's browser (a later change never overwrites it): its key, label and language.</summary>
+    public void SetBrowser(string hash, string key, string label, string? lang)
     {
         using var con = Open();
-        return con.Scalar("SELECT s.account_id FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
-                          + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", Hash(cookie), Now()) as long?;
+        con.Exec("UPDATE web_sessions SET browser = ?2, label = ?3, lang = ?4 WHERE hash = ?1 AND browser IS NULL", hash, key, label, lang);
+    }
+
+    /// <summary>One signed-in device of an account (<see cref="DevicesOf"/>): `Id` names it (the first 16 characters of its session's hash, for <see cref="RevokeDevice"/>), its `Kind`, the browser or launcher `Label`, the first `Lang`, the first and the last use.</summary>
+    public sealed record Device(string Id, string? Kind, string? Label, string? Lang, long First, long Last, bool Launcher);
+
+    /// <summary>The account's sessions, latest use first. A session made before #1761 has no times: its expiry minus <see cref="Lifetimes.Cookie"/> stands for both.</summary>
+    public List<Device> DevicesOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT hash, kind, label, lang, created_ts, last_ts, expires_ts, launcher FROM web_sessions WHERE account_id = ? AND expires_ts > ? ORDER BY COALESCE(last_ts, expires_ts) DESC, hash", account, Now())
+            .Select(r => new Device(((string)r[0]!)[..16], r[1] as string, r[2] as string, r[3] as string,
+                r[4] as long? ?? (long)r[6]! - (long)Lifetimes.Cookie.TotalSeconds, r[5] as long? ?? (long)r[6]! - (long)Lifetimes.Cookie.TotalSeconds, (long)r[7]! != 0))];
+    }
+
+    /// <summary>Ends the account's session named by <paramref name="id"/> (<see cref="Device.Id"/>); false when it has none. Another account's session is never touched.</summary>
+    public bool RevokeDevice(long account, string id)
+    {
+        if (id.Length != 16 || !id.All(char.IsAsciiHexDigitLower)) return false;
+        using var con = Open();
+        return con.Exec("DELETE FROM web_sessions WHERE account_id = ? AND substr(hash, 1, 16) = ?", account, id) > 0;
+    }
+
+    /// <summary>Ends every cookie session of the account and every game token of it (the running game fails its next request and the player starts again). The number of sessions ended.</summary>
+    public int SignOutEverywhere(long account)
+    {
+        using var con = Open();
+        con.Begin();
+        var sessions = con.Exec("DELETE FROM web_sessions WHERE account_id = ?", account);
+        con.Exec("DELETE FROM tokens WHERE account_id = ?", account);
+        con.Commit();
+        return sessions;
+    }
+
+    /// <summary>Saves a UTC day's counts of an account (<see cref="State.FlushReadDays"/>): the reads, and the most in one minute; a row of the day kept before keeps the larger of each.</summary>
+    public void SaveReadDay(long account, long day, int reads, int peak)
+    {
+        using var con = Open();
+        con.Exec("INSERT INTO read_days (account_id, day, reads, peak) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (account_id, day) DO UPDATE SET reads = MAX(reads, ?3), peak = MAX(peak, ?4)", account, day, reads, peak);
+    }
+
+    /// <summary>The account's saved read days, newest first: day (Unix time divided by 86400), reads, peak minute.</summary>
+    public List<(long Day, long Reads, long Peak)> ReadDaysOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT day, reads, peak FROM read_days WHERE account_id = ? ORDER BY day DESC", account).Select(r => ((long)r[0]!, (long)r[1]!, (long)r[2]!))];
+    }
+
+    /// <summary>Days a read count is kept.</summary>
+    public const int ReadDayKeep = 14;
+
+    /// <summary>Deletes the read days older than <see cref="ReadDayKeep"/> days before <paramref name="now"/> (the daily purge).</summary>
+    public int PurgeReadDays(long now)
+    {
+        using var con = Open();
+        return con.Exec("DELETE FROM read_days WHERE day < ?", now / 86400 - ReadDayKeep);
     }
 
     /// <summary>Drop the session of a cookie whose account no longer exists; a session of an account that is there (a banned one too) stays.</summary>
@@ -1678,10 +1774,13 @@ public sealed class Store
         con.Exec("DELETE FROM web_sessions WHERE hash = ? AND NOT EXISTS (SELECT 1 FROM accounts WHERE id = account_id)", Hash(cookie));
     }
 
-    public void DeleteWebSession(string cookie)
+    public void DeleteWebSession(string cookie) => DeleteWebSessionHash(Hash(cookie));
+
+    /// <summary>Drop the session whose cookie hashes to <paramref name="hash"/>.</summary>
+    public void DeleteWebSessionHash(string hash)
     {
         using var con = Open();
-        con.Exec("DELETE FROM web_sessions WHERE hash = ?", Hash(cookie));
+        con.Exec("DELETE FROM web_sessions WHERE hash = ?", hash);
     }
 
     /// <summary>Drop the tokens and cookies that have expired (at startup), and the deletion times older than the claim cooldown (<see cref="PurgeDeletions"/>).</summary>

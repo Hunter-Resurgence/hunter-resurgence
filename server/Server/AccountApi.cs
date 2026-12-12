@@ -659,6 +659,47 @@ public static class AccountApi
             .WithDescription("`{status: ok}`; 404 `invalid` for a handle the player has not banned (another player's ban cannot be lifted).")
             .Produces(200, contentType: "application/json");
 
+        // the sessions of the account (#1761, docs/server.md#session-guard): the player sees where he is signed in and ends any of them, or all of them and every game token with them
+        group.MapGet("/devices", (HttpContext ctx) =>
+            {
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                var mine = SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie ? Store.Hash(cookie)[..16] : null;
+                return Json(200, new JsonObject
+                {
+                    ["devices"] = new JsonArray([.. state.Store.DevicesOf(account).Select(d => (JsonNode?)new JsonObject
+                    {
+                        ["id"] = d.Id, ["kind"] = d.Kind ?? "", ["label"] = d.Label, ["lang"] = d.Lang, ["first"] = d.First, ["last"] = d.Last, ["current"] = d.Id == mine,
+                    })]),
+                });
+            })
+            .WithName("AccountDevices").WithSummary("Where the player is signed in: the cookie sessions of the account, the latest use first")
+            .WithDescription("`{devices: [{id, kind, label, lang, first, last, current}]}`: `kind` is `web` (the website), `app` (the launcher or another app), `link` (the launcher's old start page) or empty (a sign-in made before the list); `label` the browser (`Firefox 133 · Windows`) or the launcher's version, null when not known yet; `lang` the browser's first language; `first` and `last` Unix seconds (an empty `kind` has them approximated from its expiry); `current` the session that asked. Game tokens are not listed.")
+            .Produces(200, contentType: "application/json");
+
+        group.MapPost("/devices/revoke", async (HttpContext ctx) =>
+            {
+                if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
+                var mine = SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie ? Store.Hash(cookie)[..16] : null;
+                return form.TryGetValue("id", out var id) && state.Store.RevokeDevice(account, id[0])
+                    ? Json(200, new JsonObject { ["status"] = "ok" }, id[0] == mine ? new[] { SignIn.ClearSession } : [])
+                    : Refuse(404, "invalid", "This is not a sign-in of yours.");
+            })
+            .WithName("AccountDeviceRevoke").WithSummary("End one of the player's sessions (form `id`, as `GET /account/devices` lists it)")
+            .WithDescription("`{status: ok}`; 404 `invalid` for an id that is none of the player's sessions. Ending the session the request came with signs it out (the cookie is cleared). Game tokens stay.")
+            .Produces(200, contentType: "application/json");
+
+        group.MapPost("/devices/signout-all", (HttpContext ctx) =>
+            {
+                if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                return Json(200, new JsonObject { ["status"] = "ok", ["sessions"] = state.Store.SignOutEverywhere(account) }, SignIn.ClearSession);
+            })
+            .WithName("AccountSignOutEverywhere").WithSummary("Sign out everywhere: every cookie session and every game token of the player")
+            .WithDescription("`{status: ok, sessions}`: the sessions ended, this one included (the cookie is cleared). A game that is running fails its next request, and the player starts it again from the launcher after signing in.")
+            .Produces(200, contentType: "application/json");
+
         group.MapGet("/friends/search", (HttpContext ctx) =>
             {
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");

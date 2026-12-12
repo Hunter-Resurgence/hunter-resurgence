@@ -1,0 +1,320 @@
+// The rules that tell a cookie session in the hands of its player from a copied one (#1761, docs/server.md#session-guard): a website session used outside the website, a session that keeps reading after
+// refusals, one that changes browser, a launcher's session used without the launcher's User-Agent, and the alerts they raise. Each rule fires only on what no real browser or launcher does, ends only the cookie
+// session concerned (never a game token) and answers to its own setting (`revoke`, `alert`, `off`) and to a circuit breaker: more than 5 different accounts an hour on one rule means the rule is wrong, not the players,
+// so it only alerts from then on. The middleware of ServerApp calls Before (every request that carries the cookie) and Refused (a 429 answered to it).
+using System.Net;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Resurgence.Server;
+
+/// <summary>What a rule does when it fires: end the session (Revoke), answer this request as signed out but keep the session (Refuse, the website-session rule only), only alert (Alert), nothing (Off).</summary>
+public enum RuleMode { Revoke, Refuse, Alert, Off }
+
+public enum Rule { WebCookie, Refusals, BrowserChange, LauncherAgent }
+
+/// <summary>The setting of each rule (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`); the default of each is Revoke.</summary>
+public sealed record SessionRules(RuleMode WebCookie = RuleMode.Revoke, RuleMode Refusals = RuleMode.Revoke, RuleMode BrowserChange = RuleMode.Revoke, RuleMode LauncherAgent = RuleMode.Revoke)
+{
+    public RuleMode Of(Rule rule) => rule switch { Rule.WebCookie => WebCookie, Rule.Refusals => Refusals, Rule.BrowserChange => BrowserChange, _ => LauncherAgent };
+
+    static readonly string[] Keys = ["web_cookie_outside", "session_rule_a", "session_rule_c", "session_rule_d"];
+
+    static RuleMode Mode(JsonObject o, string key) => Enum.Parse<RuleMode>((string?)o[key] ?? "revoke", ignoreCase: true);
+
+    /// <summary>The rules of <see cref="Settings.ParseSessionRules"/>'s object (absent keys: revoke).</summary>
+    public static SessionRules Of(JsonObject o) => new(Mode(o, Keys[0]), Mode(o, Keys[1]), Mode(o, Keys[2]), Mode(o, Keys[3]));
+
+    /// <summary>The rules as the object <see cref="Of"/> reads (the key order is fixed: GmBonusWatch compares the text).</summary>
+    public JsonObject ToJson() => new() { [Keys[0]] = WebCookie.ToString().ToLowerInvariant(), [Keys[1]] = Refusals.ToString().ToLowerInvariant(), [Keys[2]] = BrowserChange.ToString().ToLowerInvariant(), [Keys[3]] = LauncherAgent.ToString().ToLowerInvariant() };
+}
+
+/// <summary>What the website says about the browser of the page request it serves, in headers of its own: the browser's User-Agent, the `Sec-CH-UA-Platform` and `Sec-CH-UA-Mobile` hints, the first language of `Accept-Language`
+/// and whether the page request had the `Sec-Fetch-*` headers every current browser sends. The server believes them from <see cref="SessionGuard.WebsitePeers"/> only. The names are the website's (`ServerCookie.Request`).</summary>
+public sealed record WebClient(string? Agent, string? Platform, string? Mobile, string? Lang, bool? Fetch)
+{
+    public const string AgentHeader = "X-Web-Agent", PlatformHeader = "X-Web-CH-Platform", MobileHeader = "X-Web-CH-Mobile", LangHeader = "X-Web-Lang", FetchHeader = "X-Web-Fetch";
+
+    public static WebClient? From(IHeaderDictionary h) => h.ContainsKey(AgentHeader) || h.ContainsKey(FetchHeader)
+        ? new(h[AgentHeader].FirstOrDefault(), h[PlatformHeader].FirstOrDefault(), h[MobileHeader].FirstOrDefault(), h[LangHeader].FirstOrDefault(), h[FetchHeader].FirstOrDefault() switch { "1" => true, "0" => false, _ => null })
+        : null;
+}
+
+/// <summary>A browser as the session guard tells it apart: the family and the OS and whether it is a phone, tablet or desktop make its <see cref="Key"/>; the version and the language are shown, never compared.</summary>
+public sealed record BrowserId(string Family, string Version, string Os, bool Mobile, string? Lang)
+{
+    public string Key => $"{Family}|{Os}|{(Mobile ? "m" : "d")}";
+    public string Label => $"{Family} {Version} \u00b7 {Os}";
+
+    static readonly (string Token, string Family)[] Families =
+        [("Edg/", "Edge"), ("EdgA/", "Edge"), ("EdgiOS/", "Edge"), ("OPR/", "Opera"), ("OPiOS/", "Opera"), ("Opera/", "Opera"), ("SamsungBrowser/", "Samsung Internet"), ("FxiOS/", "Firefox"), ("Firefox/", "Firefox"), ("CriOS/", "Chrome"), ("Chrome/", "Chrome")];
+    static readonly Regex Product = new(@"\A([A-Za-z][A-Za-z0-9._-]{0,29})(?:/(\d+))?", RegexOptions.ECMAScript);
+    static readonly Regex SafariVersion = new(@"Version/(\d+)", RegexOptions.ECMAScript);
+    static readonly Regex Tag = new(@"\A[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})?", RegexOptions.ECMAScript);
+
+    static string Major(string agent, string token)
+    {
+        var i = agent.IndexOf(token, StringComparison.Ordinal) + token.Length;
+        var n = 0;
+        while (i + n < agent.Length && char.IsAsciiDigit(agent[i + n]) && n < 4) n++;
+        return n == 0 ? "?" : agent.Substring(i, n);
+    }
+
+    /// <summary>The browser behind a User-Agent and the hints that came with it. A phone is told by the hint when there is one, else by the agent's words; the OS by the agent, else by the platform hint.</summary>
+    public static BrowserId Parse(WebClient client)
+    {
+        var agent = client.Agent ?? "";
+        string family = "", version = "?";
+        foreach (var (token, name) in Families)
+            if (agent.Contains(token, StringComparison.Ordinal)) { (family, version) = (name, Major(agent, token)); break; }
+        if (family == "" && agent.Contains("Safari/", StringComparison.Ordinal) && SafariVersion.Match(agent) is { Success: true } safari) (family, version) = ("Safari", safari.Groups[1].Value);
+        if (family == "" && Product.Match(agent) is { Success: true } p && !agent.StartsWith("Mozilla/", StringComparison.Ordinal)) (family, version) = (p.Groups[1].Value, p.Groups[2].Success ? p.Groups[2].Value : "?");
+        if (family == "") family = "Other";
+        var os = agent switch
+        {
+            _ when agent.Contains("Android", StringComparison.Ordinal) => "Android",
+            _ when agent.Contains("iPhone", StringComparison.Ordinal) || agent.Contains("iPad", StringComparison.Ordinal) || agent.Contains("iPod", StringComparison.Ordinal) => "iOS",
+            _ when agent.Contains("Windows", StringComparison.Ordinal) => "Windows",
+            _ when agent.Contains("Mac OS X", StringComparison.Ordinal) || agent.Contains("Macintosh", StringComparison.Ordinal) => "macOS",
+            _ when agent.Contains("CrOS", StringComparison.Ordinal) => "ChromeOS",
+            _ when agent.Contains("Linux", StringComparison.Ordinal) || agent.Contains("X11", StringComparison.Ordinal) => "Linux",
+            _ => client.Platform?.Trim('"') is { Length: > 0 and <= 20 } platform && platform.All(c => char.IsAsciiLetterOrDigit(c) || c == ' ') ? platform : "Other",
+        };
+        var mobile = client.Mobile switch
+        {
+            "?1" => true,
+            "?0" => false,
+            _ => agent.Contains("Mobi", StringComparison.Ordinal) || os is "iOS" or "Android",
+        };
+        var lang = client.Lang is { } l && Tag.Match(l.Trim()) is { Success: true } t ? t.Value : null;
+        return new(family, version, os, mobile, lang);
+    }
+}
+
+public sealed class SessionGuard(Store store, Func<long> now)
+{
+    /// <summary>More than this many accounts on one rule in <see cref="BreakerSeconds"/> trips its breaker.</summary>
+    public const int BreakerAccounts = 5, BreakerSeconds = 3600;
+
+    /// <summary>Rule A: this many refused reads (429) of one session in <see cref="RefusalSeconds"/> end it. The busiest real account made 83 reads in a minute against the cap of 120 and was refused none in 72 hours: the website and the launcher show "wait a minute" and stop.</summary>
+    public const int RefusalsToRevoke = 30, RefusalSeconds = 600;
+
+    /// <summary>At most one alert per account in <see cref="AlertSeconds"/> and <see cref="AlertsPerHour"/> in all.</summary>
+    public const int AlertSeconds = 3600, AlertsPerHour = 20;
+
+    /// <summary>The website's own addresses (setting `website_peers`; none: the website-session rule is off). Compared with the TCP peer, never with a header.</summary>
+    public IReadOnlyList<IPNetwork> WebsitePeers { get; set; } = [];
+
+    public SessionRules Modes { get; set; } = new();
+
+    /// <summary>Called with the text of every alert that passed the limits (the review channel).</summary>
+    public Action<string>? Post { get; set; }
+
+    readonly object gate = new();
+    readonly Dictionary<Rule, Dictionary<long, long>> triggers = [];
+    readonly HashSet<Rule> tripped = [];
+    readonly Dictionary<long, long> alerted = [];
+    readonly Queue<long> sent = new();
+    readonly Dictionary<string, long> once = [];
+    readonly Dictionary<string, Queue<long>> refusals = [];
+    readonly Dictionary<long, int> revoked = [];
+    long sweptRefusals, sweptOnce;
+
+    // ---- the rules
+
+    public enum Outcome { Pass, Refused, Revoked }
+
+    /// <summary>What a request carrying a session cookie shows the guard: its method and path, the TCP peer, its own User-Agent, what the website says about the browser (believed from <see cref="WebsitePeers"/> only), the address
+    /// the server worked out for it and the country and network a trusted proxy named (evidence for the alert).</summary>
+    public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn);
+
+    /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
+    /// `/stats/hunting`, `/auth/me`, `/auth/launch` and `/auth/lodge_join`.</summary>
+    public static bool IsDataRoute(string path)
+    {
+        static bool Under(string path, string root) => path.StartsWith(root, StringComparison.OrdinalIgnoreCase) && (path.Length == root.Length || path[root.Length] == '/');
+        return Under(path, "/hunters") ? !path.StartsWith("/hunters/_organs/", StringComparison.OrdinalIgnoreCase)
+            : Under(path, "/leaderboards") || Under(path, "/account") || Under(path, "/catalog")
+              || path.Equals("/stats/hunting", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/me", StringComparison.OrdinalIgnoreCase)
+              || path.Equals("/auth/launch", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/lodge_join", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static bool InAny(IPAddress? peer, IReadOnlyList<IPNetwork> nets)
+    {
+        if (peer is null) return false;
+        if (peer.IsIPv4MappedToIPv6) peer = peer.MapToIPv4();
+        return nets.Any(n => n.Contains(peer));
+    }
+
+    /// <summary>Whether the TCP peer is the website's server (<see cref="WebsitePeers"/>; a trusted proxy is not, unless it is listed there too).</summary>
+    public bool IsWebsite(IPAddress? peer) => InAny(peer, WebsitePeers);
+
+    /// <summary>The rules that look at a request before it is answered. Revoked: the session is deleted and the request goes on without its cookie; Refused: the request goes on without it, the session stays; Pass: nothing changes.</summary>
+    public Outcome Before(Probe p)
+    {
+        var s = store.FindWebSession(p.Cookie);
+        if (s is null) return Outcome.Pass;
+        var website = IsWebsite(p.Peer);
+        var evidence = new Evidence(p.Method + " " + p.Path, p.Ip, p.Country, p.Asn);
+        // 1: a website session shown outside the website, on a route only the website's server asks (a browser never does; the launcher's session is an app one)
+        if (WebsitePeers.Count > 0 && s.Kind == "web" && !website && IsDataRoute(p.Path))
+            return Fire(Rule.WebCookie, s, evidence, "\U0001F36A", "Website session used outside the website");
+        // D: the launcher's own session, shown without the launcher's User-Agent
+        if (s.Launcher && StatsApi.LauncherOf(p.Agent) is null)
+            return Fire(Rule.LauncherAgent, s, evidence, "\U0001F9EA", "Launcher session used without the launcher", [("rule", "D: no launcher User-Agent")]);
+        if (s.Kind != "web" || !website || p.Web is not { } web) return Outcome.Pass;
+        // C: the browser changes; 1b: the page was fetched by a script
+        if (web.Agent is not null)
+        {
+            var b = BrowserId.Parse(web);
+            if (s.Browser is null) store.SetBrowser(s.Hash, b.Key, b.Label, b.Lang);
+            else if (s.Browser != b.Key)
+            {
+                var (family, os, mobile) = s.Browser.Split('|') is [var f, var o, var m] ? (f, o, m == "m") : ("", "", false);
+                // a mobile or desktop flip ("request desktop site") changes the OS with the flag: that alone only alerts
+                var revoke = family != b.Family || os != b.Os && mobile == b.Mobile;
+                var seen = new Evidence(evidence.Route, evidence.Ip, evidence.Country, evidence.Asn, $"{s.Label} \u2192 {b.Label}");
+                if (revoke) return Fire(Rule.BrowserChange, s, seen, "\U0001F9ED", "One session, two browsers", once: "browser " + s.Hash, onceSeconds: 86400);
+                if (Once("browser " + s.Hash, 86400)) Raise(s.Account, "\U0001F9ED", "One session, two browsers (phone or desktop mode, alert only)", s.Created, seen);  // the flag and the OS changed together: "request desktop site"
+            }
+        }
+        if (web.Fetch == false && Once("script " + s.Hash, 3600))
+            Raise(s.Account, "\U0001F916", "Signed-in page fetched without a browser", s.Created, evidence, [("browser", s.Label)]);
+        return Outcome.Pass;
+    }
+
+    /// <summary>The session was answered 429 (a refused read): rule A ends it at <see cref="RefusalsToRevoke"/> refusals in <see cref="RefusalSeconds"/>. A refusal after that is the next session's.</summary>
+    public void Refused(string cookie, string method, string path, string? ip, string? country, string? asn)
+    {
+        var at = now();
+        var hash = Store.Hash(cookie);
+        int count;
+        lock (gate)
+        {
+            if (at - sweptRefusals >= RefusalSeconds)
+            {
+                sweptRefusals = at;
+                foreach (var (k, q) in refusals) if (q.Count == 0 || at - q.Peek() >= RefusalSeconds) refusals.Remove(k);
+            }
+            if (!refusals.TryGetValue(hash, out var times)) refusals[hash] = times = new();
+            while (times.Count > 0 && at - times.Peek() >= RefusalSeconds) times.Dequeue();
+            times.Enqueue(at);
+            count = times.Count;
+            if (count >= RefusalsToRevoke) refusals.Remove(hash);
+        }
+        if (count < RefusalsToRevoke || Modes.Refusals == RuleMode.Off || store.FindWebSession(cookie) is not { } s) return;
+        Fire(Rule.Refusals, s, new(method + " " + path, ip, country, asn), "\U0001F9EA", "Session keeps reading after refusals",
+             [("rule", $"A: {count} refused reads in {RefusalSeconds / 60} minutes"), ("pages without a browser", Seen("script " + hash) ? "yes, within the hour" : null)]);
+    }
+
+    /// <summary>What an alert says about the request: its route, the address (with the country and network a trusted proxy named) and, for a change of browser, both browsers.</summary>
+    public sealed record Evidence(string? Route, string? Ip, string? Country, string? Asn, string? Browsers = null);
+
+    Outcome Fire(Rule rule, Store.WebSession s, Evidence evidence, string emoji, string what, (string, object?)[]? extra = null, string? once = null, int onceSeconds = 0)
+    {
+        var mode = Modes.Of(rule);
+        if (mode == RuleMode.Off) return Outcome.Pass;
+        var trip = false;
+        if (mode is RuleMode.Revoke or RuleMode.Refuse && Trip(rule, s.Account)) (mode, trip) = (RuleMode.Alert, true);
+        if (once is not null && mode != RuleMode.Revoke && !Once(once, onceSeconds)) return Outcome.Pass;  // an alert that is only an alert says it once, not at every request
+        var verb = mode switch { RuleMode.Revoke => "session revoked", RuleMode.Refuse => "session refused", _ => trip ? "rule tripped, only alerted" : "alert only" };
+        int? times = null;
+        if (mode == RuleMode.Revoke)
+        {
+            store.DeleteWebSessionHash(s.Hash);
+            lock (gate) times = revoked[s.Account] = revoked.GetValueOrDefault(s.Account) + 1;
+        }
+        Raise(s.Account, emoji, $"{what} \u2014 {verb}", s.Created, evidence, [.. extra ?? [], ("sessions revoked of this account", times is > 1 ? times : null)]);
+        return mode switch { RuleMode.Revoke => Outcome.Revoked, RuleMode.Refuse => Outcome.Refused, _ => Outcome.Pass };
+    }
+
+    // ---- the breaker
+
+    /// <summary>A rule that would revoke or refuse fired for the account: counts it, and true when the rule's breaker is tripped (by this account, the 6th within an hour, or before). The trip posts one alert naming the rule and stays until
+    /// <see cref="Reset"/> or the next start.</summary>
+    bool Trip(Rule rule, long account)
+    {
+        var at = now();
+        lock (gate)
+        {
+            if (tripped.Contains(rule)) return true;
+            if (!triggers.TryGetValue(rule, out var accounts)) triggers[rule] = accounts = [];
+            foreach (var (a, t) in accounts) if (at - t >= BreakerSeconds) accounts.Remove(a);
+            accounts[account] = at;
+            if (accounts.Count <= BreakerAccounts) return false;
+            tripped.Add(rule);
+        }
+        Post?.Invoke(rule switch
+        {
+            Rule.WebCookie => Alerts.Text("\U0001F36A", "rule tripped: check website_peers", null, ("rule", "a website session used outside the website"), ("accounts within the hour", BreakerAccounts + 1), ("now", "alert only until restart or `POST /admin/session-rules/reset`")),
+            _ => Alerts.Text(rule == Rule.BrowserChange ? "\U0001F9ED" : "\U0001F9EA", $"rule tripped: {Name(rule)}", null, ("accounts within the hour", BreakerAccounts + 1), ("now", "alert only until restart or `POST /admin/session-rules/reset`")),
+        });
+        return true;
+    }
+
+    static string Name(Rule rule) => rule switch { Rule.Refusals => "A (refusals)", Rule.BrowserChange => "C (browser change)", Rule.LauncherAgent => "D (launcher without its User-Agent)", _ => "website session" };
+
+    /// <summary>The rules that tripped, by name (the admin API says them).</summary>
+    public List<string> Tripped() { lock (gate) return [.. tripped.Select(Name)]; }
+
+    /// <summary>Clears the breakers: every rule acts by its setting again.</summary>
+    public void Reset()
+    {
+        lock (gate) { tripped.Clear(); triggers.Clear(); }
+    }
+
+    // ---- the alerts
+
+    /// <summary>True the first time <paramref name="key"/> is asked in <paramref name="seconds"/>.</summary>
+    bool Once(string key, int seconds)
+    {
+        var at = now();
+        lock (gate)
+        {
+            if (at - sweptOnce >= RefusalSeconds)  // what is over is forgotten (ponytail: in memory, a restart forgets it too)
+            {
+                sweptOnce = at;
+                foreach (var (k, v) in once) if (at >= v) once.Remove(k);
+            }
+            if (once.TryGetValue(key, out var until) && at < until) return false;
+            once[key] = at + seconds;
+            return true;
+        }
+    }
+
+    bool Seen(string key)
+    {
+        lock (gate) return once.TryGetValue(key, out var until) && now() < until;
+    }
+
+    /// <summary>Lets an alert about the account pass: at most one per account an hour and <see cref="AlertsPerHour"/> an hour in all (the rest is lost: the log of the rule that fired is the record).</summary>
+    public bool Allow(long account)
+    {
+        var at = now();
+        lock (gate)
+        {
+            while (sent.Count > 0 && at - sent.Peek() >= AlertSeconds) sent.Dequeue();
+            if (sent.Count >= AlertsPerHour || alerted.TryGetValue(account, out var last) && at - last < AlertSeconds) return false;
+            sent.Enqueue(at);
+            alerted[account] = at;
+            if (alerted.Count > 10_000) foreach (var (a, t) in alerted) if (at - t >= AlertSeconds) alerted.Remove(a);
+            return true;
+        }
+    }
+
+    /// <summary>One alert about the account on the review channel (if <see cref="Allow"/> lets it pass): the title with its emoji, the account, the evidence and the command that shows the rest.</summary>
+    public void Raise(long account, string emoji, string title, long? created = null, Evidence? e = null, (string, object?)[]? fields = null)
+    {
+        if (!Allow(account)) return;
+        var rows = new List<(string, object?)> { ("handle", Alerts.Handle(store.HandleOf(account) ?? "")), ("account", account) };
+        rows.AddRange(fields ?? []);
+        if (e is not null)
+        {
+            rows.Add(("route", e.Route));
+            rows.Add(("browsers", e.Browsers));
+            rows.Add(("address", e.Ip is null ? null : $"{e.Ip}{(e.Country is null ? "" : " " + e.Country)}{(e.Asn is null ? "" : " AS" + e.Asn)}"));
+        }
+        if (created is { } c) rows.Add(("session age", TimeSpan.FromSeconds(Math.Max(0, now() - c)) is var age ? $"{(int)age.TotalDays} d {age.Hours} h" : null));
+        Post?.Invoke(Alerts.Text(emoji, title, $"review diagnostics {account}", [.. rows]));
+    }
+}

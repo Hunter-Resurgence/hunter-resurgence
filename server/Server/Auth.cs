@@ -23,7 +23,10 @@ public static class Lifetimes
     public static readonly TimeSpan Jwt = TimeSpan.FromMinutes(30);
     /// <summary>The signed access JWT of the current build: the game reads its `exp` and asks for a new one before it runs out.</summary>
     public static readonly TimeSpan AccessJwt = TimeSpan.FromSeconds(900);
+    /// <summary>A cookie session lasts this long after its last use (it slides, <see cref="Store.SlideSeconds"/>).</summary>
     public static readonly TimeSpan Cookie = TimeSpan.FromDays(30);
+    /// <summary>The age the browser keeps the cookie: the longest a browser accepts. The server ends a session after <see cref="Cookie"/> without use, whatever the browser holds.</summary>
+    public static readonly TimeSpan CookieAge = TimeSpan.FromDays(400);
     /// <summary>From the click on "sign in" to the end of the handle choice or the confirmation.</summary>
     public static readonly TimeSpan Login = TimeSpan.FromMinutes(15);
     /// <summary>The launcher waits this long for the player's browser.</summary>
@@ -447,13 +450,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             return Redirect(Page(r, "confirm"));
         }
         logins.TryRemove(login.Id, out _);
-        var cookie = Store.CreateWebSession(account, Lifetimes.Cookie);
+        var cookie = Store.CreateWebSession(account, Lifetimes.Cookie, "web");
         if (Store.ResolveWebSession(cookie) is null)  // a banned account gets no session
         {
             Store.DeleteWebSession(cookie);
             return Banned(r, login, login.Steam!, Store.BanReason(login.Steam!));
         }
-        return Redirect(login.Next, Set(SessionCookie, cookie, "/", Lifetimes.Cookie), Clear(LoginCookie, "/"));
+        return Redirect(login.Next, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge), Clear(LoginCookie, "/"));
     }
 
     /// <summary>GET /auth/pending: the sign-in in progress in this browser, for the website's page of its step (docs/website.md#sign-in): the name form
@@ -643,8 +646,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         links.TryRemove(code, out _);
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the launcher's own address (the browser's was checked at Steam's return)
         state.Ips.Seen(account, r.Ip);
-        var cookie = Store.CreateWebSession(account, Lifetimes.Cookie);
-        return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.Cookie));
+        var cookie = Store.CreateWebSession(account, Lifetimes.Cookie, "link");
+        return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
     }
 
     /// <summary>POST /auth/app/exchange (form `code` and `verifier`): the session cookie, once, for the app whose verifier hashes to the challenge the code is bound to. The code is spent
@@ -660,8 +663,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             return Json(400, new JsonObject { ["status"] = "invalid" });
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the app's own address (the browser's was checked at Steam's return)
         state.Ips.Seen(entry.Account, r.Ip);
-        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie);
-        return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.Cookie));
+        var launcher = StatsApi.LauncherOf(r.Header("User-Agent"));  // the launcher's own session: rule D of the session guard holds it to the launcher's User-Agent (the backup tool's and any other app's is not)
+        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null);
+        return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
     }
 
     // ---- the session
