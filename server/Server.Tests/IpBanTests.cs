@@ -10,7 +10,7 @@ namespace Resurgence.Server.Tests;
 sealed class FakeCloudflare : HttpMessageHandler
 {
     public readonly List<(HttpMethod Method, string Path, string? Auth, string Body)> Calls = [];
-    public bool Fail, Echo, Drop, LoseCreate;
+    public bool Fail, Echo, Drop, LoseCreate, FailPost;
     /// <summary>The rules Cloudflare holds: id, target, value, notes.</summary>
     public readonly List<(string Id, string Target, string Value, string Notes)> Rules = [];
     /// <summary>Held at a create until the test sets it: the create is in flight.</summary>
@@ -34,12 +34,16 @@ sealed class FakeCloudflare : HttpMessageHandler
                 var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri.Query);
                 if (query.AllKeys.Any(k => !ListFilters.Contains(k)))
                     return new(HttpStatusCode.BadRequest) { Content = new StringContent("""{"success":false,"errors":[{"code":1004,"message":"unsupported"}],"result":null}""") };
-                result = "[" + string.Join(",", Rules.Where(r => r.Notes.Contains(query["notes"] ?? "")).Select(r => $"{{\"id\":\"{r.Id}\",\"notes\":\"{r.Notes}\",\"mode\":\"block\",\"configuration\":{{\"target\":\"{r.Target}\",\"value\":\"{r.Value}\"}}}}")) + "]";
-                return new(HttpStatusCode.OK) { Content = new StringContent($"{{\"success\":true,\"errors\":[],\"result\":{result},\"result_info\":{{\"page\":1,\"total_pages\":1}}}}") };
+                var matching = Rules.Where(r => r.Notes.Contains(query["notes"] ?? "")).ToList();
+                var perPage = int.Parse(query["per_page"] ?? "20");
+                var page = int.Parse(query["page"] ?? "1");
+                result = "[" + string.Join(",", matching.Skip((page - 1) * perPage).Take(perPage).Select(r => $"{{\"id\":\"{r.Id}\",\"notes\":\"{r.Notes}\",\"mode\":\"block\",\"configuration\":{{\"target\":\"{r.Target}\",\"value\":\"{r.Value}\"}}}}")) + "]";
+                return new(HttpStatusCode.OK) { Content = new StringContent($"{{\"success\":true,\"errors\":[],\"result\":{result},\"result_info\":{{\"page\":{page},\"per_page\":{perPage},\"count\":{matching.Skip((page - 1) * perPage).Take(perPage).Count()},\"total_count\":{matching.Count}}}}}") };
             }
         }
         if (request.Method == HttpMethod.Post)
         {
+            if (FailPost) return new(HttpStatusCode.Forbidden) { Content = new StringContent("""{"success":false,"errors":[{"code":10000,"message":"no"}],"result":null}""") };
             if (HoldCreate is { } hold) await hold.Task;
             var body = JsonNode.Parse(Calls[^1].Body)!;
             string id;
@@ -96,11 +100,11 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     }
 
     /// <summary>The state's IpBans, with Cloudflare's API faked (or unset) and the log of the test.</summary>
-    IpBans Ips(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null)
-    {
-        var cfg = new JsonObject { ["cloudflare_api_token"] = cloudflareOn ? Token : null, ["cloudflare_zone_id"] = cloudflareOn ? Zone : null };
-        return state.Ips = new IpBans(state.Store, proxies ?? [], CloudflareRules.FromCfg(cfg, new HttpClient(cloudflare)), () => (long)state.Clock(), logs.Add);
-    }
+    IpBans Ips(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null) => state.Ips = Instance(cloudflareOn, proxies);
+
+    /// <summary>An IpBans of its own on the state's store, as the command line is beside the server: its own lock in memory, the same database. <paramref name="perPage"/>: the size of the pages it asks Cloudflare for.</summary>
+    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100) =>
+        new(state.Store, proxies ?? [], cloudflareOn ? new CloudflareRules(new HttpClient(cloudflare), Token, Zone) { PerPage = perPage } : null, () => (long)state.Clock(), logs.Add);
 
     List<string> Of(long account) => [.. state.Store.AddressesOf(account).Select(a => a.Ip).Order()];
 
@@ -387,6 +391,82 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         Assert.Equal(["ip6", "ip_range"], cloudflare.Rules.Select(r => r.Target).Order());
         Assert.Equal((0, 0, 0), await ips.SyncAsync());
         Assert.DoesNotContain(cloudflare.Calls, c => c.Method == HttpMethod.Get && c.Path.Contains("configuration"));
+    }
+
+    [Fact]
+    public async Task ARuleOnTheSecondPageIsFoundWithTheDocumentedResultInfoAndAnUnbanDeletesIt()
+    {
+        var ips = state.Ips = Instance(cloudflareOn: true, perPage: 2);
+        foreach (var last in new[] { 1, 2, 3, 4, 5 }) await ips.BanAsync("203.0.113." + last, "");
+        Assert.Equal(5, cloudflare.Rules.Count);
+        Assert.Contains(cloudflare.Calls, c => c.Method == HttpMethod.Get && c.Path.EndsWith("/rules"));
+        Assert.False((await ips.UnbanAsync("203.0.113.5")).Pending);  // the fifth rule is on page 3 of 2
+        Assert.DoesNotContain(cloudflare.Rules, r => r.Value == "203.0.113.5");
+        Assert.Equal((0, 0, 0), await ips.SyncAsync());  // every row found on its page: nothing made twice
+        Assert.Equal(4, cloudflare.Rules.Count);
+    }
+
+    [Fact]
+    public async Task AListLongerThanTheServerReadsFailsInsteadOfPassingForTheEndAndNoRowIsDropped()
+    {
+        var ips = state.Ips = Instance(cloudflareOn: true, perPage: 1);
+        await ips.BanAsync("203.0.113.7", "");
+        for (var i = 0; i < 100; i++) cloudflare.Rules.Add(($"x{i}", "ip", "198.51.100." + i, "server ban"));  // 101 rules, a page of one each: past the 100 pages read
+        var (done, pending, _) = await ips.UnbanAsync("203.0.113.7");
+        Assert.True(done && pending);  // the scan was incomplete: the row stays lifted, the rule is not claimed to be gone
+        Assert.True(ips.List().Single().Lifted);
+        Assert.Contains("longer than this server reads", string.Concat(logs));
+    }
+
+    [Fact]
+    public async Task ABanAndAnUnbanInTwoProcessesOnOneDatabaseSettleOneAfterTheOtherEvenWithACreateInFlight()
+    {
+        var server = Instance(cloudflareOn: true);  // the running server
+        var cli = Instance(cloudflareOn: true);  // the command line: its own instance, its own lock in memory
+        cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ban = server.BanAsync("203.0.113.7", "");
+        while (!cloudflare.Calls.Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the server's create is in flight
+        var unban = cli.UnbanAsync("203.0.113.7");  // reads nothing before the server's turn is over
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        Assert.False(unban.IsCompleted);
+        cloudflare.HoldCreate.SetResult();
+        Assert.True((await unban).Done);
+        await ban;
+        Assert.Empty(cloudflare.Rules);  // the rule the server made is deleted by the command line's turn
+        Assert.Empty(server.List());
+    }
+
+    [Fact]
+    public async Task ATurnLeftByAProcessThatDiedIsTakenWhenItsLeaseHasRunOut()
+    {
+        using (var con = state.Store.Open())
+            con.Exec("INSERT OR REPLACE INTO cloudflare_lock (id, holder, until_ts) VALUES (1, 'dead', ?)", Store.Now() - 1);
+        var ips = Ips(cloudflareOn: true);
+        Assert.True((await ips.BanAsync("203.0.113.7", "")).Done!.Mirrored);
+    }
+
+    [Fact]
+    public async Task ARuleMissingAtCloudflareThatCannotBeMadeAgainIsNoLongerListedAsMirroredNorReportedSo()
+    {
+        var ips = Ips(cloudflareOn: true);
+        Assert.True((await ips.BanAsync("203.0.113.7", "")).Done!.Mirrored);
+        cloudflare.Rules.Clear();  // deleted by hand
+        cloudflare.FailPost = true;
+        Assert.Equal((0, 0, 1), await ips.SyncAsync());
+        Assert.False(ips.List().Single().Mirrored);
+        Assert.False((await ips.BanAsync("203.0.113.7", "again")).Done!.Mirrored);  // the stored id is stale and gone
+    }
+
+    [Fact]
+    public async Task ARuleOfARangeThatMayNotBeBannedAnyMoreIsDeletedAndTheBanIsNoLongerMirrored()
+    {
+        var ips = Ips(cloudflareOn: true);
+        await ips.BanAsync("198.51.100.0/24", "");
+        Settings.TryNetwork("198.51.100.250", out var proxy);
+        var later = state.Ips = Instance(cloudflareOn: true, [proxy]);  // the proxy was added to the settings since
+        Assert.Equal((0, 1, 1), await later.SyncAsync());
+        Assert.Empty(cloudflare.Rules);
+        Assert.False(later.List().Single().Mirrored);
     }
 
     [Fact]

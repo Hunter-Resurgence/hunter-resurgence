@@ -217,6 +217,27 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     }
 
     readonly SemaphoreSlim cloudflareGate = new(1, 1);
+    readonly string holder = Guid.NewGuid().ToString("N");
+    const int LeaseSeconds = 60, LeaseWaitSeconds = 120;
+
+    /// <summary>The turn at Cloudflare across processes: one row (`cloudflare_lock`) says who holds it until when, taken and renewed by one statement, so the server, the admin API and every command line on this database settle one at a time. A holder that died frees it when its lease runs out
+    /// (renewed before each call, so a long sync keeps it). False: it stayed taken for <see cref="LeaseWaitSeconds"/> seconds. The lease runs on the machine's clock (the state's clock is the tests').</summary>
+    async Task<bool> LeaseAsync(Db con)
+    {
+        con.Exec("INSERT OR IGNORE INTO cloudflare_lock (id, holder, until_ts) VALUES (1, '', 0)");
+        for (var waited = 0; ; waited++)
+        {
+            if (Renew(con)) return true;
+            if (waited >= LeaseWaitSeconds * 20) return false;
+            await Task.Delay(50);
+        }
+    }
+
+    bool Renew(Db con)
+    {
+        var t = Store.Now();
+        return con.Exec("UPDATE cloudflare_lock SET holder = ?1, until_ts = ?2 WHERE id = 1 AND (holder = ?1 OR until_ts <= ?3)", holder, t + LeaseSeconds, t) > 0;
+    }
 
     /// <summary>Makes Cloudflare match the ban row of <paramref name="only"/> (null: every row, and the rules of ours that no row wants): an active ban gets its rule (one found by its range is the ban's, one made again if it is gone, a second one deleted), a lifted ban's rules are deleted and its row with them.
     /// One Cloudflare operation at a time, and what is decided is what the database says once the turn comes, so a ban and an unban of the same range in any order end as the last of them says. What Cloudflare has is read by range, never trusted from a stored id: a create whose answer was lost, a rule
@@ -232,8 +253,15 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
             return (0, 0, 0);
         }
         await cloudflareGate.WaitAsync();
+        var leased = false;
         try
         {
+            if (!(leased = await LeaseAsync(con)))
+            {
+                log($"ip ban {only ?? "sync"}: Cloudflare is busy with another process: tried again at the next ban, unban or sync");
+                return (0, 0, 1);
+            }
+            // read once the turn is ours: what is decided is what the database says now, whichever process wrote it
             var rows = con.Rows(Where("SELECT cidr, lifted_ts FROM banned_ips"), args).Select(r => (Cidr: (string)r[0], Lifted: r[1] is long)).ToList();
             if (rows.Count == 0 && only is not null) return (0, 0, 0);
             (int created, int removed, int failed) = (0, 0, 0);
@@ -250,11 +278,17 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
                 var mine = ours.Where(o => o.Range.ToString() == cidr).ToList();
                 try
                 {
+                    if (!Renew(con)) { log($"ip ban {cidr}: the Cloudflare turn was lost"); return (created, removed, failed + 1); }
                     if (lifted || IpRange.Refusal(range, proxies) is not null)  // a range that may not be banned any more (a proxy was added to the settings) gets no rule either
                     {
                         foreach (var rule in mine) { await cloudflare.DeleteAsync(rule.Id); removed++; }
                         if (lifted) con.Exec("DELETE FROM banned_ips WHERE cidr = ? AND lifted_ts IS NOT NULL", cidr);
-                        else { log($"ip ban {cidr}: no Cloudflare rule, the range may not be banned"); failed++; }
+                        else
+                        {
+                            con.Exec("UPDATE banned_ips SET rule_id = NULL WHERE cidr = ? AND lifted_ts IS NULL", cidr);  // the rule is gone: not mirrored
+                            log($"ip ban {cidr}: no Cloudflare rule, the range may not be banned");
+                            failed++;
+                        }
                         continue;
                     }
                     string id;
@@ -263,7 +297,11 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
                         id = mine[0].Id;
                         foreach (var extra in mine.Skip(1)) { await cloudflare.DeleteAsync(extra.Id); removed++; }
                     }
-                    else (id, _) = (await cloudflare.CreateAsync(range), created++);
+                    else
+                    {
+                        con.Exec("UPDATE banned_ips SET rule_id = NULL WHERE cidr = ? AND lifted_ts IS NULL", cidr);  // Cloudflare was read and has no rule: the stored id is stale, and stays gone if the create fails
+                        (id, _) = (await cloudflare.CreateAsync(range), created++);
+                    }
                     con.Exec("UPDATE banned_ips SET rule_id = ? WHERE cidr = ? AND lifted_ts IS NULL", id, cidr);
                 }
                 catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
@@ -282,7 +320,11 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
                     }
             return (created, removed, failed);
         }
-        finally { cloudflareGate.Release(); }
+        finally
+        {
+            if (leased) con.Exec("UPDATE cloudflare_lock SET until_ts = 0 WHERE id = 1 AND holder = ?", holder);
+            cloudflareGate.Release();
+        }
     }
 
     /// <summary>Bans every address the account used in the stored window (its connects' too), an IPv6 address as its /64. An address that may not be banned (a private one a hunt of a LAN host recorded) is listed in Skipped.</summary>
@@ -346,17 +388,22 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
     };
 
     const string Notes = "server ban";
-    const int PerPage = 100, MaxPages = 50;
+    const int MaxPages = 100;
+    internal int PerPage { get; init; } = 100;
 
     /// <summary>Every block rule of this server (its notes are `server ban`), as the id and the range, read page by page. The list is searched by the notes only (Cloudflare's list takes only an address or an IPv4 /16 or /24 range as a value search, no IPv6 target): the ranges are read and compared here.
     /// A rule whose value is no address or range is left out.</summary>
     public async Task<List<(string Id, IPNetwork Range)>> ListAsync()
     {
         var rules = new List<(string, IPNetwork)>();
-        for (var page = 1; page <= MaxPages; page++)
+        var read = 0;
+        for (var page = 1; ; page++)
         {
+            // an incomplete read is no proof that a rule is absent: more pages than this server reads is an error, never a short list
+            if (page > MaxPages) throw new CloudflareError("Cloudflare's list is longer than this server reads");
             var reply = await SendAsync(HttpMethod.Get, $"firewall/access_rules/rules?mode=block&match=all&notes={Uri.EscapeDataString(Notes)}&per_page={PerPage}&page={page}", null);
-            foreach (var rule in reply?["result"] as JsonArray ?? [])
+            var items = reply?["result"] as JsonArray ?? [];
+            foreach (var rule in items)
                 if ((string?)rule?["notes"] == Notes && (string?)rule["id"] is { Length: > 0 } id && (string?)rule["configuration"]?["value"] is { } value
                     && (((string?)rule["configuration"]?["target"]) switch
                     {
@@ -365,7 +412,9 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
                         _ => null,
                     }) is { } range)
                     rules.Add((id, range));
-            if (reply?["result_info"]?["total_pages"] is not JsonValue pages || !pages.TryGetValue<int>(out var total) || page >= total) break;
+            // the documented result_info: page, per_page, count and total_count (the rules that match); without a total, a short page is the last
+            read += items.Count;
+            if (items.Count == 0 || (reply?["result_info"]?["total_count"] is JsonValue all && all.TryGetValue<int>(out var total) ? read >= total : items.Count < PerPage)) break;
         }
         return rules;
     }

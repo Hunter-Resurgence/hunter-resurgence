@@ -259,6 +259,7 @@ public sealed class Store
         CREATE INDEX IF NOT EXISTS account_ips_last ON account_ips (last_ts);
         CREATE TABLE IF NOT EXISTS banned_ips (
             cidr TEXT PRIMARY KEY, ts INTEGER NOT NULL, reason TEXT NOT NULL, lifted_ts INTEGER, rule_id TEXT) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS cloudflare_lock (id INTEGER PRIMARY KEY CHECK (id = 1), holder TEXT NOT NULL, until_ts INTEGER NOT NULL);
         """;
 
     // the accounts whose addresses are kept past the 14 days: banned now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
