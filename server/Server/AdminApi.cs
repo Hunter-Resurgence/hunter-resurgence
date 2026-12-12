@@ -208,7 +208,8 @@ public static class AdminApi
                 : TypedResults.Ok(Diagnostics.Of(state.Store, id, Store.Now())))
              .WithName("GetDiagnostics").WithSummary("The account's last 30 days: crash reports, hunts without a disconnect, hunts under 60 s, event 30 count; the networks of its hunts of the last 14 days")
              .WithDescription("`crashes`: the kept crash and error reports (time, kind, module, frames with the crashing one first, message); `noDisconnect`: hunts that ended without the game's disconnect call; "
-                              + "`short`: closed hunts under 60 s (both newest first, at most 100); `event30`: how many times the game said the connection to the host failed; `networks`: the hunts of the last 14 days by `country`, `asn` and `ip` (null: not known, or the address cleared), with their count and the latest start.").ProducesProblem(404).ProducesProblem(503);
+                              + "`short`: closed hunts under 60 s (both newest first, at most 100); `event30`: how many times the game said the connection to the host failed; `networks`: the hunts of the last 14 days by `country`, `asn` and `ip` (null: not known, or the address cleared), with their count and the latest start; "
+                              + "`addresses`: the addresses the account used at a sign-in, a launch, a connect or a signed-in request, newest first, each with `first` and `last` seen (docs/server.md#network-logs).").ProducesProblem(404).ProducesProblem(503);
 
         admin.MapGet("/hunting", Results<Ok<JsonObject>, ProblemHttpResult> () => state is null ? NoState() : TypedResults.Ok(state.HuntingAdmin()))
              .WithName("GetHuntingStatistics").WithSummary("Every player's server playtime and hunting figures, with names")
