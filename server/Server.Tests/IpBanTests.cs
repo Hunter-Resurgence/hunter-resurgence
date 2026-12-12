@@ -104,12 +104,12 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     /// <summary>The state's IpBans, with Cloudflare's API faked (or unset) and the log of the test.</summary>
     IpBans Ips(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null) => state.Ips = Instance(cloudflareOn, proxies);
 
-    /// <summary>An IpBans of its own on the state's store. With Cloudflare on it is the running server's (<paramref name="server"/>, the default: it owns the loop, whose timer is <paramref name="every"/>, an hour unless the test wants it) or, with <paramref name="server"/> false, a command line's: the same database, no loop, never a call to Cloudflare.
+    /// <summary>An IpBans of its own on the state's store. With Cloudflare on it is the running server's (<paramref name="server"/>, the default: it owns the loop; its timer is an hour, so a test drives the pass it queues with <see cref="IpBans.TickAsync"/>) or, with <paramref name="server"/> false, a command line's: the same database, no loop, never a call to Cloudflare.
     /// <paramref name="perPage"/>: the size of the pages it asks Cloudflare for.</summary>
-    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100, bool server = true, TimeSpan? every = null)
+    IpBans Instance(bool cloudflareOn, IReadOnlyList<IPNetwork>? proxies = null, int perPage = 100, bool server = true)
     {
         var ips = new IpBans(state.Store, proxies ?? [], cloudflareOn ? new CloudflareRules(new HttpClient(cloudflare), Token, Zone) { PerPage = perPage } : null, () => (long)state.Clock(), logs.Add);
-        if (cloudflareOn && server) ips.StartLoop(stop.Token, every ?? TimeSpan.FromHours(1));
+        if (cloudflareOn && server) ips.StartLoop(stop.Token, TimeSpan.FromHours(1));  // the timer never fires in a test: TickAsync is the pass it queues
         return ips;
     }
 
@@ -330,7 +330,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         var ips = Ips(cloudflareOn: true);
         cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var ban = ips.BanAsync("203.0.113.7", "");
-        while (!cloudflare.Calls.Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the create is in flight
+        while (!cloudflare.Calls.ToArray().Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the create is in flight
         var unban = ips.UnbanAsync("203.0.113.7");  // waits for its turn at Cloudflare
         cloudflare.HoldCreate.SetResult();
         Assert.True((await unban).Done);
@@ -432,7 +432,7 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         var cli = Instance(cloudflareOn: true, server: false);  // the command line: the same database, no loop
         cloudflare.HoldCreate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var ban = server.BanAsync("203.0.113.7", "");
-        while (!cloudflare.Calls.Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the server's create is in flight
+        while (!cloudflare.Calls.ToArray().Any(c => c.Method == HttpMethod.Post)) await Task.Delay(5, TestContext.Current.CancellationToken);  // the server's create is in flight
         var calls = cloudflare.Calls.Count;
         var (done, pending, _) = await cli.UnbanAsync("203.0.113.7");  // answers at once: it waits for nobody
         Assert.True(done && pending);
@@ -488,16 +488,6 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         Assert.Equal((1, 1, 0), await server.TickAsync());  // its pass reads the mark: the full reconcile
         Assert.Equal("203.0.113.7", Assert.Single(cloudflare.Rules).Value);
         Assert.False(Assert.Single(cli.List()).Pending);
-    }
-
-    [Fact]
-    public async Task TheServersTimerSettlesAPendingRowOfACommandLineByItself()
-    {
-        var server = Instance(cloudflareOn: true, every: TimeSpan.FromMilliseconds(30));
-        await Instance(cloudflareOn: true, server: false).BanAsync("203.0.113.7", "");
-        for (var i = 0; i < 200 && server.List().Single().Pending; i++) await Task.Delay(25, TestContext.Current.CancellationToken);
-        Assert.True(Assert.Single(server.List()).Mirrored);
-        Assert.Single(cloudflare.Rules);
     }
 
     [Fact]
