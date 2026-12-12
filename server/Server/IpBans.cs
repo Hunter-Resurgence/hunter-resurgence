@@ -371,10 +371,10 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         }
         foreach (var (cidr, lifted, rev, waiting) in rows)
         {
-            var range = IPNetwork.Parse(cidr);
             var mine = ours.Where(o => o.Range.ToString() == cidr).ToList();
             try
             {
+                var range = IPNetwork.Parse(cidr);  // a row edited by hand into no range fails alone, the other rows settle
                 // a lifted ban; a range Cloudflare has no rule for (IPv4 /17 to /23 and /25 to /31, IPv6 other than /32, /48, /64 and /128); a range that may not be banned any more (a proxy was added to the settings): no rule, and the rules found by range go
                 var unmirrorable = lifted ? null : !CloudflareRules.Takes(range) ? "Cloudflare has no rule for this range (it takes an address, IPv4 /16 and /24, IPv6 /32, /48 and /64)" : IpRange.Refusal(range, proxies) is { } refused ? $"the range {refused}: no rule" : null;
                 if (lifted || unmirrorable is not null)
@@ -474,10 +474,10 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
     public static CloudflareRules? FromCfg(JsonObject cfg, HttpClient? http = null) =>
         (string?)cfg["cloudflare_api_token"] is { } token && (string?)cfg["cloudflare_zone_id"] is { } zone ? new(http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 1 << 20 }, token, zone) : null;
 
-    /// <summary>The rule's target and value for a range, null when Cloudflare has no rule for it: it takes an address, IPv4 /24 and /16 and IPv6 /64, /48 and /32 ranges.</summary>
     /// <summary>Whether Cloudflare has a rule for the range at all.</summary>
     internal static bool Takes(IPNetwork range) => Configuration(range) is not null;
 
+    /// <summary>The rule's target and value for a range, null when Cloudflare has no rule for it: it takes an address, IPv4 /24 and /16 and IPv6 /64, /48 and /32 ranges.</summary>
     static (string Target, string Value)? Configuration(IPNetwork range) => (range.BaseAddress.AddressFamily, range.PrefixLength) switch
     {
         (AddressFamily.InterNetwork, 32) => ("ip", range.BaseAddress.ToString()),
