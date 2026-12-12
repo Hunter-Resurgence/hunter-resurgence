@@ -245,6 +245,26 @@ public class GmBonusWatchTests : StateTestBase
     }
 
     [Fact]
+    public void TheMinimumLauncherOfAHuntIsReadAgainAndAWrongValueKeepsTheOneInForce()
+    {
+        var watch = Start(0);
+        Assert.Null(state.MinLauncher);
+        Write("""{"min_launcher": "0.52.0"}""");
+        watch.Check();
+        Assert.Equal(new Version(0, 52, 0), state.MinLauncher);
+        Assert.Null(state.GameDirectMinLauncher);  // a setting of its own
+        Assert.Equal($"min_launcher: 0.52.0, read from {SettingsFile}", Assert.Single(log));
+        Write("""{"min_launcher": "0.52"}""");
+        watch.Check();
+        Assert.Equal(new Version(0, 52, 0), state.MinLauncher);
+        Assert.StartsWith("min_launcher: not applied", log[^1]);
+        Write("{}");  // left out: no minimum
+        watch.Check();
+        Assert.Null(state.MinLauncher);
+        Assert.Equal($"min_launcher: none, read from {SettingsFile}", log[^1]);
+    }
+
+    [Fact]
     public void TheMinimumLauncherOfDirectModeIsReadAgainAndAWrongValueKeepsTheOneInForce()
     {
         var watch = Start(0);

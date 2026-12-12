@@ -2242,6 +2242,7 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Vanha yhteysasetus on poistettu.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Ei poistettu (Windowsin kehote hylättiin): {0}. Se ei enää tee mitään: peli ei käytä niitä nimiä, eikä varmenteen myöntäjä voi allekirjoittaa mitään (sen avain tuhottiin, kun se luotiin), ja se kelpaa vain pelin vanhoille palvelinnimille. Voit poistaa sen myöhemmin Asetuksista.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Yhteisöpalvelin ei ole vielä valmis tälle launcherille, joten peliä ei voi käynnistää. Yritä myöhemmin uudelleen.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Launcherisi on liian vanha: lataa uusi.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Tätä pelin kopiota ei tueta: sen ohjelmatiedosto ei ole se, jonka launcher tuntee. Tarkista pelin tiedostot Steamissa ja käynnistä sitten uudelleen.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Peli ei voinut yhdistää yhteisöpalvelimeen, vaikka palvelin vastaa launcherille.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>PALKINNOT</value></data>

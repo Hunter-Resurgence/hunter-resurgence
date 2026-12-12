@@ -2242,6 +2242,7 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Den gamla anslutningsinställningen är borttagen.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Inte borttaget (en Windows-ruta nekades): {0}. Det gör ingenting längre: spelet använder inte de namnen, och certifikatutfärdaren kan inte signera något (dess nyckel förstördes när den skapades) och gäller bara spelets gamla servernamn. Du kan ta bort det senare under Inställningar.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Communityservern är inte redo för den här launchern än, så spelet kan inte starta. Försök igen senare.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Din launcher är för gammal: ladda ner den nya.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Den här kopian av spelet stöds inte: dess programfil är inte den som launchern känner till. Verifiera spelets filer i Steam och starta sedan igen.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spelet kunde inte ansluta till communityservern, trots att servern svarar launchern.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELÖNINGAR</value></data>

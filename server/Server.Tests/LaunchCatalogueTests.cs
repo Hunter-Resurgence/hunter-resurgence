@@ -722,6 +722,24 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.Equal((x, z), ((double)JsonNode.Parse(state.ConnectReply(ME))!["expedition"]!["x"]!, (double)JsonNode.Parse(state.ConnectReply(ME))!["expedition"]!["z"]!));
     }
 
+    [Theory]
+    [InlineData("0.50.0", "HunterResurgence-Launcher/0.49.9", 400)]  // below
+    [InlineData("0.50.0", "HunterResurgence-Launcher/0.9.0", 400)]  // a text comparison would order 0.9.0 above 0.50.0
+    [InlineData("0.50.0", "HunterResurgence-Launcher/0.50.0", 200)]  // equal
+    [InlineData("0.50.0", "HunterResurgence-Launcher/0.50.0-test.7", 200)]  // the numeric core counts
+    [InlineData("0.50.0", "HunterResurgence-Launcher/0.50.1", 200)]  // above
+    [InlineData("0.50.0", null, 400)]  // a launcher before 0.41.1 names no version
+    [InlineData("0.50.0", "Mozilla/5.0 (X11) Firefox/120.0", 400)]
+    [InlineData(null, null, 200)]  // unset: every launcher, named or not
+    [InlineData(null, "HunterResurgence-Launcher/0.1.0", 200)]
+    public async Task AHuntStartsOnlyFromALauncherOfTheMinimumVersionOrAbove(string? minimum, string? agent, int status)
+    {
+        var reply = await Launch("reserve=1&lodge=11&time=480&loadout=0", agent: agent, prepare: () => state.MinLauncher = minimum is null ? null : Version.Parse(minimum));
+        Assert.Equal(status, reply.Status);
+        Assert.Equal(status == 400 ? "launcher_too_old" : null, (string?)JsonNode.Parse(reply.Body)!["error"]);
+        Assert.Equal(status == 200 ? "1:11" : "", Open());  // a refused start opens no hunt
+    }
+
     [Fact]
     public void TheTentColumnIsAddedToAnOlderDatabase()
     {
