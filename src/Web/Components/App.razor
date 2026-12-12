@@ -25,20 +25,20 @@
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 <body>
-    <Routes Launcher="Mode.Launcher" Dev="Mode.Dev" Mock="@Mode.Mock" Cookie="@cookie" Login="@login" Host="@host" Zone="@zone" Agent="@agent" @rendermode="InteractiveServer" />
+    <Routes Launcher="Mode.Launcher" Dev="Mode.Dev" Mock="@Mode.Mock" Cookie="@cookie" Login="@login" Host="@host" ClientIp="@clientIp" Zone="@zone" Agent="@agent" @rendermode="InteractiveServer" />
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 </html>
 
 @code {
     [CascadingParameter] HttpContext? Http { get; set; }
-    string? cookie, login, host, zone, agent;
+    string? cookie, login, host, clientIp, zone, agent;
 
     /// <summary>With SERVER_URL the request's session cookie, sign-in cookie and host go to the circuit as Routes parameters (the page marker is protected, the browser cannot read it): HttpContext is not reliable once the circuit runs.</summary>
     protected override void OnInitialized()
     {
         zone = Http?.Request.Cookies["tz"];
         agent = ClientAgents.Clean(Http?.Request.Headers.UserAgent.ToString());
-        if (Http is not null && Config["SERVER_URL"] is { Length: > 0 }) (cookie, login, host) = (Http.Request.Cookies[ServerSessionApi.Cookie], Http.Request.Cookies[ServerSessionApi.LoginCookie], Http.Request.Host.Value);
+        if (Http is not null && Config["SERVER_URL"] is { Length: > 0 }) (cookie, login, host, clientIp) = (Http.Request.Cookies[ServerSessionApi.Cookie], Http.Request.Cookies[ServerSessionApi.LoginCookie], Http.Request.Host.Value, Http.Connection.RemoteIpAddress?.ToString());
     }
 }

@@ -177,7 +177,7 @@ public sealed class ServerStoreService(HttpClient http, ServerCookie cookie, Ser
         try
         {
             if (!again && refused == sent) return (null, StoreProblem.SignedOut);
-            var (store, status) = await cache.In(ServerAccountApi.Language).ReadAsync(http, cookie.Host, ServerAccountApi.InLanguage(ServerCatalogApi.Store), s => s is { Categories: not null, Items: not null, Bundles: not null }, log, sent, FirstSaleEnd, again);
+            var (store, status) = await cache.In(ServerAccountApi.Language).ReadAsync(http, cookie.Host, ServerAccountApi.InLanguage(ServerCatalogApi.Store), s => s is { Categories: not null, Items: not null, Bundles: not null }, log, sent, FirstSaleEnd, again, cookie.ClientIp);
             if (store is not null) { refused = null; return (store, StoreProblem.None); }
             if (status != (int)System.Net.HttpStatusCode.Unauthorized) return (null, StoreProblem.Unreadable);
             refused = sent;

@@ -15,7 +15,7 @@ services:
       IMAGES_DIR: /images # the operator's pictures, never committed (docs/images.md); an empty folder: the labelled boxes
     volumes: ["dataprotection:/home/app/.aspnet/DataProtection-Keys", "${SERVER_DIR}/images:/images:ro"] # cookie-signing keys, kept across deploys; SERVER_DIR/images: the slot pictures
     networks:
-      internal: { ipv4_address: 172.30.10.3 } # fixed too: a container that starts before Caddy would otherwise take Caddy's .2 and Caddy could not start
+      internal: { ipv4_address: 172.30.10.3 } # fixed too: a container that starts before Caddy would otherwise take Caddy's .2 and Caddy could not start; the server's trusted_proxies lists it (the website passes its visitor's address on)
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:

@@ -77,6 +77,22 @@ public sealed class Db : IDisposable
         c.ExecuteNonQuery();
     }
 
+    /// <summary>A query as written, no account check, no parameters (it may read the per-player tables of every account): its rows.</summary>
+    internal List<object[]> UncheckedRows(string sql)
+    {
+        using var c = con.CreateCommand();
+        c.CommandText = sql;
+        using var r = c.ExecuteReader();
+        var rows = new List<object[]>();
+        while (r.Read())
+        {
+            var row = new object[r.FieldCount];
+            r.GetValues(row);
+            rows.Add(row);
+        }
+        return rows;
+    }
+
     /// <summary>One statement as written, no account check, no parameters; the rows it changed.</summary>
     internal int Unchecked(string sql)
     {

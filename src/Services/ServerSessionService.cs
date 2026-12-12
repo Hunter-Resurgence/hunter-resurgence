@@ -12,6 +12,8 @@ public sealed class ServerCookie
     /// <summary>The sign-in in progress (<see cref="ServerSessionApi.LoginCookie"/>), while there is one.</summary>
     public string? Login { get; set; }
     public string? Host { get; set; }
+    /// <summary>The visitor's address as the website saw it (the website only; the launcher has none): every request to the server carries it as <c>X-Forwarded-For</c>, which the server believes from the website's address in its <c>trusted_proxies</c> only, to keep it for the signed-in account (docs/server.md#network-logs).</summary>
+    public string? ClientIp { get; set; }
 
     /// <summary>How long a session read is remembered (#1290): a page asks for it from a dozen components at once, and the answer does not change in a few seconds. What changes it (a sign-out, a choice of avatar, units, zone or name) calls <see cref="ForgetSession"/>.</summary>
     public static readonly TimeSpan SessionMemo = TimeSpan.FromSeconds(3);
@@ -79,6 +81,7 @@ public sealed class ServerCookie
         if (Login is not null) cookies.Add($"{ServerSessionApi.LoginCookie}={Login}");
         if (cookies.Count > 0) request.Headers.TryAddWithoutValidation("Cookie", string.Join("; ", cookies));
         if (Host is not null) request.Headers.Host = Host;
+        if (ClientIp is not null) request.Headers.TryAddWithoutValidation("X-Forwarded-For", ClientIp);
         return request;
     }
 }

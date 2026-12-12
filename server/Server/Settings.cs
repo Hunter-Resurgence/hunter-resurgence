@@ -143,6 +143,14 @@ public sealed class Settings
             throw new InvalidDataException("steam_app_id: the game's Steam app id, digits only");
         cfg["steam_web_api_key"] = steamKey;
         cfg["steam_app_id"] = steamApp;
+        // the Cloudflare mirror of the IP bans (IpBans.cs): the operator's API token (scope Zone: Firewall Services Edit, never committed, never logged) and the zone's id (32 hex digits), both or neither. Unset: a ban holds in the server only and Cloudflare is never called
+        string? cloudflareToken = Text(root, "cloudflare_api_token"), cloudflareZone = Text(root, "cloudflare_zone_id");
+        if ((cloudflareToken is null) != (cloudflareZone is null))
+            throw new InvalidDataException("cloudflare_api_token and cloudflare_zone_id go together");
+        if (cloudflareZone is not null && !(cloudflareZone.Length == 32 && cloudflareZone.All(char.IsAsciiHexDigit)))
+            throw new InvalidDataException("cloudflare_zone_id: the zone's id, 32 hex digits");
+        cfg["cloudflare_api_token"] = cloudflareToken;
+        cfg["cloudflare_zone_id"] = cloudflareZone;
         // what the server stores for the operator (Uploads.cs): zips and bytes an account may have waiting or refused, bytes on the whole server, and the data disk's free bytes below which uploads stop
         cfg["upload_account_files"] = Whole(root, "upload_account_files", Uploads.AccountFilesDefault, 1);
         cfg["upload_account_bytes"] = Whole(root, "upload_account_bytes", Uploads.AccountBytesDefault, 1);
