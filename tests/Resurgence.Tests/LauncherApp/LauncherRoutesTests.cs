@@ -9,6 +9,28 @@ namespace Resurgence.Tests.LauncherApp;
 /// <summary>The launcher's list of pictures can arrive late (#1118): every screen draws the slots that were boxes without a page change, whatever its layout.</summary>
 public sealed class LauncherRoutesTests : UiContext
 {
+    // #1749: the page is built again during the hunt; the game's end is then seen by the service of the old page, and the page on screen shows the exit dialog
+    [Theory]
+    [InlineData(false, typeof(Resurgence.Ui.Modals.GameStartedModal))]
+    [InlineData(true, typeof(Resurgence.Ui.Modals.GameExitDialog))]
+    public void ADialogOfAGameThatEndsAfterThePageWasBuiltAgainShowsOnTheNewPage(bool crash, Type dialog)
+    {
+        JSInterop.Mode = JSRuntimeMode.Loose;
+        var mode = Services.GetRequiredService<HostMode>();
+        (mode.Launcher, mode.Mock) = (true, "start:hold");
+        var game = Services.GetRequiredService<Resurgence.Ui.Modals.RunningGame>();
+        var oldPage = new Resurgence.Ui.Modals.ModalService(game);
+        var exits = new TaskCompletionSource<Resurgence.Services.GameExit?>();
+        oldPage.GameStarted(exits.Task);
+
+        Render<Routes>(); // the page built again
+        var modals = Services.GetRequiredService<Resurgence.Ui.Modals.ModalService>();
+
+        exits.SetResult(crash ? new Resurgence.Services.GameExit(16002, 45, "steam", false, null, Direct: "kit") : new Resurgence.Services.GameExit(0, 1800, "steam", false, null));
+        SpinWait.SpinUntil(() => modals.Type == dialog, TimeSpan.FromSeconds(10));
+        Assert.Equal(dialog, modals.Type);
+    }
+
     [Theory]
     [InlineData("/splash", "logo-splash")]   // SignupLayout: the splash and the signup flow
     [InlineData("/feed", "logo-bar")]        // ShellLayout: the pages

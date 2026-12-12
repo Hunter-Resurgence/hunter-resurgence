@@ -28,7 +28,7 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
     /// <summary>How long the display and the window have to be quiet before the page control is built again (<see cref="NeedsRedraw"/>): a game ending changes the display mode a moment after its window has gone.</summary>
     public static readonly TimeSpan RedrawQuiet = TimeSpan.FromSeconds(2);
 
-    /// <summary>The most page rebuilds after one game start: a driver that keeps failing must not make the page flash for ever.</summary>
+    /// <summary>The most page rebuilds during one game and, counted again when it ends, after it: a driver that keeps failing must not make the page flash for ever.</summary>
     const int MaxRebuilds = 2;
 
     /// <summary>#1325: WebView2's control rebuilds its Direct3D devices on a display change, and cannot while the window is minimized (a game starting or ending switches the display mode then, #1279): the page stays black once the window is back.</summary>
@@ -70,7 +70,11 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
             Changed(); // the state to go back to
             if (!Asking) set(WindowState.Minimized);
         }
-        else if (minimizedByUs) Restore();
+        else
+        {
+            rebuilds = 0; // the rebuilds of the hunt do not use up the one the game's own display change at its end may need (#1325)
+            if (minimizedByUs) Restore();
+        }
     }
 
     void Restore()

@@ -330,11 +330,16 @@ public class LauncherWindowTests
     public void ARunningGameCostsAtMostTwoRebuildsToo()
     {
         var f = new Fake();
-        f.Game.Started();
+        var start = f.Game.Started();
         f.State = WindowState.Normal;
-        for (var i = 0; i < 3; i++) { f.Window.DrawingLost(); if (f.Window.NeedsRedraw) f.Window.Redrawn(); }
-        f.Window.DrawingLost();
-        Assert.False(f.Window.NeedsRedraw);
+        var rebuilt = 0;
+        for (var i = 0; i < 5; i++) { f.Window.DrawingLost(); if (f.Window.NeedsRedraw) { f.Window.Redrawn(); rebuilt++; } }
+        Assert.Equal(2, rebuilt);
+        // the hunt's rebuilds do not use up the repair after the game (#1325): its display change comes with the window minimized again
+        f.State = WindowState.Minimized;
+        f.Window.DisplayChanged();
+        f.Game.Ended(start);
+        Assert.True(f.Window.NeedsRedraw);
     }
 
     [Fact]

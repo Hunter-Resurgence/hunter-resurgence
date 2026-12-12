@@ -20,7 +20,7 @@
 
 @code {
     IJSObjectReference? shell;
-    Action? changed, picturesChanged;
+    Action? changed, picturesChanged, exitRecorded;
     bool still;
 
     protected override Task OnInitializedAsync()
@@ -29,6 +29,7 @@
         // #1171: the root lives as long as the page, whatever the layout: it keeps <html class="game-running"> in step with the started game (theme.css)
         Game.Changed += changed = () => _ = InvokeAsync(SyncGameRunning);
         Modals.Reshow(); // a page built again while the exit dialog of the game was open (#1325)
+        Game.ExitRecorded += exitRecorded = () => _ = InvokeAsync(Modals.HearExit); // a game that ends after the page was built again (#1749)
         return Mode.ApplyMockSessionAsync(Sessions);
     }
 
@@ -51,6 +52,7 @@
     public async ValueTask DisposeAsync()
     {
         Game.Changed -= changed;
+        Game.ExitRecorded -= exitRecorded;
         Images.Changed -= picturesChanged;
         try { if (shell is not null) await shell.DisposeAsync(); }
         catch (JSDisconnectedException) { } // the page is gone with its module
