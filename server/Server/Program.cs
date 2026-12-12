@@ -1132,7 +1132,7 @@ void Review(string[] a)
             {
                 if (state.Store.WaitingRenames(renaming).SingleOrDefault() is not { } wanted) { Die($"no waiting rename n{renaming}"); break; }
                 var result = Handles.Decide(state, wanted.Account, wanted.New, wanted.Ts, con => Holds.Take(con, renaming, wanted.New), claims);
-                if (result != "ok") Die(result == "stale" ? $"no waiting rename n{renaming}" : $"refused: the rename of account {wanted.Account} to {wanted.New} is not possible now ({result}); it stays waiting, reject it to drop it");
+                if (result != "ok") Die(result == "stale" ? $"refused: n{renaming} is decided, or the player has renamed himself since he asked; reject it to drop it" : $"refused: the rename of account {wanted.Account} to {wanted.New} is not possible now ({result}); it stays waiting, reject it to drop it");
                 Console.WriteLine($"approved n{renaming}: account {wanted.Account} is now {wanted.New}, its own-rename cooldown runs from the request");
                 break;
             }

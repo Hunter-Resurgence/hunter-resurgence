@@ -1023,7 +1023,8 @@ public sealed class Store
             Retitle(me, handle);
             PlayerRows.SetProfile(con, me);
         }
-        con.Exec("INSERT INTO handle_history (account_id, old_handle, new_handle, ts, kind) VALUES ($a, ?, ?, ?, ?)", old, handle, at ?? now, self ? "self" : "admin");  // `at`: the time of the player's request the operator approves, where his cooldown starts
+        con.Exec("INSERT INTO handle_history (account_id, old_handle, new_handle, ts, kind, asked_ts) VALUES ($a, ?, ?, ?, ?, ?)", old, handle, now, self ? "self" : "admin", at);  // `ts`: when the handle was left (its reservation runs from then); `at`: the time of the player's request the operator approves, where his cooldown starts
+        if (self && at is null) con.Exec("DELETE FROM held_renames WHERE account_id = $a");  // a rename of his own that is applied supersedes a request nobody decided (his cooldown had run out)
         con.Commit();
         return (null, 0);
     }
@@ -1060,7 +1061,14 @@ public sealed class Store
     }
 
     static long? LastSelfRename(Db con) =>
-        con.Scalar("SELECT MAX(ts) FROM (SELECT ts FROM handle_history WHERE account_id = $a AND kind = 'self' UNION ALL SELECT ts FROM held_renames WHERE account_id = $a)") as long?;
+        con.Scalar("SELECT MAX(ts) FROM (SELECT COALESCE(asked_ts, ts) AS ts FROM handle_history WHERE account_id = $a AND kind = 'self' UNION ALL SELECT ts FROM held_renames WHERE account_id = $a)") as long?;
+
+    /// <summary>When the account's last own rename that was applied was asked for (an approved request: the time of the request), null for none; a request that waits does not count.</summary>
+    public long? LastAppliedSelfRename(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
+    }
 
     /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>; its `hostname` follows when it was the old handle in lower case (a restored one that is another text stays).</summary>
     public static void Retitle(JsonObject copy, string handle)

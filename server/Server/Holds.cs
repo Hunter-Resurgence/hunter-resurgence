@@ -22,6 +22,8 @@ public static class Holds
     public static void Migrate(Db con)
     {
         con.Script(Tables);
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('handle_history') WHERE name = 'asked_ts'")! == 0)
+            con.Script("ALTER TABLE handle_history ADD COLUMN asked_ts INTEGER");  // additive, an older server ignores it: when the player asked for a rename the operator approved later (`ts` is when the name changed)
         foreach (var r in con.Rows("SELECT account_id, archived_uid, handle FROM claims WHERE state = 'held' ORDER BY id"))  // one line each: the account id of a placeholder is lost with the row
             Console.WriteLine($"holds: placeholder claim of account {r[0]} became a hold of archived profile {r[1]} ({r[2]})");
         con.Script("""
@@ -111,14 +113,23 @@ public static class Holds
     /// <summary>A rename of a held account that waits for the operator: Id is the request's own number, Old the account's handle now.</summary>
     public sealed record WaitingRename(long Id, long Account, string Old, string New, long Ts);
 
-    /// <summary>Keep the account's rename request; false when it has one waiting already (a second is refused as a cooldown before this is called).</summary>
-    public static bool WaitRename(this Store store, long account, string handle, long at)
+    /// <summary>Keep the account's rename request, in one write transaction that also checks the account still exists and its Steam id is still held (a delete, an adoption of its user id or an unhold in between queues nothing),
+    /// and that his cooldown has run out. A request still waiting whose cooldown has run out is replaced: the old number becomes stale (one log line). False: nothing was queued.</summary>
+    public static bool WaitRename(this Store store, long account, string handle, long at, int days)
     {
-        using var con = store.Open();
+        using var con = store.Open(account);
         con.Begin();
-        var added = con.Exec("INSERT OR IGNORE INTO held_renames (account_id, handle, ts) VALUES (?, ?, ?)", account, handle, at) > 0;
+        if (con.Rows("SELECT id, ts FROM held_renames WHERE account_id = $a").FirstOrDefault() is { } old)
+        {
+            if ((long)old[1] + days * 86400L > at) return false;  // still in its cooldown: this is not a newer rename
+            con.Exec("DELETE FROM held_renames WHERE id = ?", old[0]);
+            Console.WriteLine($"holds: rename request n{old[0]} of account {account} was never decided and is replaced by a newer one");
+        }
+        if (con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = $a AND kind = 'self'") is long last && last + days * 86400L > at) return false;
+        var added = con.Exec("INSERT INTO held_renames (account_id, handle, ts) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64 WHERE a.id = ?1)", account, handle, at) > 0;
+        if (!added) return false;
         con.Commit();
-        return added;
+        return true;
     }
 
     /// <summary>The waiting rename requests, oldest first (one when `id` is given).</summary>

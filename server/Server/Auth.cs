@@ -60,7 +60,7 @@ public static class Handles
         if (state.Store.RenameWaitingFor(account) == handle) return ("same", 0);  // as when his name is already the one he asks
         var held = claims is not null && state.Store.AccountHeld(account);  // a held account's rename is checked as any (a waiting one is its last rename: the cooldown), then waits for the operator and the player is told it is done (docs/server.md#operator-holds)
         var (refusal, until) = state.Store.Rename(account, handle, apply && !held, self: true, now, days);
-        if (apply && held && refusal is null) claims!.WaitRename(account, handle);
+        if (apply && held && refusal is null && !claims!.WaitRename(account, handle)) return ("cooldown", now + days * 86400L);  // the account was deleted, moved or released since the check: nothing was queued, so no success is told
         return (refusal == "reserved" ? "taken" : refusal ?? "ok", until);
     }
 
@@ -71,6 +71,7 @@ public static class Handles
         if (Problem(handle) is not null) return "invalid";
         if (state.RenameBlock(account) is { } blocked) return blocked;
         if (state.Store.HandleOf(account) == handle) return "same";
+        if (state.Store.LastAppliedSelfRename(account) is { } applied && applied >= requestedAt) return "stale";  // the player renamed himself after this request: it must not undo that
         var (now, days) = ((long)state.Clock(), state.RenameCooldownDays);
         if (!(handle.Equals(state.Store.HandleOf(account), StringComparison.OrdinalIgnoreCase) || state.Store.ReservedFor(account, handle, now, days)) && claims?.ArchivedNameOfAnother(account, handle) == true) return "taken";
         var (refusal, _) = state.Store.Rename(account, handle, apply: true, self: true, now, days, requestedAt, decided);

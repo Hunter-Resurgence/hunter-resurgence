@@ -75,28 +75,23 @@ public sealed class Claims(State state, Archive archive, string dataDir)
         return new(player, false, player is not null && NameFree(account, player.Handle));
     }
 
-    /// <summary>Seconds between two alert lines of one held account for one action.</summary>
-    public const int WatchWindow = 600;
-    readonly System.Collections.Concurrent.ConcurrentDictionary<(long, string), long> watched = new();  // in memory: a restart may repeat one line
-
     /// <summary>A held account did something (`action`: sign-in, start game, claim lookup): one line to the operator's alert channel with the account, the action, the time and the client address (null: unknown). Nothing for any other account,
     /// and nothing the player can see (docs/server.md#operator-holds).</summary>
     public void Watch(long account, string action, string? ip)
     {
         if (!Store.AccountHeld(account)) return;
         var at = (long)state.Clock();
-        if (watched.TryGetValue((account, action), out var last) && at - last < WatchWindow) return;  // one line per account and action in the window, so a script cannot flood the channel
-        watched[(account, action)] = at;
         var address = ip is null ? "" : new string([.. ip.Where(c => char.IsAsciiHexDigit(c) || c is '.' or ':')]);  // a proxy's header text: only address characters
         Alert(Alerts.Text("\U0001F441", "Held account", null, ("handle", Alerts.Handle(Store.HandleOf(account) ?? "")), ("account", account), ("action", action),
             ("time", $"{DateTimeOffset.FromUnixTimeSeconds(at):u}"), ("address", address == "" ? null : $"`{address}`")));
     }
 
     /// <summary>The rename of a held account waits for the operator (`review list`, `review approve|reject n<request>`): the player was told it is done, as for any rename.</summary>
-    public void WaitRename(long account, string handle)
+    public bool WaitRename(long account, string handle)
     {
-        if (!Store.WaitRename(account, handle, (long)state.Clock())) return;
+        if (!Store.WaitRename(account, handle, (long)state.Clock(), state.RenameCooldownDays)) return false;
         Alert(Alerts.Text("\u270F\uFE0F", "Rename waiting for review", "review list", ("account", account), ("handle", Alerts.Handle(Store.HandleOf(account) ?? "")), ("wants", Alerts.Handle(handle))));
+        return true;
     }
 
     /// <summary>`admin hold-profile`: hold the archived player named `who` (name in any case, else user id) so that every claim of it waits for the operator. Null Player: no such archived player.</summary>

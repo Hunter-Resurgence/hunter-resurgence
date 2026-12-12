@@ -353,6 +353,81 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         Assert.True(state.Store.AccountHeld(1001));
     }
 
+    [Theory]
+    [InlineData(30)]
+    [InlineData(0)]
+    public void TestARenameAfterTheCooldownReplacesTheRequestNobodyDecidedAndTheOldNumberIsStale(int days)
+    {
+        state.RenameCooldownDays = days;
+        var alerts = new List<string>();
+        var claims = Make(alerts);
+        var (account, steam, _) = Account("watched");
+        HoldAccount(steam);
+        Assert.Equal(("ok", 0), Handles.Own(state, account, "First_wish", apply: true, claims));
+        var old = Assert.Single(state.Store.WaitingRenames());
+        alerts.Clear();
+        if (days > 0) Assert.Equal("cooldown", Handles.Own(state, account, "Second_wish", apply: true, claims).Status);  // inside the cooldown nothing replaces it
+        Assert.Equal(old.Id, Assert.Single(state.Store.WaitingRenames()).Id);
+        now += days * 86400L;
+        var lines = ConsoleLines(() => Assert.Equal(("ok", 0), Handles.Own(state, account, "Second_wish", apply: true, claims)), mayBeEmpty: true);  // the cooldown has run out: a newer rename
+        var fresh = Assert.Single(state.Store.WaitingRenames());
+        Assert.Equal(("Second_wish", true), (fresh.New, fresh.Id > old.Id));
+        Assert.Contains($"holds: rename request n{old.Id} of account {account} was never decided and is replaced by a newer one", lines);
+        Assert.Contains("\nwants: `Second_wish`", Assert.Single(alerts));  // the operator hears of the new wish
+        Assert.False(state.Store.RejectRename(old.Id));
+        Assert.Equal("stale", Handles.Decide(state, account, old.New, old.Ts, con => Holds.Take(con, old.Id, old.New), claims));
+        Assert.Equal("watched", state.Store.HandleOf(account));
+
+        // released before the second rename: it applies for real and the request nobody decided goes
+        var (other, otherSteam, _) = Account("other");
+        HoldAccount(otherSteam);
+        Handles.Own(state, other, "Old_wish", apply: true, claims);
+        var stale = Assert.Single(state.Store.WaitingRenames(), w => w.Account == other);
+        Assert.True(state.Store.UnholdAccount(otherSteam));
+        now += days * 86400L;
+        Assert.Equal(("ok", 0), Handles.Own(state, other, "New_wish", apply: true, claims));
+        Assert.Equal("New_wish", state.Store.HandleOf(other));
+        Assert.DoesNotContain(state.Store.WaitingRenames(), w => w.Account == other);
+        Assert.Equal("stale", Handles.Decide(state, other, "Old_wish", stale.Ts, con => Holds.Take(con, stale.Id, stale.New), claims));  // never undoes his newer rename
+        Assert.Equal("New_wish", state.Store.HandleOf(other));
+    }
+
+    [Fact]
+    public void TestARequestIsQueuedOnlyWhileTheAccountExistsAndItsSteamIdIsHeld()
+    {
+        var (gone, goneSteam, _) = Account("gone");
+        HoldAccount(goneSteam);
+        state.Store.DeleteAccount(gone);  // the delete finished between the player's check and the insert
+        Assert.False(state.Store.WaitRename(gone, "Late_wish", (long)now, 30));
+        using (var con = state.Store.Open()) Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM held_renames"));
+        var (released, releasedSteam, _) = Account("released");
+        Assert.False(state.Store.WaitRename(released, "Late_wish", (long)now, 30));  // not held (any more): nothing queued
+        HoldAccount(releasedSteam);
+        Assert.True(state.Store.WaitRename(released, "Late_wish", (long)now, 30));
+        Assert.False(state.Store.WaitRename(released, "Another", (long)now, 30));  // still inside the cooldown
+        Assert.Single(state.Store.WaitingRenames());
+        // through the player's route a lost insert is no success
+        var claims = Make();
+        Assert.Equal(("cooldown", (long)now + 30 * 86400L), Handles.Own(state, released, "Third", apply: true, claims));  // as the request waits
+    }
+
+    [Fact]
+    public void TestADelayedApprovalReservesTheOldHandleFromTheApprovalNotFromTheRequest()
+    {
+        var claims = Make();
+        var (account, steam, _) = Account("watched");
+        var (rival, _, _) = Account("rival");
+        HoldAccount(steam);
+        Handles.Own(state, account, "Wanted", apply: true, claims);
+        var request = Assert.Single(state.Store.WaitingRenames());
+        now += 31 * 86400L;  // approved after the cooldown that began at the request
+        Assert.Equal("ok", Handles.Decide(state, account, request.New, request.Ts, con => Holds.Take(con, request.Id, request.New), claims));
+        Assert.Equal(("taken", 0), Handles.Own(state, rival, "watched", apply: true, claims));  // the handle just left is reserved for 30 days from now
+        Assert.True(state.Store.Reserved("watched", null, (long)now + 29 * 86400L, 30));
+        Assert.False(state.Store.Reserved("watched", null, (long)now + 31 * 86400L, 30));
+        Assert.Equal(request.Ts, state.Store.LastAppliedSelfRename(account));  // and his cooldown still runs from the request
+    }
+
     [Fact]
     public void TestAHeldAccountClaimWaitsAndAfterUnholdRestoresAtOnce()
     {
@@ -433,20 +508,18 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         Assert.Contains("\naction: claim lookup\n", Assert.Single(alerts));
         Assert.EndsWith("\naddress: `192.0.2.9`", alerts[0]);
         alerts.Clear();
-        claims.Lookup(watched, "alpha");  // the same action again inside the window: folded into the line above
-        Assert.Empty(alerts);
-        now += Claims.WatchWindow;
+        claims.Lookup(watched, "alpha", "192.0.2.10");  // each counted lookup posts its own line, with its own address
+        Assert.EndsWith("\naddress: `192.0.2.10`", Assert.Single(alerts));
+        alerts.Clear();
         claims.Lookup(watched, "alpha");  // no address known: no address line
         Assert.DoesNotContain("address:", Assert.Single(alerts));
         alerts.Clear();
 
         // only what passed its checks is alerted: a launch that is refused and a lookup past the day's cap post nothing
-        now += Claims.WatchWindow;
         Assert.Equal(400, signIn.Launch(Rq("POST", "/auth/launch", $"hr_session={cookie}", body: "reserve=x"), tokens).Status);
         Assert.Empty(alerts);
-        for (var i = 0; i < Claims.LookupsPerDay; i++) claims.Lookup(watched, "nobody");  // the day's 5 (three were used above: the rest are refused)
+        for (var i = 0; i < 2; i++) claims.Lookup(watched, "nobody");  // the day's 5th is this one: 4 counted so far
         alerts.Clear();
-        now += Claims.WatchWindow;
         Assert.True(claims.Lookup(watched, "alpha").Limited);
         Assert.Empty(alerts);
 
