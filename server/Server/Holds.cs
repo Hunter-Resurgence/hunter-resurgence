@@ -7,11 +7,12 @@ namespace Resurgence.Server;
 public static class Holds
 {
     // held_profiles: the archived uids whose claims wait. held_accounts: the Steam ids watched (not tied to an account row, so a delete of the account or a new account of the same Steam id stays held, as banned_steam).
-    // held_renames: the rename of a held account, waiting for the operator (one per account; no foreign key, like handle_history: the list joins `accounts`). Every start, guarded by IF NOT EXISTS (Store.Version unchanged).
+    // held_renames: the rename of a held account, waiting for the operator. `id` is the request's own number (never reused: the operator decides that exact request); one request per account while it waits
+    // (the wait counts as the account's last own rename: the cooldown). No foreign key, like handle_history: DeleteAccount drops the row and Restorer.Adopt moves it. Every start, guarded by IF NOT EXISTS (Store.Version unchanged).
     const string Tables = """
         CREATE TABLE IF NOT EXISTS held_profiles (archived_uid INTEGER PRIMARY KEY, handle TEXT NOT NULL, ts INTEGER NOT NULL, reason TEXT NOT NULL) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS held_accounts (steam_id64 TEXT PRIMARY KEY, ts INTEGER NOT NULL, reason TEXT NOT NULL) WITHOUT ROWID;
-        CREATE TABLE IF NOT EXISTS held_renames (account_id INTEGER PRIMARY KEY, handle TEXT NOT NULL, ts INTEGER NOT NULL) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS held_renames (id INTEGER PRIMARY KEY AUTOINCREMENT, account_id INTEGER NOT NULL UNIQUE, handle TEXT NOT NULL, ts INTEGER NOT NULL);
         """;
 
     public const int MaxReason = 200;
@@ -21,6 +22,8 @@ public static class Holds
     public static void Migrate(Db con)
     {
         con.Script(Tables);
+        foreach (var r in con.Rows("SELECT account_id, archived_uid, handle FROM claims WHERE state = 'held' ORDER BY id"))  // one line each: the account id of a placeholder is lost with the row
+            Console.WriteLine($"holds: placeholder claim of account {r[0]} became a hold of archived profile {r[1]} ({r[2]})");
         con.Script("""
             INSERT OR IGNORE INTO held_profiles (archived_uid, handle, ts, reason) SELECT archived_uid, handle, ts, COALESCE(NULLIF(note, ''), 'placeholder claim') FROM claims WHERE state = 'held';
             DELETE FROM claims WHERE state = 'held';
@@ -105,32 +108,46 @@ public static class Holds
         return lines;
     }
 
-    /// <summary>A rename of a held account that waits for the operator.</summary>
-    public sealed record WaitingRename(long Account, string Old, string New, long Ts);
+    /// <summary>A rename of a held account that waits for the operator: Id is the request's own number, Old the account's handle now.</summary>
+    public sealed record WaitingRename(long Id, long Account, string Old, string New, long Ts);
 
-    /// <summary>The rename waits: a second one of the account replaces the first.</summary>
-    public static void WaitRename(this Store store, long account, string handle)
+    /// <summary>Keep the account's rename request; false when it has one waiting already (a second is refused as a cooldown before this is called).</summary>
+    public static bool WaitRename(this Store store, long account, string handle, long at)
     {
         using var con = store.Open();
         con.Begin();
-        con.Exec("INSERT INTO held_renames (account_id, handle, ts) VALUES (?1, ?2, ?3) ON CONFLICT (account_id) DO UPDATE SET handle = ?2, ts = ?3", account, handle, Store.Now());
+        var added = con.Exec("INSERT OR IGNORE INTO held_renames (account_id, handle, ts) VALUES (?, ?, ?)", account, handle, at) > 0;
         con.Commit();
+        return added;
     }
 
-    public static List<WaitingRename> WaitingRenames(this Store store, long? account = null)
+    /// <summary>The waiting rename requests, oldest first (one when `id` is given).</summary>
+    public static List<WaitingRename> WaitingRenames(this Store store, long? id = null)
     {
         using var con = store.Open();
-        return [.. con.Rows("SELECT r.account_id, a.handle, r.handle, r.ts FROM held_renames r JOIN accounts a ON a.id = r.account_id WHERE ?1 IS NULL OR r.account_id = ?1 ORDER BY r.ts, r.account_id", account)
-            .Select(r => new WaitingRename((long)r[0], (string)r[1], (string)r[2], (long)r[3]))];
+        return [.. con.Rows("SELECT r.id, r.account_id, a.handle, r.handle, r.ts FROM held_renames r JOIN accounts a ON a.id = r.account_id WHERE ?1 IS NULL OR r.id = ?1 ORDER BY r.id", id)
+            .Select(r => new WaitingRename((long)r[0], (long)r[1], (string)r[2], (string)r[3], (long)r[4]))];
     }
 
-    /// <summary>Drop the waiting rename of the account (decided: done or rejected). False: none waited.</summary>
-    public static bool DropRename(this Store store, long account)
+    /// <summary>The handle the account's waiting rename request asks for, null when none waits.</summary>
+    public static string? RenameWaitingFor(this Store store, long account)
     {
         using var con = store.Open();
+        return con.Scalar("SELECT handle FROM held_renames WHERE account_id = ?", account) as string;
+    }
+
+    /// <summary>Inside the transaction that renames the account: remove exactly request `id` for exactly this handle. False: it is gone or was replaced, and nothing may be written.</summary>
+    public static bool Take(Db con, long id, string handle) => con.Exec("DELETE FROM held_renames WHERE id = ? AND account_id = $a AND handle = ?", id, handle) > 0;
+
+    /// <summary>The operator's reject of request `id`: it goes and the player gets a notice, in one transaction. False: no such request (decided already).</summary>
+    public static bool RejectRename(this Store store, long id)
+    {
+        if (store.WaitingRenames(id) is not [var w]) return false;
+        using var con = store.Open(w.Account);
         con.Begin();
-        var dropped = con.Exec("DELETE FROM held_renames WHERE account_id = ?", account) > 0;
+        if (!Take(con, id, w.New)) return false;
+        Uploads.Notify(con, "Your rename was not made.");
         con.Commit();
-        return dropped;
+        return true;
     }
 }

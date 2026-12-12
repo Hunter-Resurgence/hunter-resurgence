@@ -312,7 +312,7 @@ public static class Restorer
         // the other side of a multiplayer harvest (#1041): the kills of this account a harvester's trophy shot links, and the trophy shots of others' kills this account's game took
         con.Exec("UPDATE harvest_links SET owner = ? WHERE owner = $a", to);
         con.Exec("UPDATE photos SET taker = ? WHERE taker = $a", to);
-        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "mission_rewards", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "local_shots" })
+        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "mission_rewards", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots" })
             con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = ?", to, from);
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
         con.Exec("UPDATE OR IGNORE daily_link_claims SET account_id = ? WHERE account_id = ?", to, from);  // no foreign key: a row the new id has already for that link and day stays, the old id's is dropped

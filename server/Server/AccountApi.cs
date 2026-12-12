@@ -547,7 +547,7 @@ public static class AccountApi
                 var old = state.Store.HandleOf(account);
                 var (status, until) = Handles.Own(state, account, handle[0], apply, claims);
                 if (status != "ok") return Json(status == "invalid" ? 400 : 409, new JsonObject { ["status"] = status, ["until"] = status == "cooldown" ? until : (long?)null });
-                if (apply) Console.WriteLine($"rename: account {account} {old} {(state.Store.HandleOf(account) == old ? "waits to become" : "is now")} {handle[0].Trim()}");  // a held account's rename waits for the operator
+                if (apply) Console.WriteLine($"rename: account {account} {old} {(state.Store.AccountHeld(account) ? "waits to become" : "is now")} {handle[0].Trim()}");  // a held account's rename waits for the operator
                 var days = state.RenameCooldownDays;
                 return Json(200, new JsonObject { ["status"] = "ok", ["handle"] = handle[0].Trim(), ["applied"] = apply, ["nextAt"] = apply && days > 0 ? (long)state.Clock() + days * 86400L : (long?)null });
             })

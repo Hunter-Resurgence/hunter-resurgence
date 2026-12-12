@@ -120,7 +120,7 @@ const string ReviewUsage = """
     --account <account id> (zips only): refuse, and change nothing, when the waiting zip belongs to another account: copy it from the alert or from list.
     list shows each kept zip: id, account, the zip's user id and handle, time and note; "steam id matches" is information, not proof.
     A claim line: c<id>, claim, account, archived user id, archived handle, hunterscore, time, "backup restored" when the account restored its own backup, note; then, when the claiming Steam id was banned before and the ban lifted, "steam id banned before: <ban date>, lifted <date>".
-    A hold line: `held profile` (archived user id, handle) or `held account` (Steam id, account), then the time and the reason. A rename line: n<account>, rename, account, old -> new name, time: a held account's rename waits; `approve n<account>` renames it (the operator's rename, no cooldown) and `reject n<account>` keeps the name; both tell the player in the inbox.
+    A hold line: `held profile` (archived user id, handle) or `held account` (Steam id, account), then the time and the reason. A rename line: n<request>, rename, account, old -> new name, time: a held account's rename waits; `approve n<request>` renames it as the player's own rename (his cooldown starts at his request; the rules are checked again, and it applies only the name that was listed) and `reject n<request>` keeps the name and tells the player.
     A banned line: banned, Steam id, account (none: it has no account), the number of sign-in attempts and the time of the last, for a Steam id banned now that tried to sign in (nothing to approve: `admin unban` lifts the ban).
     A refused line: r<account>-<8 hex>, refused, account, handle, time, size, reason. Those are zips the reader could not read; they stay until you reject them.
     approve restores a zip by the community rules (once per game user id, never a user id another account holds; an account that has played keeps
@@ -1122,20 +1122,18 @@ void Review(string[] a)
                 Console.WriteLine($"banned\tsteam id {steam}\taccount {state.Store.AccountBySteam(steam)?.ToString() ?? "none"}\t{attempts} sign-in attempts\tlast {DateTimeOffset.FromUnixTimeSeconds(last):u}");
             var renames = state.Store.WaitingRenames();
             foreach (var w in renames)
-                Console.WriteLine($"n{w.Account}\trename\taccount {w.Account}\thandle {w.Old} -> {w.New}\t{DateTimeOffset.FromUnixTimeSeconds(w.Ts):u}\theld account");
+                Console.WriteLine($"n{w.Id}\trename\taccount {w.Account}\thandle {w.Old} -> {w.New}\t{DateTimeOffset.FromUnixTimeSeconds(w.Ts):u}\theld account");
             var holds = state.Store.Lines();
             foreach (var line in holds) Console.WriteLine(line);
             if (kept.Count + waiting.Count + refusedZips.Count + banTries.Count + renames.Count + holds.Count == 0) Console.WriteLine("nothing waits for review");
             break;
         case "approve":
-            if (renameOf is { } renaming)
+            if (renameOf is { } renaming)  // n<request>: the request's own number, never an account's
             {
                 if (state.Store.WaitingRenames(renaming).SingleOrDefault() is not { } wanted) { Die($"no waiting rename n{renaming}"); break; }
-                var (renamedTo, _, why) = AdminApi.Rename(state, renaming.ToString(), wanted.New, apply: true);
-                if (renamedTo is null) Die($"refused: {why}");
-                state.Store.DropRename(renaming);
-                using (var con = state.Store.Open(renaming)) { Uploads.Notify(con, $"Your name is now {wanted.New}."); }
-                Console.WriteLine($"approved n{renaming}: account {renaming} is now {wanted.New}");
+                var result = Handles.Decide(state, wanted.Account, wanted.New, wanted.Ts, con => Holds.Take(con, renaming, wanted.New), claims);
+                if (result != "ok") Die(result == "stale" ? $"no waiting rename n{renaming}" : $"refused: the rename of account {wanted.Account} to {wanted.New} is not possible now ({result}); it stays waiting, reject it to drop it");
+                Console.WriteLine($"approved n{renaming}: account {wanted.Account} is now {wanted.New}, its own-rename cooldown runs from the request");
                 break;
             }
             if (refusedId is not null) Die("a refused zip cannot be approved: reject it to delete it");
@@ -1156,9 +1154,8 @@ void Review(string[] a)
         default:
             if (renameOf is { } declined)
             {
-                if (!state.Store.DropRename(declined)) Die($"no waiting rename n{declined}");
-                using (var con = state.Store.Open(declined)) { Uploads.Notify(con, "Your rename was not made."); }
-                Console.WriteLine($"rejected n{declined}: the account keeps its name");
+                if (!state.Store.RejectRename(declined)) Die($"no waiting rename n{declined}");
+                Console.WriteLine($"rejected n{declined}: the account keeps its name and may rename again");
                 break;
             }
             if (refusedId is not null)

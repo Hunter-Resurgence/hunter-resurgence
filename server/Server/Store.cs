@@ -1005,14 +1005,15 @@ public sealed class Store
     /// object and the restored profile (<see cref="Retitle"/>), and a `handle_history` row, in one transaction. Refusal, with nothing written: `taken` (another account has the handle, any case), `reserved` (another account left it
     /// less than <paramref name="days"/> days ago) or, for a player's own rename only, `cooldown` (his last own rename was less than <paramref name="days"/> days ago; Until is when the next is possible; the first is free, and the operator's
     /// renames neither start nor wait for it). Without <paramref name="apply"/> the transaction only reads. <paramref name="now"/> is Unix seconds.</summary>
-    public (string? Refusal, long Until) Rename(long id, string handle, bool apply, bool self, long now, int days)
+    public (string? Refusal, long Until) Rename(long id, string handle, bool apply, bool self, long now, int days, long? at = null, Func<Db, bool>? inTx = null)
     {
         using var con = Open(id);
         con.Begin(apply);
         if (con.Scalar("SELECT 1 FROM accounts WHERE handle = ? AND id <> $a", handle) is not null) return ("taken", 0);
         if (Reserved(con, handle, id, now, days)) return ("reserved", 0);
-        if (self && con.Scalar("SELECT MAX(ts) FROM handle_history WHERE account_id = $a AND kind = 'self'") is long last && last + days * 86400L > now) return ("cooldown", last + days * 86400L);
+        if (self && at is null && LastSelfRename(con) is long last && last + days * 86400L > now) return ("cooldown", last + days * 86400L);  // a held account's waiting request counts as its last rename
         if (!apply) return (null, 0);
+        if (inTx is not null && !inTx(con)) return ("stale", 0);  // the operator's decision on a waiting request (#1760): decided in this transaction, or not at all
         var old = (string)con.Scalar("SELECT handle FROM accounts WHERE id = $a")!;
         var account = JsonNode.Parse((string)con.Scalar("SELECT account FROM accounts WHERE id = $a")!)!.AsObject();
         Retitle(account, handle);
@@ -1022,7 +1023,7 @@ public sealed class Store
             Retitle(me, handle);
             PlayerRows.SetProfile(con, me);
         }
-        con.Exec("INSERT INTO handle_history (account_id, old_handle, new_handle, ts, kind) VALUES ($a, ?, ?, ?, ?)", old, handle, now, self ? "self" : "admin");
+        con.Exec("INSERT INTO handle_history (account_id, old_handle, new_handle, ts, kind) VALUES ($a, ?, ?, ?, ?)", old, handle, at ?? now, self ? "self" : "admin");  // `at`: the time of the player's request the operator approves, where his cooldown starts
         con.Commit();
         return (null, 0);
     }
@@ -1055,8 +1056,11 @@ public sealed class Store
     public long? LastSelfRename(long id)
     {
         using var con = Open();
-        return con.Scalar("SELECT MAX(ts) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
+        return LastSelfRename(con.Sharing(id));
     }
+
+    static long? LastSelfRename(Db con) =>
+        con.Scalar("SELECT MAX(ts) FROM (SELECT ts FROM handle_history WHERE account_id = $a AND kind = 'self' UNION ALL SELECT ts FROM held_renames WHERE account_id = $a)") as long?;
 
     /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>; its `hostname` follows when it was the old handle in lower case (a restored one that is another text stays).</summary>
     public static void Retitle(JsonObject copy, string handle)
@@ -1203,6 +1207,7 @@ public sealed class Store
         con.Exec("DELETE FROM friends WHERE account_id = ?1 OR other_id = ?1", id);
         con.Exec("DELETE FROM host_bans WHERE host_id = ?1 OR banned_id = ?1", id);
         con.Exec("DELETE FROM handle_history WHERE account_id = ?", id);
+        con.Exec("DELETE FROM held_renames WHERE account_id = ?", id);  // no foreign key (the table's comment); held_accounts and held_profiles are not the account's and stay
         con.Exec("DELETE FROM private_messages WHERE sender = ?1 OR recipient = ?1", id);  // no foreign keys (the tables' comment): what the account sent and what it received
         con.Exec("DELETE FROM message_blocks WHERE blocker = ?1 OR blocked = ?1", id);
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);

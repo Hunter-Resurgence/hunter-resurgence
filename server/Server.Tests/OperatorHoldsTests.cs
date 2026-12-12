@@ -40,14 +40,15 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
     Loopback server = null!;
     int accounts;
     readonly FakeSteam fake = new();
+    double now;
     DateTimeOffset clock = new(2027, 1, 15, 12, 0, 0, TimeSpan.Zero);
 
     public async ValueTask InitializeAsync()
     {
         var app = APP;
         RestoreKeepTests.AddStoreItems(app);
-        var t0 = (double)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false) { Clock = () => t0 };
+        now = (double)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false) { Clock = () => now };
         HoldArchive.Make(Path.Combine(tmp, "archive.db"));
         server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);
     }
@@ -93,6 +94,21 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         Assert.True(Owns(first, 9001));
         Assert.True(claims.Reject(claims.Waiting().Single().Id, "not yours"));
         Assert.Contains("not yours", Notices(second).Last());
+    }
+
+    [Fact]
+    public void TestAHeldProfileAtOrOverTenThousandKeepsTheHeldNoteAndTheSamePlayerNotice()
+    {
+        var claims = Make();
+        var (plain, _, _) = Account("plain");
+        var (taker, _, _) = Account("taker");
+        Assert.Equal("review", claims.Claim(plain, "bravo", true, false).Kind);  // 12,000 and not held
+        claims.HoldProfile("bravo", null);
+        var done = claims.Claim(taker, "bravo", true, false);
+        Assert.Equal((200, "review"), (done.Status, done.Kind));
+        Assert.Equal("waiting for the operator: hunterscore 10000 or more", claims.Waiting().Single(w => w.Account == plain).Note);
+        Assert.Equal("waiting for the operator: held", claims.Waiting().Single(w => w.Account == taker).Note);
+        Assert.Equal(Notices(plain), Notices(taker));
     }
 
     [Fact]
@@ -193,6 +209,18 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         Assert.Equal("Renamed_one", state.Store.HandleOf(ordinary2));
         Assert.Equal("watched2", state.Store.HandleOf(watched2));  // but it waits
         Assert.Equal("Renamed_two", Assert.Single(state.Store.WaitingRenames()).New);
+        // what he reads next: the cooldown as if applied (the name itself is the one accepted difference)
+        var readO = JsonNode.Parse((await Call("GET", "/account/rename", cookieO2)).Body)!;
+        var readW = JsonNode.Parse((await Call("GET", "/account/rename", cookieW2)).Body)!;
+        Assert.NotNull(readW["nextAt"]);
+        foreach (var key in new[] { "cooldownDays", "nextAt", "blocked" }) Assert.Equal(readO[key]?.ToJsonString(), readW[key]?.ToJsonString());
+        // a second rename answers a cooldown, with the same time, as after a real one
+        var again = await Call("POST", "/account/rename", cookieO2, "handle=Renamed_three");
+        var againHeld = await Call("POST", "/account/rename", cookieW2, "handle=Renamed_four");
+        Assert.Equal((409, againHeld.Reply.Status), (again.Reply.Status, againHeld.Reply.Status));
+        Assert.Equal("cooldown", (string?)JsonNode.Parse(againHeld.Body)!["status"]);
+        Assert.Equal(JsonNode.Parse(again.Body)!.ToJsonString(), JsonNode.Parse(againHeld.Body)!.ToJsonString());
+        Assert.Equal("Renamed_two", Assert.Single(state.Store.WaitingRenames()).New);  // the first request stays
         // an upload
         var zip = File.ReadAllBytes(TestZip.Own().Write(tmp, "mine.zip"));
         var (ordinary3, _, cookieO3) = Account("ordinary3");
@@ -211,25 +239,118 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void TestAHeldAccountRenameWaitsAndRunsAsUsualAfterUnhold()
+    public void TestAHeldAccountRenameWaitsAsItsLastRenameAndOneRequestWaitsAtATime()
     {
         var claims = Make();
         var (account, steam, _) = Account("watched");
+        Account("holder", "7656119000000299");
         HoldAccount(steam);
+        Assert.Equal(("taken", 0), Handles.Own(state, account, "holder", apply: true, claims));  // a name another account has is refused as for anyone
         Assert.Equal(("ok", 0), Handles.Own(state, account, "Other", apply: false, claims));  // a check writes nothing
         Assert.Empty(state.Store.WaitingRenames());
         Assert.Equal(("ok", 0), Handles.Own(state, account, "Other", apply: true, claims));
         Assert.Equal("watched", state.Store.HandleOf(account));
-        Assert.Equal(("ok", 0), Handles.Own(state, account, "Second", apply: true, claims));  // a second one replaces the first
-        Assert.Equal("Second", Assert.Single(state.Store.WaitingRenames()).New);
-        Account("holder", "7656119000000299");
-        Assert.Equal(("taken", 0), Handles.Own(state, account, "holder", apply: true, claims));  // a name another account has is refused as for anyone
-        Assert.True(state.Store.DropRename(account));
-        Assert.False(state.Store.DropRename(account));
+        var request = Assert.Single(state.Store.WaitingRenames());
+        Assert.Equal(("Other", (long)now), (request.New, request.Ts));
+        var until = (long)now + 30 * 86400L;
+        Assert.Equal(until, state.Store.LastSelfRename(account) + 30 * 86400L);  // the wait is the account's last own rename
+        Assert.Equal(("cooldown", until), Handles.Own(state, account, "Second", apply: true, claims));  // as after a real rename
+        Assert.Equal(("same", 0), Handles.Own(state, account, "Other", apply: true, claims));  // the name he asked is his, to him
+        Assert.Equal(request.Id, Assert.Single(state.Store.WaitingRenames()).Id);
+
+        // unhold leaves the request waiting and the cooldown running: nothing overwrites it
         Assert.True(state.Store.UnholdAccount(steam));
-        Assert.Equal(("ok", 0), Handles.Own(state, account, "Done", apply: true, claims));
-        Assert.Equal("Done", state.Store.HandleOf(account));
+        Assert.Equal(("cooldown", until), Handles.Own(state, account, "Second", apply: true, claims));
+        Assert.Equal("watched", state.Store.HandleOf(account));
+    }
+
+    [Fact]
+    public void TestApprovingARenameAppliesOnlyTheReviewedNameWithTheCooldownFromTheRequestAndRechecksTheRules()
+    {
+        var claims = Make();
+        var (account, steam, _) = Account("watched");
+        var (other, otherSteam, _) = Account("other");
+        HoldAccount(steam);
+        HoldAccount(otherSteam);
+        string Decide(Holds.WaitingRename w) => Handles.Decide(state, w.Account, w.New, w.Ts, con => Holds.Take(con, w.Id, w.New), claims);
+
+        Handles.Own(state, account, "Wanted", apply: true, claims);
+        var first = Assert.Single(state.Store.WaitingRenames());
+        now += 5 * 86400L;  // the operator decides days later
+        Assert.Equal("ok", Decide(first));
+        Assert.Equal("Wanted", state.Store.HandleOf(account));
         Assert.Empty(state.Store.WaitingRenames());
+        Assert.Equal(first.Ts, state.Store.LastSelfRename(account));  // the cooldown started at the request
+        Assert.Equal(("cooldown", first.Ts + 30 * 86400L), Handles.Own(state, account, "Again", apply: true, claims));
+        Assert.Equal("stale", Decide(first with { New = "Wanted_again" }));  // decided already: nothing happens twice
+        Assert.Equal("Wanted", state.Store.HandleOf(account));
+
+        // a name another account took while it waited
+        Handles.Own(state, other, "Taken_later", apply: true, claims);
+        var second = Assert.Single(state.Store.WaitingRenames());
+        state.CreateAccount(state.Store.NextServerId(), "Taken_later", "76561190000000888");
+        Assert.Equal("taken", Decide(second));
+        Assert.Equal("other", state.Store.HandleOf(other));
+        Assert.Single(state.Store.WaitingRenames());  // still waiting, untouched
+
+        // a request replaced after its rejection is a new request: the old number decides nothing
+        Assert.True(state.Store.RejectRename(second.Id));
+        Assert.False(state.Store.RejectRename(second.Id));
+        Assert.Contains("Your rename was not made.", Notices(other));
+        now += 31 * 86400L;
+        Handles.Own(state, other, "Fresh_name", apply: true, claims);
+        var third = Assert.Single(state.Store.WaitingRenames());
+        Assert.NotEqual(second.Id, third.Id);  // numbers are never reused
+        Assert.Equal("stale", Decide(second with { New = "Fresh_name" }));  // the old number never decides the new request
+        Assert.Equal("other", state.Store.HandleOf(other));
+        Assert.Equal("ok", Decide(third));
+        Assert.Equal("Fresh_name", state.Store.HandleOf(other));
+
+        // a request the rules no longer allow stays waiting for the operator to reject
+        var (blocked, blockedSteam, _) = Account("blocked_one");
+        HoldAccount(blockedSteam);
+        Handles.Own(state, blocked, "Blocked_new", apply: true, claims);
+        var request = Assert.Single(state.Store.WaitingRenames());
+        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = 1 WHERE id = ?", blocked);
+        Assert.Equal("banned", Decide(request));
+        Assert.Equal("blocked_one", state.Store.HandleOf(blocked));
+        Assert.Single(state.Store.WaitingRenames());
+    }
+
+    [Fact]
+    public void TestAWaitingRenameGoesWithADeletedAccountAndMovesWithAnAdoptedUserId()
+    {
+        var claims = Make();
+        var (gone, goneSteam, _) = Account("gone");
+        HoldAccount(goneSteam);
+        Handles.Own(state, gone, "Gone_new", apply: true, claims);
+        var request = Assert.Single(state.Store.WaitingRenames());
+        state.Store.DeleteAccount(gone);
+        using (var con = state.Store.Open())
+            Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM held_renames"));  // not even a row the join hides
+        // the user id given to an account again does not inherit the request
+        state.CreateAccount(gone, "reborn", "76561190000000987");
+        Assert.Empty(state.Store.WaitingRenames());
+        Assert.False(state.Store.RejectRename(request.Id));
+        Assert.Null(state.Store.LastSelfRename(gone));
+
+        // a backup approved onto an unplayed account gives it the zip's user id: the request moves with it
+        var (mover, moverSteam, _) = Account("mover", "76561190000000000");
+        HoldAccount(moverSteam);
+        Handles.Own(state, mover, "Mover_new", apply: true, claims);
+        var asked = Assert.Single(state.Store.WaitingRenames());
+        var uploads = new Uploads(state, tmp) { MinFreeBytes = 0 };
+        var kept = uploads.Start(mover)!;
+        uploads.Part(mover, kept, 0, new MemoryStream(File.ReadAllBytes(TestZip.Own().Write(tmp, "mine.zip")))).GetAwaiter().GetResult();
+        Assert.Equal("review", uploads.Finish(mover, kept).GetAwaiter().GetResult().Kind);
+        long id;
+        using (var con = state.Store.Open(mover)) id = (long)con.Scalar("SELECT MAX(id) FROM uploads WHERE account_id = $a")!;
+        Assert.Equal("restored", uploads.Approve(id).Kind);
+        Assert.False(state.Store.AccountExists(mover));  // the account is 1001 now
+        var moved = Assert.Single(state.Store.WaitingRenames());
+        Assert.Equal((asked.Id, 1001L, "Mover_new"), (moved.Id, moved.Account, moved.New));
+        Assert.Equal(moverSteam, state.Store.SteamId64(1001));  // and the Steam hold follows it
+        Assert.True(state.Store.AccountHeld(1001));
     }
 
     [Fact]
@@ -269,8 +390,8 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         Assert.False(state.Store.UnholdAccount(Steam));
     }
 
-    static Req Rq(string method, string path, string? cookie = null, string query = "") => new(method, Host, path, query,
-        k => k == "Origin" ? "https://" + Host : k == "Cookie" ? cookie : null, [], true, "192.0.2.7");
+    static Req Rq(string method, string path, string? cookie = null, string query = "", string body = "") => new(method, Host, path, query,
+        k => k == "Origin" ? "https://" + Host : k == "Cookie" ? cookie : null, Encoding.UTF8.GetBytes(body), true, "192.0.2.7");
 
     [Fact]
     public async Task TestEachSignInStartAndLookupOfAHeldAccountPostsOneAlertLineAndNothingForOthers()
@@ -312,9 +433,22 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         Assert.Contains("\naction: claim lookup\n", Assert.Single(alerts));
         Assert.EndsWith("\naddress: `192.0.2.9`", alerts[0]);
         alerts.Clear();
+        claims.Lookup(watched, "alpha");  // the same action again inside the window: folded into the line above
+        Assert.Empty(alerts);
+        now += Claims.WatchWindow;
         claims.Lookup(watched, "alpha");  // no address known: no address line
         Assert.DoesNotContain("address:", Assert.Single(alerts));
         alerts.Clear();
+
+        // only what passed its checks is alerted: a launch that is refused and a lookup past the day's cap post nothing
+        now += Claims.WatchWindow;
+        Assert.Equal(400, signIn.Launch(Rq("POST", "/auth/launch", $"hr_session={cookie}", body: "reserve=x"), tokens).Status);
+        Assert.Empty(alerts);
+        for (var i = 0; i < Claims.LookupsPerDay; i++) claims.Lookup(watched, "nobody");  // the day's 5 (three were used above: the rest are refused)
+        alerts.Clear();
+        now += Claims.WatchWindow;
+        Assert.True(claims.Lookup(watched, "alpha").Limited);
+        Assert.Empty(alerts);
 
         // a watch, not a ban: the hunt and the store work as for anyone, and say nothing
         state.ConnectReply(watched);
@@ -353,7 +487,10 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
                          id, id == placeholder ? 3001L : 3004L, id == placeholder ? "held" : "waiting", id == placeholder ? "taker" : "");
             }
         Assert.False(store.ProfileHeld(3001));
-        var migrated = new Store(file);  // the start
+        Store? migrated = null;
+        var lines = ConsoleLines(() => migrated = new Store(file), mayBeEmpty: true);  // the start
+        Assert.Equal([$"holds: placeholder claim of account {placeholder} became a hold of archived profile 3001 (Alpha)"], lines.Where(l => l.StartsWith("holds:")));  // the account id of the row is not lost
+        migrated = migrated!;
         Assert.True(migrated.ProfileHeld(3001));
         Assert.False(migrated.ProfileHeld(3004));
         using (var con = migrated.Open())
@@ -362,7 +499,9 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
             Assert.Equal(["waiting"], con.Rows("SELECT state FROM claims").Select(r => (string)r[0]).ToList());  // the real claim stays
             Assert.Equal(("taker", 5L), con.Rows("SELECT reason, ts FROM held_profiles").Select(r => ((string)r[0], (long)r[1])).Single());
         }
-        var again = new Store(file);  // another start: nothing changes, nothing doubles
+        Store? again = null;
+        Assert.DoesNotContain(ConsoleLines(() => again = new Store(file), mayBeEmpty: true), l => l.StartsWith("holds:"));  // another start: nothing changes, nothing doubles, nothing is logged
+        again = again!;
         using (var con = again.Open())
             Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM held_profiles"));
         Assert.Single(again.Lines());
@@ -453,7 +592,7 @@ public class OperatorHoldsCommandTests : IDisposable
     }
 
     [Fact]
-    public void TestAHeldAccountsRenameIsListedAndApprovedOrRejectedByTheOperator()
+    public void TestAHeldAccountsRenameIsListedAndApprovedOrRejectedByTheOperatorByItsRequestNumber()
     {
         Ok("admin", "hold-account", "alice");
         Ok("admin", "hold-account", "bob");
@@ -462,17 +601,21 @@ public class OperatorHoldsCommandTests : IDisposable
         Assert.Equal(("ok", 0), Handles.Own(state, Alice, "Alicia", true, claims));
         Assert.Equal(("ok", 0), Handles.Own(state, Bob, "Bobby", true, claims));
         Assert.Equal("alice", state.Store.HandleOf(Alice));
+        var (a, b) = (state.Store.WaitingRenames().Single(w => w.Account == Alice), state.Store.WaitingRenames().Single(w => w.Account == Bob));
         var list = Ok("review", "list");
-        Assert.Contains(list, l => l.StartsWith($"n{Alice}\trename\taccount {Alice}\thandle alice -> Alicia\t20"));
-        Assert.Contains(list, l => l.StartsWith($"n{Bob}\trename\taccount {Bob}\thandle bob -> Bobby\t20"));
-        Assert.Equal($"approved n{Alice}: account {Alice} is now Alicia", Ok("review", "approve", $"n{Alice}")[^1]);
-        Assert.Equal([$"rejected n{Bob}: the account keeps its name"], Ok("review", "reject", $"n{Bob}"));
+        Assert.Contains(list, l => l.StartsWith($"n{a.Id}\trename\taccount {Alice}\thandle alice -> Alicia\t20"));
+        Assert.Contains(list, l => l.StartsWith($"n{b.Id}\trename\taccount {Bob}\thandle bob -> Bobby\t20"));
+        Assert.Equal($"no waiting rename n{Alice}", Fails("review", "approve", $"n{Alice}"));  // an account number is not a request number
+        Assert.StartsWith($"approved n{a.Id}: account {Alice} is now Alicia", Ok("review", "approve", $"n{a.Id}")[^1]);
+        Assert.Equal([$"rejected n{b.Id}: the account keeps its name and may rename again"], Ok("review", "reject", $"n{b.Id}"));
         state = host.Open();
         Assert.Equal(("Alicia", "bob"), (state.Store.HandleOf(Alice), state.Store.HandleOf(Bob)));
         Assert.Empty(state.Store.WaitingRenames());
-        Assert.Equal($"no waiting rename n{Alice}", Fails("review", "approve", $"n{Alice}"));
-        Assert.Equal($"no waiting rename n{Bob}", Fails("review", "reject", $"n{Bob}"));
-        using var con = state.Store.Open(Alice);
-        Assert.Equal("Your name is now Alicia.", con.Rows("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER).Select(r => (string)r[0]).Last());
+        Assert.Equal(a.Ts, state.Store.LastSelfRename(Alice));  // his cooldown runs from his request
+        Assert.Null(state.Store.LastSelfRename(Bob));
+        Assert.Equal($"no waiting rename n{a.Id}", Fails("review", "approve", $"n{a.Id}"));
+        Assert.Equal($"no waiting rename n{b.Id}", Fails("review", "reject", $"n{b.Id}"));
+        using var con = state.Store.Open(Bob);
+        Assert.Equal("Your rename was not made.", con.Rows("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER).Select(r => (string)r[0]).Last());
     }
 }

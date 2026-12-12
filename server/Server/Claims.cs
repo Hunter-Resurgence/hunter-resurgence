@@ -69,26 +69,33 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     public LookupResult Lookup(long account, string name, string? ip = null)
     {
         if (!archive.Enabled) return new(null, false, false);
-        Watch(account, "claim lookup", ip);
         if (!Spend(account)) return new(null, true, false);
+        Watch(account, "claim lookup", ip);  // a counted lookup only: the ones past the day's cap are refused and not alerted
         var player = archive.Find(name);
         return new(player, false, player is not null && NameFree(account, player.Handle));
     }
+
+    /// <summary>Seconds between two alert lines of one held account for one action.</summary>
+    public const int WatchWindow = 600;
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(long, string), long> watched = new();  // in memory: a restart may repeat one line
 
     /// <summary>A held account did something (`action`: sign-in, start game, claim lookup): one line to the operator's alert channel with the account, the action, the time and the client address (null: unknown). Nothing for any other account,
     /// and nothing the player can see (docs/server.md#operator-holds).</summary>
     public void Watch(long account, string action, string? ip)
     {
         if (!Store.AccountHeld(account)) return;
+        var at = (long)state.Clock();
+        if (watched.TryGetValue((account, action), out var last) && at - last < WatchWindow) return;  // one line per account and action in the window, so a script cannot flood the channel
+        watched[(account, action)] = at;
         var address = ip is null ? "" : new string([.. ip.Where(c => char.IsAsciiHexDigit(c) || c is '.' or ':')]);  // a proxy's header text: only address characters
         Alert(Alerts.Text("\U0001F441", "Held account", null, ("handle", Alerts.Handle(Store.HandleOf(account) ?? "")), ("account", account), ("action", action),
-            ("time", $"{DateTimeOffset.FromUnixTimeSeconds(Store.Now()):u}"), ("address", address == "" ? null : $"`{address}`")));
+            ("time", $"{DateTimeOffset.FromUnixTimeSeconds(at):u}"), ("address", address == "" ? null : $"`{address}`")));
     }
 
-    /// <summary>The rename of a held account waits for the operator (`review list`, `review approve|reject n<account>`): the player was told it is done, as for any rename.</summary>
+    /// <summary>The rename of a held account waits for the operator (`review list`, `review approve|reject n<request>`): the player was told it is done, as for any rename.</summary>
     public void WaitRename(long account, string handle)
     {
-        Store.WaitRename(account, handle);
+        if (!Store.WaitRename(account, handle, (long)state.Clock())) return;
         Alert(Alerts.Text("\u270F\uFE0F", "Rename waiting for review", "review list", ("account", account), ("handle", Alerts.Handle(Store.HandleOf(account) ?? "")), ("wants", Alerts.Handle(handle))));
     }
 
@@ -150,8 +157,8 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                 return new(409, "confirm", BackupRestored(account)
                     ? "This account has played and restored its own backup. A claim replaces nothing of that backup: it only adds what the backup lacks; hunts, kills and photos made here stay. Confirm to go on."
                     : "This account has played. A claim replaces its items, skills, achievements, trophies and lodges; items bought in the store here, hunts, kills and photos made here stay. Confirm to go on.");
+            if (Store.ProfileHeld(player.Uid) || Store.AccountHeld(account)) return Review(account, player, useOldName, "waiting for the operator: held");  // a hold waits as any claim does: same status, same text, same notice; it is the operator's reason even for a score of 10,000 or more
             if (player.Hunterscore >= ReviewScore) return Review(account, player, useOldName, $"waiting for the operator: hunterscore {ReviewScore} or more");
-            if (Store.ProfileHeld(player.Uid) || Store.AccountHeld(account)) return Review(account, player, useOldName, "waiting for the operator: held");  // a hold waits as any claim does: same status, same text, same notice
             using (var con = Store.Open())
                 if (con.Scalar("SELECT 1 FROM claims WHERE archived_uid = ? AND account_id <> ? AND state <> 'revoked'", player.Uid, account) is not null)
                     return Review(account, player, useOldName, "waiting for the operator: already claimed by another account");
