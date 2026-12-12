@@ -1600,6 +1600,64 @@ public sealed record SpawnFuel(string ExeSha256, uint Site, uint Back, uint Calc
 }
 
 /// <summary>
+/// A track (footprints, a blood trail, a bed) is drawn with ground marks that the game takes from a pool of 600 shared by the tracks near the player. Each track remembers the marks it drew; when one of them was taken for a newer track (with the pool full,
+/// the next track takes the one drawn first, often the one the player walks to) or ran out its life (about 15 hours on screen), the game deleted the track for good, so it never came back, even when the player walked up to it (#1611). At each start of the known exe
+/// (<see cref="GameProcess.Patch"/>), while the game is suspended, the launcher makes that deletion the step the game takes when the player walks away from a track: its marks are dropped, the track is kept, and the game draws it again the next time the player
+/// is within 25 m of it. Two writes in place: the 4 bytes that clear the track's "in use" mark become a no-op, then the 5 bytes that start taking the track out of the game's index of tracks by place become a jump to where that step ends, where the game
+/// goes on as for any other track (and still ends a track whose age is over). Every value is checked before anything is written, the no-op first (alone it keeps the track in use outside that index, where the game still draws, ages and ends it);
+/// on any other exe or any other value nothing is written. Nothing on disk changes.
+/// </summary>
+/// <param name="ExeSha256">The SHA-256 of the exe this applies to (lowercase hex).</param>
+/// <param name="Writes">The bytes written, in order: the offset from the image base and the new bytes as hex (each one is the start of a check). Only a relative jump within the exe, so they do not depend on the image base.</param>
+/// <param name="Checks">The places checked before anything is written: the offset from the image base and the expected bytes as hex (the test that finds a track lost, the clearing of its mark with the call that drops its marks, the removal from the index
+/// with its two exits, and where they lead).</param>
+public sealed record LostTrack(string ExeSha256, (uint Site, string Now)[] Writes, (uint At, string Expected)[] Checks)
+{
+    /// <summary>The same exe as the log lock.</summary>
+    public static readonly LostTrack Known = new(LogLock.Known.ExeSha256,
+        Writes: [
+            // the clearing of the track's "in use" mark becomes a 4-byte no-op
+            (2674847, "0F 1F 40 00"),
+            // the start of the removal from the index (a read and a compare) becomes a jump to where the removal ends
+            (2674860, "E9 04 01 00 00"),
+        ],
+        Checks: [
+            // the test that finds a track lost (a call, then the jump taken when it is not lost), then the start of the lost case
+            (2674828, "E8 6F 8A FD FF 84 C0 74 39 68"),
+            // the clearing of the "in use" mark, the stack fix of the call before it, then the call that drops the track's marks
+            (2674847, "83 66 08 FE 83 C4 04 55 E8 94 0E 00 00"),
+            // the removal from the index: the track's place in it is read and tested (none: jump to the end), the removal, the count, the jump to the end
+            (2674860, "8B 4E 04 3B CB 0F 84 FE 00 00 00 56 E8 B3 AD F7 FF B8 FF FF 00 00 89 5E 04 66 01 45 48 E9 E7 00 00 00"),
+            // the end, where every case of the track's update goes on: the age test reads the track's kind
+            (2675125, "8B 46 3C F3 0F 10 40 50"),
+        ]);
+
+    /// <summary>Checks every place, then writes the bytes in order; nothing is written unless every check passed. Null when applied, else why not.</summary>
+    public string? Apply(ISuspendedGame game)
+    {
+        var image = game.Image;
+        if (image == 0) return "the game's memory could not be read";
+        for (var i = 0; i < Checks.Length; i++)
+        {
+            var expected = H(Checks[i].Expected);
+            if (game.Read(image + Checks[i].At, expected.Length) is not { } found) return $"check {i + 1} could not be read";
+            if (!found.AsSpan().SequenceEqual(expected)) return $"check {i + 1} holds other values";
+        }
+        for (var i = 0; i < Writes.Length; i++)
+            if (!game.Write(image + Writes[i].Site, H(Writes[i].Now)))
+                return i == 0 ? "the bytes could not be written, nothing was changed" : "the bytes of write 2 could not be written; the no-op before it is in place";
+        return null;
+    }
+
+    /// <summary>Applies the patch to a game started suspended and logs the outcome; the game is resumed by <see cref="LogLock.ApplyAndResume"/>.</summary>
+    public void ApplyAndLog(ISuspendedGame game, ILogger? log)
+    {
+        if (Apply(game) is { } why) log?.LogWarning("The game's lost track patch is not applied, the game starts without it: {Why}", why);
+        else log?.LogInformation("The game's lost track patch is applied");
+    }
+}
+
+/// <summary>
 /// In the Borderless display mode the game's window used to start with the game's framed style, which Windows limits to about the desktop plus its frame, so the game made its graphics device 9 rows shorter than the monitor (1080p: 1071); the launcher then made
 /// the window monitor-sized and the game reset the device (#1650), after which one of its quarter-size effects kept the old size and a shaded band showed in the last rows of the picture (#1689). At a Borderless start of the known exe
 /// (<see cref="GameProcess.Patch"/>, only then), while the game is suspended, the launcher changes the window style the game passes at the two places of its start-up code that size and create its window, from the framed style to a popup style
