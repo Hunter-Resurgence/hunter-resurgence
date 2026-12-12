@@ -258,6 +258,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
 
     static string Clear(string name, string path) => $"{name}=; Path={path}; Max-Age=0; HttpOnly; Secure; SameSite=Lax";
 
+    /// <summary>The Set-Cookie value that removes the session cookie.</summary>
+    internal static readonly string ClearSession = Clear(SessionCookie, "/");
+
     static readonly (string, string)[] PageHeaders =
         [("Content-Type", "text/html; charset=utf-8"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"),
          ("Referrer-Policy", "same-origin"), ("X-Frame-Options", "DENY")];

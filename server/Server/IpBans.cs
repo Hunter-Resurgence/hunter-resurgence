@@ -48,11 +48,22 @@ public static class IpRange
         "::/128", "::1/128", "fc00::/7", "fe80::/10", "fec0::/10", "ff00::/8",
     }.Select(IPNetwork.Parse)];
 
+    // Cloudflare's own addresses, from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6 (read 2026-12-12; Cloudflare changes them rarely): a ban that holds one would block its edge, the front of the whole site
+    static readonly IPNetwork[] CloudflareEdge = [.. new[]
+    {
+        "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
+        "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
+        "2400:cb00::/32", "2606:4700::/32", "2803:f800::/32", "2405:b500::/32", "2405:8100::/32", "2a06:98c0::/29", "2c0f:f248::/32",
+    }.Select(IPNetwork.Parse)];
+
     static bool Overlap(IPNetwork a, IPNetwork b) => a.Contains(b.BaseAddress) || b.Contains(a.BaseAddress);  // ranges are nested or apart
 
-    /// <summary>Why <paramref name="range"/> must not be banned, null when it may be: it holds a private, loopback, link-local, shared (CGNAT) or multicast address, or one of the trusted proxies (a ban would lock the server's own front out).</summary>
+    /// <summary>Why <paramref name="range"/> must not be banned, null when it may be: it is wider than an IPv4 /16 or an IPv6 /32 (a typo, and the widest Cloudflare takes), it holds a private, loopback, link-local, shared (CGNAT) or multicast address,
+    /// one of Cloudflare's own addresses, or one of the trusted proxies (a ban would lock the server's own front out).</summary>
     public static string? Refusal(IPNetwork range, IReadOnlyList<IPNetwork> proxies) =>
-        NotPublic.Any(n => Overlap(range, n)) ? "holds a private, loopback, link-local or shared address"
+        range.PrefixLength < (range.BaseAddress.AddressFamily == AddressFamily.InterNetwork ? 16 : 32) ? "is wider than an IPv4 /16 or an IPv6 /32"
+        : NotPublic.Any(n => Overlap(range, n)) ? "holds a private, loopback, link-local or shared address"
+        : CloudflareEdge.Any(n => Overlap(range, n)) ? "holds a Cloudflare address"
         : proxies.Any(p => Overlap(range, p)) ? "holds a trusted proxy" : null;
 }
 
@@ -66,17 +77,18 @@ public sealed record IpBanRow(string Range, long Ts, string Reason, bool Mirrore
 public sealed record AccountIpBans(List<IpBanResult> Banned, List<string> Skipped);
 
 /// <summary>The addresses of the accounts, the bans of addresses and their mirror at Cloudflare. A ban is a row of `banned_ips` (<paramref name="store"/>; the command line and the server share the database), and <see cref="Banned"/> reads
-/// the active ones from a copy that is at most <see cref="Reload"/> ms old (a ban made in this process counts at once). <paramref name="proxies"/> are never banned.</summary>
+/// the active ones from a copy that is at most <see cref="Reload"/> seconds old by <paramref name="now"/> (a ban made in this process counts at once). <paramref name="proxies"/> are never banned.</summary>
 public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, CloudflareRules? cloudflare, Func<long> now, Action<string>? log = null)
 {
     /// <summary>Seconds a row's `last_ts` may lag: an address already written for the account is not written again for this long, so a page load costs no write.</summary>
     public const int SeenEvery = 300;
-    public const int Reload = 5000;
+    public const int Reload = 5;
+    const long Stale = long.MinValue / 2;
     readonly Action<string> log = log ?? Console.WriteLine;
     readonly ConcurrentDictionary<(long, string), long> written = new();
     readonly ConcurrentDictionary<string, long> resolved = new();
     volatile IPNetwork[] active = [];
-    long loaded = -1_000_000;
+    long loaded = Stale;
 
     /// <summary>The bans of this server: a state's own, with the settings' trusted proxies and Cloudflare rule when the server or the command line has them.</summary>
     public static IpBans For(State state, IReadOnlyList<IPNetwork>? proxies, JsonObject cfg, HttpClient? http = null) =>
@@ -86,19 +98,19 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
 
     static IPAddress? Recordable(string? text) => IpRange.Address(text) is { } ip && Places.Public(ip) ? ip : null;
 
-    /// <summary>A request that carries the session cookie <paramref name="cookie"/>, from <paramref name="text"/>: from a banned address it ends the session (the player is signed out), else the session's account used the address (<see cref="Seen"/>).</summary>
-    public void WebRequest(string cookie, string? text)
+    /// <summary>A request that carries the session cookie <paramref name="cookie"/>, from <paramref name="text"/>: from a banned address it ends the session, else the session's account used the address (<see cref="Seen"/>). True: the session is ended and the
+    /// caller clears the cookie. A session read, found or not, and the end of a session cost the database once per <see cref="SeenEvery"/> seconds for a (session, address); the key is the session's hash, never the cookie itself.</summary>
+    public bool WebRequest(string cookie, string? text)
     {
-        if (Banned(text)) store.DeleteWebSession(cookie);
-        else if (Recordable(text) is not null)
-        {
-            var (key, at) = (Store.Hash(cookie) + text, now());  // the session's hash, never the cookie itself
-            if (resolved.TryGetValue(key, out var last) && at - last < SeenEvery) return;  // a page's dozen requests are one read of the session
-            if (store.ResolveWebSession(cookie) is not { } account) return;
-            Seen(account, text);
-            if (resolved.Count > 50_000) resolved.Clear();
-            resolved[key] = at;
-        }
+        var banned = Banned(text);
+        if (!banned && Recordable(text) is null) return false;
+        var (key, at) = ((banned ? "ended " : "read ") + Store.Hash(cookie) + text, now());
+        if (resolved.TryGetValue(key, out var last) && at - last < SeenEvery) return banned;  // a page's dozen requests are one read; a cookie nobody knows is not asked for again
+        if (resolved.Count > 50_000) resolved.Clear();
+        resolved[key] = at;
+        if (banned) store.DeleteWebSession(cookie);
+        else if (store.ResolveWebSession(cookie) is { } account) Seen(account, text);
+        return banned;
     }
 
     /// <summary>The account used this address now: its row is made, or its `last_ts` moved (at most every <see cref="SeenEvery"/> seconds). Private, loopback and unknown addresses are not recorded.</summary>
@@ -119,7 +131,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     public bool Banned(string? text)
     {
         if (IpRange.Address(text) is not { } ip) return false;
-        if (Environment.TickCount64 - loaded >= Reload) Load();
+        if (now() - loaded >= Reload) Load();
         return active.Any(n => n.Contains(ip));
     }
 
@@ -127,7 +139,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     {
         using var con = store.Open();
         active = [.. con.Rows("SELECT cidr FROM banned_ips WHERE lifted_ts IS NULL").Select(r => IPNetwork.Parse((string)r[0]))];
-        loaded = Environment.TickCount64;
+        loaded = now();
     }
 
     /// <summary>Bans the address or range (<see cref="IpRange.Parse"/>) and mirrors it at Cloudflare; a ban again replaces the time and the reason. Error says why Done is null: not an address, or a range that must stay open.</summary>
@@ -139,7 +151,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         reason = reason.Trim();
         using (var con = store.Open())
             con.Exec("INSERT INTO banned_ips (cidr, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (cidr) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL", cidr, now(), reason.Length > 200 ? reason[..200] : reason);
-        loaded = -1_000_000;
+        loaded = Stale;
         return (new(cidr, await MirrorAsync(cidr, range)), null);
     }
 
@@ -170,7 +182,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         using var con = store.Open();
         if (con.Rows("SELECT rule_id FROM banned_ips WHERE cidr = ? AND lifted_ts IS NULL", cidr).FirstOrDefault() is not { } row) return (false, false, $"{cidr} is not banned");
         con.Exec("UPDATE banned_ips SET lifted_ts = ? WHERE cidr = ?", now(), cidr);
-        loaded = -1_000_000;
+        loaded = Stale;
         return (true, !await Unmirror(con, cidr, row[0] as string), null);
     }
 

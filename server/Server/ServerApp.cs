@@ -238,8 +238,9 @@ public static class ServerApp
                 }
             }
             // a signed-in request records its account's address; one from a banned address ends the session (the player is signed out)
-            if (o.Game.State is { } seen && SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie)
-                seen.Ips.WebRequest(cookie, ctx.Items[Req.IpKey] as string);
+            if (o.Game.State is { } seen && SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie
+                && seen.Ips.WebRequest(cookie, ctx.Items[Req.IpKey] as string))
+                ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);  // the browser stops sending the ended session
             await next();
         });
         app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten

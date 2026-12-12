@@ -135,6 +135,130 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         Assert.Empty(state.Ips.List());
     }
 
+    [Theory]
+    [InlineData("104.16.5.5")]  // Cloudflare's own addresses, in and around its ranges
+    [InlineData("104.16.0.0/16")]
+    [InlineData("162.158.0.0/16")]
+    [InlineData("173.245.48.0/24")]
+    [InlineData("2606:4700::1")]  // its /64
+    [InlineData("2a06:98c0:1::/48")]
+    [InlineData("198.41.200.0/24")]
+    public async Task ARangeWithACloudflareAddressInItIsNeverBanned(string target)
+    {
+        var (done, error) = await state.Ips.BanAsync(target, "");
+        Assert.Null(done);
+        Assert.Contains("holds a Cloudflare address", error);
+    }
+
+    [Theory]
+    [InlineData("172.63.255.1")]  // just below Cloudflare's 172.64.0.0/13
+    [InlineData("104.15.255.255")]
+    [InlineData("198.51.0.0/16")]  // the widest range that may be banned
+    [InlineData("2001:db8::/32")]
+    public async Task AnAddressBesideCloudflaresRangesAndTheWidestAllowedRangeAreBanned(string target) => Assert.NotNull((await state.Ips.BanAsync(target, "")).Done);
+
+    [Theory]
+    [InlineData("198.50.0.0/15")]  // a hand ban this wide is a typo
+    [InlineData("198.0.0.0/8")]
+    [InlineData("2001:db8::/31")]
+    [InlineData("2001::/16")]
+    public async Task ARangeWiderThanSlash16Ipv4OrSlash32Ipv6IsNeverBanned(string target)
+    {
+        var (done, error) = await state.Ips.BanAsync(target, "");
+        Assert.Null(done);
+        Assert.Contains("is wider than an IPv4 /16 or an IPv6 /32", error);
+        Assert.Empty(state.Ips.List());
+    }
+
+    [Fact]
+    public async Task AnotherProcessesBanIsSeenAfterTheReloadIntervalAndNotBefore()
+    {
+        long clock = 1_000_000;
+        var seeing = new IpBans(state.Store, [], null, () => clock);  // the server
+        var other = new IpBans(state.Store, [], null, () => clock);  // the command line, a process of its own
+        Assert.False(seeing.Banned("203.0.113.7"));  // loaded now
+        await other.BanAsync("203.0.113.7", "");
+        clock += IpBans.Reload - 1;
+        Assert.False(seeing.Banned("203.0.113.7"));
+        clock += 1;
+        Assert.True(seeing.Banned("203.0.113.7"));
+        await other.UnbanAsync("203.0.113.7");
+        Assert.True(seeing.Banned("203.0.113.7"));  // not yet
+        clock += IpBans.Reload;
+        Assert.False(seeing.Banned("203.0.113.7"));
+        await seeing.BanAsync("203.0.113.9", "");
+        Assert.True(seeing.Banned("203.0.113.9"));  // its own ban counts at once
+    }
+
+    [Fact]
+    public async Task ACookieNobodyKnowsIsReadOncePerWindowAndABannedAddressEndsTheSessionAndClearsTheCookie()
+    {
+        long clock = 1_000_000;
+        var ips = new IpBans(state.Store, [], null, () => clock);
+        var cookie = state.Store.CreateWebSession(one, TimeSpan.FromDays(1));
+        void Expire(long ts) { using var con = state.Store.Open(); con.Exec("UPDATE web_sessions SET expires_ts = ?", ts); }
+        Expire(0);  // unknown to the server: a read finds nothing
+        Assert.False(ips.WebRequest(cookie, "203.0.113.7"));
+        Expire(long.MaxValue / 2);  // the session would be found now, but a cookie not known a moment ago is not asked for again in the window
+        Assert.False(ips.WebRequest(cookie, "203.0.113.7"));
+        Assert.Empty(Of(one));
+        clock += IpBans.SeenEvery;
+        Assert.False(ips.WebRequest(cookie, "203.0.113.7"));
+        Assert.Equal(["203.0.113.7"], Of(one));
+
+        await ips.BanAsync("203.0.113.0/24", "");
+        Assert.True(ips.WebRequest(cookie, "203.0.113.7"));  // ended: the caller clears the cookie
+        Assert.Null(state.Store.ResolveWebSession(cookie));
+        Assert.True(ips.WebRequest(cookie, "203.0.113.7"));  // again, with no database read or write
+        Assert.False(ips.WebRequest(cookie, "198.51.100.1"));
+    }
+
+    [Fact]
+    public async Task ASessionEndedByABannedAddressGetsAClearingCookieInTheReply()
+    {
+        var game = await Server();
+        await state.Ips.BanAsync("203.0.113.0/24", "");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://" + Web + "/auth/me");
+        request.Headers.Add("Cookie", Cookie(one));
+        request.Headers.Add("X-Forwarded-For", "203.0.113.7");
+        using var response = await game.Http.SendAsync(request, TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Contains(response.Headers.GetValues("Set-Cookie"), c => c.StartsWith("hr_session=; Path=/; Max-Age=0"));
+    }
+
+    [Fact]
+    public async Task TheTokenIsInNoAdminReplyLogOrErrorWhileItIsInTheRequestsHeader()
+    {
+        var game = await Server();
+        Ips(cloudflareOn: true);  // the admin routes read the state's: this one logs to the test and has the token
+        var seen = new List<string>();
+        async Task Call(HttpMethod method, string path)
+        {
+            using var response = await game.Http.SendAsync(new HttpRequestMessage(method, "http://localhost" + path), TestContext.Current.CancellationToken);
+            seen.Add($"{(int)response.StatusCode} {response.Headers} {await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)}");
+        }
+        cloudflare.Fail = true;
+        await Call(HttpMethod.Post, "/admin/ban-ip?target=203.0.113.7&reason=x");
+        await Call(HttpMethod.Get, "/admin/ban-ip");
+        await Call(HttpMethod.Post, "/admin/ban-ip/sync");
+        cloudflare.Fail = false;
+        await Call(HttpMethod.Post, "/admin/ban-ip/sync");
+        cloudflare.Fail = true;
+        await Call(HttpMethod.Post, "/admin/unban-ip?target=203.0.113.7");
+        await Call(HttpMethod.Post, "/admin/ban-ip?target=10.0.0.1");
+        await Call(HttpMethod.Get, "/admin/status");
+        Assert.Equal(7, seen.Count);
+        Assert.DoesNotContain(seen, text => text.Contains(Token) || text.Contains(Zone));
+        Assert.NotEmpty(logs);
+        Assert.DoesNotContain(logs, line => line.Contains(Token));
+        Assert.All(cloudflare.Calls, c => Assert.Equal("Bearer " + Token, c.Auth));  // it is in the header of each call, and only there
+        Assert.All(cloudflare.Calls, c => Assert.DoesNotContain(Token, c.Body));
+
+        var rules = CloudflareRules.FromCfg(new JsonObject { ["cloudflare_api_token"] = Token, ["cloudflare_zone_id"] = Zone }, new HttpClient(cloudflare))!;
+        var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => rules.CreateAsync(IPNetwork.Parse("203.0.113.7/32")));
+        Assert.DoesNotContain(Token, refused.ToString());
+    }
+
     [Fact]
     public async Task ARangeWithATrustedProxyInItIsNeverBannedAndOneBesideItIs()
     {

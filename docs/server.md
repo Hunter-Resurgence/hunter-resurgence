@@ -2041,9 +2041,9 @@ A player who is banned, or who leaks or abuses, can come back with a second Stea
 - `admin ban-ip --list` prints one line per ban, newest first: `<range>\t<mirrored | not mirrored | lifted (the Cloudflare rule is still there)>\t<time>\t<reason>\taccounts <ids>`, the accounts with a stored address in the range (only those since the record began, 14 days of them).
 - `admin ban-ip --sync` makes Cloudflare match: it creates the rule of every ban that has none and removes the rules of lifted bans (exit 1 when one failed; the next `--sync` tries again).
 - `admin ban <account> [reason] --with-ips` bans the Steam id as before and every address the account used in the stored window: its `account_ips` rows and the addresses of its hunts (`expeditions.ip`). An address that may not be banned is printed as `skipped`.
-- The commands run in their own process on the same database; the running server reads the bans from it at most 5 seconds late (`IpBans.Reload`; a ban made through the admin API counts at once).
+- The commands run in their own process on the same database; the running server reads the bans from it at most 5 seconds late (`IpBans.Reload`, by the state's clock; a ban made through the admin API counts at once).
 
-**What a ban covers.** A single IPv4 address bans that address. A single IPv6 address bans its **/64**, the range of one home connection (its addresses change inside it). A range given by hand (`203.0.113.0/24`, `2001:db8:1::/48`) bans exactly that range (host bits cleared). An IPv4-mapped IPv6 address (`::ffff:a.b.c.d`) is the IPv4 address. **Never banned:** a range that holds a private, loopback, link-local, shared (CGNAT) or multicast address (`0.0.0.0/8`, `10/8`, `100.64/10`, `127/8`, `169.254/16`, `172.16/12`, `192.168/16`, `224/3`, `::/128`, `::1`, `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`) or an entry of `trusted_proxies` (so `0.0.0.0/0` is refused too): the command says so and nothing is written.
+**What a ban covers.** A single IPv4 address bans that address. A single IPv6 address bans its **/64**, the range of one home connection (its addresses change inside it). A range given by hand (`203.0.113.0/24`, `2001:db8:1::/48`) bans exactly that range (host bits cleared). An IPv4-mapped IPv6 address (`::ffff:a.b.c.d`) is the IPv4 address. **Never banned:** a range wider than an IPv4 /16 or an IPv6 /32 (a hand ban that wide is a typo, and Cloudflare takes none wider), a range that holds one of Cloudflare's own addresses (`IpRange`'s list, from <https://www.cloudflare.com/ips-v4> and <https://www.cloudflare.com/ips-v6>, read 2026-12-12; update it when Cloudflare's change), or a range that holds a private, loopback, link-local, shared (CGNAT) or multicast address (`0.0.0.0/8`, `10/8`, `100.64/10`, `127/8`, `169.254/16`, `172.16/12`, `192.168/16`, `224/3`, `::/128`, `::1`, `fc00::/7`, `fe80::/10`, `fec0::/10`, `ff00::/8`) or an entry of `trusted_proxies` (so `0.0.0.0/0` is refused too): the command says so and nothing is written.
 
 **Enforcement in the server** (the address is `Req.Ip`, the one the server trusts, [Behind a reverse proxy](#behind-a-reverse-proxy)):
 
@@ -2053,7 +2053,7 @@ A player who is banned, or who leaks or abuses, can come back with a second Stea
 | The launcher's own session (`GET /auth/link/<code>` and `POST /auth/app/exchange`, from the launcher's address) | `403 {status: "banned"}`; the launcher's sign-in fails |
 | `POST /auth/launch` (Start game) | `403 {error: "banned"}`; the launcher shows its generic start failure |
 | The game's connect | The expired-token reply a banned account gets (`401 {"err": 1}` on the game server) |
-| Any request with a session cookie | The session is deleted (the player is signed out for good) and the request goes on as a signed-out one |
+| Any request with a session cookie | The session is deleted (the player is signed out for good), the reply clears the cookie (`Set-Cookie` with `Max-Age=0`) and the request goes on as a signed-out one. The session read, or its end, costs the database once per 5 minutes for a session and address, also for a cookie nobody knows |
 
 An unbanned address works again at once.
 
