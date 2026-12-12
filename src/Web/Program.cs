@@ -232,7 +232,7 @@ var missingList = new MissingList(images);
 app.MapGet("/images-missing.json", async (HttpRequest r, ServerCookie cookie, HostMode mode, IStoreService store, ILeaderboardsService boards, IHelpService help, ICompetitionsService competitions,
     IBankService bank, IAccountService account, IServersService servers) =>
 {
-    (cookie.Host, cookie.Value) = (r.Host.Value, r.Cookies[ServerSessionApi.Cookie]);
+    (cookie.Host, cookie.Value, cookie.ClientIp) = (r.Host.Value, r.Cookies[ServerSessionApi.Cookie], r.HttpContext.Connection.RemoteIpAddress?.ToString());
     var report = await missingList.GetAsync(new(mode, store, boards, help, competitions, bank, account, servers));
     r.HttpContext.Response.Headers.CacheControl = "public, max-age=300";
     return report;
