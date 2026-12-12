@@ -1603,7 +1603,7 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>Storitev je ponujena takšna, kot je, brez jamstva, da deluje, ostaja na voljo ali hrani vaše podatke.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Storitev in njeni računi se lahko kadar koli spremenijo ali prenehajo.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Pravila vedenja</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne nadlegujte in ne žalite drugih lovcev, ne uporabljajte računa druge osebe in ne dovolite, da drug uporablja vašega (to vključuje deljenje vaše prijave, piškotkov ali žetonov), ne zahtevajte arhiviranega profila in ne nalagajte varnostne kopije, ki ni vaša, ter ne napadajte in ne preobremenjujte storitve.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne nadlegujte in ne žalite drugih lovcev, ne uporabljajte računa druge osebe in ne dovolite, da kdo drug uporablja vašega (to vključuje deljenje vaše prijave, piškotkov ali žetonov), ne zahtevajte tujega arhiviranega profila in ne nalagajte tuje varnostne kopije, ter ne napadajte in ne preobremenjujte storitve.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Ne uporabljajte goljufij, urejanja pomnilnika ali spremenjenih datotek igre.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>Operater lahko začasno onemogoči ali blokira vse vpletene račune, če so ta pravila kršena.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Igra sama ostaja pod svojo licenco; ti pogoji je ne spreminjajo.</value></data>

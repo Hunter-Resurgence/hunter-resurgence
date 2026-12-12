@@ -1603,7 +1603,7 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>O serviço é fornecido tal como está, sem garantia de que funciona, se mantém disponível ou guarda os seus dados.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>O serviço e as suas contas podem mudar ou terminar a qualquer momento.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Regras de conduta</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Não assedie nem insulte outros caçadores, não use a conta de outra pessoa nem deixe que outra pessoa use a sua (isto inclui partilhar o seu início de sessão, os seus cookies ou os seus tokens), não reclame um perfil arquivado nem envie uma cópia de segurança que não seja sua, e não ataque nem sobrecarregue o serviço.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Não assedie nem insulte outros caçadores, não use a conta de outra pessoa nem deixe que outra pessoa use a sua (isto inclui partilhar o seu início de sessão, os seus cookies ou os seus tokens), não reclame o perfil arquivado de outra pessoa nem envie a cópia de segurança de outra pessoa, e não ataque nem sobrecarregue o serviço.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Não use batotas, edição de memória nem ficheiros de jogo modificados.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>O operador pode suspender ou banir todas as contas envolvidas quando estas regras forem violadas.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>O jogo em si mantém a sua própria licença; estes termos não a alteram.</value></data>

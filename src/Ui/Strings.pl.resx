@@ -1605,7 +1605,7 @@
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Zasady zachowania</value></data>
   <data name="Terms.Conduct.Text" xml:space="preserve"><value>Nie nękaj ani nie obrażaj innych łowców, nie używaj cudzego konta ani nie pozwalaj, by ktoś inny używał Twojego (dotyczy to także udostępniania danych logowania, plików cookie lub tokenów), nie odzyskuj zarchiwizowanego profilu ani nie wysyłaj kopii zapasowej, które nie są Twoje, i nie atakuj ani nie przeciążaj usługi.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Nie używaj cheatów, edycji pamięci ani zmodyfikowanych plików gry.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operator może zawiesić lub zablokować wszystkie zaangażowane konta, gdy te zasady są łamane.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operator może zawiesić lub zablokować wszystkie powiązane konta, gdy te zasady są łamane.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Sama gra podlega własnej licencji; te warunki jej nie zmieniają.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Sposób postępowania z Twoimi danymi opisano na stronie {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Kto prowadzi tę usługę</value></data>
