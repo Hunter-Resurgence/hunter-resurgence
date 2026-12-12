@@ -1,0 +1,179 @@
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>The refresh tokens of a launch (#1764): one token per launch, kept alive by use, ended by 24 hours unused or 7 days of age; an older server's tokens retired once at start-up.</summary>
+public class RefreshTokenTests : StateTestBase
+{
+    const long Day = 86400;
+    readonly GameTokens tokens;
+    readonly long now = Store.Now();
+
+    public RefreshTokenTests()
+    {
+        state = new State(Db, Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
+        state.CreateAccount(9, "nine");
+        state.CreateAccount(10, "ten");
+        tokens = new GameTokens(state.Store, "game_web.test");
+    }
+
+    string? LaunchOf(string token)
+    {
+        using var con = state.Store.Open();
+        return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Store.Hash(token)) as string;
+    }
+
+    (long Created, long Expires) Row(string token)
+    {
+        using var con = state.Store.Open();
+        var row = con.Rows("SELECT created_ts, expires_ts FROM tokens WHERE hash = ?", Store.Hash(token))[0];
+        return ((long)row[0], (long)row[1]);
+    }
+
+    /// <summary>Make the token look created <paramref name="age"/> seconds ago, ending <paramref name="ends"/> seconds from now.</summary>
+    void Age(string token, long age, long ends)
+    {
+        using var con = state.Store.Open();
+        con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = ? WHERE hash = ?", now - age, now + ends, Store.Hash(token));
+    }
+
+    long LiveRefreshTokens(long account)
+    {
+        using var con = state.Store.Open();
+        return (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE account_id = ? AND idle_s IS NOT NULL AND expires_ts > ?", account, now)!;
+    }
+
+    [Fact]
+    public void TestEveryTokenOfALaunchCarriesItsLaunchAndARefreshCarriesItToTheAccessTokens()
+    {
+        var one = tokens.Launch(9);
+        var (access, refresh, session) = ((string)one["access_token"]!, (string)one["refresh_token"]!, (string)one["session"]!);
+        Assert.Matches("^[0-9a-f]{16}$", LaunchOf(refresh)!);
+        Assert.Equal(LaunchOf(refresh), LaunchOf(access));
+        Assert.Equal(LaunchOf(refresh), LaunchOf(session));
+        Assert.NotEqual(LaunchOf(refresh), LaunchOf((string)tokens.Launch(9)["refresh_token"]!));  // one id per launch
+
+        // a multiplayer start makes the session first: the launch is put on it
+        var hosted = state.Store.CreateToken(9, Lifetimes.Session);
+        Assert.Null(LaunchOf(hosted));
+        var two = tokens.Launch(9, hosted);
+        Assert.Equal(hosted, (string)two["session"]!);
+        Assert.Equal(LaunchOf((string)two["refresh_token"]!), LaunchOf(hosted));
+
+        // the launch URL: the same three tokens
+        var url = tokens.LaunchUrl(9);
+        var parts = url.Split('/');
+        var (urlSession, urlAccess, urlRefresh) = (parts[3], parts[7], parts[9]);
+        Assert.NotNull(LaunchOf(urlRefresh));
+        Assert.Equal(LaunchOf(urlRefresh), LaunchOf(urlSession));
+        Assert.Equal(LaunchOf(urlRefresh), LaunchOf(urlAccess));
+
+        // what a refresh or a renewal hands out carries the launch of the refresh token that asked
+        Assert.Equal(LaunchOf(urlRefresh), tokens.UseRefresh(urlRefresh)?.Launch);
+        Assert.Equal(LaunchOf(urlRefresh), LaunchOf(tokens.Access(9, 4, LaunchOf(urlRefresh))));
+        var renewed = (string)tokens.Renew(refresh, 9, state.Store.UseRefreshToken(refresh)?.Launch)["access_token"]!;
+        Assert.Equal(LaunchOf(refresh), LaunchOf(renewed));
+        Assert.NotNull(LaunchOf(renewed));
+    }
+
+    [Fact]
+    public void TestRefreshingAHundredTimesLeavesTheLiveRefreshTokensAtOne()
+    {
+        var urlRefresh = tokens.LaunchUrl(9).Split('/')[9];
+        var old = (string)tokens.Launch(9)["refresh_token"]!;
+        for (var i = 0; i < 100; i++)
+        {
+            Assert.Equal(9L, tokens.UseRefresh(urlRefresh)?.Account);  // the game presents the token it was given
+            Assert.Equal(9L, state.Store.UseRefreshToken(old)?.Account);
+        }
+        Assert.Equal(2, LiveRefreshTokens(9));  // one per launch, never one per refresh
+    }
+
+    [Fact]
+    public void TestARefreshTokenSlidesByUseAndNeverPastItsSeventhDay()
+    {
+        string Fresh() => (string)tokens.Launch(9)["refresh_token"]!;
+
+        // used a day ago, not since: ended (its row says when)
+        var idle = Fresh();
+        Age(idle, 3600, -1);
+        Assert.Null(state.Store.UseRefreshToken(idle));
+        Assert.Null(state.Store.ResolveToken(idle));
+
+        // within the limits: a use keeps it live for another 24 hours
+        var inUse = Fresh();
+        Age(inUse, 5 * Day, 60);
+        Assert.Equal(9L, state.Store.UseRefreshToken(inUse)?.Account);
+        Assert.InRange(Row(inUse).Expires, now + Day - 5, now + Day + 5);
+        Assert.Equal(9L, state.Store.ResolveToken(inUse));
+
+        // close to its seventh day: kept live, but only to that day
+        var late = Fresh();
+        Age(late, 6 * Day + Day / 2, 60);
+        Assert.NotNull(state.Store.UseRefreshToken(late));
+        Assert.Equal(Row(late).Created + 7 * Day, Row(late).Expires);
+
+        // older than 7 days: refused although its row still says live
+        var old = Fresh();
+        Age(old, 7 * Day + 5, 3600);
+        Assert.Null(state.Store.UseRefreshToken(old));
+
+        // a banned account's
+        var banned = (string)tokens.Launch(10)["refresh_token"]!;
+        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = 1 WHERE id = 10");
+        Assert.Null(state.Store.UseRefreshToken(banned));
+    }
+
+    /// <summary>Insert refresh tokens as an older server made them: 30 days, no launch, no idle limit.</summary>
+    void OldServerToken(long account, string name, long age)
+    {
+        using var con = state.Store.Open();
+        con.Exec("INSERT INTO tokens (hash, account_id, created_ts, expires_ts) VALUES (?, ?, ?, ?)", Store.Hash(name), account, now - age, now - age + 30 * Day);
+    }
+
+    long Count(long account, string pattern)
+    {
+        using var con = state.Store.Open();
+        return con.Rows("SELECT hash FROM tokens WHERE account_id = ?", account).Count(r => Enumerable.Range(0, 400).Any(i => (string)r[0] == Store.Hash(pattern + i)));
+    }
+
+    [Fact]
+    public void TestTheCleanupKeepsEachLaunchesFirstAndNewestAndNeverCutsARunningGame()
+    {
+        // account 9: a game that has run for 30 hours (a refresh every 10 minutes up to now), a launch of 3 days ago that ended, and a launch of 10 days ago
+        for (var age = 30 * 3600; age >= 0; age -= 600) OldServerToken(9, $"run{(30 * 3600 - age) / 600}", age);  // run0 is the launch URL's, run180 the newest
+        for (var i = 0; i < 20; i++) OldServerToken(9, $"ended{i}", 3 * Day - i * 600);
+        for (var i = 0; i < 5; i++) OldServerToken(9, $"ancient{i}", 10 * Day - i * 600);
+        // account 10: one launch of this server, and its other tokens
+        var mine = tokens.Launch(10);
+        var urlRefresh = tokens.LaunchUrl(10).Split('/')[9];
+        var before = LiveRefreshTokens(10);
+        var session = (string)mine["session"]!;
+
+        var (deleted, kept) = state.Store.RetireLegacyRefresh(now);
+
+        // the 5 ancient ones (over 7 days); the ended launch's 18 between its first and its last; the running game's 36 that are older than a day and are not its first
+        Assert.Equal(5 + 18 + 36, deleted);
+        Assert.Equal(0, Count(9, "ancient"));
+        Assert.Equal(2, Count(9, "ended"));
+        Assert.Equal(1 + 144, Count(9, "run"));  // its first, and the 144 of the last day
+        Assert.Equal(before + 2 + 145, kept);
+
+        // the game keeps running whichever token it presents: the launch URL's, or the newest
+        Assert.Equal(9L, state.Store.UseRefreshToken("run0")?.Account);
+        Assert.Equal(9L, state.Store.UseRefreshToken("run180")?.Account);
+        Assert.Equal(LaunchOf("run0"), LaunchOf("run180"));
+        Assert.NotEqual(LaunchOf("run0"), LaunchOf("ended0"));
+        Assert.Equal(LaunchOf("ended0"), LaunchOf("ended19"));
+
+        // the account of this server's launches and every other token are as they were
+        Assert.Equal(before, LiveRefreshTokens(10));
+        Assert.Equal(10L, state.Store.ResolveToken(session));
+        Assert.Equal(10L, state.Store.UseRefreshToken((string)mine["refresh_token"]!)?.Account);
+        Assert.Equal(10L, tokens.UseRefresh(urlRefresh)?.Account);
+
+        // a second run finds nothing
+        Assert.Equal((0L, kept), state.Store.RetireLegacyRefresh(now));
+    }
+}

@@ -164,6 +164,6 @@ public class SignedButMalformedTokenTests : IDisposable
         var tokens = new GameTokens(store, "web.test");
         var head = B64("""{"alg":"HS256","typ":"JWT"}"""u8.ToArray()) + "." + B64(System.Text.Encoding.UTF8.GetBytes(claims));
         var signature = B64(System.Security.Cryptography.HMACSHA256.HashData(store.JwtKey, System.Text.Encoding.ASCII.GetBytes(head)));
-        Assert.Null(tokens.RefreshedAccount(head + "." + signature));
+        Assert.Null(tokens.UseRefresh(head + "." + signature));
     }
 }

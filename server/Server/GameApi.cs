@@ -201,10 +201,10 @@ public static class GameApi
                      .WithDescription("`{token}`: a three-part token that expires in 30 minutes and resolves to the account of `oauth_access_token`.")
                      .Body<TokenForm>("application/json").Produces(200, contentType: "application/json");
             api.MapExactPost(game, OAUTH_TOKEN, r => !s.Online ? null : FormValue(r, "oauth_refresh_token") is { } refresh
-                    && refresh.StartsWith(Lifetimes.RefreshPrefix, StringComparison.Ordinal) && s.Store.ResolveToken(refresh) is { } owner
-                    ? new(200, JsonAnyOrigin(), Py.DumpBytes(game.Tokens!.Renew(refresh, owner)), "state") : Denied(game, r))
+                    && refresh.StartsWith(Lifetimes.RefreshPrefix, StringComparison.Ordinal) && s.Store.UseRefreshToken(refresh) is { } owner
+                    ? new(200, JsonAnyOrigin(), Py.DumpBytes(game.Tokens!.Renew(refresh, owner.Account, owner.Launch)), "state") : Denied(game, r))
                .WithName("RenewToken").WithSummary("A new access token for a refresh token")
-               .WithDescription("`{access_token, refresh_token, expires, user_id, account_id}`; the refresh token is not rotated.")
+               .WithDescription("`{access_token, refresh_token, expires, user_id, account_id}`; the refresh token is not rotated: it comes back as it came, and ends after 24 hours without a use or 7 days after its creation.")
                .Produces(200, contentType: "application/json");
             gs.MapMethods(ProtocolLiterals.LauncherBase + "/{**rest}", ["GET", "POST"], Handle(game, r => s.Online ? LauncherCall(r) : null))
               .WithName("LauncherCalls").WithSummary("The old launcher's own calls: token, initialise, compatibleHardware, ping")

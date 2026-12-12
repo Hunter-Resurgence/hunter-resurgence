@@ -78,17 +78,17 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         Assert.Equal(Account, state.Store.ResolveToken(access));  // kept like every token: a ban or a delete ends it
 
         var refresh = tokens.Refresh(Account, 1);
-        Assert.Equal(Account, tokens.RefreshedAccount(refresh));
-        Assert.Equal(2_592_000, (long)Claims(refresh)["exp"]! - (long)Claims(refresh)["iat"]!);
-        Assert.Null(tokens.RefreshedAccount(access));  // an access token does not refresh
+        Assert.Equal(Account, tokens.UseRefresh(refresh)?.Account);
+        Assert.Equal(604_800, (long)Claims(refresh)["exp"]! - (long)Claims(refresh)["iat"]!);  // 7 days
+        Assert.Null(tokens.UseRefresh(access));  // an access token does not refresh
         var parts = refresh.Split('.');
         var tampered = (parts[2][0] == 'A' ? 'B' : 'A') + parts[2][1..];  // always differs from the real signature
-        Assert.Null(tokens.RefreshedAccount($"{parts[0]}.{parts[1]}.{tampered}"));  // wrong signature
-        Assert.Null(tokens.RefreshedAccount(tokens.Sign(Account, "refresh", 1, TimeSpan.FromSeconds(-5))));  // expired
-        Assert.Null(tokens.RefreshedAccount("not.a.jwt"));
-        Assert.Null(tokens.RefreshedAccount("x"));
+        Assert.Null(tokens.UseRefresh($"{parts[0]}.{parts[1]}.{tampered}"));  // wrong signature
+        Assert.Null(tokens.UseRefresh(tokens.Sign(Account, "refresh", 1, TimeSpan.FromSeconds(-5))));  // expired
+        Assert.Null(tokens.UseRefresh("not.a.jwt"));
+        Assert.Null(tokens.UseRefresh("x"));
         using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = 1 WHERE id = ?", Account);
-        Assert.Null(tokens.RefreshedAccount(refresh));  // a banned account's tokens end
+        Assert.Null(tokens.UseRefresh(refresh));  // a banned account's tokens end
     }
 
     [Fact]
@@ -115,6 +115,26 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestRefreshingAgainAndAgainAddsNoRefreshToken()
+    {
+        var refresh = game.Tokens!.LaunchUrl(Account).Split('/')[9];
+        for (var i = 0; i < 20; i++)
+        {
+            var reply = await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"));
+            Assert.Equal(200, reply.Status);
+            Assert.Equal(refresh, (string)Body(reply)["refresh_token"]!);
+            Assert.StartsWith($"{ProtocolLiterals.RefreshCookie}={refresh};", Cookie(reply, ProtocolLiterals.RefreshCookie));
+        }
+        using var con = state.Store.Open();
+        Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM tokens WHERE account_id = ? AND idle_s IS NOT NULL", Account));  // the launch's own, nothing per refresh
+        // a token that has been idle for a day, or is 7 days old, is refused
+        con.Exec("UPDATE tokens SET expires_ts = ? WHERE hash = ?", Store.Now() - 1, Store.Hash(refresh));
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh))).Status);
+        con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = ? WHERE hash = ?", Store.Now() - 7 * 86400 - 5, Store.Now() + 3600, Store.Hash(refresh));
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh))).Status);
+    }
+
+    [Fact]
     public async Task TestRefreshNeverReturnsAnExpiredToken()
     {
         var refresh = game.Tokens!.Refresh(Account, 1);
@@ -128,10 +148,11 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
             Assert.True((long)Claims(access)["exp"]! >= before + 899, "fresh: now + 900 s");
             Assert.Equal(scope, (int)Claims(access)["scp"]!);
             Assert.Equal(Account, state.Store.ResolveToken(access));
-            Assert.Equal(Account, game.Tokens!.RefreshedAccount(newRefresh));
+            Assert.Equal(refresh, newRefresh);  // the same token (#1764), still good
+            Assert.Equal(Account, game.Tokens!.UseRefresh(newRefresh)?.Account);
             Assert.Equal(63072000, (long)body["expires_in"]!);
             Assert.Matches($@"^{ProtocolLiterals.AccessCookie}=[\w.-]+; HttpOnly; Max-Age=63072000; Path=/; SameSite=lax; Secure$", Cookie(reply, ProtocolLiterals.AccessCookie));
-            Assert.Matches($@"^{ProtocolLiterals.RefreshCookie}=[\w.-]+; HttpOnly; Max-Age=2592000; Path=/auth/jwt/refresh; SameSite=lax; Secure$", Cookie(reply, ProtocolLiterals.RefreshCookie));
+            Assert.Matches($@"^{ProtocolLiterals.RefreshCookie}=[\w.-]+; HttpOnly; Max-Age=60[34]\d\d\d; Path=/auth/jwt/refresh; SameSite=lax; Secure$", Cookie(reply, ProtocolLiterals.RefreshCookie));  // about 7 days
         }
         // the refresh token may also come in the body
         Assert.Equal(200, (await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x", ["refresh_token"] = refresh })).Status);
@@ -180,7 +201,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         var m = System.Text.RegularExpressions.Regex.Match(url, $@"\A{ProtocolLiterals.LaunchScheme}://game_web\.test/{session}/lang/en_US/access_token/([\w.-]+)/refresh_token/([\w.-]+)\z");
         Assert.True(m.Success, url);
         Assert.Equal(Account, state.Store.ResolveToken(m.Groups[1].Value));
-        Assert.Equal(Account, game.Tokens.RefreshedAccount(m.Groups[2].Value));
+        Assert.Equal(Account, game.Tokens.UseRefresh(m.Groups[2].Value)?.Account);
         Assert.Equal((4, 4), ((int)Claims(m.Groups[1].Value)["scp"]!, (int)Claims(m.Groups[2].Value)["scp"]!));
     }
 

@@ -19,7 +19,10 @@ public static class Lifetimes
     public static readonly TimeSpan Access = TimeSpan.FromDays(1);
     /// <summary>Refresh tokens start with this letter (the other tokens are hex or a JWT, which starts with e): only they renew.</summary>
     public const string RefreshPrefix = "r";
-    public static readonly TimeSpan Refresh = TimeSpan.FromDays(30);
+    /// <summary>A launch's refresh token, from its creation: longer than the longest hunt (38.7 h in 30 days, #1764). Never extended.</summary>
+    public static readonly TimeSpan Refresh = TimeSpan.FromDays(7);
+    /// <summary>A refresh token ends after this long without a refresh (the game refreshes every 15 minutes at most while it runs, and sleeping PCs wake within a day).</summary>
+    public static readonly TimeSpan RefreshIdle = TimeSpan.FromHours(24);
     public static readonly TimeSpan Jwt = TimeSpan.FromMinutes(30);
     /// <summary>The signed access JWT of the current build: the game reads its `exp` and asks for a new one before it runs out.</summary>
     public static readonly TimeSpan AccessJwt = TimeSpan.FromSeconds(900);
@@ -86,9 +89,20 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The launch URL the launcher hands to the game: a fresh session, access and refresh JWT. The scheme
     /// carries the game's name (the client's environment check looks for it anywhere in the URL); the host must not
     /// contain dev or beta. `lang` is the game's language code (<see cref="GameLanguages"/>); none or an unknown one is en_US.</summary>
-    public string LaunchUrl(long account, string? session = null, string? lang = null) =>
-        $"{ProtocolLiterals.LaunchScheme}://{webHost}/{session ?? store.CreateToken(account, Lifetimes.Session)}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}"
-        + $"/access_token/{Access(account, GameScope)}/refresh_token/{Refresh(account, GameScope)}";
+    public string LaunchUrl(long account, string? session = null, string? lang = null)
+    {
+        var launch = Store.NewLaunch();
+        return $"{ProtocolLiterals.LaunchScheme}://{webHost}/{SessionOf(account, session, launch)}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}"
+               + $"/access_token/{Access(account, GameScope, launch)}/refresh_token/{Refresh(account, GameScope, launch)}";
+    }
+
+    /// <summary>The session of a launch: the one given (a multiplayer start made it before the launch was known) or a new one, either way carrying the launch.</summary>
+    string SessionOf(long account, string? session, string launch)
+    {
+        if (session is null) return store.CreateToken(account, Lifetimes.Session, launch: launch);
+        store.SetLaunch(session, launch);
+        return session;
+    }
 
     /// <summary>The 22 languages the game ships (its localization file); the launch URL's `lang` segment is one of them.</summary>
     public static readonly string[] GameLanguages =
@@ -114,13 +128,13 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The `scp` claim: 4 for the game client, 1 for the launcher page and the website.</summary>
     public const int GameScope = 4, WebScope = 1;
 
-    public string Access(long account, int scope) => Sign(account, "access", scope, Lifetimes.AccessJwt);
+    public string Access(long account, int scope, string? launch = null) => Sign(account, "access", scope, Lifetimes.AccessJwt, launch);
 
-    public string Refresh(long account, int scope) => Sign(account, "refresh", scope, Lifetimes.Refresh);
+    public string Refresh(long account, int scope, string? launch = null) => Sign(account, "refresh", scope, Lifetimes.Refresh, launch);
 
     /// <summary>An HS256 JWT with the claims of the current build, kept in `tokens` like every other token (so a ban or a
-    /// delete ends it). The client never checks the signature; <see cref="RefreshedAccount"/> does.</summary>
-    public string Sign(long account, string type, int scope, TimeSpan life)
+    /// delete ends it); a refresh one also ends after <see cref="Lifetimes.RefreshIdle"/> unused. The client never checks the signature; <see cref="UseRefresh"/> does.</summary>
+    public string Sign(long account, string type, int scope, TimeSpan life, string? launch = null)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         static string B64(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
@@ -130,11 +144,11 @@ public sealed class GameTokens(Store store, string webHost)
             ["exp"] = now + (long)life.TotalSeconds, ["jti"] = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), ["user_id"] = account,
         };
         var signed = B64("""{"alg":"HS256","typ":"JWT"}"""u8.ToArray()) + "." + B64(Encoding.UTF8.GetBytes(payload.ToJsonString()));
-        return store.AddToken(signed + "." + B64(HMACSHA256.HashData(store.JwtKey, Encoding.ASCII.GetBytes(signed))), account, life);
+        return store.AddToken(signed + "." + B64(HMACSHA256.HashData(store.JwtKey, Encoding.ASCII.GetBytes(signed))), account, life, launch, type == "refresh" ? Lifetimes.RefreshIdle : null);
     }
 
-    /// <summary>The account of a refresh JWT that this server signed, that is not expired and is still in `tokens`; else null.</summary>
-    public long? RefreshedAccount(string token)
+    /// <summary>The game presents a refresh JWT: when this server signed it, it is not expired and it is still in `tokens` (<see cref="Store.UseRefreshToken"/>: not idle for a day, not older than 7 days), its account, launch and creation time, and it lives on for another idle period; else null.</summary>
+    public (long Account, string? Launch, long Created)? UseRefresh(string token)
     {
         var parts = token.Split('.');
         if (parts.Length != 3) return null;
@@ -144,7 +158,7 @@ public sealed class GameTokens(Store store, string webHost)
             var mac = HMACSHA256.HashData(store.JwtKey, Encoding.ASCII.GetBytes(parts[0] + "." + parts[1]));
             if (!CryptographicOperations.FixedTimeEquals(mac, Unb64(parts[2]))) return null;
             var claims = JsonNode.Parse(Unb64(parts[1]))!;
-            return (string?)claims["typ"] == "refresh" && (long)claims["exp"]! > DateTimeOffset.UtcNow.ToUnixTimeSeconds() ? store.ResolveToken(token) : null;
+            return (string?)claims["typ"] == "refresh" && (long)claims["exp"]! > DateTimeOffset.UtcNow.ToUnixTimeSeconds() ? store.UseRefreshToken(token) : null;
         }
         catch (Exception e) when (e is FormatException or System.Text.Json.JsonException or NullReferenceException or InvalidCastException)
         {
@@ -153,13 +167,17 @@ public sealed class GameTokens(Store store, string webHost)
     }
 
     /// <summary>The game's credentials for an account: fresh tokens and, unless one is given (a session already made for a multiplayer game), a fresh session.</summary>
-    public JsonObject Launch(long account, string? session = null) => new()
+    public JsonObject Launch(long account, string? session = null)
     {
-        ["access_token"] = store.CreateToken(account, Lifetimes.Access),
-        ["refresh_token"] = store.CreateToken(account, Lifetimes.Refresh, Lifetimes.RefreshPrefix),
-        ["session"] = session ?? store.CreateToken(account, Lifetimes.Session),
-        ["status"] = "ok",
-    };
+        var launch = Store.NewLaunch();
+        return new()
+        {
+            ["access_token"] = store.CreateToken(account, Lifetimes.Access, launch: launch),
+            ["refresh_token"] = store.CreateToken(account, Lifetimes.Refresh, Lifetimes.RefreshPrefix, launch, Lifetimes.RefreshIdle),
+            ["session"] = SessionOf(account, session, launch),
+            ["status"] = "ok",
+        };
+    }
 
     /// <summary>A token in the shape of a JWT: the client reads the expiry from the payload to know when to ask again.
     /// The third part is random, not a signature; only this server resolves it.</summary>
@@ -172,10 +190,10 @@ public sealed class GameTokens(Store store, string webHost)
         return store.CreateToken(account, Lifetimes.Jwt, $"{head}.{body}.");
     }
 
-    /// <summary>A fresh access token for a refresh token that resolves; the refresh token stays (it is not rotated).</summary>
-    public JsonObject Renew(string refresh, long account) => new()
+    /// <summary>A fresh access token (of the refresh token's launch) for a refresh token that <see cref="Store.UseRefreshToken"/> accepted; the refresh token stays (it is not rotated).</summary>
+    public JsonObject Renew(string refresh, long account, string? launch) => new()
     {
-        ["access_token"] = store.CreateToken(account, Lifetimes.Access),
+        ["access_token"] = store.CreateToken(account, Lifetimes.Access, launch: launch),
         ["refresh_token"] = refresh,
         ["expires"] = DateTimeOffset.UtcNow.Add(Lifetimes.Access).ToUnixTimeSeconds(),
         ["user_id"] = account,
