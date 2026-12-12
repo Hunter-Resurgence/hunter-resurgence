@@ -898,6 +898,7 @@ public sealed class Store
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");

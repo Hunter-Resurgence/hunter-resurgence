@@ -57,7 +57,9 @@ public static class Handles
         var (now, days) = ((long)state.Clock(), state.RenameCooldownDays);  // one time and one setting for the archive check and the rename's own checks
         var mine = handle.Equals(state.Store.HandleOf(account), StringComparison.OrdinalIgnoreCase) || state.Store.ReservedFor(account, handle, now, days);  // a name he holds or left lately (any of his renames) is his, archived or not
         if (!mine && claims?.ArchivedNameOfAnother(account, handle) == true) return ("taken", 0);
-        var (refusal, until) = state.Store.Rename(account, handle, apply, self: true, now, days);
+        var held = claims is not null && state.Store.AccountHeld(account);  // a held account's rename is checked as any, then waits for the operator and the player is told it is done (docs/server.md#operator-holds)
+        var (refusal, until) = state.Store.Rename(account, handle, apply && !held, self: true, now, days);
+        if (apply && held && refusal is null) claims!.WaitRename(account, handle);
         return (refusal == "reserved" ? "taken" : refusal ?? "ok", until);
     }
 }
@@ -407,6 +409,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>The account is known: a launcher or an app waits (ask the player to confirm), or this browser gets its cookie.</summary>
     Reply Finish(Req r, Login login, long account)
     {
+        claims?.Watch(account, "sign-in", r.Ip);
         if (login.Link is not null || login.App is not null)
         {
             login.Account = account;
@@ -663,6 +666,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     {
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
         if (Account(r) is not { } account) return Json(401, new JsonObject { ["error"] = "signed out" });
+        claims?.Watch(account, "start game", r.Ip);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
         Reply Url(string? session = null)
