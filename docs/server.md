@@ -2047,7 +2047,7 @@ A claim reads the player's `reply` rows with the same reader as a public zip (`I
 | Lookup | The name must match a handle exactly, in any case. 5 lookups per account per UTC day, counted in the table `claim_lookups` (schema 18), so a restart keeps them. A claim of a name the archive does not have costs one too |
 | One claim per account, ever | A row of the account in `claims` (any state, also a rejected or a revoked one) refuses another claim |
 | Hunterscore below 10,000, and nobody else claimed the player | Restored at once |
-| Hunterscore 10,000 or more, or another account already has a `claims` row (not a `revoked` one) for that archived player | Kept as a `waiting` row for the operator; nothing is restored. The player gets a notice in the inbox and the `review_webhook` gets a `Claim waiting for review` alert (see [Discord alerts](#discord-alerts)) |
+| Hunterscore 10,000 or more, or another account already has a `claims` row (not a `revoked` one) for that archived player, or the profile or the account is held ([Operator holds](#operator-holds)) | Kept as a `waiting` row for the operator; nothing is restored. The player gets a notice in the inbox and the `review_webhook` gets a `Claim waiting for review` alert (see [Discord alerts](#discord-alerts)) |
 | The account has played (a hunt was opened or an event came in) | `409` `confirm` until the player confirms the overwrite (`confirm=overwrite`) |
 | The Steam id's last account was deleted less than 24 hours ago | `409` `refused` with the time the claim is possible from; no lookup is counted |
 
@@ -2126,6 +2126,32 @@ admin news lang <id> <code> --title "…" --body-file post.md [--link-text "…"
 
 **Admin API** (localhost only, like the other routes; the same as the commands, so a future admin panel only adds a form): `GET /admin/news` (every post with its texts), `POST /admin/news?discord=` (body `{title, body, link, linkText, at, until, pinned}`: the English text; 400 for a refusal, 502 when the post is saved but the Discord post failed), `PATCH /admin/news/<id>` (the same fields, and `hidden`; an empty `link`, `linkText` or `until` takes it away), `PUT /admin/news/<id>/lang/<code>` (`{title, body, linkText}`), `PUT /admin/news/<id>/picture` (the file as the body, up to 5 MiB: the one admin body larger than a form), `PUT /admin/news/<id>/picture-slot/<name>` and `DELETE /admin/news/<id>/picture`.
 
+## Operator holds
+
+A hold delays and watches; it never refuses or bans (bans stay `admin ban`). Holds are set only by the operator, one by one, and are reversible. They are three small tables made at every start (`held_profiles`, `held_accounts`, `held_renames`; `CREATE TABLE IF NOT EXISTS`, the schema version does not change) and are listed by `review list` and `admin hold --list`. An offline server (it has no player accounts) ignores them.
+
+```
+admin hold-profile <archived name | user id> [reason]      admin unhold-profile <archived name | user id>
+admin hold-account <account: user id | handle | Steam id> [reason]      admin unhold-account <same>
+admin hold --list
+```
+
+**A held profile.** `hold-profile` names an archived player (a name in any case, else a user id; it must be in the archive). Every claim of it, from any account whatever its hunterscore, is kept as a `waiting` row with the note `waiting for the operator: held`, as a claim of 10,000 or more is: the operator approves or rejects it with `review approve|reject c<id>`. A claim the operator files himself (`claim <account> <name>`) still restores at once. `unhold-profile` takes the same name or user id (it reads the held row, so it needs no archive); after it a new claim restores itself again. A claim that waited stays a `waiting` row, and, as for every profile, another account's claim row (waiting or rejected, not a revoked one) sends a later claim to review. The archive search answers as for any other profile.
+
+**A held account.** `hold-account` takes an account (user id or handle) or a Steam id (17 digits; an account of it may not exist yet) and keeps the Steam id in `held_accounts`, as `admin ban` does in `banned_steam`: a delete of the account does not lift it and a new account of that Steam id is held at once. An account with no Steam id is refused. While held:
+
+- its archive claims wait (the note above), its renames wait, and its backup uploads and trophy shots wait for the operator, as every upload and shot already does (nothing of them is ever restored or attached by itself): they are not refused;
+- each sign-in, each Start game (`POST /auth/launch`) and each claim lookup (`GET /account/archive?name=`) posts one `Held account` line to `review_webhook` (below): handle, account, action (`sign-in`, `start game`, `claim lookup`), time and the client address (`Req.Ip`: the address a trusted proxy reports; left out when unknown);
+- hunts, the store, multiplayer and everything else work as usual.
+
+**A held account's rename.** The player's rename is checked as any (invalid, taken, cooldown, hunt, claim: the same refusals) and, when it would be accepted, is kept in `held_renames` (one per account; a second replaces the first) instead of being written, while the reply is the usual `200 {status: ok, handle, applied, nextAt}`. `review list` shows it as `n<account><TAB>rename<TAB>account <id><TAB>handle <old> -> <new><TAB><time><TAB>held account`; `review approve n<account>` renames the account as `admin rename` does (no cooldown, the name must still be free) and `review reject n<account>` keeps its name; both leave a notice in the inbox. A check (`check=1`) writes nothing.
+
+**What the player sees.** Nothing tells a held profile or account from an ordinary waiting item: a held claim answers `200 {status: review, message: "Received. An operator will check it. Nothing was restored yet."}` and writes the same inbox notice as a claim of 10,000 or more, `GET /account/archive` says the claim is `waiting`, a held rename answers as a done one, and an upload or a shot answers as for any account. The operator's alert says `held: profile` or `held: account` on the claim.
+
+**Old placeholders.** Before holds existed the operator held a profile by writing a row into `claims` with the state `held`. At every start such rows (no real claim is ever in that state) become profile holds, with their time and note as the reason, and are deleted; the next start finds none.
+
+`review list` prints a hold as `held profile<TAB>archived <uid><TAB>handle <name><TAB><time><TAB><reason>` or `held account<TAB>steam id <id><TAB>account <id | none><TAB><time><TAB><reason>`; a reason is at most 200 characters.
+
 ## Discord alerts
 
 Every alert to `review_webhook` and `signup_webhook` is plain text (no embeds) in one layout, built by `Alerts.Text`: a bold title with one emoji for the kind, then one `label: value` line per fact, then the exact command to run in a code span when there is one. A handle is in a code span (a `_` in it stays a `_`) and only plain name characters; the Steam profile is a `[profile](<link>)` link (the angle brackets keep Discord from adding a preview), or `none`.
@@ -2133,10 +2159,12 @@ Every alert to `review_webhook` and `signup_webhook` is plain text (no embeds) i
 | Alert | Channel | Lines after the title |
 |---|---|---|
 | `📦 Backup waiting for review` | review | `id`, `handle`, `account`, `backup user id`, `steam`, `run: review list` |
-| `📜 Claim waiting for review` | review | `claim` (`c<id>`), `handle`, `account`, `archived id`, `hunterscore`, `steam`, `backup restored` (only when the account has a restore of its own backup), `earlier ban` (only when the Steam id was banned before), `run: review list` |
+| `📜 Claim waiting for review` | review | `claim` (`c<id>`), `handle`, `account`, `archived id`, `hunterscore`, `steam`, `backup restored` (only when the account has a restore of its own backup), `earlier ban` (only when the Steam id was banned before), `held` (`profile`, `account` or both, when a hold sent it to review), `run: review list` |
 | `⛔ Upload refused` | review | `handle`, `account`, `steam`, `reason`, `kept` (`r<account id>-<8 hex>`) |
 | `🩺 Problem report` | review | `handle`, `account`, `reference`, `trigger` (`manual`, `short`, `exitcode`, `nowindow`, `patch`), `size` |
 | `🚨 Read limit hit` | review | `handle`, `account`, `limit` (the cap that was hit, with its number, one of the four of [Read limits](#read-limits): `120 profile or hunt reads a minute`, `600 pictures a minute`, `30 friend searches an hour`, `60 renames an hour`); at most one an hour per account, shared by the four caps: a second cap hit within the hour is not alerted |
+| `👁 Held account` | review | `handle`, `account`, `action` (`sign-in`, `start game`, `claim lookup`), `time`, `address` (the client address, when known); one for each, only for an account held by [`admin hold-account`](#operator-holds) |
+| `✏️ Rename waiting for review` | review | `account`, `handle`, `wants` (the new handle), `run: review list`; a held account's rename |
 | `🚫 Banned Steam id tried to sign in` | review | `steam id`, `steam`, `account` (when there is one), `route` (`web`, `launcher link`, `app`), `attempts` (when the Steam id has a ban row), `time`; one for the first attempt and one after an hour without one |
 | `🆕 New account` | signup | `handle`, `account`, `steam`, `archived` (the claimed handle and its hunterscore, when the sign-up came with a claim), `outcome` (`fresh start`, `claim restored`, `claim waiting for review` or `claim refused (<kind>)`) |
 | `✅ Claim restored` | signup | `handle`, `account`, `archived handle`, `hunterscore`, `steam`, `earlier ban` (only when the Steam id was banned before) |
