@@ -470,8 +470,10 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     {
         if (Current(r) is not { Steam: { } steamId, Account: null } login)
             return Problem(r, "expired");
+        if (login.Banned is not null) return Problem(r, "banned");  // a refused sign-in (of its address too) goes no further, whatever the form says
         if (Store.BanReason(steamId) is { } why)  // banned between the Steam round trip and the form
             return Banned(r, login, steamId, why);
+        if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, steamId);  // or its address was
         if (Store.AccountBySteam(steamId) is { } existing)  // another tab of this sign-in was faster
             return Finish(r, login, existing);
         var offer = claims is { Enabled: true };
@@ -548,7 +550,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string k) => form.TryGetValue(k, out var v) ? v[0] : "";
-        if (Current(r) is not { Steam: not null, Account: null } login || claims is not { Enabled: true } || F("csrf") != login.Id)
+        if (Current(r) is not { Steam: not null, Account: null, Banned: null } login || claims is not { Enabled: true } || F("csrf") != login.Id)
             return Json(404, new JsonObject { ["status"] = "expired" });
         if (Store.BanReason(login.Steam) is not null) return Json(404, new JsonObject { ["status"] = "expired" });  // as the name form: a banned Steam id gets nothing
         if (!claims.SpendFor(login.Steam)) return Json(429, new JsonObject { ["status"] = "limit" });
@@ -574,6 +576,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (r.Method == "GET") return Redirect(Page(r, "confirm"));
         if (!OwnPost(r) || (Py.ParseQs(Encoding.UTF8.GetString(r.Body)).TryGetValue("csrf", out var csrf) ? csrf[0] : "") != login.Id)
             return Problem(r, "form");
+        if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, login.Steam!);  // banned between Steam's return and the confirmation
         if (!logins.TryRemove(login.Id, out _)) return Problem(r, "confirmed"); // a double click makes one code
         if (login.App is { } app)
         {

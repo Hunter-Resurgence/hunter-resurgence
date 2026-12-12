@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -85,10 +86,25 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     public const int Reload = 5;
     const long Stale = long.MinValue / 2;
     readonly Action<string> log = log ?? Console.WriteLine;
+    // the two memories below hold keyed hashes (a key made at each start), never an address or a cookie, and forget an entry after SeenEvery seconds (Sweep)
+    static readonly byte[] Salt = RandomNumberGenerator.GetBytes(16);
     readonly ConcurrentDictionary<(long, string), long> written = new();
     readonly ConcurrentDictionary<string, long> resolved = new();
-    volatile IPNetwork[] active = [];
+    readonly object gate = new();
+    long swept;
+    int generation;
+    IPNetwork[] active = [];
     long loaded = Stale;
+
+    static string Key(string kind, string a, string? b) => Convert.ToHexStringLower(HMACSHA256.HashData(Salt, Encoding.UTF8.GetBytes($"{kind}\n{a}\n{b}")))[..32];
+
+    void Sweep(long at)
+    {
+        if (at - swept < SeenEvery && written.Count + resolved.Count < 50_000) return;
+        swept = at;
+        foreach (var (k, v) in written) if (at - v >= SeenEvery) written.TryRemove(k, out _);
+        foreach (var (k, v) in resolved) if (at - v >= SeenEvery) resolved.TryRemove(k, out _);
+    }
 
     /// <summary>The bans of this server: a state's own, with the settings' trusted proxies and Cloudflare rule when the server or the command line has them.</summary>
     public static IpBans For(State state, IReadOnlyList<IPNetwork>? proxies, JsonObject cfg, HttpClient? http = null) =>
@@ -98,18 +114,19 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
 
     static IPAddress? Recordable(string? text) => IpRange.Address(text) is { } ip && Places.Public(ip) ? ip : null;
 
-    /// <summary>A request that carries the session cookie <paramref name="cookie"/>, from <paramref name="text"/>: from a banned address it ends the session, else the session's account used the address (<see cref="Seen"/>). True: the session is ended and the
-    /// caller clears the cookie. A session read, found or not, and the end of a session cost the database once per <see cref="SeenEvery"/> seconds for a (session, address); the key is the session's hash, never the cookie itself.</summary>
+    /// <summary>A request that carries the session cookie <paramref name="cookie"/>, from <paramref name="text"/>: from a banned address it ends the session, else the session's account used the address (<see cref="Seen"/>). True: the session is ended, and
+    /// the caller takes the cookie off this request and clears it in the reply, whatever the memory says (a parallel request may still find the session in the database for a moment). A session read, found or not, and the end of a session cost the
+    /// database once per <see cref="SeenEvery"/> seconds for a (session, address), remembered only once the work is done.</summary>
     public bool WebRequest(string cookie, string? text)
     {
         var banned = Banned(text);
         if (!banned && Recordable(text) is null) return false;
-        var (key, at) = ((banned ? "ended " : "read ") + Store.Hash(cookie) + text, now());
+        var (key, at) = (Key(banned ? "ended" : "read", cookie, text), now());
         if (resolved.TryGetValue(key, out var last) && at - last < SeenEvery) return banned;  // a page's dozen requests are one read; a cookie nobody knows is not asked for again
-        if (resolved.Count > 50_000) resolved.Clear();
-        resolved[key] = at;
         if (banned) store.DeleteWebSession(cookie);
         else if (store.ResolveWebSession(cookie) is { } account) Seen(account, text);
+        Sweep(at);
+        resolved[key] = at;
         return banned;
     }
 
@@ -117,11 +134,13 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     public void Seen(long account, string? text)
     {
         if (Recordable(text) is not { } ip) return;
-        var (key, at) = (ip.ToString(), now());
+        var (address, at) = (ip.ToString(), now());
+        var key = Key("ip", "", address);
         if (written.TryGetValue((account, key), out var last) && at - last < SeenEvery) return;
-        if (written.Count > 50_000) written.Clear();  // ponytail: forgets every pair at once (each costs one write again); a smarter eviction if that ever shows
+        Sweep(at);
         using var con = store.Open();
-        con.Exec("INSERT INTO account_ips (account_id, ip, first_ts, last_ts, steam_id64) VALUES (?1, ?2, ?3, ?3, (SELECT steam_id64 FROM accounts WHERE id = ?1)) ON CONFLICT (account_id, ip) DO UPDATE SET last_ts = ?3", account, key, at);
+        // only while the account exists, in the same statement: a request that read its session before the account was deleted cannot make a row for it afterwards
+        con.Exec("INSERT INTO account_ips (account_id, ip, first_ts, last_ts, steam_id64) SELECT id, ?2, ?3, ?3, steam_id64 FROM accounts WHERE id = ?1 ON CONFLICT (account_id, ip) DO UPDATE SET last_ts = ?3, steam_id64 = excluded.steam_id64", account, address, at);
         written[(account, key)] = at;
     }
 
@@ -132,14 +151,28 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     {
         if (IpRange.Address(text) is not { } ip) return false;
         if (now() - loaded >= Reload) Load();
-        return active.Any(n => n.Contains(ip));
+        return Volatile.Read(ref active).Any(n => n.Contains(ip));
+    }
+
+    /// <summary>The next <see cref="Banned"/> reads the bans again; a read that began before this publishes nothing.</summary>
+    void Invalidate()
+    {
+        lock (gate) { generation++; loaded = Stale; }
     }
 
     void Load()
     {
+        int started;
+        lock (gate) started = generation;
         using var con = store.Open();
-        active = [.. con.Rows("SELECT cidr FROM banned_ips WHERE lifted_ts IS NULL").Select(r => IPNetwork.Parse((string)r[0]))];
-        loaded = now();
+        // a row that now overlaps a trusted proxy (added to the settings since) or is no longer a range that may be banned is not enforced
+        var ranges = con.Rows("SELECT cidr FROM banned_ips WHERE lifted_ts IS NULL").Select(r => IPNetwork.Parse((string)r[0])).Where(n => IpRange.Refusal(n, proxies) is null).ToArray();
+        lock (gate)
+        {
+            if (started != generation) return;
+            active = ranges;
+            loaded = now();
+        }
     }
 
     /// <summary>Bans the address or range (<see cref="IpRange.Parse"/>) and mirrors it at Cloudflare; a ban again replaces the time and the reason. Error says why Done is null: not an address, or a range that must stay open.</summary>
@@ -151,7 +184,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         reason = reason.Trim();
         using (var con = store.Open())
             con.Exec("INSERT INTO banned_ips (cidr, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (cidr) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL", cidr, now(), reason.Length > 200 ? reason[..200] : reason);
-        loaded = Stale;
+        Invalidate();
         return (new(cidr, await MirrorAsync(cidr, range)), null);
     }
 
@@ -164,15 +197,21 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         try
         {
             var id = await cloudflare.CreateAsync(range);
-            con.Exec("UPDATE banned_ips SET rule_id = ? WHERE cidr = ?", id, cidr);
-            return true;
+            // the ban may have been lifted (and its row deleted) while the rule was being made: then the rule is nobody's and goes
+            if (con.Exec("UPDATE banned_ips SET rule_id = ? WHERE cidr = ? AND lifted_ts IS NULL AND rule_id IS NULL", id, cidr) > 0) return true;
+            if (con.Scalar("SELECT rule_id FROM banned_ips WHERE cidr = ? AND lifted_ts IS NULL", cidr) is string) return true;  // another call made it first: its rule is the ban's (the same one, CreateAsync finds an existing one)
+            await cloudflare.DeleteAsync(id);
+            return false;
         }
-        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
+        catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
         {
-            log($"ip ban {cidr}: not mirrored at Cloudflare: {e.Message}");
+            log($"ip ban {cidr}: not mirrored at Cloudflare: {Why(e)}");
             return false;
         }
     }
+
+    /// <summary>What a failed Cloudflare call says in the log: our own text (a status and Cloudflare's numeric error code) or the kind of the failure; never a text a provider or the network wrote.</summary>
+    static string Why(Exception e) => e is CloudflareError ? e.Message : e.GetType().Name;
 
     /// <summary>Lifts the ban of the address or range as <see cref="BanAsync"/> reads it and removes its Cloudflare rule. Done false (with Error): it was not banned. Pending: the rule could not be removed (logged); the ban is listed as lifted until <see cref="SyncAsync"/>.</summary>
     public async Task<(bool Done, bool Pending, string? Error)> UnbanAsync(string target)
@@ -182,7 +221,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         using var con = store.Open();
         if (con.Rows("SELECT rule_id FROM banned_ips WHERE cidr = ? AND lifted_ts IS NULL", cidr).FirstOrDefault() is not { } row) return (false, false, $"{cidr} is not banned");
         con.Exec("UPDATE banned_ips SET lifted_ts = ? WHERE cidr = ?", now(), cidr);
-        loaded = Stale;
+        Invalidate();
         return (true, !await Unmirror(con, cidr, row[0] as string), null);
     }
 
@@ -192,9 +231,9 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         {
             if (cloudflare is null) return false;
             try { await cloudflare.DeleteAsync(rule); }
-            catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException or JsonException)
+            catch (Exception e) when (e is HttpRequestException or CloudflareError or TaskCanceledException or JsonException)
             {
-                log($"ip unban {cidr}: the Cloudflare rule is still there: {e.Message}");
+                log($"ip unban {cidr}: the Cloudflare rule is still there: {Why(e)}");
                 return false;
             }
         }
@@ -223,7 +262,8 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     public List<IpBanRow> List()
     {
         using var con = store.Open();
-        var seen = con.Rows("SELECT DISTINCT account_id, ip FROM account_ips").Select(r => ((long)r[0], IpRange.Address((string)r[1]))).Where(s => s.Item2 is not null).ToList();
+        // the accounts that exist (a deleted account's rows have a negative id), by their stored addresses and by those of their hunts, as --with-ips reads them
+        var seen = con.UncheckedRows("SELECT account_id, ip FROM account_ips WHERE account_id > 0 UNION SELECT account_id, ip FROM expeditions WHERE ip IS NOT NULL").Select(r => ((long)r[0], IpRange.Address((string)r[1]))).Where(s => s.Item2 is not null).ToList();
         return [.. con.Rows("SELECT cidr, ts, reason, rule_id, lifted_ts FROM banned_ips ORDER BY ts DESC, cidr").Select(r =>
         {
             var range = IPNetwork.Parse((string)r[0]);
@@ -241,6 +281,12 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
         {
             var (cidr, rule) = ((string)r[0], r[1] as string);
             var lifted = r[2] is long;
+            if (!lifted && IpRange.Refusal(IPNetwork.Parse(cidr), proxies) is { } refused)  // a range that may not be banned any more (a proxy was added to the settings): no rule for it
+            {
+                log($"ip ban {cidr}: no Cloudflare rule, the range {refused}");
+                failed++;
+                continue;
+            }
             if (!(lifted ? await Unmirror(con, cidr, rule) : await MirrorAsync(cidr, IPNetwork.Parse(cidr)))) failed++;
             else if (lifted) removed++;
             else created++;
@@ -267,19 +313,26 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
         _ => null,
     };
 
-    /// <summary>Creates the block rule and returns its id. InvalidOperationException (with Cloudflare's own message, never the token) for a refusal or a range Cloudflare has no rule for.</summary>
+    const string Notes = "server ban";
+
+    /// <summary>The block rule of the range and its id: the rule this server made before (a create whose answer was lost, or one a sync met again) when Cloudflare has it, else a new one. <see cref="CloudflareError"/> (a status and Cloudflare's numeric error code, never a text of the provider or the token)
+    /// for a refusal or a range Cloudflare has no rule for.</summary>
     public async Task<string> CreateAsync(IPNetwork range)
     {
-        if (Configuration(range) is not var (target, value)) throw new InvalidOperationException($"Cloudflare has no rule for {range}");
-        var body = new JsonObject { ["mode"] = "block", ["configuration"] = new JsonObject { ["target"] = target, ["value"] = value }, ["notes"] = "server ban" };
+        if (Configuration(range) is not var (target, value)) throw new CloudflareError($"Cloudflare has no rule for {range}");
+        var found = await SendAsync(HttpMethod.Get, $"firewall/access_rules/rules?mode=block&match=all&notes={Uri.EscapeDataString(Notes)}&configuration.target={target}&configuration.value={Uri.EscapeDataString(value)}&per_page=50", null);
+        if ((found?["result"] as JsonArray)?.FirstOrDefault(r => (string?)r?["notes"] == Notes && string.Equals((string?)r?["configuration"]?["value"], value, StringComparison.OrdinalIgnoreCase)) is { } mine
+            && (string?)mine["id"] is { Length: > 0 } existing)
+            return existing;
+        var body = new JsonObject { ["mode"] = "block", ["configuration"] = new JsonObject { ["target"] = target, ["value"] = value }, ["notes"] = Notes };
         var reply = await SendAsync(HttpMethod.Post, "firewall/access_rules/rules", body);
-        return (string?)reply?["result"]?["id"] is { Length: > 0 } id ? id : throw new InvalidOperationException("Cloudflare answered without a rule id");
+        return (string?)reply?["result"]?["id"] is { Length: > 0 } id ? id : throw new CloudflareError("Cloudflare answered without a rule id");
     }
 
     /// <summary>Deletes the rule; one that is already gone (404) counts as deleted.</summary>
     public async Task DeleteAsync(string rule)
     {
-        if (rule.Any(c => !char.IsAsciiLetterOrDigit(c))) throw new InvalidOperationException("not a Cloudflare rule id");
+        if (rule.Any(c => !char.IsAsciiLetterOrDigit(c))) throw new CloudflareError("not a Cloudflare rule id");
         await SendAsync(HttpMethod.Delete, "firewall/access_rules/rules/" + rule, null, missingIsFine: true);
     }
 
@@ -295,7 +348,10 @@ public sealed class CloudflareRules(HttpClient http, string token, string zone)
         try { reply = JsonNode.Parse(text); }
         catch (JsonException) { }
         if (response.IsSuccessStatusCode && (bool?)reply?["success"] == true) return reply;
-        var why = reply?["errors"] is JsonArray { Count: > 0 } errors ? $": {(string?)errors[0]?["message"]} (code {errors[0]?["code"]})" : "";
-        throw new InvalidOperationException($"Cloudflare answered {(int)response.StatusCode}{why}");
+        var why = reply?["errors"] is JsonArray { Count: > 0 } errors && errors[0]?["code"] is JsonValue c && c.TryGetValue<long>(out var code) ? $" (code {code})" : "";
+        throw new CloudflareError($"Cloudflare answered {(int)response.StatusCode}{why}");
     }
 }
+
+/// <summary>A failed Cloudflare call, in words of ours only: the HTTP status and Cloudflare's numeric error code. What the provider wrote is not kept, so an answer that echoes the Authorization header cannot reach a log.</summary>
+public sealed class CloudflareError(string message) : Exception(message);

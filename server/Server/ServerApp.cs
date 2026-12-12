@@ -240,7 +240,11 @@ public static class ServerApp
             // a signed-in request records its account's address; one from a banned address ends the session (the player is signed out)
             if (o.Game.State is { } seen && SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie
                 && seen.Ips.WebRequest(cookie, ctx.Items[Req.IpKey] as string))
-                ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);  // the browser stops sending the ended session
+            {
+                // this request goes on without the session whatever the database says at this moment (a parallel one may not have ended it yet), and the browser stops sending it
+                ctx.Request.Headers.Cookie = string.Join("; ", ctx.Request.Headers.Cookie.ToString().Split(';').Where(p => p.Split('=')[0].Trim() != SignIn.SessionCookie));
+                ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);
+            }
             await next();
         });
         app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten
