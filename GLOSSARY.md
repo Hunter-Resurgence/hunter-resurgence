@@ -302,6 +302,9 @@ The small UDP server that introduces a joiner to a host behind a home router, so
 **Host ban**:
 A multiplayer host's own ban of a player from the host's games (the Ban button of the in-game players page); never a ban from the server, and only that host lifts it.
 
+**Hold** (held profile, held account):
+The operator's reversible mark that delays and watches without banning. A held archived profile sends every claim of it to the operator; a held account (kept by Steam id, like a ban) has its claims and renames wait and posts an alert for each sign-in, start and claim lookup. The player sees nothing different. `admin hold-profile`, `hold-account`, `unhold-…`, `hold --list`; listed by `review list`.
+
 **Seasonal event**:
 A themed event the operator switches on for a window of time on some reserves, with its own creatures and missions. Each player can turn it off ("Play seasonal events").
 
