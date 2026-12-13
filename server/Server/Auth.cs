@@ -703,7 +703,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var key = DeviceKeys.AtExchange(state, code, F("key"), F("sig"));
         var kind = DeviceKeys.Kind(F("kind"));
         var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null, key?.Jkt, key is null ? null : kind);
-        if (key is not null) DeviceKeys.Seen(state, Store.Hash(cookie), entry.Account, key.Jkt, kind, (long)state.Clock(), bound: true);
+        if (key is not null) DeviceKeys.Shared(state, entry.Account, key.Jkt, kind, (long)state.Clock());  // the binding and its `devices` row were written together
         return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
     }
 

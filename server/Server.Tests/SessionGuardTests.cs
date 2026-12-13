@@ -824,29 +824,44 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void ADeviceWriteAfterTheAccountWasDeletedOrAdoptedPutsNothingBackAndAlertsNothing()
+    public void ABindAndItsDeviceRowAreOneWriteThatThePurgeAnAdoptionOrADeletionNeverSplits()
     {
-        var other = Account();
-        Assert.Empty(state.Store.SeeDevice(Store.Hash(Bound(other, "jkt-shared")), other, "jkt-shared", "tpm", (long)now, others: true)!);
+        // the hourly purge runs between the session's lookup and its bind: the bind writes the binding and its row together, so the next purge keeps both
+        var account = Account();
+        var fresh = Session(account, "app", launcher: true);
+        var s = state.Store.FindWebSession(fresh)!;
+        state.Store.PurgeDevices((long)now);
+        Assert.True(state.Store.UseKey(s.Hash, account, null, "jkt-new", "tpm", rekey: false, (long)now));
+        state.Store.PurgeDevices((long)now);
+        Assert.Equal("jkt-new", state.Store.FindWebSession(fresh)!.KeyJkt);
+        Assert.Contains("jkt-new", state.Store.DeviceKeysOf(account).Select(d => d.Jkt));
 
-        var deleted = Account();
-        var gone = Store.Hash(Bound(deleted, "jkt-shared"));
-        state.Store.DeleteAccount(deleted);  // committed between the session's lookup and the device write
-        DeviceKeys.Seen(state, gone, deleted, "jkt-shared", "tpm", (long)now, bound: true);
-        Assert.Empty(state.Store.DeviceKeysOf(deleted));
+        // the purge unbinds a session between its lookup and a refresh: no proof, nothing written back
+        var old = Bound(account, "jkt-old");
+        var o = state.Store.FindWebSession(old)!;
+        using (var con = state.Store.Open()) con.Exec("UPDATE devices SET last_ts = 0 WHERE key_jkt = 'jkt-old'");
+        state.Store.PurgeDevices((long)now);
+        Assert.False(state.Store.UseKey(o.Hash, account, "jkt-old", "jkt-old", "tpm", rekey: false, (long)now));
+        Assert.Null(state.Store.FindWebSession(old)!.KeyJkt);
+        Assert.DoesNotContain("jkt-old", state.Store.DeviceKeysOf(account).Select(d => d.Jkt));
 
+        // the account is restored to another id, or deleted, between the session's lookup and its bind: nothing is bound or written under the old id
         var (from, to) = (Account(), state.Store.NextServerId());
-        var moved = Store.Hash(Bound(from, "jkt-shared"));
+        var moved = Session(from, "app", launcher: true);
+        var m = state.Store.FindWebSession(moved)!;
         using (var con = state.Store.Open(from))
         {
             con.Begin();
             Restorer.Adopt(con, from, to);
             con.Commit();
         }
-        DeviceKeys.Seen(state, moved, from, "jkt-shared", "tpm", (long)now, bound: true);
-        Assert.Empty(state.Store.DeviceKeysOf(from));
-        Assert.Empty(alerts);  // no 👥 about an account that is gone
-        Assert.Equal(["jkt-shared"], state.Store.DeviceKeysOf(other).Select(d => d.Jkt));
+        Assert.False(state.Store.UseKey(m.Hash, from, null, "jkt-moved", "tpm", rekey: false, (long)now));
+        Assert.Equal((null, true, true), (state.Store.FindWebSession(moved)!.KeyJkt, state.Store.DeviceKeysOf(from).Count == 0, state.Store.DeviceKeysOf(to).Count == 0));
+        var deleted = Account();
+        var gone = state.Store.FindWebSession(Session(deleted, "app", launcher: true))!;
+        state.Store.DeleteAccount(deleted);
+        Assert.False(state.Store.UseKey(gone.Hash, deleted, null, "jkt-gone", "tpm", rekey: false, (long)now));
+        Assert.Empty(state.Store.DeviceKeysOf(deleted));
     }
 
     [Fact]

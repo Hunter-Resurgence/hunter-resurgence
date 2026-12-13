@@ -120,11 +120,10 @@ public static class DeviceKeys
     public static Key? AtExchange(State state, string code, string? jwk, string? sig) =>
         state.Guard.Modes.Bind && Parse(jwk) is { } key && Verify(key, ExchangeText(code), sig) ? key : null;
 
-    /// <summary>The account used the key through the session <paramref name="session"/> (its hash): its `devices` row, and the 👥 alert when another account used the same key (a sign-in or a bind only, not every refresh). Nothing when
-    /// the session is no longer that account's with that key (deleted or adopted meanwhile).</summary>
-    public static void Seen(State state, string session, long account, string jkt, string kind, long now, bool bound)
+    /// <summary>The 👥 alert when another account used the key the account has just bound a session to (a sign-in or a bind, after its write committed; not every refresh).</summary>
+    public static void Shared(State state, long account, string jkt, string kind, long now)
     {
-        if (state.Store.SeeDevice(session, account, jkt, kind, now, others: bound) is { Count: > 0 } others)
+        if (state.Store.OthersOnDevice(account, jkt, now) is { Count: > 0 } others)
         {
             state.Guard.Log($"session guard: account {account}, device key {jkt[..8]} also used by account {string.Join(", ", others)}, alert only");
             state.Guard.Raise(account, "\U0001F465", "Two accounts on one device", fields: [("other accounts", string.Join(", ", others)), ("key", kind)]);
@@ -151,22 +150,24 @@ public static class DeviceKeys
         if (!state.Guard.Once("nonce " + nonce, NonceSeconds)) return Json(400, new() { ["status"] = "invalid" });  // a nonce signs once
         var kind = Kind(F("kind"));
         var evidence = new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn);
-        if (s.KeyJkt != key.Jkt)
+        var rebind = s.KeyJkt != key.Jkt;
+        if (rebind && s.KeyJkt is not null && s.Rekeyed is { } at && now - at < RekeyDays * 86400L)
         {
-            if (s.KeyJkt is not null && s.Rekeyed is { } at && now - at < RekeyDays * 86400L)
-            {
-                state.Guard.Log($"session guard: account {s.Account}, session {s.Hash[..8]}, a second new key within {RekeyDays} days refused");
-                if (state.Guard.Once("key refused " + s.Hash, 86400)) state.Guard.Raise(s.Account, "\U0001F511", "Session bound from two devices \u2014 new key refused", s.Created, evidence, [("keys", $"{s.KeyKind} \u2192 {kind}"), ("last new key", $"{DateTimeOffset.FromUnixTimeSeconds(at):u}")]);
-                return Json(409, new() { ["status"] = "refused" });
-            }
-            if (!store.BindSession(s.Hash, s.KeyJkt, key.Jkt, kind, rekey: s.KeyJkt is not null, now)) return Json(409, new() { ["status"] = "bind" });  // another bind won meanwhile: the launcher asks again later
+            state.Guard.Log($"session guard: account {s.Account}, session {s.Hash[..8]}, a second new key within {RekeyDays} days refused");
+            if (state.Guard.Once("key refused " + s.Hash, 86400)) state.Guard.Raise(s.Account, "\U0001F511", "Session bound from two devices \u2014 new key refused", s.Created, evidence, [("keys", $"{s.KeyKind} \u2192 {kind}"), ("last new key", $"{DateTimeOffset.FromUnixTimeSeconds(at):u}")]);
+            return Json(409, new() { ["status"] = "refused" });
+        }
+        // the binding and its `devices` row in one write, only while the session is still the account's and bound as read: else (another bind, the purge's unbinding, a deletion or an adoption meanwhile) the launcher asks again later
+        if (!store.UseKey(s.Hash, s.Account, s.KeyJkt, key.Jkt, kind, rekey: rebind && s.KeyJkt is not null, now)) return Json(409, new() { ["status"] = "bind" });
+        if (rebind)
+        {
             if (s.KeyJkt is not null)
             {
                 state.Guard.Log($"session guard: account {s.Account}, session {s.Hash[..8]}, bound to a new key");
                 state.Guard.Raise(s.Account, "\U0001F511", "Session bound from two devices \u2014 new key taken (once in 30 days)", s.Created, evidence, [("keys", $"{s.KeyKind} \u2192 {kind}")]);
             }
+            Shared(state, s.Account, key.Jkt, kind, now);
         }
-        Seen(state, s.Hash, s.Account, key.Jkt, kind, now, bound: s.KeyJkt != key.Jkt);
         return Json(200, new() { ["status"] = "ok", ["bound"] = ProofOf(store, s.Hash, key.Jkt, now), ["expires"] = ProofSeconds });
     }
 }

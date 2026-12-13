@@ -1827,14 +1827,26 @@ public sealed class Store
     public const int SlideSeconds = 600;
 
     /// <summary>A new session cookie. <paramref name="kind"/> says who asked (`web`, `app` or `link`; null only for a test's bare session), <paramref name="label"/> the launcher's version when the creating request was the launcher's,
-    /// <paramref name="launcher"/> that it was (rule D, <see cref="SessionGuard"/>), <paramref name="keyJkt"/> and <paramref name="keyKind"/> the device key it is bound to (<see cref="DeviceKeys"/>; null: unbound).</summary>
+    /// <paramref name="launcher"/> that it was (rule D, <see cref="SessionGuard"/>), <paramref name="keyJkt"/> and <paramref name="keyKind"/> the device key it is bound to (<see cref="DeviceKeys"/>; null: unbound), whose `devices` row
+    /// is written in the same transaction (the hourly purge never sees the binding without it).</summary>
     public string CreateWebSession(long accountId, TimeSpan lifetime, string? kind = null, string? label = null, bool launcher = false, string? keyJkt = null, string? keyKind = null)
     {
         var cookie = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var now = Now();
         using var con = Open();
-        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts, key_jkt, key_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                 Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now, keyJkt, keyKind);
+        con.Begin();
+        try
+        {
+            con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts, key_jkt, key_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now, keyJkt, keyKind);
+            if (keyJkt is not null) UsedDevice(con, accountId, keyJkt, keyKind!, now);
+            con.Commit();
+        }
+        catch
+        {
+            con.Rollback();
+            throw;
+        }
         return cookie;
     }
 
@@ -1856,38 +1868,45 @@ public sealed class Store
         return new(hash, (long)r[0]!, r[1] as string, (long)r[2]! != 0, r[3] as string, r[4] as string, r[5] as long?, last, r[7] as string, r[8] as string, r[9] as string, r[10] as long?);
     }
 
-    /// <summary>Binds the session to the device key <paramref name="jkt"/> if it is still bound to <paramref name="was"/> (null: unbound), so two binds at once never both win; <paramref name="rekey"/> records the time of a lost key's replacement. False: it changed meanwhile.</summary>
-    public bool BindSession(string hash, string? was, string jkt, string kind, bool rekey, long now)
-    {
-        using var con = Open();
-        return con.Exec("UPDATE web_sessions SET key_jkt = ?3, key_kind = ?4, rekey_ts = CASE WHEN ?5 THEN ?6 ELSE rekey_ts END WHERE hash = ?1 AND key_jkt IS ?2", hash, was, jkt, kind, rekey ? 1 : 0, now) > 0;
-    }
-
-    /// <summary>Records a use of the device key <paramref name="jkt"/> by the account (`devices`; `last_ts` written at most once a day, enough for the 90-day purge) and, with <paramref name="others"/>, returns the other accounts that used it within the
-    /// last <see cref="DeviceKeys.DeviceDays"/> days (two accounts on one device). Only while the session <paramref name="session"/> (its hash) is still the account's and bound to that key, checked in the write's own transaction (BEGIN
-    /// IMMEDIATE: an account's deletion or adoption commits before or after it, never between): else nothing is written and null comes back.</summary>
-    public List<long>? SeeDevice(string session, long account, string jkt, string kind, long now, bool others)
+    /// <summary>A use of the device key <paramref name="jkt"/> by the session <paramref name="hash"/> of <paramref name="account"/>, which is bound to <paramref name="was"/> (null: unbound): binds it to the key when that differs
+    /// (<paramref name="rekey"/> records the time of a lost key's replacement) and records the use in `devices` (`last_ts` at most once a day, enough for the 90-day purge), both in one transaction (BEGIN IMMEDIATE) that first checks
+    /// the session is still that account's and bound to <paramref name="was"/>: the hourly purge, an account's deletion or adoption and another bind commit before or after it, never between. False, with nothing written: it changed
+    /// meanwhile.</summary>
+    public bool UseKey(string hash, long account, string? was, string jkt, string kind, bool rekey, long now)
     {
         using var con = Open();
         con.Begin();
         try
         {
-            if (con.Scalar("SELECT 1 FROM web_sessions WHERE hash = ? AND account_id = ? AND key_jkt = ?", session, account, jkt) is null)
+            if (con.Scalar("SELECT 1 FROM web_sessions WHERE hash = ? AND account_id = ? AND key_jkt IS ?", hash, account, was) is null)
             {
                 con.Rollback();
-                return null;
+                return false;
             }
-            if (con.Scalar("SELECT last_ts FROM devices WHERE account_id = ? AND key_jkt = ?", account, jkt) is not long last || now - last >= 86400)
-                con.Exec("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (account_id, key_jkt) DO UPDATE SET last_ts = ?4, key_kind = ?3", account, jkt, kind, now);
-            List<long> also = others ? [.. con.Rows("SELECT account_id FROM devices WHERE key_jkt = ? AND account_id <> ? AND last_ts > ? ORDER BY account_id", jkt, account, now - DeviceKeys.DeviceDays * 86400L).Select(r => (long)r[0]!)] : [];
+            if (was != jkt)
+                con.Exec("UPDATE web_sessions SET key_jkt = ?2, key_kind = ?3, rekey_ts = CASE WHEN ?4 THEN ?5 ELSE rekey_ts END WHERE hash = ?1", hash, jkt, kind, rekey ? 1 : 0, now);
+            UsedDevice(con, account, jkt, kind, now);
             con.Commit();
-            return also;
+            return true;
         }
         catch
         {
             con.Rollback();
             throw;
         }
+    }
+
+    static void UsedDevice(Db con, long account, string jkt, string kind, long now)
+    {
+        if (con.Scalar("SELECT last_ts FROM devices WHERE account_id = ? AND key_jkt = ?", account, jkt) is not long last || now - last >= 86400)
+            con.Exec("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (account_id, key_jkt) DO UPDATE SET last_ts = ?4, key_kind = ?3", account, jkt, kind, now);
+    }
+
+    /// <summary>The other accounts that used the device key <paramref name="jkt"/> within the last <see cref="DeviceKeys.DeviceDays"/> days (two accounts on one device).</summary>
+    public List<long> OthersOnDevice(long account, string jkt, long now)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT account_id FROM devices WHERE key_jkt = ? AND account_id <> ? AND last_ts > ? ORDER BY account_id", jkt, account, now - DeviceKeys.DeviceDays * 86400L).Select(r => (long)r[0]!)];
     }
 
     /// <summary>The account's device keys, the latest use first: thumbprint, kind, first and last use.</summary>
