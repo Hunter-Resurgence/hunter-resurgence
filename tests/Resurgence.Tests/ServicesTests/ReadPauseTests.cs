@@ -59,6 +59,29 @@ public sealed class ReadPauseTests
     }
 
     [Fact]
+    public async Task BoardAndProfileReadsWaitOutOnePauseUnderOneCookie()
+    {
+        var clock = new Clock();
+        var answer = Refused(60);
+        var server = new Server(() => answer);
+        var pause = new ReadPause(clock);
+        // the website's `server-boards` and `server` clients (one pause, Program.cs), the launcher's ServerClient: each has the handler
+        using var boardsClient = new HttpClient(new ReadPauseHandler(pause) { InnerHandler = server }) { BaseAddress = new Uri("http://server.test") };
+        using var profiles = new HttpClient(new ReadPauseHandler(pause) { InnerHandler = server });
+        var boards = new ServerLeaderboardsService(boardsClient, new ServerCookie { Value = "a" }, Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerLeaderboardsService>.Instance);
+        Assert.True((await Assert.ThrowsAsync<BoardUnavailableException>(() => boards.RowsAsync("hunterscore", 0, 2, 0))).Paused);  // GET /hunters?page=2, refused by the server
+        answer = new HttpResponseMessage(HttpStatusCode.OK);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await profiles.SendAsync(Get("/hunters/Fox", "a"))).StatusCode);  // the profile waits too
+        Assert.True((await Assert.ThrowsAsync<BoardUnavailableException>(() => boards.RowsAsync("hunterscore", 0, 2, 0))).Paused);  // and so does the board's own retry
+        Assert.Equal(1, server.Calls);
+        clock.Now += TimeSpan.FromSeconds(60);
+        answer = Refused(60);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await profiles.SendAsync(Get("/hunters/Fox", "a"))).StatusCode);  // a profile refused now pauses the board
+        Assert.True((await Assert.ThrowsAsync<BoardUnavailableException>(() => boards.RowsAsync("hunterscore", 0, 1, 0))).Paused);
+        Assert.Equal(2, server.Calls);
+    }
+
+    [Fact]
     public async Task A429WithoutRetryAfterPausesNothing()
     {
         var server = new Server(() => Refused(null));

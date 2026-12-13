@@ -43,6 +43,7 @@ if (builder.Configuration["SERVER_URL"] is { Length: > 0 } serverUrl)
     // the player's backup and data: one part of an upload (up to 90 MiB, streamed from the browser) takes longer than the sign-in's 5 s
     // the boards: the server may still be computing one (it does at its start), so they wait longer than the 5 s of the others
     builder.Services.AddHttpClient("server-boards", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromSeconds(30); })
+        .AddHttpMessageHandler(sp => new ReadPauseHandler(sp.GetRequiredService<ReadPause>()))  // the hunterscore board reads /hunters: the same pause as the profiles
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
     builder.Services.AddHttpClient("server-upload", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromMinutes(10); })
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });

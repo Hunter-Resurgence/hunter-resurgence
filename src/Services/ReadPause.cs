@@ -32,12 +32,13 @@ public sealed class ReadPause(TimeProvider? clock = null)
     }
 }
 
-/// <summary>The client's side of the read limit: while the session's reads are paused a <c>/hunters/…</c> request is answered with the 429 at once, without a call; a 429 with <c>Retry-After</c> from the server starts the pause.
+/// <summary>The client's side of the read limit: while the session's reads are paused a <c>/hunters</c> request (the hunterscore board's <c>/hunters?page=</c>, a profile's <c>/hunters/…</c>) is answered with the 429 at once, without a call; a 429 with <c>Retry-After</c> from the server starts the pause.
 /// The pictures of the organs (<c>/hunters/_organs/</c>) and every other route are not read limit calls.</summary>
 public sealed class ReadPauseHandler(ReadPause pause) : DelegatingHandler
 {
-    static bool IsRead(Uri? uri) => uri is { IsAbsoluteUri: true } && uri.AbsolutePath.StartsWith(ServerSessionApi.Hunters + "/", StringComparison.OrdinalIgnoreCase)
-        && !uri.AbsolutePath.StartsWith(ServerSessionApi.Hunters + "/_organs/", StringComparison.OrdinalIgnoreCase);
+    static bool IsRead(Uri? uri) => uri is { IsAbsoluteUri: true } && uri.AbsolutePath.TrimEnd('/') is var path
+        && (path.Equals(ServerSessionApi.Hunters, StringComparison.OrdinalIgnoreCase) || path.StartsWith(ServerSessionApi.Hunters + "/", StringComparison.OrdinalIgnoreCase))
+        && !path.StartsWith(ServerSessionApi.Hunters + "/_organs/", StringComparison.OrdinalIgnoreCase);
 
     static string? SessionOf(HttpRequestMessage request)
     {
