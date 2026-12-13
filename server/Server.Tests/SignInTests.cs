@@ -1704,10 +1704,13 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Contains($"other accounts: {account}", alert);
 
         Assert.Equal(0, state.Store.PurgeDevices((long)state.Clock() + 89 * 86400));
+        Assert.NotNull(state.Store.FindWebSession(cookie)!.KeyJkt);
         state.Store.DeleteAccount(other);
         Assert.Empty(state.Store.DeviceKeysOf(other));
-        Assert.Equal(1, state.Store.PurgeDevices((long)state.Clock() + 91 * 86400));
+        Assert.Equal(1, state.Store.PurgeDevices((long)state.Clock() + 91 * 86400));  // 91 days after the key's last proof, the session still in use
         Assert.Empty(state.Store.DeviceKeysOf(account));
+        var session = state.Store.FindWebSession(cookie)!;  // the session goes on, its thumbprint gone with the row
+        Assert.Equal((null, null), (session.KeyJkt, session.KeyKind));
     }
 
     [Fact]
@@ -1756,9 +1759,12 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var q = p384.ExportParameters(false).Q;
         using var small = RSA.Create(1024);
         var s = small.ExportParameters(false);
+        var short2047 = (byte[])p.Modulus!.Clone();
+        short2047[0] = 127;  // 256 bytes, 2047 bits
         foreach (var bad in new[]
         {
             new JsonObject { ["crv"] = "P-384", ["kty"] = "EC", ["x"] = Base64Url.EncodeToString(q.X), ["y"] = Base64Url.EncodeToString(q.Y) }.ToJsonString(),
+            new JsonObject { ["e"] = Base64Url.EncodeToString(p.Exponent!), ["kty"] = "RSA", ["n"] = Base64Url.EncodeToString(short2047) }.ToJsonString(),
             new JsonObject { ["e"] = Base64Url.EncodeToString(s.Exponent!), ["kty"] = "RSA", ["n"] = Base64Url.EncodeToString(s.Modulus!) }.ToJsonString(),
             """{"kty": "oct", "k": "AAAA"}""", "{", "", "[]",
         })

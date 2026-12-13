@@ -207,7 +207,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
             return Fire(cfg, Rule.LauncherAgent, s, evidence, "\U0001F9EA", "Launcher session used without the launcher", [("rule", "D: no launcher User-Agent")]);
         // the device key: a bound session's requests carry its proof (the key's own routes, which fetch it, do not)
         if (s.KeyJkt is { } jkt && cfg.Modes.Bind && !p.Path.StartsWith("/auth/device/", StringComparison.OrdinalIgnoreCase)
-            && KeyUse(cfg, s, DeviceKeys.Check(store, p.Bound, s.Hash, jkt, now()), evidence) is var keyed and not Outcome.Pass)
+            && KeyUse(cfg, s, DeviceKeys.Check(store, p.Bound, s.Hash, jkt, now(), p.Agent), evidence) is var keyed and not Outcome.Pass)
             return keyed;
         if (s.Kind != "web" || !website || p.Web is not { } web) return Outcome.Pass;
         // C: the browser changes; 1b: the page was fetched by a script

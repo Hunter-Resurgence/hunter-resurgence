@@ -150,6 +150,25 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestAHuntStartedLateInTheRunEndsWithTheRunSoThePurgeOfTheRunsFirstRowsLeavesNothingToRefreshWith()
+    {
+        var first = game.Tokens!.Launch(Account);
+        var access = (string)first["access_token"]!;
+        var launch = state.Store.LaunchOf(access)!;
+        var start = Store.Now() - 6 * 86400 - 43200;  // the game started 6.5 days ago: its session ends in 12 hours
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = MIN(expires_ts, ?) WHERE launch = ?", start, start + 7 * 86400, launch);
+        // a hunt started now in that game: its session ends with the run, not 7 days from now
+        var hunt = (string)Body(await Post("/v1/session/start_single_player", new JsonObject { ["oauth_access_token"] = access, ["lodge_id"] = 101, ["reserve"] = 2 }, Bearer(access)))["session_id"]!;
+        using (var con = state.Store.Open())
+            Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(hunt))!, start + 7 * 86400 - 5, start + 7 * 86400);
+        // 12 hours later every row of the run has ended and the purge takes them all: the uploader finds no session to refresh with
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = created_ts - 43201, expires_ts = expires_ts - 43201 WHERE launch = ?", launch);
+        state.Store.PurgeExpired();
+        using (var con = state.Store.Open()) Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM tokens WHERE launch = ?", launch));
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, [("X-Hun-Session", hunt), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token")])).Status);
+    }
+
+    [Fact]
     public async Task TestRefreshingAgainAndAgainAddsNoRefreshToken()
     {
         var refresh = game.Tokens!.LaunchUrl(Account).Split('/')[9];

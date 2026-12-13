@@ -37,7 +37,7 @@ public static class DeviceKeys
             {
                 case "EC" when (string?)jwk["crv"] == "P-256" && Bytes(jwk["x"]) is { Length: 32 } x && Bytes(jwk["y"]) is { Length: 32 } y:
                     return new(Thumbprint($$"""{"crv":"P-256","kty":"EC","x":"{{B64(x)}}","y":"{{B64(y)}}"}"""), new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = x, Y = y } }, null);
-                case "RSA" when Bytes(jwk["n"]) is { Length: >= 256 and <= 512 } n && n[0] != 0 && Bytes(jwk["e"]) is { Length: >= 1 and <= 4 } e && e[0] != 0:
+                case "RSA" when Bytes(jwk["n"]) is { Length: >= 256 and <= 512 } n && n[0] != 0 && (n.Length > 256 || n[0] >= 128) && Bytes(jwk["e"]) is { Length: >= 1 and <= 4 } e && e[0] != 0:  // 2048 bits at least
                     return new(Thumbprint($$"""{"e":"{{B64(e)}}","kty":"RSA","n":"{{B64(n)}}"}"""), null, new RSAParameters { Modulus = n, Exponent = e });
             }
         }
@@ -79,11 +79,14 @@ public static class DeviceKeys
 
     static string Mac(Store store, string text) => B64(HMACSHA256.HashData(HMACSHA256.HashData(store.JwtKey, "device proof"u8), Encoding.UTF8.GetBytes(text)))[..32];
 
-    /// <summary>A nonce for the session <paramref name="hash"/>, good for <see cref="NonceSeconds"/>: `&lt;random&gt;.&lt;expiry&gt;.&lt;HMAC&gt;`, a new one at every ask.</summary>
+    /// <summary>This run of the server: a nonce is good only in the run that made it, which alone remembers the nonces already used (a restart forgets them).</summary>
+    static readonly string Run = B64(RandomNumberGenerator.GetBytes(12));
+
+    /// <summary>A nonce for the session <paramref name="hash"/>, good for <see cref="NonceSeconds"/> in this run of the server: `&lt;random&gt;.&lt;expiry&gt;.&lt;HMAC&gt;`, a new one at every ask.</summary>
     public static string Nonce(Store store, string hash, long now)
     {
         var salt = B64(RandomNumberGenerator.GetBytes(12));
-        return $"{salt}.{Signed(store, $"nonce|{hash}|{salt}", now + NonceSeconds)}";
+        return $"{salt}.{Signed(store, $"nonce|{hash}|{salt}|{Run}", now + NonceSeconds)}";
     }
 
     /// <summary>A proof of the session <paramref name="hash"/> and its key <paramref name="jkt"/>, good for <see cref="ProofSeconds"/>.</summary>
@@ -99,10 +102,16 @@ public static class DeviceKeys
         return expires > now;
     }
 
-    public static bool NonceOk(Store store, string hash, string? nonce, long now) => nonce?.Split('.', 2) is [var salt, var rest] && Live(store, rest, $"nonce|{hash}|{salt}", now) == true;
+    public static bool NonceOk(Store store, string hash, string? nonce, long now) => nonce?.Split('.', 2) is [var salt, var rest] && Live(store, rest, $"nonce|{hash}|{salt}|{Run}", now) == true;
 
-    public static Proof Check(Store store, string? proof, string hash, string jkt, long now) =>
-        proof is null ? Proof.None : Live(store, proof, $"bound|{hash}|{jkt}", now) == true ? Proof.Valid : Proof.Stale;
+    /// <summary>The first launcher that sends `hr_bound` (the device key). An older one never does, so its requests on a session a newer one bound (the same `session.dat`, before or after an update) count for neither side of rule E: a
+    /// player who switches launchers is never revoked, at the price that a copier naming an older launcher in its User-Agent is not either. Change it only with the release that ships the key.</summary>
+    public static readonly Version FirstLauncher = new(0, 68, 0);
+
+    /// <summary>What a request of a bound session carries: <see cref="Proof.None"/> only without `hr_bound` from a launcher at least <see cref="FirstLauncher"/> or from no launcher at all (curl, a script).</summary>
+    public static Proof Check(Store store, string? proof, string hash, string jkt, long now, string? agent = null) =>
+        proof is null ? StatsApi.LauncherOf(agent) is null || StatsApi.LauncherAtLeast(agent, FirstLauncher) ? Proof.None : Proof.Stale
+        : Live(store, proof, $"bound|{hash}|{jkt}", now) == true ? Proof.Valid : Proof.Stale;
 
     static Reply Json(int status, JsonObject body) =>
         new(status, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], Py.DumpBytes(body), "auth");
@@ -111,11 +120,11 @@ public static class DeviceKeys
     public static Key? AtExchange(State state, string code, string? jwk, string? sig) =>
         state.Guard.Modes.Bind && Parse(jwk) is { } key && Verify(key, ExchangeText(code), sig) ? key : null;
 
-    /// <summary>The account used the key: its `devices` row, and the 👥 alert when another account used the same key (a sign-in or a bind only, not every refresh).</summary>
-    public static void Seen(State state, long account, string jkt, string kind, long now, bool bound)
+    /// <summary>The account used the key through the session <paramref name="session"/> (its hash): its `devices` row, and the 👥 alert when another account used the same key (a sign-in or a bind only, not every refresh). Nothing when
+    /// the session is no longer that account's with that key (deleted or adopted meanwhile).</summary>
+    public static void Seen(State state, string session, long account, string jkt, string kind, long now, bool bound)
     {
-        var others = state.Store.SeeDevice(account, jkt, kind, now, others: bound);
-        if (bound && others.Count > 0)
+        if (state.Store.SeeDevice(session, account, jkt, kind, now, others: bound) is { Count: > 0 } others)
         {
             state.Guard.Log($"session guard: account {account}, device key {jkt[..8]} also used by account {string.Join(", ", others)}, alert only");
             state.Guard.Raise(account, "\U0001F465", "Two accounts on one device", fields: [("other accounts", string.Join(", ", others)), ("key", kind)]);
@@ -157,7 +166,7 @@ public static class DeviceKeys
                 state.Guard.Raise(s.Account, "\U0001F511", "Session bound from two devices \u2014 new key taken (once in 30 days)", s.Created, evidence, [("keys", $"{s.KeyKind} \u2192 {kind}")]);
             }
         }
-        Seen(state, s.Account, key.Jkt, kind, now, bound: s.KeyJkt != key.Jkt);
+        Seen(state, s.Hash, s.Account, key.Jkt, kind, now, bound: s.KeyJkt != key.Jkt);
         return Json(200, new() { ["status"] = "ok", ["bound"] = ProofOf(store, s.Hash, key.Jkt, now), ["expires"] = ProofSeconds });
     }
 }

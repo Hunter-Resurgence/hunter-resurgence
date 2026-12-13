@@ -22,7 +22,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     const string ChromeTablet = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36";
     const string ChromeTabletDesktop = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36";
     const string FirefoxAndroid = "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0";
-    const string Launcher = "HunterResurgence-Launcher/0.61.0";
+    const string Launcher = "HunterResurgence-Launcher/0.68.0", OldLauncher = "HunterResurgence-Launcher/0.67.0";  // the first launcher with the device key, and the one before it
     static readonly IPAddress Site = IPAddress.Parse("172.30.10.3"), Outside = IPAddress.Parse("203.0.113.5"), Caddy = IPAddress.Parse("172.30.10.2");
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
     double now = 1_900_000_000;
@@ -803,6 +803,50 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Contains("\U0001F511", back);
         Assert.Contains("Session sends a proof that is not live after a live one", back);
         Assert.True(Alive(cookie));  // alert only
+    }
+
+    [Fact]
+    public void AnOlderLauncherOnABoundSessionBeforeOrAfterTheNewOneIsNeitherSideOfE()
+    {
+        var older = Bound(Account());  // the new launcher bound it, then the player starts the older one on the same session.dat
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(older, "/account/inventory", agent: Launcher, bound: Proof(older)));
+        now += 60;
+        for (var i = 0; i < 3; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(older, "/account/inventory", agent: OldLauncher));
+        Assert.True(Alive(older));
+
+        var updated = Bound(Account());  // an older launcher ran on a session bound before (a downgrade back), then updates: its first live proof
+        for (var i = 0; i < 3; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(updated, "/account/inventory", agent: OldLauncher));
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(updated, "/account/inventory", agent: Launcher, bound: Proof(updated)));
+        Assert.True(Alive(updated));
+        Assert.DoesNotContain(alerts, a => a.Contains("\U0001F9EA"));
+
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(updated, "/account/inventory", agent: Launcher));  // the key's own launcher without the cookie: E
+    }
+
+    [Fact]
+    public void ADeviceWriteAfterTheAccountWasDeletedOrAdoptedPutsNothingBackAndAlertsNothing()
+    {
+        var other = Account();
+        Assert.Empty(state.Store.SeeDevice(Store.Hash(Bound(other, "jkt-shared")), other, "jkt-shared", "tpm", (long)now, others: true)!);
+
+        var deleted = Account();
+        var gone = Store.Hash(Bound(deleted, "jkt-shared"));
+        state.Store.DeleteAccount(deleted);  // committed between the session's lookup and the device write
+        DeviceKeys.Seen(state, gone, deleted, "jkt-shared", "tpm", (long)now, bound: true);
+        Assert.Empty(state.Store.DeviceKeysOf(deleted));
+
+        var (from, to) = (Account(), state.Store.NextServerId());
+        var moved = Store.Hash(Bound(from, "jkt-shared"));
+        using (var con = state.Store.Open(from))
+        {
+            con.Begin();
+            Restorer.Adopt(con, from, to);
+            con.Commit();
+        }
+        DeviceKeys.Seen(state, moved, from, "jkt-shared", "tpm", (long)now, bound: true);
+        Assert.Empty(state.Store.DeviceKeysOf(from));
+        Assert.Empty(alerts);  // no 👥 about an account that is gone
+        Assert.Equal(["jkt-shared"], state.Store.DeviceKeysOf(other).Select(d => d.Jkt));
     }
 
     [Fact]

@@ -1676,8 +1676,8 @@ public sealed class Store
         var now = Now();
         using var con = Open();
         long? expires = lifetime is { } l ? now + (long)Math.Min(l.TotalSeconds, idle?.TotalSeconds ?? double.MaxValue) : idle is { } i ? now + (long)i.TotalSeconds : null;
-        if (idle is not null && launch is not null && LaunchDeadline(con, accountId, launch) is { } deadline)
-            expires = Math.Min(expires ?? deadline, deadline);  // a refresh token never outlives its launch's 7 days, whenever it was made
+        if (launch is not null && LaunchDeadline(con, accountId, launch) is { } deadline)
+            expires = Math.Min(expires ?? deadline, deadline);  // no token outlives its launch's 7 days, whenever it was made (a refresh token, a hunt's session in a game that has run for days): the run's first rows end last, so its deadline never moves
         var check = under is { } c ? $" WHERE EXISTS (SELECT 1 FROM {(c.WebSession ? "web_sessions" : "tokens")} WHERE hash = ?7 AND account_id = ?2 AND (expires_ts IS NULL OR expires_ts > ?3))" : "";
         return con.Exec($"INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) SELECT ?1, ?2, ?3, ?4, ?5, ?6{check}",
                         Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null, under?.Hash) > 0;
@@ -1702,7 +1702,10 @@ public sealed class Store
     public void SetLaunch(string token, string launch)
     {
         using var con = Open();
-        con.Exec("UPDATE tokens SET launch = ? WHERE hash = ? AND launch IS NULL", launch, Hash(token));
+        con.Begin();
+        if (con.Scalar("SELECT account_id FROM tokens WHERE hash = ? AND launch IS NULL", Hash(token)) is long account)  // its end is the launch's at the latest, as AddTokenUnder's
+            con.Exec("UPDATE tokens SET launch = ?2, expires_ts = CASE WHEN ?3 IS NULL THEN expires_ts ELSE MIN(COALESCE(expires_ts, ?3), ?3) END WHERE hash = ?1", Hash(token), launch, LaunchDeadline(con, account, launch));
+        con.Commit();
     }
 
     /// <summary>The launch of a token (null: it has none).</summary>
@@ -1861,14 +1864,30 @@ public sealed class Store
     }
 
     /// <summary>Records a use of the device key <paramref name="jkt"/> by the account (`devices`; `last_ts` written at most once a day, enough for the 90-day purge) and, with <paramref name="others"/>, returns the other accounts that used it within the
-    /// last <see cref="DeviceKeys.DeviceDays"/> days (two accounts on one device).</summary>
-    public List<long> SeeDevice(long account, string jkt, string kind, long now, bool others)
+    /// last <see cref="DeviceKeys.DeviceDays"/> days (two accounts on one device). Only while the session <paramref name="session"/> (its hash) is still the account's and bound to that key, checked in the write's own transaction (BEGIN
+    /// IMMEDIATE: an account's deletion or adoption commits before or after it, never between): else nothing is written and null comes back.</summary>
+    public List<long>? SeeDevice(string session, long account, string jkt, string kind, long now, bool others)
     {
         using var con = Open();
-        if (con.Scalar("SELECT last_ts FROM devices WHERE account_id = ? AND key_jkt = ?", account, jkt) is not long last || now - last >= 86400)
-            con.Exec("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (account_id, key_jkt) DO UPDATE SET last_ts = ?4, key_kind = ?3", account, jkt, kind, now);
-        if (!others) return [];
-        return [.. con.Rows("SELECT account_id FROM devices WHERE key_jkt = ? AND account_id <> ? AND last_ts > ? ORDER BY account_id", jkt, account, now - DeviceKeys.DeviceDays * 86400L).Select(r => (long)r[0]!)];
+        con.Begin();
+        try
+        {
+            if (con.Scalar("SELECT 1 FROM web_sessions WHERE hash = ? AND account_id = ? AND key_jkt = ?", session, account, jkt) is null)
+            {
+                con.Rollback();
+                return null;
+            }
+            if (con.Scalar("SELECT last_ts FROM devices WHERE account_id = ? AND key_jkt = ?", account, jkt) is not long last || now - last >= 86400)
+                con.Exec("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (account_id, key_jkt) DO UPDATE SET last_ts = ?4, key_kind = ?3", account, jkt, kind, now);
+            List<long> also = others ? [.. con.Rows("SELECT account_id FROM devices WHERE key_jkt = ? AND account_id <> ? AND last_ts > ? ORDER BY account_id", jkt, account, now - DeviceKeys.DeviceDays * 86400L).Select(r => (long)r[0]!)] : [];
+            con.Commit();
+            return also;
+        }
+        catch
+        {
+            con.Rollback();
+            throw;
+        }
     }
 
     /// <summary>The account's device keys, the latest use first: thumbprint, kind, first and last use.</summary>
@@ -1878,11 +1897,16 @@ public sealed class Store
         return [.. con.Rows("SELECT key_jkt, key_kind, first_ts, last_ts FROM devices WHERE account_id = ? ORDER BY last_ts DESC, key_jkt", account).Select(r => ((string)r[0]!, (string)r[1]!, (long)r[2]!, (long)r[3]!))];
     }
 
-    /// <summary>Deletes the device keys last used <see cref="DeviceKeys.DeviceDays"/> days or more before <paramref name="now"/> (the hourly purge).</summary>
+    /// <summary>Deletes the device keys last used <see cref="DeviceKeys.DeviceDays"/> days or more before <paramref name="now"/> (the hourly purge), and the binding of every session to a key its account has no `devices` row of any more:
+    /// the session goes on, unbound (its launcher binds it again with its next proof), and the thumbprint is gone with the row.</summary>
     public int PurgeDevices(long now)
     {
         using var con = Open();
-        return con.Exec("DELETE FROM devices WHERE last_ts <= ?", now - DeviceKeys.DeviceDays * 86400L);
+        con.Begin();
+        var purged = con.Exec("DELETE FROM devices WHERE last_ts <= ?", now - DeviceKeys.DeviceDays * 86400L);
+        con.Exec("UPDATE web_sessions SET key_jkt = NULL, key_kind = NULL WHERE key_jkt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.account_id = web_sessions.account_id AND d.key_jkt = web_sessions.key_jkt)");
+        con.Commit();
+        return purged;
     }
 
     /// <summary>The account of a cookie; null when it is unknown, expired or its account is banned.</summary>
