@@ -1,7 +1,8 @@
 // The rules that tell a cookie session in the hands of its player from a copied one (#1761, docs/server.md#session-guard): a website session used outside the website, a session that keeps reading after
 // refusals, one that changes browser, a launcher's session used without the launcher's User-Agent, and the alerts they raise. Each rule fires only on what no real browser or launcher does, ends only the cookie
 // session concerned (never a game token) and answers to its own setting (`revoke`, `alert`, `off`) and to a circuit breaker: more than 5 different accounts an hour on one rule means the rule is wrong, not the players,
-// so it only alerts from then on. The middleware of ServerApp calls Before (every request that carries the cookie) and Refused (a 429 answered to it).
+// so it only alerts from then on. The middleware of ServerApp calls Before (every request that carries the cookie) and Refused (a 429 answered to it). It also watches the launcher's device key
+// (DeviceKeys: 🔑, rule E).
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -11,7 +12,7 @@ namespace Resurgence.Server;
 /// <summary>What a rule does when it fires: end the session (Revoke), answer this request as signed out but keep the session (Refuse, the website-session rule only), only alert (Alert), nothing (Off).</summary>
 public enum RuleMode { Revoke, Refuse, Alert, Off }
 
-public enum Rule { WebCookie, Refusals, BrowserChange, LauncherAgent }
+public enum Rule { WebCookie, Refusals, BrowserChange, LauncherAgent, KeyBoth }
 
 /// <summary>What the guard decides by: the rules' settings and the website's addresses, published together as one immutable value (a request reads it once, so it never meets the new peers with the old modes or the reverse).</summary>
 public sealed record GuardConfig(SessionRules Modes, IReadOnlyList<IPNetwork> Peers)
@@ -19,20 +20,25 @@ public sealed record GuardConfig(SessionRules Modes, IReadOnlyList<IPNetwork> Pe
     public static readonly GuardConfig Default = new(new SessionRules(), []);
 }
 
-/// <summary>The setting of each rule (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`); the default of each is Revoke.</summary>
-public sealed record SessionRules(RuleMode WebCookie = RuleMode.Revoke, RuleMode Refusals = RuleMode.Revoke, RuleMode BrowserChange = RuleMode.Revoke, RuleMode LauncherAgent = RuleMode.Revoke)
+/// <summary>The setting of each rule (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`, `session_rule_e`); the default of each is Revoke. <c>Bind</c>: `session_bind` is `observe` (the default: sessions are bound to the
+/// launcher's device key and a use without its proof alerts) or `off` (no key is taken, and nothing looks for one).</summary>
+public sealed record SessionRules(RuleMode WebCookie = RuleMode.Revoke, RuleMode Refusals = RuleMode.Revoke, RuleMode BrowserChange = RuleMode.Revoke, RuleMode LauncherAgent = RuleMode.Revoke, RuleMode KeyBoth = RuleMode.Revoke, bool Bind = true)
 {
-    public RuleMode Of(Rule rule) => rule switch { Rule.WebCookie => WebCookie, Rule.Refusals => Refusals, Rule.BrowserChange => BrowserChange, _ => LauncherAgent };
+    public RuleMode Of(Rule rule) => rule switch { Rule.WebCookie => WebCookie, Rule.Refusals => Refusals, Rule.BrowserChange => BrowserChange, Rule.LauncherAgent => LauncherAgent, _ => KeyBoth };
 
-    static readonly string[] Keys = ["web_cookie_outside", "session_rule_a", "session_rule_c", "session_rule_d"];
+    static readonly string[] Keys = ["web_cookie_outside", "session_rule_a", "session_rule_c", "session_rule_d", "session_rule_e"];
 
     static RuleMode Mode(JsonObject o, string key) => Enum.Parse<RuleMode>((string?)o[key] ?? "revoke", ignoreCase: true);
 
-    /// <summary>The rules of <see cref="Settings.ParseSessionRules"/>'s object (absent keys: revoke).</summary>
-    public static SessionRules Of(JsonObject o) => new(Mode(o, Keys[0]), Mode(o, Keys[1]), Mode(o, Keys[2]), Mode(o, Keys[3]));
+    /// <summary>The rules of <see cref="Settings.ParseSessionRules"/>'s object (absent keys: revoke, and observe).</summary>
+    public static SessionRules Of(JsonObject o) => new(Mode(o, Keys[0]), Mode(o, Keys[1]), Mode(o, Keys[2]), Mode(o, Keys[3]), Mode(o, Keys[4]), (string?)o["session_bind"] != "off");
 
     /// <summary>The rules as the object <see cref="Of"/> reads (the key order is fixed: GmBonusWatch compares the text).</summary>
-    public JsonObject ToJson() => new() { [Keys[0]] = WebCookie.ToString().ToLowerInvariant(), [Keys[1]] = Refusals.ToString().ToLowerInvariant(), [Keys[2]] = BrowserChange.ToString().ToLowerInvariant(), [Keys[3]] = LauncherAgent.ToString().ToLowerInvariant() };
+    public JsonObject ToJson() => new()
+    {
+        [Keys[0]] = WebCookie.ToString().ToLowerInvariant(), [Keys[1]] = Refusals.ToString().ToLowerInvariant(), [Keys[2]] = BrowserChange.ToString().ToLowerInvariant(), [Keys[3]] = LauncherAgent.ToString().ToLowerInvariant(),
+        [Keys[4]] = KeyBoth.ToString().ToLowerInvariant(), ["session_bind"] = Bind ? "observe" : "off",
+    };
 }
 
 /// <summary>What the website says about the browser of the page request it serves, in headers of its own: the browser's User-Agent, the `Sec-CH-UA-Platform` and `Sec-CH-UA-Mobile` hints, the first language of `Accept-Language`
@@ -108,6 +114,9 @@ public sealed class SessionGuard(Store store, Func<long> now)
     /// <summary>At most one alert per account in <see cref="AlertSeconds"/> and <see cref="AlertsPerHour"/> in all.</summary>
     public const int AlertSeconds = 3600, AlertsPerHour = 20;
 
+    /// <summary>Rule E: a bound session used with a live proof and with none within this many seconds is on two machines.</summary>
+    public const int KeyBothSeconds = 300;
+
     /// <summary>The settings in force, replaced as a whole (<see cref="GmBonusWatch"/> publishes the rules and the peers in one step).</summary>
     public GuardConfig Config { get => config; set => config = value; }
     volatile GuardConfig config = GuardConfig.Default;
@@ -128,7 +137,8 @@ public sealed class SessionGuard(Store store, Func<long> now)
     readonly Dictionary<string, long> once = [];
     readonly Dictionary<string, Queue<long>> refusals = [];
     readonly Dictionary<long, int> revoked = [];
-    long sweptRefusals, sweptOnce;
+    readonly Dictionary<string, (long? Valid, long? None)> keyUses = [];
+    long sweptRefusals, sweptOnce, sweptKeys;
 
     // ---- the rules
 
@@ -136,9 +146,10 @@ public sealed class SessionGuard(Store store, Func<long> now)
     public enum Outcome { Pass, Refused, Revoked, Rejected }
 
     /// <summary>What a request carrying a session cookie shows the guard: its method and path, the TCP peer, its own User-Agent, what the website says about the browser (believed from <see cref="WebsitePeers"/> only), the address
-    /// the server worked out for it and the country and network a trusted proxy named (evidence for the alert). <c>DataEndpoint</c>: routing matched a data endpoint (not a catch-all, with this method); <c>Navigation</c>: a browser's document navigation (`Sec-Fetch-Mode: navigate` or `Sec-Fetch-Dest: document`).</summary>
+    /// the server worked out for it and the country and network a trusted proxy named (evidence for the alert). <c>DataEndpoint</c>: routing matched a data endpoint (not a catch-all, with this method); <c>Navigation</c>: a browser's document navigation (`Sec-Fetch-Mode: navigate` or `Sec-Fetch-Dest: document`);
+    /// <c>Bound</c>: the device key's proof the request carried (<see cref="DeviceKeys.Cookie"/>).</summary>
     public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn,
-        bool DataEndpoint = true, bool Navigation = false);
+        bool DataEndpoint = true, bool Navigation = false, string? Bound = null);
 
     /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
     /// `/stats/hunting`, `/auth/me`, `/auth/launch` and `/auth/lodge_join`.</summary>
@@ -189,6 +200,10 @@ public sealed class SessionGuard(Store store, Func<long> now)
         // D: the launcher's own session, shown without the launcher's User-Agent
         if (s.Launcher && StatsApi.LauncherOf(p.Agent) is null)
             return Fire(cfg, Rule.LauncherAgent, s, evidence, "\U0001F9EA", "Launcher session used without the launcher", [("rule", "D: no launcher User-Agent")]);
+        // the device key: a bound session's requests carry its proof (the key's own routes, which fetch it, do not)
+        if (s.KeyJkt is { } jkt && cfg.Modes.Bind && !p.Path.StartsWith("/auth/device/", StringComparison.OrdinalIgnoreCase)
+            && KeyUse(cfg, s, DeviceKeys.Check(store, p.Bound, s.Hash, jkt, now()), evidence) is var keyed and not Outcome.Pass)
+            return keyed;
         if (s.Kind != "web" || !website || p.Web is not { } web) return Outcome.Pass;
         // C: the browser changes; 1b: the page was fetched by a script
         if (web.Agent is not null)
@@ -215,6 +230,36 @@ public sealed class SessionGuard(Store store, Func<long> now)
         {
             Note("1b (page without Sec-Fetch headers)", s, "alert only", evidence.Route);
             Raise(s.Account, "\U0001F916", "Signed-in page fetched without a browser", s.Created, evidence, [("browser", s.Label)]);
+        }
+        return Outcome.Pass;
+    }
+
+    /// <summary>A request of a bound session: rule E when a live proof and none were both seen within <see cref="KeyBothSeconds"/> (two machines on one session; a proof that ran out, as after a PC's sleep, is neither), else the
+    /// 🔑 alert, once a session an hour, for a use without a live proof.</summary>
+    Outcome KeyUse(GuardConfig cfg, Store.WebSession s, DeviceKeys.Proof proof, Evidence evidence)
+    {
+        var at = now();
+        bool both;
+        lock (gate)
+        {
+            if (at - sweptKeys >= RefusalSeconds)
+            {
+                sweptKeys = at;
+                foreach (var (k, (v, n)) in keyUses) if (at - Math.Max(v ?? 0, n ?? 0) >= KeyBothSeconds) keyUses.Remove(k);
+            }
+            var (valid, none) = keyUses.GetValueOrDefault(s.Hash);
+            if (proof == DeviceKeys.Proof.Valid) valid = at;
+            else if (proof == DeviceKeys.Proof.None) none = at;
+            both = valid is { } v2 && none is { } n2 && Math.Abs(v2 - n2) < KeyBothSeconds;
+            if (both) keyUses.Remove(s.Hash);
+            else keyUses[s.Hash] = (valid, none);
+        }
+        if (both)
+            return Fire(cfg, Rule.KeyBoth, s, evidence, "\U0001F9EA", "Session used with and without its key", [("rule", $"E: with its proof and without within {KeyBothSeconds / 60} minutes"), ("key", s.KeyKind)], once: "key both " + s.Hash, onceSeconds: AlertSeconds);
+        if (proof != DeviceKeys.Proof.Valid && Once("key " + s.Hash, AlertSeconds))
+        {
+            Note("key (no proof)", s, "alert only", evidence.Route);
+            Raise(s.Account, "\U0001F511", "Session used without its key", s.Created, evidence, [("proof", proof == DeviceKeys.Proof.Stale ? "ran out" : "none"), ("key", s.KeyKind)], own: false);
         }
         return Outcome.Pass;
     }
@@ -304,7 +349,14 @@ public sealed class SessionGuard(Store store, Func<long> now)
     void Note(string rule, Store.WebSession s, string action, string? route) =>
         Log($"session guard: rule {rule}, account {s.Account}, session {s.Hash[..8]}, {action}, {(route is null ? "-" : Plain(route))}");
 
-    static string Name(Rule rule) => rule switch { Rule.Refusals => "A (refusals)", Rule.BrowserChange => "C (browser change)", Rule.LauncherAgent => "D (launcher without its User-Agent)", _ => "website session" };
+    static string Name(Rule rule) => rule switch
+    {
+        Rule.Refusals => "A (refusals)",
+        Rule.BrowserChange => "C (browser change)",
+        Rule.LauncherAgent => "D (launcher without its User-Agent)",
+        Rule.KeyBoth => "E (with and without its key)",
+        _ => "website session",
+    };
 
     /// <summary>The rules that tripped, by name (the admin API says them).</summary>
     public List<string> Tripped() { lock (gate) return [.. tripped.Select(Name)]; }
@@ -318,7 +370,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
     // ---- the alerts
 
     /// <summary>True the first time <paramref name="key"/> is asked in <paramref name="seconds"/>.</summary>
-    bool Once(string key, int seconds)
+    internal bool Once(string key, int seconds)
     {
         var at = now();
         lock (gate)
@@ -340,15 +392,16 @@ public sealed class SessionGuard(Store store, Func<long> now)
     }
 
     /// <summary>Lets an alert about the account pass: at most one per account an hour and <see cref="AlertsPerHour"/> an hour in all (the rest is lost: the log of the rule that fired is the record).</summary>
-    public bool Allow(long account)
+    public bool Allow(long? account)
     {
         var at = now();
         lock (gate)
         {
             while (sent.Count > 0 && at - sent.Peek() >= AlertSeconds) sent.Dequeue();
-            if (sent.Count >= AlertsPerHour || alerted.TryGetValue(account, out var last) && at - last < AlertSeconds) return false;
+            if (sent.Count >= AlertsPerHour || account is { } id && alerted.TryGetValue(id, out var last) && at - last < AlertSeconds) return false;
             sent.Enqueue(at);
-            alerted[account] = at;
+            if (account is null) return true;
+            alerted[account.Value] = at;
             if (alerted.Count > 10_000) foreach (var (a, t) in alerted) if (at - t >= AlertSeconds) alerted.Remove(a);
             return true;
         }
@@ -362,9 +415,10 @@ public sealed class SessionGuard(Store store, Func<long> now)
     }
 
     /// <summary>One alert about the account on the review channel (if <see cref="Allow"/> lets it pass): the title with its emoji, the account, the evidence and the command that shows the rest.</summary>
-    public void Raise(long account, string emoji, string title, long? created = null, Evidence? e = null, (string, object?)[]? fields = null)
+    /// <param name="own">The alert takes the account's one of the hour; false: it does not (the 🔑 of a missing proof, which a copier sends just before rule E's revoke).</param>
+    public void Raise(long account, string emoji, string title, long? created = null, Evidence? e = null, (string, object?)[]? fields = null, bool own = true)
     {
-        if (!Allow(account)) return;
+        if (!Allow(own ? account : null)) return;
         var rows = new List<(string, object?)> { ("handle", Alerts.Handle(store.HandleOf(account) ?? "")), ("account", account) };
         rows.AddRange(fields ?? []);
         if (e is not null)

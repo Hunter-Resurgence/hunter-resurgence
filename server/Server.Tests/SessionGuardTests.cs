@@ -56,8 +56,14 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
 
     static WebClient Web(string agent = Chrome, bool? fetch = true, string? platform = null, string? mobile = null, string? lang = "en-US") => new(agent, platform, mobile, lang, fetch);
 
-    SessionGuard.Outcome Before(string cookie, string path = "/hunters/someone", IPAddress? peer = null, string agent = Chrome, WebClient? web = null, string method = "GET", bool data = true, bool navigation = false) =>
-        Guard.Before(new(cookie, method, path, peer ?? Outside, agent, web, "198.51.100.9", "FR", "64496", data, navigation));
+    SessionGuard.Outcome Before(string cookie, string path = "/hunters/someone", IPAddress? peer = null, string agent = Chrome, WebClient? web = null, string method = "GET", bool data = true, bool navigation = false, string? bound = null) =>
+        Guard.Before(new(cookie, method, path, peer ?? Outside, agent, web, "198.51.100.9", "FR", "64496", data, navigation, bound));
+
+    /// <summary>A launcher's session bound to the device key <paramref name="jkt"/> at its sign-in.</summary>
+    string Bound(long account, string jkt = "jkt-of-the-pc") => state.Store.CreateWebSession(account, TimeSpan.FromDays(30), "app", "0.70.0", true, jkt, "tpm");
+
+    /// <summary>The proof the server gave the session's launcher <paramref name="ago"/> seconds ago (900 or more: run out).</summary>
+    string Proof(string cookie, string jkt = "jkt-of-the-pc", double ago = 0) => DeviceKeys.ProofOf(state.Store, Store.Hash(cookie), jkt, (long)(now - ago));
 
     bool Alive(string cookie) => state.Store.ResolveWebSession(cookie) is not null;
 
@@ -650,13 +656,14 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
 
     // ---- each rule: its setting and its breaker, and no game token
 
-    public static TheoryData<Rule> Rules => new() { Rule.WebCookie, Rule.Refusals, Rule.BrowserChange, Rule.LauncherAgent };
+    public static TheoryData<Rule> Rules => new() { Rule.WebCookie, Rule.Refusals, Rule.BrowserChange, Rule.LauncherAgent, Rule.KeyBoth };
 
     string Trigger(Rule rule, long account) => rule switch
     {
         Rule.WebCookie => Fired(Session(account), c => Before(c)),
         Rule.Refusals => Refuse(Session(account), 30),
         Rule.BrowserChange => Fired(Session(account), c => { Before(c, "/", Site, web: Web(Chrome)); Before(c, "/", Site, web: Web(Firefox)); }),
+        Rule.KeyBoth => Fired(Bound(account), c => { Before(c, "/account/inventory", agent: Launcher, bound: Proof(c)); Before(c, "/account/inventory", agent: Launcher); }),
         _ => Fired(Session(account, "app", launcher: true), c => Before(c, "/", agent: "curl/8")),
     };
 
@@ -686,6 +693,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
             Rule.WebCookie => new(WebCookie: m),
             Rule.Refusals => new(Refusals: m),
             Rule.BrowserChange => new(BrowserChange: m),
+            Rule.KeyBoth => new(KeyBoth: m),
             _ => new(LauncherAgent: m),
         };
         Guard.Modes = With(RuleMode.Alert);
@@ -721,6 +729,64 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Throws<InvalidDataException>(() => Settings.ParseSessionRules(new JsonObject { ["web_cookie_outside"] = "yes" }));
         Assert.Throws<InvalidDataException>(() => Settings.ParseSessionRules(new JsonObject { ["session_rule_c"] = 1 }));
         Assert.Equal(rules, SessionRules.Of(rules.ToJson()));
+        var keyed = SessionRules.Of(Settings.ParseSessionRules(new JsonObject { ["session_rule_e"] = "alert", ["session_bind"] = "off" }));
+        Assert.Equal(new SessionRules(KeyBoth: RuleMode.Alert, Bind: false), keyed);
+        Assert.Equal(keyed, SessionRules.Of(keyed.ToJson()));
+        Assert.Throws<InvalidDataException>(() => Settings.ParseSessionRules(new JsonObject { ["session_rule_e"] = "refuse" }));
+        Assert.Throws<InvalidDataException>(() => Settings.ParseSessionRules(new JsonObject { ["session_bind"] = "revoke" }));
+    }
+
+    // ---- E and the device key: a bound session with its proof and without
+
+    [Fact]
+    public void ABoundSessionWithoutItsProofOnlyAlertsOnceAnHourAndARunOutProofIsNeitherSideOfE()
+    {
+        var account = Account();
+        var cookie = Bound(account);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher));
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher));
+        Assert.Contains("\U0001F511", Assert.Single(alerts));
+        Assert.Contains("Session used without its key", alerts[0]);
+        alerts.Clear();
+        now += 400;  // past rule E's 5 minutes from the proofless requests
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, ago: 1000)));  // a proof that ran out (the PC slept): no side of E
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, ago: 1000)));
+        Assert.True(Alive(cookie));
+        Assert.Empty(alerts);  // the 🔑 alert of the account waits out its hour
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, "another-key")));  // another key's proof is none
+        Assert.False(Alive(cookie));  // with and without within 5 minutes: E
+    }
+
+    [Fact]
+    public void EIsAProofAndNoneWithinFiveMinutesInEitherOrder()
+    {
+        var late = Bound(Account());
+        Before(late, "/account/inventory", agent: Launcher, bound: Proof(late));
+        now += SessionGuard.KeyBothSeconds;
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(late, "/account/inventory", agent: Launcher));  // 5 minutes later: only the 🔑 alert
+        Assert.True(Alive(late));
+
+        var first = Bound(Account());
+        Before(first, "/account/inventory", agent: Launcher);
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(first, "/account/inventory", agent: Launcher, bound: Proof(first)));  // the request goes on signed out
+        Assert.False(Alive(first));
+        Assert.Contains(alerts, a => a.Contains("\U0001F9EA") && a.Contains("Session used with and without its key \u2014 session revoked"));
+    }
+
+    [Fact]
+    public void AnUnboundSessionAndTheDeviceRoutesAreNeverHeldToAKey()
+    {
+        var old = Session(Account(), "app", launcher: true);  // an older launcher's session, or one on a PC without a key
+        for (var i = 0; i < 3; i++) Assert.Equal(SessionGuard.Outcome.Pass, Before(old, "/account/inventory", agent: Launcher));
+        var bound = Bound(Account());
+        Before(bound, "/account/inventory", agent: Launcher, bound: Proof(bound));
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(bound, "/auth/device/refresh", agent: Launcher, method: "POST"));  // the launcher asking for its next proof
+        Guard.Modes = new(Bind: false);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(bound, "/account/inventory", agent: Launcher));  // binding off: no proof asked
+        Assert.True(Alive(old));
+        Assert.True(Alive(bound));
+        Assert.Empty(alerts);
     }
 
     // ---- through the real pipeline
