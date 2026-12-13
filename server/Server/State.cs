@@ -1095,12 +1095,15 @@ public sealed partial class State
 
     /// <summary>The account of a request: the first of its tokens that resolves. None does: the local account on a local
     /// server, null (refuse) on a community server.</summary>
-    public long? Authenticate(IEnumerable<string> tokens)
+    public long? Authenticate(IEnumerable<string> tokens) => AuthenticateUnder(tokens)?.Account;
+
+    /// <summary><see cref="Authenticate"/> with the token that won: the credential a game token made for the request is issued under (<see cref="Store.AddTokenUnder"/>); offline, none.</summary>
+    public (long Account, Store.Credential? Under)? AuthenticateUnder(IEnumerable<string> tokens)
     {
         foreach (var token in tokens)
             if (Store.ResolveToken(token) is { } account)
-                return account;
-        return offline ? LocalAccount : null;
+                return (account, Store.Credential.OfToken(token));
+        return offline ? (LocalAccount, null) : null;
     }
 
     string? SpeciesName(JsonNode? sp)

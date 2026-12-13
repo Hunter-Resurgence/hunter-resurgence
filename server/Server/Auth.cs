@@ -182,16 +182,17 @@ public sealed class GameTokens(Store store, string webHost)
     }
 
     /// <summary>The game's credentials for an account: fresh tokens and, unless one is given (a session already made for a multiplayer game), a fresh session.</summary>
-    public JsonObject Launch(long account, string? session = null)
+    public JsonObject Launch(long account, string? session = null) => Launch(account, session, null)!;
+
+    /// <summary><see cref="Launch(long,string?)"/> with every token issued under <paramref name="under"/> (the token the game's request came with, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere).</summary>
+    public JsonObject? Launch(long account, string? session, Store.Credential? under)
     {
         var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();
-        return new()
-        {
-            ["access_token"] = store.CreateToken(account, Lifetimes.Access, launch: launch),
-            ["refresh_token"] = store.CreateToken(account, Lifetimes.Refresh, Lifetimes.RefreshPrefix, launch, Lifetimes.RefreshIdle),
-            ["session"] = SessionOf(account, session, launch),
-            ["status"] = "ok",
-        };
+        return store.CreateTokenUnder(under, account, Lifetimes.Access, launch: launch) is { } access
+               && store.CreateTokenUnder(under, account, Lifetimes.Refresh, Lifetimes.RefreshPrefix, launch, Lifetimes.RefreshIdle) is { } refresh
+               && SessionOf(account, session, launch, under) is { } made
+            ? new() { ["access_token"] = access, ["refresh_token"] = refresh, ["session"] = made, ["status"] = "ok" }
+            : null;
     }
 
     /// <summary>A token in the shape of a JWT: the client reads the expiry from the payload to know when to ask again.
@@ -795,8 +796,12 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
             return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r)) : signedOut;
-        var (error, joined) = state.JoinGame(account, body, r);
-        return error is null ? Url(joined) : Json(400, new JsonObject { ["error"] = error });
+        var (error, joined) = state.JoinGame(account, body, r, under);
+        if (error == State.SignedOut) return signedOut;
+        if (error is not null) return Json(400, new JsonObject { ["error"] = error });
+        var reply = Url(joined);
+        if (reply.Status != 200) state.LeaveGame(account);  // the launch lost to a Sign out everywhere: the player leaves the host's list too
+        return reply;
     }
 
     /// <summary>POST /auth/lodge_join: the launcher of a joiner says whether the game it started for a join has every lodge patch applied (<see cref="State.SetLodgeJoin"/>): a form with `session` (the join's session token of the launch URL) and `ok` (1 or 0). `{lodge_join}`: true when the report was taken (the cookie's account is a joiner of a game and `session` is its current join's), false otherwise; 400 from outside this server's pages, 401 signed out.</summary>

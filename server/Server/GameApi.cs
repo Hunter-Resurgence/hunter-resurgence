@@ -132,30 +132,43 @@ public static class GameApi
                .WithDescription("Moves bait of the feeder's kind into it up to `max_amount` (at most 50) and restarts its timers (docs/server.md, \"Bait feeders\"). Paid with a refill pack (`pack`, one use) or the refill service's em$ (`gold`) or gm$ (`silver`) price. "
                                 + "`{price, success: true, metadata}` with the feeder's new fields, or `{\"success\": false}`.")
                .Body<RefillBarrelRequest>("application/json").Produces<RefillBarrelReply>();
-            api.MapExactPost(game, LAUNCH_START, r => Own(game, r, a =>
+            api.MapExactPost(game, LAUNCH_START, r => Own(game, r, (a, under) =>
                 {
+                    var launched = s.Online ? game.Tokens!.Launch(a, null, under) : null;
+                    if (s.Online && launched is null) return Denied(game, r);  // Sign out everywhere ended the token meanwhile
                     s.NoteLaunch(a, r.Body, r);
-                    return s.Online ? new(200, JsonAnyOrigin(), Py.DumpBytes(game.Tokens!.Launch(a)), "state") : null;  // offline: the miss reply
+                    return launched is null ? null : new(200, JsonAnyOrigin(), Py.DumpBytes(launched), "state");  // offline: the miss reply
                 }))
                .WithName("LaunchStart").WithSummary("Launch a hunt in a reserve")
                .WithDescription("Opens a new expedition at `start` in `reserve` (closing any open one); with a tent's define as `loctype`, `start` is the guid of one of the account's tents placed in `reserve` and the "
                                 + "connect spawns there. Reply: `{access_token, refresh_token, "
                                 + "session, status}` with fresh tokens of the player; a local server has no answer. A non-zero `loadout_id` of one of the account's loadouts sets its item slots first.")
                .Body<LaunchStartForm>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, LAUNCH_START_MP, r => !s.Online ? null : Own(game, r, a =>
+            api.MapExactPost(game, LAUNCH_START_MP, r => !s.Online ? null : Own(game, r, (a, under) =>
                 {
-                    var session = s.Store.CreateToken(a, Lifetimes.Session);
-                    s.HostGame(a, session, r.Body, r);
-                    return new(200, JsonAnyOrigin(), Py.DumpBytes(game.Tokens!.Launch(a, session)), "state");
+                    if (s.Store.CreateTokenUnder(under, a, Lifetimes.Session) is not { } session) return Denied(game, r);
+                    if (game.Tokens!.Launch(a, session, under) is not { } launched)
+                    {
+                        s.Store.DeleteToken(session);
+                        return Denied(game, r);
+                    }
+                    s.HostGame(a, session, r.Body, r);  // only once every token is issued
+                    return new(200, JsonAnyOrigin(), Py.DumpBytes(launched), "state");
                 }))
                .WithName("LaunchStartMp").WithSummary("Host a multiplayer hunt")
                .WithDescription("Opens a session with the caller as its host and a hunt as at LaunchStart. The session is open for Launch/join once the host's game has reported its port (heartbeat event 29) and "
                                 + "ends with the host (its disconnect, or silence). Reply as LaunchStart; the `session` is the token the game connects with, and its connect reply says it is the host. Community server only.")
                .Body<StartMpForm>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, LAUNCH_JOIN, r => !s.Online ? null : Own(game, r, a =>
+            api.MapExactPost(game, LAUNCH_JOIN, r => !s.Online ? null : Own(game, r, (a, under) =>
                 {
-                    var (error, session) = s.JoinGame(a, r.Body, r);
-                    return new(200, JsonAnyOrigin(), Py.DumpBytes(error is null ? game.Tokens!.Launch(a, session) : new JsonObject { ["errorCode"] = 23, ["message"] = "USER_CANT_JOIN" }), "state");
+                    var (error, session) = s.JoinGame(a, r.Body, r, under);
+                    if (error is null && game.Tokens!.Launch(a, session, under) is { } launched) return new(200, JsonAnyOrigin(), Py.DumpBytes(launched), "state");
+                    if (error is null)  // the launch lost to a Sign out everywhere: the player leaves the host's list, the session goes
+                    {
+                        s.LeaveGame(a);
+                        s.Store.DeleteToken(session!);
+                    }
+                    return error is null or State.SignedOut ? Denied(game, r) : new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["errorCode"] = 23, ["message"] = "USER_CANT_JOIN" }), "state");
                 }))
                .WithName("LaunchJoin").WithSummary("Join a multiplayer hunt")
                .WithDescription("Adds the caller to the session `network_id` of Network/list and opens a hunt in its reserve (at the session's time unless `time` is sent). Reply as LaunchStart; the connect of the "
@@ -171,19 +184,15 @@ public static class GameApi
                .WithName("MapLocations").WithSummary("The locations of a multiplayer session's reserve")
                .WithDescription("`[{id, define, name, description, reserve, type, pos, metadata}]` of the catalogue's locations in the reserve of the session `network_id` (else of `reserve`).")
                .Body<MapLocationsForm>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, START_SINGLE_PLAYER, r => Own(game, r, a =>
-                {
-                    s.NoteLaunch(a, r.Body, r);
-                    return LaunchSession(s, a, null);
-                }))
+            api.MapExactPost(game, START_SINGLE_PLAYER, r => Own(game, r, (a, under) => LaunchSession(game, r, a, under, _ => s.NoteLaunch(a, r.Body, r))))
                .WithName("StartSinglePlayer").WithSummary("Start a single-player session in a reserve")
                .WithDescription("Opens a new expedition at `lodge_id` in `reserve` (closing any open one). Reply `{session_id, network_id}`: the session is the "
                                 + "first segment of the launch URL (and the game's `X-Hun-Session`), and it is set as cookies too. `loadout_id` as at LaunchStart.")
                .Body<StartSinglePlayerForm>("application/json").Produces(200, contentType: "application/json");
-            api.MapExactPost(game, START_TUTORIAL, r => Own(game, r, a =>
+            api.MapExactPost(game, START_TUTORIAL, r => Own(game, r, (a, under) =>
                 {
                     var id = long.TryParse(FormValue(r, "tutorial_id"), out var n) ? (n == 0 ? 1 : n) : 0;  // 0 is the first tutorial
-                    return s.Tutorial(id) is null ? new Reply(400, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["err"] = "unknown tutorial" }), "state") : LaunchSession(s, a, id);
+                    return s.Tutorial(id) is null ? new Reply(400, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["err"] = "unknown tutorial" }), "state") : LaunchSession(game, r, a, under, session => s.NoteTutorial(a, session, id));
                 }))
                .WithName("StartTutorial").WithSummary("Start a tutorial")
                .WithDescription("Like StartSinglePlayer, for the catalogue's tutorial `tutorial_id` (0 is 1; 400 for any other). Opens no expedition: the session's connect "
@@ -716,11 +725,13 @@ public static class GameApi
         }
     };
 
-    /// <summary>The reply of a session start: `{session_id, network_id}` and the two launch cookies, which the launcher reads from either path.</summary>
-    static Reply LaunchSession(State s, long account, long? tutorial)
+    /// <summary>The reply of a session start: `{session_id, network_id}` and the two launch cookies, which the launcher reads from either path. The session is issued under the request's token
+    /// (<see cref="Store.AddTokenUnder"/>; offline, none) and `then` runs only once it is: a Sign out everywhere that ended the token meanwhile gets the expired-token reply.</summary>
+    static Reply LaunchSession(Game game, Req r, long account, Store.Credential? under, Action<string> then)
     {
-        var (session, network) = (s.Store.CreateToken(account, Lifetimes.Session, launch: Store.NewLaunch()), 7_000_000_000L + RandomNumberGenerator.GetInt32(1_000_000_000));
-        if (tutorial is { } id) s.NoteTutorial(account, session, id);
+        if (game.State!.Store.CreateTokenUnder(under, account, Lifetimes.Session, launch: Store.NewLaunch()) is not { } session) return Denied(game, r);
+        then(session);
+        var network = 7_000_000_000L + RandomNumberGenerator.GetInt32(1_000_000_000);
         List<(string, string)> headers = [.. JsonAnyOrigin()];
         foreach (var path in new[] { "/", START_SINGLE_PLAYER[..(START_SINGLE_PLAYER.LastIndexOf('/') + 1)] })
             headers.AddRange([("Set-Cookie", $"{ProtocolLiterals.LaunchSessionCookie}={session}; Path={path}; SameSite=lax; Secure"),
@@ -736,8 +747,11 @@ public static class GameApi
     /// <summary>Run a state endpoint for the account of the request's token; a token that is unknown, expired or banned
     /// gets the expired-token reply (Denied), unless the state is offline, which answers it as the local account.
     /// tokens: the ones to try instead of the request's own (User/jwt carries its token in a JSON body).</summary>
-    static Reply? Own(Game game, Req r, Func<long, Reply?> handle, IEnumerable<string>? tokens = null) =>
-        game.State!.Authenticate(tokens ?? r.Tokens()) is { } account ? handle(account) : Denied(game, r);
+    static Reply? Own(Game game, Req r, Func<long, Reply?> handle, IEnumerable<string>? tokens = null) => Own(game, r, (account, _) => handle(account), tokens);
+
+    /// <summary><see cref="Own(Game,Req,Func{long,Reply?},IEnumerable{string}?)"/> with the credential the account was found by: what a game token made for the request is issued under (offline: none).</summary>
+    static Reply? Own(Game game, Req r, Func<long, Store.Credential?, Reply?> handle, IEnumerable<string>? tokens = null) =>
+        game.State!.AuthenticateUnder(tokens ?? r.Tokens()) is { } found ? handle(found.Account, found.Under) : Denied(game, r);
 
     /// <summary>The request's tokens and, when the body is JSON, its `oauth_access_token`.</summary>
     static IEnumerable<string> WithJsonToken(Req r)
