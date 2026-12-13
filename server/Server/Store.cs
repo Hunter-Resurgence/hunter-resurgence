@@ -1873,7 +1873,15 @@ public sealed class Store
     public void SaveReadDay(long account, long day, int reads, int peak)
     {
         using var con = Open();
-        con.Exec("INSERT INTO read_days (account_id, day, reads, peak) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (account_id, day) DO UPDATE SET reads = MAX(reads, ?3), peak = MAX(peak, ?4)", account, day, reads, peak);
+        // only while the account exists, in the same statement: counts held in memory for an account deleted or given another id meanwhile (by this process or the command line) are dropped, never written under its old number
+        con.Exec("INSERT INTO read_days (account_id, day, reads, peak) SELECT id, ?2, ?3, ?4 FROM accounts WHERE id = ?1 ON CONFLICT (account_id, day) DO UPDATE SET reads = MAX(reads, ?3), peak = MAX(peak, ?4)", account, day, reads, peak);
+    }
+
+    /// <summary>What was saved for the UTC day <paramref name="day"/>: account, reads, peak minute (read again at a start, so a restart goes on from the day's counts).</summary>
+    public List<(long Account, int Reads, int Peak)> ReadDay(long day)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT account_id, reads, peak FROM read_days WHERE day = ?", day).Select(r => ((long)r[0]!, (int)(long)r[1]!, (int)(long)r[2]!))];
     }
 
     /// <summary>The account's saved read days, newest first: day (Unix time divided by 86400), reads, peak minute.</summary>
@@ -1883,14 +1891,14 @@ public sealed class Store
         return [.. con.Rows("SELECT day, reads, peak FROM read_days WHERE account_id = ? ORDER BY day DESC", account).Select(r => ((long)r[0]!, (long)r[1]!, (long)r[2]!))];
     }
 
-    /// <summary>Days a read count is kept.</summary>
+    /// <summary>Days a read count is kept, from the start of its UTC day.</summary>
     public const int ReadDayKeep = 14;
 
-    /// <summary>Deletes the read days older than <see cref="ReadDayKeep"/> days before <paramref name="now"/> (the daily purge).</summary>
+    /// <summary>Deletes the read days that began <see cref="ReadDayKeep"/> days or more before <paramref name="now"/> (the hourly purge): a count is gone 14 days after its day began.</summary>
     public int PurgeReadDays(long now)
     {
         using var con = Open();
-        return con.Exec("DELETE FROM read_days WHERE day < ?", now / 86400 - ReadDayKeep);
+        return con.Exec("DELETE FROM read_days WHERE day <= ?", now / 86400 - ReadDayKeep);
     }
 
     /// <summary>Drop the session of a cookie whose account no longer exists; a session of an account that is there (a banned one too) stays.</summary>
@@ -1902,14 +1910,14 @@ public sealed class Store
 
     public void DeleteWebSession(string cookie) => DeleteWebSessionHash(Hash(cookie));
 
-    /// <summary>Drop the session whose cookie hashes to <paramref name="hash"/>.</summary>
-    public void DeleteWebSessionHash(string hash)
+    /// <summary>Drop the session whose cookie hashes to <paramref name="hash"/>; false when there was none (another request ended it first).</summary>
+    public bool DeleteWebSessionHash(string hash)
     {
         using var con = Open();
-        con.Exec("DELETE FROM web_sessions WHERE hash = ?", hash);
+        return con.Exec("DELETE FROM web_sessions WHERE hash = ?", hash) > 0;
     }
 
-    /// <summary>Drop the tokens and cookies that have expired (at startup), and the deletion times older than the claim cooldown (<see cref="PurgeDeletions"/>).</summary>
+    /// <summary>Drop the tokens and cookies that have expired (at startup and every hour: an ended session's browser details go with its row), and the deletion times older than the claim cooldown (<see cref="PurgeDeletions"/>).</summary>
     public void PurgeExpired()
     {
         using var con = Open();

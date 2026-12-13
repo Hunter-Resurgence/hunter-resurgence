@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
 
@@ -245,15 +246,36 @@ public class GmBonusWatchTests : StateTestBase
         Assert.Equal(["172.30.10.3/32", "10.0.0.0/24"], state.Guard.WebsitePeers.Select(n => n.ToString()));
         Assert.True(state.Guard.IsWebsite(System.Net.IPAddress.Parse("10.0.0.7")));
         Assert.Equal(RuleMode.Alert, state.Guard.Modes.BrowserChange);
-        Assert.Contains(log, l => l.StartsWith("website_peers: 172.30.10.3/32, 10.0.0.0/24"));
+        Assert.Contains(log, l => l.Contains("website_peers: 172.30.10.3/32, 10.0.0.0/24"));
         Write("""{"website_peers": ["not an address"]}""");
         watch.Check();
         Assert.Equal(2, state.Guard.WebsitePeers.Count);  // a wrong edit changes nothing
-        Assert.StartsWith("website_peers: not applied", log[^1]);
+        Assert.Equal(RuleMode.Alert, state.Guard.Modes.BrowserChange);
+        Assert.StartsWith("session_rules: not applied", log[^1]);
         Write("{}");
         watch.Check();
         Assert.Empty(state.Guard.WebsitePeers);  // left out: the website-session rule is off
         Assert.Equal(RuleMode.Revoke, state.Guard.Modes.BrowserChange);
+    }
+
+    [Fact]
+    public void ThePeersAndTheRulesArePublishedTogetherAndAPeerListThatIsNoListKeepsBoth()
+    {
+        var watch = Start(0);
+        Write("""{"website_peers": ["10.0.0.1"], "web_cookie_outside": "alert"}""");
+        watch.Check();
+        var before = state.Guard.Config;
+        // the operator corrects the peers and turns the rule on in one edit: one new value with both, never the new rule with the old peers
+        Write("""{"website_peers": ["172.30.10.3"], "web_cookie_outside": "revoke"}""");
+        watch.Check();
+        var after = state.Guard.Config;
+        Assert.Equal((RuleMode.Revoke, "172.30.10.3/32"), (after.Modes.WebCookie, after.Peers.Single().ToString()));
+        Assert.Equal((RuleMode.Alert, "10.0.0.1/32"), (before.Modes.WebCookie, before.Peers.Single().ToString()));  // the one a request read before stays whole
+        Write("""{"website_peers": "172.30.10.9", "web_cookie_outside": "alert"}""");  // not a list: neither change is applied
+        watch.Check();
+        Assert.Same(after, state.Guard.Config);
+        Assert.StartsWith("session_rules: not applied", log[^1]);
+        Assert.Throws<InvalidDataException>(() => Settings.ParseWebsitePeers(new JsonObject { ["website_peers"] = "172.30.10.9" }));
     }
 
     [Fact]

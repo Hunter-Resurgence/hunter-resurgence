@@ -234,8 +234,11 @@ public static class Restorer
                 File.Move(file, Path.Combine(Path.GetDirectoryName(kept)!, Path.GetFileName(file)), overwrite: true);
             Directory.Delete(before);
         }
-        if (finalId != current)  // the photos taken here follow the account; a name clash keeps the account's own photo
+        if (finalId != current)  // the photos taken here follow the account (a name clash keeps the account's own photo), and so do today's read counts held in memory
+        {
             state.MovePhotos(current, finalId);
+            state.MoveReadCounts(current, finalId);
+        }
         var reports = Path.Combine(dataDir, "reports", current.ToString());
         if (finalId != current && Directory.Exists(reports))  // so do its problem reports, whose references name the account
         {

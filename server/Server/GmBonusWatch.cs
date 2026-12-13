@@ -18,12 +18,12 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
     string? applied = loaded?.ToJsonString(), appliedMissions = loadedMissions?.ToJsonString(), appliedSales = loadedSales?.ToJsonString(), appliedReferral = loadedReferral?.ToJsonString(), appliedBounty = loadedBounty?.ToJsonString(), appliedDirect = state.GameDirect ? "true" : "false",
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
         appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
-        appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedRules = state.Guard.Modes.ToJson().ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        appliedPeers = PeersJson(state.Guard.WebsitePeers).ToJsonString();
+        appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedGuard = GuardJson(state.Guard.Config).ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture);
     string? appliedLinks = state.DailyLinksJson;
     string? lastError;
 
-    static JsonArray PeersJson(IReadOnlyList<System.Net.IPNetwork> peers) => new([.. peers.Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]);
+    /// <summary>The session guard's settings as one value: the rules and the website's addresses are read, compared and published together (a request never sees the new peers with the old rules).</summary>
+    static JsonObject GuardJson(GuardConfig c) => new() { ["rules"] = c.Modes.ToJson(), ["peers"] = new JsonArray([.. c.Peers.Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]) };
 
     static (DateTime, long)? Stamp(string file) => new FileInfo(file) is { Exists: true } f ? (f.LastWriteTimeUtc, f.Length) : null;
 
@@ -63,10 +63,10 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
                 n => $"game_compression: the launcher's decompression patch {((bool)n! ? "on" : "off")}, read from {file}");
             Apply("rename_cooldown_days", "rename setting", () => JsonValue.Create(Settings.ParseRenameCooldown(root)), n => state.RenameCooldownDays = (int)n!, ref appliedRename,
                 n => $"rename_cooldown_days: {(int)n!} days between a player's own renames, read from {file}");
-            Apply("session_rules", "session rules", () => Settings.ParseSessionRules(root), n => state.Guard.Modes = SessionRules.Of((JsonObject)n!), ref appliedRules,
-                n => $"session_rules: {string.Join(", ", ((JsonObject)n!).Select(kv => $"{kv.Key} {kv.Value}"))}, read from {file}");
-            Apply("website_peers", "website peers", () => Settings.ParseWebsitePeers(root), n => state.Guard.WebsitePeers = [.. ((JsonArray)n!).Select(p => Settings.TryNetwork((string)p!, out var net) ? net : throw new InvalidDataException("website_peers: not a network"))], ref appliedPeers,
-                n => $"website_peers: {(((JsonArray)n!).Count == 0 ? "none (the website-session rule is off)" : string.Join(", ", (JsonArray)n!))}, read from {file}");
+            // the rules and the website's addresses together: one wrong one keeps both of what is in force
+            Apply("session_rules", "session guard settings", () => new JsonObject { ["rules"] = Settings.ParseSessionRules(root), ["peers"] = Settings.ParseWebsitePeers(root) },
+                n => state.Guard.Config = new(SessionRules.Of((JsonObject)n!["rules"]!), [.. ((JsonArray)n["peers"]!).Select(p => Settings.TryNetwork((string)p!, out var net) ? net : throw new InvalidDataException("website_peers: not a network"))]), ref appliedGuard,
+                n => $"session_rules: {string.Join(", ", ((JsonObject)n!["rules"]!).Select(kv => $"{kv.Key} {kv.Value}"))}; website_peers: {(((JsonArray)n["peers"]!).Count == 0 ? "none (the website-session rule is off)" : string.Join(", ", (JsonArray)n["peers"]!))}, read from {file}");
             Apply("read_refuse_per_day", "read limit", () => JsonValue.Create(Settings.ParseReadRefusePerDay(root)), n => state.ReadRefusePerDay = (int)n!, ref appliedReadRefuse,
                 n => $"read_refuse_per_day: {((int)n! == 0 ? "off" : $"{(int)n!} reads a day")}, read from {file}");
             var wasDonation = state.Donation;

@@ -206,7 +206,7 @@ public sealed class Settings
             VariantsFile = Text(root, "variants_file") is { } v ? Path.GetFullPath(v, baseDir) : null,
             Listeners = listeners,
             TrustedProxies = proxies,
-            WebsitePeers = Networks(root, "website_peers"),
+            WebsitePeers = Networks(root, "website_peers", strict: true),
             HostHeader = hostHeader,
             MaxBodyBytes = maxBody,
         };
@@ -268,9 +268,10 @@ public sealed class Settings
     };
 
     /// <summary>The addresses and `address/prefix` entries of the list setting <paramref name="key"/> (`trusted_proxies`, `website_peers`); absent: none. InvalidDataException says what is wrong.</summary>
-    public static List<IPNetwork> Networks(JsonObject root, string key)
+    public static List<IPNetwork> Networks(JsonObject root, string key, bool strict = false)
     {
         var nets = new List<IPNetwork>();
+        if (strict && root[key] is not (null or JsonArray)) throw new InvalidDataException($"{key}: a list of IP addresses or address/prefix entries");
         foreach (var n in root[key] as JsonArray ?? [])
         {
             var text = (n as JsonValue)?.TryGetValue<string>(out var s) == true ? s : null;
@@ -282,7 +283,7 @@ public sealed class Settings
     }
 
     /// <summary>`website_peers` as the array of its entries written out (`172.30.10.3/32`), the form <see cref="GmBonusWatch"/> compares. Read at the start and again by the watch.</summary>
-    public static JsonArray ParseWebsitePeers(JsonObject root) => new([.. Networks(root, "website_peers").Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]);
+    public static JsonArray ParseWebsitePeers(JsonObject root) => new([.. Networks(root, "website_peers", strict: true).Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]);
 
     /// <summary>`web_cookie_outside` (`revoke`, `refuse`, `alert` or `off`) and `session_rule_a`, `session_rule_c`, `session_rule_d` (`revoke`, `alert` or `off`): what each rule of the session guard does when it fires; absent: `revoke`. The four as one object (<see cref="SessionRules.Of"/>).
     /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>

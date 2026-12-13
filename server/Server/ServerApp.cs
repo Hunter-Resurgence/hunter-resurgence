@@ -100,7 +100,7 @@ public static class ServerApp
         if (o.Game.State is { } ipState) IpBans.For(ipState, o.TrustedProxies, o.Game.Cfg, o.CloudflareHttp);  // the bans of addresses: the trusted proxies are never banned, the Cloudflare rule mirrors them (docs/server.md#network-logs)
         if (o.Game.State is { } guarded)  // the rules against a copied cookie session, and their alerts to the review channel (docs/server.md#session-guard)
         {
-            guarded.Guard.WebsitePeers = o.WebsitePeers ?? [];
+            guarded.Guard.WebsitePeers = o.WebsitePeers ?? [];  // the rules are read from the settings by the caller (Program) or stay revoke
             guarded.Guard.Post = text => Alerts.Review(o.Game.Cfg, text);
         }
         if (o.Game.State is { Online: true } && SteamLicence.FromCfg(o.Game.Cfg, o.LicenceHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 1 << 20 }) is { } licence)
@@ -244,6 +244,12 @@ public static class ServerApp
                     ctx.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = limit;  // a chunked body has no length to check
                 }
             }
+            await next();
+        });
+        app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten
+        // the session guard: after routing, which says whether the request is for a real data endpoint
+        app.Use(async (ctx, next) =>
+        {
             // a signed-in request records its account's address; one from a banned address ends the session (the player is signed out)
             var signedIn = o.Game.State;
             string? sessionCookie = null;
@@ -252,8 +258,23 @@ public static class ServerApp
             if (signedIn is not null && SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie)
             {
                 var (ip, from, network) = (ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
+                // what routing found: a real data endpoint is one with this method that is no catch-all (a stale link, a GET of a POST-only route and the replay's fallback are not)
+                var endpoint = ctx.GetEndpoint() as RouteEndpoint;
+                var dataEndpoint = endpoint is not null && !endpoint.RoutePattern.Parameters.Any(p => p.IsCatchAll) && endpoint.Metadata.GetMetadata<HttpMethodMetadata>() is { } methods && methods.HttpMethods.Contains(ctx.Request.Method);
+                var headers = ctx.Request.Headers;
+                var navigation = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)
+                    ? headers["Sec-Fetch-Mode"].ToString() == "navigate" || headers["Sec-Fetch-Dest"].ToString() is "document" or "iframe" or "frame" : false;
                 var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
-                    : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network));
+                    : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation));
+                if (outcome is SessionGuard.Outcome.Refused or SessionGuard.Outcome.Rejected)
+                {
+                    // the website-session rule: the guard answers itself, the route never runs (a route that serves without a session, like the catalogue, would otherwise answer a copied cookie)
+                    if (outcome == SessionGuard.Outcome.Rejected) ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);
+                    ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    ctx.Response.Headers.CacheControl = "no-store";
+                    await ctx.Response.WriteAsJsonAsync(new { status = "signed_out", error = "signed_out", message = "Sign in first." });
+                    return;
+                }
                 if (outcome != SessionGuard.Outcome.Pass)
                 {
                     // this request goes on without the session whatever the database says at this moment (a parallel one may not have ended it yet), and the browser stops sending it
@@ -267,7 +288,6 @@ public static class ServerApp
             if (sessionCookie is not null && readRefused.Value && ctx.Response.StatusCode == StatusCodes.Status429TooManyRequests)
                 signedIn!.Guard.Refused(sessionCookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
         });
-        app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten
         // failures, binding failures and unknown admin paths as problem details too; scoped, the replay's empty replies
         // and the game hosts' failures stay as they were. A bad request keeps its status: a Development host
         // (ASPNETCORE_ENVIRONMENT) throws on a body it cannot bind instead of answering 400
@@ -327,23 +347,36 @@ public static class ServerApp
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("clearing of old addresses: " + e.Message); }  // retried the next day
                 try
                 {
-                    kept.FlushReadDays();  // today's counts so far (the day's end saves the rest), then the ones past 14 days go
-                    kept.Store.PurgeReadDays(Store.Now());
                     CrashReports.Purge(kept.Store, Store.Now());
                     app.Services.GetService<ProblemReports>()?.Purge(Store.Now());
                     kept.Store.PurgeDeletions(Store.Now());
                 }
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("purge of reports and deletion records: " + e.Message); }  // retried the next day
             }
+            // the read counts (14 days from the day's start) and the sessions' browser details (gone with the session, 30 days after its last use) go within the hour
+            void PurgeSessions()
+            {
+                try
+                {
+                    kept.FlushReadDays();  // today's counts so far (the day's end saves the rest)
+                    kept.Store.PurgeReadDays(Store.Now());
+                    kept.Store.PurgeExpired();
+                }
+                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("purge of read counts and expired sessions: " + e.Message); }  // retried within the hour
+            }
             Purge();
+            PurgeSessions();
             app.Lifetime.ApplicationStopping.Register(kept.FlushReadDays);  // a restart loses at most what the day counted since the last purge if the process is killed
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {
-                using var daily = new PeriodicTimer(TimeSpan.FromDays(1));
+                using var hourly = new PeriodicTimer(TimeSpan.FromHours(1));
                 try
                 {
-                    while (await daily.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
-                        Purge();
+                    for (var tick = 1; await hourly.WaitForNextTickAsync(app.Lifetime.ApplicationStopping); tick++)
+                    {
+                        PurgeSessions();
+                        if (tick % 24 == 0) Purge();
+                    }
                 }
                 catch (OperationCanceledException) { }
             }));

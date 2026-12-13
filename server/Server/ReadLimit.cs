@@ -40,46 +40,49 @@ public sealed partial class State
     long readDay = long.MinValue;
 
     /// <summary>Count one profile or hunt read of the account: false, nothing counted, past <see cref="ReadsPerMinute"/> in the last minute or, when set, <see cref="ReadRefusePerDay"/> today
-    /// (the route answers 429 `rate_limited`, or the game's empty reply). The 60th read of a minute and the 600th of a day alert (<see cref="ReadAlert"/>) and are answered.</summary>
+    /// (the route answers 429 `rate_limited`, or the game's empty reply). The 60th read of a minute and the 600th of a day alert (<see cref="ReadAlert"/>) and are answered. The check and the count are one step under the lock,
+    /// so parallel reads cannot all pass the day's cap; a refusal by the day's cap is not a refused read for rule A (<see cref="ReadRefusal"/>), the client cannot get past it by waiting a minute.</summary>
     public bool ReadAllowed(long account)
     {
-        var perDay = ReadRefusePerDay;
-        if (perDay > 0)
+        List<(long Account, int Reads, int Peak)>? ended;
+        long endedDay;
+        int inMinute = 0, reads = 0, perDay = ReadRefusePerDay;
+        bool day = false, minute = false;
+        lock (readTimes)
         {
-            int today;
-            lock (readTimes) today = readDay == (long)Clock() / 86400 && readDays.TryGetValue(account, out var counted) ? counted.Reads : 0;
-            if (today >= perDay) return ReadRefused(account, $"{perDay} profile or hunt reads a day");
+            (ended, endedDay) = RollDay();
+            var (n, peak) = readDays.GetValueOrDefault(account);
+            if (perDay > 0 && n >= perDay) day = true;
+            else if (!Take(account, Cap.Read, ReadsPerMinute, 60, out inMinute)) minute = true;
+            else readDays[account] = (reads = n + 1, Math.Max(peak, inMinute));
         }
-        if (!Take(account, Cap.Read, ReadsPerMinute, 60, out var inMinute)) return ReadRefused(account, $"{ReadsPerMinute} profile or hunt reads a minute");
-        var reads = CountRead(account, inMinute);
+        if (ended is { Count: > 0 }) SaveReadDays(endedDay, ended, say: true);
+        if (day) return Refused(account, $"{perDay} profile or hunt reads a day");
+        if (minute) return ReadRefused(account, $"{ReadsPerMinute} profile or hunt reads a minute");
         if (inMinute >= ReadAlertPerMinute) Alert(account, $"{ReadAlertPerMinute} profile or hunt reads a minute (alert only)");
         else if (reads >= ReadAlertPerDay) Alert(account, $"{ReadAlertPerDay} profile or hunt reads a day (alert only)");
         return true;
     }
 
-    /// <summary>One read of the account counted for today (the day's end writes it, <see cref="FlushReadDays"/>), with the busiest minute so far; the account's reads today.</summary>
-    int CountRead(long account, int inMinute)
+    /// <summary>The seconds a refused account waits (the `Retry-After` of the 429): to 00:00 UTC when today's cap is spent, else a minute.</summary>
+    public int ReadRetryAfter(long account)
     {
-        List<(long Account, int Reads, int Peak)>? ended = null;
-        long endedDay;
-        int reads;
-        lock (readTimes)
-        {
-            var day = (long)Clock() / 86400;
-            endedDay = readDay;
-            if (day != readDay)
-            {
-                ended = [.. readDays.Select(kv => (kv.Key, kv.Value.Reads, kv.Value.Peak))];
-                (readDay, readDays) = (day, []);
-            }
-            var (n, peak) = readDays.GetValueOrDefault(account);
-            readDays[account] = (reads = n + 1, Math.Max(peak, inMinute));
-        }
-        if (ended is { Count: > 0 }) SaveReadDays(endedDay, ended, say: true);
-        return reads;
+        var (perDay, now) = (ReadRefusePerDay, (long)Clock());
+        lock (readTimes) return perDay > 0 && readDay == now / 86400 && readDays.GetValueOrDefault(account).Reads >= perDay ? (int)(86400 - now % 86400) : 60;
     }
 
-    /// <summary>Writes the counts of the day in progress to `read_days` (kept 14 days; a later write of the day keeps the larger of each number): at shutdown and in the daily purge, so a restart loses little. The day's end does it itself (<see cref="CountRead"/>) and then says the busiest minute and day in the log.</summary>
+    (List<(long Account, int Reads, int Peak)>? Ended, long Day) RollDay()
+    {
+        var day = (long)Clock() / 86400;
+        if (day == readDay) return (null, 0);
+        var (ended, endedDay) = ((List<(long Account, int Reads, int Peak)>?)[.. readDays.Select(kv => (kv.Key, kv.Value.Reads, kv.Value.Peak))], readDay);
+        readDay = day;
+        try { readDays = Store.ReadDay(day).ToDictionary(r => r.Account, r => (r.Reads, r.Peak)); }
+        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { readDays = []; ReadLog($"read counts: today's saved counts not read: {e.Message}"); }
+        return (ended, endedDay);
+    }
+
+    /// <summary>Writes the counts of the day in progress to `read_days` (kept 14 days; a later write of the day keeps the larger of each number): at shutdown and in the hourly purge, so a restart loses little. The day's end does it itself (<see cref="RollDay"/>) and then says the busiest minute and day in the log.</summary>
     public void FlushReadDays()
     {
         List<(long Account, int Reads, int Peak)> rows;
@@ -90,6 +93,17 @@ public sealed partial class State
             rows = [.. readDays.Select(kv => (kv.Key, kv.Value.Reads, kv.Value.Peak))];
         }
         if (rows.Count > 0) SaveReadDays(day, rows, say: false);
+    }
+
+    /// <summary>Today's counts of an account that took another id (a restore's adoption, after its commit) go on under the new id; a count held for an id that is gone otherwise is dropped at its flush (<see cref="Store.SaveReadDay"/>), never written under the old number.</summary>
+    public void MoveReadCounts(long from, long to)
+    {
+        lock (readTimes)
+        {
+            if (!readDays.Remove(from, out var moved)) return;
+            var (reads, peak) = readDays.GetValueOrDefault(to);
+            readDays[to] = (reads + moved.Reads, Math.Max(peak, moved.Peak));
+        }
     }
 
     void SaveReadDays(long day, List<(long Account, int Reads, int Peak)> rows, bool say)

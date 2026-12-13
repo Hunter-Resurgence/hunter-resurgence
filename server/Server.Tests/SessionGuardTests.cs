@@ -19,6 +19,9 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     const string FirefoxIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15";
     const string ChromeIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1";
     const string EdgeIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/131.0.2903.92 Version/18.0 Mobile/15E148 Safari/605.1.15";
+    const string ChromeTablet = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36";
+    const string ChromeTabletDesktop = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36";
+    const string FirefoxAndroid = "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0";
     const string Launcher = "HunterResurgence-Launcher/0.61.0";
     static readonly IPAddress Site = IPAddress.Parse("172.30.10.3"), Outside = IPAddress.Parse("203.0.113.5"), Caddy = IPAddress.Parse("172.30.10.2");
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
@@ -53,8 +56,8 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
 
     static WebClient Web(string agent = Chrome, bool? fetch = true, string? platform = null, string? mobile = null, string? lang = "en-US") => new(agent, platform, mobile, lang, fetch);
 
-    SessionGuard.Outcome Before(string cookie, string path = "/hunters/someone", IPAddress? peer = null, string agent = Chrome, WebClient? web = null, string method = "GET") =>
-        Guard.Before(new(cookie, method, path, peer ?? Outside, agent, web, "198.51.100.9", "FR", "64496"));
+    SessionGuard.Outcome Before(string cookie, string path = "/hunters/someone", IPAddress? peer = null, string agent = Chrome, WebClient? web = null, string method = "GET", bool data = true, bool navigation = false) =>
+        Guard.Before(new(cookie, method, path, peer ?? Outside, agent, web, "198.51.100.9", "FR", "64496", data, navigation));
 
     bool Alive(string cookie) => state.Store.ResolveWebSession(cookie) is not null;
 
@@ -65,7 +68,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     {
         var account = Account();
         var (copied, launcher, other) = (Session(account), Session(account, "app", launcher: true), Session(account));
-        Assert.Equal(SessionGuard.Outcome.Revoked, Before(copied));
+        Assert.Equal(SessionGuard.Outcome.Rejected, Before(copied));  // revoked, and the guard answers the 401 itself
         Assert.False(Alive(copied));
         Assert.True(Alive(launcher));  // the account's other sessions stay
         Assert.True(Alive(other));
@@ -92,7 +95,25 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     public void EachDataRouteIsOneThatABrowserNeverAsks(string path)
     {
         Assert.True(SessionGuard.IsDataRoute(path));
-        Assert.Equal(SessionGuard.Outcome.Revoked, Before(Session(Account()), path));
+        Assert.Equal(SessionGuard.Outcome.Rejected, Before(Session(Account()), path));
+    }
+
+    [Fact]
+    public void ANavigationOrARequestForNoDataEndpointFromOutsideIsRefusedAndTheSessionStays()
+    {
+        // a link followed to a data path (SameSite=Lax sends the cookie on a top-level GET), a stale link and a GET of a POST-only route: the 401, no revoke, no alert
+        var cookie = Session(Account());
+        Assert.Equal(SessionGuard.Outcome.Refused, Before(cookie, "/account/devices", navigation: true));
+        Assert.Equal(SessionGuard.Outcome.Refused, Before(cookie, "/account/no-such-page", data: false));
+        Assert.Equal(SessionGuard.Outcome.Refused, Before(cookie, "/auth/launch", data: false));
+        Assert.True(Alive(cookie));
+        Assert.Empty(alerts);
+        Assert.Equal(3, logs.Count(l => l.Contains("refused, a navigation") || l.Contains("refused, no data endpoint")));
+        Guard.Modes = new(WebCookie: RuleMode.Alert);  // alert only: answered as before
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/devices", navigation: true));
+        Guard.Modes = new();
+        Assert.Equal(SessionGuard.Outcome.Rejected, Before(cookie, "/account/devices"));  // the same session asked by a script: revoked
+        Assert.False(Alive(cookie));
     }
 
     [Theory]
@@ -140,14 +161,14 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     public void AProxyIsOutsideEvenThoughItIsTrustedAndTheSitesAddressInTheForwardedHeaderIsNoPeer()
     {
         var cookie = Session(Account());
-        Assert.Equal(SessionGuard.Outcome.Revoked, Before(cookie, peer: Caddy));
+        Assert.Equal(SessionGuard.Outcome.Rejected, Before(cookie, peer: Caddy));
         var again = Session(Account());
-        Assert.Equal(SessionGuard.Outcome.Revoked, Before(again, peer: IPAddress.Parse("::ffff:172.30.10.2")));
+        Assert.Equal(SessionGuard.Outcome.Rejected, Before(again, peer: IPAddress.Parse("::ffff:172.30.10.2")));
         Assert.True(Guard.IsWebsite(IPAddress.Parse("::ffff:172.30.10.3")));  // an IPv4-mapped peer is its IPv4 address
     }
 
     [Theory]
-    [InlineData(RuleMode.Revoke, SessionGuard.Outcome.Revoked, false, "session revoked")]
+    [InlineData(RuleMode.Revoke, SessionGuard.Outcome.Rejected, false, "session revoked")]
     [InlineData(RuleMode.Refuse, SessionGuard.Outcome.Refused, true, "session refused")]
     [InlineData(RuleMode.Alert, SessionGuard.Outcome.Pass, true, "alert only")]
     [InlineData(RuleMode.Off, SessionGuard.Outcome.Pass, true, null)]
@@ -185,7 +206,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     public void TheSixthAccountInAnHourTripsTheBreakerWithOneAlertAndNoMoreRevokes()
     {
         var sessions = Enumerable.Range(0, 8).Select(_ => Session(Account())).ToList();
-        for (var i = 0; i < 5; i++) Assert.Equal(SessionGuard.Outcome.Revoked, Before(sessions[i]));
+        for (var i = 0; i < 5; i++) Assert.Equal(SessionGuard.Outcome.Rejected, Before(sessions[i]));
         Assert.Equal(5, alerts.Count);
         Assert.Equal(SessionGuard.Outcome.Pass, Before(sessions[5]));  // the 6th: answered, only alerted
         Assert.True(Alive(sessions[5]));
@@ -199,7 +220,25 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.True(Alive(sessions[6]));
         Assert.Equal(["website session"], Guard.Tripped());
         Guard.Reset();
-        Assert.Equal(SessionGuard.Outcome.Revoked, Before(sessions[7]));
+        Assert.Equal(SessionGuard.Outcome.Rejected, Before(sessions[7]));
+    }
+
+    [Fact]
+    public void TheTripAlertPassesTheHourlyCapAndTheSixthAccountsOwnAlertDoesNot()
+    {
+        // the 20 alerts of the hour are spent: the trip, which says a rule is wrong, is the one alert past the cap; the sixth account's own alert counts in the cap like any other
+        for (var i = 0; i < SessionGuard.AlertsPerHour; i++) Guard.Raise(Account(), "\U0001F6A8", "filler");
+        for (var i = 0; i < 6; i++) Before(Session(Account()));
+        Assert.Equal(SessionGuard.AlertsPerHour + 1, alerts.Count);
+        Assert.Contains("**rule tripped: check website_peers**", alerts[^1]);
+        // with room in the cap the sixth account says both: the trip, then its own alert (only alerted)
+        now += 3600;
+        Guard.Reset();
+        alerts.Clear();
+        for (var i = 0; i < 6; i++) Before(Session(Account()));
+        Assert.Equal(7, alerts.Count);
+        Assert.Contains("**rule tripped: check website_peers**", alerts[5]);
+        Assert.Contains("rule tripped, only alerted", alerts[6]);
     }
 
     [Fact]
@@ -337,6 +376,22 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Equal(SessionGuard.Outcome.Revoked, Before(cookie, "/", Site, web: Web(FirefoxIos)));  // two phone browsers
     }
 
+    [Theory]
+    [InlineData(ChromeTablet, ChromeTabletDesktop)]
+    [InlineData(ChromeTabletDesktop, ChromeTablet)]
+    public void ChromeOnAnAndroidTabletMovingToDesktopModeAndBackOnlyAlerts(string first, string second)
+    {
+        // both agents come with the mobile hint 0: the OS moves between Android and Linux and nothing else
+        var cookie = Session(Account());
+        Before(cookie, "/", Site, web: Web(first, mobile: "?0"));
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/", Site, web: Web(second, mobile: "?0")));
+        Assert.True(Alive(cookie));
+        Assert.Contains("phone or desktop mode, alert only", Assert.Single(alerts));
+        var other = Session(Account());
+        Before(other, "/", Site, web: Web(FirefoxAndroid, mobile: "?0"));
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(other, "/", Site, web: Web(second, mobile: "?0")));  // another family is still another browser
+    }
+
     [Fact]
     public void EveryFiringRuleLeavesALogLineEvenWhenItsAlertIsThrottled()
     {
@@ -461,6 +516,49 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         }
         Assert.True(Alive(cookie));
         Assert.Empty(alerts);
+    }
+
+    [Fact]
+    public void TheSweepKeepsTheLiveRefusalsOfASessionWhoseOldestIsOver()
+    {
+        var cookie = Session(Account());
+        Refuse(cookie, 1);
+        now += SessionGuard.RefusalSeconds - 1;
+        Refuse(cookie, 28);
+        Assert.True(Alive(cookie));
+        now += 1;  // the first is over and the sweep runs: the 28 stay
+        Refuse(cookie, 1);
+        Assert.True(Alive(cookie));
+        Refuse(cookie, 1);  // the 30th in ten minutes
+        Assert.False(Alive(cookie));
+    }
+
+    [Fact]
+    public void ARefusalByTheDaysCapIsNoRefusedReadForRuleAAndSaysToWaitTillMidnight()
+    {
+        state.ReadRefusePerDay = 3;
+        now = 1_900_000_000 - 1_900_000_000 % 86400 + 86_000;  // 400 s before midnight UTC
+        var box = new System.Runtime.CompilerServices.StrongBox<bool>();
+        State.ReadRefusal.Value = box;
+        for (var i = 0; i < 3; i++) Assert.True(state.ReadAllowed(7));
+        Assert.False(state.ReadAllowed(7));
+        Assert.False(box.Value);  // waiting a minute does not help: the clients are not held to it
+        Assert.Equal(400, state.ReadRetryAfter(7));
+        Assert.Equal(60, state.ReadRetryAfter(8));
+        state.ReadRefusePerDay = 0;
+        for (var i = 0; i < State.ReadsPerMinute; i++) state.ReadAllowed(9);
+        Assert.False(state.ReadAllowed(9));
+        Assert.True(box.Value);  // the minute's cap is the one rule A counts
+        State.ReadRefusal.Value = null;
+    }
+
+    [Fact]
+    public void ParallelReadsNeverPassTheDaysCapTogether()
+    {
+        state.ReadRefusePerDay = 100;
+        var allowed = 0;
+        Parallel.For(0, 110, _ => { if (state.ReadAllowed(7)) Interlocked.Increment(ref allowed); });
+        Assert.Equal(100, allowed);
     }
 
     [Theory]
@@ -720,6 +818,9 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         using (var con = state.Store.Open())
             con.Exec("UPDATE web_sessions SET expires_ts = ? WHERE account_id = ?", Store.Now() - 1, account);
         Assert.Null(state.Store.ResolveWebSession(cookie));
+        state.Store.PurgeExpired();  // the hourly purge: the ended session's row, its browser details with it, goes without a restart
+        using (var con = state.Store.Open())
+            Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM web_sessions WHERE account_id = ?", account));
     }
 
     [Fact]
@@ -791,6 +892,66 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Equal(HttpStatusCode.Unauthorized, (await Send("GET", "/account/devices", mine)).Status);
     }
 
+    // ---- the website-session rule through the real pipeline: the guard's own 401, and what it keeps
+
+    async Task<(HttpStatusCode Status, string Body, string[] Cookies)> Ask(string method, string path, string cookie, params (string Name, string Value)[] headers)
+    {
+        using var request = new HttpRequestMessage(new HttpMethod(method), "http://web.test" + path);
+        request.Headers.Add("Cookie", "hr_session=" + cookie);
+        foreach (var (name, value) in headers) request.Headers.TryAddWithoutValidation(name, value);
+        using var response = await server!.Http.SendAsync(request, TestContext.Current.CancellationToken);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), response.Headers.TryGetValues("Set-Cookie", out var set) ? [.. set] : []);
+    }
+
+    [Fact]
+    public async Task ThroughTheServerTheGuardAnswersTheSignedOutBodyItselfAndANavigationKeepsTheSession()
+    {
+        Settings.TryNetwork("10.9.9.9", out var elsewhere);
+        await Start([elsewhere]);
+        var cookie = Session(Account());
+        // a followed link, a stale link and a GET of a POST-only route: the 401, the session stays, the cookie is not cleared
+        foreach (var (method, path, headers) in new (string, string, (string, string)[])[]
+                 {
+                     ("GET", "/account/devices", [("Sec-Fetch-Mode", "navigate"), ("Sec-Fetch-Dest", "document")]),
+                     ("GET", "/account/no-such-page", []),
+                     ("GET", "/auth/launch", []),
+                 })
+        {
+            var (status, body, set) = await Ask(method, path, cookie, headers);
+            Assert.Equal(HttpStatusCode.Unauthorized, status);
+            Assert.Equal("signed_out", (string)JsonNode.Parse(body)!["error"]!);
+            Assert.Empty(set);
+            Assert.True(Alive(cookie));
+        }
+        Assert.Empty(alerts);
+        // a route that answers without a session (the catalogue's reserves) and /auth/me: the guard's body, the route never runs
+        foreach (var path in new[] { "/catalog/reserves", "/auth/me" })
+        {
+            var copied = Session(Account());
+            var (status, body, set) = await Ask("GET", path, copied);
+            Assert.Equal(HttpStatusCode.Unauthorized, status);
+            var json = JsonNode.Parse(body)!;
+            Assert.Equal(("signed_out", "signed_out"), ((string)json["status"]!, (string)json["error"]!));
+            Assert.Contains(set, c => c.StartsWith("hr_session=; Path=/; Max-Age=0"));
+            Assert.False(Alive(copied));
+        }
+    }
+
+    [Fact]
+    public async Task ThroughTheServerOnePagesParallelRequestsAreOneRevoke()
+    {
+        Settings.TryNetwork("10.9.9.9", out var elsewhere);
+        await Start([elsewhere]);
+        var account = Account();
+        var copied = Session(account);
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Ask("GET", "/auth/me", copied)));
+        Assert.Contains("\U0001F36A", Assert.Single(alerts));
+        Assert.Single(logs, l => l.Contains("session revoked"));
+        now += 4000;  // past the account's alert hour
+        Before(Session(account));
+        Assert.Contains("sessions revoked of this account: 2", alerts[^1]);  // the second revoke, not the ninth
+    }
+
     // ---- 3: the read caps
 
     [Fact]
@@ -851,32 +1012,76 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     {
         var log = new List<string>();
         state.ReadLog = log.Add;
+        var (a, b) = (Account(), Account());
         var day = (long)now / 86400;
-        for (var i = 0; i < 70; i++) state.ReadAllowed(7);  // 70 in one minute
+        for (var i = 0; i < 70; i++) state.ReadAllowed(a);  // 70 in one minute
         now += 120;
-        for (var i = 0; i < 5; i++) state.ReadAllowed(7);
-        state.ReadAllowed(8);
+        for (var i = 0; i < 5; i++) state.ReadAllowed(a);
+        state.ReadAllowed(b);
         now = (day + 1) * 86400 + 10;
-        state.ReadAllowed(7);  // the first read of the next day writes the day before
-        Assert.Equal([(day, 75L, 70L)], state.Store.ReadDaysOf(7));
-        Assert.Equal([(day, 1L, 1L)], state.Store.ReadDaysOf(8));
+        state.ReadAllowed(a);  // the first read of the next day writes the day before
+        Assert.Equal([(day, 75L, 70L)], state.Store.ReadDaysOf(a));
+        Assert.Equal([(day, 1L, 1L)], state.Store.ReadDaysOf(b));
         var line = Assert.Single(log);
-        Assert.Contains("2 accounts read, busiest minute 70 (account 7), most in the day 75 (account 7)", line);
-        state.FlushReadDays();  // today's so far, as the daily purge and the shutdown do
-        Assert.Equal([(day + 1, 1L, 1L), (day, 75L, 70L)], state.Store.ReadDaysOf(7));
+        Assert.Contains($"2 accounts read, busiest minute 70 (account {a}), most in the day 75 (account {a})", line);
+        state.FlushReadDays();  // today's so far, as the hourly purge and the shutdown do
+        Assert.Equal([(day + 1, 1L, 1L), (day, 75L, 70L)], state.Store.ReadDaysOf(a));
         Assert.Single(log);  // only the day's end says it
-        Assert.Equal(0, state.Store.PurgeReadDays((long)now));
-        Assert.Equal(3, state.Store.PurgeReadDays((long)now + 15L * 86400));  // the day before and today are older than 14 days
-        Assert.Empty(state.Store.ReadDaysOf(7));
+        Assert.Equal(0, state.Store.PurgeReadDays((day + 14) * 86400 - 1));  // the day began 14 days ago less a second: kept
+        Assert.Equal(2, state.Store.PurgeReadDays((day + 14) * 86400));  // 14 days after the day began: gone, without a restart
+        Assert.Equal([(day + 1, 1L, 1L)], state.Store.ReadDaysOf(a));
     }
 
     [Fact]
-    public void ReadCountsGoWithTheAccount()
+    public void ARestartGoesOnFromTheDaysSavedCountsAndTheDaysCapStill()
+    {
+        var account = Account();
+        for (var i = 0; i < 400; i++)
+        {
+            state.ReadAllowed(account);
+            if (i % 100 == 99) now += 60;
+        }
+        state.FlushReadDays();  // the shutdown
+        var next = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Clock = () => now, ReadRefusePerDay = 650 };
+        for (var i = 0; i < 300; i++)
+        {
+            if (i < 250) Assert.True(next.ReadAllowed(account));
+            else Assert.False(next.ReadAllowed(account));  // 650 in the day, the first stretch's 400 included
+            if (i % 100 == 99) now += 60;
+        }
+        next.FlushReadDays();
+        Assert.Equal(650L, state.Store.ReadDaysOf(account).Single().Reads);
+    }
+
+    [Fact]
+    public void ReadCountsGoWithTheAccountAndAFlushNeverBringsThemBack()
     {
         var account = Account();
         state.Store.SaveReadDay(account, 20_000, 5, 3);
-        state.Store.DeleteAccount(account);
+        state.ReadAllowed(account);  // a count in memory
+        new Store(Db).DeleteAccount(account);  // by the command line, while the server holds it
+        state.FlushReadDays();
         Assert.Empty(state.Store.ReadDaysOf(account));
+        using var con = state.Store.Open();
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM read_days WHERE account_id = ?", account));
+    }
+
+    [Fact]
+    public void ReadCountsInMemoryMoveWithAnAdoptedAccount()
+    {
+        var (from, to) = (Account(), state.Store.NextServerId());
+        for (var i = 0; i < 3; i++) state.ReadAllowed(from);
+        using (var con = state.Store.Open(from))
+        {
+            con.Begin();
+            Restorer.Adopt(con, from, to);
+            con.Commit();
+        }
+        state.MoveReadCounts(from, to);
+        state.ReadAllowed(to);
+        state.FlushReadDays();
+        Assert.Empty(state.Store.ReadDaysOf(from));
+        Assert.Equal(4L, state.Store.ReadDaysOf(to).Single().Reads);
     }
 
     [Fact]

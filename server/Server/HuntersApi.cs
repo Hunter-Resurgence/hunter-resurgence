@@ -15,8 +15,8 @@ public static class HuntersApi
     /// <summary>The species boards: the rows of the overview for each species and of a page of a species' top 100.</summary>
     public const int OverviewTop = 3, SpeciesPage = 25;
 
-    static Reply Json(int status, JsonNode body) =>
-        new(status, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], Py.DumpBytes(body), "hunters");
+    static Reply Json(int status, JsonNode body, int retryAfter = 0) =>
+        new(status, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), .. retryAfter > 0 ? [("Retry-After", retryAfter.ToString())] : Array.Empty<(string, string)>()], Py.DumpBytes(body), "hunters");
 
     /// <summary>The reply of a /hunters/ route to a request without a session: as the account routes refuse it.</summary>
     static Reply SignedOut => Json(401, new JsonObject { ["status"] = "signed_out", ["message"] = "Sign in first." });
@@ -32,7 +32,7 @@ public static class HuntersApi
             {
                 if (SignedIn(f.HttpContext) is not { } account) return SignedOut;
                 // every read counts in the player's read limit (State.ReadAllowed): walking the profiles is slow and raises the alert
-                if (!state.ReadAllowed(account)) return Json(429, new JsonObject { ["status"] = "rate_limited", ["message"] = "Too many reads: wait a minute." });
+                if (!state.ReadAllowed(account)) return Json(429, new JsonObject { ["status"] = "rate_limited", ["message"] = "Too many reads: wait a minute." }, state.ReadRetryAfter(account));
                 return await next(f);
             });
 

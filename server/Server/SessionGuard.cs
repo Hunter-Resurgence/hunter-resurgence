@@ -13,6 +13,12 @@ public enum RuleMode { Revoke, Refuse, Alert, Off }
 
 public enum Rule { WebCookie, Refusals, BrowserChange, LauncherAgent }
 
+/// <summary>What the guard decides by: the rules' settings and the website's addresses, published together as one immutable value (a request reads it once, so it never meets the new peers with the old modes or the reverse).</summary>
+public sealed record GuardConfig(SessionRules Modes, IReadOnlyList<IPNetwork> Peers)
+{
+    public static readonly GuardConfig Default = new(new SessionRules(), []);
+}
+
 /// <summary>The setting of each rule (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`); the default of each is Revoke.</summary>
 public sealed record SessionRules(RuleMode WebCookie = RuleMode.Revoke, RuleMode Refusals = RuleMode.Revoke, RuleMode BrowserChange = RuleMode.Revoke, RuleMode LauncherAgent = RuleMode.Revoke)
 {
@@ -102,11 +108,14 @@ public sealed class SessionGuard(Store store, Func<long> now)
     /// <summary>At most one alert per account in <see cref="AlertSeconds"/> and <see cref="AlertsPerHour"/> in all.</summary>
     public const int AlertSeconds = 3600, AlertsPerHour = 20;
 
-    /// <summary>The website's own addresses (setting `website_peers`; none: the website-session rule is off). Compared with the TCP peer, never with a header.</summary>
-    public IReadOnlyList<IPNetwork> WebsitePeers { get => peers; set => peers = value; }
-    volatile IReadOnlyList<IPNetwork> peers = [];
+    /// <summary>The settings in force, replaced as a whole (<see cref="GmBonusWatch"/> publishes the rules and the peers in one step).</summary>
+    public GuardConfig Config { get => config; set => config = value; }
+    volatile GuardConfig config = GuardConfig.Default;
 
-    public SessionRules Modes { get; set; } = new();
+    /// <summary>The website's own addresses (setting `website_peers`; none: the website-session rule is off). Compared with the TCP peer, never with a header.</summary>
+    public IReadOnlyList<IPNetwork> WebsitePeers { get => config.Peers; set => config = config with { Peers = value }; }
+
+    public SessionRules Modes { get => config.Modes; set => config = config with { Modes = value }; }
 
     /// <summary>Called with the text of every alert that passed the limits (the review channel).</summary>
     public Action<string>? Post { get; set; }
@@ -123,11 +132,13 @@ public sealed class SessionGuard(Store store, Func<long> now)
 
     // ---- the rules
 
-    public enum Outcome { Pass, Refused, Revoked }
+    /// <summary>Pass: nothing changes. Revoked: the session was deleted and the request goes on without its cookie. Refused and Rejected: the guard answers 401 itself and the route never runs (Refused keeps the session, Rejected has just deleted it and the cookie is cleared).</summary>
+    public enum Outcome { Pass, Refused, Revoked, Rejected }
 
     /// <summary>What a request carrying a session cookie shows the guard: its method and path, the TCP peer, its own User-Agent, what the website says about the browser (believed from <see cref="WebsitePeers"/> only), the address
-    /// the server worked out for it and the country and network a trusted proxy named (evidence for the alert).</summary>
-    public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn);
+    /// the server worked out for it and the country and network a trusted proxy named (evidence for the alert). <c>DataEndpoint</c>: routing matched a data endpoint (not a catch-all, with this method); <c>Navigation</c>: a browser's document navigation (`Sec-Fetch-Mode: navigate` or `Sec-Fetch-Dest: document`).</summary>
+    public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn,
+        bool DataEndpoint = true, bool Navigation = false);
 
     /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
     /// `/stats/hunting`, `/auth/me`, `/auth/launch` and `/auth/lodge_join`.</summary>
@@ -148,21 +159,30 @@ public sealed class SessionGuard(Store store, Func<long> now)
     }
 
     /// <summary>Whether the TCP peer is the website's server (<see cref="WebsitePeers"/>; a trusted proxy is not, unless it is listed there too).</summary>
-    public bool IsWebsite(IPAddress? peer) => InAny(peer, WebsitePeers);
+    public bool IsWebsite(IPAddress? peer) => InAny(peer, config.Peers);
 
     /// <summary>The rules that look at a request before it is answered. Revoked: the session is deleted and the request goes on without its cookie; Refused: the request goes on without it, the session stays; Pass: nothing changes.</summary>
     public Outcome Before(Probe p)
     {
         var s = store.FindWebSession(p.Cookie);
         if (s is null) return Outcome.Pass;
-        var website = IsWebsite(p.Peer);
+        var cfg = config;  // one snapshot for the whole decision
+        var website = InAny(p.Peer, cfg.Peers);
         var evidence = new Evidence(p.Method + " " + p.Path, p.Ip, p.Country, p.Asn);
-        // 1: a website session shown outside the website, on a route only the website's server asks (a browser never does; the launcher's session is an app one)
-        if (WebsitePeers.Count > 0 && s.Kind == "web" && !website && IsDataRoute(p.Path))
-            return Fire(Rule.WebCookie, s, evidence, "\U0001F36A", "Website session used outside the website");
+        // 1: a website session shown outside the website on a data route (a browser never asks for one; the launcher's session is an app one). Only a request routed to a real data endpoint
+        // by a script is revoked; a browser's document navigation, a path with no data endpoint and a method the route does not take are refused with the 401 and the session stays
+        if (cfg.Peers.Count > 0 && s.Kind == "web" && !website && IsDataRoute(p.Path))
+        {
+            if (p.DataEndpoint && !p.Navigation) return Fire(cfg, Rule.WebCookie, s, evidence, "\U0001F36A", "Website session used outside the website", reject: true);
+            if (cfg.Modes.WebCookie is RuleMode.Revoke or RuleMode.Refuse)
+            {
+                Note("website session", s, p.Navigation ? "refused, a navigation" : "refused, no data endpoint", evidence.Route);
+                return Outcome.Refused;
+            }
+        }
         // D: the launcher's own session, shown without the launcher's User-Agent
         if (s.Launcher && StatsApi.LauncherOf(p.Agent) is null)
-            return Fire(Rule.LauncherAgent, s, evidence, "\U0001F9EA", "Launcher session used without the launcher", [("rule", "D: no launcher User-Agent")]);
+            return Fire(cfg, Rule.LauncherAgent, s, evidence, "\U0001F9EA", "Launcher session used without the launcher", [("rule", "D: no launcher User-Agent")]);
         if (s.Kind != "web" || !website || p.Web is not { } web) return Outcome.Pass;
         // C: the browser changes; 1b: the page was fetched by a script
         if (web.Agent is not null)
@@ -171,13 +191,16 @@ public sealed class SessionGuard(Store store, Func<long> now)
             if (s.Browser is null || s.Browser == b.Key && (s.Label != b.Label || s.Lang != b.Lang)) store.SetBrowser(s.Hash, b.Key, b.Label, b.Lang);  // the first sight, and a browser update: the list shows the version it has now
             else if (s.Browser != b.Key)
             {
-                // whenever the phone-or-desktop flag flipped it only alerts, whatever else changed: "request desktop site" makes Firefox, Chrome and Edge for iOS send Safari's macOS User-Agent, and an iPad does by default
-                var mobile = s.Browser.EndsWith("|m", StringComparison.Ordinal);
+                // two changes only alert, whatever else changed: the phone-or-desktop flag flipped ("request desktop site" makes Firefox, Chrome and Edge for iOS send Safari's macOS User-Agent, and an iPad does by default),
+                // or one browser moved between Android and Linux (Chrome on an Android tablet sends "Linux; Android 10; K" and, in desktop mode, "X11; Linux x86_64", both with the mobile bit 0)
+                var parts = s.Browser.Split('|');
+                var (oldFamily, oldOs, mobile) = (parts[0], parts.Length > 1 ? parts[1] : "", s.Browser.EndsWith("|m", StringComparison.Ordinal));
+                var tabletMode = oldFamily == b.Family && oldOs != b.Os && oldOs is "Android" or "Linux" && b.Os is "Android" or "Linux";
                 var seen = new Evidence(evidence.Route, evidence.Ip, evidence.Country, evidence.Asn, $"{s.Label} \u2192 {b.Label}");
-                if (mobile == b.Mobile) return Fire(Rule.BrowserChange, s, seen, "\U0001F9ED", "One session, two browsers", once: "browser " + s.Hash, onceSeconds: 86400);
+                if (mobile == b.Mobile && !tabletMode) return Fire(cfg, Rule.BrowserChange, s, seen, "\U0001F9ED", "One session, two browsers", once: "browser " + s.Hash, onceSeconds: 86400);
                 if (Once("browser " + s.Hash, 86400))
                 {
-                    Note("C (phone or desktop flip)", s, "alert only", evidence.Route);
+                    Note("C (phone or desktop mode)", s, "alert only", evidence.Route);
                     Raise(s.Account, "\U0001F9ED", "One session, two browsers (phone or desktop mode, alert only)", s.Created, seen);
                 }
             }
@@ -195,13 +218,18 @@ public sealed class SessionGuard(Store store, Func<long> now)
     {
         var at = now();
         var hash = Store.Hash(cookie);
+        var cfg = config;
         int count;
         lock (gate)
         {
             if (at - sweptRefusals >= RefusalSeconds)
             {
                 sweptRefusals = at;
-                foreach (var (k, q) in refusals) if (q.Count == 0 || at - q.Peek() >= RefusalSeconds) refusals.Remove(k);
+                foreach (var (k, q) in refusals)
+                {
+                    while (q.Count > 0 && at - q.Peek() >= RefusalSeconds) q.Dequeue();  // only what is over: the live refusals of a session that keeps going stay
+                    if (q.Count == 0) refusals.Remove(k);
+                }
             }
             if (!refusals.TryGetValue(hash, out var times)) refusals[hash] = times = new();
             while (times.Count > 0 && at - times.Peek() >= RefusalSeconds) times.Dequeue();
@@ -209,31 +237,33 @@ public sealed class SessionGuard(Store store, Func<long> now)
             count = times.Count;
             if (count >= RefusalsToRevoke) refusals.Remove(hash);
         }
-        if (count < RefusalsToRevoke || Modes.Refusals == RuleMode.Off || store.FindWebSession(cookie) is not { Kind: not null } s) return;  // a session made before the kinds is answered as always
-        Fire(Rule.Refusals, s, new(method + " " + path, ip, country, asn), "\U0001F9EA", "Session keeps reading after refusals",
+        if (count < RefusalsToRevoke || cfg.Modes.Refusals == RuleMode.Off || store.FindWebSession(cookie) is not { Kind: not null } s) return;  // a session made before the kinds is answered as always
+        Fire(cfg, Rule.Refusals, s, new(method + " " + path, ip, country, asn), "\U0001F9EA", "Session keeps reading after refusals",
              [("rule", $"A: {count} refused reads in {RefusalSeconds / 60} minutes"), ("pages without a browser", Seen("script " + hash) ? "yes, within the hour" : null)]);
     }
 
     /// <summary>What an alert says about the request: its route, the address (with the country and network a trusted proxy named) and, for a change of browser, both browsers.</summary>
     public sealed record Evidence(string? Route, string? Ip, string? Country, string? Asn, string? Browsers = null);
 
-    Outcome Fire(Rule rule, Store.WebSession s, Evidence evidence, string emoji, string what, (string, object?)[]? extra = null, string? once = null, int onceSeconds = 0)
+    /// <param name="reject">The guard answers the request itself (401) instead of letting the route run: <see cref="Outcome.Rejected"/> after a revoke, <see cref="Outcome.Refused"/> for a refuse.</param>
+    Outcome Fire(GuardConfig cfg, Rule rule, Store.WebSession s, Evidence evidence, string emoji, string what, (string, object?)[]? extra = null, string? once = null, int onceSeconds = 0, bool reject = false)
     {
-        var mode = Modes.Of(rule);
+        var mode = cfg.Modes.Of(rule);
         if (mode == RuleMode.Off) return Outcome.Pass;
         var trip = false;
         if (mode is RuleMode.Revoke or RuleMode.Refuse && Trip(rule, s.Account)) (mode, trip) = (RuleMode.Alert, true);
         if (once is not null && mode != RuleMode.Revoke && !Once(once, onceSeconds)) return Outcome.Pass;  // an alert that is only an alert says it once, not at every request
         var verb = mode switch { RuleMode.Revoke => "session revoked", RuleMode.Refuse => "session refused", _ => trip ? "rule tripped, only alerted" : "alert only" };
-        Note(Name(rule), s, verb, evidence.Route);  // the log keeps what a throttled alert drops
         int? times = null;
         if (mode == RuleMode.Revoke)
         {
-            store.DeleteWebSessionHash(s.Hash);
+            // only the request that deletes the session counts and alerts: parallel requests of one page that read it before the delete are the same revoke
+            if (!store.DeleteWebSessionHash(s.Hash)) return reject ? Outcome.Rejected : Outcome.Revoked;
             lock (gate) times = revoked[s.Account] = revoked.GetValueOrDefault(s.Account) + 1;
         }
+        Note(Name(rule), s, verb, evidence.Route);  // the log keeps what a throttled alert drops
         Raise(s.Account, emoji, $"{what} \u2014 {verb}", s.Created, evidence, [.. extra ?? [], ("sessions revoked of this account", times is > 1 ? times : null)]);
-        return mode switch { RuleMode.Revoke => Outcome.Revoked, RuleMode.Refuse => Outcome.Refused, _ => Outcome.Pass };
+        return mode switch { RuleMode.Revoke => reject ? Outcome.Rejected : Outcome.Revoked, RuleMode.Refuse => Outcome.Refused, _ => Outcome.Pass };
     }
 
     // ---- the breaker

@@ -668,12 +668,12 @@ public static class AccountApi
                 {
                     ["devices"] = new JsonArray([.. state.Store.DevicesOf(account).Select(d => (JsonNode?)new JsonObject
                     {
-                        ["id"] = d.Id, ["kind"] = d.Kind ?? "", ["label"] = d.Label, ["lang"] = d.Lang, ["first"] = d.First, ["last"] = d.Last, ["current"] = d.Id == mine,
+                        ["id"] = d.Id, ["kind"] = d.Kind ?? "", ["label"] = d.Label, ["lang"] = d.Lang, ["first"] = d.First, ["last"] = d.Last, ["current"] = d.Id == mine, ["launcher"] = d.Launcher,
                     })]),
                 });
             })
             .WithName("AccountDevices").WithSummary("Where the player is signed in: the cookie sessions of the account, the latest use first")
-            .WithDescription("`{devices: [{id, kind, label, lang, first, last, current}]}`: `kind` is `web` (the website), `app` (the launcher or another app), `link` (the launcher's old start page) or empty (a sign-in made before the list); `label` the browser (`Firefox 133 · Windows`) or the launcher's version, null when not known yet; `lang` the browser's first language; `first` and `last` Unix seconds (an empty `kind` has them approximated from its expiry); `current` the session that asked. Game tokens are not listed.")
+            .WithDescription("`{devices: [{id, kind, label, lang, first, last, current, launcher}]}`: `kind` is `web` (the website), `app` (the launcher or another app; `launcher` says it is the launcher), `link` (the launcher's old start page) or empty (a sign-in made before the list); `label` the browser (`Firefox 133 · Windows`) or the launcher's version, null when not known yet; `lang` the browser's first language; `first` and `last` Unix seconds (an empty `kind` has them approximated from its expiry); `current` the session that asked. Game tokens are not listed.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/devices/revoke", async (HttpContext ctx) =>
