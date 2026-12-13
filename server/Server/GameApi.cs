@@ -199,7 +199,7 @@ public static class GameApi
                 if (!s.Online) return null;
                 foreach (var token in WithJsonToken(r))  // the first token that resolves wins, account and launch from the same row
                     if (s.Store.ResolveTokenWithLaunch(token) is var (account, launch))
-                        return new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = game.Tokens!.Jwt(account, launch) }), "state");
+                        return game.Tokens!.Jwt(account, launch, Store.Credential.OfToken(token)) is { } made ? new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = made }), "state") : Denied(game, r);
                 return Denied(game, r);
             };
             foreach (var (group, name) in new[] { (gs, "GameJwt"), (api, "ApiJwt") })
@@ -208,7 +208,7 @@ public static class GameApi
                      .Body<TokenForm>("application/json").Produces(200, contentType: "application/json");
             api.MapExactPost(game, OAUTH_TOKEN, r => !s.Online ? null : FormValue(r, "oauth_refresh_token") is { } refresh
                     && refresh.StartsWith(Lifetimes.RefreshPrefix, StringComparison.Ordinal) && s.Store.UseRefreshToken(refresh) is { } owner
-                    ? new(200, JsonAnyOrigin(), Py.DumpBytes(game.Tokens!.Renew(refresh, owner.Account, owner.Launch)), "state") : Denied(game, r))
+                    && game.Tokens!.Renew(refresh, owner.Account, owner.Launch) is { } renewed ? new(200, JsonAnyOrigin(), Py.DumpBytes(renewed), "state") : Denied(game, r))
                .WithName("RenewToken").WithSummary("A new access token for a refresh token")
                .WithDescription("`{access_token, refresh_token, expires, user_id, account_id}`; the refresh token is not rotated: it comes back as it came, and ends after 24 hours without a use or 7 days after its creation.")
                .Produces(200, contentType: "application/json");

@@ -24,6 +24,42 @@ public class RefreshTokenTests : StateTestBase
         return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Store.Hash(token)) as string;
     }
 
+    long Tokens(long account)
+    {
+        using var con = state.Store.Open();
+        return (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE account_id = ?", account)!;
+    }
+
+    [Fact]
+    public void ARefreshInFlightWhenTheCommandLineSignsOutKeepsNoToken()
+    {
+        var refresh = tokens.Refresh(9, GameTokens.GameScope, Store.NewLaunch());
+        var used = tokens.UseRefresh(refresh)!.Value;  // the refresh resolved its token
+        new Store(Db).SignOutEverywhere(9);  // another process (the admin command) commits before the new tokens are kept (#1761)
+        Assert.Null(tokens.Sign(9, "access", GameTokens.GameScope, Lifetimes.AccessJwt, used.Launch, Store.Credential.OfToken(refresh)));
+        Assert.Null(tokens.Renew(refresh, 9, used.Launch));
+        Assert.Equal(0, Tokens(9));
+        // the other order: kept first, then the sign-out ends it with the rest
+        var again = tokens.Refresh(9, GameTokens.GameScope, Store.NewLaunch());
+        var access = tokens.Sign(9, "access", GameTokens.GameScope, Lifetimes.AccessJwt, null, Store.Credential.OfToken(again));
+        Assert.Equal(9L, state.Store.ResolveToken(access!));
+        new Store(Db).SignOutEverywhere(9);
+        Assert.Equal(0, Tokens(9));
+    }
+
+    [Fact]
+    public void ALaunchWhoseCookieSessionEndedMeanwhileGetsNoUrlAndKeepsNoToken()
+    {
+        var cookie = Store.Credential.OfCookie(state.Store.CreateWebSession(9, TimeSpan.FromDays(30), "web", null, false));
+        Assert.NotNull(tokens.LaunchUrl(9, null, "en_US", cookie));
+        Assert.Equal(3, Tokens(9));  // session, access, refresh
+        new Store(Db).SignOutEverywhere(9);
+        Assert.Equal(0, Tokens(9));
+        Assert.Null(tokens.LaunchUrl(9, null, "en_US", cookie));
+        Assert.Null(state.Store.CreateTokenUnder(cookie, 9, Lifetimes.Session));
+        Assert.Equal(0, Tokens(9));
+    }
+
     (long Created, long Expires) Row(string token)
     {
         using var con = state.Store.Open();

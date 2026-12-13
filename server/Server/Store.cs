@@ -1634,20 +1634,42 @@ public sealed class Store
     /// database keeps only its hash, so this is the one time anyone sees it. lifetime null: it never expires. prefix:
     /// text in front of the random part (a JWT's header and payload). launch, idle: see <see cref="AddToken"/>.</summary>
     public string CreateToken(long accountId, TimeSpan? lifetime = null, string prefix = "", string? launch = null, TimeSpan? idle = null) =>
-        AddToken(prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(20)), accountId, lifetime, launch, idle);  // 40 hex, the shape of the game's session
+        CreateTokenUnder(null, accountId, lifetime, prefix, launch, idle)!;
+
+    /// <summary><see cref="CreateToken"/> kept only while <paramref name="under"/> is valid (<see cref="AddTokenUnder"/>); null when it is gone (null <paramref name="under"/>: always kept).</summary>
+    public string? CreateTokenUnder(Credential? under, long accountId, TimeSpan? lifetime = null, string prefix = "", string? launch = null, TimeSpan? idle = null)
+    {
+        var token = prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(20));  // 40 hex, the shape of the game's session
+        return AddTokenUnder(under, token, accountId, lifetime, launch, idle) ? token : null;
+    }
 
     /// <summary>Keep a token somebody else built (a signed JWT); returns it. <paramref name="launch"/> is the <see cref="NewLaunch"/> id of the game start the token belongs to. <paramref name="idle"/> makes it a refresh token:
     /// it ends after that long without a use (<see cref="UseRefreshToken"/>), or at its lifetime when that comes first.</summary>
     public string AddToken(string token, long accountId, TimeSpan? lifetime = null, string? launch = null, TimeSpan? idle = null)
+    {
+        AddTokenUnder(null, token, accountId, lifetime, launch, idle);
+        return token;
+    }
+
+    /// <summary>The credential a game token is issued under: a token of `tokens` (the refresh token, the game's session) or a cookie session of `web_sessions`, by its hash.</summary>
+    public readonly record struct Credential(bool WebSession, string Hash)
+    {
+        public static Credential OfToken(string token) => new(false, Store.Hash(token));
+        public static Credential OfCookie(string cookie) => new(true, Store.Hash(cookie));
+    }
+
+    /// <summary><see cref="AddToken"/>, but only while <paramref name="under"/> is still valid, checked by the INSERT itself: SQLite takes the write lock before the statement reads, so the check and the write are one step against every other writer
+    /// (Sign out everywhere ends the credential and every token of the account in one transaction, from this process or the command line's: one that commits first leaves nothing written here, one that commits after deletes it). False: nothing was kept.</summary>
+    public bool AddTokenUnder(Credential? under, string token, long accountId, TimeSpan? lifetime = null, string? launch = null, TimeSpan? idle = null)
     {
         var now = Now();
         using var con = Open();
         long? expires = lifetime is { } l ? now + (long)Math.Min(l.TotalSeconds, idle?.TotalSeconds ?? double.MaxValue) : idle is { } i ? now + (long)i.TotalSeconds : null;
         if (idle is not null && launch is not null && LaunchDeadline(con, accountId, launch) is { } deadline)
             expires = Math.Min(expires ?? deadline, deadline);  // a refresh token never outlives its launch's 7 days, whenever it was made
-        con.Exec("INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) VALUES (?, ?, ?, ?, ?, ?)",
-                 Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null);
-        return token;
+        var check = under is { } c ? $" WHERE EXISTS (SELECT 1 FROM {(c.WebSession ? "web_sessions" : "tokens")} WHERE hash = ?7 AND account_id = ?2 AND (expires_ts IS NULL OR expires_ts > ?3))" : "";
+        return con.Exec($"INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) SELECT ?1, ?2, ?3, ?4, ?5, ?6{check}",
+                        Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null, under?.Hash) > 0;
     }
 
     /// <summary>When a launch ends for good: <see cref="Lifetimes.Refresh"/> after its oldest token was made (null: no token of it yet).</summary>
@@ -1728,6 +1750,13 @@ public sealed class Store
 
     /// <summary>Seconds between two refresh tokens of one account still counted as one launch (<see cref="RetireLegacyRefresh"/>): the game asked every 10 to 15 minutes while it ran.</summary>
     const long LegacyLaunchGap = 1800;
+
+    /// <summary>Drop one token (a launch that could not be finished).</summary>
+    public void DeleteToken(string token)
+    {
+        using var con = Open();
+        con.Exec("DELETE FROM tokens WHERE hash = ?", Hash(token));
+    }
 
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
     /// client never checks a signature; the server does when a refresh token comes back.</summary>

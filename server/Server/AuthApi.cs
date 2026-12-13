@@ -100,8 +100,10 @@ public static class AuthApi
             }
         long? account = used?.Account;
         var launch = used?.Launch;
+        // the token the new ones are issued under: a Sign out everywhere (from any process) that ends it before they are kept leaves none of them, one after deletes them
+        var under = refresh is null ? (Store.Credential?)null : Store.Credential.OfToken(refresh);
         if (account is null && UploaderSession(game, r) is { } uploader)
-            (account, launch) = (uploader, game.State!.Store.LaunchOf(r.Header("X-Hun-Session")!));  // the uploader's tokens carry the launch of the game session it sends
+            (account, launch, under) = (uploader, game.State!.Store.LaunchOf(r.Header("X-Hun-Session")!), Store.Credential.OfToken(r.Header("X-Hun-Session")!));  // the uploader's tokens carry the launch of the game session it sends
         account ??= game.State!.Online ? null : game.State.LocalAccount;  // a local server's one player needs no credential
         if (account is not { } id)
             return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
@@ -111,8 +113,9 @@ public static class AuthApi
         if (deadline - now < 60)  // the launch's last minute: no token the game could hold for only seconds (an expired one crashes it)
             return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
         var scope = r.Header("X-App-Id") == "client" ? GameTokens.GameScope : GameTokens.WebScope;
-        var access = tokens.Access(id, scope, launch);
-        refresh ??= tokens.Refresh(id, scope, launch);
+        if (tokens.Sign(id, "access", scope, Lifetimes.AccessJwt, launch, under) is not { } access
+            || (refresh ??= tokens.Sign(id, "refresh", scope, Lifetimes.Refresh, launch, under)) is null)
+            return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
         var life = deadline - now;  // the cookie ends with the token's last day
         return new(200, [("Content-Type", "application/json"), ("Cache-Control", "no-store"),
                          ("Set-Cookie", $"{ProtocolLiterals.AccessCookie}={access}; HttpOnly; Max-Age=63072000; Path=/; SameSite=lax; Secure"),
