@@ -141,7 +141,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
     readonly Dictionary<string, long> once = [];
     readonly Dictionary<string, Queue<long>> refusals = [];
     readonly Dictionary<long, int> revoked = [];
-    readonly Dictionary<string, (long? Valid, long? None)> keyUses = [];
+    readonly Dictionary<string, KeyState> keyUses = [];
     readonly Dictionary<long, Dictionary<string, List<long>>> runs = [];
     long sweptRefusals, sweptOnce, sweptKeys, sweptRuns;
 
@@ -239,32 +239,36 @@ public sealed class SessionGuard(Store store, Func<long> now)
         return Outcome.Pass;
     }
 
-    /// <summary>A request of a bound session: rule E when a live proof and none were both seen within <see cref="KeyBothSeconds"/> (two machines on one session; a proof that ran out, as after a PC's sleep, is neither), else the
-    /// 🔑 alert, once a session an hour, for a use without a live proof.</summary>
+    /// <summary>What rule E knows of a bound session: its last use with a live proof, its last use without the `hr_bound` cookie, the first use without a live proof since the last live one, and its last use (the sweep).</summary>
+    readonly record struct KeyState(long? Valid, long? Bare, long? Since, long Last);
+
+    /// <summary>A request of a bound session: rule E when a live proof and no `hr_bound` cookie at all were both seen within <see cref="KeyBothSeconds"/> (two machines on one session; the launcher sends the cookie on every request,
+    /// a run-out proof or `pending` when it has no live one, and those are neither side), else the 🔑 alert once the session has gone <see cref="KeyBothSeconds"/> without a live proof, at most once a day for the session.</summary>
     Outcome KeyUse(GuardConfig cfg, Store.WebSession s, DeviceKeys.Proof proof, Evidence evidence)
     {
         var at = now();
-        bool both;
+        bool both, lone;
         lock (gate)
         {
             if (at - sweptKeys >= RefusalSeconds)
             {
                 sweptKeys = at;
-                foreach (var (k, (v, n)) in keyUses) if (at - Math.Max(v ?? 0, n ?? 0) >= KeyBothSeconds) keyUses.Remove(k);
+                foreach (var (k, used) in keyUses) if (at - used.Last >= AlertSeconds) keyUses.Remove(k);  // a session unused for an hour starts again from nothing
             }
-            var (valid, none) = keyUses.GetValueOrDefault(s.Hash);
-            if (proof == DeviceKeys.Proof.Valid) valid = at;
-            else if (proof == DeviceKeys.Proof.None) none = at;
-            both = valid is { } v2 && none is { } n2 && Math.Abs(v2 - n2) < KeyBothSeconds;
+            var k0 = keyUses.GetValueOrDefault(s.Hash);
+            var k1 = proof == DeviceKeys.Proof.Valid ? k0 with { Valid = at, Since = null, Last = at }
+                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? at, Last = at };
+            both = k1.Valid is { } v && k1.Bare is { } b && Math.Abs(v - b) < KeyBothSeconds;
+            lone = !both && k1.Since is { } since && at - since >= KeyBothSeconds;
             if (both) keyUses.Remove(s.Hash);
-            else keyUses[s.Hash] = (valid, none);
+            else keyUses[s.Hash] = k1;
         }
         if (both)
             return Fire(cfg, Rule.KeyBoth, s, evidence, "\U0001F9EA", "Session used with and without its key", [("rule", $"E: with its proof and without within {KeyBothSeconds / 60} minutes"), ("key", s.KeyKind)], once: "key both " + s.Hash, onceSeconds: AlertSeconds);
-        if (proof != DeviceKeys.Proof.Valid && Once("key " + s.Hash, AlertSeconds))
+        if (lone && Once("key " + s.Hash, 86400))
         {
             Note("key (no proof)", s, "alert only", evidence.Route);
-            Raise(s.Account, "\U0001F511", "Session used without its key", s.Created, evidence, [("proof", proof == DeviceKeys.Proof.Stale ? "ran out" : "none"), ("key", s.KeyKind)], own: false);
+            Raise(s.Account, "\U0001F511", "Session used without its key", s.Created, evidence, [("proof", proof == DeviceKeys.Proof.None ? "none" : "not live"), ("key", s.KeyKind)]);
         }
         return Outcome.Pass;
     }
@@ -426,16 +430,15 @@ public sealed class SessionGuard(Store store, Func<long> now)
     }
 
     /// <summary>Lets an alert about the account pass: at most one per account an hour and <see cref="AlertsPerHour"/> an hour in all (the rest is lost: the log of the rule that fired is the record).</summary>
-    public bool Allow(long? account)
+    public bool Allow(long account)
     {
         var at = now();
         lock (gate)
         {
             while (sent.Count > 0 && at - sent.Peek() >= AlertSeconds) sent.Dequeue();
-            if (sent.Count >= AlertsPerHour || account is { } id && alerted.TryGetValue(id, out var last) && at - last < AlertSeconds) return false;
+            if (sent.Count >= AlertsPerHour || alerted.TryGetValue(account, out var last) && at - last < AlertSeconds) return false;
             sent.Enqueue(at);
-            if (account is null) return true;
-            alerted[account.Value] = at;
+            alerted[account] = at;
             if (alerted.Count > 10_000) foreach (var (a, t) in alerted) if (at - t >= AlertSeconds) alerted.Remove(a);
             return true;
         }
@@ -449,10 +452,9 @@ public sealed class SessionGuard(Store store, Func<long> now)
     }
 
     /// <summary>One alert about the account on the review channel (if <see cref="Allow"/> lets it pass): the title with its emoji, the account, the evidence and the command that shows the rest.</summary>
-    /// <param name="own">The alert takes the account's one of the hour; false: it does not (the 🔑 of a missing proof, which a copier sends just before rule E's revoke).</param>
-    public void Raise(long account, string emoji, string title, long? created = null, Evidence? e = null, (string, object?)[]? fields = null, bool own = true)
+    public void Raise(long account, string emoji, string title, long? created = null, Evidence? e = null, (string, object?)[]? fields = null)
     {
-        if (!Allow(own ? account : null)) return;
+        if (!Allow(account)) return;
         var rows = new List<(string, object?)> { ("handle", Alerts.Handle(store.HandleOf(account) ?? "")), ("account", account) };
         rows.AddRange(fields ?? []);
         if (e is not null)

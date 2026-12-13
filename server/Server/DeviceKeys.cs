@@ -20,7 +20,8 @@ public static class DeviceKeys
     /// <summary>A session whose key is lost is bound to the new one at most once in this many days; another key within them is refused (and the session left to rule E).</summary>
     public const int RekeyDays = 30;
 
-    /// <summary>What a request of a bound session carries: no proof (none, or one that is not this session's and key's), an authentic one that ran out, or a live one.</summary>
+    /// <summary>What a request of a bound session carries: no `hr_bound` cookie at all; one that is not a live proof of this session and key (run out after a sleep, the launcher's `pending` before its first proof of a run,
+    /// anything else); a live proof. Only None and Valid are the two sides of rule E: a launcher sends the cookie on every request, so a real one is never None.</summary>
     public enum Proof { None, Stale, Valid }
 
     /// <summary>A public key the server takes: EC P-256 (ES256) or RSA of 2048 to 4096 bits (RS256), with its RFC 7638 thumbprint.</summary>
@@ -100,12 +101,8 @@ public static class DeviceKeys
 
     public static bool NonceOk(Store store, string hash, string? nonce, long now) => nonce?.Split('.', 2) is [var salt, var rest] && Live(store, rest, $"nonce|{hash}|{salt}", now) == true;
 
-    public static Proof Check(Store store, string? proof, string hash, string jkt, long now) => Live(store, proof, $"bound|{hash}|{jkt}", now) switch
-    {
-        true => Proof.Valid,
-        false => Proof.Stale,
-        null => Proof.None,
-    };
+    public static Proof Check(Store store, string? proof, string hash, string jkt, long now) =>
+        proof is null ? Proof.None : Live(store, proof, $"bound|{hash}|{jkt}", now) == true ? Proof.Valid : Proof.Stale;
 
     static Reply Json(int status, JsonObject body) =>
         new(status, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], Py.DumpBytes(body), "auth");
@@ -117,7 +114,7 @@ public static class DeviceKeys
     /// <summary>The account used the key: its `devices` row, and the 👥 alert when another account used the same key (a sign-in or a bind only, not every refresh).</summary>
     public static void Seen(State state, long account, string jkt, string kind, long now, bool bound)
     {
-        var others = state.Store.SeeDevice(account, jkt, kind, now);
+        var others = state.Store.SeeDevice(account, jkt, kind, now, others: bound);
         if (bound && others.Count > 0)
         {
             state.Guard.Log($"session guard: account {account}, device key {jkt[..8]} also used by account {string.Join(", ", others)}, alert only");
@@ -127,12 +124,14 @@ public static class DeviceKeys
 
     /// <summary>`POST /auth/device/refresh` (<paramref name="bind"/> false) and `POST /auth/device/bind` (true), with the session cookie. Without `sig`: `{nonce}`. With the session's key (form `key`, `kind`, `nonce`, `sig` over
     /// <see cref="NonceText"/>): `{status: ok, bound, expires}`, the proof and its seconds. Refresh with another key or none bound: 409 `{status: bind}` (the nonce is not spent). Bind: an unbound session takes the key; one bound to another
-    /// key takes the new one at most once in <see cref="RekeyDays"/> days with the 🔑 alert, else 409 `{status: refused}` and the alert. 404 `{status: off}` while `session_bind` is off; 400 `{status: invalid}` for a bad key, nonce or signature.</summary>
+    /// key takes the new one at most once in <see cref="RekeyDays"/> days with the 🔑 alert, else 409 `{status: refused}` and the alert (once a day for the session). 404 `{status: off}` while `session_bind` is off and for a session that is not an
+    /// app's (a website cookie is never bound); 400 `{status: invalid}` for a bad key, nonce or signature.</summary>
     public static Reply Device(State state, Req r, bool bind)
     {
         if (!SignIn.OwnPost(r)) return Json(400, new() { ["status"] = "invalid" });
         if (!state.Guard.Modes.Bind) return Json(404, new() { ["status"] = "off" });
         if (SignIn.CookieOf(r, SignIn.SessionCookie) is not { } cookie || state.Store.FindWebSession(cookie) is not { } s) return Json(401, new() { ["status"] = "signed_out" });
+        if (s.Kind != "app") return Json(404, new() { ["status"] = "off" });
         var (now, store) = ((long)state.Clock(), state.Store);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string? F(string k) => form.TryGetValue(k, out var v) ? v[0] : null;
@@ -148,7 +147,7 @@ public static class DeviceKeys
             if (s.KeyJkt is not null && s.Rekeyed is { } at && now - at < RekeyDays * 86400L)
             {
                 state.Guard.Log($"session guard: account {s.Account}, session {s.Hash[..8]}, a second new key within {RekeyDays} days refused");
-                state.Guard.Raise(s.Account, "\U0001F511", "Session bound from two devices \u2014 new key refused", s.Created, evidence, [("keys", $"{s.KeyKind} \u2192 {kind}"), ("last new key", $"{DateTimeOffset.FromUnixTimeSeconds(at):u}")]);
+                if (state.Guard.Once("key refused " + s.Hash, 86400)) state.Guard.Raise(s.Account, "\U0001F511", "Session bound from two devices \u2014 new key refused", s.Created, evidence, [("keys", $"{s.KeyKind} \u2192 {kind}"), ("last new key", $"{DateTimeOffset.FromUnixTimeSeconds(at):u}")]);
                 return Json(409, new() { ["status"] = "refused" });
             }
             if (!store.BindSession(s.Hash, s.KeyJkt, key.Jkt, kind, rekey: s.KeyJkt is not null, now)) return Json(409, new() { ["status"] = "bind" });  // another bind won meanwhile: the launcher asks again later

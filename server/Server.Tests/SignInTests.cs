@@ -1672,8 +1672,14 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
 
         Assert.Equal(200, (await Prove(cookie, second, "/auth/device/bind")).Reply.Status);  // the key was lost (a new PC, a reset TPM): taken once
         Assert.Contains(alerts, a => a.Contains("\U0001F511") && a.Contains("Session bound from two devices \u2014 new key taken (once in 30 days)"));
-        var refused = (await Prove(cookie, third, "/auth/device/bind")).Reply;
-        Assert.Equal((409, "refused"), (refused.Status, Status(refused)));
+        now += 3700;  // the account's alert of the hour is over
+        for (var i = 0; i < 3; i++)  // a launcher asking again with its refused key: one alert a day
+        {
+            var refused = (await Prove(cookie, third, "/auth/device/bind")).Reply;
+            Assert.Equal((409, "refused"), (refused.Status, Status(refused)));
+            now += 3700;
+        }
+        Assert.Single(alerts, a => a.Contains("new key refused"));
         Assert.Equal(200, (await Prove(cookie, second)).Reply.Status);  // the session keeps the key it took
         Assert.Equal(409, (await Prove(cookie, first)).Reply.Status);
 
@@ -1714,6 +1720,18 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var off = await DevicePost(cookie, "/auth/device/refresh");
         Assert.Equal((404, "off"), (off.Status, Status(off)));
         Assert.Equal(404, (await DevicePost(cookie, "/auth/device/bind")).Status);
+    }
+
+    [Fact]
+    public async Task TestAWebsiteSessionIsNeverBound()
+    {
+        var account = state.Store.NextServerId();
+        state.CreateAccount(account, "Site", null);
+        var site = state.Store.CreateWebSession(account, TimeSpan.FromDays(30), "web");  // a browser that sends the launcher's headers
+        var off = await DevicePost(site, "/auth/device/refresh");
+        Assert.Equal((404, "off"), (off.Status, Status(off)));
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/bind")).Status);
+        Assert.Null(state.Store.FindWebSession(site)!.KeyJkt);
     }
 
     [Fact]

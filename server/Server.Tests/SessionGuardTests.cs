@@ -739,23 +739,27 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     // ---- E and the device key: a bound session with its proof and without
 
     [Fact]
-    public void ABoundSessionWithoutItsProofOnlyAlertsOnceAnHourAndARunOutProofIsNeitherSideOfE()
+    public void PendingARunOutProofOrAnotherKeysAreNeitherSideOfEAndOnlyAlertOnceADayAfterFiveMinutesWithoutALiveOne()
     {
-        var account = Account();
-        var cookie = Bound(account);
-        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher));
-        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher));
-        Assert.Contains("\U0001F511", Assert.Single(alerts));
-        Assert.Contains("Session used without its key", alerts[0]);
-        alerts.Clear();
-        now += 400;  // past rule E's 5 minutes from the proofless requests
-        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, ago: 1000)));  // a proof that ran out (the PC slept): no side of E
+        var cookie = Bound(Account());
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: "pending"));  // a new launcher run before its first proof
         Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
-        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, ago: 1000)));
+        now += 600;
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, ago: 1000)));  // after the PC's sleep, before the new proof
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+        Assert.Empty(alerts);
+
+        for (var minute = 0; minute < 24 * 60; minute++, now += 60)  // a launcher whose key the server refused, all day: no proof of this key
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, "another-key")));
         Assert.True(Alive(cookie));
-        Assert.Empty(alerts);  // the 🔑 alert of the account waits out its hour
-        Assert.Equal(SessionGuard.Outcome.Revoked, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, "another-key")));  // another key's proof is none
-        Assert.False(Alive(cookie));  // with and without within 5 minutes: E
+        var key = Assert.Single(alerts);  // one 🔑 a day for the session, after its first 5 minutes without a live proof
+        Assert.Contains("\U0001F511", key);
+        Assert.Contains("Session used without its key", key);
+        Assert.Contains("not live", key);
+
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(cookie, "/account/inventory", agent: Launcher));  // no `hr_bound` at all, a copied cookie's: E
+        Assert.False(Alive(cookie));
     }
 
     [Fact]
@@ -764,7 +768,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         var late = Bound(Account());
         Before(late, "/account/inventory", agent: Launcher, bound: Proof(late));
         now += SessionGuard.KeyBothSeconds;
-        Assert.Equal(SessionGuard.Outcome.Pass, Before(late, "/account/inventory", agent: Launcher));  // 5 minutes later: only the 🔑 alert
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(late, "/account/inventory", agent: Launcher));  // 5 minutes later: not E
         Assert.True(Alive(late));
 
         var first = Bound(Account());

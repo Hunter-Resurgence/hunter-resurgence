@@ -1712,6 +1712,14 @@ public sealed class Store
         return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Hash(token)) as string;
     }
 
+    /// <summary>The launch of a game token credential (null: none, a cookie session, or no credential).</summary>
+    public string? LaunchOf(Credential? under)
+    {
+        if (under is not { WebSession: false } token) return null;
+        using var con = Open();
+        return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", token.Hash) as string;
+    }
+
     /// <summary>The game presents a refresh token (a refresh JWT, an `r` token): its account, launch (null: a token that has none, the photo uploader's before it carries its session's and a local server's first; one is never made up here) and creation time when it is live, else null.
     /// A live one stays live for another <see cref="Lifetimes.RefreshIdle"/> (its own idle time), and never past the earlier of its own creation plus <see cref="Lifetimes.Refresh"/> and its launch's deadline (<see cref="LaunchDeadline"/>: <see cref="Lifetimes.Refresh"/> after the
     /// launch's oldest token, or after the token's own creation when it has no launch): a token not used for the idle time, or past the deadline, is refused whatever its row says (#1764). A banned account's token is refused.
@@ -1852,11 +1860,14 @@ public sealed class Store
         return con.Exec("UPDATE web_sessions SET key_jkt = ?3, key_kind = ?4, rekey_ts = CASE WHEN ?5 THEN ?6 ELSE rekey_ts END WHERE hash = ?1 AND key_jkt IS ?2", hash, was, jkt, kind, rekey ? 1 : 0, now) > 0;
     }
 
-    /// <summary>Records a use of the device key <paramref name="jkt"/> by the account (`devices`) and returns the other accounts that used it within the last <see cref="DeviceKeys.DeviceDays"/> days (two accounts on one device).</summary>
-    public List<long> SeeDevice(long account, string jkt, string kind, long now)
+    /// <summary>Records a use of the device key <paramref name="jkt"/> by the account (`devices`; `last_ts` written at most once a day, enough for the 90-day purge) and, with <paramref name="others"/>, returns the other accounts that used it within the
+    /// last <see cref="DeviceKeys.DeviceDays"/> days (two accounts on one device).</summary>
+    public List<long> SeeDevice(long account, string jkt, string kind, long now, bool others)
     {
         using var con = Open();
-        con.Exec("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (account_id, key_jkt) DO UPDATE SET last_ts = ?4, key_kind = ?3", account, jkt, kind, now);
+        if (con.Scalar("SELECT last_ts FROM devices WHERE account_id = ? AND key_jkt = ?", account, jkt) is not long last || now - last >= 86400)
+            con.Exec("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (account_id, key_jkt) DO UPDATE SET last_ts = ?4, key_kind = ?3", account, jkt, kind, now);
+        if (!others) return [];
         return [.. con.Rows("SELECT account_id FROM devices WHERE key_jkt = ? AND account_id <> ? AND last_ts > ? ORDER BY account_id", jkt, account, now - DeviceKeys.DeviceDays * 86400L).Select(r => (long)r[0]!)];
     }
 

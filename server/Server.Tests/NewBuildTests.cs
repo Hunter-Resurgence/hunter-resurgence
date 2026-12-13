@@ -291,6 +291,39 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestOneGameWithTwoHuntsAndATutorialIsOneRunAndASecondGameIsTwoRunsAtOnce()
+    {
+        // #1761, 🎮: the launcher's launch gives the game its access, refresh and session tokens; each hunt or tutorial it starts makes a session of its own, and the game then sends the hunt's session and its access token side by side
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        var now = state.Clock();
+        state.Clock = () => now;
+        var events = new JsonObject { ["events"] = new JsonArray() };
+        async Task Play(int minutes, params (string, string)[][] callers)
+        {
+            for (var t = 0; t < minutes * 2; t++, now += 30)
+                foreach (var caller in callers)
+                    Assert.Equal(200, (await Post(ProtocolLiterals.WebRpcBase + "/heartbeat", events.DeepClone(), caller)).Status);
+        }
+        var first = game.Tokens!.Launch(Account);
+        var access = (string)first["access_token"]!;
+        await Play(3, [Bearer(access)], [("X-Hun-Session", (string)first["session"]!)]);
+        foreach (var start in new[] { "/v1/session/start_single_player", "/v1/session/start_single_player", START_TUTORIAL })
+        {
+            var started = start == START_TUTORIAL
+                ? await server.SendAsync("POST", Host, start, [("Content-Type", "application/x-www-form-urlencoded"), Bearer(access)], "tutorial_id=0"u8.ToArray())
+                : await Post(start, new JsonObject { ["oauth_access_token"] = access, ["lodge_id"] = 101, ["reserve"] = 2 }, Bearer(access));
+            Assert.Equal(200, started.Status);
+            await Play(4, [Bearer(access)], [("X-Hun-Session", (string)Body(started)["session_id"]!)]);
+        }
+        Assert.DoesNotContain(alerts, a => a.Contains("\U0001F3AE"));
+
+        var second = game.Tokens.Launch(Account);  // another game of the account, at the same time
+        await Play(3, [Bearer(access)], [Bearer((string)second["access_token"]!)]);
+        Assert.Contains("Two game runs at once", Assert.Single(alerts, a => a.Contains("\U0001F3AE")));
+    }
+
+    [Fact]
     public async Task TestConnectAndHeartbeatTakeTheBearerAndTheSessionOnTheWebHost()
     {
         var session = state.Store.CreateToken(Account, Lifetimes.Session);
