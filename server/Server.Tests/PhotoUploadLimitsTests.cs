@@ -253,6 +253,56 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void ThumbnailsThatCameFirstNeverDisplacePicturesHoweverTheyInterleave()
+    {
+        // 4 uploads and 100 bytes a day (a picture can be 30 here): the thumbnail of A reserves A's picture; the thumbnail of B does not fit with its own reservation
+        var (a, b, c, d) = (Ask(1), Ask(2), Ask(3), Ask(4));
+        Assert.Equal(200, Upload(a, PhotoJpeg(160, 90, 1), "thumb_url"));
+        Assert.Equal(404, Upload(b, PhotoJpeg(160, 90, 2), "thumb_url"));
+        Assert.Equal(200, Upload(c, PhotoJpeg(fill: 3)));
+        // the picture of another photo may not use what A's reservation holds either (bytes: 48 used, 30 held, 24 more is 102)
+        Assert.Equal(404, Upload(d, PhotoJpeg(fill: 4)));
+        Assert.Equal(200, Upload(a, PhotoJpeg(fill: 1)));  // A's picture takes its reservation
+        Assert.Equal(200, Upload(b, PhotoJpeg(fill: 2)));  // B's picture needs no thumbnail first
+        Assert.Equal(3, GalleryTotal());
+        Assert.Equal(404, Upload(d, PhotoJpeg(fill: 4)));  // 4 of 4 uploads used
+    }
+
+    [Fact]
+    public void AThumbnailNeedsRoomOnTheVolumeForItsPictureToo()
+    {
+        var (thumb, picture) = (PhotoJpeg(160, 90, 2), PhotoJpeg());
+        var u11 = Ask();
+        free = State.ShotMinFreeBytes + thumb.Length + 29;  // 29 of the 30 a picture can be (the test's cap) beyond the thumbnail
+        Assert.Equal(404, Upload(u11, thumb, "thumb_url"));
+        free = State.ShotMinFreeBytes + thumb.Length + 30;
+        Assert.Equal(200, Upload(u11, thumb, "thumb_url"));
+        free = State.ShotMinFreeBytes + picture.Length;  // what is left of it: room for the picture only
+        Assert.Equal(200, Upload(u11, picture));
+        Assert.Equal(1, GalleryTotal());
+        // room for a picture and no more: the thumbnail first is refused and the picture is stored
+        later += 86400;  // a new day: only the volume refuses
+        var other = Ask(2);
+        free = State.ShotMinFreeBytes + picture.Length;
+        Assert.Equal(404, Upload(other, thumb, "thumb_url"));
+        Assert.Equal(200, Upload(other, picture));
+    }
+
+    [Fact]
+    public void AWriteThatFailsAndCannotCleanUpItsTemporaryFileStillGivesBackItsUpload()
+    {
+        for (var hash = 1; hash <= 3; hash++)
+            Assert.Equal(200, Upload(Ask(hash), PhotoJpeg()));
+        var broken = Ask(4);
+        var id = long.Parse(Query(broken).Split("upload_id=")[1].Split('&')[0]);
+        var name = state.PhotoName(ME, id, "2");
+        Directory.CreateDirectory(Path.Combine(tmp, "photos", ME.ToString(), name + ".tmp"));  // neither written nor deleted as a file
+        Assert.ThrowsAny<Exception>(() => Upload(broken, PhotoJpeg()));
+        Assert.Equal(200, Upload(Ask(5), PhotoJpeg()));  // the fourth and last upload of the day
+        Assert.Equal(4, GalleryTotal());
+    }
+
+    [Fact]
     public void APartAlreadyStoredIsNeverReplacedByItsOwner()
     {
         var u11 = Ask();

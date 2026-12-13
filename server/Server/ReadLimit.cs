@@ -1,5 +1,5 @@
 // Per-account caps on the reads that could walk the players: profile and hunt reads (ReadAllowed), pictures (PictureAllowed: one gallery page loads
-// a picture per tile, so they have their own, larger cap), the friend search (SearchAllowed) and the rename checks (RenameAllowed); and the game's photo uploads (PhotoTake: a count and bytes a day).
+// a picture per tile, so they have their own, larger cap), the friend search (SearchAllowed) and the rename checks (RenameAllowed); and the game's photo uploads (PhotoAdmit: a count and bytes a day).
 // The profile and hunt reads also alert at 60 a minute and 600 a day (alert only, #1761), may be refused past a day's count (a setting, off) and are counted per account and UTC day (FlushReadDays)
 // so that the caps can be checked against real use.
 namespace Resurgence.Server;
@@ -42,8 +42,10 @@ public sealed partial class State
     Dictionary<long, (int Reads, int Peak, long Born)> readDays = [];
     long readDay = long.MinValue;
     readonly Dictionary<long, List<(double At, long Bytes)>> photosSent = [];
+    // the room kept for the picture of each photo whose thumbnail came first (by photo id), under readTimes' lock; a day at most
+    readonly Dictionary<long, (long Account, double At)> photoRoom = [];
 
-    /// <summary>The daily caps of <see cref="PhotoTake"/>: <see cref="PhotosPerDay"/> and <see cref="PhotoBytesPerDay"/>, and the bytes a thumbnail leaves for its picture (<see cref="PhotoMaxBytes"/>); the tests lower them.</summary>
+    /// <summary>The daily caps of <see cref="PhotoAdmit"/>: <see cref="PhotosPerDay"/> and <see cref="PhotoBytesPerDay"/>, and the bytes kept for the picture of a thumbnail stored before it (<see cref="PhotoMaxBytes"/>); the tests lower them.</summary>
     internal (int Uploads, long Bytes, long Picture) PhotoDayCaps { get; init; } = (PhotosPerDay, PhotoBytesPerDay, PhotoMaxBytes);
 
     /// <summary>Count one profile or hunt read of the account: false, nothing counted, past <see cref="ReadsPerMinute"/> in the last minute or, when set, <see cref="ReadRefusePerDay"/> today
@@ -179,30 +181,59 @@ public sealed partial class State
         }
     }
 
-    /// <summary>Count one game photo upload of `bytes` by the account: false, nothing counted, past <see cref="PhotoDayCaps"/> (uploads or bytes) in the last day. A thumbnail whose picture is not stored yet (`pendingPicture`)
-    /// is taken only when the picture can follow it, one more upload and <see cref="PhotoDayCaps"/>'s `Picture` bytes (a picture is at most that) still free: it never takes the picture's place, but a picture may take a thumbnail's.
-    /// No alert: the caller raises it (<see cref="Refused"/>, not a refused read for rule A) once its transaction is done.</summary>
-    bool PhotoTake(long account, long bytes, bool pendingPicture)
+    /// <summary>Admit one game photo upload of `bytes` (photo `photoId`, by the account) and count it: false, nothing counted, past <see cref="PhotoDayCaps"/> (uploads or bytes) in the last day (`capped` says so, the caller
+    /// alerts) or when the data volume would keep less than <see cref="ShotMinFreeBytes"/> free. Every thumbnail stored before its picture holds a reservation of one upload and <see cref="PhotoDayCaps"/>'s `Picture` bytes (a picture is
+    /// at most that), on the caps and on the volume, until its picture is admitted (which consumes it) or a day passes: no upload, thumbnail or picture, is admitted into what another photo's reservation holds, so a thumbnail
+    /// never displaces a picture, however thumbnails and pictures interleave. The count, the check and the reservation are one step under the lock. No alert here: the caller raises it (<see cref="Refused"/>, not a refused read for rule A).</summary>
+    bool PhotoAdmit(long account, long photoId, long bytes, bool thumbnailFirst, out bool capped)
     {
+        capped = false;
         lock (readTimes)
         {
             var now = Clock();
             if (!photosSent.TryGetValue(account, out var sent))
                 photosSent[account] = sent = [];
             sent.RemoveAll(s => now - s.At >= 86400);
-            var (uploads, spare) = pendingPicture ? (2, PhotoDayCaps.Picture) : (1, 0L);
-            if (sent.Count + uploads > PhotoDayCaps.Uploads || sent.Sum(s => s.Bytes) + bytes + spare > PhotoDayCaps.Bytes) return false;
+            PhotoRoomExpire(now);
+            var own = photoRoom.ContainsKey(photoId) ? 1 : 0;
+            var held = photoRoom.Count(r => r.Value.Account == account) - (photoRoom.TryGetValue(photoId, out var mine) && mine.Account == account ? 1 : 0);  // other photos' reservations of this account
+            var reserve = thumbnailFirst ? 1 : 0;
+            if (sent.Count + held + reserve + 1 > PhotoDayCaps.Uploads || sent.Sum(s => s.Bytes) + (held + reserve) * PhotoDayCaps.Picture + bytes > PhotoDayCaps.Bytes)
+                return !(capped = true);
+            if (!ShotDiskRoom(bytes + (photoRoom.Count - own + reserve) * PhotoDayCaps.Picture))
+                return false;
+            if (thumbnailFirst) photoRoom[photoId] = (account, now);
+            else photoRoom.Remove(photoId);
             sent.Add((now, bytes));
             return true;
         }
     }
 
-    /// <summary>Undo a <see cref="PhotoTake"/> of `bytes` whose file was never written.</summary>
-    void PhotoGiveBack(long account, long bytes)
+    /// <summary>Undo a <see cref="PhotoAdmit"/> of `bytes` whose file was never written (and the reservation it made).</summary>
+    void PhotoGiveBack(long account, long photoId, long bytes, bool thumbnailFirst)
     {
         lock (readTimes)
+        {
+            if (thumbnailFirst) photoRoom.Remove(photoId);
             if (photosSent.TryGetValue(account, out var sent) && sent.FindLastIndex(s => s.Bytes == bytes) is >= 0 and var at)
                 sent.RemoveAt(at);
+        }
+    }
+
+    /// <summary>The bytes the volume keeps for the pictures of the thumbnails stored before them (<see cref="PhotoAdmit"/>), for the writes that are not game photos.</summary>
+    long PhotoReservedBytes()
+    {
+        lock (readTimes)
+        {
+            PhotoRoomExpire(Clock());
+            return photoRoom.Count * PhotoDayCaps.Picture;
+        }
+    }
+
+    void PhotoRoomExpire(double now)
+    {
+        foreach (var (id, r) in photoRoom.Where(r => now - r.Value.At >= 86400).ToList())
+            photoRoom.Remove(id);
     }
 
     /// <summary>A refusal: raises <see cref="ReadAlert"/> for the account and the cap's `limit` at most once an hour; always false.</summary>

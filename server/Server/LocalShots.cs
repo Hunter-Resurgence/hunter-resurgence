@@ -112,12 +112,9 @@ public sealed partial class State
     /// <summary>The free bytes of the data volume; the tests replace it.</summary>
     internal Func<long>? ShotFreeBytes { get; set; }
 
-    // the check of the free space and the write of a file are one step under it, for every file bound by ShotMinFreeBytes (a trophy shot kept for the operator, a game photo): two writers never both fit in what is left
-    readonly object diskWrite = new();
-
     long ShotFree() => ShotFreeBytes?.Invoke() ?? new DriveInfo(Path.GetFullPath(Path.GetDirectoryName(photosDir) is { Length: > 0 } dir ? dir : ".")).AvailableFreeSpace;
 
-    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; the writes (<see cref="Keep"/>, <see cref="SavePhoto"/>) ask again with the file, under <c>diskWrite</c>.</summary>
+    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; the writes (<see cref="Keep"/>, <see cref="SavePhoto"/>) ask again with the file, inside their transaction: the database's one write lock is what makes the check and the write one step, so two writers never both fit in what is left, and no second lock can be taken in the other order.</summary>
     public bool ShotDiskRoom(long add) => ShotFree() - add >= ShotMinFreeBytes;
     // the time of a file's name (the PC's clock) against the kill's (UTC): the file is named when the player accepts the picture, a few minutes at most after the kill, and the kill's own time can be
     // a little later than the picture's; the zone is any a PC can have (whole hours, and the half and three-quarter hours of a few countries), which is all the time tells apart
@@ -509,23 +506,23 @@ public sealed partial class State
         if ((long)con.Scalar("SELECT COUNT(*) FROM local_shots WHERE account_id = ? AND state = 'review'", account)! >= ShotReviewMax)
             return new(429, "full", $"{ShotReviewMax} of your files wait for the operator already. Send more once he has looked at them.");
         if (!Store.AccountExists(account)) return new(404, "invalid", "The account is gone.");  // the account was deleted while the file came in
-        var row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
+        con.Begin();  // the write lock: the room check, the record and the file are one step (see ShotDiskRoom); a refusal or a failed write rolls the record back
+        long row;
         try
         {
-            lock (diskWrite)
+            if (!ShotDiskRoom(clean.Length + PhotoReservedBytes()))
             {
-                if (!ShotDiskRoom(clean.Length))
-                {
-                    con.Exec("DELETE FROM local_shots WHERE id = ?", row);
-                    return ShotPaused;
-                }
-                Directory.CreateDirectory(ShotsDir);
-                File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
+                con.Rollback();
+                return ShotPaused;
             }
+            row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
+            Directory.CreateDirectory(ShotsDir);
+            File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
+            con.Commit();
         }
         catch
         {
-            con.Exec("DELETE FROM local_shots WHERE id = ?", row);  // a file that cannot be written takes its record with it
+            con.Rollback();  // a file that cannot be written takes its record with it
             throw;
         }
         if (!Store.AccountExists(account))  // deleted after the check: its record and file go (Uploads.Delete had passed this file already)
