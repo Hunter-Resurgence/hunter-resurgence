@@ -88,6 +88,53 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         return (string)Json(r)["session"]!;
     }
 
+    long TokensOf(long account)
+    {
+        using var con = state.Store.Open();
+        return (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE account_id = ?", account)!;
+    }
+
+    /// <summary>The command line's Sign out everywhere of <paramref name="who"/> (#1761), its write lock taken before <paramref name="request"/> starts and committed while it runs: the request authenticates on what was committed, then waits to write.</summary>
+    async Task<Reply> SignedOutMeanwhile(long who, Func<Task<Reply>> request)
+    {
+        using var cli = new Store(Db).Open();
+        cli.Begin();
+        cli.Exec("DELETE FROM web_sessions WHERE account_id = ?", who);
+        cli.Exec("DELETE FROM tokens WHERE account_id = ?", who);
+        var reply = Task.Run(request);
+        await Task.Delay(300);
+        cli.Commit();
+        return await reply;
+    }
+
+    [Fact]
+    public async Task EveryGameTokenIssuerKeepsNothingWhenSignOutEverywhereCommitsAfterTheRequestAuthenticated()
+    {
+        await ReadyHost();
+        var join = $"start=101&loctype=LODGE&network_id={await NetworkId()}&loadout_id=0";
+        foreach (var (path, body) in new[] { (Replay.LAUNCH_START, Start), (Replay.LAUNCH_START_MP, $"{Start}&name=Second+Camp"), (Replay.LAUNCH_JOIN, join), (Replay.START_SINGLE_PLAYER, Start), (Replay.START_TUTORIAL, "tutorial_id=0") })
+        {
+            tokens[GUEST] = state.Store.CreateToken(GUEST);
+            var reply = await SignedOutMeanwhile(GUEST, () => Send("POST", Api, path, GUEST, body));
+            Assert.Equal((path, "denied"), (path, reply.Source));  // the expired-token reply: the game asks the player to sign in
+            Assert.Equal((path, 0L), (path, TokensOf(GUEST)));
+            if (path == Replay.LAUNCH_JOIN) Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);  // the join never put the guest in the host's list
+        }
+    }
+
+    [Fact]
+    public async Task AJoinWhoseLaunchLosesToSignOutEverywhereLeavesTheHostsList()
+    {
+        await ReadyHost();
+        using (var con = state.Store.Open())  // Sign out everywhere commits right after the join's session token was written, before the launch's tokens
+            con.Script($"CREATE TRIGGER sign_out AFTER INSERT ON tokens WHEN NEW.account_id = {GUEST} BEGIN DELETE FROM tokens WHERE account_id = {GUEST}; DELETE FROM web_sessions WHERE account_id = {GUEST}; END");
+        Assert.Equal("denied", (await Join(GUEST)).Source);
+        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+        Assert.Equal((401, "signed out", null), await PageJoin(GUEST, $"mp=join&network_id={await NetworkId()}&lodge=101&loadout=0"));  // the start page's join, under its cookie session
+        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+        Assert.Equal(0L, TokensOf(GUEST));
+    }
+
     [Fact]
     public async Task TestAHostOpensASessionThatIsListedAndItsConnectNamesTheHost()
     {

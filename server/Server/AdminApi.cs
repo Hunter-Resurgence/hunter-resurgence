@@ -274,6 +274,17 @@ public static class AdminApi
              .WithDescription("The server's pass over the whole zone now: creates the rule of every ban that has none, removes the rules of lifted bans and every rule of ours that no ban names: `{created, removed, failed}` (a failure is logged, kept on the ban's row and tried again within a minute). 409 without `cloudflare_api_token` and `cloudflare_zone_id`.")
              .ProducesProblem(409).ProducesProblem(503);
 
+        admin.MapPost("/session-rules/reset", Results<Ok<string[]>, ProblemHttpResult> () =>
+            {
+                if (state is null) return NoState();
+                var tripped = state.Guard.Tripped();
+                state.Guard.Reset();
+                return TypedResults.Ok(tripped.ToArray());
+            })
+             .WithName("ResetSessionRules").WithSummary("Clear the circuit breakers of the session rules")
+             .WithDescription("A session rule (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`) that fired for more than 5 different accounts within an hour only alerts from then on (docs/server.md#session-guard). This lets every rule act by its setting again. The reply lists the rules that had tripped.")
+             .ProducesProblem(503);
+
         admin.MapPost("/unban", Results<Ok<BanResult>, ProblemHttpResult> ([Description("The Steam id, 17 digits")] string? steam) =>
             {
                 if (state is null) return NoState();
@@ -342,6 +353,9 @@ public static class AdminApi
         string.IsNullOrWhiteSpace(who) ? state.LocalAccount
         : long.TryParse(who, out var id) && state.Store.AccountExists(id) ? id
         : state.Store.AccountByHandle(who);
+
+    /// <summary>The account an operator names for `admin signout`: a user id, a handle or a Steam id (17 digits).</summary>
+    public static long? ResolveAccountOrSteam(State state, string who) => IsSteamId(who.Trim()) ? state.Store.AccountBySteam(who.Trim()) : ResolveAccount(state, who.Trim());
 
     /// <summary>A Steam id is 17 digits.</summary>
     public static bool IsSteamId(string s) => s.Length == 17 && s.All(char.IsAsciiDigit);

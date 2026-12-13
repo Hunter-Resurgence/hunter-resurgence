@@ -234,8 +234,11 @@ public static class Restorer
                 File.Move(file, Path.Combine(Path.GetDirectoryName(kept)!, Path.GetFileName(file)), overwrite: true);
             Directory.Delete(before);
         }
-        if (finalId != current)  // the photos taken here follow the account; a name clash keeps the account's own photo
+        if (finalId != current)  // the photos taken here follow the account (a name clash keeps the account's own photo), and so do today's read counts held in memory
+        {
             state.MovePhotos(current, finalId);
+            state.MoveReadCounts(current, finalId);
+        }
         var reports = Path.Combine(dataDir, "reports", current.ToString());
         if (finalId != current && Directory.Exists(reports))  // so do its problem reports, whose references name the account
         {
@@ -317,6 +320,8 @@ public static class Restorer
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
         con.Exec("UPDATE OR IGNORE account_ips SET account_id = ? WHERE account_id = ?", to, from);  // the addresses (#1758, no foreign key); one the new id has already stays
         con.Exec("DELETE FROM account_ips WHERE account_id = ?", from);
+        con.Exec("UPDATE OR IGNORE read_days SET account_id = ? WHERE account_id = ?", to, from);  // the read counts (#1761, no foreign key); a day the new id has already stays
+        con.Exec("DELETE FROM read_days WHERE account_id = ?", from);
         con.Exec("UPDATE OR IGNORE daily_link_claims SET account_id = ? WHERE account_id = ?", to, from);  // no foreign key: a row the new id has already for that link and day stays, the old id's is dropped
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", from);
         foreach (var (table, column) in new[] { ("referral_codes", "account_id"), ("referrals", "recruit_id"), ("referrals", "recruiter_id"), ("referral_payouts", "recruiter_id") })  // referrals (#929): the code, the entry and the recruits move with the account

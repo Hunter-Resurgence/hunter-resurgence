@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Hvorfra hver jagt blev forbundet: landet og netværksudbyderen bliver hos jagten, og IP-adressen gemmes i 14 dage af hensyn til sikkerhed og fejlfinding og slettes derefter. Når kontoen slettes, slettes alt dette fra serverens data; operatørens sikkerhedskopier af databasen (de daglige erstattes inden for 7 dage) kan stadig indeholde det, indtil de slettes. De adresser, du logger ind, starter spillet og bruger hjemmesiden fra som logget ind, gemmes i 14 dage efter sidste brug. Adresserne på en konto, som operatøren har spærret, og adresserne på dens jagter gemmes, så længe spærringen varer, også efter at kontoen er slettet. Hvis operatøren har sat det op, sendes en adresse, han spærrer, også til Cloudflare og står på spærrelisten, indtil spærringen ophæves.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Hver backup-zip, du uploader, uændret: gemt, så en operatør kan tjekke den, og efter gendannelsen, så operatøren kan nulstille din konto og gendanne den igen. En zip indeholder det, backupværktøjet har gemt fra din konto.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Login-cookies og spiltokens, som hashes, der ikke kan læses tilbage.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>For hvert login gemmer vi typen af browser eller launcher, du brugte (for eksempel “Firefox på Windows”, dens hovedversion og sprog), hvornår det startede, og hvornår det sidst blev brugt; for hver konto antallet af sider læst hver dag. Vi bruger dem kun til at opdage en konto, der bruges af en anden, og til at stoppe dataindsamling. Et logins oplysninger slettes, når det slutter: når det logges ud, eller efter 30 dage uden brug (din browser kan beholde cookien længere, men serveren accepterer den ikke længere). De daglige tal slettes efter 14 dage. En advarsel i operatørens gennemgangskanal (et login, der ser kopieret ud, eller for mange læsninger) indeholder dit handle, adressen med dens land og netværk og browsertypen og bliver i kanalen. Operatørens sikkerhedskopier indeholder alt dette, indtil de erstattes (de daglige inden for 7 dage) eller slettes.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Kun hvis du forbinder Discord: dit Discord-id og de tokens, Discord gav serveren til at opdatere dine roller, gemt krypteret. Intet andet fra din Discord-profil gemmes. Serveren sender dit handle og din HunterScore til Discord til dine roller.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Kun hvis du forbinder Discord: en registrering af, at belønningen på 5000 gm$ og 250 em$ er udbetalt for dit Discord-id, gemt som en nøglet hash, der ikke kan omdannes tilbage til id'et.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Private beskeder mellem venner: teksten og tidspunktet for hver besked, du har sendt eller modtaget, de spillere, du har blokeret, og de beskeder, du har anmeldt, som operatøren gemmer, indtil vedkommende har læst dem. De slettes sammen med din konto.</value></data>
@@ -1847,6 +1848,25 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Du har endnu ikke låst noget overskriftsbillede op.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Ophæv udelukkelse</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Er du sikker på, at du vil ophæve udelukkelsen af {0} fra dine spil?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Loggede ind-enheder</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Hvor din konto er logget ind. Afslut et login, du ikke genkender, eller log ud overalt.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Intet login fundet.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Hjemmeside</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Launcherens startside</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Tidligere login</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Logget ind {0}, sidst brugt {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>dette login</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Log ud</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Log denne enhed ud?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Log ud overalt</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Afslutter alle login på listen og alle spiltokens på din konto. Et spil, der kører, stopper ved sin næste forespørgsel, og du logger ind igen med Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Log ud overalt? Alle login og alle spiltokens på din konto ophører, og en jagt, der kører, stopper.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>Der blev læst for mange sider på kort tid. Vent lidt, og genindlæs så siden.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Det lykkedes ikke, intet blev logget ud. Prøv igen.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Prøv igen</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Listen over login kunne ikke hentes.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Anden app</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Sprog</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Sprog:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Kun spil på mit sprog</value></data>

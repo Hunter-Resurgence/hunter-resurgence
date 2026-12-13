@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Von wo sich jede Jagd verbunden hat: Land und Netzanbieter bleiben bei der Jagd, die IP-Adresse wird 14 Tage lang für Sicherheit und Fehlersuche gespeichert und dann gelöscht. Beim Löschen des Kontos wird all das aus den Daten des Servers gelöscht; Sicherungskopien der Datenbank beim Betreiber (die täglichen werden innerhalb von 7 Tagen ersetzt) können es noch enthalten, bis sie gelöscht werden. Die Adressen, von denen aus du dich anmeldest, das Spiel startest und die Website angemeldet nutzt, werden 14 Tage nach der letzten Nutzung gespeichert. Die Adressen eines vom Betreiber gesperrten Kontos und die seiner Jagden bleiben so lange gespeichert, wie die Sperre dauert, auch nach dem Löschen dieses Kontos. Wenn der Betreiber es eingerichtet hat, wird eine von ihm gesperrte Adresse auch an Cloudflare gesendet und bleibt auf der Sperrliste, bis die Sperre aufgehoben wird.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Jedes Backup-Zip, das Sie hochladen, unverändert: aufbewahrt, damit ein Betreiber es prüfen kann, und nach der Wiederherstellung, damit der Betreiber Ihr Konto zurücksetzen und erneut wiederherstellen kann. Ein Zip enthält, was das Backup-Tool von Ihrem Konto gespeichert hat.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Anmelde-Cookies und Spiel-Tokens, als Hashes, die sich nicht zurücklesen lassen.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>Zu jeder Anmeldung speichern wir die Art des verwendeten Browsers oder Launchers (zum Beispiel „Firefox unter Windows“, seine Hauptversion und Sprache), wann sie begann und wann sie zuletzt benutzt wurde; zu jedem Konto die Zahl der pro Tag gelesenen Seiten. Wir verwenden sie nur, um ein von jemand anderem benutztes Konto zu erkennen und das Sammeln von Daten zu stoppen. Die Angaben einer Anmeldung werden gelöscht, wenn sie endet: bei der Abmeldung oder nach 30 Tagen ohne Nutzung (dein Browser kann das Cookie länger behalten, der Server nimmt es aber nicht mehr an). Die Tageszahlen werden nach 14 Tagen gelöscht. Eine Warnung im Prüfkanal des Betreibers (eine Anmeldung, die kopiert aussieht, oder zu viele Lesezugriffe) enthält dein Handle, die Adresse mit Land und Netz und die Browserart und bleibt im Kanal. Die Sicherungskopien des Betreibers enthalten all das, bis sie ersetzt (die täglichen innerhalb von 7 Tagen) oder gelöscht werden.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Nur wenn Sie Discord verknüpfen: Ihre Discord-ID und die Token, die Discord dem Server zum Aktualisieren Ihrer Rollen gegeben hat, verschlüsselt gespeichert. Sonst wird nichts von Ihrem Discord-Profil gespeichert. Der Server sendet Ihr Handle und Ihren HunterScore für Ihre Rollen an Discord.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Nur wenn Sie Discord verknüpfen: ein Vermerk, dass die Belohnung von 5000 gm$ und 250 em$ für Ihre Discord-ID ausgezahlt wurde, gespeichert als Hash mit Schlüssel, der sich nicht in die ID zurückrechnen lässt.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Private Nachrichten zwischen Freunden: der Text und die Uhrzeit jeder Nachricht, die Sie gesendet oder erhalten haben, die Spieler, die Sie blockiert haben, und die Nachrichten, die Sie gemeldet haben und die der Betreiber aufbewahrt, bis er sie gelesen hat. Sie werden mit Ihrem Konto gelöscht.</value></data>
@@ -1847,6 +1848,25 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Du hast noch kein Kopfbild freigeschaltet.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Bann aufheben</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Möchtest du den Bann von {0} aus deinen Spielen wirklich aufheben?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Angemeldete Geräte</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Wo dein Konto angemeldet ist. Beende eine Anmeldung, die du nicht kennst, oder melde dich überall ab.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Keine Anmeldung gefunden.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Website</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Startseite des Launchers</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Frühere Anmeldung</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Angemeldet am {0}, zuletzt benutzt {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>diese Anmeldung</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Abmelden</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Dieses Gerät abmelden?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Überall abmelden</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Beendet jede Anmeldung in der Liste und jedes Spiel-Token deines Kontos. Ein laufendes Spiel hält bei seiner nächsten Anfrage an, und du meldest dich erneut mit Steam an.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Überall abmelden? Jede Anmeldung und jedes Spiel-Token deines Kontos endet, und eine laufende Jagd wird beendet.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>In kurzer Zeit wurden zu viele Seiten gelesen. Warte etwas und lade die Seite dann neu.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Das hat nicht geklappt, nichts wurde abgemeldet. Versuche es erneut.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Erneut versuchen</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Die Liste der Anmeldungen konnte nicht geladen werden.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Andere App</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Sprache</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Sprache:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Nur Spiele in meiner Sprache</value></data>

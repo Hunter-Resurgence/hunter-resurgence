@@ -28,7 +28,11 @@ public sealed record HuntingStats(IReadOnlyList<ReserveHunting> Reserves, IReadO
 public sealed record HuntingEvent(string Name, DateTimeOffset Start, DateTimeOffset End, double? Multiplier);
 
 /// <summary>A board that could not be read: the server did not answer (in time) or answered an error. An empty board is an answer, not this.</summary>
-public sealed class BoardUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class BoardUnavailableException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>The server refused the read for reading too much (429): the page says "wait", not "try again" (<see cref="ReadPauseHandler"/>).</summary>
+    public bool Paused { get; init; }
+}
 
 /// <summary>Species boards and the hall of fame answer for a season: 0 all time, else a <see cref="Season"/>'s number. The other boards ignore it.</summary>
 /// <remarks>Every method but <see cref="MyRankAsync"/> throws <see cref="BoardUnavailableException"/> when the board cannot be read.</remarks>

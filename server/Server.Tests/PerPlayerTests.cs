@@ -738,7 +738,7 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
             Assert.Equal("state", (await Send(community, "POST", "api.test", Replay.STATISTICS_TOTAL, tokenB, "user_id=9")).Source);
         Assert.Equal("empty", (await Send(community, "POST", "api.test", Replay.STATISTICS_TOTAL, tokenB, "user_id=9")).Source);
         Assert.Equal("null", Encoding.ASCII.GetString((await Send(community, "POST", "api.test", Replay.PUBLIC_USER, tokenB, "hostname=third")).Body));
-        Assert.Equal([(8L, "120 profile or hunt reads a minute")], alerts);
+        Assert.Equal([(8L, "60 profile or hunt reads a minute (alert only)")], alerts);  // the 60th read alerted (once an hour per account: the refusal at 120 adds none)
         Assert.Equal("state", (await Send(community, "POST", "api.test", Replay.STATISTICS_TOTAL, tokenB, "user_id=8")).Source);  // the own
         Eq("\"second\"", (await Api(Replay.PUBLIC_USER, tokenB, "hostname=second"))["handle"]);
         now += 60;

@@ -955,7 +955,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var refused = await Get("web.test", "/hunters/third/hunts", ck);
         Assert.Equal((429, "rate_limited"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["status"]!));
         Assert.Equal(429, (await Get("web.test", "/hunters/third", ck)).Status);
-        Assert.Equal("120 profile or hunt reads a minute", Assert.Single(alerts).Item2);
+        Assert.Equal("60 profile or hunt reads a minute (alert only)", Assert.Single(alerts).Item2);  // the 60th read alerted; the refusal at 120 adds none (one an hour per account)
         now += 60;  // a minute later
         Assert.Equal(200, (await Get("web.test", "/hunters/third", ck)).Status);
     }
@@ -967,22 +967,22 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         state.Clock = () => now;
         var alerts = new List<(long, string)>();
         state.ReadAlert = (account, limit) => alerts.Add((account, limit));
-        (string Limit, Func<long, bool> Take, int Max)[] caps =
+        (string Limit, Func<long, bool> Take, int Max, string? Early)[] caps =
         [
-            ("120 profile or hunt reads a minute", state.ReadAllowed, State.ReadsPerMinute),
-            ("600 pictures a minute", state.PictureAllowed, State.PicturesPerMinute),
-            ("30 friend searches an hour", state.SearchAllowed, State.SearchesPerHour),
-            ("60 renames an hour", state.RenameAllowed, State.RenamesPerHour),
-            ("30 messages in 10 minutes", state.MessageAllowed, State.MessagesPerWindow),
+            ("120 profile or hunt reads a minute", state.ReadAllowed, State.ReadsPerMinute, "60 profile or hunt reads a minute (alert only)"),  // the reads alert at 60, so the refusal at 120 is the hour's second
+            ("600 pictures a minute", state.PictureAllowed, State.PicturesPerMinute, null),
+            ("30 friend searches an hour", state.SearchAllowed, State.SearchesPerHour, null),
+            ("60 renames an hour", state.RenameAllowed, State.RenamesPerHour, null),
+            ("30 messages in 10 minutes", state.MessageAllowed, State.MessagesPerWindow, null),
         ];
         var account = 500L;
-        foreach (var (limit, take, max) in caps)
+        foreach (var (limit, take, max, early) in caps)
         {
             account++;
             for (var i = 0; i < max; i++) Assert.True(take(account));
-            Assert.DoesNotContain(alerts, a => a.Item1 == account);  // the cap itself is no alert
+            Assert.Equal(early is null ? Array.Empty<(long, string)>() : new[] { (account, early) }, alerts.Where(a => a.Item1 == account));  // the cap itself is no alert
             Assert.False(take(account));
-            Assert.Equal([(account, limit)], alerts.Where(a => a.Item1 == account));
+            Assert.Equal([(account, early ?? limit)], alerts.Where(a => a.Item1 == account));
         }
         // one alert an hour per account, shared by the caps: the second cap of the same account is not alerted
         for (var i = 0; i < State.RenamesPerHour; i++) Assert.True(state.RenameAllowed(501));

@@ -36,6 +36,9 @@ h5 { margin: 12px 0 8px; font-size: 17.5px; line-height: 20px; font-weight: 400;
 .list li:nth-child(even) { background: var(--surface-2); }
 .list ::deep .asset-slot { margin-right: 6px; }
 .buttons { margin-left: auto; }
+.dev { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dev .name { color: #fff; overflow-wrap: anywhere; }
+.dev .when { font-size: 13px; }
 .buttons .btn-inverse { background: #3a3a3a; color: #fff; }
 .empty { margin: 60px 0; text-align: center; font-size: 1.8em; font-weight: 100; color: #ccc; }
 .current { margin: 0 0 8px; font-size: 22px; line-height: 28px; font-weight: 300; color: #fff; }

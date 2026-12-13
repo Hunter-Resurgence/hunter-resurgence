@@ -14,7 +14,7 @@
             <ul>
                 @foreach (var (key, label) in tabs)
                 {
-                    @if (key is "avatar" or "name" or "bans" or "profile")
+                    @if (key is "avatar" or "name" or "bans" or "profile" or "devices")
                     {
                         <li class="@(key == current ? "on" : null)"><a href="@(key == "avatar" ? "/settings" : "/settings/" + key)" data-keep-scroll>@L[label]</a></li>
                     }
@@ -74,6 +74,43 @@
                             }
                         </ul>
                     }
+                </div>
+            </section>
+        }
+        else if (onDevices)
+        {
+            <section class="panel">
+                <h4 class="bar">@L["Set.TabDevices"]</h4>
+                <div class="pane">
+                    <p class="info">@L["Set.DevicesInfo"]</p>
+                    @if (deviceError is not null) { <p class="error" id="devices-error" role="alert">@L[deviceError]</p> }
+                    @if (devices is null)
+                    {
+                        <p class="error" id="devices-unavailable" role="alert">@L["Set.DevicesUnavailable"]</p>
+                        <button type="button" class="btn btn-inverse" id="devices-retry" @onclick="LoadDevices">@L["Set.DevicesRetry"]</button>
+                    }
+                    else if (devices.Count == 0)
+                    {
+                        <p class="empty">@L["Set.DevicesEmpty"]</p>
+                    }
+                    else
+                    {
+                        <ul class="list devices">
+                            @foreach (var d in devices)
+                            {
+                                <li>
+                                    <span class="dev">
+                                        <span class="name">@DeviceName(d)@if (d.Current) { <span class="this"> (@L["Set.DevicesThis"])</span> }</span>
+                                        <span class="when">@L["Set.DevicesWhen", Fmt.ClockLong(d.First, Zone, DateFormat, TimeFormat), Fmt.ClockLong(d.Last, Zone, DateFormat, TimeFormat)]</span>
+                                    </span>
+                                    <span class="buttons"><button type="button" class="btn btn-inverse" @onclick="() => Revoke(d)">@L["Set.DevicesRevoke"]</button></span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <h5>@L["Set.DevicesAll"]</h5>
+                    <p class="info">@L["Set.DevicesAllInfo"]</p>
+                    <button type="button" class="btn btn-primary" id="signout-all" @onclick="SignOutAll">@L["Set.DevicesAll"]</button>
                 </div>
             </section>
         }
@@ -146,16 +183,17 @@
     static readonly (string Key, string Label)[] tabs =
     [
         ("email", "Set.TabEmail"), ("avatar", "Set.TabAvatar"), ("name", "Set.TabName"), ("language", "Set.TabLocale"), ("purchases", "Wal.History"), ("bans", "Set.TabBans"),
-        ("steam", "Set.TabSteam"), ("profile", "Set.TabProfile"),
+        ("steam", "Set.TabSteam"), ("profile", "Set.TabProfile"), ("devices", "Set.TabDevices"),
     ];
 
-    /// <summary>"bans" shows the multiplayer bans, "name" the rename, "profile" the header picture choice; anything else, the avatar.</summary>
+    /// <summary>"bans" shows the multiplayer bans, "name" the rename, "profile" the header picture choice, "devices" the signed-in devices; anything else, the avatar.</summary>
     [Parameter] public string? Tab { get; set; }
 
     bool onBans => Tab == "bans";
     bool onName => Tab == "name";
     bool onProfile => Tab == "profile";
-    string current => onName ? "name" : onBans ? "bans" : onProfile ? "profile" : "avatar";
+    bool onDevices => Tab == "devices";
+    string current => onName ? "name" : onBans ? "bans" : onProfile ? "profile" : onDevices ? "devices" : "avatar";
     NameChange? change;
     RenameOutcome? verdict;
     string typed = "";
@@ -165,6 +203,8 @@
     Account? account;
     IReadOnlyList<AvatarChoice> avatars = [];
     IReadOnlyList<GameBan> bans = [];
+    IReadOnlyList<SignedInDevice>? devices = [];  // null: the server did not answer (not an empty list)
+    string? deviceError;  // the key of what a failed revoke or sign-out said
     HeaderChoices headers = new(null, []);
     string handle = "";
     string? shown;  // the tab last loaded: the shell sets the parameters again whenever it renders
@@ -177,6 +217,7 @@
         shown = current;
         if (onName) change = await Service.NameChangeAsync();
         else if (onBans) bans = await Service.GameBansAsync();
+        else if (onDevices) await LoadDevices();
         else if (onProfile) headers = await Service.HeaderPicturesAsync();
         else (account, avatars) = (await Service.AccountAsync(), await Service.AvatarsAsync());
     }
@@ -241,6 +282,34 @@
     };
 
     string Problem(RenameOutcome o) => o.Status == "cooldown" ? L["Set.NameCooldown", Fmt.ClockLong((o.Until ?? DateTimeOffset.UtcNow).UtcDateTime, Zone, DateFormat, TimeFormat)] : L[Text(o.Status)];
+
+    /// <summary>What a sign-in is called: where it was made, then the browser (with its language) or the launcher's version.</summary>
+    string DeviceName(SignedInDevice d) => string.Join(" \u00b7 ", new[]
+    {
+        d.Kind switch { "web" => L["Set.DevicesWeb"].Value, "app" => L[d.Launcher ? "Set.DevicesApp" : "Set.DevicesOther"].Value, "link" => L["Set.DevicesLink"].Value, _ => L["Set.DevicesOld"].Value },
+        d.Label, d.Lang,
+    }.Where(s => !string.IsNullOrEmpty(s)));
+
+    async Task LoadDevices()
+    {
+        devices = await Service.DevicesAsync();
+        deviceError = null;
+    }
+
+    async Task Revoke(SignedInDevice d)
+    {
+        if (!await Modal.Confirm(L["Set.DevicesRevokeConfirm"])) return;
+        if (!(await Service.RevokeDeviceAsync(d.Id)).Ok) { deviceError = "Set.DevicesFailed"; return; }  // not confirmed: it may still be signed in, the player tries again
+        if (d.Current) await Sessions.SignOutAsync();  // the sign-in this page runs on ended: the page goes signed out
+        else await LoadDevices();
+    }
+
+    async Task SignOutAll()
+    {
+        if (!await Modal.Confirm(L["Set.DevicesAllConfirm"])) return;
+        if ((await Service.SignOutEverywhereAsync()).Ok) await Sessions.SignOutAsync();  // every sign-in is gone, this one too
+        else deviceError = "Set.DevicesFailed";
+    }
 
     async Task Unban(GameBan b)
     {

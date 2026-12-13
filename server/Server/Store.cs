@@ -263,6 +263,13 @@ public sealed class Store
         CREATE TABLE IF NOT EXISTS ip_ban_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID;
         """;
 
+    // an account's busiest minute and its reads in one UTC day (`day` is the Unix time divided by 86400), kept 14 days (#1761, State.FlushReadDays): the numbers the read limits are judged by. No foreign key, like `account_ips`:
+    // DeleteAccount drops the rows and Restorer.Adopt moves them
+    const string ReadDaysTable = """
+        CREATE TABLE IF NOT EXISTS read_days (
+            account_id INTEGER NOT NULL, day INTEGER NOT NULL, reads INTEGER NOT NULL, peak INTEGER NOT NULL, PRIMARY KEY (account_id, day)) WITHOUT ROWID;
+        """;
+
     // the accounts whose addresses are kept past the 14 days: banned now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
     const string BannedAccounts = "SELECT id FROM accounts WHERE banned = 1 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
@@ -850,6 +857,13 @@ public sealed class Store
                 con.Script($"ALTER TABLE banned_steam ADD COLUMN {column}");
         con.Script(HostBans);  // schema 42 (#937), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(IpTables);  // #1758, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the tables, so `Version` stays
+        // additive columns (#1761), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: what a cookie session knows about itself. `kind`: web (the website's sign-in), app (the launcher's
+        // or another app's exchange) or link (the old start page), NULL for a session made before (answered as always); `label`: the browser (`Firefox 133 · Windows`) or the launcher's version; `browser`: the key a change of browser is
+        // told by (family, OS, mobile); `lang`: the first language of the browser; `launcher`: 1 on an app session whose creation request carried the launcher's User-Agent; `created_ts`, `last_ts`: first and last use
+        foreach (var column in new[] { "kind TEXT", "label TEXT", "browser TEXT", "lang TEXT", "launcher INTEGER NOT NULL DEFAULT 0", "created_ts INTEGER", "last_ts INTEGER" })
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('web_sessions') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE web_sessions ADD COLUMN {column}");
+        con.Script(ReadDaysTable);  // #1761, every start and guarded by its own IF NOT EXISTS (not by the version)
         // schema 44 (#1041), every start and guarded by the table and the columns (not by the version): a trophy shot of another member's kill is that kill's photo (`photos.kill_id`, in the shooter's
         // account), and `taker` is the account whose game took and uploads it (its gallery links it)
         con.Script(HarvestLinks);
@@ -1246,6 +1260,7 @@ public sealed class Store
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
+        con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)
         con.Exec("UPDATE OR REPLACE account_ips SET account_id = -account_id WHERE account_id = ?", id);  // what stays is evidence, not the account's: under a negative id, so that a restore that takes this user id later does not inherit it
         con.Exec("DELETE FROM bundle_share_payments WHERE account_id = ?", id);  // no foreign key (the table's comment)
@@ -1619,20 +1634,42 @@ public sealed class Store
     /// database keeps only its hash, so this is the one time anyone sees it. lifetime null: it never expires. prefix:
     /// text in front of the random part (a JWT's header and payload). launch, idle: see <see cref="AddToken"/>.</summary>
     public string CreateToken(long accountId, TimeSpan? lifetime = null, string prefix = "", string? launch = null, TimeSpan? idle = null) =>
-        AddToken(prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(20)), accountId, lifetime, launch, idle);  // 40 hex, the shape of the game's session
+        CreateTokenUnder(null, accountId, lifetime, prefix, launch, idle)!;
+
+    /// <summary><see cref="CreateToken"/> kept only while <paramref name="under"/> is valid (<see cref="AddTokenUnder"/>); null when it is gone (null <paramref name="under"/>: always kept).</summary>
+    public string? CreateTokenUnder(Credential? under, long accountId, TimeSpan? lifetime = null, string prefix = "", string? launch = null, TimeSpan? idle = null)
+    {
+        var token = prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(20));  // 40 hex, the shape of the game's session
+        return AddTokenUnder(under, token, accountId, lifetime, launch, idle) ? token : null;
+    }
 
     /// <summary>Keep a token somebody else built (a signed JWT); returns it. <paramref name="launch"/> is the <see cref="NewLaunch"/> id of the game start the token belongs to. <paramref name="idle"/> makes it a refresh token:
     /// it ends after that long without a use (<see cref="UseRefreshToken"/>), or at its lifetime when that comes first.</summary>
     public string AddToken(string token, long accountId, TimeSpan? lifetime = null, string? launch = null, TimeSpan? idle = null)
+    {
+        AddTokenUnder(null, token, accountId, lifetime, launch, idle);
+        return token;
+    }
+
+    /// <summary>The credential a game token is issued under: a token of `tokens` (the refresh token, the game's session) or a cookie session of `web_sessions`, by its hash.</summary>
+    public readonly record struct Credential(bool WebSession, string Hash)
+    {
+        public static Credential OfToken(string token) => new(false, Store.Hash(token));
+        public static Credential OfCookie(string cookie) => new(true, Store.Hash(cookie));
+    }
+
+    /// <summary><see cref="AddToken"/>, but only while <paramref name="under"/> is still valid, checked by the INSERT itself: SQLite takes the write lock before the statement reads, so the check and the write are one step against every other writer
+    /// (Sign out everywhere ends the credential and every token of the account in one transaction, from this process or the command line's: one that commits first leaves nothing written here, one that commits after deletes it). False: nothing was kept.</summary>
+    public bool AddTokenUnder(Credential? under, string token, long accountId, TimeSpan? lifetime = null, string? launch = null, TimeSpan? idle = null)
     {
         var now = Now();
         using var con = Open();
         long? expires = lifetime is { } l ? now + (long)Math.Min(l.TotalSeconds, idle?.TotalSeconds ?? double.MaxValue) : idle is { } i ? now + (long)i.TotalSeconds : null;
         if (idle is not null && launch is not null && LaunchDeadline(con, accountId, launch) is { } deadline)
             expires = Math.Min(expires ?? deadline, deadline);  // a refresh token never outlives its launch's 7 days, whenever it was made
-        con.Exec("INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) VALUES (?, ?, ?, ?, ?, ?)",
-                 Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null);
-        return token;
+        var check = under is { } c ? $" WHERE EXISTS (SELECT 1 FROM {(c.WebSession ? "web_sessions" : "tokens")} WHERE hash = ?7 AND account_id = ?2 AND (expires_ts IS NULL OR expires_ts > ?3))" : "";
+        return con.Exec($"INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) SELECT ?1, ?2, ?3, ?4, ?5, ?6{check}",
+                        Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null, under?.Hash) > 0;
     }
 
     /// <summary>When a launch ends for good: <see cref="Lifetimes.Refresh"/> after its oldest token was made (null: no token of it yet).</summary>
@@ -1674,11 +1711,16 @@ public sealed class Store
         var (now, hash, max) = (Now(), Hash(token), (long)Lifetimes.Refresh.TotalSeconds);
         const string Deadline = "(MIN(created_ts, CASE WHEN launch LIKE '%-%' THEN CAST(substr(launch, instr(launch, '-') + 1) AS INTEGER)"
                                 + " ELSE COALESCE((SELECT MIN(t2.created_ts) FROM tokens t2 WHERE t2.account_id = tokens.account_id AND t2.launch = tokens.launch), created_ts) END) + ?3)";
+        con.Begin();  // the update and the read are one step: a Sign out everywhere cannot delete the row between them
         if (con.Exec($"UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), {Deadline})"
                      + $" WHERE hash = ?4 AND expires_ts > ?1 AND {Deadline} > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
                      now, (long)Lifetimes.RefreshIdle.TotalSeconds, max, hash) == 0)
+        {
+            con.Rollback();
             return null;
+        }
         var row = con.Rows($"SELECT account_id, launch, {Deadline.Replace("?3", "?1")} FROM tokens WHERE hash = ?2", max, hash)[0];
+        con.Commit();
         return ((long)row[0], row[1] as string, (long)row[2]);
     }
 
@@ -1713,6 +1755,13 @@ public sealed class Store
 
     /// <summary>Seconds between two refresh tokens of one account still counted as one launch (<see cref="RetireLegacyRefresh"/>): the game asked every 10 to 15 minutes while it ran.</summary>
     const long LegacyLaunchGap = 1800;
+
+    /// <summary>Drop one token (a launch that could not be finished).</summary>
+    public void DeleteToken(string token)
+    {
+        using var con = Open();
+        con.Exec("DELETE FROM tokens WHERE hash = ?", Hash(token));
+    }
 
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
     /// client never checks a signature; the server does when a refresh token comes back.</summary>
@@ -1752,20 +1801,119 @@ public sealed class Store
 
     // ---- web sessions (the cookie of the website and of the start page)
 
-    public string CreateWebSession(long accountId, TimeSpan lifetime)
+    /// <summary>Seconds a session's `last_ts` may lag: a session in use writes once in this time, and its expiry moves with it (<see cref="Lifetimes.Cookie"/> after the last write: a session slides).</summary>
+    public const int SlideSeconds = 600;
+
+    /// <summary>A new session cookie. <paramref name="kind"/> says who asked (`web`, `app` or `link`; null only for a test's bare session), <paramref name="label"/> the launcher's version when the creating request was the launcher's,
+    /// <paramref name="launcher"/> that it was (rule D, <see cref="SessionGuard"/>).</summary>
+    public string CreateWebSession(long accountId, TimeSpan lifetime, string? kind = null, string? label = null, bool launcher = false)
     {
         var cookie = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var now = Now();
         using var con = Open();
-        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts) VALUES (?, ?, ?)", Hash(cookie), accountId, Now() + (long)lifetime.TotalSeconds);
+        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now);
         return cookie;
     }
 
+    /// <summary>A cookie session as stored (<see cref="FindWebSession"/>): who, what kind (null: made before #1761), whether the launcher made it, the browser key and label, the first use, the last write of `last_ts`.</summary>
+    public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last, string? Lang = null);
+
+    /// <summary>The session of a cookie; null when it is unknown, expired or its account is banned. A read that finds `last_ts` <see cref="SlideSeconds"/> old (or none) writes it and moves the expiry <see cref="Lifetimes.Cookie"/> on.</summary>
+    public WebSession? FindWebSession(string cookie)
+    {
+        var (hash, now) = (Hash(cookie), Now());
+        using var con = Open();
+        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
+                         + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", hash, now).FirstOrDefault();
+        if (r is null) return null;
+        var last = r[6] as long?;
+        if (last is not { } at || now - at >= SlideSeconds)
+            con.Exec("UPDATE web_sessions SET last_ts = ?2, expires_ts = MAX(expires_ts, ?2 + ?3) WHERE hash = ?1", hash, now, (long)Lifetimes.Cookie.TotalSeconds);
+        return new(hash, (long)r[0]!, r[1] as string, (long)r[2]! != 0, r[3] as string, r[4] as string, r[5] as long?, last, r[7] as string);
+    }
+
     /// <summary>The account of a cookie; null when it is unknown, expired or its account is banned.</summary>
-    public long? ResolveWebSession(string cookie)
+    public long? ResolveWebSession(string cookie) => FindWebSession(cookie)?.Account;
+
+    /// <summary>A web session's browser: its key, label and language, written at the first sight and again when only the version or the language changed (the guard never calls it for another family or OS).</summary>
+    public void SetBrowser(string hash, string key, string label, string? lang)
     {
         using var con = Open();
-        return con.Scalar("SELECT s.account_id FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
-                          + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", Hash(cookie), Now()) as long?;
+        con.Exec("UPDATE web_sessions SET browser = ?2, label = ?3, lang = ?4 WHERE hash = ?1", hash, key, label, lang);
+    }
+
+    /// <summary>One signed-in device of an account (<see cref="DevicesOf"/>): `Id` names it (the first 16 characters of its session's hash, for <see cref="RevokeDevice"/>), its `Kind`, the browser or launcher `Label`, the first `Lang`, the first and the last use.</summary>
+    public sealed record Device(string Id, string? Kind, string? Label, string? Lang, long First, long Last, bool Launcher);
+
+    /// <summary>The account's sessions, latest use first. A session made before #1761 has no times: its expiry minus <see cref="Lifetimes.Cookie"/> stands for both.</summary>
+    public List<Device> DevicesOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT hash, kind, label, lang, created_ts, last_ts, expires_ts, launcher FROM web_sessions WHERE account_id = ? AND expires_ts > ? ORDER BY COALESCE(last_ts, expires_ts) DESC, hash", account, Now())
+            .Select(r => new Device(((string)r[0]!)[..16], r[1] as string, r[2] as string, r[3] as string,
+                r[4] as long? ?? (long)r[6]! - (long)Lifetimes.Cookie.TotalSeconds, r[5] as long? ?? (long)r[6]! - (long)Lifetimes.Cookie.TotalSeconds, (long)r[7]! != 0))];
+    }
+
+    /// <summary>Ends the account's session named by <paramref name="id"/> (<see cref="Device.Id"/>); false when it has none. Another account's session is never touched.</summary>
+    public bool RevokeDevice(long account, string id)
+    {
+        if (id.Length != 16 || !id.All(char.IsAsciiHexDigitLower)) return false;
+        using var con = Open();
+        return con.Exec("DELETE FROM web_sessions WHERE account_id = ? AND substr(hash, 1, 16) = ?", account, id) > 0;
+    }
+
+    /// <summary>Ends every cookie session of the account and every game token of it (the running game fails its next request and the player starts again). The number of sessions ended.</summary>
+    public int SignOutEverywhere(long account)
+    {
+        using var con = Open();
+        con.Begin();
+        var sessions = con.Exec("DELETE FROM web_sessions WHERE account_id = ?", account);
+        con.Exec("DELETE FROM tokens WHERE account_id = ?", account);
+        con.Commit();
+        return sessions;
+    }
+
+    /// <summary>Saves a UTC day's counts of an account (<see cref="State.FlushReadDays"/>): the reads, and the most in one minute; a row of the day kept before keeps the larger of each. False: nothing written (the account is gone).</summary>
+    public bool SaveReadDay(long account, long day, int reads, int peak, long? born = null)
+    {
+        using var con = Open();
+        // only while the account exists, in the same statement: counts held in memory for an account deleted or given another id meanwhile (by this process or the command line) are dropped, never written under its old number;
+        // `born` (its `created_ts` when counted, <see cref="BornOf"/>): nor under the same number taken by another account since
+        return con.Exec("INSERT INTO read_days (account_id, day, reads, peak) SELECT id, ?2, ?3, ?4 FROM accounts WHERE id = ?1 AND (?5 IS NULL OR created_ts = ?5)"
+                        + " ON CONFLICT (account_id, day) DO UPDATE SET reads = MAX(reads, ?3), peak = MAX(peak, ?4)", account, day, reads, peak, born) > 0;
+    }
+
+    /// <summary>The account's `created_ts`, which tells it from an account that had its id before (deleted, then the id taken again by a restore); null when there is none.</summary>
+    public long? BornOf(long account)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT created_ts FROM accounts WHERE id = ?", account) as long?;
+    }
+
+    /// <summary>What was saved for the UTC day <paramref name="day"/>: account, reads, peak minute and the account's <see cref="BornOf"/> (read again at a start, so a restart goes on from the day's counts).</summary>
+    public List<(long Account, int Reads, int Peak, long Born)> ReadDay(long day)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT r.account_id, r.reads, r.peak, a.created_ts FROM read_days r JOIN accounts a ON a.id = r.account_id WHERE r.day = ?", day)
+                      .Select(r => ((long)r[0]!, (int)(long)r[1]!, (int)(long)r[2]!, (long)r[3]!))];
+    }
+
+    /// <summary>The account's saved read days, newest first: day (Unix time divided by 86400), reads, peak minute.</summary>
+    public List<(long Day, long Reads, long Peak)> ReadDaysOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT day, reads, peak FROM read_days WHERE account_id = ? ORDER BY day DESC", account).Select(r => ((long)r[0]!, (long)r[1]!, (long)r[2]!))];
+    }
+
+    /// <summary>Days a read count is kept, from the start of its UTC day.</summary>
+    public const int ReadDayKeep = 14;
+
+    /// <summary>Deletes the read days that began <see cref="ReadDayKeep"/> days or more before <paramref name="now"/> (the hourly purge): a count is gone 14 days after its day began.</summary>
+    public int PurgeReadDays(long now)
+    {
+        using var con = Open();
+        return con.Exec("DELETE FROM read_days WHERE day <= ?", now / 86400 - ReadDayKeep);
     }
 
     /// <summary>Drop the session of a cookie whose account no longer exists; a session of an account that is there (a banned one too) stays.</summary>
@@ -1775,13 +1923,16 @@ public sealed class Store
         con.Exec("DELETE FROM web_sessions WHERE hash = ? AND NOT EXISTS (SELECT 1 FROM accounts WHERE id = account_id)", Hash(cookie));
     }
 
-    public void DeleteWebSession(string cookie)
+    public void DeleteWebSession(string cookie) => DeleteWebSessionHash(Hash(cookie));
+
+    /// <summary>Drop the session whose cookie hashes to <paramref name="hash"/>; false when there was none (another request ended it first).</summary>
+    public bool DeleteWebSessionHash(string hash)
     {
         using var con = Open();
-        con.Exec("DELETE FROM web_sessions WHERE hash = ?", Hash(cookie));
+        return con.Exec("DELETE FROM web_sessions WHERE hash = ?", hash) > 0;
     }
 
-    /// <summary>Drop the tokens and cookies that have expired (at startup), and the deletion times older than the claim cooldown (<see cref="PurgeDeletions"/>).</summary>
+    /// <summary>Drop the tokens and cookies that have expired (at startup and every hour: an ended session's browser details go with its row), and the deletion times older than the claim cooldown (<see cref="PurgeDeletions"/>).</summary>
     public void PurgeExpired()
     {
         using var con = Open();

@@ -25,6 +25,11 @@ public sealed partial class State
     IpBans? ips;
     /// <summary>The addresses of the accounts and the bans of addresses: the state's own until the server or the command line sets the one with the settings' trusted proxies and Cloudflare rule (<see cref="IpBans.For"/>).</summary>
     public IpBans Ips { get => ips ??= new(Store, [], null, () => (long)Clock()); set => ips = value; }
+
+    SessionGuard? guard;
+    /// <summary>The rules against a copied cookie session (#1761): the server's own, with the settings' website peers and rule modes when the server has them.</summary>
+    public SessionGuard Guard { get => guard ??= new(Store, () => (long)Clock()); set => guard = value; }
+
     public const long SYSTEM_SENDER = 1024;  // the id this server gives its notice sender (Chat inbox)
     public const long SERVICE = 45;  // item type of premium services (unlimited ammo/fuel); no item is delivered for them
     public const long LICENSE = 13;  // item type of the licenses (species, reserve); the facts file's `LICENSE` type
@@ -1090,12 +1095,15 @@ public sealed partial class State
 
     /// <summary>The account of a request: the first of its tokens that resolves. None does: the local account on a local
     /// server, null (refuse) on a community server.</summary>
-    public long? Authenticate(IEnumerable<string> tokens)
+    public long? Authenticate(IEnumerable<string> tokens) => AuthenticateUnder(tokens)?.Account;
+
+    /// <summary><see cref="Authenticate"/> with the token that won: the credential a game token made for the request is issued under (<see cref="Store.AddTokenUnder"/>); offline, none.</summary>
+    public (long Account, Store.Credential? Under)? AuthenticateUnder(IEnumerable<string> tokens)
     {
         foreach (var token in tokens)
             if (Store.ResolveToken(token) is { } account)
-                return account;
-        return offline ? LocalAccount : null;
+                return (account, Store.Credential.OfToken(token));
+        return offline ? (LocalAccount, null) : null;
     }
 
     string? SpeciesName(JsonNode? sp)

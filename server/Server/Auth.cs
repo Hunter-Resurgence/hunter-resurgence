@@ -28,7 +28,10 @@ public static class Lifetimes
     public static readonly TimeSpan Jwt = TimeSpan.FromMinutes(30);
     /// <summary>The signed access JWT of the current build: the game reads its `exp` and asks for a new one before it runs out.</summary>
     public static readonly TimeSpan AccessJwt = TimeSpan.FromSeconds(900);
+    /// <summary>A cookie session lasts this long after its last use (it slides, <see cref="Store.SlideSeconds"/>).</summary>
     public static readonly TimeSpan Cookie = TimeSpan.FromDays(30);
+    /// <summary>The age the browser keeps the cookie: the longest a browser accepts. The server ends a session after <see cref="Cookie"/> without use, whatever the browser holds.</summary>
+    public static readonly TimeSpan CookieAge = TimeSpan.FromDays(400);
     /// <summary>From the click on "sign in" to the end of the handle choice or the confirmation.</summary>
     public static readonly TimeSpan Login = TimeSpan.FromMinutes(15);
     /// <summary>The launcher waits this long for the player's browser.</summary>
@@ -91,17 +94,21 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The launch URL the launcher hands to the game: a fresh session, access and refresh JWT. The scheme
     /// carries the game's name (the client's environment check looks for it anywhere in the URL); the host must not
     /// contain dev or beta. `lang` is the game's language code (<see cref="GameLanguages"/>); none or an unknown one is en_US.</summary>
-    public string LaunchUrl(long account, string? session = null, string? lang = null)
+    public string LaunchUrl(long account, string? session = null, string? lang = null) => LaunchUrl(account, session, lang, null)!;
+
+    /// <summary><see cref="LaunchUrl(long,string?,string?)"/> with every token issued under <paramref name="under"/> (the player's cookie session, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere), nothing of the URL kept.</summary>
+    public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under)
     {
         var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();  // a session that has its launch (the session starts) keeps it
-        return $"{ProtocolLiterals.LaunchScheme}://{webHost}/{SessionOf(account, session, launch)}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}"
-               + $"/access_token/{Access(account, GameScope, launch)}/refresh_token/{Refresh(account, GameScope, launch)}";
+        return SessionOf(account, session, launch, under) is { } s && Sign(account, "access", GameScope, Lifetimes.AccessJwt, launch, under) is { } access && Sign(account, "refresh", GameScope, Lifetimes.Refresh, launch, under) is { } refresh
+            ? $"{ProtocolLiterals.LaunchScheme}://{webHost}/{s}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}/access_token/{access}/refresh_token/{refresh}"
+            : null;
     }
 
     /// <summary>The session of a launch: the one given (a multiplayer start made it before the launch was known) or a new one, either way carrying the launch.</summary>
-    string SessionOf(long account, string? session, string launch)
+    string? SessionOf(long account, string? session, string launch, Store.Credential? under = null)
     {
-        if (session is null) return store.CreateToken(account, Lifetimes.Session, launch: launch);
+        if (session is null) return store.CreateTokenUnder(under, account, Lifetimes.Session, launch: launch);
         store.SetLaunch(session, launch);
         return session;
     }
@@ -136,7 +143,10 @@ public sealed class GameTokens(Store store, string webHost)
 
     /// <summary>An HS256 JWT with the claims of the current build, kept in `tokens` like every other token (so a ban or a
     /// delete ends it); a refresh one also ends after <see cref="Lifetimes.RefreshIdle"/> unused. The client never checks the signature; <see cref="UseRefresh"/> does.</summary>
-    public string Sign(long account, string type, int scope, TimeSpan life, string? launch = null)
+    public string Sign(long account, string type, int scope, TimeSpan life, string? launch = null) => Sign(account, type, scope, life, launch, null)!;
+
+    /// <summary><see cref="Sign(long,string,int,TimeSpan,string?)"/> kept only while <paramref name="under"/> is valid (<see cref="Store.AddTokenUnder"/>); null when it is gone.</summary>
+    public string? Sign(long account, string type, int scope, TimeSpan life, string? launch, Store.Credential? under)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         if (launch is not null && store.LaunchDeadline(account, launch) is { } deadline)
@@ -148,7 +158,8 @@ public sealed class GameTokens(Store store, string webHost)
             ["exp"] = now + (long)life.TotalSeconds, ["jti"] = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), ["user_id"] = account,
         };
         var signed = B64("""{"alg":"HS256","typ":"JWT"}"""u8.ToArray()) + "." + B64(Encoding.UTF8.GetBytes(payload.ToJsonString()));
-        return store.AddToken(signed + "." + B64(HMACSHA256.HashData(store.JwtKey, Encoding.ASCII.GetBytes(signed))), account, life, launch, type == "refresh" ? Lifetimes.RefreshIdle : null);
+        var token = signed + "." + B64(HMACSHA256.HashData(store.JwtKey, Encoding.ASCII.GetBytes(signed)));
+        return store.AddTokenUnder(under, token, account, life, launch, type == "refresh" ? Lifetimes.RefreshIdle : null) ? token : null;
     }
 
     /// <summary>The game presents a refresh JWT: when this server signed it, it is not expired and it is still in `tokens` (<see cref="Store.UseRefreshToken"/>: not idle for a day, not older than 7 days), its account, launch and creation time, and it lives on for another idle period; else null.</summary>
@@ -171,38 +182,39 @@ public sealed class GameTokens(Store store, string webHost)
     }
 
     /// <summary>The game's credentials for an account: fresh tokens and, unless one is given (a session already made for a multiplayer game), a fresh session.</summary>
-    public JsonObject Launch(long account, string? session = null)
+    public JsonObject Launch(long account, string? session = null) => Launch(account, session, null)!;
+
+    /// <summary><see cref="Launch(long,string?)"/> with every token issued under <paramref name="under"/> (the token the game's request came with, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere).</summary>
+    public JsonObject? Launch(long account, string? session, Store.Credential? under)
     {
         var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();
-        return new()
-        {
-            ["access_token"] = store.CreateToken(account, Lifetimes.Access, launch: launch),
-            ["refresh_token"] = store.CreateToken(account, Lifetimes.Refresh, Lifetimes.RefreshPrefix, launch, Lifetimes.RefreshIdle),
-            ["session"] = SessionOf(account, session, launch),
-            ["status"] = "ok",
-        };
+        return store.CreateTokenUnder(under, account, Lifetimes.Access, launch: launch) is { } access
+               && store.CreateTokenUnder(under, account, Lifetimes.Refresh, Lifetimes.RefreshPrefix, launch, Lifetimes.RefreshIdle) is { } refresh
+               && SessionOf(account, session, launch, under) is { } made
+            ? new() { ["access_token"] = access, ["refresh_token"] = refresh, ["session"] = made, ["status"] = "ok" }
+            : null;
     }
 
     /// <summary>A token in the shape of a JWT: the client reads the expiry from the payload to know when to ask again.
-    /// The third part is random, not a signature; only this server resolves it.</summary>
-    public string Jwt(long account, string? launch = null)
+    /// The third part is random, not a signature; only this server resolves it. Kept only while <paramref name="under"/> (the token that asked) is (null: it ended meanwhile).</summary>
+    public string? Jwt(long account, string? launch, Store.Credential under)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         static string B64(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var head = B64("""{"alg":"HS256","typ":"JWT"}""");
         var body = B64($$"""{"sub":"{{account}}","iat":{{now}},"exp":{{now + (long)Lifetimes.Jwt.TotalSeconds}}}""");
-        return store.CreateToken(account, Lifetimes.Jwt, $"{head}.{body}.", launch);
+        return store.CreateTokenUnder(under, account, Lifetimes.Jwt, $"{head}.{body}.", launch);
     }
 
-    /// <summary>A fresh access token (of the refresh token's launch) for a refresh token that <see cref="Store.UseRefreshToken"/> accepted; the refresh token stays (it is not rotated).</summary>
-    public JsonObject Renew(string refresh, long account, string? launch) => new()
+    /// <summary>A fresh access token (of the refresh token's launch) for a refresh token that <see cref="Store.UseRefreshToken"/> accepted, issued only while that refresh token is still kept (a Sign out everywhere ended it meanwhile: null); the refresh token stays (it is not rotated).</summary>
+    public JsonObject? Renew(string refresh, long account, string? launch) => store.CreateTokenUnder(Store.Credential.OfToken(refresh), account, Lifetimes.Access, launch: launch) is { } access ? new()
     {
-        ["access_token"] = store.CreateToken(account, Lifetimes.Access, launch: launch),
+        ["access_token"] = access,
         ["refresh_token"] = refresh,
         ["expires"] = DateTimeOffset.UtcNow.Add(Lifetimes.Access).ToUnixTimeSeconds(),
         ["user_id"] = account,
         ["account_id"] = account,
-    };
+    } : null;
 }
 
 /// <summary>The sign-in itself. One instance per server: the logins in progress are in memory (a restart only makes a
@@ -469,13 +481,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             return Redirect(Page(r, "confirm"));
         }
         logins.TryRemove(login.Id, out _);
-        var cookie = Store.CreateWebSession(account, Lifetimes.Cookie);
+        var cookie = Store.CreateWebSession(account, Lifetimes.Cookie, "web");
         if (Store.ResolveWebSession(cookie) is null)  // a banned account gets no session
         {
             Store.DeleteWebSession(cookie);
             return Banned(r, login, login.Steam!, Store.BanReason(login.Steam!));
         }
-        return Redirect(login.Next, Set(SessionCookie, cookie, "/", Lifetimes.Cookie), Clear(LoginCookie, "/"));
+        return Redirect(login.Next, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge), Clear(LoginCookie, "/"));
     }
 
     /// <summary>GET /auth/pending: the sign-in in progress in this browser, for the website's page of its step (docs/website.md#sign-in): the name form
@@ -665,8 +677,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         links.TryRemove(code, out _);
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the launcher's own address (the browser's was checked at Steam's return)
         state.Ips.Seen(account, r.Ip);
-        var cookie = Store.CreateWebSession(account, Lifetimes.Cookie);
-        return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.Cookie));
+        var cookie = Store.CreateWebSession(account, Lifetimes.Cookie, "link");
+        return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
     }
 
     /// <summary>POST /auth/app/exchange (form `code` and `verifier`): the session cookie, once, for the app whose verifier hashes to the challenge the code is bound to. The code is spent
@@ -682,8 +694,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             return Json(400, new JsonObject { ["status"] = "invalid" });
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the app's own address (the browser's was checked at Steam's return)
         state.Ips.Seen(entry.Account, r.Ip);
-        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie);
-        return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.Cookie));
+        var launcher = StatsApi.LauncherOf(r.Header("User-Agent"));  // the launcher's own session: rule D of the session guard holds it to the launcher's User-Agent (the backup tool's and any other app's is not)
+        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null);
+        return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
     }
 
     // ---- the session
@@ -739,18 +752,26 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         state.Ips.Seen(account, r.Ip);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
-        Reply Url(string? session = null)
+        // every token of the launch is issued under this cookie session (Sign out everywhere ends it and every token of the account in one step: a launch that loses the race gets the 401 and keeps nothing)
+        var under = Store.Credential.OfCookie(CookieOf(r, SessionCookie)!);
+        var signedOut = Json(401, new JsonObject { ["error"] = "signed out" });
+        // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued
+        Reply Url(string? session = null, Action<string>? then = null)
         {
             state.NoteLanguage(account, F("lang"));  // the toasts of this launch speak it
-            return Json(200, new JsonObject { ["url"] = tokens.LaunchUrl(account, session, F("lang")) });
+            if (tokens.LaunchUrl(account, session, F("lang"), under) is not { } url)
+            {
+                if (session is not null) Store.DeleteToken(session);
+                return signedOut;
+            }
+            then?.Invoke(session!);
+            return Json(200, new JsonObject { ["url"] = url });
         }
         if (F("tutorial") is { Length: > 0 } tutorial)
         {
             var id = Py.IsDigit(tutorial) && long.TryParse(tutorial, out var n) ? (n == 0 ? 1 : n) : 0;  // 0 is the first tutorial, as at start_tutorial
             if (state.Tutorial(id) is null) return Json(400, new JsonObject { ["error"] = "unknown tutorial" });
-            var session = Store.CreateToken(account, Lifetimes.Session);
-            state.NoteTutorial(account, session, id);
-            return Url(session);
+            return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.NoteTutorial(account, s, id)) : signedOut;
         }
         var (mp, reserve, lodge, tent, time, loadout) = (F("mp"), F("reserve"), F("lodge"), F("tent"), F("time"), F("loadout"));
         if (mp + reserve + lodge + tent + time + loadout == "") return Url();  // the start page sends none: the launch URL alone
@@ -774,13 +795,13 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             fields.Add((key, F(key)));
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
-        {
-            var session = Store.CreateToken(account, Lifetimes.Session);
-            state.HostGame(account, session, body, r);
-            return Url(session);
-        }
-        var (error, joined) = state.JoinGame(account, body, r);
-        return error is null ? Url(joined) : Json(400, new JsonObject { ["error"] = error });
+            return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r)) : signedOut;
+        var (error, joined) = state.JoinGame(account, body, r, under);
+        if (error == State.SignedOut) return signedOut;
+        if (error is not null) return Json(400, new JsonObject { ["error"] = error });
+        var reply = Url(joined);
+        if (reply.Status != 200) state.LeaveGame(account);  // the launch lost to a Sign out everywhere: the player leaves the host's list too
+        return reply;
     }
 
     /// <summary>POST /auth/lodge_join: the launcher of a joiner says whether the game it started for a join has every lodge patch applied (<see cref="State.SetLodgeJoin"/>): a form with `session` (the join's session token of the launch URL) and `ok` (1 or 0). `{lodge_join}`: true when the report was taken (the cookie's account is a joiner of a game and `session` is its current join's), false otherwise; 400 from outside this server's pages, 401 signed out.</summary>

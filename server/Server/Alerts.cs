@@ -88,8 +88,4 @@ public static class Alerts
     public static void ProblemReport(JsonObject cfg, long account, string handle, string reference, string trigger, long bytes, HttpClient? http = null) =>
         Review(cfg, Text("\U0001FA7A", "Problem report", null,
             ("handle", Handle(handle)), ("account", account), ("reference", $"`{Name(reference)}`"), ("trigger", Name(trigger)), ("size", Size(bytes))), http);
-
-    /// <summary>An account keeps hitting a read, picture, friend search or rename limit (review channel): perhaps a script collecting the players. `limit` names the cap that was hit, like `60 renames an hour`. At most one an hour per account, whichever cap (<see cref="State.ReadAllowed"/>, <see cref="State.PictureAllowed"/>, <see cref="State.SearchAllowed"/>, <see cref="State.RenameAllowed"/>).</summary>
-    public static void ReadLimit(JsonObject cfg, long account, string handle, string limit, HttpClient? http = null) =>
-        Review(cfg, Text("\U0001F6A8", "Read limit hit", null, ("handle", Handle(handle)), ("account", account), ("limit", limit)), http);
 }

@@ -25,6 +25,9 @@ public static class ServerAccountApi
     /// <summary>GET with the cookie: 200 <see cref="ServerGameBans"/>, the players the player banned from their multiplayer games, the latest first; POST with <c>X-Requested-With</c> to <c>/unban</c> and the form <c>handle</c>:
     /// 200 once lifted, or 404 for a handle the player has not banned.</summary>
     public const string Bans = "/account/bans";
+    /// <summary>GET with the cookie: 200 <see cref="ServerDevices"/>, the player's cookie sessions; POST with <c>X-Requested-With</c> to <c>/revoke</c> and the form <c>id</c>: 200 once ended, 404 for an id that is none of the player's;
+    /// POST to <c>/signout-all</c>: 200 once every cookie session and game token of the player is ended.</summary>
+    public const string Devices = "/account/devices";
     /// <summary>GET with the cookie: 200 the player's missions (<see cref="ServerMissions"/>), or 404 for a server without missions; POST with <c>X-Requested-With</c> to <c>/&lt;call&gt;</c>
     /// (<c>activate</c> and <c>mission_id</c>, <c>activate_all_available</c>, <c>update_automatic_activation</c> and <c>auto_mission_activate</c>, <c>update_activate_only_favourite</c> and
     /// <c>activate_only_favourite</c>, <c>update_hide_completed_favourite</c> and <c>hide_completed_favourite</c> as <c>true</c> or <c>false</c>, <c>update_favourite</c> with <c>group_id</c> and <c>is_favourite</c>): 200, or 409 for a mission that is not available.</summary>
@@ -221,6 +224,11 @@ public sealed record ServerLockedAvatar(long Id, long? Item, string? Name);
 public sealed record ServerGameBan(string Handle, string? Avatar, long Ts);
 
 public sealed record ServerGameBans(ServerGameBan[] Bans);
+
+/// <summary>A cookie session of <see cref="ServerAccountApi.Devices"/>: <c>Id</c>, <c>Kind</c> (<c>web</c>, <c>app</c>, <c>link</c> or empty), the browser or launcher <c>Label</c>, the browser's <c>Lang</c>, <c>First</c> and <c>Last</c> use in unix seconds and whether it is the <c>Current</c> one.</summary>
+public sealed record ServerDevice(string Id, string? Kind, string? Label, string? Lang, long First, long Last, bool Current, bool Launcher = false);
+
+public sealed record ServerDevices(ServerDevice[] Devices);
 
 /// <summary><see cref="ServerAccountApi.HeaderChoices"/>: <c>Current</c> the file name the player chose (null for the default header), <c>Pictures</c> the unlocked ones.</summary>
 public sealed record ServerHeaders(string? Current, ServerHeaderPicture[]? Pictures);

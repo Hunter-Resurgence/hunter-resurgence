@@ -1583,6 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Where each hunt connected from: its country and network provider stay with the hunt, and the IP address is kept for 14 days for security and troubleshooting, then cleared. Deleting the account deletes all of it from the server's data; the operator's backup copies of the database (the daily ones are replaced within 7 days) can still hold it until they are deleted. The addresses you sign in, start the game and use the signed-in website from are kept for 14 days after you last used them. Those of an account the operator banned, and the addresses of its hunts, are kept for as long as the ban lasts, even after that account is deleted. If the operator has set it up, an address they ban is also sent to Cloudflare, and it stays on the ban list until the ban is lifted.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Each backup zip you upload, unchanged: kept for an operator to check, and after it is restored, so that the operator can reset your account and restore it again. A zip holds what the backup tool saved of your account.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Sign-in cookies and game tokens, as hashes that cannot be read back.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>For each sign-in we keep the type of browser or launcher you used (for example “Firefox on Windows”, its main version and language), when it started and when it was last used; for each account, the number of pages read each day. We use them only to spot an account used by someone else and to stop data collection. A sign-in’s details are deleted when it ends: when it is signed out, or after 30 days without use (your browser may keep the cookie longer, but the server no longer accepts it). The daily counts are deleted after 14 days. An alert on the operator’s review channel (a sign-in that looks copied, or too many reads) holds your handle, the address with its country and network, and the browser type, and stays in the channel. The operator’s backup copies hold all of this until they are replaced (the daily ones within 7 days) or deleted.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Only if you link Discord: your Discord id and the tokens Discord gave the server to update your roles, kept encrypted. Nothing else of your Discord profile is kept. The server sends your handle and HunterScore to Discord for your roles.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Only if you link Discord: a record that the 5000 gm$ and 250 em$ reward was paid for your Discord id, kept as a keyed hash that cannot be turned back into the id.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Private messages between friends: the text and the time of each message you sent or received, the players you blocked, and the messages you reported, which the operator keeps until they have read them. They are deleted with your account.</value></data>
@@ -1847,6 +1848,25 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>You have not unlocked a header picture yet.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Unban</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Are you sure that you want to unban {0} from your games?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Signed-in devices</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Where your account is signed in. End a sign-in you do not recognise, or sign out everywhere.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>No sign-in found.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Website</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Launcher start page</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Earlier sign-in</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Signed in {0}, last used {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>this sign-in</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Sign out this device?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Sign out everywhere</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Ends every sign-in in the list and every game token of your account. A game that is running stops at its next request, and you sign in again with Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Sign out everywhere? Every sign-in and game token of your account ends, and a hunt in progress stops.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>Too many pages were read in a short time. Wait a little, then reload the page.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>That did not work, nothing was signed out. Try again.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Try again</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>The list of sign-ins could not be loaded.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Other app</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Language</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Language:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Only games in my language</value></data>

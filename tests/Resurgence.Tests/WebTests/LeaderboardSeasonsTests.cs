@@ -147,6 +147,18 @@ public sealed class LeaderboardSeasonsTests : UiContext
     }
 
     [Fact]
+    public void ABoardRefusedForReadingTooMuchSaysWaitAndOffersNoRetry()
+    {
+        var service = new Waiting();
+        Services.AddSingleton<ILeaderboardsService>(service);
+        var cut = Board("score");
+        service.Answer.SetException(new BoardUnavailableException("reads paused (429)") { Paused = true });
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#read-wait")));
+        Assert.Empty(cut.FindAll("[role=alert]"));
+        Assert.Empty(cut.FindAll("button.btn"));  // a retry would only meet the pause
+    }
+
+    [Fact]
     public void AnEmptyBoardTheServerAnsweredStillSaysNobodyIsRanked()
     {
         var service = new Waiting();

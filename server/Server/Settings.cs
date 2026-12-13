@@ -26,6 +26,8 @@ public sealed class Settings
     public IReadOnlyList<(IPAddress Address, int Port)> AdminListeners => [.. Listeners.Where(l => l.Admin).Select(l => (l.Address, l.Port))];
     /// <summary>Peers whose HostHeader is believed: the proxies of this server.</summary>
     public IReadOnlyList<IPNetwork> TrustedProxies { get; init; } = [];
+    /// <summary>The website's own addresses (`website_peers`): the peers a website session may be shown from on the data routes (<see cref="SessionGuard"/>); none: that rule is off.</summary>
+    public IReadOnlyList<IPNetwork> WebsitePeers { get; init; } = [];
     public string HostHeader { get; init; } = DefaultHostHeader;
     public long MaxBodyBytes { get; init; } = DefaultMaxBodyBytes;
 
@@ -52,6 +54,8 @@ public sealed class Settings
         cfg["min_launcher"] = ParseLauncherVersion(root, "min_launcher")?.ToString(3);  // the oldest launcher allowed to start a hunt, read again by GmBonusWatch; unset: every launcher
         cfg["game_compression"] = ParseGameCompression(root);  // false: GET /stats/game turns the launcher's decompression patch off, read again by GmBonusWatch
         cfg["rename_cooldown_days"] = ParseRenameCooldown(root);  // days between a player's own renames and for which the handle he left stays his, read again by GmBonusWatch
+        cfg["session_rules"] = ParseSessionRules(root);  // what each rule of the session guard does (SessionGuard.cs), read again by GmBonusWatch
+        cfg["read_refuse_per_day"] = ParseReadRefusePerDay(root);  // profile and hunt reads a day past which they are refused; 0 off, read again by GmBonusWatch
         cfg["geoip_file"] = Text(root, "geoip_file") is { } geoip ? Path.GetFullPath(geoip, baseDir) : null;  // optional: the offline city-level IP database (MMDB) behind the multiplayer list's distance dots (HostDistance.cs); unset or missing: no dots
         cfg["natpt_clients_file"] = Text(root, "natpt_clients_file") is { } clients ? Path.GetFullPath(clients, baseDir) : null;  // optional: the punch-through server's list of connected clients (NatClients.cs): an IPv6 host's IPv4 address; unset: an IPv6 host is not joinable
         cfg["install_dir"] = Path_("install_dir");
@@ -180,14 +184,7 @@ public sealed class Settings
             listeners.Add(new(address, port, cert is null ? null : Path.GetFullPath(cert, baseDir), key is null ? null : Path.GetFullPath(key, baseDir), admin));
         }
 
-        var proxies = new List<IPNetwork>();
-        foreach (var n in root["trusted_proxies"] as JsonArray ?? [])
-        {
-            var text = (n as JsonValue)?.TryGetValue<string>(out var s) == true ? s : null;
-            if (text is null || !TryNetwork(text, out var net))
-                throw new InvalidDataException("trusted_proxies: each entry is an IP address or an address/prefix");
-            proxies.Add(net);
-        }
+        var proxies = Networks(root, "trusted_proxies");
 
         var hostHeader = Text(root, "host_header") ?? DefaultHostHeader;
         var maxBody = root["max_body_bytes"] is JsonValue m ? (m.TryGetValue<long>(out var bytes) && bytes > 0 ? bytes : throw new InvalidDataException("max_body_bytes: a positive number")) : DefaultMaxBodyBytes;
@@ -209,6 +206,7 @@ public sealed class Settings
             VariantsFile = Text(root, "variants_file") is { } v ? Path.GetFullPath(v, baseDir) : null,
             Listeners = listeners,
             TrustedProxies = proxies,
+            WebsitePeers = Networks(root, "website_peers", strict: true),
             HostHeader = hostHeader,
             MaxBodyBytes = maxBody,
         };
@@ -267,6 +265,48 @@ public sealed class Settings
         null => true,
         JsonValue v when v.TryGetValue<bool>(out var on) => on,
         _ => throw new InvalidDataException("game_compression: true or false"),
+    };
+
+    /// <summary>The addresses and `address/prefix` entries of the list setting <paramref name="key"/> (`trusted_proxies`, `website_peers`); absent: none. InvalidDataException says what is wrong.</summary>
+    public static List<IPNetwork> Networks(JsonObject root, string key, bool strict = false)
+    {
+        var nets = new List<IPNetwork>();
+        if (strict && root[key] is not (null or JsonArray)) throw new InvalidDataException($"{key}: a list of IP addresses or address/prefix entries");
+        foreach (var n in root[key] as JsonArray ?? [])
+        {
+            var text = (n as JsonValue)?.TryGetValue<string>(out var s) == true ? s : null;
+            if (text is null || !TryNetwork(text, out var net))
+                throw new InvalidDataException($"{key}: each entry is an IP address or an address/prefix");
+            nets.Add(net);
+        }
+        return nets;
+    }
+
+    /// <summary>`website_peers` as the array of its entries written out (`172.30.10.3/32`), the form <see cref="GmBonusWatch"/> compares. Read at the start and again by the watch.</summary>
+    public static JsonArray ParseWebsitePeers(JsonObject root) => new([.. Networks(root, "website_peers", strict: true).Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]);
+
+    /// <summary>`web_cookie_outside` (`revoke`, `refuse`, `alert` or `off`) and `session_rule_a`, `session_rule_c`, `session_rule_d` (`revoke`, `alert` or `off`): what each rule of the session guard does when it fires; absent: `revoke`. The four as one object (<see cref="SessionRules.Of"/>).
+    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
+    public static JsonObject ParseSessionRules(JsonObject root)
+    {
+        var rules = new JsonObject();
+        foreach (var (key, refuse) in new[] { ("web_cookie_outside", true), ("session_rule_a", false), ("session_rule_c", false), ("session_rule_d", false) })
+            rules[key] = root[key] switch
+            {
+                null => "revoke",
+                JsonValue v when v.TryGetValue<string>(out var mode) && (mode is "revoke" or "alert" or "off" || refuse && mode == "refuse") => mode,
+                _ => throw new InvalidDataException($"{key}: " + (refuse ? "revoke, refuse, alert or off" : "revoke, alert or off")),
+            };
+        return rules;
+    }
+
+    /// <summary>`read_refuse_per_day`: the profile and hunt reads of an account in a UTC day past which they are refused until 00:00 UTC (absent or 0: off, the default until weeks of logging confirm the daily maximum). A whole number from 0 to 1000000.
+    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
+    public static int ParseReadRefusePerDay(JsonObject root) => root["read_refuse_per_day"] switch
+    {
+        null => 0,
+        JsonValue v when v.TryGetValue<int>(out var reads) && reads is >= 0 and <= 1_000_000 => reads,
+        _ => throw new InvalidDataException("read_refuse_per_day: a whole number of reads from 0 (off) to 1000000"),
     };
 
     /// <summary>`rename_cooldown_days`: the days between two renames of a player's own, and for which the handle he left stays reserved for him (absent: <see cref="State.DefaultRenameCooldownDays"/>; 0: no cooldown and no reservation). A whole number from 0 to 3650.

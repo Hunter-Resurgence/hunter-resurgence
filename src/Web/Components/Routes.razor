@@ -23,6 +23,8 @@
     [Parameter] public string? Host { get; set; }
     /// <summary>The visitor's address from the page request (after the proxy's forwarded headers), for the server's record of the account's addresses.</summary>
     [Parameter] public string? ClientIp { get; set; }
+    /// <summary>The visitor's browser from the page request (User-Agent, client hints, language, whether it had the Sec-Fetch headers): every call to the server carries it (<see cref="ServerCookie.Browser"/>).</summary>
+    [Parameter] public BrowserHeaders? Browser { get; set; }
     /// <summary>The browser's time zone, from its <c>tz</c> cookie (App.razor's head script sets it): the first paint, prerender included, is already on the visitor's clock.</summary>
     [Parameter] public string? Zone { get; set; }
     /// <summary>The browser's user agent from the page request, for the journal line of a failed render (<see cref="Resurgence.Web.ClientAgents"/>).</summary>
@@ -31,7 +33,7 @@
     protected override async Task OnInitializedAsync()
     {
         (Mode.Launcher, Mode.Dev, Mode.Mock, Mode.Zone) = (Launcher, Dev, Mock, Zone);
-        (ServerCookie.Value, ServerCookie.Login, ServerCookie.Host, ServerCookie.ClientIp) = (Cookie, Login, Host, ClientIp);
+        (ServerCookie.Value, ServerCookie.Login, ServerCookie.Host, ServerCookie.ClientIp, ServerCookie.Browser) = (Cookie, Login, Host, ClientIp, Browser);
         Client.Agent = Agent;
         if (Dev) await Mode.ApplyMockSessionAsync(Sessions);
     }

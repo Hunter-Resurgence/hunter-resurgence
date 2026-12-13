@@ -129,6 +129,8 @@ public sealed record ScoreSheet(string Kind, string Species, IReadOnlyList<Sheet
 
 public interface IProfileService
 {
+    /// <summary>The server refused this client's reads (429): the pages say "wait a minute" instead of "not found", and nothing is asked until the pause is over (<see cref="ReadPauseHandler"/>).</summary>
+    bool ReadsPaused => false;
     Task<Profile?> ProfileAsync(string handle);
     /// <param name="kind">overview (the Hunter Score bar first, then the categories), animals, weapons or collectables</param>
     Task<IReadOnlyList<RankBar>> RanksAsync(string handle, string kind);

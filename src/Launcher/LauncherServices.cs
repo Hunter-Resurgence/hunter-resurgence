@@ -131,11 +131,14 @@ static class LauncherServices
     /// <summary>The store's client: it waits as long as the boards' (see <see cref="ServerClient"/>).</summary>
     internal static HttpClient StoreClient(Uri server) => ServerClient(server, TimeSpan.FromSeconds(30));
 
+    /// <summary>The launcher's pause of the profile and hunt reads after a 429 (<see cref="ReadPauseHandler"/>): one for every client of the process, so every page waits together.</summary>
+    static readonly ReadPause Pause = new();
+
     /// <summary>A client for the community server. It names the launcher: the site's bot protection (Cloudflare) challenges a request without a User-Agent,
     /// and the launcher cannot answer a challenge, so on a flagged home connection sign-in and every page failed.</summary>
     internal static HttpClient ServerClient(Uri? server, TimeSpan timeout)
     {
-        var http = new HttpClient(new SocketsHttpHandler { UseCookies = false, AutomaticDecompression = DecompressionMethods.All }) { BaseAddress = server, Timeout = timeout };
+        var http = new HttpClient(new ReadPauseHandler(Pause) { InnerHandler = new SocketsHttpHandler { UseCookies = false, AutomaticDecompression = DecompressionMethods.All } }) { BaseAddress = server, Timeout = timeout };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"HunterResurgence-Launcher/{LauncherEnv.AppVersion}");
         return http;
     }
