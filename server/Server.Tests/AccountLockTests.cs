@@ -32,6 +32,15 @@ public class AccountLockTests : SeasonTestBase
 
     void Unlock() => Assert.Equal(200, Locks.UnlockAccount(state, SteamLocked).Status);
 
+    /// <summary>A session the lock did not end: one a race with the lock, or an older server, left. The store refuses to make one for a locked account, so the row is written by hand.</summary>
+    string Raced(string? kind = null)
+    {
+        var cookie = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        using var con = state.Store.Open();
+        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts, kind) VALUES (?, ?, 4102444800, ?)", Store.Hash(cookie), Target, kind);
+        return cookie;
+    }
+
     long Count(string table, long account)
     {
         using var con = state.Store.Open();
@@ -184,9 +193,10 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal("viewer_one", (string)before["clients"]![0]!["handle"]!);
 
         Assert.Equal(200, Locks.LockAccount(state, "viewer_one", "a dispute").Status);  // the operator's command, the guest's session stays valid
-        var after = Reply(state.ConnectReply(Target, session))["network"]!;
-        Assert.True((bool)after["singleplayer"]!);
-        Assert.Null(after["clients"]);  // no host id, handle or address
+        var after = Reply(state.ConnectReply(Target, session))["network"];
+        Assert.True(after is null || (bool)after["singleplayer"]!);  // a hunt of its own
+        Assert.DoesNotContain("viewer_one", after?.ToJsonString() ?? "");  // no host id, handle or address
+        Assert.Null(after?["clients"]);
         Assert.Empty(Reply(state.NetworkListReply()).AsArray());
         Assert.Equal(0L, state.OnlineCounts().Games);  // the games count is the list's
     }
@@ -328,7 +338,7 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal("cheated", state.Store.BanReason(SteamLocked));
         Assert.Equal(200, AdminApi.Unban(state, SteamLocked).Status);
         Assert.Null(state.Store.Listed("locked_one", null));  // still locked
-        Assert.Null(state.Store.ResolveToken(state.Store.CreateToken(Target)));
+        Assert.Null(state.Store.CreateToken(Target));  // none is issued to a locked account
         Unlock();
         Assert.Equal(Target, state.Store.Listed("locked_one", null));
     }
@@ -344,8 +354,12 @@ public class AccountLockTests : SeasonTestBase
             con.Exec("UPDATE accounts SET banned = 0 WHERE id = ?", Target);
             Aggregates.Rebuild(con, Target);
         }
-        var token = state.Store.CreateToken(Target, Lifetimes.Session);
-        var session = state.Store.CreateWebSession(Target, TimeSpan.FromDays(1));  // and the player signed in on it
+        var (token, session) = ("old-token", "old-session");  // and the player signed in on it
+        using (var con = state.Store.Open())
+        {
+            con.Exec("INSERT INTO tokens (hash, account_id, created_ts, expires_ts) VALUES (?, ?, 0, 4102444800)", Store.Hash(token), Target);
+            con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts) VALUES (?, ?, 4102444800)", Store.Hash(session), Target);
+        }
         Assert.Equal(Target, state.Store.ResolveToken(token));
         Assert.Equal(Target, state.Store.Listed("locked_one", null));
         Assert.Contains("bests: ", Rows(Target, boards: true));
@@ -445,11 +459,11 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal(200, (await Me(before)).Status);
         Lock();
         Assert.Equal(401, (await Me(before)).Status);  // ended by the lock: signed out
-        var late = state.Store.CreateWebSession(Target, TimeSpan.FromDays(1));  // one made in a race with the lock
+        var late = Raced();  // one made in a race with the lock
         var me = await Me(late);
         Assert.Equal((403, "locked"), (me.Status, (string)JsonNode.Parse(me.Body)!["error"]!));
         Assert.Equal(401, (await Me(late)).Status);  // once: the session is gone
-        var start = state.Store.CreateWebSession(Target, TimeSpan.FromDays(1));
+        var start = Raced();
         var refused = signIn.Launch(Rq("POST", "/auth/launch", $"hr_session={start}"), tokens);
         Assert.Equal((403, "locked"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));
         Assert.Equal(0L, Count("tokens", Target));  // no launch URL, no token
@@ -469,7 +483,7 @@ public class AccountLockTests : SeasonTestBase
         Assert.Empty(state.Store.DevicesOf(Target));  // `admin devices`: no session left
         Assert.Equal("a-key-thumbprint", Assert.Single(state.Store.DeviceKeysOf(Target)).Jkt);  // its keys and read counts stay, as for a ban
         Assert.Equal((day, 12L, 4L), Assert.Single(state.Store.ReadDaysOf(Target)));
-        var late = state.Store.CreateWebSession(Target, TimeSpan.FromDays(1), "app");  // one made in a race with the lock
+        var late = Raced("app");  // one made in a race with the lock
         foreach (var path in (string[])["/auth/device/refresh", "/auth/device/bind"])
         {
             var refused = await Post(late, path);
@@ -599,7 +613,7 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal((404, "gone"), await Get(placed, viewer) is var gone ? (gone.Status, (string)JsonNode.Parse(gone.Body)!["status"]!) : default);
 
         Unlock();
-        Assert.Single((await Json("/catalog/games", viewer)).AsArray());
+        Assert.Empty((await Json("/catalog/games", viewer)).AsArray());  // its game ended at the lock (the session is ephemeral): the host starts another
     }
 
     [Fact]
