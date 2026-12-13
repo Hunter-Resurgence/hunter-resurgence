@@ -2242,6 +2242,7 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Eski bağlantı kurulumu kaldırıldı.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Kaldırılmadı (bir Windows penceresi reddedildi): {0}. Artık hiçbir işe yaramaz: oyun bu adları kullanmıyor, sertifika yetkilisi de hiçbir şey imzalayamaz (anahtarı oluşturulurken yok edildi) ve yalnızca oyunun eski sunucu adları için geçerlidir. Daha sonra Ayarlar'dan kaldırabilirsin.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Topluluk sunucusu bu launcher için henüz hazır değil, bu yüzden oyun başlatılamıyor. Daha sonra tekrar dene.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Launcher'ın çok eski: yenisini indir.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Oyunun bu kopyası desteklenmiyor: program dosyası launcher'ın tanıdığı dosya değil. Steam'de oyunun dosyalarını doğrula, sonra yeniden başlat.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Sunucu launcher'a yanıt verse de oyun topluluk sunucusuna bağlanamadı.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>ÖDÜLLER</value></data>

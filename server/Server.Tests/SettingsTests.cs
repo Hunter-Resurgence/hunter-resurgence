@@ -483,6 +483,20 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void TheMinimumLauncherOfAHuntIsAVersionOfThreeNumbers()
+    {
+        Assert.Null(Load(Minimal()).Cfg["min_launcher"]);
+        var o = Minimal();
+        o["min_launcher"] = "0.52.0";
+        Assert.Equal("0.52.0", (string?)Load(o).Cfg["min_launcher"]);
+        foreach (var bad in new JsonNode[] { "0.52", "v0.52.0", "0.52.0-test", 52, true })
+        {
+            o["min_launcher"] = bad;
+            Assert.StartsWith("min_launcher: a launcher version of three numbers", Assert.Throws<InvalidDataException>(() => Load(o)).Message);
+        }
+    }
+
+    [Fact]
     public void TheDirectModesMinimumLauncherIsAVersionOfThreeNumbers()
     {
         Assert.Null(Load(Minimal()).Cfg["game_direct_min_launcher"]);

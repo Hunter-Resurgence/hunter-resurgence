@@ -2242,6 +2242,7 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Staré nastavení připojení bylo odebráno.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Neodebráno (okno Windows bylo odmítnuto): {0}. Už nic nedělá: hra tyto názvy nepoužívá a certifikační autorita nemůže nic podepsat (její klíč byl při vytvoření zničen) a platí jen pro staré názvy serverů hry. Později to můžete odebrat v Nastavení.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Komunitní server zatím není pro tento launcher připraven, takže hru nelze spustit. Zkuste to později.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Váš launcher je příliš starý: stáhněte si nový.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Tato kopie hry není podporována: její spustitelný soubor není ten, který launcher zná. Ověřte soubory hry ve službě Steam a spusťte ji znovu.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Hra se nemohla připojit ke komunitnímu serveru, přestože server launcheru odpovídá.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>ODMĚNY</value></data>

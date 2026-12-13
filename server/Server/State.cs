@@ -817,6 +817,9 @@ public sealed partial class State
     /// <summary>settings.json `game_direct_min_launcher`: GET /stats/game announces `game_direct_host` only to a launcher of at least this version; null: to every requester. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile Version? GameDirectMinLauncher;
 
+    /// <summary>settings.json `min_launcher`: <c>POST /auth/launch</c> refuses a launcher below this version, or one that names none (docs/server.md#the-minimum-launcher); null: every launcher may start a hunt. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
+    public volatile Version? MinLauncher;
+
     /// <summary>settings.json `donate_*` (<see cref="Donate"/>): what GET /account/donate answers from. Replaced whole, never changed in place; set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile JsonObject Donation = Donate.Of([]);
 

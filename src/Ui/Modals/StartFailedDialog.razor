@@ -4,6 +4,8 @@
 @* a refused start (docs/website.md#the-game-check): the text of the error key, with the values and the fix button of the install check that holds it *@
 <AlertDialog Text="@text" FixLabel="@(GameCheckText.FixLabel(fix) is { } label ? L[label].Value : null)" Fix="() => Modal.FixAsync(fix!, Bridge, Closed)">
     @if (Error is "Launch.NoGame" or "Check.Game.NotFound") { <SteamInstall /> }
+    @* a launcher below the server's minimum (docs/launcher.md#the-minimum-launcher): the website's Download page *@
+    @if (Error == "Launch.TooOld" && Link is not null) { <p><a href="@Link" target="_blank" rel="noopener" id="failed-download">@L["Download.Click"]</a></p> }
     @* a start the direct connection refused (docs/launcher.md#direct-connection): its report went out by itself when the player agreed to that (LauncherBridge.SendReport; never for a server that announces no name), else it is offered as after any failed start *@
     @if (Error is "Launch.Unsupported" or "Launch.UnknownGame" && Bridge.ReportConsent != "auto" || Error == "Launch.NoDirect") { <p class="report" id="failed-report">@L.Frag("Report.Offer", ReportLink)</p> }
 </AlertDialog>
@@ -11,6 +13,9 @@
 @code {
     /// <summary>The key <see cref="ILauncherBridge.StartGame"/> and the servers' joins fail with: a Check.* or Launch.* key.</summary>
     [Parameter, EditorRequired] public string Error { get; set; } = "";
+
+    /// <summary>The address <see cref="Result.Link"/> gives a start refused for an old launcher (<c>Launch.TooOld</c>).</summary>
+    [Parameter] public string? Link { get; set; }
 
     string text = "";
     string? fix;

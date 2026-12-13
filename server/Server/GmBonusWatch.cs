@@ -1,4 +1,4 @@
-// Applies `harvest_gm_bonus`, `mission_reward_bonus`, `store_sales`, `referral`, `bug_bounty`, `daily_links`, `game_direct`, `game_direct_min_launcher`, `game_compression`, `rename_cooldown_days` and the `donate_` settings (as one set) of settings.json again when the file changes, so the operator schedules a bonus or a sale, sets a referral reward, turns direct mode on or off,
+// Applies `harvest_gm_bonus`, `mission_reward_bonus`, `store_sales`, `referral`, `bug_bounty`, `daily_links`, `game_direct`, `game_direct_min_launcher`, `min_launcher`, `game_compression`, `rename_cooldown_days` and the `donate_` settings (as one set) of settings.json again when the file changes, so the operator schedules a bonus or a sale, sets a referral reward, turns direct mode on or off,
 // turns the launcher's decompression patch off, or changes a donation address or the Donate page's threshold, without a restart
 // (docs/server.md#harvest-gm-bonus, docs/server.md#store-sales, docs/server.md#referrals, docs/server.md#the-game-without-the-player-kit, docs/server.md#donate).
 // It polls the file's time and size instead of a FileSystemWatcher: the server's container has the folder bind-mounted, and an editor that replaces the file (a new inode)
@@ -16,7 +16,8 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
 
     (DateTime Time, long Length)? seen;  // none yet: the first look reads the file, so an edit made during the start is not missed
     string? applied = loaded?.ToJsonString(), appliedMissions = loadedMissions?.ToJsonString(), appliedSales = loadedSales?.ToJsonString(), appliedReferral = loadedReferral?.ToJsonString(), appliedBounty = loadedBounty?.ToJsonString(), appliedDirect = state.GameDirect ? "true" : "false",
-        appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
+        appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
+        appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
         appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture);
     string? appliedLinks = state.DailyLinksJson;
     string? lastError;
@@ -39,11 +40,14 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
             Apply("bug_bounty", "bug bounty settings", () => Settings.ParseBugBounty(root["bug_bounty"]), state.LoadBugBounty, ref appliedBounty, n => $"bug_bounty: {(n is null ? "off" : "on")}, read from {file}");  // never the block: it holds the secret
             Apply("daily_links", "daily links", () => Settings.ParseDailyLinks(root["daily_links"]), state.LoadDailyLinks, ref appliedLinks);
             // the minimum first, so a switch turned on in the same edit never runs without it; and while the file's minimum is refused, direct mode is off (fail closed), `false` always applies
-            Apply("game_direct_min_launcher", "direct mode settings", () => Settings.ParseGameDirectMinLauncher(root)?.ToString(3) is { } min ? JsonValue.Create(min) : null,
+            Apply("game_direct_min_launcher", "direct mode settings", () => Settings.ParseLauncherVersion(root, "game_direct_min_launcher")?.ToString(3) is { } min ? JsonValue.Create(min) : null,
                 n => state.GameDirectMinLauncher = n is null ? null : Version.Parse((string)n!), ref appliedMinLauncher,
                 n => $"game_direct_min_launcher: {(string?)n ?? "none"}, read from {file}");
+            Apply("min_launcher", "minimum launcher", () => Settings.ParseLauncherVersion(root, "min_launcher")?.ToString(3) is { } min ? JsonValue.Create(min) : null,
+                n => state.MinLauncher = n is null ? null : Version.Parse((string)n!), ref appliedMinHunt,
+                n => $"min_launcher: {(string?)n ?? "none"}, read from {file}");
             string? minRefused = null;
-            try { Settings.ParseGameDirectMinLauncher(root); }
+            try { Settings.ParseLauncherVersion(root, "game_direct_min_launcher"); }
             catch (InvalidDataException e) { minRefused = e.Message; }
             var wasOn = state.GameDirect;
             Apply("game_direct", "direct mode settings", () => JsonValue.Create(minRefused is null && Settings.ParseGameDirect(root)), n => state.GameDirect = (bool)n!, ref appliedDirect,
