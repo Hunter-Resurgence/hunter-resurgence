@@ -239,10 +239,12 @@ public class RefreshTokenTests : StateTestBase
     [Fact]
     public void TestBackToBackLaunchesOfOneGroupAreNotCutAtTheConversion()
     {
-        // the previous game's last refresh 30 min 10 s before the next game's launch URL token, which has been refreshed every 10 minutes since (a day and more): one inferred group
-        OldServerToken(9, "first0", 30 * 3600 + 1810);
+        // the previous game's last refresh 10 min before the next game's launch URL token, which has been refreshed every 10 minutes since (30 hours): one inferred group
+        OldServerToken(9, "first0", 30 * 3600 + 600);
         for (var age = 30 * 3600; age >= 0; age -= 600) OldServerToken(9, $"second{(30 * 3600 - age) / 600}", age);
         state.Store.RetireLegacyRefresh(now);
+        Assert.Equal(LaunchOf("first0"), LaunchOf("second0"));  // really one group
+        Assert.Equal(LaunchOf("first0"), LaunchOf("second180"));
         Assert.Equal(181 + 1, Count(9, "second") + Count(9, "first"));
         Assert.Equal(9L, state.Store.UseRefreshToken("second0")?.Account);  // the launch URL's token of the running game
     }
@@ -269,18 +271,28 @@ public class RefreshTokenTests : StateTestBase
     }
 
     [Fact]
-    public void TestAGroupOfBackToBackStartsLongerThanSevenDaysDoesNotCutTheGameThatRunsNow()
+    public void TestAMergedGroupOverSevenDaysKeepsTodaysGameAndNeverGivesAnOldTokenANewLife()
     {
         // a heavy player: every start follows the last within minutes, nine days in a row (one group of 1297 tokens); the game of today presents the newest
         for (var age = 9 * Day; age >= 0; age -= 600) OldServerToken(9, $"long{(9 * Day - age) / 600}", age);
         var (deleted, kept) = state.Store.RetireLegacyRefresh(now);
-        Assert.Equal((0L, 1297L), (deleted, kept));
+        Assert.Equal((289L, 1297L - 289), (deleted, kept));  // the 289 tokens that are 7 days old or older: each is capped at its own creation + 7 days
+        Assert.Null(state.Store.UseRefreshToken("long0"));  // the 9-day-old credential neither resolves nor refreshes
+        Assert.Null(state.Store.ResolveToken("long0"));
         var live = state.Store.UseRefreshToken("long1296");
         Assert.Equal(9L, live?.Account);
         Assert.Equal(now - 2 * Day + 7 * Day, live?.Deadline);  // the launch starts 2 days before its newest token, not 9
-        Assert.Equal(9L, state.Store.UseRefreshToken("long0")?.Account);
-        // an old group of the same kind that ended 6 days ago is over
-        for (var age = 14 * Day; age >= 12 * Day; age -= 600) OldServerToken(10, $"gone{(14 * Day - age) / 600}", age);
-        Assert.Equal((289L, 1297L), state.Store.RetireLegacyRefresh(now));
+        // a token just under seven days old keeps working, but cannot slide past its own seventh day (10 more minutes)
+        var young = state.Store.UseRefreshToken("long289");
+        Assert.Equal(now + 600, young?.Deadline);
+        Assert.Equal(now + 600, Row("long289").Expires);
+        // a group that ended 4 days ago after 5 days: its start is 2 days before its newest token, so its tokens under 7 days old live (to the same day-7 cap, 1 day away), the older ones are gone
+        for (var age = 9 * Day; age >= 4 * Day; age -= 600) OldServerToken(10, $"mid{(9 * Day - age) / 600}", age);
+        Assert.Equal((289L, 1297L - 289 + 432), state.Store.RetireLegacyRefresh(now));
+        Assert.Null(state.Store.ResolveToken("mid0"));
+        Assert.Equal(10L, state.Store.ResolveToken("mid720"));  // age 4 days: capped at the launch's day 7 = 1 day from now
+        Assert.Equal(now + Day, Row("mid720").Expires);
+        Assert.Matches(@"^10-\d+$", LaunchOf("mid720")!);
+        Assert.Equal(LaunchOf("mid289"), LaunchOf("mid720"));
     }
 }

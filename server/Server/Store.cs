@@ -1665,14 +1665,14 @@ public sealed class Store
     }
 
     /// <summary>The game presents a refresh token (a refresh JWT, an `r` token): its account, launch (null: a token that has none, the photo uploader's before it carries its session's and a local server's first; one is never made up here) and creation time when it is live, else null.
-    /// A live one stays live for another <see cref="Lifetimes.RefreshIdle"/> (its own idle time), and never past its launch's deadline (<see cref="LaunchDeadline"/>: <see cref="Lifetimes.Refresh"/> after the
+    /// A live one stays live for another <see cref="Lifetimes.RefreshIdle"/> (its own idle time), and never past the earlier of its own creation plus <see cref="Lifetimes.Refresh"/> and its launch's deadline (<see cref="LaunchDeadline"/>: <see cref="Lifetimes.Refresh"/> after the
     /// launch's oldest token, or after the token's own creation when it has no launch): a token not used for the idle time, or past the deadline, is refused whatever its row says (#1764). A banned account's token is refused.
     /// Returns the deadline as the last member.</summary>
     public (long Account, string? Launch, long Deadline)? UseRefreshToken(string token)
     {
         using var con = Open();
         var (now, hash, max) = (Now(), Hash(token), (long)Lifetimes.Refresh.TotalSeconds);
-        const string Deadline = "((CASE WHEN launch LIKE '%-%' THEN CAST(substr(launch, instr(launch, '-') + 1) AS INTEGER)"
+        const string Deadline = "(MIN(created_ts, CASE WHEN launch LIKE '%-%' THEN CAST(substr(launch, instr(launch, '-') + 1) AS INTEGER)"
                                 + " ELSE COALESCE((SELECT MIN(t2.created_ts) FROM tokens t2 WHERE t2.account_id = tokens.account_id AND t2.launch = tokens.launch), created_ts) END) + ?3)";
         if (con.Exec($"UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), {Deadline})"
                      + $" WHERE hash = ?4 AND expires_ts > ?1 AND {Deadline} > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
@@ -1684,8 +1684,8 @@ public sealed class Store
 
     /// <summary>The refresh tokens that an older server made (30 days, no launch, no idle limit) get this server's rules once (#1764, at start-up). They are grouped into launches (the tokens of one account no more than
     /// <see cref="LegacyLaunchGap"/> seconds apart: the game asked for a new one every 15 minutes at most; two starts in a row may be one group) named `&lt;account&gt;-&lt;start&gt;` (the group's first token, or 2 days before its newest when the group is longer: <see cref="LegacyLongestLaunch"/>), and every token of a group
-    /// ends at the earlier of <see cref="Lifetimes.RefreshIdle"/> after now and the start plus <see cref="Lifetimes.Refresh"/> (the launch's deadline, which the launch's name carries, so no purge moves it). Nothing is deleted by guesswork:
-    /// a token that no game uses ends within a day and <see cref="PurgeExpired"/> takes it, a token a game uses slides on; only a group past its 7 days is deleted here. A second call converts nothing. Returns the counts deleted and live.</summary>
+    /// ends at the earliest of <see cref="Lifetimes.RefreshIdle"/> after now, its own creation plus <see cref="Lifetimes.Refresh"/> and the launch's start plus <see cref="Lifetimes.Refresh"/> (the launch's deadline, which the launch's name carries, so no purge moves it). Nothing is deleted by guesswork:
+    /// a token that no game uses ends within a day and <see cref="PurgeExpired"/> takes it, a token a game uses slides on, never past its own 7 days; only a token past its own 7 days or of a launch past its 7 days is deleted here. A second call converts nothing. Returns the counts deleted and live.</summary>
     public (long Deleted, long Kept) RetireLegacyRefresh(long? at = null)
     {
         using var con = Open();
@@ -1697,9 +1697,9 @@ public sealed class Store
                  r AS (SELECT hash, account_id, created_ts, SUM(fresh) OVER (PARTITION BY account_id ORDER BY created_ts, hash) AS run FROM t),
                  g AS (SELECT hash, account_id, MIN(created_ts) OVER (PARTITION BY account_id, run) AS first, MAX(created_ts) OVER (PARTITION BY account_id, run) AS newest FROM r),
                  l AS (SELECT hash, account_id, MAX(first, newest - ?6) AS start FROM g)
-            UPDATE tokens SET launch = l.account_id || '-' || l.start, idle_s = ?3, expires_ts = MIN(l.start + ?4, ?5 + ?3) FROM l WHERE tokens.hash = l.hash
+            UPDATE tokens SET launch = l.account_id || '-' || l.start, idle_s = ?3, expires_ts = MIN(created_ts + ?4, l.start + ?4, ?5 + ?3) FROM l WHERE tokens.hash = l.hash
             """, LegacyLaunchGap, LegacyRefreshLife, idle, max, now, LegacyLongestLaunch);
-        var deleted = con.Exec("DELETE FROM tokens WHERE idle_s IS NOT NULL AND launch LIKE '%-%' AND expires_ts <= ?", now);  // a group whose first token is over 7 days old
+        var deleted = con.Exec("DELETE FROM tokens WHERE idle_s IS NOT NULL AND launch LIKE '%-%' AND expires_ts <= ?", now);  // a token over 7 days old, or of a launch that started over 7 days ago
         var kept = (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE idle_s IS NOT NULL AND expires_ts > ?", now)!;
         con.Commit();
         return (deleted, kept);
