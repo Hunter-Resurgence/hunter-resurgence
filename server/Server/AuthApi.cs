@@ -108,7 +108,7 @@ public static class AuthApi
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         // the launch's last day: a token of it, an uploader's new one included, never lives past it (a session with no launch, from before this server, gets 7 days from now)
         var deadline = used?.Deadline ?? (launch is null ? null : game.State!.Store.LaunchDeadline(id, launch)) ?? now + (long)Lifetimes.Refresh.TotalSeconds;
-        if (deadline <= now)
+        if (deadline - now < 60)  // the launch's last minute: no token the game could hold for only seconds (an expired one crashes it)
             return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
         var scope = r.Header("X-App-Id") == "client" ? GameTokens.GameScope : GameTokens.WebScope;
         var access = tokens.Access(id, scope, launch);

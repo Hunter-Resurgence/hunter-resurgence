@@ -893,6 +893,7 @@ public sealed class Store
         foreach (var column in (string[])["launch TEXT", "idle_s INTEGER"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
+        con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS harvests_expedition ON harvests (account_id, json_extract(body, '$.expedition_id'))");
@@ -1641,8 +1642,10 @@ public sealed class Store
         return LaunchDeadline(con, account, launch);
     }
 
+    /// <summary>A converted launch (`&lt;account&gt;-&lt;first creation&gt;`) carries its start in its name, so no purge moves its deadline; another launch's start is its oldest token (its session, which lasts the 7 days).</summary>
     static long? LaunchDeadline(Db con, long account, string launch) =>
-        con.Scalar("SELECT MIN(created_ts) FROM tokens WHERE account_id = ? AND launch = ?", account, launch) is long start ? start + (long)Lifetimes.Refresh.TotalSeconds : null;
+        (launch.IndexOf('-') is var dash and > 0 ? long.Parse(launch[(dash + 1)..]) : con.Scalar("SELECT MIN(created_ts) FROM tokens WHERE account_id = ? AND launch = ?", account, launch) as long?) is { } start
+            ? start + (long)Lifetimes.Refresh.TotalSeconds : null;
 
     /// <summary>The id of one start of the game (a launch URL, Launch/start, start_mp, join): its session, access and refresh tokens carry it in `tokens.launch`.</summary>
     public static string NewLaunch() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
@@ -1669,7 +1672,8 @@ public sealed class Store
     {
         using var con = Open();
         var (now, hash, max) = (Now(), Hash(token), (long)Lifetimes.Refresh.TotalSeconds);
-        const string Deadline = "(COALESCE((SELECT MIN(t2.created_ts) FROM tokens t2 WHERE t2.account_id = tokens.account_id AND t2.launch = tokens.launch), created_ts) + ?3)";
+        const string Deadline = "((CASE WHEN launch LIKE '%-%' THEN CAST(substr(launch, instr(launch, '-') + 1) AS INTEGER)"
+                                + " ELSE COALESCE((SELECT MIN(t2.created_ts) FROM tokens t2 WHERE t2.account_id = tokens.account_id AND t2.launch = tokens.launch), created_ts) END) + ?3)";
         if (con.Exec($"UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), {Deadline})"
                      + $" WHERE hash = ?4 AND expires_ts > ?1 AND {Deadline} > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
                      now, (long)Lifetimes.RefreshIdle.TotalSeconds, max, hash) == 0)
@@ -1678,31 +1682,24 @@ public sealed class Store
         return ((long)row[0], row[1] as string, (long)row[2]);
     }
 
-    /// <summary>A launch's refresh tokens that an older server made (30 days, no launch, no idle limit) get this server's rules once (#1764, at start-up): one older than <see cref="Lifetimes.Refresh"/> goes;
-    /// the others are grouped into launches (the tokens of one account no more than <see cref="LegacyLaunchGap"/> seconds apart: the game asked for a new one every 15 minutes at most) and become refresh tokens
-    /// that end <see cref="Lifetimes.RefreshIdle"/> after now; then of every launch's refresh tokens older than that idle time all but the first (the launch URL's, which a game may keep presenting) and the newest go.
-    /// A token younger than the idle time is never deleted, and no launch loses its first or its newest, so a game that runs keeps the token it presents. Idempotent. Returns the counts deleted and kept.</summary>
+    /// <summary>The refresh tokens that an older server made (30 days, no launch, no idle limit) get this server's rules once (#1764, at start-up). They are grouped into launches (the tokens of one account no more than
+    /// <see cref="LegacyLaunchGap"/> seconds apart: the game asked for a new one every 15 minutes at most; two starts in a row may be one group) named `&lt;account&gt;-&lt;start&gt;` (the group's first token, or 2 days before its newest when the group is longer: <see cref="LegacyLongestLaunch"/>), and every token of a group
+    /// ends at the earlier of <see cref="Lifetimes.RefreshIdle"/> after now and the start plus <see cref="Lifetimes.Refresh"/> (the launch's deadline, which the launch's name carries, so no purge moves it). Nothing is deleted by guesswork:
+    /// a token that no game uses ends within a day and <see cref="PurgeExpired"/> takes it, a token a game uses slides on; only a group past its 7 days is deleted here. A second call converts nothing. Returns the counts deleted and live.</summary>
     public (long Deleted, long Kept) RetireLegacyRefresh(long? at = null)
     {
         using var con = Open();
         var (now, max, idle) = (at ?? Now(), (long)Lifetimes.Refresh.TotalSeconds, (long)Lifetimes.RefreshIdle.TotalSeconds);
         con.Begin();
-        var deleted = con.Exec("DELETE FROM tokens WHERE idle_s IS NULL AND launch IS NULL AND expires_ts - created_ts = ?1 AND created_ts + ?2 <= ?3", LegacyRefreshLife, max, now);
-        // the tokens this call converts, and only they, may be deleted below: a token converted by an earlier start may have been used since (it is a game's current one), and its age says nothing
-        con.Script("DROP TABLE IF EXISTS temp.converting; CREATE TEMP TABLE converting AS SELECT hash FROM tokens WHERE idle_s IS NULL AND launch IS NULL AND expires_ts - created_ts = " + LegacyRefreshLife);
         con.Exec("""
             WITH t AS (SELECT hash, account_id, created_ts, COALESCE(created_ts - LAG(created_ts) OVER w > ?1, 1) AS fresh FROM tokens
                        WHERE idle_s IS NULL AND launch IS NULL AND expires_ts - created_ts = ?2 WINDOW w AS (PARTITION BY account_id ORDER BY created_ts, hash)),
                  r AS (SELECT hash, account_id, created_ts, SUM(fresh) OVER (PARTITION BY account_id ORDER BY created_ts, hash) AS run FROM t),
-                 l AS (SELECT hash, printf('%x-%x', account_id, MIN(created_ts) OVER (PARTITION BY account_id, run)) AS launch FROM r)
-            UPDATE tokens SET launch = l.launch, idle_s = ?3, expires_ts = MIN(created_ts + ?4, ?5 + ?3) FROM l WHERE tokens.hash = l.hash
-            """, LegacyLaunchGap, LegacyRefreshLife, idle, max, now);
-        deleted += con.Exec("""
-            DELETE FROM tokens WHERE hash IN (SELECT hash FROM (SELECT hash, created_ts, MIN(created_ts) OVER w AS oldest, MAX(created_ts) OVER w AS newest FROM tokens
-                                                                WHERE idle_s IS NOT NULL AND launch LIKE '%-%' WINDOW w AS (PARTITION BY account_id, launch))
-                                              WHERE created_ts > oldest AND created_ts < newest AND created_ts + ?1 <= ?2 AND hash IN (SELECT hash FROM temp.converting))
-            """, idle, now);
-        con.Script("DROP TABLE temp.converting");
+                 g AS (SELECT hash, account_id, MIN(created_ts) OVER (PARTITION BY account_id, run) AS first, MAX(created_ts) OVER (PARTITION BY account_id, run) AS newest FROM r),
+                 l AS (SELECT hash, account_id, MAX(first, newest - ?6) AS start FROM g)
+            UPDATE tokens SET launch = l.account_id || '-' || l.start, idle_s = ?3, expires_ts = MIN(l.start + ?4, ?5 + ?3) FROM l WHERE tokens.hash = l.hash
+            """, LegacyLaunchGap, LegacyRefreshLife, idle, max, now, LegacyLongestLaunch);
+        var deleted = con.Exec("DELETE FROM tokens WHERE idle_s IS NOT NULL AND launch LIKE '%-%' AND expires_ts <= ?", now);  // a group whose first token is over 7 days old
         var kept = (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE idle_s IS NOT NULL AND expires_ts > ?", now)!;
         con.Commit();
         return (deleted, kept);
@@ -1710,6 +1707,9 @@ public sealed class Store
 
     /// <summary>What an older server gave a refresh token: 30 days from its creation, the one lifetime nothing else in `tokens` has.</summary>
     const long LegacyRefreshLife = 30 * 86400L;
+
+    /// <summary>The longest a launch can have run before its newest token, with a margin (the longest hunt in 30 days was 38.7 hours): a group of old tokens that spans more (back-to-back starts that merged) takes its start as this long before its newest token, so a game still running is never given a deadline that has passed.</summary>
+    const long LegacyLongestLaunch = 2 * 86400L;
 
     /// <summary>Seconds between two refresh tokens of one account still counted as one launch (<see cref="RetireLegacyRefresh"/>): the game asked every 10 to 15 minutes while it ran.</summary>
     const long LegacyLaunchGap = 1800;
@@ -1740,6 +1740,14 @@ public sealed class Store
         return con.Scalar("SELECT t.account_id FROM tokens t JOIN accounts a ON a.id = t.account_id"
                           + " WHERE t.hash = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0",
                           Hash(token), Now()) as long?;
+    }
+
+    /// <summary>The account and the launch of a token that resolves (<see cref="ResolveToken"/>); null when it does not. One row, so the launch is the winning token's own.</summary>
+    public (long Account, string? Launch)? ResolveTokenWithLaunch(string token)
+    {
+        using var con = Open();
+        return con.Rows("SELECT t.account_id, t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id"
+                        + " WHERE t.hash = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), Now()) is [var row, ..] ? ((long)row[0], row[1] as string) : null;
     }
 
     // ---- web sessions (the cookie of the website and of the start page)

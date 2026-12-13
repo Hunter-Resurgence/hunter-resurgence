@@ -194,8 +194,14 @@ public static class GameApi
                .WithDescription("The species, items, reserves and locations of the player state (missions only with a catalogue file).")
                .Body<LangForm>("application/json").Produces(200, contentType: "application/json");
             // the game's JWT, asked for by the game on its own host and by the pages on the API host; a local server has no answer
-            Func<Req, Reply?> jwt = r => !s.Online ? null : Own(game, r,
-                a => new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = game.Tokens!.Jwt(a, WithJsonToken(r).Select(s.Store.LaunchOf).FirstOrDefault(l => l is not null)) }), "state"), WithJsonToken(r));
+            Func<Req, Reply?> jwt = r =>
+            {
+                if (!s.Online) return null;
+                foreach (var token in WithJsonToken(r))  // the first token that resolves wins, account and launch from the same row
+                    if (s.Store.ResolveTokenWithLaunch(token) is var (account, launch))
+                        return new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = game.Tokens!.Jwt(account, launch) }), "state");
+                return Denied(game, r);
+            };
             foreach (var (group, name) in new[] { (gs, "GameJwt"), (api, "ApiJwt") })
                 group.MapExactPost(game, JWT, jwt).WithName(name).WithSummary("A JWT for the game API v2")
                      .WithDescription("`{token}`: a three-part token that expires in 30 minutes and resolves to the account of `oauth_access_token`.")

@@ -139,6 +139,10 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         Assert.Equal(200, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"))).Status);
         using (var con = state.Store.Open())
             Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(refresh))!, start + 7 * 86400 - 5, start + 7 * 86400);
+        // its last minute: nothing is issued that the game could hold for seconds only
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = ? WHERE launch = ?", Store.Now() - 7 * 86400 + 30, Store.Now() + 3600, launch);
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"))).Status);
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-Hun-Session", session), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
         // a launch past its seven days: neither the session nor a refresh JWT of it refreshes
         using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = created_ts - 86400, expires_ts = ? WHERE launch = ?", Store.Now() + 3600, launch);
         Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"))).Status);

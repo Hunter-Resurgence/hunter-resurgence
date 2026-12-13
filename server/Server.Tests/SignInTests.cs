@@ -1695,6 +1695,25 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestTheJwtTakesAccountAndLaunchFromTheSameCredential()
+    {
+        state.CreateAccount(Store.FirstServerId, "jwtmixed");
+        state.CreateAccount(Store.FirstServerId + 1, "jwtother");
+        var (a, b) = ("aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb");
+        string Jwt(string bearer, string body) => (string)JsonNode.Parse(server.SendAsync("POST", "gameserver.test", JWT, [.. Json, ("Authorization", "Bearer " + bearer)], Encoding.ASCII.GetBytes($$"""{"oauth_access_token": "{{body}}"}""")).Result.Body)!["token"]!;
+        // an expired bearer of launch A, then a live token of launch B: the JWT is B's
+        var expired = state.Store.CreateToken(Store.FirstServerId, TimeSpan.FromSeconds(-5), launch: a);
+        var live = state.Store.CreateToken(Store.FirstServerId, TimeSpan.FromHours(1), launch: b);
+        Assert.Equal(b, state.Store.LaunchOf(Jwt(expired, live)));
+        // a live token with no launch, then another of a launch: no launch is made up from the later one
+        var legacy = state.Store.CreateToken(Store.FirstServerId + 1, TimeSpan.FromHours(1));
+        var later = state.Store.CreateToken(Store.FirstServerId + 1, TimeSpan.FromHours(1), launch: a);
+        var jwt = Jwt(legacy, later);
+        Assert.Null(state.Store.LaunchOf(jwt));
+        Assert.Equal(Store.FirstServerId + 1, state.Store.ResolveToken(jwt));
+    }
+
+    [Fact]
     public async Task TestTheLaunchersOwnCallsAreAnsweredWithoutRecordings()
     {
         string P(string name) => ProtocolLiterals.LauncherBase + "/" + name;
