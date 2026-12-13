@@ -262,8 +262,10 @@ public static class ServerApp
                 var endpoint = ctx.GetEndpoint() as RouteEndpoint;
                 var dataEndpoint = endpoint is not null && !endpoint.RoutePattern.Parameters.Any(p => p.IsCatchAll) && endpoint.Metadata.GetMetadata<HttpMethodMetadata>() is { } methods && methods.HttpMethods.Contains(ctx.Request.Method);
                 var headers = ctx.Request.Headers;
+                // a browser's document navigation; one without Fetch Metadata (an older browser, a proxy that drops it) asks for HTML
                 var navigation = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)
-                    ? headers["Sec-Fetch-Mode"].ToString() == "navigate" || headers["Sec-Fetch-Dest"].ToString() is "document" or "iframe" or "frame" : false;
+                    ? headers["Sec-Fetch-Mode"].ToString() == "navigate" || headers["Sec-Fetch-Dest"].ToString() is "document" or "iframe" or "frame"
+                      || headers["Sec-Fetch-Mode"].Count == 0 && headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase) : false;
                 var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
                     : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation));
                 if (outcome is SessionGuard.Outcome.Refused or SessionGuard.Outcome.Rejected)

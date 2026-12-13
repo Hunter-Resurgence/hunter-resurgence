@@ -144,6 +144,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
     /// `/stats/hunting`, `/auth/me`, `/auth/launch` and `/auth/lodge_join`.</summary>
     public static bool IsDataRoute(string path)
     {
+        path = path.TrimEnd('/');  // routing takes `/auth/me/` for `/auth/me`
         static bool Under(string path, string root) => path.StartsWith(root, StringComparison.OrdinalIgnoreCase) && (path.Length == root.Length || path[root.Length] == '/');
         return Under(path, "/hunters") ? !path.StartsWith("/hunters/_organs/", StringComparison.OrdinalIgnoreCase)
             : Under(path, "/leaderboards") || Under(path, "/account") || Under(path, "/catalog")
@@ -170,14 +171,19 @@ public sealed class SessionGuard(Store store, Func<long> now)
         var website = InAny(p.Peer, cfg.Peers);
         var evidence = new Evidence(p.Method + " " + p.Path, p.Ip, p.Country, p.Asn);
         // 1: a website session shown outside the website on a data route (a browser never asks for one; the launcher's session is an app one). Only a request routed to a real data endpoint
-        // by a script is revoked; a browser's document navigation, a path with no data endpoint and a method the route does not take are refused with the 401 and the session stays
+        // by a script is revoked; a browser's document navigation, a path with no data endpoint and a method the route does not take are refused with the 401 and the session stays (alert mode
+        // and a tripped rule: served). They alert all the same (a script can send the navigation headers too), and never count for the breaker
         if (cfg.Peers.Count > 0 && s.Kind == "web" && !website && IsDataRoute(p.Path))
         {
             if (p.DataEndpoint && !p.Navigation) return Fire(cfg, Rule.WebCookie, s, evidence, "\U0001F36A", "Website session used outside the website", reject: true);
-            if (cfg.Modes.WebCookie is RuleMode.Revoke or RuleMode.Refuse)
+            if (cfg.Modes.WebCookie != RuleMode.Off)
             {
-                Note("website session", s, p.Navigation ? "refused, a navigation" : "refused, no data endpoint", evidence.Route);
-                return Outcome.Refused;
+                bool refuse;
+                lock (gate) refuse = cfg.Modes.WebCookie is RuleMode.Revoke or RuleMode.Refuse && !tripped.Contains(Rule.WebCookie);
+                var verb = (refuse ? "session refused, " : "alert only, ") + (p.Navigation ? "a navigation" : "no data endpoint");
+                Note("website session", s, verb, evidence.Route);
+                Raise(s.Account, "\U0001F36A", $"Website session used outside the website \u2014 {verb}", s.Created, evidence);
+                if (refuse) return Outcome.Refused;
             }
         }
         // D: the launcher's own session, shown without the launcher's User-Agent

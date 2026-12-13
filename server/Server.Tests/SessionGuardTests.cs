@@ -92,28 +92,59 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     [InlineData("/auth/me")]
     [InlineData("/auth/launch")]
     [InlineData("/auth/lodge_join")]
+    [InlineData("/auth/me/")]  // routing takes the final slash
+    [InlineData("/stats/hunting/")]
     public void EachDataRouteIsOneThatABrowserNeverAsks(string path)
     {
         Assert.True(SessionGuard.IsDataRoute(path));
         Assert.Equal(SessionGuard.Outcome.Rejected, Before(Session(Account()), path));
     }
 
-    [Fact]
-    public void ANavigationOrARequestForNoDataEndpointFromOutsideIsRefusedAndTheSessionStays()
+    [Theory]
+    [InlineData(RuleMode.Revoke, "session refused")]
+    [InlineData(RuleMode.Refuse, "session refused")]
+    [InlineData(RuleMode.Alert, "alert only")]
+    [InlineData(RuleMode.Off, null)]
+    public void ANavigationOrARequestForNoDataEndpointFromOutsideKeepsTheSessionAndStillAlerts(RuleMode mode, string? verb)
     {
-        // a link followed to a data path (SameSite=Lax sends the cookie on a top-level GET), a stale link and a GET of a POST-only route: the 401, no revoke, no alert
+        // a link followed to a data path (SameSite=Lax sends the cookie on a top-level GET), a stale link and a GET of a POST-only route: never a revoke, the 401 unless the rule only alerts,
+        // and the alert all the same (a script can send the navigation headers too), at most one an hour for the account
+        Guard.Modes = new(WebCookie: mode);
         var cookie = Session(Account());
-        Assert.Equal(SessionGuard.Outcome.Refused, Before(cookie, "/account/devices", navigation: true));
-        Assert.Equal(SessionGuard.Outcome.Refused, Before(cookie, "/account/no-such-page", data: false));
-        Assert.Equal(SessionGuard.Outcome.Refused, Before(cookie, "/auth/launch", data: false));
+        var answer = mode is RuleMode.Revoke or RuleMode.Refuse ? SessionGuard.Outcome.Refused : SessionGuard.Outcome.Pass;
+        Assert.Equal(answer, Before(cookie, "/account/devices", navigation: true));
+        Assert.Equal(answer, Before(cookie, "/account/no-such-page", data: false));
+        Assert.Equal(answer, Before(cookie, "/auth/launch", data: false));
         Assert.True(Alive(cookie));
-        Assert.Empty(alerts);
-        Assert.Equal(3, logs.Count(l => l.Contains("refused, a navigation") || l.Contains("refused, no data endpoint")));
-        Guard.Modes = new(WebCookie: RuleMode.Alert);  // alert only: answered as before
-        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/devices", navigation: true));
-        Guard.Modes = new();
+        if (verb is null)
+        {
+            Assert.Empty(alerts);
+            return;
+        }
+        Assert.Contains($"Website session used outside the website \u2014 {verb}, a navigation", Assert.Single(alerts));
+        Assert.Equal(3, logs.Count(l => l.Contains($"{verb}, a navigation") || l.Contains($"{verb}, no data endpoint")));
+        if (mode != RuleMode.Revoke) return;
         Assert.Equal(SessionGuard.Outcome.Rejected, Before(cookie, "/account/devices"));  // the same session asked by a script: revoked
         Assert.False(Alive(cookie));
+    }
+
+    [Fact]
+    public void NavigationsNeverTripTheRuleAndATrippedRuleAnswersThemUntilItsReset()
+    {
+        var navigating = Enumerable.Range(0, 7).Select(_ => Session(Account())).ToList();
+        foreach (var cookie in navigating) Assert.Equal(SessionGuard.Outcome.Refused, Before(cookie, "/account/devices", navigation: true));
+        Assert.Empty(Guard.Tripped());  // seven accounts, no trip: a navigation is no trigger
+        for (var i = 0; i < 6; i++) Before(Session(Account()));  // six copied cookies asked by scripts trip it
+        Assert.Equal(["website session"], Guard.Tripped());
+        now += 4000;  // past the accounts' alert hour
+        alerts.Clear();
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(navigating[0], "/account/devices", navigation: true));  // tripped: answered (a wrong website_peers must not sign the website's players out), and alerted
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(navigating[1], "/account/no-such-page", data: false));
+        Assert.Contains("alert only, a navigation", alerts[0]);
+        Assert.Contains("alert only, no data endpoint", alerts[1]);
+        Guard.Reset();
+        Assert.Equal(SessionGuard.Outcome.Refused, Before(navigating[2], "/account/devices", navigation: true));
+        Assert.True(navigating.All(Alive));
     }
 
     [Theory]
@@ -909,10 +940,11 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Settings.TryNetwork("10.9.9.9", out var elsewhere);
         await Start([elsewhere]);
         var cookie = Session(Account());
-        // a followed link, a stale link and a GET of a POST-only route: the 401, the session stays, the cookie is not cleared
+        // a followed link (one from a browser or proxy without Fetch Metadata asks for HTML), a stale link and a GET of a POST-only route: the 401, the session stays, the cookie is not cleared
         foreach (var (method, path, headers) in new (string, string, (string, string)[])[]
                  {
                      ("GET", "/account/devices", [("Sec-Fetch-Mode", "navigate"), ("Sec-Fetch-Dest", "document")]),
+                     ("GET", "/auth/me", [("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")]),
                      ("GET", "/account/no-such-page", []),
                      ("GET", "/auth/launch", []),
                  })
@@ -923,9 +955,9 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
             Assert.Empty(set);
             Assert.True(Alive(cookie));
         }
-        Assert.Empty(alerts);
-        // a route that answers without a session (the catalogue's reserves) and /auth/me: the guard's body, the route never runs
-        foreach (var path in new[] { "/catalog/reserves", "/auth/me" })
+        Assert.Contains("session refused, a navigation", Assert.Single(alerts));  // one an hour for the account
+        // a route that answers without a session (the catalogue's reserves) and /auth/me, with and without the final slash: the guard's body, the route never runs
+        foreach (var path in new[] { "/catalog/reserves", "/auth/me", "/auth/me/", "/catalog/reserves/" })
         {
             var copied = Session(Account());
             var (status, body, set) = await Ask("GET", path, copied);
