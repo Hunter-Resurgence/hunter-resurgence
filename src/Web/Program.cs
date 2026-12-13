@@ -32,6 +32,14 @@ builder.Logging.AddProvider(agents);
 builder.Services.AddSingleton(agents);
 builder.Services.AddScoped<ClientAgents.Client>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, ClientAgentHandler>();
+// error tracking (docs/website.md#error-tracking): SENTRY_DSN and SENTRY_ENVIRONMENT, set by the deploy (docs/deploy.md#error-tracking); without SENTRY_DSN the SDK is never started.
+// The settings are applied after the SDK's own defaults; a circuit's unhandled exception is reported by ClientAgents, with its browser (no log entry is an event)
+if (config["SENTRY_DSN"] is { Length: > 0 } sentryDsn)
+{
+    builder.WebHost.UseSentry();
+    builder.Services.PostConfigure<Sentry.AspNetCore.SentryAspNetCoreOptions>(o => Resurgence.ErrorReports.Configure(o, sentryDsn, config["SENTRY_ENVIRONMENT"], 0));
+    agents.Report = (e, agent) => Sentry.SentrySdk.CaptureException(e, s => s.SetExtra("user agent", agent ?? "unknown"));
+}
 if (builder.Configuration["SERVER_URL"] is { Length: > 0 } serverUrl)
 {
     // SERVER_URL (docs/website.md#sign-in): the session is the community server's, reached by its internal address; the player's cookie is sent by hand
@@ -156,6 +164,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o => ForwardedProxy.Configur
 
 var app = builder.Build();
 agents.Out = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger<ClientAgents>();
+_ = app.Services.GetService<Sentry.IHub>();  // with SENTRY_DSN the SDK starts here, before the first circuit can fail
 // security headers on every response, first so static files, the 404 page and the Blazor endpoints all carry them (docs/website.md#security-headers)
 app.Use((ctx, next) =>
 {

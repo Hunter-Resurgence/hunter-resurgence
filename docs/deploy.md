@@ -73,11 +73,12 @@ SERVER_TAG=latest
 NATPT_IMAGE=ghcr.io/<owner>/<repo>-natpt
 NATPT_TAG=latest
 SERVER_DIR=/home/deploy/server
+SENTRY_DSN=
 ```
 
 `WEB_IMAGE`, `SERVER_IMAGE` and `NATPT_IMAGE` are in lower case. Every deploy rewrites the `WEB_TAG`, `SERVER_TAG` and `NATPT_TAG` lines with the commit sha it rolled out, so the lines have to exist. Every deploy also replaces the `LINK_DISCORD=<url>` and `LINK_SOURCE=<url>` lines with the repository secrets of the same names, the ones the release uses too (no line for an unset secret; `LINK_SOURCE` defaults to the repository the deploy runs from); compose passes them to `web`, and `LINK_DISCORD` to `server` too. The same replacement writes `SETUP_RELEASE=<tag>` from the repository variable of that name when it is set ([The pinned Setup](#the-pinned-setup); unset: no line).
 
-The website's other settings are environment variables of the `web` service: `FORWARDED_TRUSTED`, `IMAGES_DIR`, `LINK_DISCORD`, `LINK_SOURCE`, `SERVER_URL` and `SETUP_RELEASE`. `IMAGES_DIR` is `/images`, where compose mounts `SERVER_DIR/images` read-only: the slot pictures ([images.md](images.md)). `SERVER_URL` is the community server's address on the `internal` network (for example `http://server:8080`). With it the website signs players in through the server (see [website.md](website.md#sign-in)); without it the website keeps its mock session. The server's `web_host` setting must be the website's domain, and Caddy has to send the server's paths (`/auth/*` first, the others in [the routing table](#the-community-server)) to the server for the sign-in links and the launcher to work.
+The website's other settings are environment variables of the `web` service: `FORWARDED_TRUSTED`, `IMAGES_DIR`, `LINK_DISCORD`, `LINK_SOURCE`, `SERVER_URL`, `SETUP_RELEASE` and the error tracking's `SENTRY_DSN`, `SENTRY_ENVIRONMENT` and `SENTRY_RELEASE` ([Error tracking](#error-tracking); the `SENTRY_DSN=` line of `.env` is empty, so off, until the operator fills it). `IMAGES_DIR` is `/images`, where compose mounts `SERVER_DIR/images` read-only: the slot pictures ([images.md](images.md)). `SERVER_URL` is the community server's address on the `internal` network (for example `http://server:8080`). With it the website signs players in through the server (see [website.md](website.md#sign-in)); without it the website keeps its mock session. The server's `web_host` setting must be the website's domain, and Caddy has to send the server's paths (`/auth/*` first, the others in [the routing table](#the-community-server)) to the server for the sign-in links and the launcher to work.
 
 `settings.json` (the other links, see [launcher.md](launcher.md#settingsjson)) is optional. The links come from the `LINK_DISCORD` and `LINK_SOURCE` variables, which win over `link_discord` and `link_source` of the file. To use one, put it in `~/web/` and mount it in `compose.override.yml`, which Compose reads next to `compose.yml` and deploys never overwrite:
 
@@ -512,6 +513,17 @@ docker compose logs server                                # the current containe
 
 The lines hold client addresses and handles, so the journal keeps them at most 30 days and 5 GB in all (the drop-in of [VPS prerequisites](#vps-prerequisites)); `journalctl --disk-usage` shows the size, `journalctl | head -1` the oldest line. An entry takes about 1 KB on disk and the server writes one per request (about 15,000 an hour in November 2026, most of them a crawler on `/hunters`), so 5 GB holds about two weeks; the size cap ends it before the 30 days. The website logs only warnings and errors of the framework's request, routing, static-file and HTTP-client categories (`src/Web/Program.cs`): at Info level they wrote about six lines per request, ten times the server's, and filled 2 GB in 10 hours. Caddy writes no access log.
 
+## Error tracking
+
+The website and the server can report their errors, and the server its review alerts (read limits hit, held accounts, banned sign-ins, [server.md](server.md#error-tracking)), to a Sentry project: sentry.io, or a service that takes Sentry's events, such as a self-hosted GlitchTip. Both are off until a DSN is set, and then send no IP address, cookie, query string or request body, and an account only by its numeric id. The game's crash reports are never sent there. The operator's steps, once:
+
+1. Create two projects (platform ASP.NET Core), one for the website and one for the server, and copy the DSN of each (`https://<key>@<sentry-host>/<project id>`; in Sentry under **Settings** > **Projects** > the project > **Client Keys (DSN)**). A DSN is a secret of the operator's: never in the repository, a workflow or an issue.
+2. The website: in `~/web/.env`, `SENTRY_DSN=<website DSN>` (and `SENTRY_ENVIRONMENT=<name>` for another environment than `production`). Deploys keep the line. `docker compose up -d web` recreates the container with it.
+3. The server: in `SERVER_DIR/settings.json`, `"sentry_dsn": "<server DSN>"` (and `"sentry_environment"`, `"sentry_traces_sample_rate"`, [server.md](server.md#run-it)). The server reads the file at start: `docker compose restart server`. A DSN that is not of that form stops the start with `sentry_dsn: ...`.
+4. Check: the next failure or review alert shows as an issue of its project; a review alert is a warning named by its title (`Read limit hit`, `Held account`, ...), tagged `alert`, with the account as its user.
+
+`compose.yml` sets `SENTRY_RELEASE` of each container to the commit it runs (`WEB_TAG`, `SERVER_TAG`), so an issue names the deploy it started with. To turn it off, empty the line or remove the key and recreate or restart the container.
+
 ## Adding another site
 
 - **Another Compose project on the same VPS:** its public service joins the external network `edge` with a unique alias, and it gets a site file in `~/web/sites/`, for example `sites/other.caddy`:
@@ -563,7 +575,7 @@ The files a pull request changes say which side it is on:
 
 | Files | Side | Reply |
 |---|---|---|
-| `server/`, `src/Web/`, `deploy/` | server | "✅ Fixed, it's live now. Nothing to install." |
+| `server/`, `src/Web/`, `src/Shared/` (the server's and the website's), `deploy/` | server | "✅ Fixed, it's live now. Nothing to install." |
 | `src/Launcher/`, `tools/backup/` | launcher | "✅ Fixed in the launcher (vX.Y.Z). It updates itself the next time you open it." |
 | `src/Ui/`, `src/Services/`, `src/Restore/` (shipped in both), or files of both sides | both | each reply, when its side is out |
 | anything else (docs, tests, workflows) | none | none: the link is skipped |

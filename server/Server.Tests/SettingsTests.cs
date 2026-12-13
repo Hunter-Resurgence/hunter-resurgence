@@ -428,6 +428,30 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void ErrorTrackingIsOffWithoutADsnAndItsSettingsAreChecked()
+    {
+        var off = Load(Minimal()).Cfg;
+        Assert.Equal((null, null, 0.0), ((string?)off["sentry_dsn"], (string?)off["sentry_environment"], (double)off["sentry_traces_sample_rate"]!));
+        var o = Minimal();
+        o["sentry_dsn"] = "https://public@sentry.invalid/1";
+        o["sentry_environment"] = "staging";
+        o["sentry_traces_sample_rate"] = 0.25;
+        var on = Load(o).Cfg;
+        Assert.Equal(("https://public@sentry.invalid/1", "staging", 0.25), ((string?)on["sentry_dsn"], (string?)on["sentry_environment"], (double)on["sentry_traces_sample_rate"]!));
+        o["sentry_dsn"] = "";
+        Assert.Null((string?)Load(o).Cfg["sentry_dsn"]);  // the example's empty value: off
+        foreach (var (key, bad) in new (string, JsonNode)[] { ("sentry_dsn", "sentry.invalid"), ("sentry_dsn", "https://sentry.invalid/1"), ("sentry_dsn", "ftp://public@sentry.invalid/1"),
+                     ("sentry_dsn", "https://public@sentry.invalid/"), ("sentry_traces_sample_rate", 1.5), ("sentry_traces_sample_rate", -0.1), ("sentry_traces_sample_rate", "0.5") })
+        {
+            var b = Minimal();
+            b[key] = bad;
+            var message = Assert.Throws<InvalidDataException>(() => Load(b)).Message;
+            Assert.StartsWith(key + ":", message);
+            Assert.DoesNotContain("public@", message);  // a DSN is never quoted
+        }
+    }
+
+    [Fact]
     public void AdminListenersAreTheMarkedOnes()
     {
         var o = Minimal();

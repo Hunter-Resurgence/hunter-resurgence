@@ -35,10 +35,17 @@ Bundled with the server (`server/Server`; NuGet packages, direct and transitive;
 | `Microsoft.AspNetCore.OpenApi`, `Microsoft.Data.Sqlite` (with `.Core`), `Microsoft.OpenApi` | 10.0.12, 10.0.12, 2.12.0 | MIT |
 | `Swashbuckle.AspNetCore.SwaggerUI` (embeds the Swagger UI files that the server's admin pages serve) | 10.3.0 | MIT; Swagger UI: Apache-2.0 |
 | `SQLitePCLRaw.bundle_e_sqlite3` (with `.core`, `.provider.e_sqlite3`, `.lib.e_sqlite3`; the native SQLite library) | 2.1.12 | Apache-2.0, copyright 2014-2024 SourceGear, LLC; SQLite itself is in the public domain |
+| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `sentry_dsn`) | 7.1.0 | MIT, copyright 2018 Sentry |
 
 The server also embeds Roboto's variable fonts, upright and italic, in the cyrillic-ext, cyrillic, latin-ext and latin subsets (`server/Server/fonts/roboto-<subset>[-italic].woff2`; Roboto v3, the files Google Fonts served as `fonts.gstatic.com/s/roboto/v51/`), and serves them, with their licence text (`roboto-LICENSE.txt`, the same text as the website's), to the game's in-game pages instead of those pages loading them from Google: SIL Open Font License 1.1, copyright 2011 The Roboto Project Authors.
 
 It embeds Leaflet 0.7.1's style sheet and its two pictures (`server/Server/leaflet/leaflet.css`, `images/layers.png`, `images/layers-2x.png`, byte for byte the files cdnjs served for that version) and serves them, with the licence text (`LICENSE.txt`), to the lodge editor's frame page instead of that page loading them from a public CDN: BSD 2-clause, copyright 2010-2013 Vladimir Agafonkin, 2010-2011 CloudMade.
+
+Bundled with the website (`src/Web`; NuGet packages besides those of `src/Ui`, direct and transitive):
+
+| What | Version | Licence |
+|---|---|---|
+| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `SENTRY_DSN`) | 7.1.0 | MIT, copyright 2018 Sentry |
 
 The punch-through server's image (`server/natpt`) is built from RakNet (commit `44ec8ec` of the public repository, one line of its message numbers changed at build time), copyright Oculus VR, LLC and its contributors, under the BSD 2-clause licence; RakNet's source is cloned during the build and is not in this repository.
 

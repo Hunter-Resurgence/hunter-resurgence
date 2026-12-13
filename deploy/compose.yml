@@ -13,6 +13,9 @@ services:
       LINK_SOURCE: ${LINK_SOURCE:-} # the project's repository, written like LINK_DISCORD: the feed's posts that link `link:source` and the download page link it
       SETUP_RELEASE: ${SETUP_RELEASE:-} # the release tag whose Setup the download page links (docs/deploy.md#the-pinned-setup), written into .env by every deploy from the repository variable of the same name; empty: the latest release
       IMAGES_DIR: /images # the operator's pictures, never committed (docs/images.md); an empty folder: the labelled boxes
+      SENTRY_DSN: ${SENTRY_DSN:-} # error tracking (docs/deploy.md#error-tracking): the DSN of the website's project, a line of .env written by the operator; empty: off
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-} # empty: production
+      SENTRY_RELEASE: ${WEB_TAG:-} # the deployed commit, the release its error reports are filed under
     volumes: ["dataprotection:/home/app/.aspnet/DataProtection-Keys", "${SERVER_DIR}/images:/images:ro"] # cookie-signing keys, kept across deploys; SERVER_DIR/images: the slot pictures
     networks:
       internal: { ipv4_address: 172.30.10.3 } # fixed too: a container that starts before Caddy would otherwise take Caddy's .2 and Caddy could not start; the server's trusted_proxies lists it (the website passes its visitor's address on)
@@ -28,6 +31,7 @@ services:
     restart: unless-stopped
     environment:
       LINK_DISCORD: ${LINK_DISCORD:-} # the Discord invite on the launcher's start page, written into .env by every deploy; empty: settings.json decides
+      SENTRY_RELEASE: ${SERVER_TAG:-} # the deployed commit, the release its error reports are filed under (they are on with sentry_dsn of settings.json, docs/deploy.md#error-tracking)
     volumes:
       - serverdata:/data # the SQLite databases (ADR 0001); the image gives /data to the app user
       - ${SERVER_DIR}:/srv:ro # the operator's files, never committed: settings.json, the game install, mirror (docs/deploy.md); the data files are in the data volume

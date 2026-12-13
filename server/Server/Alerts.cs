@@ -1,6 +1,7 @@
-// A message to the operator's chat when something waits for them: a Discord-style webhook (setting review_webhook, https only).
+// A message to the operator's chat when something waits for them: a Discord-style webhook (setting review_webhook, https only). The review channel's alerts go to error tracking too, when it is on.
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Sentry;
 
 namespace Resurgence.Server;
 
@@ -10,8 +11,12 @@ public static class Alerts
     static int badUrlLogged;
 
     /// <summary>Post `{"content": text}` to the review webhook on a background task. No setting: nothing. A bad URL or a failed post is logged, never thrown.
-    /// `http` is for tests.</summary>
-    public static void Review(JsonObject cfg, string text, HttpClient? http = null) => Send(cfg, "review_webhook", text, http);
+    /// With error tracking on (`sentry_dsn`) the alert is also an event there (<see cref="Event"/>), webhook or not. `http` is for tests.</summary>
+    public static void Review(JsonObject cfg, string text, HttpClient? http = null)
+    {
+        Send(cfg, "review_webhook", text, http);
+        if (SentrySdk.IsEnabled) SentrySdk.CaptureEvent(Event(text));
+    }
 
     /// <summary>The same for the sign-up webhook (setting signup_webhook): new accounts and claims restored at once.</summary>
     public static void Signup(JsonObject cfg, string text, HttpClient? http = null) => Send(cfg, "signup_webhook", text, http);
@@ -32,6 +37,34 @@ public static class Alerts
         {
             return $"{key}: not sent: {e.GetType().Name}: {e.Message}";
         }
+    }
+
+    /// <summary>The fields of an alert that name a person or an address: never in its error-tracking event. A session guard's `route` is the request's path, which can hold a handle.</summary>
+    static readonly HashSet<string> Personal = ["handle", "archived handle", "wants", "steam", "steam id", "address", "archived id", "backup user id", "route"];
+
+    /// <summary>An alert of the shared layout (<see cref="Text"/>) as an error-tracking event: a warning whose message is the title, grouped by its kind (the title) and tagged with it (`alert`) and
+    /// its emoji (`alert.emoji`); the account as the user and the `account` tag; the other fields as extras, without the <see cref="Personal"/> ones and with any IP address or Steam id left in a value
+    /// taken out (<see cref="ErrorReports.ScrubText"/>).</summary>
+    public static SentryEvent Event(string text)
+    {
+        var lines = text.Split('\n');
+        var (emoji, title) = lines[0].Split(' ', 2) is [var e, var t] && t.Length > 4 && t.StartsWith("**", StringComparison.Ordinal) && t.EndsWith("**", StringComparison.Ordinal)
+            ? (e, t[2..^2]) : ((string?)null, lines[0]);
+        title = ErrorReports.ScrubText(title);
+        var alert = new SentryEvent { Level = SentryLevel.Warning, Message = title, Logger = "alerts", Fingerprint = ["alert", title] };
+        alert.SetTag("alert", title);
+        if (emoji is not null) alert.SetTag("alert.emoji", emoji);
+        foreach (var line in lines.Skip(1))
+        {
+            if (line.Split(": ", 2) is not [var label, var value] || Personal.Contains(label)) continue;
+            if (label == "account" && value.Length > 0 && value.All(char.IsAsciiDigit))
+            {
+                alert.User = new SentryUser { Id = value };
+                alert.SetTag("account", value);
+            }
+            else alert.SetExtra(label, ErrorReports.ScrubText(value));
+        }
+        return alert;
     }
 
     /// <summary>A handle for an alert: only plain name characters, at most 32 (it may be the archive's own text).</summary>

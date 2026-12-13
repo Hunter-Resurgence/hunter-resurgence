@@ -8,11 +8,11 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Resurgence.Tests.WebTests;
 
-/// <summary>The real website in memory, in the Development environment, with no server and no operator pictures.</summary>
+/// <summary>The real website in memory, in the Development environment, with no server, no operator pictures and no error tracking.</summary>
 public sealed class WebSite : WebApplicationFactory<Resurgence.Web.WebLanguageSwitcher>
 {
     protected override void ConfigureWebHost(IWebHostBuilder b) =>
-        b.UseEnvironment("Development").UseSetting("SERVER_URL", "").UseSetting("IMAGES_DIR", "")
+        b.UseEnvironment("Development").UseSetting("SERVER_URL", "").UseSetting("IMAGES_DIR", "").UseSetting("SENTRY_DSN", "")
             // the key ring lives in memory: the default would write a key file under the PC's profile
             .ConfigureServices(s => s.AddDataProtection().Services.Configure<KeyManagementOptions>(o => o.XmlRepository = new MemoryKeys()));
 

@@ -19,7 +19,7 @@ const STATUS = { 'bug-reports': ['Open', 'In progress', 'Resolved', "Won't fix"]
 
 // the sides a pull request changed, from its files: the server and website go live with a server-X.Y.Z deploy, the launcher with a vX.Y.Z release; the shared projects ship in both; anything else (docs, tests, workflows) in neither
 const SIDES = [
-  [/^(server|src\/Web|deploy)\//, ['server']],
+  [/^(server|src\/Web|src\/Shared|deploy)\//, ['server']],
   [/^(src\/Launcher|tools\/backup)\//, ['launcher']],
   [/^src\/(Ui|Services|Restore)\//, ['server', 'launcher']],
 ];

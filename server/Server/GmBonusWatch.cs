@@ -124,7 +124,11 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
                 catch (Exception e)
                 {
                     var line = $"store_sales: the picks were not recorded: {e.GetType().Name}: {e.Message}";
-                    if (line != pickError) Log(line);
+                    if (line != pickError)
+                    {
+                        Log(line);
+                        ErrorReports.Capture(e, "store sales");
+                    }
                     pickError = line;
                 }
             }

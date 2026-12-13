@@ -9,6 +9,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Sentry.AspNetCore" Version="7.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- error tracking, shared with the server (docs/website.md#error-tracking) -->
+    <Compile Include="..\Shared\ErrorReports.cs" Link="ErrorReports.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ui\Resurgence.Ui.csproj" />
   </ItemGroup>
 
