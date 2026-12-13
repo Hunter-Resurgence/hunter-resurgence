@@ -47,7 +47,7 @@ public class MpTrophyShotTests : StateTestBase
     {
         var update = Beat(who, O($$"""{"event": 4, "hash": 1, "photo_type": {{type}}, "individual": {{individual}}}""")).Single(u => Py.Eq(u!["update"], 11))!;
         var query = new Uri((string)update["url"]!).Query.TrimStart('?');
-        var (status, body) = state.UploadReply(who, query, [1, 2]);
+        var (status, body) = state.UploadReply(who, query, PhotoJpeg());
         Assert.Equal(200, status);
         return (new Uri((string)Reply(body)["mediaLink"]!).AbsolutePath, query);
     }
@@ -132,14 +132,14 @@ public class MpTrophyShotTests : StateTestBase
         Beat(HOST, Skinned(460));
         var (first, query) = Upload(HOST, 460);
         Assert.StartsWith($"/photos/{GUEST}/", first);
-        Assert.Equal(404, state.UploadReply(HOST, query, [9]).Status);  // the shooter's picture is stored once: the harvester cannot replace it
+        Assert.Equal(404, state.UploadReply(HOST, query, PhotoJpeg(fill: 9)).Status);  // the shooter's picture is stored once: the harvester cannot replace it
         Assert.StartsWith($"/photos/{HOST}/", Photo(HOST, 460));  // a second trophy shot of the animal is the harvester's own
         Assert.EndsWith(first, (string)Kill(GUEST)["kill"]!["photo"]!);
         Assert.Single(Gallery(GUEST));
 
         // once the shooter deleted it, the harvester can neither upload it again nor link a new one
         Assert.True(state.DeletePhoto(GUEST, (long)Gallery(GUEST)[0]!["id"]!));
-        Assert.Equal(404, state.UploadReply(HOST, query, [9]).Status);
+        Assert.Equal(404, state.UploadReply(HOST, query, PhotoJpeg(fill: 9)).Status);
         Assert.StartsWith($"/photos/{HOST}/", Photo(HOST, 460));
         Assert.Empty(Gallery(GUEST));
         Assert.Null(Kill(GUEST)["kill"]!["photo"]);

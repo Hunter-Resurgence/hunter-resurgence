@@ -1,0 +1,233 @@
+using System.Text.Json.Nodes;
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>What the game's photo upload (heartbeat event 4, then <see cref="State.UPLOAD_PATH"/>) stores: a JPEG of a game window's size at most, each part once, within the account's daily caps and the
+/// data volume's free space, a body over the route's cap refused unread; and how many photos a heartbeat and a hunt may ask for.</summary>
+public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
+{
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+    readonly List<(long Account, string Limit)> alerts = [];
+    string token = "";
+    double later;  // seconds the test lets pass
+    long free = long.MaxValue;  // the free bytes of the data volume
+    Loopback server = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => Py.Now() + later, ShotFreeBytes = () => free, PhotoDayCaps = (4, 100),
+        };
+        token = state.Store.CreateToken(ME);
+        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        state.ReadAlert = (account, limit) => alerts.Add((account, limit));  // after the start, which hooks the review channel's
+    }
+
+    protected override ValueTask StopServersAsync() => server.DisposeAsync();
+
+    /// <summary>The game asks for a trophy shot: its update 11.</summary>
+    JsonNode Ask(long hash = 1) => Hb(O($$"""{"event": 4, "hash": {{hash}}, "photo_type": 2, "individual": 97}""")).Single(u => (int)u!["update"]! == 11)!;
+
+    static string Query(JsonNode u11, string part = "url") => new Uri((string)u11[part]!).Query.TrimStart('?');
+
+    int Upload(JsonNode u11, byte[] body, string part = "url") => state.UploadReply(ME, Query(u11, part), body).Status;
+
+    string[] Stored() => Directory.Exists(Path.Combine(tmp, "photos")) ? Directory.GetFiles(Path.Combine(tmp, "photos"), "*", SearchOption.AllDirectories) : [];
+
+    long PhotoRows()
+    {
+        using var con = state.Store.Open(ME);
+        return (long)con.Scalar("SELECT COUNT(*) FROM photos WHERE account_id = $a")!;
+    }
+
+    static int Asked(JsonArray updates) => updates.Count(u => (int)u!["update"]! == 11);
+
+    [Fact]
+    public void APictureOrThumbnailLargerThanAGameWindowIsRefusedAndTheLargestWindowIsStored()
+    {
+        var u11 = Ask();
+        foreach (var (width, height) in new[] { (16384, 16384), (7681, 1080), (1920, 4321), (0, 480) })
+        {
+            Assert.Equal(404, Upload(u11, PhotoJpeg(width, height)));
+            Assert.Equal(404, Upload(u11, PhotoJpeg(width, height), "thumb_url"));
+        }
+        Assert.Empty(Stored());
+        Assert.Equal(200, Upload(u11, PhotoJpeg(7680, 4320)));
+        Assert.Equal(200, Upload(u11, PhotoJpeg(160, 90), "thumb_url"));
+        Assert.Equal(2, Stored().Length);
+    }
+
+    [Fact]
+    public void ABodyThatIsNotAJpegIsRefusedAndNotCounted()
+    {
+        var u11 = Ask();
+        byte[][] bodies =
+        [
+            [], "<html><script>alert(1)</script></html>"u8.ToArray(), [0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10], [0xFF, 0xD8, 0xFF, 0xD9],
+            PhotoJpeg()[..12],  // the frame's length passes the end
+            [0xFF, 0xD8, 0xFF, 0xDA, 0, 2, .. PhotoJpeg()[2..]],  // a scan before the frame
+            // a fill byte or a marker without a segment, read as a segment's length by a walk out of step: a decoder finds the large frame after an empty comment, the walk the small one
+            Hidden([0xFF, 0xD8, 0xFF, 0xFF, 0xFE, 0, 2], 2 + 2 + 0xFE00),
+            Hidden([0xFF, 0xD8, 0xFF, 0xD0, 0xFF, 0xFE, 0, 2], 2 + 2 + 0xFFFE),
+        ];
+        foreach (var body in bodies)
+            Assert.Equal(404, Upload(u11, body));
+        Assert.Empty(Stored());
+        Assert.Empty(alerts);
+        Assert.Equal(200, Upload(u11, PhotoJpeg()));
+    }
+
+    /// <summary>`start`, a 20000 x 20000 frame, and a 640 x 480 JPEG at `fake`.</summary>
+    static byte[] Hidden(byte[] start, int fake)
+    {
+        var b = new byte[fake + PhotoJpeg().Length - 2];
+        start.CopyTo(b, 0);
+        PhotoJpeg(20000, 20000)[2..^2].CopyTo(b, start.Length);
+        PhotoJpeg()[2..].CopyTo(b, fake);
+        return b;
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task AStoredPhotoIsServedAsItWasSent()
+    {
+        var picture = PhotoJpeg(1920, 1080, 7);
+        var upload = await server.SendAsync("POST", "gameserver.test", State.UPLOAD_PATH + "?" + Query(Ask()), [("X-Hun-Session", token)], picture);
+        Assert.Equal(200, upload.Status);
+        var photo = await server.SendAsync("GET", "gameserver.test", new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath);
+        Assert.Equal(200, photo.Status);
+        Assert.Equal(picture, photo.Body);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public async Task ABodyOverTheRoutesCapIsRefusedBeforeItIsReadOrItsTokenChecked()
+    {
+        var path = State.UPLOAD_PATH + "?" + Query(Ask());
+        var big = new byte[State.PhotoMaxBytes + 1];
+        PhotoJpeg().CopyTo(big, 0);
+        var unsigned = await server.SendAsync("POST", "gameserver.test", path, [], big);
+        Assert.Equal((413, "state"), (unsigned.Status, unsigned.Source));  // not the reply of a missing token: the body and the token were never read
+        Assert.Equal(413, (await server.SendAsync("POST", "gameserver.test", path, [("X-Hun-Session", token)], big)).Status);
+
+        using (var request = new HttpRequestMessage(HttpMethod.Post, "http://gameserver.test" + path) { Content = new ByteArrayContent(big) })
+        {
+            request.Headers.TransferEncodingChunked = true;  // no length to check: cut while read
+            request.Headers.Add("X-Hun-Session", token);
+            using var response = await server.Http.SendAsync(request);
+            Assert.Equal(413, (int)response.StatusCode);
+        }
+        Assert.Empty(Stored());
+        Assert.Equal(200, (await server.SendAsync("POST", "gameserver.test", path, [("X-Hun-Session", token)], PhotoJpeg())).Status);  // the upload is still open
+    }
+
+    [Fact]
+    public void TheDailyUploadsOfAnAccountAreCappedAndAlertedOnce()
+    {
+        for (var hash = 1; hash <= 4; hash++)
+            Assert.Equal(200, Upload(Ask(hash), PhotoJpeg()));
+        var fifth = Ask(5);
+        var box = new System.Runtime.CompilerServices.StrongBox<bool>();
+        State.ReadRefusal.Value = box;
+        try
+        {
+            Assert.Equal(404, Upload(fifth, PhotoJpeg()));
+            Assert.Equal(404, Upload(fifth, PhotoJpeg(160, 90), "thumb_url"));
+        }
+        finally { State.ReadRefusal.Value = null; }
+        Assert.False(box.Value);  // not a refused read for rule A of the session guard
+        Assert.Equal(4, Stored().Length);
+        Assert.StartsWith("4 photo uploads", Assert.Single(alerts).Limit);
+        later = 86400;  // a day later
+        Assert.Equal(200, Upload(fifth, PhotoJpeg()));
+    }
+
+    [Fact]
+    public void TheDailyBytesOfAnAccountAreCappedAndARefusedUploadIsNotCounted()
+    {
+        Assert.Equal(200, Upload(Ask(1), PhotoJpeg()));
+        var second = Ask(2);
+        Assert.Equal(404, Upload(second, [.. PhotoJpeg(), .. new byte[80]]));  // 24 + 104 bytes: past the 100 of a day
+        Assert.Equal((ME, 1), (Assert.Single(alerts).Account, Stored().Length));
+        Assert.Equal(200, Upload(second, PhotoJpeg()));
+    }
+
+    [Fact]
+    public void NoPhotoIsStoredWhileTheDataVolumeWouldKeepLessThanItsFreeSpace()
+    {
+        var u11 = Ask();
+        free = State.ShotMinFreeBytes + 10;  // less than the picture
+        Assert.Equal(404, Upload(u11, PhotoJpeg()));
+        Assert.Empty(Stored());
+        free = State.ShotMinFreeBytes + PhotoJpeg().Length;
+        Assert.Equal(200, Upload(u11, PhotoJpeg()));
+    }
+
+    [Fact]
+    public void APartAlreadyStoredIsNeverReplacedByItsOwner()
+    {
+        var u11 = Ask();
+        var (picture, thumb) = (PhotoJpeg(fill: 1), PhotoJpeg(160, 90, 2));
+        var (status, body) = state.UploadReply(ME, Query(u11), picture);
+        Assert.Equal(200, status);
+        Assert.Equal(404, Upload(u11, PhotoJpeg(fill: 3)));
+        Assert.Equal(200, Upload(u11, thumb, "thumb_url"));
+        Assert.Equal(404, Upload(u11, PhotoJpeg(160, 90, 4), "thumb_url"));
+        var media = new Uri((string)Reply(body)["mediaLink"]!).AbsolutePath;
+        Assert.Equal(picture, File.ReadAllBytes(state.PhotoFile(media)!));
+        Assert.Equal(thumb, File.ReadAllBytes(state.PhotoFile(media[..^".jpg".Length] + "-thumb.jpg")!));
+    }
+
+    [Fact]
+    public void TheSameBytesAgainAnswerAsTheFirstUploadWithoutCounting()
+    {
+        var u11 = Ask();
+        var picture = PhotoJpeg(fill: 1);
+        var first = state.UploadReply(ME, Query(u11), picture);
+        Assert.Equal(200, first.Status);
+        for (var n = 0; n < 5; n++)  // past the 4 uploads a day if counted
+        {
+            var again = state.UploadReply(ME, Query(u11), picture);
+            Assert.Equal(200, again.Status);
+            Assert.Equal(Reply(first.Body)["mediaLink"]!.ToString(), Reply(again.Body)["mediaLink"]!.ToString());
+        }
+        Assert.Equal(404, Upload(u11, PhotoJpeg(fill: 2)));
+        Assert.Empty(alerts);
+        for (var hash = 2; hash <= 4; hash++)
+            Assert.Equal(200, Upload(Ask(hash), PhotoJpeg()));
+        Assert.Equal(picture, File.ReadAllBytes(Assert.Single(Stored(), f => f.EndsWith(Reply(first.Body)["name"]!.ToString(), StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public void AHeartbeatAsksForAtMostItsPhotosAndThePastOnesAreIgnoredWithOneAlert()
+    {
+        JsonNode[] many = [.. Enumerable.Range(1, State.PhotosPerHeartbeat + 5).Select(n => O($$"""{"event": 4, "hash": {{n}}, "photo_type": 1}"""))];
+        Assert.Equal(State.PhotosPerHeartbeat, Asked(Hb(many)));
+        Assert.Equal(State.PhotosPerHeartbeat, PhotoRows());
+        Assert.Equal(State.PhotosPerHeartbeat, Asked(Hb(many)));  // each heartbeat has its own
+        Assert.Equal(2 * State.PhotosPerHeartbeat, PhotoRows());
+        Assert.Equal([(ME, $"{State.PhotosPerHeartbeat} photos a heartbeat")], alerts);  // one an hour
+    }
+
+    [Fact]
+    public void AHuntAsksForAtMostItsPhotosAndTheNextHuntCountsAgain()
+    {
+        state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            for (var n = 1; n < State.PhotosPerHunt; n++)
+                con.Exec("INSERT INTO photos (account_id, photo_type, ts) VALUES ($a, 1, (SELECT MAX(start_ts) FROM expeditions WHERE account_id = $a))");
+            con.Commit();
+        }
+        Assert.Equal(1, Asked(Hb(O("""{"event": 4, "hash": 1, "photo_type": 1}"""))));  // the hunt's last one
+        Assert.Equal(0, Asked(Hb(O("""{"event": 4, "hash": 2, "photo_type": 1}"""))));
+        Assert.Equal(State.PhotosPerHunt, PhotoRows());
+        Assert.Equal([(ME, $"{State.PhotosPerHunt} photos a hunt")], alerts);
+        state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
+        Assert.Equal(1, Asked(Hb(O("""{"event": 4, "hash": 3, "photo_type": 1}"""))));
+    }
+}

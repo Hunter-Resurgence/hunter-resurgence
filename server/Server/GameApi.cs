@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http.Features;
 using static Resurgence.Server.Replay;
 
 namespace Resurgence.Server;
@@ -84,12 +85,13 @@ public static class GameApi
                 {
                     var (status, body) = s.UploadReply(a, r.Query, r.Body);
                     return new(status, [("Content-Type", "application/json; charset=UTF-8")], body, "state");
-                }))
+                }), (State.PhotoMaxBytes, "{\"error\": {\"code\": 413, \"message\": \"Payload too large\"}}"u8.ToArray()))
               .WithName("UploadPhoto").WithSummary("Upload a requested photo (GCS resumable-upload shape)")
               .WithDescription("Target of the `update: 11` URL a heartbeat photo request (event 4) gets. Stores the JPEG in "
-                               + "the photos folder; replies like GCS `storage#object`, 404 for an unknown upload id.")
+                               + "the photos folder, each part once; replies like GCS `storage#object`, 404 for an unknown upload id, a part already stored, a body that is not a JPEG "
+                               + "of a game window's size at most (7680 x 4320), a data volume short of space and past the account's daily uploads. A body over 6 MiB gets 413 unread.")
               .QueryParams(("uploadType", "`resumable`"), ("upload_id", "photo id from the update 11 URL"), ("part", "`thumb` for the thumbnail"))
-              .Body<byte[]>("image/jpeg").Produces(200, contentType: "application/json").Produces(404, contentType: "application/json");
+              .Body<byte[]>("image/jpeg").Produces(200, contentType: "application/json").Produces(404, contentType: "application/json").Produces(413, contentType: "application/json");
             var photo = Handle(game, r =>
                 r.Method is "GET" or "HEAD" && r.Path.StartsWith(State.PHOTO_PREFIX, StringComparison.Ordinal)
                 && s.PhotoFile(r.Path) is { Length: > 0 } f
@@ -743,9 +745,24 @@ public static class GameApi
     }
 
     /// <summary>A POST endpoint that answers only exactly this raw path: routing alone also matches other cases, a
-    /// trailing slash, percent-encodings and dot segments.</summary>
-    static RouteHandlerBuilder MapExactPost(this RouteGroupBuilder group, Game game, string path, Func<Req, Reply?> handle) =>
-        group.MapPost(path, Handle(game, r => r.Method == "POST" && r.Path == path ? handle(r) : null));
+    /// trailing slash, percent-encodings and dot segments. `cap`: a body over its `Max` gets 413 with the JSON `TooLarge`, unread (the request is logged without it); otherwise the limit is set, so a chunked one stops there too.</summary>
+    static RouteHandlerBuilder MapExactPost(this RouteGroupBuilder group, Game game, string path, Func<Req, Reply?> handle, (long Max, byte[] TooLarge)? cap = null)
+    {
+        var exact = Handle(game, r => r.Method == "POST" && r.Path == path ? handle(r) : null);
+        if (cap is not { } c) return group.MapPost(path, exact);
+        // typed, not a bare lambda: a lambda that returns a Task would bind to the RequestDelegate overload, which drops the reply
+        Func<HttpContext, Task<Reply>> capped = ctx =>
+        {
+            if (ctx.Request.ContentLength > c.Max)
+            {
+                AccountApi.NoBody(ctx);
+                return Task.FromResult(new Reply(413, [("Content-Type", "application/json; charset=UTF-8")], c.TooLarge, "state"));
+            }
+            ctx.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = c.Max;
+            return exact(ctx);
+        };
+        return group.MapPost(path, capped);
+    }
 
     /// <summary>Run a state endpoint for the account of the request's token; a token that is unknown, expired or banned
     /// gets the expired-token reply (Denied), unless the state is offline, which answers it as the local account.

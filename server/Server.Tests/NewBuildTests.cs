@@ -104,7 +104,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         Assert.Equal(Account, state.Store.ResolveToken(access));
         var beat = await Post(ProtocolLiterals.WebRpcBase + "/heartbeat", new JsonObject { ["events"] = new JsonArray(new JsonObject { ["event"] = 4, ["hash"] = 5, ["photo_type"] = 2 }) }, ("X-Hun-Session", session));
         var url = new Uri((string)Body(beat)["updates"]![0]!["url"]!);
-        var upload = await server.SendAsync("POST", Host, url.PathAndQuery, [.. client, Bearer(access), ("Content-Type", "application/json")], [0xff, 0xd8]);
+        var upload = await server.SendAsync("POST", Host, url.PathAndQuery, [.. client, Bearer(access), ("Content-Type", "application/json")], PhotoJpeg());
         Assert.Equal(("state", 200), (upload.Source, upload.Status));
         Assert.NotNull(state.PhotoFile(new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath));
         // the refresh JWT lasts as long as the session (7 days), not 30
@@ -495,7 +495,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     [Fact]
     public async Task TestPhotoLinksOnTheGameWebHostReachTheUploadHandler()
     {
-        var reply = await server.SendAsync("POST", Host, State.UPLOAD_PATH + "?uploadType=resumable&upload_id=999", [Bearer(game.Tokens!.Access(Account, 4))], [1, 2, 3]);
+        var reply = await server.SendAsync("POST", Host, State.UPLOAD_PATH + "?uploadType=resumable&upload_id=999", [Bearer(game.Tokens!.Access(Account, 4))], PhotoJpeg());
         Assert.Equal(("state", 404), (reply.Source, reply.Status));  // the state's own "no such upload"
     }
 

@@ -1,6 +1,7 @@
 // Per-account caps on the reads that could walk the players: profile and hunt reads (ReadAllowed), pictures (PictureAllowed: one gallery page loads
-// a picture per tile, so they have their own, larger cap), the friend search (SearchAllowed) and the rename checks (RenameAllowed). The profile and hunt reads also alert at 60 a minute and 600 a day (alert only, #1761), may be refused past a day's
-// count (a setting, off) and are counted per account and UTC day (FlushReadDays) so that the caps can be checked against real use.
+// a picture per tile, so they have their own, larger cap), the friend search (SearchAllowed) and the rename checks (RenameAllowed); and the game's photo uploads (PhotoTake: a count and bytes a day).
+// The profile and hunt reads also alert at 60 a minute and 600 a day (alert only, #1761), may be refused past a day's count (a setting, off) and are counted per account and UTC day (FlushReadDays)
+// so that the caps can be checked against real use.
 namespace Resurgence.Server;
 
 public sealed partial class State
@@ -28,7 +29,8 @@ public sealed partial class State
     /// <summary>The most messages one player sends in <see cref="MessageWindowSeconds"/> (#1545).</summary>
     public const int MessagesPerWindow = 30, MessageWindowSeconds = 600;
 
-    /// <summary>Called with the account and the cap it hit (like `60 renames an hour`) when it keeps hitting caps (at most once an hour per account, whichever cap): the server alerts the review channel.</summary>
+    /// <summary>Called with the account and the cap it hit (like `60 renames an hour`, or a game photo cap of <see cref="UploadReply"/> and <see cref="HeartbeatReply"/>: perhaps a script filling the disk) when it keeps hitting caps
+    /// (at most once an hour per account, whichever cap): the server alerts the review channel.</summary>
     public Action<long, string>? ReadAlert { get; set; }
 
     // ponytail: in memory, so a restart forgets the counts; one queue of times per account and cap, pruned as it is read
@@ -39,6 +41,10 @@ public sealed partial class State
     // deleted meanwhile (here or by the command line) never pass to another account that takes its id again the same day
     Dictionary<long, (int Reads, int Peak, long Born)> readDays = [];
     long readDay = long.MinValue;
+    readonly Dictionary<long, Queue<(double At, long Bytes)>> photosSent = [];
+
+    /// <summary>The daily caps of <see cref="PhotoTake"/>: <see cref="PhotosPerDay"/> and <see cref="PhotoBytesPerDay"/>; the tests lower them.</summary>
+    internal (int Uploads, long Bytes) PhotoDayCaps { get; init; } = (PhotosPerDay, PhotoBytesPerDay);
 
     /// <summary>Count one profile or hunt read of the account: false, nothing counted, past <see cref="ReadsPerMinute"/> in the last minute or, when set, <see cref="ReadRefusePerDay"/> today
     /// (the route answers 429 `rate_limited`, or the game's empty reply). The 60th read of a minute and the 600th of a day alert (<see cref="ReadAlert"/>) and are answered. The check and the count are one step under the lock,
@@ -169,6 +175,21 @@ public sealed partial class State
             if (count >= max) return false;
             times.Enqueue(now);
             count++;
+            return true;
+        }
+    }
+
+    /// <summary>Count one game photo upload of `bytes` by the account: false, nothing counted, past <see cref="PhotoDayCaps"/> (uploads or bytes) in the last day. No alert: the caller raises it (<see cref="Refused"/>, not a refused read for rule A) once its transaction is done.</summary>
+    bool PhotoTake(long account, long bytes)
+    {
+        lock (readTimes)
+        {
+            var now = Clock();
+            if (!photosSent.TryGetValue(account, out var sent))
+                photosSent[account] = sent = new();
+            while (sent.Count > 0 && now - sent.Peek().At >= 86400) sent.Dequeue();
+            if (sent.Count >= PhotoDayCaps.Uploads || sent.Sum(s => s.Bytes) + bytes > PhotoDayCaps.Bytes) return false;
+            sent.Enqueue((now, bytes));
             return true;
         }
     }

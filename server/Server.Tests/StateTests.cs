@@ -11,7 +11,17 @@ public abstract class StateTestBase : IDisposable, IAsyncDisposable
     protected readonly string tmp = Directory.CreateTempSubdirectory("state").FullName;
 
     protected string Db => Path.Combine(tmp, "state.db");
-    protected State state = null!;
+    /// <summary>The test's State; one without <see cref="State.ShotFreeBytes"/> gets a data volume with room, never the real temp drive's.</summary>
+    protected State state
+    {
+        get => current;
+        set
+        {
+            current = value;
+            current.ShotFreeBytes ??= () => long.MaxValue;
+        }
+    }
+    State current = null!;
 
     public virtual void Dispose() => DeleteDir(tmp);
 
@@ -177,23 +187,24 @@ public class InventoryTests : StateTestBase
         Eq("[11, 77, 2]", T(u11["update"], u11["hash"], u11["photo_type"]));
         var url = new Uri((string)u11["url"]!);
         Assert.Equal(BASE, url.GetLeftPart(UriPartial.Authority));
-        var (status, receiptBody) = state.UploadReply(ME, url.Query.TrimStart('?'), [0xff, 0xd8, .. "jpeg"u8]);
+        var (picture, thumb) = (PhotoJpeg(fill: 1), PhotoJpeg(160, 90, 2));
+        var (status, receiptBody) = state.UploadReply(ME, url.Query.TrimStart('?'), picture);
         var receipt = Reply(receiptBody);
-        Eq("""[200, "storage#object", "6"]""", T(status, receipt["kind"], receipt["size"]));
+        Eq($"""[200, "storage#object", "{picture.Length}"]""", T(status, receipt["kind"], receipt["size"]));
         var media = new Uri((string)receipt["mediaLink"]!).AbsolutePath;
-        Assert.Equal([0xff, 0xd8, .. "jpeg"u8], File.ReadAllBytes(state.PhotoFile(media)!));
-        Assert.Equal(404, state.UploadReply(ME, "upload_id=999", "x"u8.ToArray()).Status);
+        Assert.Equal(picture, File.ReadAllBytes(state.PhotoFile(media)!));
+        Assert.Equal(404, state.UploadReply(ME, "upload_id=999", PhotoJpeg()).Status);
         Assert.Null(state.PhotoFile("/photos/../state.db"));
-        state.UploadReply(ME, new Uri((string)u11["thumb_url"]!).Query.TrimStart('?'), "thumb"u8.ToArray());
-        Assert.Equal("thumb"u8.ToArray(), File.ReadAllBytes(state.PhotoFile(media[..^".jpg".Length] + "-thumb.jpg")!));
-        Assert.Equal([0xff, 0xd8, .. "jpeg"u8], File.ReadAllBytes(state.PhotoFile(media)!));
+        state.UploadReply(ME, new Uri((string)u11["thumb_url"]!).Query.TrimStart('?'), thumb);
+        Assert.Equal(thumb, File.ReadAllBytes(state.PhotoFile(media[..^".jpg".Length] + "-thumb.jpg")!));
+        Assert.Equal(picture, File.ReadAllBytes(state.PhotoFile(media)!));
     }
 
     [Fact]
     public void TestAStoredPhotoNameHoldsATokenOfItsAccountThatItsThumbnailShares()
     {
         var u11 = Assert.Single(Hb(O("""{"event": 4, "hash": 77, "photo_type": 2, "individual": 97}""")))!;
-        string Upload(string url) => new Uri((string)Reply(state.UploadReply(ME, new Uri((string)u11[url]!).Query.TrimStart('?'), [1]).Body)["mediaLink"]!).AbsolutePath;
+        string Upload(string url) => new Uri((string)Reply(state.UploadReply(ME, new Uri((string)u11[url]!).Query.TrimStart('?'), PhotoJpeg()).Body)["mediaLink"]!).AbsolutePath;
         var thumb = Upload("thumb_url");  // the thumbnail may come first
         var picture = Upload("url");
         Assert.Matches(@"\A/photos/7/1-2-[0-9a-f]{32}\.jpg\z", picture);
@@ -240,7 +251,7 @@ public class InventoryTests : StateTestBase
     {
         // photo_type comes from the heartbeat: a string is never used as part of the file name
         var u11 = Assert.Single(Hb(O("""{"event": 4, "hash": 5, "photo_type": "..\\..\\escaped"}""")))!;
-        Assert.Equal(404, state.UploadReply(ME, new Uri((string)u11["url"]!).Query.TrimStart('?'), "x"u8.ToArray()).Status);
+        Assert.Equal(404, state.UploadReply(ME, new Uri((string)u11["url"]!).Query.TrimStart('?'), PhotoJpeg()).Status);
         Assert.Empty(Directory.GetFiles(tmp, "*escaped*", SearchOption.AllDirectories));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(tmp)!, "*escaped*"));
     }
