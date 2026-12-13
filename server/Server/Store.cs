@@ -902,6 +902,12 @@ public sealed class Store
         // additive column (#1613), guarded by the column and not by the version (every start): the longest silence in seconds between two heartbeats of the hunt (NULL: none yet, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'max_gap'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN max_gap REAL");
+        // additive columns (#1764), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `launch` is the launch a token was made for (NULL: a token from before the column,
+        // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token)
+        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER"])
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
+        con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS harvests_expedition ON harvests (account_id, json_extract(body, '$.expedition_id'))");
@@ -1626,19 +1632,102 @@ public sealed class Store
 
     /// <summary>A new token for the account (the game's session, an API access token, a JWT: all the same here). The
     /// database keeps only its hash, so this is the one time anyone sees it. lifetime null: it never expires. prefix:
-    /// text in front of the random part (a JWT's header and payload).</summary>
-    public string CreateToken(long accountId, TimeSpan? lifetime = null, string prefix = "") =>
-        AddToken(prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(20)), accountId, lifetime);  // 40 hex, the shape of the game's session
+    /// text in front of the random part (a JWT's header and payload). launch, idle: see <see cref="AddToken"/>.</summary>
+    public string CreateToken(long accountId, TimeSpan? lifetime = null, string prefix = "", string? launch = null, TimeSpan? idle = null) =>
+        AddToken(prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(20)), accountId, lifetime, launch, idle);  // 40 hex, the shape of the game's session
 
-    /// <summary>Keep a token somebody else built (a signed JWT); returns it.</summary>
-    public string AddToken(string token, long accountId, TimeSpan? lifetime = null)
+    /// <summary>Keep a token somebody else built (a signed JWT); returns it. <paramref name="launch"/> is the <see cref="NewLaunch"/> id of the game start the token belongs to. <paramref name="idle"/> makes it a refresh token:
+    /// it ends after that long without a use (<see cref="UseRefreshToken"/>), or at its lifetime when that comes first.</summary>
+    public string AddToken(string token, long accountId, TimeSpan? lifetime = null, string? launch = null, TimeSpan? idle = null)
     {
         var now = Now();
         using var con = Open();
-        con.Exec("INSERT INTO tokens (hash, account_id, created_ts, expires_ts) VALUES (?, ?, ?, ?)",
-                 Hash(token), accountId, now, lifetime is { } l ? now + (long)l.TotalSeconds : null);
+        long? expires = lifetime is { } l ? now + (long)Math.Min(l.TotalSeconds, idle?.TotalSeconds ?? double.MaxValue) : idle is { } i ? now + (long)i.TotalSeconds : null;
+        if (idle is not null && launch is not null && LaunchDeadline(con, accountId, launch) is { } deadline)
+            expires = Math.Min(expires ?? deadline, deadline);  // a refresh token never outlives its launch's 7 days, whenever it was made
+        con.Exec("INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) VALUES (?, ?, ?, ?, ?, ?)",
+                 Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null);
         return token;
     }
+
+    /// <summary>When a launch ends for good: <see cref="Lifetimes.Refresh"/> after its oldest token was made (null: no token of it yet).</summary>
+    public long? LaunchDeadline(long account, string launch)
+    {
+        using var con = Open();
+        return LaunchDeadline(con, account, launch);
+    }
+
+    /// <summary>A converted launch (`&lt;account&gt;-&lt;first creation&gt;`) carries its start in its name, so no purge moves its deadline; another launch's start is its oldest token (its session, which lasts the 7 days).</summary>
+    static long? LaunchDeadline(Db con, long account, string launch) =>
+        (launch.IndexOf('-') is var dash and > 0 ? long.Parse(launch[(dash + 1)..]) : con.Scalar("SELECT MIN(created_ts) FROM tokens WHERE account_id = ? AND launch = ?", account, launch) as long?) is { } start
+            ? start + (long)Lifetimes.Refresh.TotalSeconds : null;
+
+    /// <summary>The id of one start of the game (a launch URL, Launch/start, start_mp, join): its session, access and refresh tokens carry it in `tokens.launch`.</summary>
+    public static string NewLaunch() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+
+    /// <summary>Put a launch on a session token made before the launch was known (a multiplayer start makes the session first); one that has a launch keeps it.</summary>
+    public void SetLaunch(string token, string launch)
+    {
+        using var con = Open();
+        con.Exec("UPDATE tokens SET launch = ? WHERE hash = ? AND launch IS NULL", launch, Hash(token));
+    }
+
+    /// <summary>The launch of a token (null: it has none).</summary>
+    public string? LaunchOf(string token)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Hash(token)) as string;
+    }
+
+    /// <summary>The game presents a refresh token (a refresh JWT, an `r` token): its account, launch (null: a token that has none, the photo uploader's before it carries its session's and a local server's first; one is never made up here) and creation time when it is live, else null.
+    /// A live one stays live for another <see cref="Lifetimes.RefreshIdle"/> (its own idle time), and never past the earlier of its own creation plus <see cref="Lifetimes.Refresh"/> and its launch's deadline (<see cref="LaunchDeadline"/>: <see cref="Lifetimes.Refresh"/> after the
+    /// launch's oldest token, or after the token's own creation when it has no launch): a token not used for the idle time, or past the deadline, is refused whatever its row says (#1764). A banned account's token is refused.
+    /// Returns the deadline as the last member.</summary>
+    public (long Account, string? Launch, long Deadline)? UseRefreshToken(string token)
+    {
+        using var con = Open();
+        var (now, hash, max) = (Now(), Hash(token), (long)Lifetimes.Refresh.TotalSeconds);
+        const string Deadline = "(MIN(created_ts, CASE WHEN launch LIKE '%-%' THEN CAST(substr(launch, instr(launch, '-') + 1) AS INTEGER)"
+                                + " ELSE COALESCE((SELECT MIN(t2.created_ts) FROM tokens t2 WHERE t2.account_id = tokens.account_id AND t2.launch = tokens.launch), created_ts) END) + ?3)";
+        if (con.Exec($"UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), {Deadline})"
+                     + $" WHERE hash = ?4 AND expires_ts > ?1 AND {Deadline} > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
+                     now, (long)Lifetimes.RefreshIdle.TotalSeconds, max, hash) == 0)
+            return null;
+        var row = con.Rows($"SELECT account_id, launch, {Deadline.Replace("?3", "?1")} FROM tokens WHERE hash = ?2", max, hash)[0];
+        return ((long)row[0], row[1] as string, (long)row[2]);
+    }
+
+    /// <summary>The refresh tokens that an older server made (30 days, no launch, no idle limit) get this server's rules once (#1764, at start-up). They are grouped into launches (the tokens of one account no more than
+    /// <see cref="LegacyLaunchGap"/> seconds apart: the game asked for a new one every 15 minutes at most; two starts in a row may be one group) named `&lt;account&gt;-&lt;start&gt;` (the group's first token, or 2 days before its newest when the group is longer: <see cref="LegacyLongestLaunch"/>), and every token of a group
+    /// ends at the earliest of <see cref="Lifetimes.RefreshIdle"/> after now, its own creation plus <see cref="Lifetimes.Refresh"/> and the launch's start plus <see cref="Lifetimes.Refresh"/> (the launch's deadline, which the launch's name carries, so no purge moves it). Nothing is deleted by guesswork:
+    /// a token that no game uses ends within a day and <see cref="PurgeExpired"/> takes it, a token a game uses slides on, never past its own 7 days; only a token past its own 7 days or of a launch past its 7 days is deleted here. A second call converts nothing. Returns the counts deleted and live.</summary>
+    public (long Deleted, long Kept) RetireLegacyRefresh(long? at = null)
+    {
+        using var con = Open();
+        var (now, max, idle) = (at ?? Now(), (long)Lifetimes.Refresh.TotalSeconds, (long)Lifetimes.RefreshIdle.TotalSeconds);
+        con.Begin();
+        con.Exec("""
+            WITH t AS (SELECT hash, account_id, created_ts, COALESCE(created_ts - LAG(created_ts) OVER w > ?1, 1) AS fresh FROM tokens
+                       WHERE idle_s IS NULL AND launch IS NULL AND expires_ts - created_ts = ?2 WINDOW w AS (PARTITION BY account_id ORDER BY created_ts, hash)),
+                 r AS (SELECT hash, account_id, created_ts, SUM(fresh) OVER (PARTITION BY account_id ORDER BY created_ts, hash) AS run FROM t),
+                 g AS (SELECT hash, account_id, MIN(created_ts) OVER (PARTITION BY account_id, run) AS first, MAX(created_ts) OVER (PARTITION BY account_id, run) AS newest FROM r),
+                 l AS (SELECT hash, account_id, MAX(first, newest - ?6) AS start FROM g)
+            UPDATE tokens SET launch = l.account_id || '-' || l.start, idle_s = ?3, expires_ts = MIN(created_ts + ?4, l.start + ?4, ?5 + ?3) FROM l WHERE tokens.hash = l.hash
+            """, LegacyLaunchGap, LegacyRefreshLife, idle, max, now, LegacyLongestLaunch);
+        var deleted = con.Exec("DELETE FROM tokens WHERE idle_s IS NOT NULL AND launch LIKE '%-%' AND expires_ts <= ?", now);  // a token over 7 days old, or of a launch that started over 7 days ago
+        var kept = (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE idle_s IS NOT NULL AND expires_ts > ?", now)!;
+        con.Commit();
+        return (deleted, kept);
+    }
+
+    /// <summary>What an older server gave a refresh token: 30 days from its creation, the one lifetime nothing else in `tokens` has.</summary>
+    const long LegacyRefreshLife = 30 * 86400L;
+
+    /// <summary>The longest a launch can have run before its newest token, with a margin (the longest hunt in 30 days was 38.7 hours): a group of old tokens that spans more (back-to-back starts that merged) takes its start as this long before its newest token, so a game still running is never given a deadline that has passed.</summary>
+    const long LegacyLongestLaunch = 2 * 86400L;
+
+    /// <summary>Seconds between two refresh tokens of one account still counted as one launch (<see cref="RetireLegacyRefresh"/>): the game asked every 10 to 15 minutes while it ran.</summary>
+    const long LegacyLaunchGap = 1800;
 
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
     /// client never checks a signature; the server does when a refresh token comes back.</summary>
@@ -1666,6 +1755,14 @@ public sealed class Store
         return con.Scalar("SELECT t.account_id FROM tokens t JOIN accounts a ON a.id = t.account_id"
                           + " WHERE t.hash = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0",
                           Hash(token), Now()) as long?;
+    }
+
+    /// <summary>The account and the launch of a token that resolves (<see cref="ResolveToken"/>); null when it does not. One row, so the launch is the winning token's own.</summary>
+    public (long Account, string? Launch)? ResolveTokenWithLaunch(string token)
+    {
+        using var con = Open();
+        return con.Rows("SELECT t.account_id, t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id"
+                        + " WHERE t.hash = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), Now()) is [var row, ..] ? ((long)row[0], row[1] as string) : null;
     }
 
     // ---- web sessions (the cookie of the website and of the start page)

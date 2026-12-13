@@ -1679,9 +1679,38 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Equal((refresh, Store.FirstServerId), ((string)renewed["refresh_token"]!, (long)renewed["user_id"]!));
         var bad = await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, "oauth_refresh_token=nope"u8.ToArray());
         Assert.Equal("denied", bad.Source);
+        // the r token a launch makes: the same one comes back, its idle time moves on, and the new access token has its launch
+        var made = new GameTokens(state.Store, "game.test").Launch(Store.FirstServerId);
+        var launched = (string)made["refresh_token"]!;
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET expires_ts = ? WHERE hash = ?", Store.Now() + 60, Store.Hash(launched));
+        var again = JsonNode.Parse((await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, Encoding.ASCII.GetBytes($"oauth_refresh_token={launched}"))).Body)!;
+        Assert.Equal(launched, (string)again["refresh_token"]!);
+        using (var con = state.Store.Open())
+            Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(launched))!, Store.Now() + 86400 - 5, Store.Now() + 86400 + 5);
+        Assert.Equal(state.Store.LaunchOf(launched), state.Store.LaunchOf((string)again["access_token"]!));
+        Assert.NotNull(state.Store.LaunchOf(launched));
         // an access token or a JWT is not a refresh token
         foreach (var other in new[] { state.Store.CreateToken(Store.FirstServerId, Lifetimes.Access), state.Store.CreateToken(Store.FirstServerId, Lifetimes.Jwt, "eyJ.x.") })
             Assert.Equal("denied", (await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, Encoding.ASCII.GetBytes("oauth_refresh_token=" + other))).Source);
+    }
+
+    [Fact]
+    public async Task TestTheJwtTakesAccountAndLaunchFromTheSameCredential()
+    {
+        state.CreateAccount(Store.FirstServerId, "jwtmixed");
+        state.CreateAccount(Store.FirstServerId + 1, "jwtother");
+        var (a, b) = ("aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb");
+        string Jwt(string bearer, string body) => (string)JsonNode.Parse(server.SendAsync("POST", "gameserver.test", JWT, [.. Json, ("Authorization", "Bearer " + bearer)], Encoding.ASCII.GetBytes($$"""{"oauth_access_token": "{{body}}"}""")).Result.Body)!["token"]!;
+        // an expired bearer of launch A, then a live token of launch B: the JWT is B's
+        var expired = state.Store.CreateToken(Store.FirstServerId, TimeSpan.FromSeconds(-5), launch: a);
+        var live = state.Store.CreateToken(Store.FirstServerId, TimeSpan.FromHours(1), launch: b);
+        Assert.Equal(b, state.Store.LaunchOf(Jwt(expired, live)));
+        // a live token with no launch, then another of a launch: no launch is made up from the later one
+        var legacy = state.Store.CreateToken(Store.FirstServerId + 1, TimeSpan.FromHours(1));
+        var later = state.Store.CreateToken(Store.FirstServerId + 1, TimeSpan.FromHours(1), launch: a);
+        var jwt = Jwt(legacy, later);
+        Assert.Null(state.Store.LaunchOf(jwt));
+        Assert.Equal(Store.FirstServerId + 1, state.Store.ResolveToken(jwt));
     }
 
     [Fact]
