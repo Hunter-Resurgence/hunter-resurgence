@@ -1,5 +1,5 @@
 // The operator's account locks (docs/server.md#account-locks): a locked account is frozen (a dispute, a legal request, a taken-over account). Its owner cannot sign in, start the game or play, every read of anyone else
-// finds it as it finds a handle that does not exist, and none of its rows changes; an unlock gives all of it back (not the sessions: the player signs in again). Set by `admin lock-account`, lifted by `admin unlock-account`,
+// finds it as it finds a handle that does not exist, and none of its rows changes (the purges that age rows out and the payments leave it alone); an unlock gives all of it back (not the sessions: the player signs in again). Set by `admin lock-account`, lifted by `admin unlock-account`,
 // listed by `review list` and `admin lock --list`.
 using System.ComponentModel;
 using System.Globalization;
@@ -29,7 +29,7 @@ public static class Locks
     }
 
     /// <summary>The account's side of a lock, in the caller's transaction: the flag (a banned account keeps the ban's), its game tokens and web sessions deleted as Sign out everywhere does and its board rows dropped.
-    /// Its device keys (`devices`) and read counts (`read_days`) stay, as for a ban: no session of it is left to use them, and the operator's `admin devices` still lists them.</summary>
+    /// Its device keys (`devices`) and read counts (`read_days`) stay, and the purges (<see cref="Store.PurgeDevices"/>, <see cref="Store.PurgeReadDays"/>) leave them while the flag is 2: the operator's `admin devices` still lists them.</summary>
     static void Lock(Db con, long id)
     {
         con.Exec("UPDATE accounts SET banned = ? WHERE id = ? AND banned = 0", Flag, id);

@@ -1267,6 +1267,24 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
+    public void ALockedRecruiterIsPaidNothingUntilTheUnlockAndThenTheNextCommandPaysHim()
+    {
+        Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100}}]}""");
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        var gm = Gm(a);
+        Assert.Equal(200, Locks.LockAccount(state, "alice", null).Status);
+        Qualify(b);
+        Assert.Equal(gm, Gm(a));
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(apply: true));
+        Assert.Equal(gm, Gm(a));
+
+        Assert.Equal(200, Locks.UnlockAccount(state, "alice").Status);
+        state.PayReferralMilestones(apply: true);
+        Assert.Equal(gm + 100, Gm(a));
+    }
+
+    [Fact]
     public void TheStartPassAndAnAdminProcessSettleNothingOnlyTheServingServerDoes()
     {
         Referral("""{"tiers": [{"recruits": 1, "reward": null}]}""");

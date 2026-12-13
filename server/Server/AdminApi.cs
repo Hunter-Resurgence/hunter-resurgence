@@ -311,7 +311,7 @@ public static class AdminApi
             {
                 if (state is null) return NoState();
                 var (done, status, error) = Locks.UnlockAccount(state, who ?? "");
-                return done is { } unlocked ? TypedResults.Ok(unlocked) : TypedResults.Problem(error, statusCode: status, title: status == 409 ? "No Steam id" : "Not locked");
+                return done is { } unlocked ? TypedResults.Ok(unlocked) : TypedResults.Problem(error, statusCode: status, title: status == 409 ? "No Steam id" : error!.EndsWith("is not locked", StringComparison.Ordinal) ? "Not locked" : "Unknown account");
             })
              .WithName("UnlockAccount").WithSummary("Lift the lock of an account")
              .WithDescription("Everything of the account is shown and works again; its sessions are not given back (the player signs in again). `{steam, account}`; 404 for an account that does not exist or a Steam id that is not locked, 409 for an account without a Steam id.")

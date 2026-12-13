@@ -278,6 +278,9 @@ public sealed class Store
         CREATE INDEX IF NOT EXISTS devices_key ON devices (key_jkt);
         """;
 
+    /// <summary>The accounts under an operator's lock: a lock freezes their rows, so the purges that age rows out leave theirs (<see cref="Locks"/>).</summary>
+    static readonly string LockedAccounts = $"SELECT id FROM accounts WHERE banned = {Locks.Flag}";
+
     // the accounts whose addresses are kept past the 14 days: banned or locked now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
     const string BannedAccounts = "SELECT id FROM accounts WHERE banned <> 0 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
@@ -1626,6 +1629,13 @@ public sealed class Store
         return con.Scalar("SELECT 1 FROM accounts WHERE id = ? AND banned <> 0", id) is not null;
     }
 
+    /// <summary>The accounts of <paramref name="ids"/> that are <see cref="Hidden"/>, in one read.</summary>
+    public HashSet<long> HiddenAmong(IEnumerable<long> ids)
+    {
+        using var con = Open();
+        return [.. con.Rows($"SELECT id FROM accounts WHERE banned <> 0 AND id IN ({string.Join(',', ids.Distinct())})").Select(r => (long)r[0]!)];  // account ids are numbers
+    }
+
     /// <summary>The accounts whose handle contains the text (any case), the exact handle first, then by handle, at most `limit`; never `self`, a banned one or `excluded`.</summary>
     public List<long> SearchHandles(string text, long self, long? excluded, int limit)
     {
@@ -1931,7 +1941,7 @@ public sealed class Store
     {
         using var con = Open();
         con.Begin();
-        var purged = con.Exec("DELETE FROM devices WHERE last_ts <= ?", now - DeviceKeys.DeviceDays * 86400L);
+        var purged = con.Exec($"DELETE FROM devices WHERE last_ts <= ? AND account_id NOT IN ({LockedAccounts})", now - DeviceKeys.DeviceDays * 86400L);
         con.Exec("UPDATE web_sessions SET key_jkt = NULL, key_kind = NULL WHERE key_jkt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.account_id = web_sessions.account_id AND d.key_jkt = web_sessions.key_jkt)");
         con.Commit();
         return purged;
@@ -2024,7 +2034,7 @@ public sealed class Store
     public int PurgeReadDays(long now)
     {
         using var con = Open();
-        return con.Exec("DELETE FROM read_days WHERE day <= ?", now / 86400 - ReadDayKeep);
+        return con.Exec($"DELETE FROM read_days WHERE day <= ? AND account_id NOT IN ({LockedAccounts})", now / 86400 - ReadDayKeep);
     }
 
     /// <summary>Drop the session of a cookie whose account no longer exists; a session of an account that is there (a banned one too) stays.</summary>

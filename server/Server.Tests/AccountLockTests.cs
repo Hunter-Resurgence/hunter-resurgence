@@ -97,8 +97,51 @@ public class AccountLockTests : SeasonTestBase
         var row = Assert.Single(list)!;
         Assert.Equal((SteamLocked, Target, "locked_one", "a dispute"), ((string)row["steam"]!, (long)row["account"]!, (string)row["handle"]!, (string)row["reason"]!));
         Assert.Equal(HttpStatusCode.OK, (await Admin($"/admin/unlock?who={SteamLocked}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Admin($"/admin/unlock?who={SteamLocked}")).StatusCode);
+        var notLocked = await Admin($"/admin/unlock?who={SteamLocked}");
+        Assert.Equal(HttpStatusCode.NotFound, notLocked.StatusCode);
+        Assert.Contains("Not locked", await notLocked.Content.ReadAsStringAsync());
+        var unknown = await Admin($"/admin/unlock?who={Unknown}");
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Contains("Unknown account", await unknown.Content.ReadAsStringAsync());
         Assert.False(state.Store.AccountLocked(Target));
+    }
+
+    [Fact]
+    public void TestThePurgesLeaveALockedAccountsKeysAndReadCountsUntilTheUnlock()
+    {
+        Players();
+        var day = (long)state.Clock() / 86400;
+        state.Store.CreateWebSession(Target, TimeSpan.FromDays(1), "app", null, true, "a-key-thumbprint", "tpm");
+        Assert.True(state.Store.SaveReadDay(Target, day, 12, 4));
+        Lock();
+        var later = (long)state.Clock() + 400 * 86400L;  // far past the 90 days of a key and the 14 of a count
+        Assert.Equal((0, 0), (state.Store.PurgeDevices(later), state.Store.PurgeReadDays(later)));
+        Assert.Single(state.Store.DeviceKeysOf(Target));
+        Assert.Single(state.Store.ReadDaysOf(Target));
+
+        Unlock();
+        Assert.Equal((1, 1), (state.Store.PurgeDevices(later), state.Store.PurgeReadDays(later)));  // an unlocked account ages out as before
+    }
+
+    [Fact]
+    public void TestTheGamesListCountsOnlyTheMembersItShows()
+    {
+        Players();
+        state.CreateAccount(Recruit, "recruit_one", SteamOther);
+        state.HostGame(Viewer, "host-session", "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp&max_players=3"u8.ToArray());
+        state.HeartbeatReply(Viewer, Events(JsonNode.Parse("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")!));
+        var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        foreach (var guest in new[] { Target, Recruit })
+            Assert.Null(state.JoinGame(guest, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={game}&loadout_id=0")).Error);
+        string Listed()
+        {
+            var g = Reply(state.NetworkListReply())[0]!;
+            return $"{(long)g["clients_len"]!} {string.Join(",", HandlesOf(g["clients"]))}";
+        }
+        Assert.Equal("3 viewer_one,locked_one,recruit_one", Listed());
+
+        Lock();
+        Assert.Equal("2 viewer_one,recruit_one", Listed());  // the count does not tell that someone hidden is there
     }
 
     // ---- what a lock changes, and what it does not

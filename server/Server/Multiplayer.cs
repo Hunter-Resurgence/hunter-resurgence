@@ -565,9 +565,12 @@ public sealed partial class State
         var callerPlays = website && caller is { } viewer && Store.PlaysEvents(viewer);  // read once for the list, not once per game
         var bannedBy = caller is { } me2 ? Store.BannedBy(me2) : [];
         var starts = new Lazy<Dictionary<long, List<JsonObject>>>(StartLocations);
-        // a game whose host is banned or locked since is gone for everyone, and such a member is left out (its game ends at its next request: the token is refused)
-        return Py.DumpBytes(new JsonArray([.. games.Open(Clock()).Where(g => !Store.Hidden(g.Host)).Select(g =>
+        // a game whose host is banned or locked since is gone for everyone, and such a member is left out (its game ends at its next request: the token is refused); the hidden accounts are read once for the list
+        var open = games.Open(Clock());
+        var hidden = Store.HiddenAmong(open.SelectMany(g => g.Members.Select(m => m.Account).Append(g.Host)));
+        return Py.DumpBytes(new JsonArray([.. open.Where(g => !hidden.Contains(g.Host)).Select(g =>
         {
+            var members = g.Members.Where(m => !hidden.Contains(m.Account)).ToList();
             var reserve = Arr(G(application, "reserves", null)).OfType<JsonObject>().FirstOrDefault(r => TryKey(r["id"], out var k) && k == g.Reserve);
             var why = caller is { } who ? Games.Why(g, who, score, friends.Contains, bannedBy.Contains, unpunched: games.Unpunched(g)) : null;
             var shown = caller is null ? g is { Public: true, Password: "" } : why is null || g.Members.Any(m => m.Account == caller);  // the website's list shows positions to those who may join it or are in it
@@ -576,8 +579,8 @@ public sealed partial class State
             {
                 ["id"] = g.Id, ["name"] = g.Name, ["handle"] = Store.HandleOf(g.Host), ["host"] = g.Host, ["description"] = g.Description == "" ? null : g.Description,
                 ["password"] = g.Password != "", ["public"] = g.Public, ["singleplayer"] = false, ["freeplayers"] = g.Free, ["hs_min"] = g.HsMin, ["hs_max"] = g.HsMax,
-                ["max_players"] = g.Max, ["start_ts"] = (long)g.Start, ["clients_len"] = g.Members.Count,
-                ["clients"] = new JsonArray([.. g.Members.Where(m => m.Account == g.Host || !Store.Hidden(m.Account)).Select(m =>
+                ["max_players"] = g.Max, ["start_ts"] = (long)g.Start, ["clients_len"] = members.Count,
+                ["clients"] = new JsonArray([.. members.Select(m =>
                 {
                     var client = new JsonObject
                     {
