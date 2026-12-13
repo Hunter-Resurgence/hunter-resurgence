@@ -1603,9 +1603,9 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>Palvelu tarjotaan sellaisenaan ilman takuuta siitä, että se toimii, pysyy saatavilla tai säilyttää tietosi.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Palvelu ja sen tilit voivat muuttua tai loppua milloin tahansa.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Käyttäytymissäännöt</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Älä häiritse tai loukkaa muita metsästäjiä, käytä toisen henkilön tiliä, hyökkää palvelua vastaan tai kuormita sitä liikaa, äläkä lähetä varmuuskopiota, joka ei ole sinun.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Älä häiritse tai loukkaa muita metsästäjiä, älä käytä toisen henkilön tiliä äläkä anna muiden käyttää omaasi (tähän kuuluu kirjautumistietojesi, evästeidesi tai tokeneidesi jakaminen), älä lunasta toisen arkistoitua profiilia äläkä lähetä toisen varmuuskopiota, äläkä hyökkää palvelua vastaan tai kuormita sitä liikaa.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Älä käytä huijauksia, muistin muokkausta äläkä muokattuja pelitiedostoja.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operaattori voi jäädyttää tilit, jotka rikkovat näitä sääntöjä.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operaattori voi jäädyttää tai estää kaikki asiaan liittyvät tilit, kun näitä sääntöjä rikotaan.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Peli itse pysyy oman lisenssinsä alaisena; nämä ehdot eivät muuta sitä.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Tietojesi käsittelystä kerrotaan sivulla {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Kuka palvelua pyörittää</value></data>

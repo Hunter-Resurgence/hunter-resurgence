@@ -1603,9 +1603,9 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>El servicio se ofrece tal cual, sin garantía de que funcione, siga disponible o conserve tus datos.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>El servicio y sus cuentas pueden cambiar o terminar en cualquier momento.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Normas de conducta</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>No acoses ni insultes a otros cazadores, no uses la cuenta de otra persona, no ataques ni sobrecargues el servicio y no subas una copia de seguridad que no sea tuya.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>No acoses ni insultes a otros cazadores, no uses la cuenta de otra persona ni dejes que otra persona use la tuya (esto incluye compartir tu inicio de sesión, tus cookies o tus tokens), no reclames el perfil archivado de otra persona ni subas la copia de seguridad de otra persona, y no ataques ni sobrecargues el servicio.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>No uses trampas, edición de memoria ni archivos de juego modificados.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>El operador puede suspender las cuentas que incumplan estas normas.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>El operador puede suspender o banear todas las cuentas implicadas cuando se incumplan estas normas.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>El juego en sí sigue bajo su propia licencia; estos términos no la modifican.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Cómo se tratan tus datos se explica en la página {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Quién gestiona este servicio</value></data>
