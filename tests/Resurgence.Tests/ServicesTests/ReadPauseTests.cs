@@ -39,13 +39,17 @@ public sealed class ReadPauseTests
         var clock = new Clock();
         var answer = Refused(400);  // the day's cap: until midnight
         var server = new Server(() => answer);
-        using var http = new HttpClient(new ReadPauseHandler(new ReadPause(clock)) { InnerHandler = server });
+        var pause = new ReadPause(clock);  // one per process: the website's singleton, the launcher's static
+        using var http = new HttpClient(new ReadPauseHandler(pause) { InnerHandler = server });
+        using var otherTab = new HttpClient(new ReadPauseHandler(pause) { InnerHandler = server });  // another circuit of the website, another page of the launcher
         Assert.Equal(HttpStatusCode.TooManyRequests, (await http.SendAsync(Get("/hunters/Fox", "a"))).StatusCode);
         answer = new HttpResponseMessage(HttpStatusCode.OK);
         clock.Now += TimeSpan.FromSeconds(100);
         var paused = await http.SendAsync(Get("/hunters/Fox/skills", "a"));
         Assert.Equal((HttpStatusCode.TooManyRequests, 1), (paused.StatusCode, server.Calls));  // answered at once: the server is not asked
         Assert.Equal(TimeSpan.FromSeconds(300), paused.Headers.RetryAfter!.Delta);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await otherTab.SendAsync(Get("/hunters/Fox", "a"))).StatusCode);
+        Assert.Equal(1, server.Calls);
         Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(Get("/hunters/Fox", "b"))).StatusCode);  // another session reads on
         Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(Get("/auth/me", "a"))).StatusCode);  // not a read
         Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(Get("/hunters/_organs/x.png", "a"))).StatusCode);  // a picture, not a read
