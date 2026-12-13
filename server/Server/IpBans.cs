@@ -50,8 +50,8 @@ public static class IpRange
         "::/128", "::1/128", "fc00::/7", "fe80::/10", "fec0::/10", "ff00::/8",
     }.Select(IPNetwork.Parse)];
 
-    // Cloudflare's own addresses, from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6 (read 2026-12-12; Cloudflare changes them rarely): a ban that holds one would block its edge, the front of the whole site
-    static readonly IPNetwork[] CloudflareEdge = [.. new[]
+    // Cloudflare's own addresses, from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6 (read 2026-12-13; Cloudflare changes them rarely): a ban that holds one would block its edge, the front of the whole site
+    internal static readonly IPNetwork[] CloudflareEdge = [.. new[]
     {
         "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
         "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",
@@ -85,6 +85,9 @@ public sealed record IpBanRow(string Range, long Ts, string Reason, bool Mirrore
 
 /// <summary>The ban's addresses of an account (<see cref="IpBans.BanAccountAsync"/>): the ranges banned, and the addresses it did not ban with why.</summary>
 public sealed record AccountIpBans(List<IpBanResult> Banned, List<string> Skipped);
+
+/// <summary>What `ban-ip --list` with an address or range says before a ban: the range as a ban would hold it, the accounts with a stored address in it (<see cref="IpBans.List"/> reads them the same way) and why the ban would be refused (null: it may be made).</summary>
+public sealed record IpBanPreview(string Range, List<long> Accounts, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Refusal = null);
 
 /// <summary>The addresses of the accounts, the bans of addresses and their mirror at Cloudflare. A ban is a row of `banned_ips` (<paramref name="store"/>; the command line and the server share the database), and <see cref="Banned"/> reads
 /// the active ones from a copy that is at most <see cref="Reload"/> seconds old by <paramref name="now"/> (a ban made in this process counts at once). <paramref name="proxies"/> are never banned.</summary>
@@ -452,14 +455,27 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
     public List<IpBanRow> List()
     {
         using var con = store.Open();
-        // the accounts that exist (a deleted account's rows have a negative id), by their stored addresses and by those of their hunts, as --with-ips reads them
-        var seen = con.UncheckedRows("SELECT account_id, ip FROM account_ips WHERE account_id > 0 UNION SELECT account_id, ip FROM expeditions WHERE ip IS NOT NULL").Select(r => ((long)r[0], IpRange.Address((string)r[1]))).Where(s => s.Item2 is not null).ToList();
+        var seen = Used(con);
         return [.. con.Rows("SELECT cidr, ts, reason, rule_id, lifted_ts, synced < rev, last_error FROM banned_ips ORDER BY ts DESC, cidr").Select(r =>
         {
-            var accounts = IPNetwork.TryParse((string)r[0], out var range) ? seen.Where(s => range.Contains(s.Item2!)).Select(s => s.Item1).Distinct().Order().ToList() : [];  // a cidr edited by hand into no range is listed, with no accounts
-            return new IpBanRow((string)r[0], (long)r[1], (string)r[2], r[3] is string, r[4] is long, [.. accounts],
+            var accounts = IPNetwork.TryParse((string)r[0], out var range) ? AccountsIn(seen, range) : [];  // a cidr edited by hand into no range is listed, with no accounts
+            return new IpBanRow((string)r[0], (long)r[1], (string)r[2], r[3] is string, r[4] is long, accounts,
                 cloudflare is not null && (long)r[5]! != 0, r[6] as string);
         })];
+    }
+
+    /// <summary>The accounts that exist (a deleted account's rows have a negative id) with each address stored for them and for their hunts, as --with-ips reads them.</summary>
+    static List<(long Account, IPAddress Ip)> Used(Db con) =>
+        [.. con.UncheckedRows("SELECT account_id, ip FROM account_ips WHERE account_id > 0 UNION SELECT account_id, ip FROM expeditions WHERE ip IS NOT NULL").Select(r => ((long)r[0], IpRange.Address((string)r[1]))).Where(s => s.Item2 is not null).Select(s => (s.Item1, s.Item2!))];
+
+    static List<long> AccountsIn(List<(long Account, IPAddress Ip)> used, IPNetwork range) => [.. used.Where(s => range.Contains(s.Ip)).Select(s => s.Account).Distinct().Order()];
+
+    /// <summary>Read only: the accounts a ban of the address or range (<see cref="IpRange.Parse"/>) would reach, and why it would be refused, before anything is written. Error: not an address or range.</summary>
+    public (IpBanPreview? Done, string? Error) Preview(string target)
+    {
+        if (IpRange.Parse(target) is not { } range) return (null, $"{target.Trim()} is not an IP address or a range");
+        using var con = store.Open();
+        return (new(range.ToString(), AccountsIn(Used(con), range), IpRange.Refusal(range, proxies)), null);
     }
 
     /// <summary>Asks for the whole zone to be reconciled with the bans: every row is marked as written again and the reconcile is asked for (`ip_ban_meta`), and the running server does it at its next pass (the admin API's sync is that pass, awaited): a rule for every active ban that has none (also one deleted

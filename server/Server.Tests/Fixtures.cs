@@ -64,6 +64,10 @@ public static class Fixtures
     public const string ICON = "https://static.test/icon.png";
     public const long ME = 7;  // the user id of CONNECT's account: the local account of a State built from it
 
+    /// <summary>The least the game's photo upload takes (<see cref="State.UploadReply"/>): a JPEG's start, a baseline frame of `width` x `height`, `fill` as its scan and its end. `fill` tells two pictures apart.</summary>
+    public static byte[] PhotoJpeg(int width = 640, int height = 480, byte fill = 0) =>
+        [0xFF, 0xD8, 0xFF, 0xC0, 0, 17, 8, (byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, fill, 0xFF, 0xD9];
+
     /// <summary>Scoring's config is process-wide: pinned here once for every test class, so no test reads files and the parallel ones only read it.</summary>
     [ModuleInitializer]
     internal static void PinScoring()

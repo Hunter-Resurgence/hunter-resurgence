@@ -26,6 +26,8 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     string challenge = "";
     /// <summary>The exchange answers a proxy's page.</summary>
     bool exchangeBroken;
+    /// <summary>The exchange answers as for an account the operator locked.</summary>
+    bool exchangeLocked;
     /// <summary>The server never answers: only the client's timeout ends a request.</summary>
     bool slow;
     /// <summary>How long the exchange takes to answer.</summary>
@@ -64,6 +66,7 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
             await Task.Delay(exchangeDelay);
             var hashed = form["verifier"] is { } v ? Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(v))) : "";
             if (exchangeBroken) reply = (502, "<html>");
+            else if (exchangeLocked) reply = (403, """{"status":"locked"}""");
             else if (form["code"] == Code && hashed == challenge)
             {
                 res.Headers.Append("Set-Cookie", "hr_session=secret; Path=/; HttpOnly; Secure");
@@ -217,6 +220,17 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
         var (opened, answers) = (new List<string>(), new List<string>());
         exchangeBroken = true;
         Assert.Equal(Result.Fail("Signin.LinkFailed"), await Make(cookie, Browser(opened, answers)).SignInWithBrowserAsync());
+        Assert.Null(cookie.Value);
+        Assert.False(File.Exists(File_));
+    }
+
+    [Fact]
+    public async Task AnExchangeOfALockedAccountSaysItIsLockedAndKeepsNoCookie()
+    {
+        var cookie = new ServerCookie();
+        var (opened, answers) = (new List<string>(), new List<string>());
+        exchangeLocked = true;
+        Assert.Equal(Result.Fail("Account.Locked"), await Make(cookie, Browser(opened, answers)).SignInWithBrowserAsync());
         Assert.Null(cookie.Value);
         Assert.False(File.Exists(File_));
     }

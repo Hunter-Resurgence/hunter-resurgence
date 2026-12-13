@@ -90,7 +90,7 @@ public static class AuthApi
     /// any other token gets the 401, with one exception: the game's photo uploader (see <see cref="UploaderSession"/>). A local
     /// server answers for its one account. The refresh JWT comes back as it came (#1764: it is the launch's one refresh token, kept alive by the
     /// use and ended by 24 hours without one, 7 days after its creation, a ban or a delete); only a caller that presents none (the uploader,
-    /// a local server's first call) is given a new one.</summary>
+    /// a local server's first call) is given a new one. From a banned address (<see cref="IpBans"/>) no credential counts, as a banned account's does not, and none is used.</summary>
     internal static Reply Refresh(Game game, Req r)
     {
         JsonObject? body = null;
@@ -99,8 +99,9 @@ public static class AuthApi
         var tokens = game.Tokens!;
         string? refresh = null;
         (long Account, string? Launch, long Deadline)? used = null;
+        var banned = game.State!.Ips.Banned(r.Ip);
         foreach (var t in new[] { (string?)body?["refresh_token"], SignIn.CookieOf(r, ProtocolLiterals.RefreshCookie) })
-            if (t is { Length: > 0 } && tokens.UseRefresh(t) is { } u)
+            if (!banned && t is { Length: > 0 } && tokens.UseRefresh(t) is { } u)
             {
                 (refresh, used) = (t, u);
                 break;
@@ -109,7 +110,7 @@ public static class AuthApi
         var launch = used?.Launch;
         // the token the new ones are issued under: a Sign out everywhere (from any process) that ends it before they are kept leaves none of them, one after deletes them
         var under = refresh is null ? (Store.Credential?)null : Store.Credential.OfToken(refresh);
-        if (account is null && UploaderSession(game, r) is { } uploader)
+        if (account is null && !banned && UploaderSession(game, r) is { } uploader)
             (account, launch, under) = (uploader, game.State!.Store.LaunchOf(r.Header("X-Hun-Session")!), Store.Credential.OfToken(r.Header("X-Hun-Session")!));  // the uploader's tokens carry the launch of the game session it sends
         account ??= game.State!.Online ? null : game.State.LocalAccount;  // a local server's one player needs no credential
         if (account is not { } id)

@@ -426,9 +426,9 @@ public class AccountIsolationTests : StateTestBase
     {
         var update = Assert.Single(Hb(B, O("""{"event": 4, "hash": 77, "photo_type": 2, "individual": 97}""")))!;
         var query = new Uri((string)update["url"]!).Query.TrimStart('?');
-        Assert.Equal(404, state.UploadReply(A, query, "other"u8.ToArray()).Status);  // A cannot fill B's upload
+        Assert.Equal(404, state.UploadReply(A, query, PhotoJpeg(fill: 1)).Status);  // A cannot fill B's upload
         Assert.Empty(Directory.GetFiles(tmp, "*.jpg", SearchOption.AllDirectories));
-        var (status, body) = state.UploadReply(B, query, [0xff, 0xd8]);
+        var (status, body) = state.UploadReply(B, query, PhotoJpeg());
         Assert.Equal(200, status);
         var media = new Uri((string)Reply(body)["mediaLink"]!).AbsolutePath;
         Assert.Matches(@"\A/photos/8/1-2-[0-9a-f]{32}\.jpg\z", media);
@@ -440,7 +440,7 @@ public class AccountIsolationTests : StateTestBase
         Assert.Null(state.PhotoFile("/photos/8/1-2.jpg"));  // the name before the token is no file
         // A's own photo gets its own folder
         var own = Assert.Single(Hb(A, O("""{"event": 4, "hash": 5, "photo_type": 2}""")))!;
-        Assert.Equal(200, state.UploadReply(A, new Uri((string)own["url"]!).Query.TrimStart('?'), [1]).Status);
+        Assert.Equal(200, state.UploadReply(A, new Uri((string)own["url"]!).Query.TrimStart('?'), PhotoJpeg()).Status);
         Assert.Equal(["7", "8"], Directory.GetDirectories(Path.Combine(tmp, "photos")).Select(d => Path.GetFileName(d)).Order());
     }
 
@@ -532,8 +532,8 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
         // B's upload id with A's session is refused; with B's it is stored under B, and the stored photo is public
         var query = new Uri((string)Assert.Single(Updates(await Send("POST", "gameserver.test", Replay.HEARTBEAT, tokenB,
             """{"events": [{"event": 4, "hash": 5, "photo_type": 2}]}""")))!["url"]!).Query;
-        Assert.Equal(404, (await Send("POST", "gameserver.test", State.UPLOAD_PATH + query, tokenA, "x")).Status);
-        var upload = await Send("POST", "gameserver.test", State.UPLOAD_PATH + query, tokenB, "x");
+        Assert.Equal(404, (await server.SendAsync("POST", "gameserver.test", State.UPLOAD_PATH + query, [("X-Hun-Session", tokenA)], PhotoJpeg())).Status);
+        var upload = await server.SendAsync("POST", "gameserver.test", State.UPLOAD_PATH + query, [("X-Hun-Session", tokenB)], PhotoJpeg());
         Assert.Equal(200, upload.Status);
         var photo = await Send("GET", "gameserver.test", new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath, null);
         Assert.Equal((200, "state"), (photo.Status, photo.Source));
@@ -620,14 +620,14 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
     [Fact]
     public void TestOfflineAnswersAnUnknownTokenAsTheLocalAccount()
     {
-        Assert.Null(state.Authenticate([]));
-        Assert.Null(state.Authenticate(["0000"]));
-        Assert.Equal(8L, state.Authenticate(["0000", tokenB, tokenA]));  // the first that resolves
+        Assert.Null(state.Authenticate([], null));
+        Assert.Null(state.Authenticate(["0000"], null));
+        Assert.Equal(8L, state.Authenticate(["0000", tokenB, tokenA], null));  // the first that resolves
         var local = new State(Path.Combine(tmp, "local.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES);
         Assert.Equal(ME, local.LocalAccount);
-        Assert.Equal(ME, local.Authenticate([]));
-        Assert.Equal(ME, local.Authenticate(["0000"]));
+        Assert.Equal(ME, local.Authenticate([], null));
+        Assert.Equal(ME, local.Authenticate(["0000"], null));
         local.CreateAccount(8, "second");
-        Assert.Equal(8L, local.Authenticate([local.Store.CreateToken(8)]));
+        Assert.Equal(8L, local.Authenticate([local.Store.CreateToken(8)], null));
     }
 }

@@ -346,6 +346,34 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
         Assert.Equal(State.ShotReviewMax, state.ListShots(B).Count);
     }
 
+    [ThreadStatic] static bool onShotThread;
+
+    [Fact]
+    public void TestAShotRefusedForRoomWhileAGameUploadHoldsTheWriteLockNeitherDeadlocksNorStoresAnything()
+    {
+        using (var con = state.Store.Open(A))
+            con.Exec("INSERT INTO photos (id, account_id, photo_type, ts) VALUES (1, $a, 2, 1)");
+        // the upload's room check is slow, inside its transaction; the shot finds no room (its own thread says so) once it gets the write lock
+        state.ShotFreeBytes = () =>
+        {
+            if (onShotThread) return State.ShotMinFreeBytes;
+            Thread.Sleep(400);
+            return long.MaxValue;
+        };
+        var upload = Task.Run(() => state.UploadReply(A, "uploadType=resumable&upload_id=1", PhotoJpeg()).Status);
+        Thread.Sleep(100);
+        var shot = Task.Run(() =>
+        {
+            onShotThread = true;
+            return Send(A, Name(Rabbit, "Test Rabbit"), Jpeg());
+        });
+        Assert.True(Task.WaitAll([upload, shot], TimeSpan.FromSeconds(30)), "the upload and the shot did not both finish");
+        Assert.Equal(200, upload.Result);
+        Assert.Equal((503, "paused"), shot.Result);
+        Assert.Empty(state.ListShots(null));
+        Assert.False(Directory.Exists(Path.Combine(tmp, "shots")));
+    }
+
     [Fact]
     public void TestNothingIsTakenWhileTheDataVolumeIsNearlyFull()
     {

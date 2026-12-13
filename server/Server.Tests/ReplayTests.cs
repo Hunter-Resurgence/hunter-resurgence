@@ -949,7 +949,7 @@ public class ReplayTests : IAsyncLifetime
             Fixtures.APP, Fixtures.LOCALE, Fixtures.TEXTURES);
         var u11 = JsonNode.Parse(state.HeartbeatReply(Fixtures.ME, Encoding.ASCII.GetBytes(
             "{\"events\": [{\"event\": 4, \"hash\": 1, \"photo_type\": 2}, {\"event\": 3, \"individual\": 9, \"extended_species\": 17}]}")))!["updates"]![0]!;
-        var media = new Uri((string)JsonNode.Parse(state.UploadReply(Fixtures.ME, new Uri((string)u11["url"]!).Query.TrimStart('?'), "jpeg"u8.ToArray()).Body)!["mediaLink"]!).AbsolutePath;
+        var media = new Uri((string)JsonNode.Parse(state.UploadReply(Fixtures.ME, new Uri((string)u11["url"]!).Query.TrimStart('?'), Fixtures.PhotoJpeg()).Body)!["mediaLink"]!).AbsolutePath;
         await using var withState = await Loopback.StartAsync(new Game(Cfg, state, mirror));
         async Task<string> Source(string method, string host, string path, params (string, string)[] headers) =>
             (await withState.SendAsync(method, host, path, headers)).Source;

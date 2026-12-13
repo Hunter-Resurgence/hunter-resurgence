@@ -138,7 +138,9 @@ public static class DeviceKeys
     {
         if (!SignIn.OwnPost(r)) return Json(400, new() { ["status"] = "invalid" });
         if (!state.Guard.Modes.Bind) return Json(404, new() { ["status"] = "off" });
-        if (SignIn.CookieOf(r, SignIn.SessionCookie) is not { } cookie || state.Store.FindWebSession(cookie) is not { } s) return Json(401, new() { ["status"] = "signed_out" });
+        if (SignIn.CookieOf(r, SignIn.SessionCookie) is not { } cookie) return Json(401, new() { ["status"] = "signed_out" });
+        if (state.Store.FindWebSession(cookie) is not { } s)
+            return state.Store.LockedSession(cookie) ? Json(403, new() { ["status"] = "locked" }) : Json(401, new() { ["status"] = "signed_out" });  // the session stays for /auth/me to end with `locked`
         if (s.Kind != "app") return Json(404, new() { ["status"] = "off" });
         var (now, store) = ((long)state.Clock(), state.Store);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));

@@ -38,10 +38,7 @@ public static class ShotJpeg
         var pos = 2;
         for (var n = 0; n < Order.Length; n++)
         {
-            if (pos + 4 > b.Length || b[pos] != 0xFF || b[pos + 1] != Order[n]) return NotGame;
-            var len = b[pos + 2] << 8 | b[pos + 3];
-            if (len < 2 || pos + 2 + len > b.Length) return NotGame;
-            var body = b.AsSpan(pos + 4, len - 2);
+            if (!Segment(b, pos, out var marker, out var body) || marker != Order[n]) return NotGame;
             if (n switch
             {
                 0 => !body.SequenceEqual(Jfif),
@@ -57,7 +54,7 @@ public static class ShotJpeg
                 if (width is < MinWidth or > MaxWidth || height is < MinHeight or > MaxHeight || width * 5 < height * 6 || width * 5 > height * 12)
                     return $"The picture is {width} x {height}: a trophy shot has the size of a game window.";
             }
-            pos += 2 + len;
+            pos += 4 + body.Length;
         }
         // the entropy-coded data of the scan, then the end marker as the file's last two bytes
         var start = pos;
@@ -71,6 +68,36 @@ public static class ShotJpeg
         }
         return pos > start && pos + 2 == b.Length && b[pos + 1] == 0xD9 ? null : NotGame;
     }
+
+    /// <summary>The width and height of a baseline, extended or progressive JPEG: its frame's (the first start-of-frame segment, reached through the segments after the start of image and before the scan); null when `b` is not one, or has another kind of frame. Nothing else is checked.</summary>
+    public static (int Width, int Height)? Size(byte[] b)
+    {
+        if (b.Length < 4 || b[0] != 0xFF || b[1] != 0xD8) return null;
+        var pos = 2;
+        while (Segment(b, pos, out var marker, out var body))
+        {
+            // fill bytes and the markers without a segment (and an end of image) would put the walk out of step with a decoder's, which could then find another frame
+            if (marker is 0xFF or 0x00 or 0x01 or >= 0xD0 and <= 0xD9) return null;
+            if (marker is >= 192 and <= 194)  // SOF0 baseline, SOF1 extended, SOF2 progressive: the game writes SOF0; hierarchical, lossless and arithmetic frames are not read
+                return body.Length >= 5 ? (body[3] << 8 | body[4], body[1] << 8 | body[2]) : null;
+            if (marker == 0xDA) return null;  // the scan, and no frame before it
+            pos += 4 + body.Length;
+        }
+        return null;
+    }
+
+    /// <summary>The segment at `pos`: its marker and its body (after the two length bytes); false when there is none there (no marker, or a length past the end).</summary>
+    static bool Segment(byte[] b, int pos, out byte marker, out ReadOnlySpan<byte> body)
+    {
+        marker = 0;
+        body = default;
+        if (pos + 4 > b.Length || b[pos] != 0xFF) return false;
+        var len = b[pos + 2] << 8 | b[pos + 3];
+        if (len < 2 || pos + 2 + len > b.Length) return false;
+        marker = b[pos + 1];
+        body = b.AsSpan(pos + 4, len - 2);
+        return true;
+    }
 }
 
 public sealed partial class State
@@ -79,7 +106,7 @@ public sealed partial class State
     public const int ShotMaxBytes = 6 << 20;
     /// <summary>The files one account may send in a day, whatever became of them (in memory: <see cref="ShotAllowed"/>), the files it may have waiting for the operator, and the files it may be sending at the same moment.</summary>
     public const int ShotsPerDay = 50, ShotReviewMax = 100, ShotsAtOnce = 2;
-    /// <summary>No file is taken while the data volume has less than this free (with the file).</summary>
+    /// <summary>No file is taken while the data volume has less than this free (with the file); nor is a game photo (<see cref="UploadReply"/>).</summary>
     public const long ShotMinFreeBytes = 2L << 30;
 
     /// <summary>The free bytes of the data volume; the tests replace it.</summary>
@@ -87,7 +114,7 @@ public sealed partial class State
 
     long ShotFree() => ShotFreeBytes?.Invoke() ?? new DriveInfo(Path.GetFullPath(Path.GetDirectoryName(photosDir) is { Length: > 0 } dir ? dir : ".")).AvailableFreeSpace;
 
-    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the route asks before it reads the body, with the most a body can be.</summary>
+    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; the writes (<see cref="Keep"/>, <see cref="SavePhoto"/>) ask again with the file, inside their transaction: the database's one write lock is what makes the check and the write one step, so two writers never both fit in what is left, and no second lock can be taken in the other order.</summary>
     public bool ShotDiskRoom(long add) => ShotFree() - add >= ShotMinFreeBytes;
     // the time of a file's name (the PC's clock) against the kill's (UTC): the file is named when the player accepts the picture, a few minutes at most after the kill, and the kill's own time can be
     // a little later than the picture's; the zone is any a PC can have (whole hours, and the half and three-quarter hours of a few countries), which is all the time tells apart
@@ -320,7 +347,6 @@ public sealed partial class State
         name = CleanShotName(name);  // the name is shown to the operator: no character that hides or reorders text
         if (ParseShotName(name) is not { } shot) return new(400, "invalid", "The file name is not a trophy shot's: `date time - reserve - animal (score).jpg`.");
         if (ShotJpeg.Refuse(data) is { } why) return new(400, "invalid", why);
-        if (!ShotDiskRoom(data.Length)) return ShotPaused;
         var sha = Convert.ToHexStringLower(SHA256.HashData(data));  // its segments are the game's encoder's: it is stored as it is
         lock (ShotLock(account))
         {
@@ -480,15 +506,23 @@ public sealed partial class State
         if ((long)con.Scalar("SELECT COUNT(*) FROM local_shots WHERE account_id = ? AND state = 'review'", account)! >= ShotReviewMax)
             return new(429, "full", $"{ShotReviewMax} of your files wait for the operator already. Send more once he has looked at them.");
         if (!Store.AccountExists(account)) return new(404, "invalid", "The account is gone.");  // the account was deleted while the file came in
-        var row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
+        con.Begin();  // the write lock: the room check, the record and the file are one step (see ShotDiskRoom); a refusal or a failed write rolls the record back
+        long row;
         try
         {
+            if (!ShotDiskRoom(clean.Length + PhotoReservedBytes()))
+            {
+                con.Rollback();
+                return ShotPaused;
+            }
+            row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
             Directory.CreateDirectory(ShotsDir);
             File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
+            con.Commit();
         }
         catch
         {
-            con.Exec("DELETE FROM local_shots WHERE id = ?", row);  // a file that cannot be written takes its record with it
+            con.Rollback();  // a file that cannot be written takes its record with it
             throw;
         }
         if (!Store.AccountExists(account))  // deleted after the check: its record and file go (Uploads.Delete had passed this file already)
