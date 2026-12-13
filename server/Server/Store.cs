@@ -278,8 +278,8 @@ public sealed class Store
         CREATE INDEX IF NOT EXISTS devices_key ON devices (key_jkt);
         """;
 
-    // the accounts whose addresses are kept past the 14 days: banned now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
-    const string BannedAccounts = "SELECT id FROM accounts WHERE banned = 1 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
+    // the accounts whose addresses are kept past the 14 days: banned or locked now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
+    const string BannedAccounts = "SELECT id FROM accounts WHERE banned <> 0 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
 
     // every rename (#1268): the account, the handle it left and the one it took, when, and by whom (`self` the player, `admin` the operator). The handle left is reserved for that account for `rename_cooldown_days` (Reserved),
@@ -458,7 +458,7 @@ public sealed class Store
             handle TEXT NOT NULL UNIQUE COLLATE NOCASE,
             created_ts INTEGER NOT NULL,
             claimed_ts INTEGER,
-            banned INTEGER NOT NULL DEFAULT 0,
+            banned INTEGER NOT NULL DEFAULT 0,                -- 1: banned (banned_steam), 2: locked (Locks.cs); either keeps the account out of every read of the others
             seasonal_events INTEGER NOT NULL DEFAULT 1,       -- 0: the player opted out of seasonal events
             discord_invited INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher showed the player the Discord invite once
             restore_offered INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher offered the player the restore page once
@@ -948,6 +948,7 @@ public sealed class Store
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
+        Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");
@@ -1306,7 +1307,7 @@ public sealed class Store
         using var con = Open();
         con.Begin();
         con.Exec("INSERT INTO banned_steam (steam_id64, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (steam_id64) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL", steamId64, at, reason);
-        con.Exec("UPDATE accounts SET banned = 1 WHERE steam_id64 = ?", steamId64);
+        con.Exec("UPDATE accounts SET banned = 1 WHERE steam_id64 = ?", steamId64);  // a locked account too: the ban's refusal wins, and Unban gives the lock its flag back
         var account = con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) as long?;
         if (account is { } banned) Aggregates.Rebuild(con, banned);  // a banned account is on no board
         con.Commit();
@@ -1319,7 +1320,7 @@ public sealed class Store
         using var con = Open();
         con.Begin();
         var lifted = con.Exec("UPDATE banned_steam SET lifted_ts = ?2 WHERE steam_id64 = ?1 AND lifted_ts IS NULL", steamId64, at) > 0;
-        lifted |= con.Exec("UPDATE accounts SET banned = 0 WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
+        lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
         if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) is long unbanned) Aggregates.Rebuild(con, unbanned);
         con.Commit();
         return lifted;
@@ -1418,7 +1419,7 @@ public sealed class Store
     public List<(long Account, long Ts)> GameBansOf(long host)
     {
         using var con = Open();
-        return [.. con.Rows("SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
+        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND a.banned <> {Locks.Flag} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
     }
 
     /// <summary>The account that now holds the profile of the old user id `uid` (inside the caller's transaction): the account with that id (it kept its own, or took the
@@ -1618,6 +1619,13 @@ public sealed class Store
         return con.Scalar($"SELECT id FROM accounts WHERE {(idOrHandle is long ? "id" : "handle")} = ? AND banned = 0 AND id IS NOT ?", idOrHandle, excluded) as long?;
     }
 
+    /// <summary>Is the account banned or locked: every read of the others leaves it out (one that does not exist is not hidden: it has nothing to show).</summary>
+    public bool Hidden(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT 1 FROM accounts WHERE id = ? AND banned <> 0", id) is not null;
+    }
+
     /// <summary>The accounts whose handle contains the text (any case), the exact handle first, then by handle, at most `limit`; never `self`, a banned one or `excluded`.</summary>
     public List<long> SearchHandles(string text, long self, long? excluded, int limit)
     {
@@ -1633,8 +1641,9 @@ public sealed class Store
     {
         using var con = Open(id);
         con.Begin();
-        con.Exec("INSERT INTO accounts (id, steam_id64, handle, created_ts, start_kit, account) VALUES (?, ?, ?, ?, ?, ?)",
-                 id, steamId64, handle, Now(), startKit, Py.Dumps(account));
+        // a locked Steam id's new account is locked from its first row (no sign-in makes one, but an operator's import may)
+        con.Exec($"INSERT INTO accounts (id, steam_id64, handle, created_ts, start_kit, account, banned) VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END)",
+                 id, steamId64, handle, Now(), startKit, Py.Dumps(account), steamId64);
         seed?.Invoke(con);
         con.Commit();
     }
@@ -1963,9 +1972,16 @@ public sealed class Store
     {
         using var con = Open();
         con.Begin();
+        var sessions = EndSessions(con, account);
+        con.Commit();
+        return sessions;
+    }
+
+    /// <summary><see cref="SignOutEverywhere"/> in the caller's transaction (also the lock's, <see cref="Locks"/>). The number of sessions ended.</summary>
+    public static int EndSessions(Db con, long account)
+    {
         var sessions = con.Exec("DELETE FROM web_sessions WHERE account_id = ?", account);
         con.Exec("DELETE FROM tokens WHERE account_id = ?", account);
-        con.Commit();
         return sessions;
     }
 

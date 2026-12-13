@@ -202,6 +202,20 @@ public sealed class SignInPagesTests : UiContext
     }
 
     [Fact]
+    public void TheLockedPageSaysTheAccountIsLockedWithTheDiscordInviteAndNoReason()
+    {
+        using var plain = With(null);
+        Assert.Contains(plain.Text("Account.Locked"), plain.Render<Resurgence.Ui.Components.SignInProblem>(p => p.Add(x => x.Reason, "locked")).Markup);
+        using var invited = With(new("banned", "", Reason: "a ban's reason"), discord: true);
+        invited.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("/signin/problem?reason=locked");
+        var page = invited.Render<Problem>();
+        Assert.Contains(plain.Text("Account.Locked"), page.Markup);
+        Assert.DoesNotContain(plain.Text("SignInPage.Problem.Banned"), page.Markup);
+        Assert.Equal(Invite, page.Find("a").GetAttribute("href"));
+        Assert.Empty(page.FindAll(".ban-reason"));  // a lock has no reason for the player, not even one this browser's sign-in holds
+    }
+
+    [Fact]
     public void TheBannedPageShowsTheReasonOfThisBrowsersSignInOnly()
     {
         using var banned = With(new("banned", "", Reason: "You claimed a profile."));

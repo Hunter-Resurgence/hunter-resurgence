@@ -224,6 +224,7 @@ public sealed partial class State
         if (con.Scalar("SELECT account_id FROM referral_codes WHERE code = ?", NormalizeCode(raw)) is not long owner) return ("unknown", null, null);
         if (owner == account) return ("own", null, null);
         if (IsBanned(con, owner)) return ("banned", null, null);
+        if (con.Scalar("SELECT banned FROM accounts WHERE id = ?", owner) is Locks.Flag) return ("unknown", null, null);  // a locked owner's code is no code, as its handle is no player
         var reward = referral.RecruitReward;
         con.Exec("INSERT INTO referrals (recruit_id, recruiter_id, entered_ts, score_at_entry, seconds_at_entry, welcome_ts) VALUES (?, ?, ?, ?, ?, ?)",
                  account, owner, (long)Clock(), ScoreOf(con, account), (double)HuntSecondsHere(con), reward is null ? null : (long)Clock());  // a welcome reward is paid below: the entry is marked
@@ -406,12 +407,14 @@ public sealed partial class State
             SettleReferrals(con, account);
             con.Commit();
         }
-        var entry = con.Rows("SELECT a.handle, c.code FROM referrals r JOIN accounts a ON a.id = r.recruiter_id LEFT JOIN referral_codes c ON c.account_id = r.recruiter_id WHERE r.recruit_id = ?", account).FirstOrDefault();
+        // a locked recruiter's handle and code are not shown (nor his entry's: a code is still entered, so none can be entered again)
+        var entry = con.Rows($"SELECT CASE WHEN a.banned = {Locks.Flag} THEN NULL ELSE a.handle END, CASE WHEN a.banned = {Locks.Flag} THEN NULL ELSE c.code END"
+                             + " FROM referrals r JOIN accounts a ON a.id = r.recruiter_id LEFT JOIN referral_codes c ON c.account_id = r.recruiter_id WHERE r.recruit_id = ?", account).FirstOrDefault();
         var until = ReferralEnterUntil(con, account);
         var canEnter = entry is null && !EnteredBySteam(con, account) && Clock() <= until;
         double Ratio(double have, double need) => need <= 0 ? 1 : Math.Min(have / need, 1);
         var recruits = con.Rows("SELECT r.recruit_id, a.handle, r.score_at_entry, r.seconds_at_entry, r.qualified_ts, r.paid_ts, EXISTS (SELECT 1 FROM discord_links l WHERE l.account_id = r.recruit_id)"
-                                + " FROM referrals r JOIN accounts a ON a.id = r.recruit_id WHERE r.recruiter_id = ? AND r.revoked = 0", account)
+                                + $" FROM referrals r JOIN accounts a ON a.id = r.recruit_id WHERE r.recruiter_id = ? AND r.revoked = 0 AND a.banned <> {Locks.Flag}", account)  // a locked recruit is not listed; the counts still count him
             .Select(r =>
             {
                 var (hours, score) = ReferralProgress(con, (long)r[0], Convert.ToDouble(r[2]), Convert.ToDouble(r[3]));
@@ -436,7 +439,7 @@ public sealed partial class State
                 ["handle"] = r.Handle, ["hours"] = Math.Round(r.Hours, 2), ["score"] = (long)Math.Floor(r.Score), ["qualified"] = r.Qualified is not null, ["qualifiedAt"] = r.Qualified,
                 ["discordLinked"] = r.Linked, ["paid"] = r.Paid,
             })]),
-            ["qualifiedCount"] = recruits.Count(r => r.Qualified is not null),
+            ["qualifiedCount"] = (int)(long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND qualified_ts IS NOT NULL", account)!,
             ["countedCount"] = (int)counted,
             ["tiers"] = Tiers(cfg.Tiers, counted),
             ["discord"] = new JsonObject { ["linkedCount"] = linked, ["milestones"] = Tiers(cfg.DiscordMilestones, linked), ["extra"] = Extra(cfg.ExtraDiscordReward, cfg.DiscordMilestones, linked) },

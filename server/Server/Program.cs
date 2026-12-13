@@ -62,6 +62,7 @@ const string AdminUsage = """
     admin campaign-check <db file> [runs] works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file, never the live file): the state starts on it (migrates, and fills `event_counts` when the rule of the event changed), then the standing of the event of settings.json that has a campaign is made twice, recounted from every account's harvests as the panel did before the table, and read from `event_counts`, and the whole panel answer of the first hunter of the board is timed three ways: the old way with the standing kept, the old way right after it expired (a recount) and from the table. It prints the times (median of `runs`, 5 by default), the time of the fill alone, the whole panel answer of every account that gets one, in parts (median, p90 and slowest, alone and while a writer holds the write lock), and the lines on which the two standings differ (each account's count, the total, the board, the tiers); exit 1 when any (docs/server.md#per-player-aggregates).
     admin hold-profile <archived name | user id> [reason] makes every claim of that archived profile wait for the operator (whatever its hunterscore and account; a `claim` of yours still works); the player sees the same note as for any waiting claim. admin unhold-profile <archived name | user id> lifts it.
     admin hold-account <account: user id or handle | Steam id (17 digits)> [reason] watches an account without banning it: its claims, renames and uploads wait for the operator, and each of its sign-ins, starts and claim lookups posts a line (account, action, time, address) to the review channel; hunts, the store and multiplayer are unchanged. It is kept by Steam id, so a new account of it is held too. admin unhold-account <same> lifts it. admin hold --list lists the holds (docs/server.md#operator-holds).
+    admin lock-account <account: user id or handle | Steam id (17 digits)> [reason] freezes an account (a dispute, a legal request, a taken-over account): its owner cannot sign in, start the game or play (its web sessions and game tokens end at once), and every other player finds it as a name that does not exist (profile pages, boards, the games list, friends, messages, photos); nothing of it is deleted. It is kept by Steam id, so a new account of it is locked too. A locked contributor is out of the event community total: unlock before admin event-prizes. admin unlock-account <same> lifts it and gives everything back (the player signs in again). admin lock --list lists the locks (docs/server.md#account-locks).
     admin avatars [--account <id or handle>] [--dry-run] sets the uploaded avatar of every account (or one) whose avatar is the default or a dead upload link, from the avatar host (it must be in picture_link_hosts);
     it prints one line per account: id, handle, set / no uploaded avatar / fetch failed. --dry-run fetches nothing.
     admin rescore [--account <id or handle>] [--kill <id>] [--apply] scores the stored harvests again with today's rules (every account, one, or with --kill, that account's one harvest) and prints one JSON line per harvest whose score changes:
@@ -126,6 +127,7 @@ const string ReviewUsage = """
     A claim line: c<id>, claim, account, archived user id, archived handle, hunterscore, time, "backup restored" when the account restored its own backup, note; then, when the claiming Steam id was banned before and the ban lifted, "steam id banned before: <ban date>, lifted <date>".
     A hold line: `held profile` (archived user id, handle) or `held account` (Steam id, account), then the time and the reason. A rename line: n<request>, rename, account, old -> new name, time: a held account's rename waits; `approve n<request>` renames it as the player's own rename (his cooldown starts at his request; the rules are checked again, and it applies only the name that was listed) and `reject n<request>` keeps the name and tells the player.
     A banned line: banned, Steam id, account (none: it has no account), the number of sign-in attempts and the time of the last, for a Steam id banned now that tried to sign in (nothing to approve: `admin unban` lifts the ban).
+    A lock line: `locked account`, Steam id, account (none: it has no account), handle, time and reason (nothing to approve: `admin unlock-account` lifts it).
     A refused line: r<account>-<8 hex>, refused, account, handle, time, size, reason. Those are zips the reader could not read; they stay until you reject them.
     approve restores a zip by the community rules (once per game user id, never a user id another account holds; an account that has played keeps
     its own user id) and prints the report or the refusal (the refusal is also the zip's note, which the player sees);
@@ -995,6 +997,28 @@ void Admin(string[] a)
         if (holds.Count == 0) Console.WriteLine("nothing is held");
         return;
     }
+    if (a is ["lock-account" or "unlock-account", var lockWho, .. var lockWhy] && (a[0] == "lock-account" || lockWhy.Length == 0))
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var locking = a[0] == "lock-account";
+        var (done, _, error) = locking ? Locks.LockAccount(loaded, lockWho, string.Join(' ', lockWhy)) : Locks.UnlockAccount(loaded, lockWho);
+        if (done is null) { Die(error!); return; }
+        var owner = done.Account is { } id ? $" and its account {id}" : " (it has no account)";
+        Console.WriteLine(locking ? $"locked Steam id {done.Steam}{owner}: its sessions and game tokens are ended and nobody else sees it" : $"lifted the lock of Steam id {done.Steam}{owner}: the player signs in again");
+        return;
+    }
+    if (a is ["lock", "--list"])
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var locks = loaded.Store.LockLines();
+        foreach (var line in locks) Console.WriteLine(line);
+        if (locks.Count == 0) Console.WriteLine("nothing is locked");
+        return;
+    }
     if (a.Length > 0 && a[0] == "ban")
     {
         if (a.Length < 2) Die(AdminUsage);
@@ -1198,7 +1222,9 @@ void Review(string[] a)
                 Console.WriteLine($"n{w.Id}\trename\taccount {w.Account}\thandle {w.Old} -> {w.New}\t{DateTimeOffset.FromUnixTimeSeconds(w.Ts):u}\theld account");
             var holds = state.Store.Lines();
             foreach (var line in holds) Console.WriteLine(line);
-            if (kept.Count + waiting.Count + refusedZips.Count + banTries.Count + renames.Count + holds.Count == 0) Console.WriteLine("nothing waits for review");
+            var locks = state.Store.LockLines();
+            foreach (var line in locks) Console.WriteLine(line);
+            if (kept.Count + waiting.Count + refusedZips.Count + banTries.Count + renames.Count + holds.Count + locks.Count == 0) Console.WriteLine("nothing waits for review");
             break;
         case "approve":
             if (renameOf is { } renaming)  // n<request>: the request's own number, never an account's

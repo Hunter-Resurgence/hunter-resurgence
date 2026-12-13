@@ -447,7 +447,7 @@ public sealed partial class State
     public (string? Error, string? Session) JoinGame(long account, byte[] formBody, Req? from = null, Store.Credential? under = null)
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
-        if (Num(Form1(form, "network_id")) is not { } id) return ("gone", null);
+        if (Num(Form1(form, "network_id")) is not { } id || games.Find(Clock(), id) is { } target && Store.Hidden(target.Host)) return ("gone", null);
         var score = HunterScore(account);
         var friends = Store.FriendsOf(account, LocalAccount).Friends;  // read before the lock: every heartbeat waits on it
         var bannedBy = Store.BannedBy(account);
@@ -565,7 +565,8 @@ public sealed partial class State
         var callerPlays = website && caller is { } viewer && Store.PlaysEvents(viewer);  // read once for the list, not once per game
         var bannedBy = caller is { } me2 ? Store.BannedBy(me2) : [];
         var starts = new Lazy<Dictionary<long, List<JsonObject>>>(StartLocations);
-        return Py.DumpBytes(new JsonArray([.. games.Open(Clock()).Select(g =>
+        // a game whose host is banned or locked since is gone for everyone, and such a member is left out (its game ends at its next request: the token is refused)
+        return Py.DumpBytes(new JsonArray([.. games.Open(Clock()).Where(g => !Store.Hidden(g.Host)).Select(g =>
         {
             var reserve = Arr(G(application, "reserves", null)).OfType<JsonObject>().FirstOrDefault(r => TryKey(r["id"], out var k) && k == g.Reserve);
             var why = caller is { } who ? Games.Why(g, who, score, friends.Contains, bannedBy.Contains, unpunched: games.Unpunched(g)) : null;
@@ -576,7 +577,7 @@ public sealed partial class State
                 ["id"] = g.Id, ["name"] = g.Name, ["handle"] = Store.HandleOf(g.Host), ["host"] = g.Host, ["description"] = g.Description == "" ? null : g.Description,
                 ["password"] = g.Password != "", ["public"] = g.Public, ["singleplayer"] = false, ["freeplayers"] = g.Free, ["hs_min"] = g.HsMin, ["hs_max"] = g.HsMax,
                 ["max_players"] = g.Max, ["start_ts"] = (long)g.Start, ["clients_len"] = g.Members.Count,
-                ["clients"] = new JsonArray([.. g.Members.Select(m =>
+                ["clients"] = new JsonArray([.. g.Members.Where(m => m.Account == g.Host || !Store.Hidden(m.Account)).Select(m =>
                 {
                     var client = new JsonObject
                     {
@@ -618,7 +619,7 @@ public sealed partial class State
     /// else the reason, `gone` (no such session) or the join's own refusal, and no items.</summary>
     public (string? Why, JsonObject? Items) GamePlaced(long caller, long id, string? password)
     {
-        if (games.Find(Clock(), id) is not { } g) return ("gone", null);
+        if (games.Find(Clock(), id) is not { } g || Store.Hidden(g.Host)) return ("gone", null);
         var why = Games.Why(g, caller, HunterScore(caller), Store.FriendsOf(caller, LocalAccount).Friends.Contains, Store.BannedBy(caller).Contains, password, games.Unpunched(g));
         return why is null ? (null, PlacedItems(g.Host, g.Reserve)) : (why, null);
     }
