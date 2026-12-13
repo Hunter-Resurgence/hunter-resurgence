@@ -252,8 +252,8 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=site.test -addext 'subjectAltName=DNS:site.test,DNS:*.site.test' -keyout "$dir/origin.key" -out "$dir/origin.pem" -days 1 2> /dev/null
           chmod 644 "$dir"/*
           docker network create proxy-ci > /dev/null
-          stub() { # a backend that answers its name; on the game's direct host also the Host and the X-Game-Host that reached it
-            printf '%s\n' ':8080 {' "respond @play \"$1 {host} [{header.X-Game-Host}]\"" '@play host play.site.test' "respond $1" '}' > "$dir/stub-$1"
+          stub() { # a backend that answers its name; on the game's direct host also the Host and the X-Game-Host that reached it; on /fwd the X-Forwarded-* that reached it
+            printf '%s\n' ':8080 {' "respond @play \"$1 {host} [{header.X-Game-Host}]\"" '@play host play.site.test' "respond @fwd \"{header.X-Forwarded-For} {header.X-Forwarded-Host} {header.X-Forwarded-Proto}\"" '@fwd path /fwd' "respond $1" '}' > "$dir/stub-$1"
             docker run -d --name "proxy-ci-$1" --network proxy-ci --network-alias "$1" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" caddy:2.11 > /dev/null
           }
           stub server
@@ -289,6 +289,28 @@ jobs:
           check 'server play.site.test []' https://play.site.test/client
           check 'server play.site.test []' -X POST -H 'X-Game-Host: game.test' https://play.site.test/v1/json/x
           check 'server play.site.test []' https://play.site.test/account/friends
+          # the forwarded headers that reach a backend (/fwd: X-Forwarded-For, -Host and -Proto), from this peer, which is not Cloudflare, and from the same Caddyfile with this network added to its
+          # trusted ranges (what a Cloudflare edge is): the curl container sends a visitor's CF-Connecting-IP and X-Forwarded-* each time
+          subnet=$(docker network inspect proxy-ci -f '{{(index .IPAM.Config 0).Subnet}}')
+          sed "s#trusted_proxies static #trusted_proxies static $subnet #" deploy/Caddyfile > "$dir/Caddyfile.trusted"
+          grep -q "trusted_proxies static $subnet " "$dir/Caddyfile.trusted"
+          docker run -d --name proxy-ci-caddy-trusted --network proxy-ci --network-alias trusted.site.test -e SITE_DOMAIN=trusted.site.test \
+            -v "$dir/Caddyfile.trusted:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" caddy:2.11 > /dev/null
+          got=$(docker run --rm --network proxy-ci --entrypoint sh curlimages/curl:8.11.1 -c '
+            c="curl -sk --retry 10 --retry-all-errors --retry-delay 1 -H X-Game-Host:game.test -H X-Forwarded-For:198.51.100.7 -H X-Forwarded-Host:evil.test -H X-Forwarded-Proto:http"
+            f() { $c "$@"; echo; }
+            set -- $(hostname -i)
+            echo "$1"
+            f https://site.test/fwd
+            f -H CF-Connecting-IP:203.0.113.9 https://site.test/fwd
+            f -H CF-Connecting-IP:203.0.113.9 https://trusted.site.test/fwd
+            f -H CF-Connecting-IP:198.51.100.8 https://trusted.site.test/fwd')
+          echo "$got"
+          { read -r me; read -r plain; read -r spoofed; read -r first; read -r second; } <<< "$got"
+          # not Cloudflare: the peer's own address (whatever it sends), site.test and https, so a constant address or a header that got through fails here
+          [ "$plain" = "$me site.test https" ] && [ "$spoofed" = "$plain" ] || { echo "from an untrusted peer ($me) the backend got '$plain' and '$spoofed'"; exit 1; }
+          # Cloudflare: its CF-Connecting-IP, two different ones, with Caddy's own host and scheme, not the peer's X-Forwarded-Host and -Proto
+          [ "$first" = "203.0.113.9 trusted.site.test https" ] && [ "$second" = "198.51.100.8 trusted.site.test https" ] || { echo "from a trusted peer the backend got '$first' and '$second'"; exit 1; }
           echo routes ok
           # a deploy recreates a container: a request sent while it is gone waits for the new one instead of a 502 (docs/deploy.md, "Deploys")
           docker rm -f proxy-ci-server proxy-ci-web > /dev/null

@@ -702,6 +702,50 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         Assert.Equal(200, (await Connect("2001:db8:7:7::1")).Status);
     }
 
+    [Theory]
+    [InlineData("203.0.113.7", "203.0.113.7", "203.0.113.8")]
+    [InlineData("2001:db8:7:7::5", "2001:db8:7:7:abcd::1", "2001:db8:7:8::1")]  // an IPv6 ban holds its /64
+    public async Task AGameTokenIssuedBeforeTheBanIsRefusedFromTheBannedAddressAsABannedAccountsIsAndWorksFromAnotherAndAfterTheUnban(string ban, string inside, string outside)
+    {
+        var game = await Server();
+        var tokens = new GameTokens(state.Store, Gs);
+        var launch = tokens.Launch(one);
+        var (session, access, refresh) = ((string)launch["session"]!, (string)launch["access_token"]!, (string)launch["refresh_token"]!);
+        var refreshJwt = tokens.Refresh(one, GameTokens.GameScope);
+        const string Form = "application/x-www-form-urlencoded";
+        // the game's routes behind a token: the heartbeat, a web API call, a game API v2 page, the JWT, the renew of the access token and of the access JWT; the source of the
+        // reply when the token works and the status of the expired-token reply a banned account gets there
+        var routes = new (string Name, string Ok, int Refused, Func<string, Task<Reply>> Send)[]
+        {
+            ("heartbeat", "state", 401, ip => game.SendAsync("POST", Gs, Replay.HEARTBEAT, [("X-Hun-Session", session), ("X-Forwarded-For", ip)], "{}"u8.ToArray())),
+            ("Chat/conversations", "state", 200, ip => game.SendAsync("POST", "api.test", Replay.CHAT_CONVERSATIONS, [("Content-Type", Form), ("X-Forwarded-For", ip)], Encoding.ASCII.GetBytes("oauth_access_token=" + access))),
+            ("loadouts", "state", 401, ip => game.SendAsync("GET", "apiv2.test", "/game/user/loadout", [("Authorization", "Bearer " + access), ("X-Forwarded-For", ip)])),
+            ("User/jwt", "state", 401, ip => game.SendAsync("POST", Gs, Replay.JWT, [("Content-Type", "application/json"), ("X-Forwarded-For", ip)], Encoding.UTF8.GetBytes($$"""{"oauth_access_token": "{{access}}"}"""))),
+            ("Oauth/token", "state", 200, ip => game.SendAsync("POST", "api.test", Replay.OAUTH_TOKEN, [("Content-Type", Form), ("X-Forwarded-For", ip)], Encoding.ASCII.GetBytes("oauth_refresh_token=" + refresh))),
+            ("jwt/refresh", "auth", 401, ip => game.SendAsync("POST", "game_web.test", "/auth/jwt/refresh",
+                [("Content-Type", "application/json"), ("Cookie", $"{ProtocolLiterals.RefreshCookie}={refreshJwt}"), ("X-App-Id", "client"), ("X-Forwarded-For", ip)], "{}"u8.ToArray())),
+            // the photo uploader's fallback: its placeholder as the refresh token and the game's session, no JWT
+            ("jwt/refresh uploader", "auth", 401, ip => game.SendAsync("POST", "game_web.test", "/auth/jwt/refresh",
+                [("Content-Type", "application/json"), ("Cookie", $"{ProtocolLiterals.RefreshCookie}=refresh_token"), ("X-App-Id", "client"), ("X-Hun-Session", session), ("X-Forwarded-For", ip)], "{}"u8.ToArray())),
+        };
+        async Task Expect(string ip, bool refused)
+        {
+            foreach (var (name, ok, status, send) in routes)
+            {
+                var reply = await send(ip);
+                Assert.Equal((name, refused ? "denied" : ok), (name, reply.Source));
+                if (refused) Assert.Equal((name, status), (name, reply.Status));
+            }
+        }
+
+        await Expect(inside, refused: false);
+        await state.Ips.BanAsync(ban, "");
+        await Expect(inside, refused: true);
+        await Expect(outside, refused: false);  // the same tokens from another address
+        await state.Ips.UnbanAsync(ban);
+        await Expect(inside, refused: false);
+    }
+
     [Fact]
     public async Task ASignedInWebsiteRequestRecordsTheAddressAndASecondOneOnlyMovesLastSeenAfterTheInterval()
     {
@@ -1016,6 +1060,24 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         Assert.False(state.Ips.Banned("198.51.100.9"));
     }
 
+    [Fact]
+    public void ThePreviewNamesTheAccountsASharedAddressHoldsBeforeAnythingIsBanned()
+    {
+        state.Ips.Seen(one, "2001:db8:1:2:3:4:5:6");
+        state.Ips.Seen(two, "203.0.113.7");
+        using (var con = state.Store.Open(two)) con.Exec("INSERT INTO expeditions (account_id, start_ts, ip) VALUES ($a, ?, '2001:db8:1:2:ffff::1')", (long)now);  // a hunt in the same /64
+        Assert.Equal($"2001:db8:1:2::/64 {one},{two} ", Preview("2001:db8:1:2::9"));  // an unbanned IPv6 address: its /64, both accounts
+        Assert.Equal($"203.0.113.7/32 {two} ", Preview("203.0.113.7"));
+        Assert.Equal($"203.0.113.0/24 {two} ", Preview("203.0.113.0/24"));
+        Assert.Equal("198.51.100.9/32  ", Preview("198.51.100.9"));
+        Assert.Equal("10.0.0.1/32  holds a private, loopback, link-local or shared address", Preview("10.0.0.1"));
+        Assert.Null(state.Ips.Preview("nobody").Done);
+        Assert.Empty(state.Ips.List());  // nothing was banned
+        Assert.False(state.Ips.Banned("203.0.113.7"));
+
+        string Preview(string target) => state.Ips.Preview(target).Done is { } p ? $"{p.Range} {string.Join(',', p.Accounts)} {p.Refusal}" : "none";
+    }
+
     // ---- Cloudflare
 
     [Fact]
@@ -1176,6 +1238,8 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         var list = await http.GetStringAsync("http://localhost/admin/ban-ip");
         Assert.Contains("\"range\":\"203.0.113.7/32\"", list);
         Assert.Contains("\"reason\":\"leak\"", list);
+        Assert.Equal("""{"range":"2001:db8:5::/64","accounts":[]}""", await http.GetStringAsync("http://localhost/admin/ban-ip/preview?target=2001:db8:5::1"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.GetAsync("http://localhost/admin/ban-ip/preview?target=nobody")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await http.PostAsync("http://localhost/admin/ban-ip/sync", null)).StatusCode);  // no Cloudflare settings
         var lifted = await http.PostAsync("http://localhost/admin/unban-ip?target=203.0.113.7", null);
         Assert.Equal("""{"range":"203.0.113.7/32","pending":false}""", await lifted.Content.ReadAsStringAsync());

@@ -620,14 +620,14 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
     [Fact]
     public void TestOfflineAnswersAnUnknownTokenAsTheLocalAccount()
     {
-        Assert.Null(state.Authenticate([]));
-        Assert.Null(state.Authenticate(["0000"]));
-        Assert.Equal(8L, state.Authenticate(["0000", tokenB, tokenA]));  // the first that resolves
+        Assert.Null(state.Authenticate([], null));
+        Assert.Null(state.Authenticate(["0000"], null));
+        Assert.Equal(8L, state.Authenticate(["0000", tokenB, tokenA], null));  // the first that resolves
         var local = new State(Path.Combine(tmp, "local.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES);
         Assert.Equal(ME, local.LocalAccount);
-        Assert.Equal(ME, local.Authenticate([]));
-        Assert.Equal(ME, local.Authenticate(["0000"]));
+        Assert.Equal(ME, local.Authenticate([], null));
+        Assert.Equal(ME, local.Authenticate(["0000"], null));
         local.CreateAccount(8, "second");
-        Assert.Equal(8L, local.Authenticate([local.Store.CreateToken(8)]));
+        Assert.Equal(8L, local.Authenticate([local.Store.CreateToken(8)], null));
     }
 }

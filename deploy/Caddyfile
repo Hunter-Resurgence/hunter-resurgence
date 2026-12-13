@@ -1,11 +1,25 @@
 # The website and the community server on one domain (SITE_DOMAIN in .env), behind Cloudflare with an origin certificate.
 # The server's address is server:8080, on the internal network only; it believes X-Game-Host only from this Caddy's fixed address (docs/deploy.md).
 
-# every proxied request: the client of Cloudflare (trustworthy because the firewall lets only Cloudflare reach 80 and 443), and a wait while a deploy
+# the client's address ({client_ip}) is CF-Connecting-IP only from a peer in Cloudflare's ranges (https://www.cloudflare.com/ips-v4 and ips-v6, read 2026-12-13, the list of
+# server/Server/IpBans.cs too: change both when Cloudflare does, docs/deploy.md "Firewall"); any other peer is its own TCP address, so a request that reaches the origin past
+# Cloudflare cannot name its client. strict: the header is read from the right, the first address that is not Cloudflare's
+{
+	servers {
+		trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
+		client_ip_headers CF-Connecting-IP
+		trusted_proxies_strict
+	}
+}
+
+# every proxied request: the client's address (above), the scheme and host this Caddy saw (a trusted peer's X-Forwarded-Proto and X-Forwarded-Host would otherwise pass
+# through, and Cloudflare forwards a visitor's own; Caddy's "Unnecessary header_up" warnings for the two are expected, the lines must stay), and a wait while a deploy
 # recreates the container (the server takes about 10 s, the website a few seconds, up to 50 s): Caddy dials again until the new one answers, instead of a 502. 50 s stays under the game's 60 s receive timeout; longer would end the request in the game. Also a GET that failed after connecting (the old server stopping under it) is retried within it. Only a failed dial is retried for a
 # POST, so a heartbeat or a purchase that reached the old container is never sent twice
 (upstream) {
-	header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+	header_up X-Forwarded-For {client_ip}
+	header_up X-Forwarded-Proto {scheme}
+	header_up X-Forwarded-Host {hostport}
 	lb_try_duration 50s
 	lb_try_interval 500ms
 }

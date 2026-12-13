@@ -72,6 +72,39 @@ public class ProgramCommandTests : IDisposable
         holder.Rollback();
     }
 
+    /// <summary>`admin ban-ip --list <range>` (the preview before a ban) opens an existing database of this schema and writes nothing: no database is made, none is migrated or purged (a row the start's passes delete stays), no byte of the file or its log changes, for a valid and for an invalid target.</summary>
+    [Fact]
+    public void TheBanPreviewCreatesNoDatabaseAndWritesNothingToAnExistingOne()
+    {
+        var file = Path.Combine(host.Data, "state.db");
+        Assert.Equal($"no database at {file}", Fails("admin", "ban-ip", "--list", "203.0.113.7"));
+        Assert.False(File.Exists(file));
+
+        var state = Seed();
+        state.Ips.Seen(Alice, "203.0.113.7");
+        using (var con = state.Store.Open()) con.Exec("INSERT INTO daily_link_claims (account_id, link, day, ts) VALUES (?, 'profile', '2020-01-01', 0)", Alice);  // the start's migration step deletes a claim this old
+        byte[] Snapshot()  // the database file and its write-ahead log, after every pooled connection is closed so that nothing is waiting in memory
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            using var db = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var all = new MemoryStream();
+            db.CopyTo(all);
+            if (File.Exists(file + "-wal"))
+            {
+                using var wal = new FileStream(file + "-wal", FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                wal.CopyTo(all);
+            }
+            return all.ToArray();
+        }
+        var before = Snapshot();
+
+        Assert.Equal([$"203.0.113.7/32\tmay be banned\taccounts {Alice}"], Ok("admin", "ban-ip", "--list", "203.0.113.7"));
+        Assert.Contains("is not an IP address or a range", Fails("admin", "ban-ip", "--list", "nobody"));
+        Assert.Equal(before, Snapshot());
+        using var check = state.Store.Open();  // not host.Open(): that migrates, as the server's start does, and would delete the row
+        Assert.Equal(1L, check.Scalar("SELECT COUNT(*) FROM daily_link_claims"));
+    }
+
     /// <summary>`admin backfill-bundle-shares` (#1729) opens an existing database of this schema and never creates or migrates one: its dry run beside the live server takes no write lock, and `--apply` writes only the rows.</summary>
     [Fact]
     public void TheBundleBackFillCreatesNoDatabaseAndPreviewsWhileAnotherConnectionHoldsTheWriteLock()

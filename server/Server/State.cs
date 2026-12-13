@@ -1151,18 +1151,19 @@ public sealed partial class State
     }
 
     /// <summary>The account of a request: the first of its tokens that resolves. None does: the local account on a local
-    /// server, null (refuse) on a community server.</summary>
-    public long? Authenticate(IEnumerable<string> tokens) => AuthenticateUnder(tokens)?.Account;
+    /// server, null (refuse) on a community server. From a banned <paramref name="ip"/> no token resolves, as a banned account's does not (<see cref="IpBans"/>).</summary>
+    public long? Authenticate(IEnumerable<string> tokens, string? ip) => AuthenticateUnder(tokens, ip)?.Account;
 
     /// <summary><see cref="Authenticate"/> with the token that won: the credential a game token made for the request is issued under (<see cref="Store.AddTokenUnder"/>); offline, none.</summary>
-    public (long Account, Store.Credential? Under)? AuthenticateUnder(IEnumerable<string> tokens)
+    public (long Account, Store.Credential? Under)? AuthenticateUnder(IEnumerable<string> tokens, string? ip)
     {
-        foreach (var token in tokens)
-            if (Store.ResolveTokenWithLaunch(token) is var (account, launch))
-            {
-                Guard.GameUse(account, launch);  // 🎮: two launches of the account in use at once
-                return (account, Store.Credential.OfToken(token));
-            }
+        if (!Ips.Banned(ip))
+            foreach (var token in tokens)
+                if (Store.ResolveTokenWithLaunch(token) is var (account, launch))
+                {
+                    Guard.GameUse(account, launch);  // 🎮: two launches of the account in use at once
+                    return (account, Store.Credential.OfToken(token));
+                }
         return offline ? (LocalAccount, null) : null;
     }
 
