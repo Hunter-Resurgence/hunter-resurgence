@@ -236,6 +236,27 @@ public class GmBonusWatchTests : StateTestBase
     }
 
     [Fact]
+    public void TheWebsitePeersAndTheSessionRulesAreReadAgainAndAWrongEditKeepsTheOnesInForce()
+    {
+        var watch = Start(0);
+        Assert.Empty(state.Guard.WebsitePeers);
+        Write("""{"website_peers": ["172.30.10.3", "10.0.0.0/24"], "session_rule_c": "alert"}""");
+        watch.Check();
+        Assert.Equal(["172.30.10.3/32", "10.0.0.0/24"], state.Guard.WebsitePeers.Select(n => n.ToString()));
+        Assert.True(state.Guard.IsWebsite(System.Net.IPAddress.Parse("10.0.0.7")));
+        Assert.Equal(RuleMode.Alert, state.Guard.Modes.BrowserChange);
+        Assert.Contains(log, l => l.StartsWith("website_peers: 172.30.10.3/32, 10.0.0.0/24"));
+        Write("""{"website_peers": ["not an address"]}""");
+        watch.Check();
+        Assert.Equal(2, state.Guard.WebsitePeers.Count);  // a wrong edit changes nothing
+        Assert.StartsWith("website_peers: not applied", log[^1]);
+        Write("{}");
+        watch.Check();
+        Assert.Empty(state.Guard.WebsitePeers);  // left out: the website-session rule is off
+        Assert.Equal(RuleMode.Revoke, state.Guard.Modes.BrowserChange);
+    }
+
+    [Fact]
     public void TheSwitchTurnedOnWithoutTheHostInForceSaysDirectModeStaysOffUntilARestart()
     {
         var watch = Start(0);  // started without game_direct_host

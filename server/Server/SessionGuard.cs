@@ -103,7 +103,8 @@ public sealed class SessionGuard(Store store, Func<long> now)
     public const int AlertSeconds = 3600, AlertsPerHour = 20;
 
     /// <summary>The website's own addresses (setting `website_peers`; none: the website-session rule is off). Compared with the TCP peer, never with a header.</summary>
-    public IReadOnlyList<IPNetwork> WebsitePeers { get; set; } = [];
+    public IReadOnlyList<IPNetwork> WebsitePeers { get => peers; set => peers = value; }
+    volatile IReadOnlyList<IPNetwork> peers = [];
 
     public SessionRules Modes { get; set; } = new();
 
@@ -167,19 +168,25 @@ public sealed class SessionGuard(Store store, Func<long> now)
         if (web.Agent is not null)
         {
             var b = BrowserId.Parse(web);
-            if (s.Browser is null) store.SetBrowser(s.Hash, b.Key, b.Label, b.Lang);
+            if (s.Browser is null || s.Browser == b.Key && s.Label != b.Label) store.SetBrowser(s.Hash, b.Key, b.Label, b.Lang);  // the first sight, and a browser update: the list shows the version it has now
             else if (s.Browser != b.Key)
             {
-                var (family, os, mobile) = s.Browser.Split('|') is [var f, var o, var m] ? (f, o, m == "m") : ("", "", false);
-                // a mobile or desktop flip ("request desktop site") changes the OS with the flag: that alone only alerts
-                var revoke = family != b.Family || os != b.Os && mobile == b.Mobile;
+                // whenever the phone-or-desktop flag flipped it only alerts, whatever else changed: "request desktop site" makes Firefox, Chrome and Edge for iOS send Safari's macOS User-Agent, and an iPad does by default
+                var mobile = s.Browser.EndsWith("|m", StringComparison.Ordinal);
                 var seen = new Evidence(evidence.Route, evidence.Ip, evidence.Country, evidence.Asn, $"{s.Label} \u2192 {b.Label}");
-                if (revoke) return Fire(Rule.BrowserChange, s, seen, "\U0001F9ED", "One session, two browsers", once: "browser " + s.Hash, onceSeconds: 86400);
-                if (Once("browser " + s.Hash, 86400)) Raise(s.Account, "\U0001F9ED", "One session, two browsers (phone or desktop mode, alert only)", s.Created, seen);  // the flag and the OS changed together: "request desktop site"
+                if (mobile == b.Mobile) return Fire(Rule.BrowserChange, s, seen, "\U0001F9ED", "One session, two browsers", once: "browser " + s.Hash, onceSeconds: 86400);
+                if (Once("browser " + s.Hash, 86400))
+                {
+                    Note("C (phone or desktop flip)", s, "alert only", evidence.Route);
+                    Raise(s.Account, "\U0001F9ED", "One session, two browsers (phone or desktop mode, alert only)", s.Created, seen);
+                }
             }
         }
         if (web.Fetch == false && Once("script " + s.Hash, 3600))
+        {
+            Note("1b (page without Sec-Fetch headers)", s, "alert only", evidence.Route);
             Raise(s.Account, "\U0001F916", "Signed-in page fetched without a browser", s.Created, evidence, [("browser", s.Label)]);
+        }
         return Outcome.Pass;
     }
 
@@ -202,7 +209,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
             count = times.Count;
             if (count >= RefusalsToRevoke) refusals.Remove(hash);
         }
-        if (count < RefusalsToRevoke || Modes.Refusals == RuleMode.Off || store.FindWebSession(cookie) is not { } s) return;
+        if (count < RefusalsToRevoke || Modes.Refusals == RuleMode.Off || store.FindWebSession(cookie) is not { Kind: not null } s) return;  // a session made before the kinds is answered as always
         Fire(Rule.Refusals, s, new(method + " " + path, ip, country, asn), "\U0001F9EA", "Session keeps reading after refusals",
              [("rule", $"A: {count} refused reads in {RefusalSeconds / 60} minutes"), ("pages without a browser", Seen("script " + hash) ? "yes, within the hour" : null)]);
     }
@@ -218,6 +225,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
         if (mode is RuleMode.Revoke or RuleMode.Refuse && Trip(rule, s.Account)) (mode, trip) = (RuleMode.Alert, true);
         if (once is not null && mode != RuleMode.Revoke && !Once(once, onceSeconds)) return Outcome.Pass;  // an alert that is only an alert says it once, not at every request
         var verb = mode switch { RuleMode.Revoke => "session revoked", RuleMode.Refuse => "session refused", _ => trip ? "rule tripped, only alerted" : "alert only" };
+        Note(Name(rule), s, verb, evidence.Route);  // the log keeps what a throttled alert drops
         int? times = null;
         if (mode == RuleMode.Revoke)
         {
@@ -244,6 +252,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
             if (accounts.Count <= BreakerAccounts) return false;
             tripped.Add(rule);
         }
+        Log($"session guard: rule {Name(rule)} tripped by more than {BreakerAccounts} accounts within the hour, alert only until a restart or the reset");
         Post?.Invoke(rule switch
         {
             Rule.WebCookie => Alerts.Text("\U0001F36A", "rule tripped: check website_peers", null, ("rule", "a website session used outside the website"), ("accounts within the hour", BreakerAccounts + 1), ("now", "alert only until restart or `POST /admin/session-rules/reset`")),
@@ -251,6 +260,13 @@ public sealed class SessionGuard(Store store, Func<long> now)
         });
         return true;
     }
+
+    /// <summary>Where the log lines go (the server's console; a test swaps it): one for every rule that fires and every breaker that trips, whether or not its alert passed the limits of <see cref="Allow"/>.</summary>
+    public Action<string> Log { get; set; } = Console.WriteLine;
+
+    /// <summary>One log line: the rule, the account, the first 8 characters of the session's hash (never the cookie), what was done and the route.</summary>
+    void Note(string rule, Store.WebSession s, string action, string? route) =>
+        Log($"session guard: rule {rule}, account {s.Account}, session {s.Hash[..8]}, {action}, {(route is null ? "-" : Plain(route))}");
 
     static string Name(Rule rule) => rule switch { Rule.Refusals => "A (refusals)", Rule.BrowserChange => "C (browser change)", Rule.LauncherAgent => "D (launcher without its User-Agent)", _ => "website session" };
 

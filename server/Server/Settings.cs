@@ -184,19 +184,7 @@ public sealed class Settings
             listeners.Add(new(address, port, cert is null ? null : Path.GetFullPath(cert, baseDir), key is null ? null : Path.GetFullPath(key, baseDir), admin));
         }
 
-        List<IPNetwork> Networks(string key)
-        {
-            var nets = new List<IPNetwork>();
-            foreach (var n in root[key] as JsonArray ?? [])
-            {
-                var text = (n as JsonValue)?.TryGetValue<string>(out var s) == true ? s : null;
-                if (text is null || !TryNetwork(text, out var net))
-                    throw new InvalidDataException($"{key}: each entry is an IP address or an address/prefix");
-                nets.Add(net);
-            }
-            return nets;
-        }
-        var proxies = Networks("trusted_proxies");
+        var proxies = Networks(root, "trusted_proxies");
 
         var hostHeader = Text(root, "host_header") ?? DefaultHostHeader;
         var maxBody = root["max_body_bytes"] is JsonValue m ? (m.TryGetValue<long>(out var bytes) && bytes > 0 ? bytes : throw new InvalidDataException("max_body_bytes: a positive number")) : DefaultMaxBodyBytes;
@@ -218,7 +206,7 @@ public sealed class Settings
             VariantsFile = Text(root, "variants_file") is { } v ? Path.GetFullPath(v, baseDir) : null,
             Listeners = listeners,
             TrustedProxies = proxies,
-            WebsitePeers = Networks("website_peers"),
+            WebsitePeers = Networks(root, "website_peers"),
             HostHeader = hostHeader,
             MaxBodyBytes = maxBody,
         };
@@ -278,6 +266,23 @@ public sealed class Settings
         JsonValue v when v.TryGetValue<bool>(out var on) => on,
         _ => throw new InvalidDataException("game_compression: true or false"),
     };
+
+    /// <summary>The addresses and `address/prefix` entries of the list setting <paramref name="key"/> (`trusted_proxies`, `website_peers`); absent: none. InvalidDataException says what is wrong.</summary>
+    public static List<IPNetwork> Networks(JsonObject root, string key)
+    {
+        var nets = new List<IPNetwork>();
+        foreach (var n in root[key] as JsonArray ?? [])
+        {
+            var text = (n as JsonValue)?.TryGetValue<string>(out var s) == true ? s : null;
+            if (text is null || !TryNetwork(text, out var net))
+                throw new InvalidDataException($"{key}: each entry is an IP address or an address/prefix");
+            nets.Add(net);
+        }
+        return nets;
+    }
+
+    /// <summary>`website_peers` as the array of its entries written out (`172.30.10.3/32`), the form <see cref="GmBonusWatch"/> compares. Read at the start and again by the watch.</summary>
+    public static JsonArray ParseWebsitePeers(JsonObject root) => new([.. Networks(root, "website_peers").Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]);
 
     /// <summary>`web_cookie_outside` (`revoke`, `refuse`, `alert` or `off`) and `session_rule_a`, `session_rule_c`, `session_rule_d` (`revoke`, `alert` or `off`): what each rule of the session guard does when it fires; absent: `revoke`. The four as one object (<see cref="SessionRules.Of"/>).
     /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>

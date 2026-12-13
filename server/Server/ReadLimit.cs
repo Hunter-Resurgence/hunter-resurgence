@@ -13,6 +13,15 @@ public sealed partial class State
     /// <summary>Profile and hunt reads of an account in a UTC day past which they are refused (429 `rate_limited`) until 00:00 UTC (setting `read_refuse_per_day`); 0 is off. Set only once weeks of logging (<see cref="FlushReadDays"/>) confirm the daily maximum.</summary>
     public int ReadRefusePerDay { get; set; }
 
+    /// <summary>The request's box that <see cref="ReadAllowed"/> sets when it refuses: the middleware of <see cref="ServerApp"/> puts one in before the route runs and rule A of the <see cref="SessionGuard"/> counts a 429 only when it is set, so a refused friend search, name check, upload or message (the website and the launcher keep sending after those) never counts.</summary>
+    public static readonly AsyncLocal<System.Runtime.CompilerServices.StrongBox<bool>?> ReadRefusal = new();
+
+    bool ReadRefused(long account, string limit)
+    {
+        if (ReadRefusal.Value is { } box) box.Value = true;
+        return Refused(account, limit);
+    }
+
     /// <summary>Where the daily line of the read counts goes (a test swaps it).</summary>
     public Action<string> ReadLog { get; set; } = Console.WriteLine;
 
@@ -39,9 +48,9 @@ public sealed partial class State
         {
             int today;
             lock (readTimes) today = readDay == (long)Clock() / 86400 && readDays.TryGetValue(account, out var counted) ? counted.Reads : 0;
-            if (today >= perDay) return Refused(account, $"{perDay} profile or hunt reads a day");
+            if (today >= perDay) return ReadRefused(account, $"{perDay} profile or hunt reads a day");
         }
-        if (!Take(account, Cap.Read, ReadsPerMinute, 60, out var inMinute)) return Refused(account, $"{ReadsPerMinute} profile or hunt reads a minute");
+        if (!Take(account, Cap.Read, ReadsPerMinute, 60, out var inMinute)) return ReadRefused(account, $"{ReadsPerMinute} profile or hunt reads a minute");
         var reads = CountRead(account, inMinute);
         if (inMinute >= ReadAlertPerMinute) Alert(account, $"{ReadAlertPerMinute} profile or hunt reads a minute (alert only)");
         else if (reads >= ReadAlertPerDay) Alert(account, $"{ReadAlertPerDay} profile or hunt reads a day (alert only)");

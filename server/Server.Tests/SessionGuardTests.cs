@@ -16,11 +16,14 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     const string Safari = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15";
     const string FirefoxLinux = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0";
     const string IPad = "Mozilla/5.0 (iPad; CPU OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
+    const string FirefoxIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15";
+    const string ChromeIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1";
+    const string EdgeIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) EdgiOS/131.0.2903.92 Version/18.0 Mobile/15E148 Safari/605.1.15";
     const string Launcher = "HunterResurgence-Launcher/0.61.0";
     static readonly IPAddress Site = IPAddress.Parse("172.30.10.3"), Outside = IPAddress.Parse("203.0.113.5"), Caddy = IPAddress.Parse("172.30.10.2");
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
     double now = 1_900_000_000;
-    readonly List<string> alerts = [];
+    readonly List<string> alerts = [], logs = [];
     Loopback? server;
     int made;
 
@@ -30,7 +33,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     {
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Clock = () => now };
         Settings.TryNetwork("172.30.10.3", out var site);
-        (Guard.WebsitePeers, Guard.Post) = ([site], alerts.Add);
+        (Guard.WebsitePeers, Guard.Post, Guard.Log) = ([site], alerts.Add, logs.Add);
         return default;
     }
 
@@ -298,7 +301,64 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/", Site, web: Web(Chrome145, lang: "fr-FR")));
         Assert.Empty(alerts);
         Assert.True(Alive(cookie));
-        Assert.Equal("Chrome 144 \u00b7 Windows", state.Store.FindWebSession(cookie)!.Label);
+        Assert.Equal("Chrome 145 \u00b7 Windows", state.Store.FindWebSession(cookie)!.Label);  // the list shows the version it has now
+        Assert.Equal("fr-FR", state.Store.DevicesOf(state.Store.FindWebSession(cookie)!.Account).Single().Lang);
+    }
+
+    [Theory]
+    [InlineData(FirefoxIos)]
+    [InlineData(ChromeIos)]
+    [InlineData(EdgeIos)]
+    public void RequestDesktopSiteInAnIosBrowserOnlyAlertsAndBackAgainToo(string mobileAgent)
+    {
+        // these browsers send Safari's macOS User-Agent in desktop mode: the family changes with the flag
+        var cookie = Session(Account());
+        Before(cookie, "/", Site, web: Web(mobileAgent));
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/", Site, web: Web(Safari)));
+        Assert.True(Alive(cookie));
+        Assert.Contains("phone or desktop mode, alert only", Assert.Single(alerts));
+        var other = Session(Account());
+        Before(other, "/", Site, web: Web(Safari));  // an iPad's default
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(other, "/", Site, web: Web(mobileAgent)));
+        Assert.True(Alive(other));
+        Assert.Equal(("Firefox", "iOS", true), (BrowserId.Parse(Web(FirefoxIos)).Family, BrowserId.Parse(Web(FirefoxIos)).Os, BrowserId.Parse(Web(FirefoxIos)).Mobile));
+        Assert.Equal("Chrome", BrowserId.Parse(Web(ChromeIos)).Family);
+        Assert.Equal("Edge", BrowserId.Parse(Web(EdgeIos)).Family);
+    }
+
+    [Fact]
+    public void ADesktopBrowserOfAnotherFamilyStillEndsTheSessionWhileTheFlagIsUnchangedOnAPhone()
+    {
+        var cookie = Session(Account());
+        Before(cookie, "/", Site, web: Web(ChromeIos));
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(cookie, "/", Site, web: Web(FirefoxIos)));  // two phone browsers
+    }
+
+    [Fact]
+    public void EveryFiringRuleLeavesALogLineEvenWhenItsAlertIsThrottled()
+    {
+        var account = Account();
+        var first = Session(account);
+        Before(first, "/", Site, web: Web(fetch: false));  // 🤖 takes the account's alert for the hour
+        Assert.Single(alerts);
+        var copied = Session(account);
+        Before(copied);  // 🍪: revoked, alert throttled
+        Assert.Single(alerts);
+        Assert.False(Alive(copied));
+        var line = Assert.Single(logs, l => l.Contains("website session"));
+        Assert.Contains($"account {account}", line);
+        Assert.Contains($"session {Store.Hash(copied)[..8]}", line);
+        Assert.Contains("session revoked", line);
+        Assert.Contains("GET /hunters/someone", line);
+        Assert.DoesNotContain(copied, line);  // never the cookie
+        Assert.Contains(logs, l => l.Contains("1b (page without Sec-Fetch headers)") && l.Contains("alert only"));
+    }
+
+    [Fact]
+    public void ATrippedBreakerIsLogged()
+    {
+        for (var i = 0; i < 6; i++) Before(Session(Account()));
+        Assert.Single(logs, l => l.Contains("tripped by more than 5 accounts"));
     }
 
     [Theory]
@@ -401,14 +461,21 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("app")]
     [InlineData("link")]
     [InlineData("web")]
-    public void RuleAHoldsEveryKindOfSession(string? kind)
+    public void RuleAHoldsEveryKindOfSession(string kind)
     {
         var cookie = Refuse(Session(Account(), kind), 30);
         Assert.False(Alive(cookie));
+    }
+
+    [Fact]
+    public void ASessionMadeBeforeTheKindsIsAnsweredAsAlwaysByRuleA()
+    {
+        var cookie = Refuse(Session(Account(), kind: null), 100);
+        Assert.True(Alive(cookie));
+        Assert.Empty(alerts);
     }
 
     // ---- D: a launcher session without the launcher
@@ -589,11 +656,36 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task ThroughTheServerRefusedFriendSearchesAndNameChecksNeverEndASession()
+    {
+        await Start([]);
+        var account = Account();
+        var cookie = Session(account, "app");
+        for (var i = 0; i < State.SearchesPerHour; i++) Assert.True(state.SearchAllowed(account));
+        for (var i = 0; i < State.RenamesPerHour; i++) Assert.True(state.RenameAllowed(account));
+        for (var i = 0; i < 40; i++)  // the status bar keeps sending after a refusal
+            Assert.Equal(HttpStatusCode.TooManyRequests, (await Call(cookie, "/account/friends/search?text=abc", agent: Launcher)).Status);
+        for (var i = 0; i < 40; i++)
+        {
+            using var check = new HttpRequestMessage(HttpMethod.Post, "http://web.test/account/rename") { Content = new StringContent("handle=abcdef&check=1", System.Text.Encoding.UTF8, "application/x-www-form-urlencoded") };
+            check.Headers.Add("Cookie", "hr_session=" + cookie);
+            check.Headers.Add("X-Requested-With", "test");
+            check.Headers.TryAddWithoutValidation("User-Agent", Launcher);
+            using var response = await server!.Http.SendAsync(check, TestContext.Current.CancellationToken);
+            Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        }
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.True(Alive(cookie));
+        Assert.Empty(alerts.Where(a => a.Contains("keeps reading")));
+    }
+
+    [Fact]
     public async Task ThroughTheServerThirtyRefusedReadsEndTheSession()
     {
         await Start([]);
         var account = Account();
         state.CreateAccount(9000, "target", null);
+        Assert.NotNull(state.Store.AccountByHandle("target"));
         var cookie = Session(account, "app");
         for (var i = 0; i < State.ReadsPerMinute; i++) Assert.True(state.ReadAllowed(account));
         for (var i = 0; i < SessionGuard.RefusalsToRevoke - 1; i++)

@@ -247,6 +247,8 @@ public static class ServerApp
             // a signed-in request records its account's address; one from a banned address ends the session (the player is signed out)
             var signedIn = o.Game.State;
             string? sessionCookie = null;
+            var readRefused = new System.Runtime.CompilerServices.StrongBox<bool>();
+            State.ReadRefusal.Value = null;  // not the box of an earlier request on this connection
             if (signedIn is not null && SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie)
             {
                 var (ip, from, network) = (ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
@@ -258,11 +260,11 @@ public static class ServerApp
                     ctx.Request.Headers.Cookie = string.Join("; ", ctx.Request.Headers.Cookie.ToString().Split(';').Where(p => p.Split('=')[0].Trim() != SignIn.SessionCookie));
                     if (outcome == SessionGuard.Outcome.Revoked) ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);
                 }
-                else sessionCookie = cookie;
+                else (sessionCookie, State.ReadRefusal.Value) = (cookie, readRefused);
             }
             await next();
-            // a refused read (429) of a session: the website and the launcher stop at "wait a minute", a script does not (rule A)
-            if (sessionCookie is not null && ctx.Response.StatusCode == StatusCodes.Status429TooManyRequests)
+            // a refused profile or hunt read (429 from the read limit, not any other cap) of a session: the website and the launcher stop at "wait a minute", a script does not (rule A)
+            if (sessionCookie is not null && readRefused.Value && ctx.Response.StatusCode == StatusCodes.Status429TooManyRequests)
                 signedIn!.Guard.Refused(sessionCookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
         });
         app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten

@@ -1705,11 +1705,11 @@ public sealed class Store
     /// <summary>The account of a cookie; null when it is unknown, expired or its account is banned.</summary>
     public long? ResolveWebSession(string cookie) => FindWebSession(cookie)?.Account;
 
-    /// <summary>The first sight of a web session's browser (a later change never overwrites it): its key, label and language.</summary>
+    /// <summary>A web session's browser: its key, label and language, written at the first sight and again when only the version or the language changed (the guard never calls it for another family or OS).</summary>
     public void SetBrowser(string hash, string key, string label, string? lang)
     {
         using var con = Open();
-        con.Exec("UPDATE web_sessions SET browser = ?2, label = ?3, lang = ?4 WHERE hash = ?1 AND browser IS NULL", hash, key, label, lang);
+        con.Exec("UPDATE web_sessions SET browser = ?2, label = ?3, lang = ?4 WHERE hash = ?1", hash, key, label, lang);
     }
 
     /// <summary>One signed-in device of an account (<see cref="DevicesOf"/>): `Id` names it (the first 16 characters of its session's hash, for <see cref="RevokeDevice"/>), its `Kind`, the browser or launcher `Label`, the first `Lang`, the first and the last use.</summary>
