@@ -194,7 +194,7 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
             var beat = await Fetch(host, "POST", ProtocolLiterals.WebRpcBase + "/heartbeat", client, Json("""{"events": [{"event": 4, "hash": 5, "photo_type": 2}]}"""));
             var url = new Uri((string)JsonNode.Parse(beat.Body)!["updates"]!.AsArray().Single(u => u!["url"] is not null)!["url"]!);
             Assert.Equal(host, url.Host);
-            var upload = await Fetch(host, "POST", url.PathAndQuery, client, [0xff, 0xd8, 0, 1]);
+            var upload = await Fetch(host, "POST", url.PathAndQuery, client, Fixtures.PhotoJpeg());
             var photo = await Fetch(host, "GET", new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath);
             return [connect, beat, upload, photo];
         }
@@ -203,7 +203,7 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
         Assert.Equal($"https://{Direct}/photos/{Account}/avatar.jpg", (string?)JsonNode.Parse(directHunt[0].Body)!["account"]!["avatar_url"]);  // the imported avatar's stored link
         for (var i = 0; i < canonicalHunt.Length; i++)
             SameButNamed(canonicalHunt[i], directHunt[i], names: i < 3);
-        Assert.Equal([0xff, 0xd8, 0, 1], directHunt[3].Body);
+        Assert.Equal(Fixtures.PhotoJpeg(), directHunt[3].Body);
     }
 
     // run by DirectHostConsoleTests: the lines are the server's, written on its own threads

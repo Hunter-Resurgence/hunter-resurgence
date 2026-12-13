@@ -30,7 +30,7 @@ public static class AccountApi
     }
 
     /// <summary>A body over one request's limit is refused unread; otherwise the limit is set, so a chunked one stops there too.</summary>
-    static bool Oversized(HttpContext ctx, long max = Uploads.MaxPartBytes)
+    internal static bool Oversized(HttpContext ctx, long max = Uploads.MaxPartBytes)
     {
         if (ctx.Request.ContentLength > max) return true;
         ctx.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = max;

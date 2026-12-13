@@ -47,12 +47,32 @@ public class MpTrophyShotTests : StateTestBase
     {
         var update = Beat(who, O($$"""{"event": 4, "hash": 1, "photo_type": {{type}}, "individual": {{individual}}}""")).Single(u => Py.Eq(u!["update"], 11))!;
         var query = new Uri((string)update["url"]!).Query.TrimStart('?');
-        var (status, body) = state.UploadReply(who, query, [1, 2]);
+        var (status, body) = state.UploadReply(who, query, PhotoJpeg());
         Assert.Equal(200, status);
         return (new Uri((string)Reply(body)["mediaLink"]!).AbsolutePath, query);
     }
 
     string Photo(long who, int individual, int type = 2) => Upload(who, individual, type).Path;
+
+    [Fact]
+    public void TestAHarvestersPhotoRequestsCountForHisHuntAndNeverUseUpTheShootersLinks()
+    {
+        Beat(GUEST, Spawn(460), Hit(460));
+        Beat(HOST, Skinned(460));
+        using (var con = state.Store.Open(HOST))
+        {
+            con.Begin();
+            for (var n = 1; n < State.PhotosPerHunt; n++)
+                con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 4, '{\"event\": 4}', 1000000)");
+            con.Commit();
+        }
+        var shot = Photo(HOST, 460);  // the harvester's 2000th request: its photo is a row of the shooter's
+        Assert.StartsWith($"/photos/{GUEST}/", shot);
+        // his 2001st is discarded though no row of his own holds the photos he asked for
+        Assert.Contains(Beat(HOST, O("""{"event": 4, "hash": 9, "photo_type": 1}""")), u => Py.Eq(u!["update"], 12));
+        // the shooter's own request still gets its link
+        Assert.Contains(Beat(GUEST, O("""{"event": 4, "hash": 9, "photo_type": 1}""")), u => Py.Eq(u!["update"], 11));
+    }
 
     JsonArray Gallery(long account) => JsonNode.Parse(state.GalleryListReply(account, []))!["photos"]!.AsArray();
 
@@ -132,14 +152,14 @@ public class MpTrophyShotTests : StateTestBase
         Beat(HOST, Skinned(460));
         var (first, query) = Upload(HOST, 460);
         Assert.StartsWith($"/photos/{GUEST}/", first);
-        Assert.Equal(404, state.UploadReply(HOST, query, [9]).Status);  // the shooter's picture is stored once: the harvester cannot replace it
+        Assert.Equal(404, state.UploadReply(HOST, query, PhotoJpeg(fill: 9)).Status);  // the shooter's picture is stored once: the harvester cannot replace it
         Assert.StartsWith($"/photos/{HOST}/", Photo(HOST, 460));  // a second trophy shot of the animal is the harvester's own
         Assert.EndsWith(first, (string)Kill(GUEST)["kill"]!["photo"]!);
         Assert.Single(Gallery(GUEST));
 
         // once the shooter deleted it, the harvester can neither upload it again nor link a new one
         Assert.True(state.DeletePhoto(GUEST, (long)Gallery(GUEST)[0]!["id"]!));
-        Assert.Equal(404, state.UploadReply(HOST, query, [9]).Status);
+        Assert.Equal(404, state.UploadReply(HOST, query, PhotoJpeg(fill: 9)).Status);
         Assert.StartsWith($"/photos/{HOST}/", Photo(HOST, 460));
         Assert.Empty(Gallery(GUEST));
         Assert.Null(Kill(GUEST)["kill"]!["photo"]);
