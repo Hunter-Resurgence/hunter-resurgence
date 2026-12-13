@@ -91,7 +91,7 @@ public sealed class GameTokens(Store store, string webHost)
     /// contain dev or beta. `lang` is the game's language code (<see cref="GameLanguages"/>); none or an unknown one is en_US.</summary>
     public string LaunchUrl(long account, string? session = null, string? lang = null)
     {
-        var launch = Store.NewLaunch();
+        var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();  // a session that has its launch (the session starts) keeps it
         return $"{ProtocolLiterals.LaunchScheme}://{webHost}/{SessionOf(account, session, launch)}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}"
                + $"/access_token/{Access(account, GameScope, launch)}/refresh_token/{Refresh(account, GameScope, launch)}";
     }
@@ -169,7 +169,7 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary>The game's credentials for an account: fresh tokens and, unless one is given (a session already made for a multiplayer game), a fresh session.</summary>
     public JsonObject Launch(long account, string? session = null)
     {
-        var launch = Store.NewLaunch();
+        var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();
         return new()
         {
             ["access_token"] = store.CreateToken(account, Lifetimes.Access, launch: launch),

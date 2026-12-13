@@ -1679,6 +1679,16 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Equal((refresh, Store.FirstServerId), ((string)renewed["refresh_token"]!, (long)renewed["user_id"]!));
         var bad = await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, "oauth_refresh_token=nope"u8.ToArray());
         Assert.Equal("denied", bad.Source);
+        // the r token a launch makes: the same one comes back, its idle time moves on, and the new access token has its launch
+        var made = new GameTokens(state.Store, "game.test").Launch(Store.FirstServerId);
+        var launched = (string)made["refresh_token"]!;
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET expires_ts = ? WHERE hash = ?", Store.Now() + 60, Store.Hash(launched));
+        var again = JsonNode.Parse((await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, Encoding.ASCII.GetBytes($"oauth_refresh_token={launched}"))).Body)!;
+        Assert.Equal(launched, (string)again["refresh_token"]!);
+        using (var con = state.Store.Open())
+            Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(launched))!, Store.Now() + 86400 - 5, Store.Now() + 86400 + 5);
+        Assert.Equal(state.Store.LaunchOf(launched), state.Store.LaunchOf((string)again["access_token"]!));
+        Assert.NotNull(state.Store.LaunchOf(launched));
         // an access token or a JWT is not a refresh token
         foreach (var other in new[] { state.Store.CreateToken(Store.FirstServerId, Lifetimes.Access), state.Store.CreateToken(Store.FirstServerId, Lifetimes.Jwt, "eyJ.x.") })
             Assert.Equal("denied", (await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, Encoding.ASCII.GetBytes("oauth_refresh_token=" + other))).Source);

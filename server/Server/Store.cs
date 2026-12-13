@@ -1642,16 +1642,23 @@ public sealed class Store
         con.Exec("UPDATE tokens SET launch = ? WHERE hash = ? AND launch IS NULL", launch, Hash(token));
     }
 
-    /// <summary>The game presents a refresh token (a refresh JWT, an `r` token): its account, launch (null: made before launches were kept; it gets one now) and creation time when it is live, else null.
+    /// <summary>The launch of a token (null: it has none).</summary>
+    public string? LaunchOf(string token)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Hash(token)) as string;
+    }
+
+    /// <summary>The game presents a refresh token (a refresh JWT, an `r` token): its account, launch (null: a token that has none, the photo uploader's before it carries its session's and a local server's first; one is never made up here) and creation time when it is live, else null.
     /// A live one stays live for another <see cref="Lifetimes.RefreshIdle"/> (its own idle time), and never past <see cref="Lifetimes.Refresh"/> from its creation: a token not used for the idle time, or
     /// older than the maximum, is refused whatever its row says (#1764). A banned account's token is refused.</summary>
     public (long Account, string? Launch, long Created)? UseRefreshToken(string token)
     {
         using var con = Open();
         var (now, hash, max) = (Now(), Hash(token), (long)Lifetimes.Refresh.TotalSeconds);
-        if (con.Exec("UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), launch = COALESCE(launch, ?3), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), created_ts + ?4)"
-                     + " WHERE hash = ?5 AND expires_ts > ?1 AND created_ts + ?4 > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
-                     now, (long)Lifetimes.RefreshIdle.TotalSeconds, NewLaunch(), max, hash) == 0)
+        if (con.Exec("UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), created_ts + ?3)"
+                     + " WHERE hash = ?4 AND expires_ts > ?1 AND created_ts + ?3 > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
+                     now, (long)Lifetimes.RefreshIdle.TotalSeconds, max, hash) == 0)
             return null;
         var row = con.Rows("SELECT account_id, launch, created_ts FROM tokens WHERE hash = ?", hash)[0];
         return ((long)row[0], row[1] as string, (long)row[2]);

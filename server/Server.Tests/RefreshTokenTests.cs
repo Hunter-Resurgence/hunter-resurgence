@@ -150,6 +150,10 @@ public class RefreshTokenTests : StateTestBase
         var urlRefresh = tokens.LaunchUrl(10).Split('/')[9];
         var before = LiveRefreshTokens(10);
         var session = (string)mine["session"]!;
+        // account 9's other tokens as a game that runs has them: its access JWT, its 7-day session and an old uploader refresh JWT (7 days, no idle limit): none is a 30-day refresh token
+        string access = tokens.Access(9, 4), gameSession = state.Store.CreateToken(9, Lifetimes.Session), uploader = state.Store.CreateToken(9, Lifetimes.Session);
+        Age(gameSession, 3 * Day, 4 * Day);
+        Age(uploader, 2 * Day, 5 * Day);
 
         var (deleted, kept) = state.Store.RetireLegacyRefresh(now);
 
@@ -170,6 +174,13 @@ public class RefreshTokenTests : StateTestBase
         // the account of this server's launches and every other token are as they were
         Assert.Equal(before, LiveRefreshTokens(10));
         Assert.Equal(10L, state.Store.ResolveToken(session));
+        foreach (var other in new[] { access, gameSession, uploader })
+        {
+            Assert.Equal(9L, state.Store.ResolveToken(other));
+            using var con = state.Store.Open();
+            Assert.IsType<DBNull>(con.Scalar("SELECT idle_s FROM tokens WHERE hash = ?", Store.Hash(other)));  // not turned into refresh tokens
+        }
+        Assert.Null(LaunchOf(uploader));
         Assert.Equal(10L, state.Store.UseRefreshToken((string)mine["refresh_token"]!)?.Account);
         Assert.Equal(10L, tokens.UseRefresh(urlRefresh)?.Account);
 

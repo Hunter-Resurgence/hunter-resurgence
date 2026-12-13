@@ -713,7 +713,7 @@ public static class GameApi
     /// <summary>The reply of a session start: `{session_id, network_id}` and the two launch cookies, which the launcher reads from either path.</summary>
     static Reply LaunchSession(State s, long account, long? tutorial)
     {
-        var (session, network) = (s.Store.CreateToken(account, Lifetimes.Session), 7_000_000_000L + RandomNumberGenerator.GetInt32(1_000_000_000));
+        var (session, network) = (s.Store.CreateToken(account, Lifetimes.Session, launch: Store.NewLaunch()), 7_000_000_000L + RandomNumberGenerator.GetInt32(1_000_000_000));
         if (tutorial is { } id) s.NoteTutorial(account, session, id);
         List<(string, string)> headers = [.. JsonAnyOrigin()];
         foreach (var path in new[] { "/", START_SINGLE_PLAYER[..(START_SINGLE_PLAYER.LastIndexOf('/') + 1)] })

@@ -94,7 +94,8 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     [Fact]
     public async Task TestThePhotoUploaderRefreshesWithItsPlaceholderAndTheSession()
     {
-        var session = state.Store.CreateToken(Account, Lifetimes.Session);
+        var launch = Store.NewLaunch();
+        var session = state.Store.CreateToken(Account, Lifetimes.Session, launch: launch);
         (string, string)[] client = [("X-Hun-Session", session), ("X-App-Id", "client")];
         // the game's photo uploader starts with the text "refresh_token" as its refresh token and asks before its first upload
         var refresh = await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, [.. client, Cookie(ProtocolLiterals.RefreshCookie, "refresh_token")]);
@@ -108,6 +109,12 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         Assert.NotNull(state.PhotoFile(new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath));
         // the refresh JWT lasts as long as the session (7 days), not 30
         Assert.InRange((long)Claims((string)Body(refresh)["refresh_token"]!)["exp"]! - DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 604700, 604800);
+        // its tokens carry the launch of the game session it sends, never a launch of their own; presenting its refresh JWT later keeps that
+        var uploaderRefresh = (string)Body(refresh)["refresh_token"]!;
+        Assert.Equal((launch, launch), (state.Store.LaunchOf(access), state.Store.LaunchOf(uploaderRefresh)));
+        Assert.Equal(200, (await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, Cookie(ProtocolLiterals.RefreshCookie, uploaderRefresh), ("X-App-Id", "client"))).Status);
+        using (var con = state.Store.Open())
+            Assert.Equal(1L, con.Scalar("SELECT COUNT(DISTINCT launch) FROM tokens WHERE account_id = ? AND launch IS NOT NULL", Account));
         // the placeholder alone, with a session that is not the server's, or with a JWT in the session header, is no credential
         Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-Hun-Session", game.Tokens!.Access(Account, 4)), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
         Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
