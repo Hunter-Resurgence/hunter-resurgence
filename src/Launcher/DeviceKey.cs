@@ -64,13 +64,26 @@ public sealed class DeviceKey : IDisposable
 
     static readonly CngProvider[] Providers = [Platform, CngProvider.MicrosoftSoftwareKeyStorageProvider];
 
-    /// <summary>The Windows user's key named <paramref name="name"/>: the one kept in <paramref name="providers"/> (default: the TPM's, then the software one), else a new one in the first that makes one and keeps it; null when none does.
-    /// A kept key that does not open (its store busy) is tried twice more and then left for this run: null, never a new key over it. Never throws.</summary>
-    public static DeviceKey? Open(ILogger log, string name = DefaultName, IReadOnlyList<CngProvider>? providers = null)
+    // HRESULTs of a key that is gone for good under its handle (a TPM reset or cleared under it), never of a busy store: NTE_BAD_KEY, NTE_BAD_KEY_STATE, NTE_NO_KEY, NTE_BAD_KEYSET, NTE_INVALID_HANDLE, TPM_20_E_INTEGRITY
+    const int NteBadKey = -2146893821, NteBadKeyState = -2146893813, NteNoKey = -2146893811, NteBadKeyset = -2146893802, NteInvalidHandle = -2146893786, Tpm20Integrity = -2144862049;
+
+    /// <summary>Whether a failed signature says the key itself is gone (made again then), not that its store is busy or failed for a while (NTE_DEVICE_NOT_READY, TPM_E_RETRY, a TBS error, anything else: tried again later).</summary>
+    public static bool Gone(Exception e) => e is ObjectDisposedException
+                                            || e is CryptographicException { HResult: NteBadKey or NteBadKeyState or NteNoKey or NteBadKeyset or NteInvalidHandle or Tpm20Integrity };
+
+    /// <summary>The launch runs in a row in which a kept key did not open before it is made again (a cleared TPM leaves a key that exists but never opens; a busy one opens at a later start).</summary>
+    public const int MissRuns = 3;
+
+    /// <summary>The Windows user's key named <paramref name="name"/>: the one kept in <paramref name="providers"/> (default: the TPM's, then the software one) that opens, else a new one in the first that makes one and keeps it; null when none does.
+    /// A kept key that does not open (its store busy) is tried twice more and then left for this run: null, never a new key over it, until it has not opened in <see cref="MissRuns"/> runs in a row (counted in the file
+    /// <paramref name="misses"/>, a number only; none: never made again). Never throws.</summary>
+    public static DeviceKey? Open(ILogger log, string name = DefaultName, IReadOnlyList<CngProvider>? providers = null, string? misses = null)
     {
         try
         {
-            foreach (var provider in providers ?? Providers)
+            providers ??= Providers;
+            var unopened = false;
+            foreach (var provider in providers)
             {
                 bool kept;
                 try { kept = CngKey.Exists(name, provider); }
@@ -80,19 +93,28 @@ public sealed class DeviceKey : IDisposable
                     continue;
                 }
                 if (!kept) continue;
-                for (var tries = 1; ; tries++)
-                    try { return Opened(name, provider); }
+                for (var tries = 1; tries <= 3; tries++)
+                    try
+                    {
+                        var key = Opened(name, provider);
+                        Missed(misses, opened: true);
+                        return key;
+                    }
                     catch (Exception e)
                     {
-                        if (tries == 3)
-                        {
-                            log.LogWarning("Device key: the kept key does not open ({Error}), none this run", e.GetType().Name);
-                            return null;
-                        }
-                        Thread.Sleep(1000);
+                        log.LogInformation("Device key: the kept key in {Provider} does not open ({Error}, HRESULT {Code})", provider.Provider, e.GetType().Name, e.HResult);
+                        if (tries < 3) Thread.Sleep(1000);
                     }
+                unopened = true;  // a later store's key may open: the one made when this one was lost
             }
-            return Make(log, name, providers ?? Providers, overwrite: false);
+            if (!unopened) return Make(log, name, providers, overwrite: false);
+            if (!Missed(misses, opened: false))
+            {
+                log.LogWarning("Device key: the kept key does not open, none this run");
+                return null;
+            }
+            log.LogWarning("Device key: the kept key has not opened in {Runs} runs in a row, a new one is made", MissRuns);
+            return Make(log, name, providers, overwrite: true);
         }
         catch (Exception e)
         {
@@ -115,6 +137,25 @@ public sealed class DeviceKey : IDisposable
             log.LogWarning("Device key: none ({Error})", e.GetType().Name);
             return null;
         }
+    }
+
+    /// <summary>Counts a run whose kept key did not open in <paramref name="path"/>; true at the <see cref="MissRuns"/>th in a row (the count starts again). A run whose key opened clears it. False when the count cannot be kept.</summary>
+    internal static bool Missed(string? path, bool opened)
+    {
+        if (path is null) return false;
+        try
+        {
+            if (opened)
+            {
+                File.Delete(path);
+                return false;
+            }
+            var runs = (File.Exists(path) && int.TryParse(File.ReadAllText(path), out var n) ? n : 0) + 1;
+            if (runs >= MissRuns) File.Delete(path);
+            else File.WriteAllText(path, runs.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            return runs >= MissRuns;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     static DeviceKey? Make(ILogger log, string name, IReadOnlyList<CngProvider> providers, bool overwrite)
@@ -290,9 +331,9 @@ public sealed class DeviceProof(DeviceKeySource keys, ILogger log, Func<long>? t
             sig = k.Sign("hr-device\n" + nonce);
             signFailures = 0;
         }
-        catch (Exception e)
+        catch (Exception e) when (DeviceKey.Gone(e))  // a busy store is tried again later and never counts
         {
-            if (++signFailures >= SignTries)  // not a busy moment: the key is gone under its name (a reset TPM). One new key a run; the server takes it once in 30 days
+            if (++signFailures >= SignTries)  // the key is gone under its name (a reset TPM). One new key a run; the server takes it once in 30 days
             {
                 signFailures = 0;
                 log.LogWarning("Device key: signing failed {Tries} times in a row ({Error}), a new key is made", SignTries, e.GetType().Name);

@@ -43,6 +43,31 @@ public sealed class DeviceKeyTests
         }
     }
 
+    [Fact]
+    public void AKeptKeyThatDoesNotOpenIsMadeAgainAtItsThirdRunInARowAndOnlyAKeyGoneErrorCountsAsALostKey()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"hr-device-misses-{Guid.NewGuid():N}.txt");
+        try
+        {
+            Assert.False(DeviceKey.Missed(path, opened: false));
+            Assert.False(DeviceKey.Missed(path, opened: true));  // it opened at the next start (a busy TPM): the count starts again
+            Assert.False(DeviceKey.Missed(path, opened: false));
+            Assert.False(DeviceKey.Missed(path, opened: false));
+            Assert.True(DeviceKey.Missed(path, opened: false));  // a cleared TPM: three starts in a row
+            Assert.False(File.Exists(path));
+            Assert.False(DeviceKey.Missed(null, opened: false));  // nowhere to count: never made again
+        }
+        finally { File.Delete(path); }
+
+        const int NteBadKeyset = -2146893802, NteNoKey = -2146893811, NteDeviceNotReady = -2146893776, TpmERetry = -2144860160;
+        Assert.True(DeviceKey.Gone(new CryptographicException(NteBadKeyset)));
+        Assert.True(DeviceKey.Gone(new CryptographicException(NteNoKey)));
+        Assert.True(DeviceKey.Gone(new ObjectDisposedException("key")));
+        Assert.False(DeviceKey.Gone(new CryptographicException(NteDeviceNotReady)));  // a busy store: tried again, the key kept
+        Assert.False(DeviceKey.Gone(new CryptographicException(TpmERetry)));
+        Assert.False(DeviceKey.Gone(new TimeoutException()));
+    }
+
     /// <summary>The server's device routes as the launcher sees them; every other request is recorded with its cookie.</summary>
     sealed class Server : HttpMessageHandler
     {
