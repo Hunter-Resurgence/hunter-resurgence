@@ -187,4 +187,16 @@ public class RefreshTokenTests : StateTestBase
         // a second run finds nothing
         Assert.Equal((0L, kept), state.Store.RetireLegacyRefresh(now));
     }
+
+    [Fact]
+    public void TestTheCleanupLeavesTheTokensOfThisServersLaunchesAlone()
+    {
+        // a launch of this server 3 days in, with the photo uploader's refresh JWTs of its game session made along the way (same launch, older than a day, still in use)
+        var launch = Store.NewLaunch();
+        long[] ages = [3 * Day, 2 * Day, Day + 3600];
+        var rows = ages.Select(_ => tokens.Refresh(9, 4, launch)).ToArray();
+        for (var i = 0; i < rows.Length; i++) Age(rows[i], ages[i], 3600);
+        Assert.Equal((0L, 3L), state.Store.RetireLegacyRefresh(now));
+        foreach (var row in rows) Assert.Equal(9L, state.Store.UseRefreshToken(row)?.Account);
+    }
 }

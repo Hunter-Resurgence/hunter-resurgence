@@ -1683,7 +1683,7 @@ public sealed class Store
             """, LegacyLaunchGap, LegacyRefreshLife, idle, max, now);
         deleted += con.Exec("""
             DELETE FROM tokens WHERE hash IN (SELECT hash FROM (SELECT hash, created_ts, MIN(created_ts) OVER w AS oldest, MAX(created_ts) OVER w AS newest FROM tokens
-                                                                WHERE idle_s IS NOT NULL AND launch IS NOT NULL WINDOW w AS (PARTITION BY account_id, launch))
+                                                                WHERE idle_s IS NOT NULL AND launch LIKE '%-%' WINDOW w AS (PARTITION BY account_id, launch))
                                               WHERE created_ts > oldest AND created_ts < newest AND created_ts + ?1 <= ?2)
             """, idle, now);
         var kept = (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE idle_s IS NOT NULL AND expires_ts > ?", now)!;
