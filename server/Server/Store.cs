@@ -1711,11 +1711,16 @@ public sealed class Store
         var (now, hash, max) = (Now(), Hash(token), (long)Lifetimes.Refresh.TotalSeconds);
         const string Deadline = "(MIN(created_ts, CASE WHEN launch LIKE '%-%' THEN CAST(substr(launch, instr(launch, '-') + 1) AS INTEGER)"
                                 + " ELSE COALESCE((SELECT MIN(t2.created_ts) FROM tokens t2 WHERE t2.account_id = tokens.account_id AND t2.launch = tokens.launch), created_ts) END) + ?3)";
+        con.Begin();  // the update and the read are one step: a Sign out everywhere cannot delete the row between them
         if (con.Exec($"UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), {Deadline})"
                      + $" WHERE hash = ?4 AND expires_ts > ?1 AND {Deadline} > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
                      now, (long)Lifetimes.RefreshIdle.TotalSeconds, max, hash) == 0)
+        {
+            con.Rollback();
             return null;
+        }
         var row = con.Rows($"SELECT account_id, launch, {Deadline.Replace("?3", "?1")} FROM tokens WHERE hash = ?2", max, hash)[0];
+        con.Commit();
         return ((long)row[0], row[1] as string, (long)row[2]);
     }
 
