@@ -99,7 +99,7 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary><see cref="LaunchUrl(long,string?,string?)"/> with every token issued under <paramref name="under"/> (the player's cookie session, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere), nothing of the URL kept.</summary>
     public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under)
     {
-        var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();  // a session that has its launch (the session starts) keeps it
+        var launch = LaunchFor(session, under);
         return SessionOf(account, session, launch, under) is { } s && Sign(account, "access", GameScope, Lifetimes.AccessJwt, launch, under) is { } access && Sign(account, "refresh", GameScope, Lifetimes.Refresh, launch, under) is { } refresh
             ? $"{ProtocolLiterals.LaunchScheme}://{webHost}/{s}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}/access_token/{access}/refresh_token/{refresh}"
             : null;
@@ -181,13 +181,17 @@ public sealed class GameTokens(Store store, string webHost)
         }
     }
 
+    /// <summary>The launch new tokens carry: the one of <paramref name="session"/> when it has one (the session starts), else the one of the game token they are issued under (an in-game `Launch/start`, `start_mp` or `join`: the same
+    /// run of the game, for the 🎮 alert and the run's 7 days), else a new one (the launcher's start, under its cookie session).</summary>
+    string LaunchFor(string? session, Store.Credential? under) => (session is null ? null : store.LaunchOf(session)) ?? store.LaunchOf(under) ?? Store.NewLaunch();
+
     /// <summary>The game's credentials for an account: fresh tokens and, unless one is given (a session already made for a multiplayer game), a fresh session.</summary>
     public JsonObject Launch(long account, string? session = null) => Launch(account, session, null)!;
 
     /// <summary><see cref="Launch(long,string?)"/> with every token issued under <paramref name="under"/> (the token the game's request came with, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere).</summary>
     public JsonObject? Launch(long account, string? session, Store.Credential? under)
     {
-        var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();
+        var launch = LaunchFor(session, under);
         return store.CreateTokenUnder(under, account, Lifetimes.Access, launch: launch) is { } access
                && store.CreateTokenUnder(under, account, Lifetimes.Refresh, Lifetimes.RefreshPrefix, launch, Lifetimes.RefreshIdle) is { } refresh
                && SessionOf(account, session, launch, under) is { } made

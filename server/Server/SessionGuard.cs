@@ -239,15 +239,21 @@ public sealed class SessionGuard(Store store, Func<long> now)
         return Outcome.Pass;
     }
 
-    /// <summary>What rule E knows of a bound session: its last use with a live proof, its last use without the `hr_bound` cookie, the first use without a live proof since the last live one, and its last use (the sweep).</summary>
-    readonly record struct KeyState(long? Valid, long? Bare, long? Since, long Last);
+    /// <summary>What rule E knows of a bound session: its last use with a live proof, its last use without the `hr_bound` cookie, the first use without a live proof since the last live one, its last use (the sweep), whether that one
+    /// had a live proof, and the first time within <see cref="BackSeconds"/> a use without one came right after a live one.</summary>
+    readonly record struct KeyState(long? Valid, long? Bare, long? Since, long Last, bool LastValid, long? Back);
+
+    /// <summary>A session whose `hr_bound` goes from a live proof back to one that is not (an old proof, `pending`) within <see cref="KeyBothSeconds"/> twice, at least 2 minutes and at most this many seconds apart, raises 🔑: a copier
+    /// that sends a made-up `hr_bound` next to the real launcher. One launcher run never goes back (it only ever replaces `pending` or a run-out proof by a live one); a restart is one such step, a proof that runs out while the network is
+    /// down another only 15 minutes after the last live one was fetched. Two restarts within 10 minutes raise it too (alert only).</summary>
+    public const int BackSeconds = 600;
 
     /// <summary>A request of a bound session: rule E when a live proof and no `hr_bound` cookie at all were both seen within <see cref="KeyBothSeconds"/> (two machines on one session; the launcher sends the cookie on every request,
     /// a run-out proof or `pending` when it has no live one, and those are neither side), else the 🔑 alert once the session has gone <see cref="KeyBothSeconds"/> without a live proof, at most once a day for the session.</summary>
     Outcome KeyUse(GuardConfig cfg, Store.WebSession s, DeviceKeys.Proof proof, Evidence evidence)
     {
         var at = now();
-        bool both, lone;
+        bool both, lone, back;
         lock (gate)
         {
             if (at - sweptKeys >= RefusalSeconds)
@@ -256,8 +262,11 @@ public sealed class SessionGuard(Store store, Func<long> now)
                 foreach (var (k, used) in keyUses) if (at - used.Last >= AlertSeconds) keyUses.Remove(k);  // a session unused for an hour starts again from nothing
             }
             var k0 = keyUses.GetValueOrDefault(s.Hash);
-            var k1 = proof == DeviceKeys.Proof.Valid ? k0 with { Valid = at, Since = null, Last = at }
-                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? at, Last = at };
+            var stepBack = proof == DeviceKeys.Proof.Stale && k0.LastValid && k0.Valid is { } was && at - was < KeyBothSeconds;
+            back = stepBack && k0.Back is { } first && at - first >= 120 && at - first <= BackSeconds;
+            var window = stepBack && (k0.Back is not { } f || at - f > BackSeconds) ? at : k0.Back;  // the first step back of the last 10 minutes
+            var k1 = proof == DeviceKeys.Proof.Valid ? k0 with { Valid = at, Since = null, Last = at, LastValid = true }
+                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? at, Last = at, LastValid = false, Back = window };
             both = k1.Valid is { } v && k1.Bare is { } b && Math.Abs(v - b) < KeyBothSeconds;
             lone = !both && k1.Since is { } since && at - since >= KeyBothSeconds;
             if (both) keyUses.Remove(s.Hash);
@@ -269,6 +278,11 @@ public sealed class SessionGuard(Store store, Func<long> now)
         {
             Note("key (no proof)", s, "alert only", evidence.Route);
             Raise(s.Account, "\U0001F511", "Session used without its key", s.Created, evidence, [("proof", proof == DeviceKeys.Proof.None ? "none" : "not live"), ("key", s.KeyKind)]);
+        }
+        if (back && Once("key back " + s.Hash, 86400))
+        {
+            Note("key (old proof after a live one)", s, "alert only", evidence.Route);
+            Raise(s.Account, "\U0001F511", "Session sends a proof that is not live after a live one", s.Created, evidence, [("proof", $"not live right after a live one, twice within {BackSeconds / 60} minutes"), ("key", s.KeyKind)]);
         }
         return Outcome.Pass;
     }

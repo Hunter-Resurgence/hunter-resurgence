@@ -291,7 +291,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task TestOneGameWithTwoHuntsAndATutorialIsOneRunAndASecondGameIsTwoRunsAtOnce()
+    public async Task TestOneGamesHuntsTutorialAndInGameLaunchesAreOneRunAndASecondGameIsTwoRunsAtOnce()
     {
         // #1761, 🎮: the launcher's launch gives the game its access, refresh and session tokens; each hunt or tutorial it starts makes a session of its own, and the game then sends the hunt's session and its access token side by side
         var alerts = new List<string>();
@@ -315,6 +315,14 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
                 : await Post(start, new JsonObject { ["oauth_access_token"] = access, ["lodge_id"] = 101, ["reserve"] = 2 }, Bearer(access));
             Assert.Equal(200, started.Status);
             await Play(4, [Bearer(access)], [("X-Hun-Session", (string)Body(started)["session_id"]!)]);
+        }
+        foreach (var (path, form) in new[] { (LAUNCH_START, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0"), (LAUNCH_START_MP, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp") })
+        {
+            // the in-game start of a hunt in another reserve or of a multiplayer game: fresh tokens and a session, which the game uses next to the ones it has
+            var launched = await server.SendAsync("POST", "api.test", path, [("Content-Type", "application/x-www-form-urlencoded")], Encoding.ASCII.GetBytes($"{form}&oauth_access_token={access}"));
+            Assert.Equal((path, 200), (path, launched.Status));
+            var fresh = Body(launched);
+            await Play(4, [Bearer(access)], [Bearer((string)fresh["access_token"]!)], [("X-Hun-Session", (string)fresh["session"]!)]);
         }
         Assert.DoesNotContain(alerts, a => a.Contains("\U0001F3AE"));
 

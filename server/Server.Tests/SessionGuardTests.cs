@@ -763,6 +763,49 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void ACopierSendingPendingNextToTheLauncherAlertsOnceAndTheLaunchersOwnRunsRestartsSleepAndOutagesNever()
+    {
+        var cookie = Bound(Account());
+        string? held = null;  // the launcher's last proof (null: `pending`)
+        var fetched = 0.0;
+        SessionGuard.Outcome Use() => Before(cookie, "/account/inventory", agent: Launcher, bound: held ?? "pending");
+        void Run(double minutes, bool fetches = true)  // a request every 30 s, a new proof every 10 minutes
+        {
+            for (var t = 0; t < minutes * 2; t++, now += 30)
+            {
+                if (fetches && (held is null || now - fetched >= 600)) (held, fetched) = (Proof(cookie), now);
+                Assert.Equal(SessionGuard.Outcome.Pass, Use());
+            }
+        }
+
+        Assert.Equal(SessionGuard.Outcome.Pass, Use());  // the first run: `pending` before its first proof
+        Run(25);
+        held = null;  // a restart: `pending` right after the last run's live proof
+        Assert.Equal(SessionGuard.Outcome.Pass, Use());
+        Run(10);
+        Run(7, fetches: false);  // the network goes down when the next proof is due: the last one runs out at 15 minutes and goes on
+        Run(5);
+        now += 8 * 3600;  // a night's sleep: the old proof first, then a new one
+        Assert.Equal(SessionGuard.Outcome.Pass, Use());
+        Run(5);
+        held = null;  // another restart, well after the first
+        Assert.Equal(SessionGuard.Outcome.Pass, Use());
+        Run(5);
+        Assert.Empty(alerts);
+        Assert.True(Alive(cookie));
+
+        for (var i = 0; i < 10; i++, now += 30)  // a copy that sends `pending` next to the running launcher
+        {
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: "pending"));
+        }
+        var back = Assert.Single(alerts);
+        Assert.Contains("\U0001F511", back);
+        Assert.Contains("Session sends a proof that is not live after a live one", back);
+        Assert.True(Alive(cookie));  // alert only
+    }
+
+    [Fact]
     public void EIsAProofAndNoneWithinFiveMinutesInEitherOrder()
     {
         var late = Bound(Account());
