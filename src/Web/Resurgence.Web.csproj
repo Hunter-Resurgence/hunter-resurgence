@@ -9,6 +9,17 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Sentry.AspNetCore" Version="7.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- error tracking, shared with the server (docs/website.md#error-tracking) -->
+    <Compile Include="..\Shared\ErrorReports.cs" Link="ErrorReports.cs" />
+    <!-- the licence notices of the bundled libraries (Sentry's MIT permission notice among them) ship with the app -->
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Ui\Resurgence.Ui.csproj" />
   </ItemGroup>
 

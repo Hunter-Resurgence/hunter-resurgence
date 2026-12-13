@@ -1386,7 +1386,11 @@ async Task Serve()
             _ = Task.Run(() =>
             {
                 try { StartPasses.RunIfChanged(state, settings.DataDir, settings.Cfg); }
-                catch (Exception e) { Console.WriteLine($"start passes: stopped, they run again at the next start: {e}"); }  // the log review looks for this line
+                catch (Exception e)
+                {
+                    Console.WriteLine($"start passes: stopped, they run again at the next start: {e}");  // the log review looks for this line
+                    Resurgence.ErrorReports.Capture(e, "start passes");
+                }
                 finally { state.LiveReferrals = true; }  // the passes never pay a referral reward themselves (Referrals.cs); a recruit's change meanwhile settles at his next one
             });
         try { await app.WaitForShutdownAsync(CliHooks.Stop); }

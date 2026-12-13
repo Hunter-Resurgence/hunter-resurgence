@@ -1,6 +1,7 @@
-// A message to the operator's chat when something waits for them: a Discord-style webhook (setting review_webhook, https only).
+// A message to the operator's chat when something waits for them: a Discord-style webhook (setting review_webhook, https only). The review channel's alerts go to error tracking too, when it is on.
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
+using Sentry;
 
 namespace Resurgence.Server;
 
@@ -10,8 +11,12 @@ public static class Alerts
     static int badUrlLogged;
 
     /// <summary>Post `{"content": text}` to the review webhook on a background task. No setting: nothing. A bad URL or a failed post is logged, never thrown.
-    /// `http` is for tests.</summary>
-    public static void Review(JsonObject cfg, string text, HttpClient? http = null) => Send(cfg, "review_webhook", text, http);
+    /// With error tracking on (`sentry_dsn`) the alert is also an event there (<see cref="Event"/>), webhook or not. `http` is for tests.</summary>
+    public static void Review(JsonObject cfg, string text, HttpClient? http = null)
+    {
+        Send(cfg, "review_webhook", text, http);
+        if (SentrySdk.IsEnabled) SentrySdk.CaptureEvent(Event(text));
+    }
 
     /// <summary>The same for the sign-up webhook (setting signup_webhook): new accounts and claims restored at once.</summary>
     public static void Signup(JsonObject cfg, string text, HttpClient? http = null) => Send(cfg, "signup_webhook", text, http);
@@ -32,6 +37,26 @@ public static class Alerts
         {
             return $"{key}: not sent: {e.GetType().Name}: {e.Message}";
         }
+    }
+
+    /// <summary>An alert of the shared layout (<see cref="Text"/>) as an error-tracking event: a warning whose message is the title, grouped by its kind (the title) and tagged with it (`alert`) and
+    /// its emoji (`alert.emoji`); the account as the user and the `account` tag. No other field is sent (an allowlist: a field a future alert adds stays in the channel).</summary>
+    public static SentryEvent Event(string text)
+    {
+        var lines = text.Split('\n');
+        var (emoji, title) = lines[0].Split(' ', 2) is [var e, var t] && t.Length > 4 && t.StartsWith("**", StringComparison.Ordinal) && t.EndsWith("**", StringComparison.Ordinal)
+            ? (e, t[2..^2]) : ((string?)null, lines[0]);
+        title = ErrorReports.ScrubText(title);
+        var alert = new SentryEvent { Level = SentryLevel.Warning, Message = title, Logger = "alerts", Fingerprint = ["alert", title] };
+        alert.SetTag("alert", title);
+        if (emoji is not null) alert.SetTag("alert.emoji", emoji);
+        foreach (var line in lines.Skip(1))
+            if (line.Split(": ", 2) is ["account", { Length: > 0 } id] && id.All(char.IsAsciiDigit))
+            {
+                alert.User = new SentryUser { Id = id };
+                alert.SetTag("account", id);
+            }
+        return alert;
     }
 
     /// <summary>A handle for an alert: only plain name characters, at most 32 (it may be the archive's own text).</summary>

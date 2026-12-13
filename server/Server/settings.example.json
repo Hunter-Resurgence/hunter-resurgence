@@ -34,6 +34,8 @@
   "discord_veteran_at": 20000,
   "cloudflare_api_token": "",
   "cloudflare_zone_id": "",
+  "sentry_dsn": "",
+  "sentry_environment": "production",
   "bug_bounty": null,
   "donate_min_hours": 12,
   "daily_links": []

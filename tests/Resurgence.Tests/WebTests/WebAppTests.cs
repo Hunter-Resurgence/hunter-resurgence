@@ -284,6 +284,13 @@ public class WebAppTests(WebSite site) : IClassFixture<WebSite>
     [InlineData("/helpx", false)]
     public void OnlyThePublicPagesAreIndexed(string path, bool indexed) => Assert.Equal(indexed, Resurgence.Web.Seo.Indexed(path));
 
+    [Fact]
+    public void WithoutSentryDsnTheErrorTrackingSdkIsNeverStarted()
+    {
+        Assert.Null(site.Services.GetService<Sentry.IHub>());
+        Assert.False(Sentry.SentrySdk.IsEnabled);
+    }
+
     static object Resolve(WebApplicationFactory<Resurgence.Web.WebLanguageSwitcher> f, Type service)
     {
         using var scope = f.Services.CreateScope();

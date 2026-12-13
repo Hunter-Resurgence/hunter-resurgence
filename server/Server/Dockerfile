@@ -1,12 +1,13 @@
 # syntax=docker/dockerfile:1
-# Build context: the repository root (docker build -f server/Server/Dockerfile .), for global.json.
+# Build context: the repository root (docker build -f server/Server/Dockerfile .), for global.json and the licence notices (the app ships THIRD-PARTY-NOTICES.md).
 # Same SDK and runtime tags as src/Web/Dockerfile: bump all of them together (docs/deploy.md).
 FROM mcr.microsoft.com/dotnet/sdk:10.0.405 AS build
 WORKDIR /src
-COPY global.json ./
+COPY global.json THIRD-PARTY-NOTICES.md ./
 COPY server/Server ./server/Server
 COPY server/facts ./server/facts
 COPY src/Restore ./src/Restore
+COPY src/Shared ./src/Shared
 # portable (no runtime identifier), so the committed lock file applies as it is
 RUN dotnet restore server/Server/Server.csproj --locked-mode
 RUN dotnet publish server/Server/Server.csproj -c Release --no-restore -o /out

@@ -17,13 +17,18 @@
 
   <ItemGroup>
     <Content Include="..\facts\facts.json" Link="facts\facts.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the licence notices of the bundled libraries (Sentry's MIT permission notice among them) ship with the app -->
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="fonts\*" LogicalName="fonts/%(Filename)%(Extension)" />
     <EmbeddedResource Include="leaflet\**" LogicalName="leaflet/%(Filename)%(Extension)" />
+    <!-- error tracking, shared with the website (docs/server.md#error-tracking) -->
+    <Compile Include="..\..\src\Shared\ErrorReports.cs" Link="ErrorReports.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <PackageReference Include="Sentry.AspNetCore" Version="7.1.0" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
   </ItemGroup>
 

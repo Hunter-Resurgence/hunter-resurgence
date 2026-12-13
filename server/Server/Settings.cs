@@ -156,6 +156,9 @@ public sealed class Settings
             throw new InvalidDataException("cloudflare_zone_id: the zone's id, 32 hex digits");
         cfg["cloudflare_api_token"] = cloudflareToken;
         cfg["cloudflare_zone_id"] = cloudflareZone;
+        // error tracking (ErrorReports.cs, docs/server.md#error-tracking): the operator's DSN (never committed) and the environment its events are filed under. No DSN: the SDK is never started
+        cfg["sentry_dsn"] = SentryDsn(root);
+        cfg["sentry_environment"] = Text(root, "sentry_environment");
         // what the server stores for the operator (Uploads.cs): zips and bytes an account may have waiting or refused, bytes on the whole server, and the data disk's free bytes below which uploads stop
         cfg["upload_account_files"] = Whole(root, "upload_account_files", Uploads.AccountFilesDefault, 1);
         cfg["upload_account_bytes"] = Whole(root, "upload_account_bytes", Uploads.AccountBytesDefault, 1);
@@ -399,6 +402,9 @@ public sealed class Settings
             return period;
         })];
     }
+
+    /// <summary>`sentry_dsn`: a Sentry DSN, `https://&lt;key&gt;@&lt;host&gt;/&lt;project id&gt;` (https only: the reports name accounts); absent or empty: null. The error never quotes it.</summary>
+    static string? SentryDsn(JsonObject o) => Text(o, "sentry_dsn") is { } s ? ErrorReports.CheckDsn("sentry_dsn", s) : null;
 
     /// <summary>`avatar_uploads`: an https base URL (no query or fragment; a trailing `/` is dropped); absent: null.</summary>
     static string? AvatarUploads(JsonObject o) =>
