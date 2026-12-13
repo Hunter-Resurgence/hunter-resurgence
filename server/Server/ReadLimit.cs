@@ -35,8 +35,9 @@ public sealed partial class State
     enum Cap { Read, Picture, Search, Rename, Shot, Message }
     readonly Dictionary<(long Account, Cap Cap), Queue<double>> readTimes = [];
     readonly Dictionary<long, double> readAlerted = [];
-    // today's reads and busiest minute per account (UTC day `readDay`), under readTimes' lock; written to read_days at the day's end
-    Dictionary<long, (int Reads, int Peak)> readDays = [];
+    // today's reads and busiest minute per account (UTC day `readDay`), under readTimes' lock; written to read_days at the day's end. Born: the account's created_ts (Store.BornOf), so the counts of an account
+    // deleted meanwhile (here or by the command line) never pass to another account that takes its id again the same day
+    Dictionary<long, (int Reads, int Peak, long Born)> readDays = [];
     long readDay = long.MinValue;
 
     /// <summary>Count one profile or hunt read of the account: false, nothing counted, past <see cref="ReadsPerMinute"/> in the last minute or, when set, <see cref="ReadRefusePerDay"/> today
@@ -44,17 +45,24 @@ public sealed partial class State
     /// so parallel reads cannot all pass the day's cap; a refusal by the day's cap is not a refused read for rule A (<see cref="ReadRefusal"/>), the client cannot get past it by waiting a minute.</summary>
     public bool ReadAllowed(long account)
     {
-        List<(long Account, int Reads, int Peak)>? ended;
+        List<(long Account, int Reads, int Peak, long Born)>? ended;
         long endedDay;
         int inMinute = 0, reads = 0, perDay = ReadRefusePerDay;
         bool day = false, minute = false;
         lock (readTimes)
         {
             (ended, endedDay) = RollDay();
-            var (n, peak) = readDays.GetValueOrDefault(account);
+            // the first count of the day reads the account's birth; one at the day's cap reads it again: the counts of a deleted account whose id was taken again start over
+            var known = readDays.TryGetValue(account, out var c);
+            if (!known || perDay > 0 && c.Reads >= perDay)
+            {
+                var born = Store.BornOf(account) ?? -1;
+                if (!known || born != c.Born) c = (0, 0, born);
+            }
+            var (n, peak) = (c.Reads, c.Peak);
             if (perDay > 0 && n >= perDay) day = true;
             else if (!Take(account, Cap.Read, ReadsPerMinute, 60, out inMinute)) minute = true;
-            else readDays[account] = (reads = n + 1, Math.Max(peak, inMinute));
+            else readDays[account] = (reads = n + 1, Math.Max(peak, inMinute), c.Born);
         }
         if (ended is { Count: > 0 }) SaveReadDays(endedDay, ended, say: true);
         if (day) return Refused(account, $"{perDay} profile or hunt reads a day");
@@ -71,13 +79,13 @@ public sealed partial class State
         lock (readTimes) return perDay > 0 && readDay == now / 86400 && readDays.GetValueOrDefault(account).Reads >= perDay ? (int)(86400 - now % 86400) : 60;
     }
 
-    (List<(long Account, int Reads, int Peak)>? Ended, long Day) RollDay()
+    (List<(long Account, int Reads, int Peak, long Born)>? Ended, long Day) RollDay()
     {
         var day = (long)Clock() / 86400;
         if (day == readDay) return (null, 0);
-        var (ended, endedDay) = ((List<(long Account, int Reads, int Peak)>?)[.. readDays.Select(kv => (kv.Key, kv.Value.Reads, kv.Value.Peak))], readDay);
+        var (ended, endedDay) = (Rows(), readDay);
         readDay = day;
-        try { readDays = Store.ReadDay(day).ToDictionary(r => r.Account, r => (r.Reads, r.Peak)); }
+        try { readDays = Store.ReadDay(day).ToDictionary(r => r.Account, r => (r.Reads, r.Peak, r.Born)); }
         catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { readDays = []; ReadLog($"read counts: today's saved counts not read: {e.Message}"); }
         return (ended, endedDay);
     }
@@ -85,31 +93,37 @@ public sealed partial class State
     /// <summary>Writes the counts of the day in progress to `read_days` (kept 14 days; a later write of the day keeps the larger of each number): at shutdown and in the hourly purge, so a restart loses little. The day's end does it itself (<see cref="RollDay"/>) and then says the busiest minute and day in the log.</summary>
     public void FlushReadDays()
     {
-        List<(long Account, int Reads, int Peak)> rows;
+        List<(long Account, int Reads, int Peak, long Born)> rows;
         long day;
         lock (readTimes)
         {
             day = readDay;
-            rows = [.. readDays.Select(kv => (kv.Key, kv.Value.Reads, kv.Value.Peak))];
+            rows = Rows();
         }
         if (rows.Count > 0) SaveReadDays(day, rows, say: false);
     }
 
-    /// <summary>Today's counts of an account that took another id (a restore's adoption, after its commit) go on under the new id; a count held for an id that is gone otherwise is dropped at its flush (<see cref="Store.SaveReadDay"/>), never written under the old number.</summary>
+    List<(long Account, int Reads, int Peak, long Born)> Rows() => [.. readDays.Select(kv => (kv.Key, kv.Value.Reads, kv.Value.Peak, kv.Value.Born))];
+
+    /// <summary>Today's counts of an account that took another id (a restore's adoption, after its commit) go on under the new id; a count held for an id that is gone otherwise is dropped at its flush (<see cref="Store.SaveReadDay"/>), never written under the old number.
+    /// What the new id holds of another account (one deleted before, whose id the restore took) is dropped.</summary>
     public void MoveReadCounts(long from, long to)
     {
         lock (readTimes)
         {
             if (!readDays.Remove(from, out var moved)) return;
-            var (reads, peak) = readDays.GetValueOrDefault(to);
-            readDays[to] = (reads + moved.Reads, Math.Max(peak, moved.Peak));
+            readDays[to] = readDays.TryGetValue(to, out var had) && had.Born == moved.Born ? (had.Reads + moved.Reads, Math.Max(had.Peak, moved.Peak), moved.Born) : moved;
         }
     }
 
-    void SaveReadDays(long day, List<(long Account, int Reads, int Peak)> rows, bool say)
+    void SaveReadDays(long day, List<(long Account, int Reads, int Peak, long Born)> rows, bool say)
     {
-        foreach (var (account, reads, peak) in rows)
-            try { Store.SaveReadDay(account, day, reads, peak); }
+        foreach (var (account, reads, peak, born) in rows)
+            try
+            {
+                if (!Store.SaveReadDay(account, day, reads, peak, born))  // the account is gone (or its id is another's now): its counts go
+                    lock (readTimes) if (readDay == day && readDays.TryGetValue(account, out var c) && c.Born == born) readDays.Remove(account);
+            }
             catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { ReadLog($"read counts: not saved for account {account}: {e.Message}"); }  // a failed row is lost, the others are kept
         if (!say) return;
         var (busiest, busiestDay) = (rows.MaxBy(r => r.Peak), rows.MaxBy(r => r.Reads));

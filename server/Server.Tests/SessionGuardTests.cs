@@ -1116,6 +1116,32 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Equal(4L, state.Store.ReadDaysOf(to).Single().Reads);
     }
 
+    [Theory]
+    [InlineData(true)]  // the restore ran in this server (Restorer moves the counts it holds)
+    [InlineData(false)]  // the restore ran in another process (the review command line)
+    public void AnIdTakenAgainTheSameDayStartsWithoutTheDeletedAccountsCounts(bool restoredHere)
+    {
+        state.ReadRefusePerDay = 5;
+        var (deleted, restored) = (Account(), Account());
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE accounts SET created_ts = created_ts - 86400 WHERE id = ?", deleted);  // made before the one that takes its id (a deletion lies between them)
+        for (var i = 0; i < 5; i++) Assert.True(state.ReadAllowed(deleted));
+        Assert.False(state.ReadAllowed(deleted));  // the day's cap
+        new Store(Db).DeleteAccount(deleted);  // by the command line, while this server holds its counts
+        for (var i = 0; i < 2; i++) state.ReadAllowed(restored);
+        using (var con = state.Store.Open(restored))  // a restore gives the new account the deleted one's id
+        {
+            con.Begin();
+            Restorer.Adopt(con, restored, deleted);
+            con.Commit();
+        }
+        if (restoredHere) state.MoveReadCounts(restored, deleted);
+        Assert.True(state.ReadAllowed(deleted));  // not the deleted account's cap
+        state.FlushReadDays();
+        Assert.Equal(restoredHere ? 3L : 1L, state.Store.ReadDaysOf(deleted).Single().Reads);  // its own reads only (a restore elsewhere leaves its two earlier ones under the id it left: dropped)
+        Assert.Empty(state.Store.ReadDaysOf(restored));
+    }
+
     [Fact]
     public void TheReadAlertIsOneOfTheGuardsAlertsWithTheAccountAndTheCommand()
     {

@@ -1874,19 +1874,29 @@ public sealed class Store
         return sessions;
     }
 
-    /// <summary>Saves a UTC day's counts of an account (<see cref="State.FlushReadDays"/>): the reads, and the most in one minute; a row of the day kept before keeps the larger of each.</summary>
-    public void SaveReadDay(long account, long day, int reads, int peak)
+    /// <summary>Saves a UTC day's counts of an account (<see cref="State.FlushReadDays"/>): the reads, and the most in one minute; a row of the day kept before keeps the larger of each. False: nothing written (the account is gone).</summary>
+    public bool SaveReadDay(long account, long day, int reads, int peak, long? born = null)
     {
         using var con = Open();
-        // only while the account exists, in the same statement: counts held in memory for an account deleted or given another id meanwhile (by this process or the command line) are dropped, never written under its old number
-        con.Exec("INSERT INTO read_days (account_id, day, reads, peak) SELECT id, ?2, ?3, ?4 FROM accounts WHERE id = ?1 ON CONFLICT (account_id, day) DO UPDATE SET reads = MAX(reads, ?3), peak = MAX(peak, ?4)", account, day, reads, peak);
+        // only while the account exists, in the same statement: counts held in memory for an account deleted or given another id meanwhile (by this process or the command line) are dropped, never written under its old number;
+        // `born` (its `created_ts` when counted, <see cref="BornOf"/>): nor under the same number taken by another account since
+        return con.Exec("INSERT INTO read_days (account_id, day, reads, peak) SELECT id, ?2, ?3, ?4 FROM accounts WHERE id = ?1 AND (?5 IS NULL OR created_ts = ?5)"
+                        + " ON CONFLICT (account_id, day) DO UPDATE SET reads = MAX(reads, ?3), peak = MAX(peak, ?4)", account, day, reads, peak, born) > 0;
     }
 
-    /// <summary>What was saved for the UTC day <paramref name="day"/>: account, reads, peak minute (read again at a start, so a restart goes on from the day's counts).</summary>
-    public List<(long Account, int Reads, int Peak)> ReadDay(long day)
+    /// <summary>The account's `created_ts`, which tells it from an account that had its id before (deleted, then the id taken again by a restore); null when there is none.</summary>
+    public long? BornOf(long account)
     {
         using var con = Open();
-        return [.. con.Rows("SELECT account_id, reads, peak FROM read_days WHERE day = ?", day).Select(r => ((long)r[0]!, (int)(long)r[1]!, (int)(long)r[2]!))];
+        return con.Scalar("SELECT created_ts FROM accounts WHERE id = ?", account) as long?;
+    }
+
+    /// <summary>What was saved for the UTC day <paramref name="day"/>: account, reads, peak minute and the account's <see cref="BornOf"/> (read again at a start, so a restart goes on from the day's counts).</summary>
+    public List<(long Account, int Reads, int Peak, long Born)> ReadDay(long day)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT r.account_id, r.reads, r.peak, a.created_ts FROM read_days r JOIN accounts a ON a.id = r.account_id WHERE r.day = ?", day)
+                      .Select(r => ((long)r[0]!, (int)(long)r[1]!, (int)(long)r[2]!, (long)r[3]!))];
     }
 
     /// <summary>The account's saved read days, newest first: day (Unix time divided by 86400), reads, peak minute.</summary>
