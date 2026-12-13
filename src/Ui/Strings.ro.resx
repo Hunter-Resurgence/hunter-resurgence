@@ -1604,9 +1604,9 @@
   <data name="Terms.AsIs" xml:space="preserve"><value>Serviciul este oferit așa cum este, fără garanția că funcționează, rămâne disponibil sau vă păstrează datele.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Serviciul și conturile sale se pot schimba sau opri în orice moment.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Reguli de conduită</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Nu hărțuiți și nu insultați alți vânători, nu folosiți contul altei persoane, nu atacați și nu suprasolicitați serviciul și nu încărcați un backup care nu este al dvs.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Nu hărțuiți și nu insultați alți vânători, nu folosiți contul altei persoane și nu lăsați pe altcineva să-l folosească pe al dvs. (asta include partajarea datelor de conectare, a cookie-urilor sau a token-urilor), nu revendicați profilul arhivat al altei persoane și nu încărcați backupul altei persoane, și nu atacați și nu suprasolicitați serviciul.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Nu folosiți coduri de înșelăciune, editarea memoriei sau fișiere de joc modificate.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operatorul poate suspenda conturile care încalcă aceste reguli.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operatorul poate suspenda sau bana toate conturile implicate atunci când aceste reguli sunt încălcate.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Jocul în sine rămâne sub propria licență; acești termeni nu o schimbă.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Modul în care sunt tratate datele dvs. este explicat pe pagina {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Cine administrează acest serviciu</value></data>
