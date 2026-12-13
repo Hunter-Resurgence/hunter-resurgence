@@ -238,7 +238,7 @@ public static class AdminApi
                 return done is { } ban ? TypedResults.Ok(ban) : TypedResults.Problem(error, statusCode: 400, title: "Not banned");
             })
              .WithName("BanIp").WithSummary("Ban an IP address or a range")
-             .WithDescription("An IPv4 address bans that address, an IPv6 address its /64, a range exactly that range. Sign-in, Start game and the game's connect from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. "
+             .WithDescription("An IPv4 address bans that address, an IPv6 address its /64, a range exactly that range. Sign-in, Start game and every request of the game with a token from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. "
                               + "The ban is also made a Cloudflare IP Access Rule (settings `cloudflare_api_token` and `cloudflare_zone_id`); the server makes the rule itself and the reply waits for it: `mirrored` is false when the settings are unset, or with `pending` true when Cloudflare refused (`error` says why; the server tries again within a minute, `POST /admin/ban-ip/sync` at once). "
                               + "Repeating replaces the reason. 400 for something that is not an address or range, and for a range with a private, loopback, link-local or shared address or a `trusted_proxies` entry in it.")
              .ProducesProblem(400).ProducesProblem(503);

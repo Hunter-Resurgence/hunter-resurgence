@@ -702,6 +702,47 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
         Assert.Equal(200, (await Connect("2001:db8:7:7::1")).Status);
     }
 
+    [Theory]
+    [InlineData("203.0.113.7", "203.0.113.7", "203.0.113.8")]
+    [InlineData("2001:db8:7:7::5", "2001:db8:7:7:abcd::1", "2001:db8:7:8::1")]  // an IPv6 ban holds its /64
+    public async Task AGameTokenIssuedBeforeTheBanIsRefusedFromTheBannedAddressAsABannedAccountsIsAndWorksFromAnotherAndAfterTheUnban(string ban, string inside, string outside)
+    {
+        var game = await Server();
+        var tokens = new GameTokens(state.Store, Gs);
+        var launch = tokens.Launch(one);
+        var (session, access, refresh) = ((string)launch["session"]!, (string)launch["access_token"]!, (string)launch["refresh_token"]!);
+        var refreshJwt = tokens.Refresh(one, GameTokens.GameScope);
+        const string Form = "application/x-www-form-urlencoded";
+        // the game's routes behind a token: the heartbeat, a web API call, a game API v2 page, the JWT, the renew of the access token and of the access JWT; the source of the
+        // reply when the token works and the status of the expired-token reply a banned account gets there
+        var routes = new (string Name, string Ok, int Refused, Func<string, Task<Reply>> Send)[]
+        {
+            ("heartbeat", "state", 401, ip => game.SendAsync("POST", Gs, Replay.HEARTBEAT, [("X-Hun-Session", session), ("X-Forwarded-For", ip)], "{}"u8.ToArray())),
+            ("Chat/conversations", "state", 200, ip => game.SendAsync("POST", "api.test", Replay.CHAT_CONVERSATIONS, [("Content-Type", Form), ("X-Forwarded-For", ip)], Encoding.ASCII.GetBytes("oauth_access_token=" + access))),
+            ("loadouts", "state", 401, ip => game.SendAsync("GET", "apiv2.test", "/game/user/loadout", [("Authorization", "Bearer " + access), ("X-Forwarded-For", ip)])),
+            ("User/jwt", "state", 401, ip => game.SendAsync("POST", Gs, Replay.JWT, [("Content-Type", "application/json"), ("X-Forwarded-For", ip)], Encoding.UTF8.GetBytes($$"""{"oauth_access_token": "{{access}}"}"""))),
+            ("Oauth/token", "state", 200, ip => game.SendAsync("POST", "api.test", Replay.OAUTH_TOKEN, [("Content-Type", Form), ("X-Forwarded-For", ip)], Encoding.ASCII.GetBytes("oauth_refresh_token=" + refresh))),
+            ("jwt/refresh", "auth", 401, ip => game.SendAsync("POST", "game_web.test", "/auth/jwt/refresh",
+                [("Content-Type", "application/json"), ("Cookie", $"{ProtocolLiterals.RefreshCookie}={refreshJwt}"), ("X-App-Id", "client"), ("X-Forwarded-For", ip)], "{}"u8.ToArray())),
+        };
+        async Task Expect(string ip, bool refused)
+        {
+            foreach (var (name, ok, status, send) in routes)
+            {
+                var reply = await send(ip);
+                Assert.Equal((name, refused ? "denied" : ok), (name, reply.Source));
+                if (refused) Assert.Equal((name, status), (name, reply.Status));
+            }
+        }
+
+        await Expect(inside, refused: false);
+        await state.Ips.BanAsync(ban, "");
+        await Expect(inside, refused: true);
+        await Expect(outside, refused: false);  // the same tokens from another address
+        await state.Ips.UnbanAsync(ban);
+        await Expect(inside, refused: false);
+    }
+
     [Fact]
     public async Task ASignedInWebsiteRequestRecordsTheAddressAndASecondOneOnlyMovesLastSeenAfterTheInterval()
     {
