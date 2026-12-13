@@ -192,7 +192,7 @@ public sealed partial class State
     /// standingAt (<see cref="Position"/>) is where the player stands; the hunt adds the walk from its last position (<see cref="Walk"/>).
     /// credit (<see cref="TryCredit"/>) is asked for each harvest (event 3) with the connection and the event's stored row: true when the harvest is not this account's (the shooter's, written in this transaction, or a second one of the animal) and is dropped here;
     /// false (also when the shooter's write failed and was undone) leaves it the account's. isFeeder(item id) is true for a feeder, the items whose event 23 `bait_amount` is a refill.
-    /// A photo request (event 4) when the account already took <see cref="PhotosPerHunt"/> photos since its latest hunt started gets no row and no link but the photo discard (update 12, with the request's hash), which the game
+    /// A photo request (event 4) past the <see cref="PhotosPerHunt"/> the account made since its latest hunt's first event (<see cref="HuntPhotoRequests"/>) gets no row and no link but the photo discard (update 12, with the request's hash), which the game
     /// answers by dropping the pending photo; photosRefused gets the cap's text.</summary>
     public static JsonArray Heartbeat(Db con, double now, JsonArray events, Func<long, string, string> uploadUrl,
                                       Func<JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage,
@@ -220,6 +220,7 @@ public sealed partial class State
         var updates = new JsonArray(con.Rows("SELECT id, body FROM pending WHERE account_id = $a ORDER BY id").Select(r => JsonNode.Parse((string)r[1])).ToArray());
         con.Exec("DELETE FROM pending WHERE account_id = $a");
         var huntEvent = HuntEvent(con);  // the heartbeat's events are the latest hunt's
+        long? asked = null;  // the hunt's photo requests so far: counted once, then on through the batch (each event is stored as it comes)
         var equippedMoved = false;  // an item moved in or out of an equipped slot: one line for the heartbeat (#932)
         foreach (var node in events)
         {
@@ -318,9 +319,8 @@ public sealed partial class State
                 MoveUnits(con, e);
             else if (Is(e["event"], 3))
                 StoreHarvest(con, e, trophy, ammoCheck, harvestPage, gmMultiplier, gmEvent, gold => updates.Add(gold));
-            // the account's PhotosPerHunt-th newest photo (the id order is the time order; at most that many index steps, whatever the account holds) is from this hunt: the hunt's photos are all taken
-            else if (Is(e["event"], 4) && con.Scalar("SELECT ts >= COALESCE((SELECT MAX(start_ts) FROM expeditions WHERE account_id = $a), 0) FROM photos"
-                                                     + $" WHERE account_id = $a AND saved IS NULL ORDER BY id DESC LIMIT 1 OFFSET {PhotosPerHunt - 1}") is 1L)
+            // the hunt's photos are all asked for (this request is already counted)
+            else if (Is(e["event"], 4) && (asked = asked is { } prior ? prior + 1 : HuntPhotoRequests(con)) > PhotosPerHunt)
             {
                 updates.Add(new JsonObject { ["hash"] = C(e["hash"]), ["update"] = 12 });
                 photosRefused?.Invoke($"{PhotosPerHunt} photos a hunt");
@@ -371,6 +371,12 @@ public sealed partial class State
         con.Commit();
         return updates;
     }
+
+    /// <summary>The photo requests (event 4) the account made since its latest hunt's first event, the heartbeat's own so far included. Every request counts, whoever's row its photo is on (a harvester's trophy shot is the shooter's)
+    /// and whether the photo is still there. One range of `events_individual` (account, event, id), read from the index alone and never the rows, whatever the hunt's other events are; it grows with the account's photo requests of all its hunts.</summary>
+    static long HuntPhotoRequests(Db con) =>
+        (long)con.Scalar("SELECT COUNT(*) FROM events INDEXED BY events_individual WHERE account_id = $a AND event = 4"
+                         + " AND id > COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1), 0)")!;
 
     /// <summary>The id of the account's next kill: above its kills, every restored harvest id, every animal of a restored lodge, every kill a gm$ payment row (`CSS Reward (Animal Id: n)`) or a restored picture names (a harvest
     /// moved to another player, <see cref="MoveMpHarvests"/>, leaves its payment behind: its id is not given again). ponytail: kills that already exist, and kills made before a later restore, are not renumbered.</summary>
@@ -694,27 +700,54 @@ public sealed partial class State
         return new JsonObject { ["duration"] = duration, ["distance"] = distance, ["data"] = data };
     }
 
-    /// <summary>Store an upload as &lt;photos_dir&gt;/<see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `take`
-    /// (asked last, for a part that would be stored) says no. A part stored already with these very bytes (the game's retry of an upload whose reply it lost) returns its name, without writing or asking `take`.</summary>
-    public string? SavePhoto(Db con, string photosDir, long photoId, byte[] data, string part = "", Func<bool>? take = null)
+    /// <summary>Store an upload as &lt;photos_dir&gt;/<see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, the data volume
+    /// would keep less than <see cref="ShotMinFreeBytes"/> free with it, or `take` says no. A part stored already with these very bytes (the game's retry of an upload whose reply it lost) returns its name, without writing, checking
+    /// the volume or asking `take`; a picture the row was never linked to (the file was written, the link was not) is linked then and there, so a name returned is always a picture the gallery shows.
+    /// `take(pendingPicture)` (asked for a part that would be stored, with the volume's check and the write one step under one lock, so two writers never both fit in what is left) charges the upload and returns how to give the
+    /// charge back, null to refuse; `pendingPicture` is a thumbnail whose picture is not linked yet. The charge goes back when nothing was written.</summary>
+    public string? SavePhoto(Db con, string photosDir, long photoId, byte[] data, string part = "", Func<bool, Action?>? take = null)
     {
         con.Begin();
-        var row = con.Rows("SELECT photo_type FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+        var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
         if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
             return null;
         var name = PhotoName(con.Account!.Value, photoId, Py.Str(Py.FromSql(row[0])), part);
         var path = Path.Combine(photosDir, name);
         if (File.Exists(path))  // the transaction holds the write lock: two uploads of one part never both find it missing
-            return new FileInfo(path).Length == data.Length && File.ReadAllBytes(path).AsSpan().SequenceEqual(data) ? name : null;
-        if (take?.Invoke() == false)
-            return null;
-        Directory.CreateDirectory(photosDir);
-        File.WriteAllBytes(path + ".tmp", data);  // a torn write never leaves a part stored for good
-        File.Move(path + ".tmp", path, overwrite: true);
-        if (part == "")
-            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
-        con.Commit();
-        return name;
+        {
+            if (new FileInfo(path).Length != data.Length || !File.ReadAllBytes(path).AsSpan().SequenceEqual(data))
+                return null;
+            if (part == "" && row[1] is DBNull)
+            {
+                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
+                con.Commit();
+            }
+            return name;
+        }
+        Action? undo = null;
+        var stored = false;
+        try
+        {
+            lock (diskWrite)
+            {
+                if (!ShotDiskRoom(data.Length) || take is not null && (undo = take(part != "" && row[1] is DBNull)) is null)
+                    return null;
+                Directory.CreateDirectory(photosDir);
+                File.WriteAllBytes(path + ".tmp", data);  // a torn write never leaves a part stored for good
+                File.Move(path + ".tmp", path, overwrite: true);
+                stored = true;
+            }
+            if (part == "")
+                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
+            con.Commit();
+            return name;
+        }
+        catch
+        {
+            File.Delete(path + ".tmp");
+            if (!stored) undo?.Invoke();  // a stored file keeps its charge, and its retry links it
+            throw;
+        }
     }
 
     /// <summary>Apply an Inventory/move_multiple2 call in one transaction.
@@ -3232,8 +3265,8 @@ public sealed partial class State
 
     /// <summary>POST of a photo to UploadUrl(): store it, reply like GCS (storage#object). A trophy shot this account took of another member's kill (`taker`, Heartbeat's event 4)
     /// is stored as that member's, in his folder. Each part (the picture or its thumbnail) is stored once and never replaced, so neither the owner nor the taker can change a picture afterwards.
-    /// 404, the reply of an unknown id, also for a part already stored with other bytes (the same bytes again answer as the first upload did), a body that is not a JPEG of a game window's size at most (<see cref="PhotoFits"/>),
-    /// a data volume that would be left with less than <see cref="ShotMinFreeBytes"/> free, and past the account's daily uploads or bytes (<see cref="PhotoTake"/>; a refusal alerts through <see cref="Refused"/>, at most once an hour).</summary>
+    /// 404, the reply of an unknown id, also for a part already stored with other bytes (the same bytes again answer as the first upload did, whatever the volume's free space), a body that is not a JPEG of a game window's size at most (<see cref="PhotoFits"/>),
+    /// a new part when the data volume would be left with less than <see cref="ShotMinFreeBytes"/> free, and past the account's daily uploads or bytes (<see cref="PhotoTake"/>; a refusal alerts through <see cref="Refused"/>, at most once an hour).</summary>
     public (int Status, byte[] Body) UploadReply(long account, string query, byte[] data)
     {
         var q = Py.ParseQs(query);
@@ -3242,12 +3275,12 @@ public sealed partial class State
         string? name = null;
         var owner = account;
         var capped = false;  // alerted once the transaction is done
-        bool Take()
+        Action? Take(bool pendingPicture)
         {
-            capped = !PhotoTake(account, data.Length);
-            return !capped;
+            capped = !PhotoTake(account, data.Length, pendingPicture);
+            return capped ? null : () => PhotoGiveBack(account, data.Length);
         }
-        if (Py.IsDigit(photoId) && PhotoFits(data) && ShotDiskRoom(data.Length))
+        if (Py.IsDigit(photoId) && PhotoFits(data))
         {
             var id = long.Parse(photoId);
             object[]? taken;

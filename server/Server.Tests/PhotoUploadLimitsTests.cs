@@ -13,13 +13,15 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
     string token = "";
     double later;  // seconds the test lets pass
     long free = long.MaxValue;  // the free bytes of the data volume
+    Func<long>? probe;  // when set, the free bytes instead
+    const long Other = 12;  // a second account
     Loopback server = null!;
 
     public async ValueTask InitializeAsync()
     {
         state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false)
         {
-            Clock = () => Py.Now() + later, ShotFreeBytes = () => free, PhotoDayCaps = (4, 100),
+            Clock = () => Py.Now() + later, ShotFreeBytes = () => probe?.Invoke() ?? free, PhotoDayCaps = (4, 100, 30),
         };
         token = state.Store.CreateToken(ME);
         server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
@@ -44,6 +46,18 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
     }
 
     static int Asked(JsonArray updates) => updates.Count(u => (int)u!["update"]! == 11);
+
+    int GalleryTotal() => (int)JsonNode.Parse(state.GalleryListReply(ME, []))!["total"]!;
+
+    /// <summary>`n` photo requests of `who` as a heartbeat stores them, dated `ts`.</summary>
+    void Requests(int n, double ts, long who = ME)
+    {
+        using var con = state.Store.Open(who);
+        con.Begin();
+        for (var i = 0; i < n; i++)
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 4, '{\"event\": 4}', ?)", ts);
+        con.Commit();
+    }
 
     [Fact]
     public void APictureOrThumbnailLargerThanAGameWindowIsRefusedAndTheLargestWindowIsStored()
@@ -167,6 +181,78 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void AnIdenticalRetryNeedsNoRoomWhileANewPartStillDoesAtTheFloor()
+    {
+        var picture = PhotoJpeg();
+        var u11 = Ask();
+        free = State.ShotMinFreeBytes + picture.Length;  // room for this one
+        Assert.Equal(200, Upload(u11, picture));
+        free = State.ShotMinFreeBytes;  // the volume is at its floor now
+        Assert.Equal(200, Upload(u11, picture));  // the game's retry of a reply it lost: nothing to write
+        Assert.Equal(404, Upload(u11, PhotoJpeg(160, 90, 2), "thumb_url"));  // a new part would go below the floor
+        Assert.Single(Stored());
+    }
+
+    [Fact]
+    public async Task TwoUploadsThatEachFitTheFreeSpaceButNotBothAreNotBothStored()
+    {
+        state.CreateAccount(Other, "other");
+        var mine = Ask();
+        var theirs = Reply(state.HeartbeatReply(Other, Events(O("""{"event": 4, "hash": 1, "photo_type": 2, "individual": 97}"""))))["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!;
+        var picture = PhotoJpeg();
+        // room for one picture, measured as the volume would: what is stored is taken from it; the slow check lets a writer that is not held back see the room before the other has written
+        probe = () =>
+        {
+            Thread.Sleep(100);
+            return State.ShotMinFreeBytes + picture.Length - Stored().Sum(f => new FileInfo(f).Length);
+        };
+        var statuses = await Task.WhenAll(Task.Run(() => Upload(mine, picture)), Task.Run(() => state.UploadReply(Other, Query(theirs), picture).Status));
+        Assert.Equal([200, 404], statuses.Order().ToArray());
+        Assert.Single(Stored());
+    }
+
+    [Fact]
+    public void ARetryCompletesAPictureStoredButNeverLinkedSoTheGalleryShowsIt()
+    {
+        var picture = PhotoJpeg(fill: 1);
+        var u11 = Ask();
+        Assert.Equal(200, Upload(u11, picture));
+        Assert.Equal(1, GalleryTotal());
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            con.Exec("UPDATE photos SET file = NULL WHERE account_id = $a");  // the process stopped after the file was moved and before the row was committed
+            con.Commit();
+        }
+        Assert.Equal(0, GalleryTotal());
+        Assert.Equal(200, Upload(u11, picture));
+        Assert.Equal(1, GalleryTotal());
+        Assert.Single(Stored());
+    }
+
+    [Fact]
+    public void AThumbnailNeverTakesTheLastUploadOrTheBytesOfItsPictureButAPictureMayTakeThePlaceOfItsThumbnail()
+    {
+        // one upload of 4 left: thumbnail first, then the picture
+        for (var hash = 1; hash <= 3; hash++)
+            Assert.Equal(200, Upload(Ask(hash), PhotoJpeg()));
+        var last = Ask(4);
+        Assert.Equal(404, Upload(last, PhotoJpeg(160, 90, 2), "thumb_url"));
+        Assert.Equal(200, Upload(last, PhotoJpeg()));
+        Assert.Equal(4, GalleryTotal());
+        Assert.Equal(404, Upload(last, PhotoJpeg(160, 90, 2), "thumb_url"));  // the picture shows with its fallback thumbnail
+        // 48 of 100 bytes used: a thumbnail of 24 and the 30 a picture can need make 102
+        later += 86400;
+        for (var hash = 5; hash <= 6; hash++)
+            Assert.Equal(200, Upload(Ask(hash), PhotoJpeg()));
+        var next = Ask(7);
+        Assert.Equal(404, Upload(next, PhotoJpeg(160, 90, 2), "thumb_url"));
+        Assert.Equal(200, Upload(next, PhotoJpeg()));
+        Assert.Equal(200, Upload(next, PhotoJpeg(160, 90, 2), "thumb_url"));  // its picture is stored: nothing to keep for it
+        Assert.Equal(7, GalleryTotal());
+    }
+
+    [Fact]
     public void APartAlreadyStoredIsNeverReplacedByItsOwner()
     {
         var u11 = Ask();
@@ -228,23 +314,25 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void AHuntAsksForAtMostItsPhotosAndThePastOnesAreDiscardedWithOneAlertAndTheNextHuntCountsAgain()
+    public void AHuntAsksForAtMostItsPhotoRequestsWhateverBecameOfThePhotosAndThePastOnesAreDiscardedWithOneAlert()
     {
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
-        using (var con = state.Store.Open(ME))
-        {
-            con.Begin();
-            for (var n = 1; n < State.PhotosPerHunt; n++)
-                con.Exec("INSERT INTO photos (account_id, photo_type, ts) VALUES ($a, 1, (SELECT MAX(start_ts) FROM expeditions WHERE account_id = $a))");
-            con.Commit();
-        }
+        Requests(State.PhotosPerHunt - 1, Py.Now());
         Assert.Equal(1, Asked(Hb(O("""{"event": 4, "hash": 1, "photo_type": 1}"""))));  // the hunt's last one
         var refused = Hb(O("""{"event": 4, "hash": 2, "photo_type": 1}"""), O("""{"event": 4, "hash": 3, "photo_type": 1}"""));
         Assert.Equal(0, Asked(refused));
         // the game keeps a photo request pending until it gets a link or a discard: each refused one gets its discard
         Assert.Equal([2, 3], refused.Where(u => (int)u!["update"]! == 12).Select(u => (int)u!["hash"]!).ToArray());
-        Assert.Equal(State.PhotosPerHunt, PhotoRows());
+        Assert.Equal(1, PhotoRows());  // only the taken request has a row
         Assert.Equal([(ME, $"{State.PhotosPerHunt} photos a hunt")], alerts);
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            con.Exec("DELETE FROM photos WHERE account_id = $a");  // a deleted photo does not give its request back
+            con.Commit();
+        }
+        Assert.Equal(0, Asked(Hb(O("""{"event": 4, "hash": 4, "photo_type": 1}"""))));
+        Requests(1, Py.Now() + 3600);  // the old hunt's last request is dated after the next hunt starts: its place is the event's, not its time
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
         Assert.Equal(1, Asked(Hb(O("""{"event": 4, "hash": 3, "photo_type": 1}"""))));
     }

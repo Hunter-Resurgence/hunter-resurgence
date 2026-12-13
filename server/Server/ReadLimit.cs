@@ -41,10 +41,10 @@ public sealed partial class State
     // deleted meanwhile (here or by the command line) never pass to another account that takes its id again the same day
     Dictionary<long, (int Reads, int Peak, long Born)> readDays = [];
     long readDay = long.MinValue;
-    readonly Dictionary<long, Queue<(double At, long Bytes)>> photosSent = [];
+    readonly Dictionary<long, List<(double At, long Bytes)>> photosSent = [];
 
-    /// <summary>The daily caps of <see cref="PhotoTake"/>: <see cref="PhotosPerDay"/> and <see cref="PhotoBytesPerDay"/>; the tests lower them.</summary>
-    internal (int Uploads, long Bytes) PhotoDayCaps { get; init; } = (PhotosPerDay, PhotoBytesPerDay);
+    /// <summary>The daily caps of <see cref="PhotoTake"/>: <see cref="PhotosPerDay"/> and <see cref="PhotoBytesPerDay"/>, and the bytes a thumbnail leaves for its picture (<see cref="PhotoMaxBytes"/>); the tests lower them.</summary>
+    internal (int Uploads, long Bytes, long Picture) PhotoDayCaps { get; init; } = (PhotosPerDay, PhotoBytesPerDay, PhotoMaxBytes);
 
     /// <summary>Count one profile or hunt read of the account: false, nothing counted, past <see cref="ReadsPerMinute"/> in the last minute or, when set, <see cref="ReadRefusePerDay"/> today
     /// (the route answers 429 `rate_limited`, or the game's empty reply). The 60th read of a minute and the 600th of a day alert (<see cref="ReadAlert"/>) and are answered. The check and the count are one step under the lock,
@@ -179,19 +179,30 @@ public sealed partial class State
         }
     }
 
-    /// <summary>Count one game photo upload of `bytes` by the account: false, nothing counted, past <see cref="PhotoDayCaps"/> (uploads or bytes) in the last day. No alert: the caller raises it (<see cref="Refused"/>, not a refused read for rule A) once its transaction is done.</summary>
-    bool PhotoTake(long account, long bytes)
+    /// <summary>Count one game photo upload of `bytes` by the account: false, nothing counted, past <see cref="PhotoDayCaps"/> (uploads or bytes) in the last day. A thumbnail whose picture is not stored yet (`pendingPicture`)
+    /// is taken only when the picture can follow it, one more upload and <see cref="PhotoDayCaps"/>'s `Picture` bytes (a picture is at most that) still free: it never takes the picture's place, but a picture may take a thumbnail's.
+    /// No alert: the caller raises it (<see cref="Refused"/>, not a refused read for rule A) once its transaction is done.</summary>
+    bool PhotoTake(long account, long bytes, bool pendingPicture)
     {
         lock (readTimes)
         {
             var now = Clock();
             if (!photosSent.TryGetValue(account, out var sent))
-                photosSent[account] = sent = new();
-            while (sent.Count > 0 && now - sent.Peek().At >= 86400) sent.Dequeue();
-            if (sent.Count >= PhotoDayCaps.Uploads || sent.Sum(s => s.Bytes) + bytes > PhotoDayCaps.Bytes) return false;
-            sent.Enqueue((now, bytes));
+                photosSent[account] = sent = [];
+            sent.RemoveAll(s => now - s.At >= 86400);
+            var (uploads, spare) = pendingPicture ? (2, PhotoDayCaps.Picture) : (1, 0L);
+            if (sent.Count + uploads > PhotoDayCaps.Uploads || sent.Sum(s => s.Bytes) + bytes + spare > PhotoDayCaps.Bytes) return false;
+            sent.Add((now, bytes));
             return true;
         }
+    }
+
+    /// <summary>Undo a <see cref="PhotoTake"/> of `bytes` whose file was never written.</summary>
+    void PhotoGiveBack(long account, long bytes)
+    {
+        lock (readTimes)
+            if (photosSent.TryGetValue(account, out var sent) && sent.FindLastIndex(s => s.Bytes == bytes) is >= 0 and var at)
+                sent.RemoveAt(at);
     }
 
     /// <summary>A refusal: raises <see cref="ReadAlert"/> for the account and the cap's `limit` at most once an hour; always false.</summary>

@@ -112,9 +112,12 @@ public sealed partial class State
     /// <summary>The free bytes of the data volume; the tests replace it.</summary>
     internal Func<long>? ShotFreeBytes { get; set; }
 
+    // the check of the free space and the write of a file are one step under it, for every file bound by ShotMinFreeBytes (a trophy shot kept for the operator, a game photo): two writers never both fit in what is left
+    readonly object diskWrite = new();
+
     long ShotFree() => ShotFreeBytes?.Invoke() ?? new DriveInfo(Path.GetFullPath(Path.GetDirectoryName(photosDir) is { Length: > 0 } dir ? dir : ".")).AvailableFreeSpace;
 
-    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; <see cref="UploadReply"/> with the photo it got.</summary>
+    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; the writes (<see cref="Keep"/>, <see cref="SavePhoto"/>) ask again with the file, under <c>diskWrite</c>.</summary>
     public bool ShotDiskRoom(long add) => ShotFree() - add >= ShotMinFreeBytes;
     // the time of a file's name (the PC's clock) against the kill's (UTC): the file is named when the player accepts the picture, a few minutes at most after the kill, and the kill's own time can be
     // a little later than the picture's; the zone is any a PC can have (whole hours, and the half and three-quarter hours of a few countries), which is all the time tells apart
@@ -347,7 +350,6 @@ public sealed partial class State
         name = CleanShotName(name);  // the name is shown to the operator: no character that hides or reorders text
         if (ParseShotName(name) is not { } shot) return new(400, "invalid", "The file name is not a trophy shot's: `date time - reserve - animal (score).jpg`.");
         if (ShotJpeg.Refuse(data) is { } why) return new(400, "invalid", why);
-        if (!ShotDiskRoom(data.Length)) return ShotPaused;
         var sha = Convert.ToHexStringLower(SHA256.HashData(data));  // its segments are the game's encoder's: it is stored as it is
         lock (ShotLock(account))
         {
@@ -510,8 +512,16 @@ public sealed partial class State
         var row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
         try
         {
-            Directory.CreateDirectory(ShotsDir);
-            File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
+            lock (diskWrite)
+            {
+                if (!ShotDiskRoom(clean.Length))
+                {
+                    con.Exec("DELETE FROM local_shots WHERE id = ?", row);
+                    return ShotPaused;
+                }
+                Directory.CreateDirectory(ShotsDir);
+                File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
+            }
         }
         catch
         {

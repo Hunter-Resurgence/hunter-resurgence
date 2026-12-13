@@ -54,6 +54,26 @@ public class MpTrophyShotTests : StateTestBase
 
     string Photo(long who, int individual, int type = 2) => Upload(who, individual, type).Path;
 
+    [Fact]
+    public void TestAHarvestersPhotoRequestsCountForHisHuntAndNeverUseUpTheShootersLinks()
+    {
+        Beat(GUEST, Spawn(460), Hit(460));
+        Beat(HOST, Skinned(460));
+        using (var con = state.Store.Open(HOST))
+        {
+            con.Begin();
+            for (var n = 1; n < State.PhotosPerHunt; n++)
+                con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 4, '{\"event\": 4}', 1000000)");
+            con.Commit();
+        }
+        var shot = Photo(HOST, 460);  // the harvester's 2000th request: its photo is a row of the shooter's
+        Assert.StartsWith($"/photos/{GUEST}/", shot);
+        // his 2001st is discarded though no row of his own holds the photos he asked for
+        Assert.Contains(Beat(HOST, O("""{"event": 4, "hash": 9, "photo_type": 1}""")), u => Py.Eq(u!["update"], 12));
+        // the shooter's own request still gets its link
+        Assert.Contains(Beat(GUEST, O("""{"event": 4, "hash": 9, "photo_type": 1}""")), u => Py.Eq(u!["update"], 11));
+    }
+
     JsonArray Gallery(long account) => JsonNode.Parse(state.GalleryListReply(account, []))!["photos"]!.AsArray();
 
     JsonArray WebRows(long account) => state.PublicGallery(account, 1, "https://web.test", account)["rows"]!.AsArray();
