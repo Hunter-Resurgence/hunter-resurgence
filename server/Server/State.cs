@@ -983,6 +983,7 @@ public sealed partial class State
                     names.Add(new JsonObject { ["define"] = C(i["define"]), ["item_id"] = C(i["id"]), ["name"] = C(i["name"]), ["variationName"] = C(i["variationname"]) });
         }
         Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
+        games.Hidden = Store.HiddenAmong;
         if (upkeep)
         {
             Store.PurgeExpired();

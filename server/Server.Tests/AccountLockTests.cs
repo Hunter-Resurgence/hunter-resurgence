@@ -163,6 +163,117 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal("2 viewer_one,recruit_one", Listed());  // the count does not tell that someone hidden is there
     }
 
+    long OpenGame(int max = 3)
+    {
+        state.HostGame(Viewer, "host-session", Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp&max_players={max}"));
+        state.HeartbeatReply(Viewer, Events(JsonNode.Parse("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")!));
+        return (long)Reply(state.NetworkListReply())[0]!["id"]!;
+    }
+
+    (string? Error, string? Session) Join(long who, long game) => state.JoinGame(who, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={game}&loadout_id=0"));
+
+    [Fact]
+    public void TestAGuestAcceptedBeforeTheLockIsToldNothingOfTheLockedHost()
+    {
+        Players();
+        var game = OpenGame();
+        var (error, session) = Join(Target, game);
+        Assert.Null(error);
+        var before = Reply(state.ConnectReply(Target, session))["network"]!;
+        Assert.Equal((false, Viewer), ((bool)before["singleplayer"]!, (long)before["host"]!));
+        Assert.Equal("viewer_one", (string)before["clients"]![0]!["handle"]!);
+
+        Assert.Equal(200, Locks.LockAccount(state, "viewer_one", "a dispute").Status);  // the operator's command, the guest's session stays valid
+        var after = Reply(state.ConnectReply(Target, session))["network"]!;
+        Assert.True((bool)after["singleplayer"]!);
+        Assert.Null(after["clients"]);  // no host id, handle or address
+        Assert.Empty(Reply(state.NetworkListReply()).AsArray());
+        Assert.Equal(0L, state.OnlineCounts().Games);  // the games count is the list's
+    }
+
+    [Fact]
+    public void TestALockedPlayerCountsTowardNoCapacityAndLeavesRoomForAnEligibleViewer()
+    {
+        Players();
+        state.CreateAccount(Recruit, "recruit_one", SteamOther);
+        state.CreateAccount(Late, "late_one", SteamLate);
+        var game = OpenGame();
+        Assert.Null(Join(Target, game).Error);
+        Assert.Null(Join(Recruit, game).Error);
+        Assert.Equal("full", Join(Late, game).Error);
+        Lock();  // locked_one's seat is free for everyone else
+        Assert.Null(Join(Late, game).Error);
+        var members = Reply(state.NetworkListReply(Late))[0]!;
+        Assert.Equal((3L, "viewer_one,recruit_one,late_one"), ((long)members["clients_len"]!, string.Join(",", HandlesOf(members["clients"]))));
+    }
+
+    [Fact]
+    public void TestABanAddedToALockKeepsTheHostBansListTheRecruiterAndTheCodeAsTheLockHidesThem()
+    {
+        // the host bans list and the recruiter shown to a recruit read the lock itself, never the flag a ban on top replaces
+        Players();
+        state.CreateAccount(Recruit, "recruit_one", SteamOther);
+        state.CreateAccount(Late, "late_one", SteamLate);
+        state.LoadReferral(JsonNode.Parse("{}"));
+        Assert.Equal("ok", state.EnterReferralCode(Target, (string)state.ReferralStatus(Viewer, Site)["code"]!).Status);
+        var code = (string)state.ReferralStatus(Target, Site)["code"]!;
+        Assert.Equal("ok", state.EnterReferralCode(Recruit, code).Status);
+        state.Store.BanFromGames(Viewer, Target);
+        Lock();
+        Assert.Equal(200, AdminApi.Ban(state, "locked_one", "cheated").Status);  // the flag is 1 now
+        Assert.Empty(HandlesOf(state.WebBans(Viewer, Site)["bans"]));
+        Assert.False(state.WebUnban(Viewer, "locked_one"));  // the edge stays, the player cannot even name it
+        Assert.Empty(HandlesOf(state.ReferralStatus(Viewer, Site)["recruits"]));
+        Assert.Null(state.ReferralStatus(Recruit, Site)["recruiter"]);
+        Assert.Equal("unknown", state.EnterReferralCode(Late, code).Status);  // never `banned`
+    }
+
+    [Fact]
+    public void TestALockAddedToABanHidesWhatABanAloneShows()
+    {
+        Players();
+        state.CreateAccount(Late, "late_one", SteamLate);
+        state.LoadReferral(JsonNode.Parse("{}"));
+        var code = (string)state.ReferralStatus(Target, Site)["code"]!;
+        state.Store.BanFromGames(Viewer, Target);
+        Assert.Equal(200, AdminApi.Ban(state, "locked_one", "cheated").Status);  // a ban alone: the code reads banned and the edge is listed
+        Assert.Equal("banned", state.EnterReferralCode(Late, code).Status);
+        Assert.Equal(["locked_one"], HandlesOf(state.WebBans(Viewer, Site)["bans"]));
+        Lock();  // the lock is added to the ban: the flag stays 1
+        Assert.Equal("unknown", state.EnterReferralCode(Late, code).Status);
+        Assert.Empty(HandlesOf(state.WebBans(Viewer, Site)["bans"]));
+        Assert.True(state.Store.AccountLocked(Target));
+    }
+
+    [Fact]
+    public void TestNothingIssuedDuringALockComesAliveAtTheUnlockOrAcrossARestart()
+    {
+        Players();
+        Lock();
+        Assert.Null(state.Store.ResolveWebSession(state.Store.CreateWebSession(Target, TimeSpan.FromDays(1))));
+        state.Store.AddToken("a-game-token", Target, TimeSpan.FromDays(1));
+        Assert.Equal((0L, 0L), (Count("web_sessions", Target), Count("tokens", Target)));  // not even kept
+        void Leftover()
+        {
+            using var con = state.Store.Open();  // what a race with the lock, or an older server, leaves behind
+            con.Exec("INSERT OR REPLACE INTO web_sessions (hash, account_id, expires_ts) VALUES (?, ?, 4102444800)", Store.Hash("late-cookie"), Target);
+            con.Exec("INSERT OR REPLACE INTO tokens (hash, account_id, created_ts, expires_ts) VALUES (?, ?, 0, 4102444800)", Store.Hash("late-token"), Target);
+        }
+        Leftover();
+        Assert.Null(state.Store.ResolveWebSession("late-cookie"));  // unusable while locked
+        using (var con = state.Store.Open())
+        {
+            con.Begin();
+            Locks.Migrate(con);  // the start of the server ends it
+            con.Commit();
+        }
+        Assert.Equal((0L, 0L), (Count("web_sessions", Target), Count("tokens", Target)));
+        Leftover();
+        Unlock();
+        Assert.Null(state.Store.ResolveWebSession("late-cookie"));
+        Assert.Equal((0L, 0L), (Count("web_sessions", Target), Count("tokens", Target)));  // the player signs in again
+    }
+
     // ---- what a lock changes, and what it does not
 
     [Fact]
@@ -593,6 +704,7 @@ public class AccountLockCommandTests : IDisposable
         var lifted = Ok("admin", "unlock-account", "alice");
         Assert.Equal($"lifted the lock of Steam id {AliceSteam} and its account {Alice}: the player signs in again", lifted[0]);
         Assert.Contains("admin referral pay-qualified", Assert.Single(lifted.Skip(1)));  // the reminder: nothing skipped is paid by itself
+        Assert.Contains("admin referral pay-welcome", lifted[1]);
         Assert.Contains("admin bounty pay", lifted[1]);
         Assert.Equal($"Steam id {AliceSteam} is not locked", Fails("admin", "unlock-account", AliceSteam));
         Assert.Equal("no account nobody", Fails("admin", "lock-account", "nobody"));

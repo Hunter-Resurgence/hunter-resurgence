@@ -1285,6 +1285,24 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
+    public void AWelcomeRewardSkippedWhileTheRecruitIsLockedIsPaidAfterTheUnlockByPayWelcome()
+    {
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);  // entered while the reward was unset: no welcome_ts
+        Referral("""{"recruit_reward": {"gm": 7}}""");
+        var gm = Gm(b);
+        Assert.Equal(200, Locks.LockAccount(state, "bob", null).Status);
+        Assert.Equal(["dry run: 0 to pay; add --apply to pay"], state.PayWelcomeRewards(apply: false));  // skipped while locked
+        Assert.Equal(["paid 0"], state.PayWelcomeRewards(apply: true));
+        Assert.Equal(gm, Gm(b));
+
+        Assert.Equal(200, Locks.UnlockAccount(state, "bob").Status);
+        Assert.Contains("bob: would pay 7 gm$", state.PayWelcomeRewards(apply: false)[0]);  // the entry is still unpaid and now payable
+        Assert.Equal("paid 1", state.PayWelcomeRewards(apply: true)[^1]);
+        Assert.Equal(gm + 7, Gm(b));
+    }
+
+    [Fact]
     public void TheStartPassAndAnAdminProcessSettleNothingOnlyTheServingServerDoes()
     {
         Referral("""{"tiers": [{"recruits": 1, "reward": null}]}""");

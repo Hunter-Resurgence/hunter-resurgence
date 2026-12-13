@@ -12,6 +12,9 @@ public static class Locks
     /// with no check of its own, and an older server takes it for a ban; what is the ban's alone (`banned = 1`: the ban's refusal and referral rules) is not the lock's.</summary>
     public const long Flag = 2;
 
+    /// <summary>SQL: the account row aliased <paramref name="account"/> belongs to a locked Steam id. The one test of every lock-specific rule (what a lock hides, refuses or keeps), never the flag: a ban on top of a lock sets the flag to 1 while the lock stays.</summary>
+    public static string Of(string account = "a") => $"EXISTS (SELECT 1 FROM locked_accounts lk WHERE lk.steam_id64 = {account}.steam_id64)";
+
     // locked_accounts: the Steam ids locked, not tied to an account row (as banned_steam: a delete of the account does not lift it, and a new account of the Steam id is made with the flag, Store.CreateAccount).
     // Every start, guarded by IF NOT EXISTS (Store.Version unchanged).
     const string Tables = "CREATE TABLE IF NOT EXISTS locked_accounts (steam_id64 TEXT PRIMARY KEY, ts INTEGER NOT NULL, reason TEXT NOT NULL) WITHOUT ROWID;";
@@ -21,10 +24,10 @@ public static class Locks
     public static void Migrate(Db con)
     {
         con.Script(Tables);
-        foreach (var r in con.Rows("SELECT a.id FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64 WHERE a.banned = 0 ORDER BY a.id"))
+        foreach (var r in con.Rows("SELECT a.id, a.banned FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64 ORDER BY a.id"))
         {
-            Console.WriteLine($"locks: account {r[0]} of a locked Steam id had no flag, locked again");
-            Lock(con, (long)r[0]);
+            if ((long)r[1] == 0) Console.WriteLine($"locks: account {r[0]} of a locked Steam id had no flag, locked again");
+            Lock(con, (long)r[0]);  // also ends the sessions an older server made for a flagged account, so the unlock gives none back
         }
     }
 
@@ -79,7 +82,8 @@ public static class Locks
         return account;
     }
 
-    /// <summary>Lift the lock of the Steam id and of its current account, if any: the flag goes (a ban's stays) and its board rows are made again. Its sessions are not given back. False: it was not locked.</summary>
+    /// <summary>Lift the lock of the Steam id and of its current account, if any: the flag goes (a ban's stays) and its board rows are made again. Its sessions and tokens are ended once more in the same transaction, so a credential
+    /// made during the lock (a race with it, an older server's) does not come alive with the flag gone. False: it was not locked.</summary>
     public static bool UnlockSteam(this Store store, string steam)
     {
         using var con = store.Open();
@@ -88,6 +92,7 @@ public static class Locks
         if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steam) is long id)
         {
             con.Exec("UPDATE accounts SET banned = 0 WHERE id = ? AND banned = ?", id, Flag);
+            Store.EndSessions(con, id);
             Aggregates.Rebuild(con, id);
         }
         con.Commit();

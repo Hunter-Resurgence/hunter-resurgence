@@ -73,6 +73,10 @@ public sealed class Games
     /// <summary>The punch-through server's clients (the `natpt_clients_file` setting); null: an IPv6 address stays as it is.</summary>
     public NatClients? Nat { get; set; }
 
+    /// <summary>Which of the accounts are banned or locked (<see cref="Store.HiddenAmong"/>); null: none is. <see cref="Retire"/> takes such a member out of its session and ends the session of such a host, so every count, list, join, connect and credit
+    /// below sees only the players another player may see.</summary>
+    public Func<IEnumerable<long>, HashSet<long>>? Hidden { get; set; }
+
     static bool IsIpv6(string? ip) => IPAddress.TryParse(ip, out var address) && address.AddressFamily == AddressFamily.InterNetworkV6;
 
     /// <summary>Seconds a network id stays its first reporter's after the punch-through server stopped listing it (a game's id is made at its start, so a later game has another).</summary>
@@ -166,7 +170,21 @@ public sealed class Games
                 foreach (var m in g.Members.Where(m => m != g.Members[0] && m.Seen is null && Gone(m, now))) JoinFailed(g.Host, m.Account, now);
                 changed |= g.Members.RemoveAll(m => m != g.Members[0] && Gone(m, now)) > 0;
             }
-        if (changed) Save();
+        if (Retire() | changed) Save();
+    }
+
+    /// <summary>A banned or locked account is in no session: its own ends with it (the games of a host hidden since are gone for everyone, a guest accepted before the lock is no longer told who hosts) and a hidden guest leaves the others'
+    /// (it counts toward no capacity or list). Read from the database at every use, so a lock or ban by the command line takes hold at the next request. True when something changed (the caller saves). Inside the lock.</summary>
+    bool Retire()
+    {
+        if (Hidden is not { } hiddenAmong || games.Count == 0) return false;
+        var hidden = hiddenAmong(games.Values.SelectMany(g => g.Members.Select(m => m.Account)));
+        if (hidden.Count == 0) return false;
+        var changed = false;
+        foreach (var g in games.Values.ToList())
+            if (hidden.Contains(g.Host)) changed |= games.Remove(g.Id);
+            else changed |= g.Members.RemoveAll(m => hidden.Contains(m.Account)) > 0;
+        return changed;
     }
 
     string? file;
@@ -242,7 +260,11 @@ public sealed class Games
     /// <summary>A copy of the session the account is in (its players with when they joined), or null when it is in none.</summary>
     public Game? SnapshotOf(long account)
     {
-        lock (gate) return Of(account)?.Copy();
+        lock (gate)
+        {
+            if (Retire()) Save();
+            return Of(account)?.Copy();
+        }
     }
 
     /// <summary>Whether both accounts are members of one session at `now`: the silent members and sessions are dropped first (<see cref="Prune"/>), so a session that expired without a disconnect gives nobody a right before another request prunes it.</summary>
@@ -447,7 +469,7 @@ public sealed partial class State
     public (string? Error, string? Session) JoinGame(long account, byte[] formBody, Req? from = null, Store.Credential? under = null)
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
-        if (Num(Form1(form, "network_id")) is not { } id || games.Find(Clock(), id) is { } target && Store.Hidden(target.Host)) return ("gone", null);
+        if (Num(Form1(form, "network_id")) is not { } id) return ("gone", null);
         var score = HunterScore(account);
         var friends = Store.FriendsOf(account, LocalAccount).Friends;  // read before the lock: every heartbeat waits on it
         var bannedBy = Store.BannedBy(account);
@@ -565,12 +587,10 @@ public sealed partial class State
         var callerPlays = website && caller is { } viewer && Store.PlaysEvents(viewer);  // read once for the list, not once per game
         var bannedBy = caller is { } me2 ? Store.BannedBy(me2) : [];
         var starts = new Lazy<Dictionary<long, List<JsonObject>>>(StartLocations);
-        // a game whose host is banned or locked since is gone for everyone, and such a member is left out (its game ends at its next request: the token is refused); the hidden accounts are read once for the list
-        var open = games.Open(Clock());
-        var hidden = Store.HiddenAmong(open.SelectMany(g => g.Members.Select(m => m.Account).Append(g.Host)));
-        return Py.DumpBytes(new JsonArray([.. open.Where(g => !hidden.Contains(g.Host)).Select(g =>
+        // a game whose host is banned or locked since is gone for everyone, and such a member is left out (<see cref="Games.Retire"/>)
+        return Py.DumpBytes(new JsonArray([.. games.Open(Clock()).Select(g =>
         {
-            var members = g.Members.Where(m => !hidden.Contains(m.Account)).ToList();
+            var members = g.Members;
             var reserve = Arr(G(application, "reserves", null)).OfType<JsonObject>().FirstOrDefault(r => TryKey(r["id"], out var k) && k == g.Reserve);
             var why = caller is { } who ? Games.Why(g, who, score, friends.Contains, bannedBy.Contains, unpunched: games.Unpunched(g)) : null;
             var shown = caller is null ? g is { Public: true, Password: "" } : why is null || g.Members.Any(m => m.Account == caller);  // the website's list shows positions to those who may join it or are in it
@@ -622,7 +642,7 @@ public sealed partial class State
     /// else the reason, `gone` (no such session) or the join's own refusal, and no items.</summary>
     public (string? Why, JsonObject? Items) GamePlaced(long caller, long id, string? password)
     {
-        if (games.Find(Clock(), id) is not { } g || Store.Hidden(g.Host)) return ("gone", null);
+        if (games.Find(Clock(), id) is not { } g) return ("gone", null);
         var why = Games.Why(g, caller, HunterScore(caller), Store.FriendsOf(caller, LocalAccount).Friends.Contains, Store.BannedBy(caller).Contains, password, games.Unpunched(g));
         return why is null ? (null, PlacedItems(g.Host, g.Reserve)) : (why, null);
     }
@@ -698,7 +718,7 @@ public sealed partial class State
     public JsonObject HarvestScreen(long account)
     {
         var screen = new JsonObject { ["taxidermy"] = HarvestScreenOwn(account) };
-        if (creditedAway.TryGetValue(account, out var shooter) && Store.HandleOf(shooter) is { } handle)  // his handle now, after a rename too
+        if (creditedAway.TryGetValue(account, out var shooter) && !Store.Hidden(shooter) && Store.HandleOf(shooter) is { } handle)  // his handle now, after a rename too; none once he is banned or locked
             screen["credited_to"] = handle;
         if (BonusAt(Clock()) is { } bonus)
             screen["bonus"] = new JsonObject { ["multiplier"] = bonus.Multiplier, ["name"] = bonus.Name };
@@ -728,6 +748,8 @@ public sealed partial class State
             return false;
         if (credit.Ignore)
             return true;
+        if (Store.Hidden(credit.Account))
+            return false;  // locked or banned since the session was read: nothing is written to it, and the harvest stays the harvester's
         var (e7, e22) = KillEvents(con, e3["individual"], Py.Dumps(e3));
         var mine = new JsonArray();
         con.Exec("SAVEPOINT credit");

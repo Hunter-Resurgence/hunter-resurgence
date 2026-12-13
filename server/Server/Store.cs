@@ -1422,7 +1422,7 @@ public sealed class Store
     public List<(long Account, long Ts)> GameBansOf(long host)
     {
         using var con = Open();
-        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND a.banned <> {Locks.Flag} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
+        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND NOT {Locks.Of()} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
     }
 
     /// <summary>The account that now holds the profile of the old user id `uid` (inside the caller's transaction): the account with that id (it kept its own, or took the
@@ -1622,18 +1622,18 @@ public sealed class Store
         return con.Scalar($"SELECT id FROM accounts WHERE {(idOrHandle is long ? "id" : "handle")} = ? AND banned = 0 AND id IS NOT ?", idOrHandle, excluded) as long?;
     }
 
-    /// <summary>Is the account banned or locked: every read of the others leaves it out (one that does not exist is not hidden: it has nothing to show).</summary>
+    /// <summary>Is the account banned or locked (the flag, or the lock row a ban on top of the lock leaves): every read of the others leaves it out (one that does not exist is not hidden: it has nothing to show).</summary>
     public bool Hidden(long id)
     {
         using var con = Open();
-        return con.Scalar("SELECT 1 FROM accounts WHERE id = ? AND banned <> 0", id) is not null;
+        return con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned <> 0 OR {Locks.Of()})", id) is not null;
     }
 
     /// <summary>The accounts of <paramref name="ids"/> that are <see cref="Hidden"/>, in one read.</summary>
     public HashSet<long> HiddenAmong(IEnumerable<long> ids)
     {
         using var con = Open();
-        return [.. con.Rows($"SELECT id FROM accounts WHERE banned <> 0 AND id IN ({string.Join(',', ids.Distinct())})").Select(r => (long)r[0]!)];  // account ids are numbers
+        return [.. con.Rows($"SELECT a.id FROM accounts a WHERE (a.banned <> 0 OR {Locks.Of()}) AND a.id IN ({string.Join(',', ids.Distinct())})").Select(r => (long)r[0]!)];  // account ids are numbers
     }
 
     /// <summary>The accounts whose handle contains the text (any case), the exact handle first, then by handle, at most `limit`; never `self`, a banned one or `excluded`.</summary>
@@ -1697,7 +1697,8 @@ public sealed class Store
         long? expires = lifetime is { } l ? now + (long)Math.Min(l.TotalSeconds, idle?.TotalSeconds ?? double.MaxValue) : idle is { } i ? now + (long)i.TotalSeconds : null;
         if (launch is not null && LaunchDeadline(con, accountId, launch) is { } deadline)
             expires = Math.Min(expires ?? deadline, deadline);  // no token outlives its launch's 7 days, whenever it was made (a refresh token, a hunt's session in a game that has run for days): the run's first rows end last, so its deadline never moves
-        var check = under is { } c ? $" WHERE EXISTS (SELECT 1 FROM {(c.WebSession ? "web_sessions" : "tokens")} WHERE hash = ?7 AND account_id = ?2 AND (expires_ts IS NULL OR expires_ts > ?3))" : "";
+        // nothing is kept for a locked account: a credential made in a race with the lock would come alive at the unlock
+        var check = $" WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND {Locks.Of()})" + (under is { } c ? $" AND EXISTS (SELECT 1 FROM {(c.WebSession ? "web_sessions" : "tokens")} WHERE hash = ?7 AND account_id = ?2 AND (expires_ts IS NULL OR expires_ts > ?3))" : "");
         return con.Exec($"INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) SELECT ?1, ?2, ?3, ?4, ?5, ?6{check}",
                         Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null, under?.Hash) > 0;
     }
@@ -1856,9 +1857,10 @@ public sealed class Store
         con.Begin();
         try
         {
-            con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts, key_jkt, key_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                     Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now, keyJkt, keyKind);
-            if (keyJkt is not null) UsedDevice(con, accountId, keyJkt, keyKind!, now);
+            // a locked account's session is not kept (the cookie then resolves to nothing): one made in a race with the lock would come alive at the unlock
+            var kept = con.Exec($"INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts, key_jkt, key_kind) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND {Locks.Of()})",
+                                Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now, keyJkt, keyKind) > 0;
+            if (kept && keyJkt is not null) UsedDevice(con, accountId, keyJkt, keyKind!, now);
             con.Commit();
         }
         catch
