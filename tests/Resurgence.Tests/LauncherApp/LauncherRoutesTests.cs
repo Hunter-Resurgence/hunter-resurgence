@@ -27,7 +27,7 @@ public sealed class LauncherRoutesTests : UiContext
         var modals = Services.GetRequiredService<Resurgence.Ui.Modals.ModalService>();
 
         exits.SetResult(crash ? new Resurgence.Services.GameExit(16002, 45, "steam", false, null, Direct: "kit") : new Resurgence.Services.GameExit(0, 1800, "steam", false, null));
-        SpinWait.SpinUntil(() => modals.Type == dialog, TimeSpan.FromSeconds(10));
+        SpinWait.SpinUntil(() => modals.Type == dialog && game.PendingExit is not null, TimeSpan.FromSeconds(10)); // Show comes before the exit is recorded
         Assert.Equal(dialog, modals.Type);
         Assert.True(modals.ClaimReportSend()); // the problem report by itself goes once
         Assert.False(modals.ClaimReportSend());
