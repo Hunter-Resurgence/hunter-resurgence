@@ -15,7 +15,9 @@ public partial class MainWindow : Window
     {
         // dev aid: resurgence-launcher.exe --mock=patch:new-patch shows a patch state, --mock=settings:first the first start dialog, --mock=session:signup an account without a username
         var mock = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--mock="))?[7..];
-        var services = LauncherServices.Build(mock, Settings.Load().ServerUrl);
+        var server = Settings.Load().ServerUrl;
+        var services = LauncherServices.Build(mock, server);
+        if (mock is null && server is not null) _ = LauncherServices.Keys.Get();  // the device key, opened or made in the background before a page needs it (docs/launcher.md#device-key)
         this.services = services;
         log = services.GetRequiredService<ILogger<MainWindow>>();
         env = services.GetRequiredService<LauncherEnv>();

@@ -12,7 +12,8 @@ namespace Resurgence.Launcher;
 
 /// <summary>The launcher's device key (docs/launcher.md#device-key): one key per Windows user that cannot be exported, ECDSA P-256 in the PC's TPM (Microsoft Platform Crypto Provider), RSA-2048 there when the TPM has no ECC,
 /// else ECDSA P-256 in the Microsoft Software Key Storage Provider. A key counts only when it can be opened again after it was made (Wine makes keys it does not keep): without one the launcher binds nothing and its session works
-/// unbound, as an older launcher's. The server keeps only the public key's thumbprint.</summary>
+/// unbound, as an older launcher's. A key that is kept is never replaced because its store failed once (a busy TPM): only a key that cannot sign several times in a row is made again (<see cref="DeviceKeySource"/>).
+/// The server keeps only the public key's thumbprint.</summary>
 public sealed class DeviceKey : IDisposable
 {
     public const string DefaultName = "HunterResurgence.Device";
@@ -56,124 +57,248 @@ public sealed class DeviceKey : IDisposable
         return Base64Url.EncodeToString(ec.SignData(data, HashAlgorithmName.SHA256));
     }
 
-    /// <summary>Removes the key from its store (the tests' own keys only).</summary>
+    /// <summary>Removes the key from its store (a key that cannot sign, before a new one; the tests' own keys).</summary>
     public void Delete() => key.Delete();
 
     public void Dispose() => key.Dispose();
 
-    /// <summary>The Windows user's key named <paramref name="name"/>: the one kept in <paramref name="providers"/> (default: the TPM's, then the software one), else a new one in the first that makes one and keeps it; null when none does.</summary>
+    static readonly CngProvider[] Providers = [Platform, CngProvider.MicrosoftSoftwareKeyStorageProvider];
+
+    /// <summary>The Windows user's key named <paramref name="name"/>: the one kept in <paramref name="providers"/> (default: the TPM's, then the software one), else a new one in the first that makes one and keeps it; null when none does.
+    /// A kept key that does not open (its store busy) is tried twice more and then left for this run: null, never a new key over it. Never throws.</summary>
     public static DeviceKey? Open(ILogger log, string name = DefaultName, IReadOnlyList<CngProvider>? providers = null)
     {
-        providers ??= [Platform, CngProvider.MicrosoftSoftwareKeyStorageProvider];
-        foreach (var provider in providers)
-            if (Existing(name, provider) is { } kept) return kept;
+        try
+        {
+            foreach (var provider in providers ?? Providers)
+            {
+                bool kept;
+                try { kept = CngKey.Exists(name, provider); }
+                catch (Exception e)  // a store this PC does not have (no TPM): the next one
+                {
+                    log.LogInformation("Device key: no {Provider} ({Error})", provider.Provider, e.GetType().Name);
+                    continue;
+                }
+                if (!kept) continue;
+                for (var tries = 1; ; tries++)
+                    try { return Opened(name, provider); }
+                    catch (Exception e)
+                    {
+                        if (tries == 3)
+                        {
+                            log.LogWarning("Device key: the kept key does not open ({Error}), none this run", e.GetType().Name);
+                            return null;
+                        }
+                        Thread.Sleep(1000);
+                    }
+            }
+            return Make(log, name, providers ?? Providers, overwrite: false);
+        }
+        catch (Exception e)
+        {
+            log.LogWarning("Device key: none ({Error})", e.GetType().Name);
+            return null;
+        }
+    }
+
+    /// <summary>A new key in place of <paramref name="broken"/>, which cannot sign (a TPM reset or cleared under its key): deleted, then made again as <see cref="Open"/> makes one. Null when none is made. Never throws.</summary>
+    public static DeviceKey? Renew(ILogger log, DeviceKey broken, string name = DefaultName, IReadOnlyList<CngProvider>? providers = null)
+    {
+        try
+        {
+            try { broken.Delete(); }
+            catch (Exception e) { log.LogInformation("Device key: the old key was not deleted ({Error})", e.GetType().Name); }
+            return Make(log, name, providers ?? Providers, overwrite: true);
+        }
+        catch (Exception e)
+        {
+            log.LogWarning("Device key: none ({Error})", e.GetType().Name);
+            return null;
+        }
+    }
+
+    static DeviceKey? Make(ILogger log, string name, IReadOnlyList<CngProvider> providers, bool overwrite)
+    {
         foreach (var provider in providers)
             foreach (var algorithm in provider == Platform ? new[] { CngAlgorithm.ECDsaP256, CngAlgorithm.Rsa } : [CngAlgorithm.ECDsaP256])
             {
                 try
                 {
-                    var made = new CngKeyCreationParameters { Provider = provider, ExportPolicy = CngExportPolicies.None, KeyUsage = CngKeyUsages.Signing, KeyCreationOptions = CngKeyCreationOptions.OverwriteExistingKey };
+                    var made = new CngKeyCreationParameters { Provider = provider, ExportPolicy = CngExportPolicies.None, KeyUsage = CngKeyUsages.Signing, KeyCreationOptions = overwrite ? CngKeyCreationOptions.OverwriteExistingKey : CngKeyCreationOptions.None };
                     if (algorithm == CngAlgorithm.Rsa) made.Parameters.Add(new CngProperty("Length", BitConverter.GetBytes(2048), CngPropertyOptions.None));
                     CngKey.Create(algorithm, name, made).Dispose();
-                }
-                catch (Exception e) when (e is CryptographicException or PlatformNotSupportedException)
-                {
-                    log.LogInformation("Device key: {Provider} made no {Algorithm} key ({Error})", provider.Provider, algorithm.Algorithm, e.HResult);
-                    continue;
-                }
-                if (Existing(name, provider) is { } key)
-                {
+                    var key = Opened(name, provider);
                     log.LogInformation("Device key: made ({Kind}, {Algorithm})", key.Kind, algorithm.Algorithm);
                     return key;
                 }
-                log.LogInformation("Device key: {Provider} did not keep the key it made", provider.Provider);
+                catch (Exception e)  // not made, or not kept (Wine)
+                {
+                    log.LogInformation("Device key: {Provider} has no {Algorithm} key ({Error})", provider.Provider, algorithm.Algorithm, e.GetType().Name);
+                }
             }
         log.LogWarning("Device key: none on this PC, the session stays unbound");
         return null;
     }
 
-    static DeviceKey? Existing(string name, CngProvider provider)
+    static DeviceKey Opened(string name, CngProvider provider)
     {
-        CngKey? key = null;
+        var key = CngKey.Open(name, provider);
         try
         {
-            if (!CngKey.Exists(name, provider)) return null;
-            key = CngKey.Open(name, provider);
-            if (key.AlgorithmGroup != CngAlgorithmGroup.ECDsa && key.AlgorithmGroup != CngAlgorithmGroup.Rsa) { key.Dispose(); return null; }
+            if (key.AlgorithmGroup != CngAlgorithmGroup.ECDsa && key.AlgorithmGroup != CngAlgorithmGroup.Rsa) throw new CryptographicException("device key: not a signing key");
             return new(key, provider == Platform ? "tpm" : "soft");
         }
-        catch (Exception e) when (e is CryptographicException or PlatformNotSupportedException)
+        catch
         {
-            key?.Dispose();
-            return null;
+            key.Dispose();
+            throw;
         }
     }
 }
 
-/// <summary>The proof of the device key the launcher's session carries (docs/launcher.md#device-key): the cookie <c>hr_bound</c> on every request with the session cookie, fetched from the server (<c>/auth/device/refresh</c>, a nonce signed
-/// with the key; <c>/auth/device/bind</c> once for a session that has no key or lost its key) before the first such request and again before the first one 10 minutes later. The age is the tick count, which goes on while the PC sleeps,
-/// so after a wake the proof is fetched again before anything else goes out; the PC's clock is never read. A request that would go without a proof it needs fails as a network error instead (the server's rule E revokes a session seen
-/// with and without its proof); one goes without only when the launcher has no key, the server binds nothing (404) or refused the key.</summary>
-/// <param name="key">The device key (null: none on this PC).</param>
-/// <param name="ticks">Milliseconds that go on through sleep (<see cref="Environment.TickCount64"/>; the tests pass theirs).</param>
-public sealed class DeviceProof(Func<Task<DeviceKey?>> key, ILogger log, Func<long>? ticks = null)
+/// <summary>The device key of the process: opened or made once, in the background (the launcher starts it at its start), and made again at most once a run when it cannot sign (<see cref="DeviceKey.Renew"/>).
+/// The task never fails: no key is null.</summary>
+public sealed class DeviceKeySource(Func<DeviceKey?> open, Func<DeviceKey, DeviceKey?> renew)
 {
-    public const string Cookie = "hr_bound";
+    readonly Lock gate = new();
+    Task<DeviceKey?>? key;
+    bool renewed;
+
+    public Task<DeviceKey?> Get()
+    {
+        lock (gate) return key ??= Task.Run(() => Safe(open));
+    }
+
+    /// <summary>A new key in place of <paramref name="broken"/>; the second call of a run keeps the key it has.</summary>
+    public Task<DeviceKey?> Renew(DeviceKey broken)
+    {
+        lock (gate)
+        {
+            if (renewed && key is not null) return key;
+            renewed = true;
+            return key = Task.Run(() => Safe(() => renew(broken)));
+        }
+    }
+
+    static DeviceKey? Safe(Func<DeviceKey?> make)
+    {
+        try { return make(); }
+        catch (Exception) { return null; }  // DeviceKey.Open and Renew never throw; a test's may
+    }
+}
+
+/// <summary>The proof of the device key the launcher's session carries (docs/launcher.md#device-key): the cookie <c>hr_bound</c> on <b>every</b> request with the session cookie, so that the server's rule E (a session used with a live proof
+/// and without the cookie within 5 minutes) never sees a real launcher on its "without" side. The value is the last proof this process got, live or run out (the server counts one that ran out for neither side), or `pending` before the first.
+/// A new one is fetched in the background, never inside a request: when the last is 10 minutes old (the age is the tick count, which goes on while the PC sleeps; the PC's clock is never read), from <c>/auth/device/refresh</c>
+/// (a nonce signed with the key; <c>/auth/device/bind</c> for a session that has no key or lost it), under its own 30-second limit. A failed fetch keeps the last proof and tries again after 1, 2, 4, 8, then 10 minutes; a key that
+/// cannot sign 3 times in a row is made again once. The server's 404 (binding off, an older server) or a launcher without a key asks again in an hour; a refused key once a day.</summary>
+/// <param name="keys">The device key (null: none on this PC).</param>
+/// <param name="ticks">Milliseconds that go on through sleep (<see cref="Environment.TickCount64"/>; the tests pass theirs).</param>
+public sealed class DeviceProof(DeviceKeySource keys, ILogger log, Func<long>? ticks = null)
+{
+    public const string Cookie = "hr_bound", Pending = "pending";
 
     /// <summary>A proof is fetched again after this long (the server's lives 15 minutes).</summary>
     public static readonly TimeSpan Every = TimeSpan.FromMinutes(10);
 
+    static readonly TimeSpan Wait = TimeSpan.FromSeconds(30), Off = TimeSpan.FromHours(1), Refused = TimeSpan.FromDays(1);
+    const int SignTries = 3;
+
+    /// <summary>The proof held for a session (null: none yet), when the next fetch is due and the failed fetches in a row. Replaced whole, under the lock.</summary>
+    sealed record Held(string Session, string? Proof, long Next, int Failures);
+
     readonly Func<long> ticks = ticks ?? (() => Environment.TickCount64);
-    readonly SemaphoreSlim one = new(1, 1);
-    (string Session, string? Proof, long Next)? held;
+    readonly Lock gate = new();
+    Held? held;
+    bool fetching;
+    Task fetch = Task.CompletedTask;
+    int signFailures;  // only the one running fetch touches it
 
-    public Func<Task<DeviceKey?>> Key => key;
-
-    /// <summary>The proof to send with <paramref name="session"/> (null: none), fetched first when it is due. <paramref name="send"/> sends the key's own requests past the proof; <paramref name="like"/> is the request they copy the address and User-Agent of.</summary>
-    internal async Task<string?> For(string session, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, HttpRequestMessage like, CancellationToken ct)
+    /// <summary>The fetch running or last run (the tests wait for it).</summary>
+    internal Task Fetched
     {
-        if (held is { } h && h.Session == session && ticks() < h.Next) return h.Proof;
-        await one.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            if (held is { } again && again.Session == session && ticks() < again.Next) return again.Proof;
-            var proof = await Fetch(session, send, like, ct).ConfigureAwait(false);
-            held = (session, proof, ticks() + (long)Every.TotalMilliseconds);
-            return proof;
-        }
-        finally { one.Release(); }
+        get { lock (gate) return fetch; }
     }
 
-    /// <summary>A new proof, or null when there is none to have (no key, binding off, the session ended, the key refused). A network failure or a server error throws: the request it was for fails with it.</summary>
-    async Task<string?> Fetch(string session, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, HttpRequestMessage like, CancellationToken ct)
+    /// <summary>The value of <see cref="Cookie"/> for a request with <paramref name="session"/>, at once; starts a fetch in the background when one is due. <paramref name="send"/> sends the key's own requests past the proof;
+    /// <paramref name="like"/> is the request they take the server's address and the launcher's User-Agent from (rule D holds the session to it).</summary>
+    internal string For(string session, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, HttpRequestMessage like)
+    {
+        lock (gate)
+        {
+            if (held?.Session != session) held = new(session, null, long.MinValue, 0);  // another sign-in: its own proof
+            if (!fetching && ticks() >= held.Next)
+            {
+                fetching = true;
+                var (root, agent) = (new Uri(like.RequestUri!, "/"), like.Headers.UserAgent.ToString());
+                fetch = Task.Run(() => Refresh(session, root, agent, send));
+            }
+            return held.Proof ?? Pending;
+        }
+    }
+
+    async Task Refresh(string session, Uri root, string agent, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
+    {
+        (string? Proof, TimeSpan After)? got = null;
+        try
+        {
+            using var limit = new CancellationTokenSource(Wait);
+            got = await Ask(session, root, agent, send, limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception e)  // the network, a server error, a proxy's challenge, a limit, the key: the last proof goes on
+        {
+            log.LogInformation("Device key: no new proof ({Error}: {Message}), the last one goes on", e.GetType().Name, e.Message);
+        }
+        lock (gate)
+        {
+            if (held?.Session == session)
+            {
+                var failures = got is null ? held.Failures + 1 : 0;
+                var after = got?.After ?? TimeSpan.FromMinutes(Math.Min(10, 1 << Math.Min(failures - 1, 4)));
+                held = new(session, got?.Proof ?? held.Proof, ticks() + (long)after.TotalMilliseconds, failures);
+            }
+            fetching = false;
+        }
+    }
+
+    /// <summary>A new proof and when to ask again; no proof (null) when there is none to have: binding off, an older server, a signed-out session, no key, a refused key. Anything else throws.</summary>
+    async Task<(string? Proof, TimeSpan After)> Ask(string session, Uri root, string agent, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send, CancellationToken ct)
     {
         async Task<(HttpStatusCode Status, JsonNode? Body)> Post(string path, Dictionary<string, string> form)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(like.RequestUri!, path)) { Content = new FormUrlEncodedContent(form) };
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(root, path)) { Content = new FormUrlEncodedContent(form) };
             request.Headers.TryAddWithoutValidation("Cookie", $"{ServerSessionApi.Cookie}={session}");
             request.Headers.Add("X-Requested-With", "launcher");
-            foreach (var agent in like.Headers.UserAgent) request.Headers.UserAgent.Add(agent);  // the launcher's User-Agent: its session is held to it (rule D)
-            if (like.Headers.Host is { } host) request.Headers.Host = host;
+            request.Headers.TryAddWithoutValidation("User-Agent", agent);
             using var response = await send(request, ct).ConfigureAwait(false);
-            if ((int)response.StatusCode >= 500) throw new HttpRequestException($"device key: the server answered {(int)response.StatusCode}", null, response.StatusCode);  // a proxy's error page: as a network failure
             JsonNode? body = null;
             try { body = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)); }
             catch (JsonException) { }
             return (response.StatusCode, body);
         }
         var (status, asked) = await Post("/auth/device/refresh", []).ConfigureAwait(false);
-        if (status != HttpStatusCode.OK || (string?)asked?["nonce"] is not { } nonce)
-        {
-            log.LogInformation("Device key: no proof, the server answered {Status}", (int)status);  // 404: binding off or an older server; 401: the session ended
-            return null;
-        }
-        if (await key().ConfigureAwait(false) is not { } k) return null;  // opened only once the server asks for it
+        if (status == HttpStatusCode.NotFound) return (null, Off);  // binding off, a session that is not the launcher's own, an older server
+        if (status == HttpStatusCode.Unauthorized) return (null, Every);  // the session ended: the request itself says so
+        if (status != HttpStatusCode.OK || (string?)asked?["nonce"] is not { } nonce) throw new HttpRequestException($"the server answered {(int)status}");
+        DeviceKey? k;
+        try { k = await keys.Get().WaitAsync(ct).ConfigureAwait(false); }  // made at the launcher's start: ready by now but on a slow TPM
+        catch (Exception e) when (e is not OperationCanceledException) { k = null; }
+        if (k is null) return (null, Off);
         string sig;
-        try { sig = await Task.Run(() => k.Sign("hr-device\n" + nonce), ct).ConfigureAwait(false); }
-        catch (CryptographicException e)  // the key store failed (a busy or reset TPM): this request goes without, the next one tries again in 10 minutes
+        try
         {
-            log.LogWarning("Device key: signing failed ({Error})", e.HResult);
-            return null;
+            sig = k.Sign("hr-device\n" + nonce);
+            signFailures = 0;
+        }
+        catch (Exception e)
+        {
+            if (++signFailures >= SignTries)  // not a busy moment: the key is gone under its name (a reset TPM). One new key a run; the server takes it once in 30 days
+            {
+                signFailures = 0;
+                log.LogWarning("Device key: signing failed {Tries} times in a row ({Error}), a new key is made", SignTries, e.GetType().Name);
+                await keys.Renew(k).WaitAsync(ct).ConfigureAwait(false);  // the next fetch binds it
+            }
+            throw;
         }
         var form = new Dictionary<string, string> { ["key"] = k.Jwk, ["kind"] = k.Kind, ["nonce"] = nonce, ["sig"] = sig };
         var (got, body) = await Post("/auth/device/refresh", form).ConfigureAwait(false);
@@ -182,25 +307,29 @@ public sealed class DeviceProof(Func<Task<DeviceKey?>> key, ILogger log, Func<lo
             (got, body) = await Post("/auth/device/bind", form).ConfigureAwait(false);
             log.LogInformation("Device key: session bound ({Status})", (int)got);
         }
-        if (got == HttpStatusCode.OK && (string?)body?["bound"] is { } proof) return proof;
-        log.LogWarning("Device key: no proof, the server answered {Status} {Reason}", (int)got, (string?)body?["status"]);  // refused: another key holds the session, it goes on without a proof
-        return null;
+        if (got == HttpStatusCode.OK && (string?)body?["bound"] is { } proof) return (proof, Every);
+        if (got == HttpStatusCode.Conflict && (string?)body?["status"] == "refused")
+        {
+            log.LogWarning("Device key: the server keeps another key for this session, asked again in a day");
+            return (null, Refused);
+        }
+        throw new HttpRequestException($"the server answered {(int)got} {(string?)body?["status"]}");
     }
 }
 
-/// <summary>Adds the device key's proof (<see cref="DeviceProof"/>) to every request that carries the session cookie.</summary>
+/// <summary>Adds the device key's proof (<see cref="DeviceProof"/>) to every request that carries the session cookie, without waiting for it.</summary>
 public sealed class DeviceProofHandler(DeviceProof proof) : DelegatingHandler
 {
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel)
     {
         var prefix = ServerSessionApi.Cookie + "=";
         if (request.Headers.TryGetValues("Cookie", out var values) && string.Join("; ", values) is var cookies
-            && cookies.Split(';').Select(p => p.Trim()).FirstOrDefault(p => p.StartsWith(prefix, StringComparison.Ordinal)) is { } session
-            && await proof.For(session[prefix.Length..], (m, t) => base.SendAsync(m, t), request, cancel).ConfigureAwait(false) is { } bound)
+            && cookies.Split(';').Select(p => p.Trim()).FirstOrDefault(p => p.StartsWith(prefix, StringComparison.Ordinal)) is { } session)
         {
+            var bound = proof.For(session[prefix.Length..], (m, t) => base.SendAsync(m, t), request);
             request.Headers.Remove("Cookie");
             request.Headers.TryAddWithoutValidation("Cookie", $"{cookies}; {DeviceProof.Cookie}={bound}");
         }
-        return await base.SendAsync(request, cancel).ConfigureAwait(false);
+        return base.SendAsync(request, cancel);
     }
 }

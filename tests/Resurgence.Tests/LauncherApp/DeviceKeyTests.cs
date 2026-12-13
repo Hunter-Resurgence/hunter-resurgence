@@ -44,10 +44,11 @@ public sealed class DeviceKeyTests
     }
 
     /// <summary>The server's device routes as the launcher sees them; every other request is recorded with its cookie.</summary>
-    sealed class Server(DeviceKey key) : HttpMessageHandler
+    sealed class Server : HttpMessageHandler
     {
         public readonly List<string> Seen = [];
-        public bool Bound, Refuse, Off, Down;
+        public string? BoundTo;  // the session's key
+        public bool Refuse, Off, Down, Challenge;
         int proofs;
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -57,55 +58,74 @@ public sealed class DeviceKeyTests
             lock (Seen) Seen.Add($"{path} {cookie}");
             if (!path.StartsWith("/auth/device/", StringComparison.Ordinal)) return Json(200, "{}");
             if (Down) throw new HttpRequestException("no network");
+            if (Challenge) return Json(403, "<html>a proxy's challenge</html>");
             if (Off) return Json(404, """{"status":"off"}""");
             Assert.Equal(("launcher", "HunterResurgence-Launcher/9.9.9"), (request.Headers.GetValues("X-Requested-With").Single(), request.Headers.UserAgent.ToString()));  // rule D holds the session to the launcher's User-Agent
             var form = HttpUtility.ParseQueryString(await request.Content!.ReadAsStringAsync(ct));
             if (form["sig"] is not { } sig) return Json(200, """{"nonce":"n1"}""");
             Assert.True(Verifies(form["key"]!, "hr-device\n" + form["nonce"], sig));
-            Assert.Equal((key.Jwk, "soft"), (form["key"], form["kind"]));
-            if (path == "/auth/device/refresh" && !Bound) return Json(409, """{"status":"bind"}""");
-            if (Refuse) return Json(409, """{"status":"refused"}""");
-            Bound = true;
+            Assert.Equal("soft", form["kind"]);
+            if (path == "/auth/device/refresh" && BoundTo != form["key"]) return Json(409, """{"status":"bind"}""");
+            if (path == "/auth/device/bind" && BoundTo is not null && BoundTo != form["key"] && Refuse) return Json(409, """{"status":"refused"}""");
+            BoundTo = form["key"];
             return Json(200, $$"""{"status":"ok","bound":"proof{{++proofs}}","expires":900}""");
         }
 
         static HttpResponseMessage Json(int status, string body) => new((HttpStatusCode)status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
     }
 
+    static DeviceKey Ephemeral() => new(CngKey.Create(CngAlgorithm.ECDsaP256), "soft");  // nothing kept
+
     sealed class Fixture : IDisposable
     {
         public readonly DeviceKey? Key;
-        public readonly Server Server;
+        public readonly List<DeviceKey> Made = [];
+        public readonly Server Server = new();
+        public readonly DeviceProof Proof;
         public long Ticks = 1000;
         readonly HttpClient http;
 
-        public Fixture(bool withKey = true)
+        public Fixture(bool withKey = true, Func<DeviceKey?>? open = null)
         {
-            Key = withKey ? new DeviceKey(CngKey.Create(CngAlgorithm.ECDsaP256), "soft") : null;  // an ephemeral key: nothing kept
-            Server = new Server(Key ?? new DeviceKey(CngKey.Create(CngAlgorithm.ECDsaP256), "soft"));
-            var proof = new DeviceProof(() => Task.FromResult(Key), NullLogger.Instance, () => Ticks);
-            http = new HttpClient(new DeviceProofHandler(proof) { InnerHandler = Server }) { BaseAddress = new Uri("http://server.test") };
+            Key = withKey ? Ephemeral() : null;
+            var keys = new DeviceKeySource(open ?? (() => Key), _ =>
+            {
+                var made = Ephemeral();
+                lock (Made) Made.Add(made);
+                return made;
+            });
+            Proof = new DeviceProof(keys, NullLogger.Instance, () => Ticks);
+            http = new HttpClient(new DeviceProofHandler(Proof) { InnerHandler = Server }) { BaseAddress = new Uri("http://server.test") };
             http.DefaultRequestHeaders.UserAgent.ParseAdd("HunterResurgence-Launcher/9.9.9");
         }
 
+        /// <summary>A request and what the server saw of it; the proof fetch it started is over when it returns.</summary>
         public async Task<string> Get(string path = "/auth/me", string session = "s1")
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, path);
             if (session != "") request.Headers.Add("Cookie", $"{ServerSessionApi.Cookie}={session}");
             (await http.SendAsync(request, TestContext.Current.CancellationToken)).Dispose();
-            lock (Server.Seen) return Server.Seen[^1];
+            await Proof.Fetched;
+            lock (Server.Seen) return Server.Seen.Last(s => s.StartsWith(path + " ", StringComparison.Ordinal));
         }
+
+        public void Minutes(double minutes) => Ticks += (long)TimeSpan.FromMinutes(minutes).TotalMilliseconds;
 
         public string[] Device() { lock (Server.Seen) return [.. Server.Seen.Where(s => s.StartsWith("/auth/device/", StringComparison.Ordinal)).Select(s => s.Split(' ')[0])]; }
 
-        public void Dispose() { http.Dispose(); Key?.Dispose(); }
+        public void Dispose()
+        {
+            http.Dispose();
+            Key?.Dispose();
+            foreach (var k in Made) k.Dispose();
+        }
     }
 
     [Fact]
-    public async Task AnUnboundSessionIsBoundBeforeItsFirstRequestAndEveryRequestCarriesTheProof()
+    public async Task TheFirstRequestGoesAtOnceWithPendingWhileTheSessionIsBoundAndTheNextOnesCarryTheProof()
     {
         using var f = new Fixture();
-        Assert.Equal("/auth/me hr_session=s1; hr_bound=proof1", await f.Get());
+        Assert.Equal("/auth/me hr_session=s1; hr_bound=pending", await f.Get());  // never held up, never bare: the server counts `pending` for neither side of rule E
         Assert.Equal(["/auth/device/refresh", "/auth/device/refresh", "/auth/device/bind"], f.Device());  // a nonce, refused for an unbound session, the same signed nonce to bind
         Assert.Equal("/account/inventory hr_session=s1; hr_bound=proof1", await f.Get("/account/inventory"));
         Assert.Equal(3, f.Device().Length);  // the proof is good for 10 minutes: no new one
@@ -114,52 +134,98 @@ public sealed class DeviceKeyTests
     }
 
     [Fact]
-    public async Task AfterTenMinutesOrASleepTheProofIsFetchedAgainBeforeTheRequest()
+    public async Task AfterTenMinutesOrASleepTheLastProofGoesOnWhileANewOneIsFetched()
     {
         using var f = new Fixture();
-        f.Server.Bound = true;  // bound at the sign-in's exchange
+        f.Server.BoundTo = f.Key!.Jwk;  // bound at the sign-in's exchange
         await f.Get();
         Assert.Equal(["/auth/device/refresh", "/auth/device/refresh"], f.Device());
-        f.Ticks += (long)TimeSpan.FromMinutes(10).TotalMilliseconds - 1;
+        f.Ticks += (long)DeviceProof.Every.TotalMilliseconds - 1;
         Assert.EndsWith("hr_bound=proof1", await f.Get());
+        Assert.Equal(2, f.Device().Length);
         f.Ticks += 1 + (long)TimeSpan.FromHours(8).TotalMilliseconds;  // the PC slept for the night: the tick count went on
-        Assert.Equal("/auth/me hr_session=s1; hr_bound=proof2", await f.Get());
+        Assert.EndsWith("hr_bound=proof1", await f.Get());  // run out: the server counts it for neither side
+        Assert.EndsWith("hr_bound=proof2", await f.Get());
         Assert.Equal(4, f.Device().Length);
-        Assert.EndsWith("hr_bound=proof3", await f.Get(session: "s2"));  // a new sign-in: its own proof
+        Assert.EndsWith("hr_bound=pending", await f.Get(session: "s2"));  // a new sign-in: its own proof
+        Assert.EndsWith("hr_bound=proof3", await f.Get(session: "s2"));
     }
 
     [Fact]
-    public async Task ARefusedKeyBindingOffAndNoKeyLeaveTheRequestsWithoutAProofAndAskNoMoreForTenMinutes()
+    public async Task AFailedFetchKeepsTheLastProofAndTriesAgainAfterOneTwoAndFourMinutes()
+    {
+        using var f = new Fixture();
+        f.Server.BoundTo = f.Key!.Jwk;
+        await f.Get();
+        f.Minutes(11);  // after a wake, the network not back yet
+        f.Server.Down = true;
+        Assert.Equal("/account/inventory hr_session=s1; hr_bound=proof1", await f.Get("/account/inventory"));  // the request goes, with the last proof
+        f.Server.Down = false;
+        f.Server.Challenge = true;  // then a proxy's challenge page
+        foreach (var wait in new[] { 1, 2, 4 })
+        {
+            var asked = f.Device().Length;
+            f.Minutes(wait - 0.1);
+            Assert.EndsWith("hr_bound=proof1", await f.Get());
+            Assert.Equal(asked, f.Device().Length);  // not yet
+            f.Minutes(0.1);
+            Assert.EndsWith("hr_bound=proof1", await f.Get());
+            Assert.Equal(asked + 1, f.Device().Length);
+        }
+        f.Server.Challenge = false;
+        f.Minutes(8);
+        Assert.EndsWith("hr_bound=proof1", await f.Get());
+        Assert.EndsWith("hr_bound=proof2", await f.Get());
+    }
+
+    [Fact]
+    public async Task ARefusedKeyIsAskedAgainADayLaterAndBindingOffOrNoKeyAnHourLaterWithPendingMeanwhile()
     {
         using var refused = new Fixture();
-        refused.Server.Refuse = true;
-        Assert.Equal("/auth/me hr_session=s1", await refused.Get());
-        Assert.Equal("/auth/me hr_session=s1", await refused.Get());
-        Assert.Equal(3, refused.Device().Length);  // no loop
+        (refused.Server.BoundTo, refused.Server.Refuse) = (Ephemeral().Jwk, true);  // the session's key is another PC's
+        Assert.EndsWith("hr_bound=pending", await refused.Get());
+        refused.Minutes(23 * 60);
+        Assert.EndsWith("hr_bound=pending", await refused.Get());
+        Assert.Equal(3, refused.Device().Length);  // no loop: the server alerts once a day at most anyway
+        refused.Minutes(61);
+        await refused.Get();
+        Assert.Equal(6, refused.Device().Length);
 
         using var off = new Fixture();
         off.Server.Off = true;
-        Assert.Equal("/auth/me hr_session=s1", await off.Get());
-        Assert.Equal("/auth/me hr_session=s1", await off.Get());
+        Assert.EndsWith("hr_bound=pending", await off.Get());
+        off.Minutes(59);
+        Assert.EndsWith("hr_bound=pending", await off.Get());
         Assert.Single(off.Device());
 
         using var none = new Fixture(withKey: false);  // Wine, or a PC whose stores keep no key
-        Assert.Equal("/auth/me hr_session=s1", await none.Get());
-        Assert.Equal("/auth/me hr_session=s1", await none.Get());
+        Assert.EndsWith("hr_bound=pending", await none.Get());
+        none.Minutes(59);
+        Assert.EndsWith("hr_bound=pending", await none.Get());
         Assert.Single(none.Device());
+
+        using var broken = new Fixture(open: () => throw new CryptographicException("the store failed"));  // a failed open is no key, not a failed task
+        Assert.EndsWith("hr_bound=pending", await broken.Get());
+        Assert.Single(broken.Device());
     }
 
     [Fact]
-    public async Task ANetworkFailureOfTheProofFailsTheRequestInsteadOfSendingItWithoutAndTheNextOneTriesAgain()
+    public async Task AKeyThatCannotSignThreeTimesInARowIsMadeAgainOnceAndTheSessionBoundToTheNewOne()
     {
         using var f = new Fixture();
-        f.Server.Bound = true;
+        f.Server.BoundTo = f.Key!.Jwk;
         await f.Get();
-        f.Ticks += (long)TimeSpan.FromMinutes(11).TotalMilliseconds;  // after a wake, the network not back yet
-        f.Server.Down = true;
-        await Assert.ThrowsAsync<HttpRequestException>(() => f.Get("/account/inventory"));
-        Assert.DoesNotContain(f.Server.Seen, s => s.StartsWith("/account/inventory", StringComparison.Ordinal));  // never sent without its proof
-        f.Server.Down = false;
-        Assert.Equal("/account/inventory hr_session=s1; hr_bound=proof2", await f.Get("/account/inventory"));
+        f.Key.Dispose();  // the key is gone under its handle, as after a TPM reset
+        foreach (var wait in new[] { 11.0, 1, 2 })
+        {
+            f.Minutes(wait);
+            Assert.EndsWith("hr_bound=proof1", await f.Get());
+        }
+        var made = Assert.Single(f.Made);
+        f.Minutes(4);
+        Assert.EndsWith("hr_bound=proof1", await f.Get());
+        Assert.Equal(made.Jwk, f.Server.BoundTo);  // refresh said bind, the bind took the new key
+        Assert.EndsWith("hr_bound=proof2", await f.Get());
+        Assert.Single(f.Made);
     }
 }
