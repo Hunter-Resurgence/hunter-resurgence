@@ -181,6 +181,19 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AKeyThatIsNotReadyWhenTheBrowserComesBackIsLeftOutAndNeverHoldsTheSignIn()
+    {
+        var never = new TaskCompletionSource<DeviceKey?>();  // a store that never answers
+        var (cookie, opened, answers) = (new ServerCookie(), new List<string>(), new List<string>());
+        var service = new LauncherSessionService(new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(root) }, cookie, File_, Browser(opened, answers), NullLogger.Instance,
+            TimeSpan.FromSeconds(2), () => never.Task);  // the browser comes back with less of the sign-in's time left than any wait for the key would take
+        Assert.True((await service.SignInWithBrowserAsync()).Ok);
+        await browser;
+        Assert.Null(exchanged["key"]);  // bound later by the first proof
+        Assert.Equal("secret", cookie.Value);
+    }
+
+    [Fact]
     public async Task ARefusedExchangeFailsAndKeepsNoCookie()
     {
         var cookie = new ServerCookie();

@@ -1,6 +1,7 @@
 using System.Buffers.Text;
 using System.Net;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -77,7 +78,10 @@ public sealed class DeviceKey : IDisposable
     /// <summary>The Windows user's key named <paramref name="name"/>: the one kept in <paramref name="providers"/> (default: the TPM's, then the software one) that opens, else a new one in the first that makes one and keeps it; null when none does.
     /// A kept key that does not open (its store busy) is tried twice more and then left for this run: null, never a new key over it, until it has not opened in <see cref="MissRuns"/> runs in a row (counted in the file
     /// <paramref name="misses"/>, a number only; none: never made again). Never throws.</summary>
-    public static DeviceKey? Open(ILogger log, string name = DefaultName, IReadOnlyList<CngProvider>? providers = null, string? misses = null)
+    public static DeviceKey? Open(ILogger log, string name = DefaultName, IReadOnlyList<CngProvider>? providers = null, string? misses = null) => Open(log, name, providers, misses, Kept);
+
+    /// <summary><see cref="Open(ILogger, string, IReadOnlyList{CngProvider}?, string?)"/> with <paramref name="kept"/> in place of <see cref="Kept"/> (the tests' failing store).</summary>
+    internal static DeviceKey? Open(ILogger log, string name, IReadOnlyList<CngProvider>? providers, string? misses, Func<string, CngProvider, bool?> kept)
     {
         try
         {
@@ -85,14 +89,20 @@ public sealed class DeviceKey : IDisposable
             var unopened = false;
             foreach (var provider in providers)
             {
-                bool kept;
-                try { kept = CngKey.Exists(name, provider); }
-                catch (Exception e)  // a store this PC does not have (no TPM): the next one
+                bool? has;
+                try { has = kept(name, provider); }
+                catch (Exception e)  // the store is there but cannot say (busy): a key it may keep, so none is made over it now
                 {
-                    log.LogInformation("Device key: no {Provider} ({Error})", provider.Provider, e.GetType().Name);
+                    log.LogInformation("Device key: {Provider} does not answer ({Error}, HRESULT {Code})", provider.Provider, e.GetType().Name, e.HResult);
+                    unopened = true;
                     continue;
                 }
-                if (!kept) continue;
+                if (has is null)  // a store this PC does not have (no TPM): the next one
+                {
+                    log.LogInformation("Device key: no {Provider}", provider.Provider);
+                    continue;
+                }
+                if (has == false) continue;
                 for (var tries = 1; tries <= 3; tries++)
                     try
                     {
@@ -139,6 +149,39 @@ public sealed class DeviceKey : IDisposable
         }
     }
 
+    /// <summary>Deletes the key named <paramref name="name"/> from every store of <paramref name="providers"/> (default: both) that keeps one, and makes none (the uninstall when the player deletes the launcher's data). Never throws.</summary>
+    public static void Forget(string name, IReadOnlyList<CngProvider>? providers = null)
+    {
+        foreach (var provider in providers ?? Providers)
+            try
+            {
+                if (Kept(name, provider) != true) continue;
+                using var key = CngKey.Open(name, provider, CngKeyOpenOptions.Silent);
+                key.Delete();
+            }
+            catch (Exception e) when (e is not OutOfMemoryException) { }
+    }
+
+    // the store's status when it is there but busy: NTE_DEVICE_NOT_READY, TPM_E_RETRY
+    const int NteDeviceNotReady = -2146893776, TpmRetry = -2144860160;
+
+    /// <summary>Whether <paramref name="provider"/> keeps a key named <paramref name="name"/>; null when this PC has no such store (no TPM, no ncrypt.dll). Throws when the store is there but busy or cannot say: a key it may keep.</summary>
+    static bool? Kept(string name, CngProvider provider)
+    {
+        int status;
+        try
+        {
+            status = NCryptOpenStorageProvider(out var handle, provider.Provider, 0);
+            if (status == 0) NCryptFreeObject(handle);
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return null; }
+        if (status is NteDeviceNotReady or TpmRetry) throw new CryptographicException(status);
+        return status == 0 ? CngKey.Exists(name, provider, CngKeyOpenOptions.Silent) : null;
+    }
+
+    [DllImport("ncrypt.dll", CharSet = CharSet.Unicode)] static extern int NCryptOpenStorageProvider(out nint provider, string name, int flags);
+    [DllImport("ncrypt.dll")] static extern int NCryptFreeObject(nint handle);
+
     /// <summary>Counts a run whose kept key did not open in <paramref name="path"/>; true at the <see cref="MissRuns"/>th in a row (the count starts again). A run whose key opened clears it. False when the count cannot be kept.</summary>
     internal static bool Missed(string? path, bool opened)
     {
@@ -183,7 +226,7 @@ public sealed class DeviceKey : IDisposable
 
     static DeviceKey Opened(string name, CngProvider provider)
     {
-        var key = CngKey.Open(name, provider);
+        var key = CngKey.Open(name, provider, CngKeyOpenOptions.Silent);
         try
         {
             if (key.AlgorithmGroup != CngAlgorithmGroup.ECDsa && key.AlgorithmGroup != CngAlgorithmGroup.Rsa) throw new CryptographicException("device key: not a signing key");

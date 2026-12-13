@@ -116,15 +116,17 @@ static class Cleanup
     internal static readonly TimeSpan RefusedFor = TimeSpan.FromSeconds(2);
 
     /// <summary>Velopack's uninstall step: what the old connection setup left (<see cref="LegacyCleanup.Remove"/>: the hosts block, the authority, the certificate's key and its folder), the link scheme and,
-    /// when <paramref name="deleteData"/> says yes, <paramref name="dataDir"/> (<c>%APPDATA%\hunter-resurgence</c>; the question has a default of No and the hook is stopped after 30 seconds, so no answer keeps the data).
-    /// Each step alone: one that fails (a Windows prompt the player refused) does not stop the others.</summary>
-    public static void Uninstall(LegacyCleanup.Place place, RegistryKey root, string dataDir, Func<bool> deleteData)
+    /// when <paramref name="deleteData"/> says yes, <paramref name="dataDir"/> (<c>%APPDATA%\hunter-resurgence</c>; the question has a default of No and the hook is stopped after 30 seconds, so no answer keeps the data) and with it
+    /// the device key named <paramref name="deviceKey"/> (<see cref="DeviceKey.Forget"/>). Each step alone: one that fails (a Windows prompt the player refused) does not stop the others.</summary>
+    public static void Uninstall(LegacyCleanup.Place place, RegistryKey root, string dataDir, Func<bool> deleteData, string deviceKey)
     {
+        var delete = false;
         Action[] steps =
         [
             () => LegacyCleanup.Remove(place), // the one step that may ask for administrator rights, and only when there is a hosts block
             () => LinkScheme.Remove(root),
-            () => { if (Directory.Exists(dataDir) && deleteData()) Directory.Delete(dataDir, true); },
+            () => { if (Directory.Exists(dataDir) && (delete = deleteData())) Directory.Delete(dataDir, true); },
+            () => { if (delete) DeviceKey.Forget(deviceKey); },
         ];
         foreach (var step in steps)
             try { step(); }

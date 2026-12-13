@@ -68,6 +68,35 @@ public sealed class DeviceKeyTests
         Assert.False(DeviceKey.Gone(new TimeoutException()));
     }
 
+    [Fact]
+    public void AStoreThatCannotSayWhetherItKeepsTheKeyIsAMissAndAStoreThePcLacksIsSkipped()
+    {
+        var name = "HunterResurgence.Tests." + Guid.NewGuid().ToString("N");
+        var path = Path.Combine(Path.GetTempPath(), $"hr-device-misses-{Guid.NewGuid():N}.txt");
+        var soft = CngProvider.MicrosoftSoftwareKeyStorageProvider;
+        bool? Busy(string n, CngProvider p) => p == soft ? throw new CryptographicException(-2146893776) : null;  // NTE_DEVICE_NOT_READY
+        DeviceKey? made = null;
+        try
+        {
+            Assert.Null(DeviceKey.Open(NullLogger.Instance, name, [soft], path, Busy));
+            Assert.Null(DeviceKey.Open(NullLogger.Instance, name, [soft], path, Busy));
+            Assert.False(CngKey.Exists(name, soft));  // never a new key over one the store may keep
+            made = DeviceKey.Open(NullLogger.Instance, name, [soft], path, Busy);  // the third start in a row
+            Assert.NotNull(made);
+            Assert.True(CngKey.Exists(name, soft));
+            made.Delete();
+            made.Dispose();
+            made = DeviceKey.Open(NullLogger.Instance, name, [new CngProvider("HunterResurgence.Tests.NoSuchStore"), soft], path);  // a store this PC lacks: the next one, at once
+            Assert.Equal("soft", made?.Kind);
+        }
+        finally
+        {
+            made?.Delete();
+            made?.Dispose();
+            File.Delete(path);
+        }
+    }
+
     /// <summary>The server's device routes as the launcher sees them; every other request is recorded with its cookie.</summary>
     sealed class Server : HttpMessageHandler
     {

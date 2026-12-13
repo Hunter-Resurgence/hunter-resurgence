@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Win32;
 using Resurgence.Launcher;
 
@@ -127,7 +128,7 @@ public sealed class CleanupTests : IDisposable
             Assert.NotEqual(before, File.ReadAllBytes(place.HostsFile));
 
             var data = Path.Combine(tmp.Path, "data").Also(d => Files.Touch(Path.Combine(d, "launcher.json")));
-            Cleanup.Uninstall(place, root, data, () => true);
+            Cleanup.Uninstall(place, root, data, () => true, TestKey);
             Assert.False(Directory.Exists(data));
 
             Assert.Equal(before, File.ReadAllBytes(place.HostsFile));
@@ -144,25 +145,37 @@ public sealed class CleanupTests : IDisposable
         var before = File.ReadAllBytes(place.HostsFile);
         var key = @"Software\resurgence-test-" + Guid.NewGuid().ToString("N");
         using var root = Registry.CurrentUser.CreateSubKey(key);
-        try { Cleanup.Uninstall(place, root, Path.Combine(tmp.Path, "nodata"), () => throw new InvalidOperationException("no data, no question")); }
+        try { Cleanup.Uninstall(place, root, Path.Combine(tmp.Path, "nodata"), () => throw new InvalidOperationException("no data, no question"), TestKey); }
         finally { Registry.CurrentUser.DeleteSubKeyTree(key, false); }
         Assert.Equal(before, File.ReadAllBytes(place.HostsFile));
     }
 
+    /// <summary>A device key name of the tests' own, never the player's.</summary>
+    static readonly string TestKey = "HunterResurgence.Tests." + Guid.NewGuid().ToString("N");
+
     [Fact]
-    public void TheDataFolderStaysWhenThePlayerSaysNoAndIsDeletedWhenYes()
+    public void TheDataFolderAndTheDeviceKeyStayWhenThePlayerSaysNoAndAreDeletedWhenYes()
     {
         var data = Path.Combine(tmp.Path, "data").Also(d => Files.Touch(Path.Combine(d, "launcher.json")));
         var key = @"Software\resurgence-test-" + Guid.NewGuid().ToString("N");
+        var soft = CngProvider.MicrosoftSoftwareKeyStorageProvider;
         using var root = Registry.CurrentUser.CreateSubKey(key);
+        using var device = DeviceKey.Open(NullLogger.Instance, TestKey, [soft]);
         try
         {
+            Assert.NotNull(device);
             var gone = place with { HostsFile = Path.Combine(tmp.Path, "not-a-hosts-file") }; // no hosts file at all: the other steps still run
-            Cleanup.Uninstall(gone, root, data, () => false);
+            Cleanup.Uninstall(gone, root, data, () => false, TestKey);
             Assert.True(File.Exists(Path.Combine(data, "launcher.json")));
-            Cleanup.Uninstall(gone, root, data, () => true);
+            Assert.True(CngKey.Exists(TestKey, soft));
+            Cleanup.Uninstall(gone, root, data, () => true, TestKey);
             Assert.False(Directory.Exists(data));
+            Assert.False(CngKey.Exists(TestKey, soft));  // the next install makes a new key
         }
-        finally { Registry.CurrentUser.DeleteSubKeyTree(key, false); }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(key, false);
+            DeviceKey.Forget(TestKey, [soft]);
+        }
     }
 }

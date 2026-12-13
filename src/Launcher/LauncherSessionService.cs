@@ -101,7 +101,7 @@ public sealed class LauncherSessionService : ISessionService
 
             var code = await WaitForBrowser(listener, state, ct);
             var form = new Dictionary<string, string> { ["code"] = code, ["verifier"] = verifier };
-            if (await Signed(key, "hr-exchange\n" + code, ct) is var (jwk, kind, sig))  // the session is bound to the key from its start
+            if (await Signed(key, "hr-exchange\n" + code, left) is var (jwk, kind, sig))  // the session is bound to the key from its start
                 (form["key"], form["kind"], form["sig"]) = (jwk, kind, sig);
             using var exchange = new HttpRequestMessage(HttpMethod.Post, "/auth/app/exchange") { Content = new FormUrlEncodedContent(form) };
             exchange.Headers.Add("X-Requested-With", "launcher"); // a state-changing request must show it is not a cross-site form
@@ -124,16 +124,20 @@ public sealed class LauncherSessionService : ISessionService
         }
     }
 
-    /// <summary>The device key's public JWK, kind and signature of <paramref name="text"/>; null without a key, or when it is not ready within 5 seconds or fails (the session is then unbound, and bound later by the first proof).
-    /// The player leaving the sign-in ends the wait.</summary>
-    async Task<(string Jwk, string Kind, string Sig)?> Signed(Task<DeviceKey?>? key, string text, CancellationToken ct)
+    /// <summary>The device key's public JWK, kind and signature of <paramref name="text"/>; null without a key, when it is not ready yet (the window started it at the launcher's start), or when it does not sign within a second. The sign-in
+    /// never waits for it beyond that and its own deadline never runs on it: the session is then unbound, and bound by the first proof. Only the player leaving the sign-in (<paramref name="left"/>) ends it.</summary>
+    async Task<(string Jwk, string Kind, string Sig)?> Signed(Task<DeviceKey?>? key, string text, CancellationToken left)
     {
         try
         {
-            if (key is null || await key.WaitAsync(TimeSpan.FromSeconds(5), ct) is not { } k) return null;
-            return (k.Jwk, k.Kind, await Task.Run(() => k.Sign(text), ct).WaitAsync(TimeSpan.FromSeconds(5), ct));
+            if (key is not { IsCompletedSuccessfully: true } || key.Result is not { } k)
+            {
+                if (key is { IsCompleted: false }) log.LogInformation("Device key: not ready yet, the sign-in goes without it");
+                return null;
+            }
+            return (k.Jwk, k.Kind, await Task.Run(() => k.Sign(text), left).WaitAsync(TimeSpan.FromSeconds(1), left));
         }
-        catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
+        catch (Exception e) when (e is not OperationCanceledException || !left.IsCancellationRequested)
         {
             log.LogWarning("Device key: the sign-in goes without it ({Error})", e.GetType().Name);
             return null;

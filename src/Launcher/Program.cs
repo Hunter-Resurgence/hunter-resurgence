@@ -46,7 +46,7 @@ static class Program
                     () => MessageBox.Show(Texts.S("Steam.UninstallClose"), Texts.S("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes
                         && Steam.Shutdown(TimeSpan.FromSeconds(20)));
                 Cleanup.Uninstall(LegacyCleanup.Place.Default, Registry.CurrentUser, Path.GetDirectoryName(Prefs.DefaultPath)!,
-                    () => MessageBox.Show(Texts.S("Uninstall.DeleteData"), Texts.S("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
+                    () => MessageBox.Show(Texts.S("Uninstall.DeleteData"), Texts.S("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes, DeviceKey.DefaultName);
                 try { steam?.Invoke(); }
                 catch (Exception e) when (e is FormatException or IOException or UnauthorizedAccessException) { }
             })
