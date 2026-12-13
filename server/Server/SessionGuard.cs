@@ -1,8 +1,8 @@
 // The rules that tell a cookie session in the hands of its player from a copied one (#1761, docs/server.md#session-guard): a website session used outside the website, a session that keeps reading after
 // refusals, one that changes browser, a launcher's session used without the launcher's User-Agent, and the alerts they raise. Each rule fires only on what no real browser or launcher does, ends only the cookie
 // session concerned (never a game token) and answers to its own setting (`revoke`, `alert`, `off`) and to a circuit breaker: more than 5 different accounts an hour on one rule means the rule is wrong, not the players,
-// so it only alerts from then on. The middleware of ServerApp calls Before (every request that carries the cookie) and Refused (a 429 answered to it). It also watches the launcher's device key
-// (DeviceKeys: 🔑, rule E).
+// so it only alerts from then on. The middleware of ServerApp calls Before (every request that carries the cookie) and Refused (a 429 answered to it). It also watches the launcher's device key (DeviceKeys: 🔑, rule E) and the
+// game's launches (GameUse: 🎮, two runs of one account at once), which only alert.
 using System.Net;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -117,6 +117,10 @@ public sealed class SessionGuard(Store store, Func<long> now)
     /// <summary>Rule E: a bound session used with a live proof and with none within this many seconds is on two machines.</summary>
     public const int KeyBothSeconds = 300;
 
+    /// <summary>🎮: two launches of one account each used <see cref="RunUses"/> times within <see cref="RunSeconds"/>, and both used over at least <see cref="RunOverlapSeconds"/> of it (a game that quits while the next starts
+    /// makes its last calls within a minute of the new one's first).</summary>
+    public const int RunSeconds = 300, RunUses = 3, RunOverlapSeconds = 120;
+
     /// <summary>The settings in force, replaced as a whole (<see cref="GmBonusWatch"/> publishes the rules and the peers in one step).</summary>
     public GuardConfig Config { get => config; set => config = value; }
     volatile GuardConfig config = GuardConfig.Default;
@@ -138,7 +142,8 @@ public sealed class SessionGuard(Store store, Func<long> now)
     readonly Dictionary<string, Queue<long>> refusals = [];
     readonly Dictionary<long, int> revoked = [];
     readonly Dictionary<string, (long? Valid, long? None)> keyUses = [];
-    long sweptRefusals, sweptOnce, sweptKeys;
+    readonly Dictionary<long, Dictionary<string, List<long>>> runs = [];
+    long sweptRefusals, sweptOnce, sweptKeys, sweptRuns;
 
     // ---- the rules
 
@@ -262,6 +267,35 @@ public sealed class SessionGuard(Store store, Func<long> now)
             Raise(s.Account, "\U0001F511", "Session used without its key", s.Created, evidence, [("proof", proof == DeviceKeys.Proof.Stale ? "ran out" : "none"), ("key", s.KeyKind)], own: false);
         }
         return Outcome.Pass;
+    }
+
+    /// <summary>The game used a token of <paramref name="launch"/> (null: a token without one, ignored): 🎮 once an hour when another launch of the account is in use at the same time (<see cref="RunSeconds"/>). Nothing is revoked.</summary>
+    public void GameUse(long account, string? launch)
+    {
+        if (launch is null) return;
+        var at = now();
+        string? other = null;
+        lock (gate)
+        {
+            if (at - sweptRuns >= RefusalSeconds)
+            {
+                sweptRuns = at;
+                foreach (var (a, ls) in runs) if (ls.Values.All(u => at - u[^1] >= RunSeconds)) runs.Remove(a);
+            }
+            if (!runs.TryGetValue(account, out var launches)) runs[account] = launches = [];
+            if (!launches.TryGetValue(launch, out var uses)) launches[launch] = uses = [];
+            uses.Add(at);
+            foreach (var (l, u) in launches)
+            {
+                u.RemoveAll(t => at - t >= RunSeconds);
+                if (u.Count == 0) launches.Remove(l);
+            }
+            if (uses.Count >= RunUses)
+                other = launches.FirstOrDefault(kv => kv.Key != launch && kv.Value.Count >= RunUses && Math.Min(kv.Value[^1], at) - Math.Max(kv.Value[0], uses[0]) >= RunOverlapSeconds).Key;
+        }
+        if (other is null || !Once("runs " + account, AlertSeconds)) return;
+        Log($"session guard: account {account}, two game runs at once (launches {other[..Math.Min(8, other.Length)]} and {launch[..Math.Min(8, launch.Length)]}), alert only");
+        Raise(account, "\U0001F3AE", "Two game runs at once", fields: [("launches", $"`{Plain(other)}`, `{Plain(launch)}`"), ("now", "nothing revoked")]);
     }
 
     /// <summary>The session was answered 429 (a refused read): rule A ends it at <see cref="RefusalsToRevoke"/> refusals in <see cref="RefusalSeconds"/>. A refusal after that is the next session's.</summary>

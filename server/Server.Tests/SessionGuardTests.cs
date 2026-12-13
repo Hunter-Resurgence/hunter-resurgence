@@ -789,6 +789,48 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Empty(alerts);
     }
 
+    // ---- 🎮: two runs of the game at once
+
+    void Uses(long account, string launch, double from, double to, double every = 30)
+    {
+        for (var t = from; t <= to; t += every)
+        {
+            now = t;
+            Guard.GameUse(account, launch);
+        }
+    }
+
+    [Fact]
+    public void TwoLaunchesInUseAtOnceAlertOnceAnHourAndRevokeNothing()
+    {
+        var account = Account();
+        var start = now;
+        for (var t = start; t <= start + 180; t += 30)
+        {
+            now = t;
+            Guard.GameUse(account, "launch-one");
+            Guard.GameUse(account, "launch-two");
+        }
+        var alert = Assert.Single(alerts);
+        Assert.Contains("\U0001F3AE", alert);
+        Assert.Contains("Two game runs at once", alert);
+        Assert.Contains("`launch-one`, `launch-two`", alert);
+        Guard.GameUse(account, null);  // a token without a launch: never counted
+        Assert.Single(alerts);
+    }
+
+    [Fact]
+    public void AGameQuitThenStartedAgainIsNoSecondRun()
+    {
+        var account = Account();
+        var start = now;
+        Uses(account, "launch-one", start, start + 600);
+        Uses(account, "launch-two", start + 620, start + 1200);  // the new run starts 20 seconds after the last request of the old one
+        Uses(account, "launch-three", start + 1210, start + 1300, every: 5);  // a quick restart: its first request 10 seconds after the last
+        Guard.GameUse(Account(), "launch-two");  // another account's run: its own
+        Assert.Empty(alerts);
+    }
+
     // ---- through the real pipeline
 
     async Task<(HttpStatusCode Status, string[] Cookies)> Call(string cookie, string path, string? peerHeader = null, string? agent = null, WebClient? web = null)

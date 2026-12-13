@@ -1101,8 +1101,11 @@ public sealed partial class State
     public (long Account, Store.Credential? Under)? AuthenticateUnder(IEnumerable<string> tokens)
     {
         foreach (var token in tokens)
-            if (Store.ResolveToken(token) is { } account)
+            if (Store.ResolveTokenWithLaunch(token) is var (account, launch))
+            {
+                Guard.GameUse(account, launch);  // 🎮: two launches of the account in use at once
                 return (account, Store.Credential.OfToken(token));
+            }
         return offline ? (LocalAccount, null) : null;
     }
 
