@@ -278,8 +278,8 @@ public sealed class Store
         CREATE INDEX IF NOT EXISTS devices_key ON devices (key_jkt);
         """;
 
-    /// <summary>The accounts under an operator's lock: a lock freezes their rows, so the purges that age rows out leave theirs (<see cref="Locks"/>).</summary>
-    static readonly string LockedAccounts = $"SELECT id FROM accounts WHERE banned = {Locks.Flag}";
+    /// <summary>The accounts under an operator's lock (by the lock row, not the flag: a ban on top of a lock sets the flag to 1 and the lock stays): a lock freezes their rows, so the purges that age rows out leave theirs (<see cref="Locks"/>).</summary>
+    const string LockedAccounts = "SELECT a.id FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64";
 
     // the accounts whose addresses are kept past the 14 days: banned or locked now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
     const string BannedAccounts = "SELECT id FROM accounts WHERE banned <> 0 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";

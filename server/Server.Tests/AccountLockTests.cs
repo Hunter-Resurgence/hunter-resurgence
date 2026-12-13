@@ -77,7 +77,8 @@ public class AccountLockTests : SeasonTestBase
         Assert.Equal(new Locks.LockResult(SteamOther, null), Locks.LockAccount(state, SteamOther, "takedown").Done);  // a Steam id with no account
         Assert.Equal($"locked account\tsteam id {SteamOther}\taccount none\thandle none", string.Join("\t", state.Store.LockLines()[1].Split('\t')[..4]));
         Assert.Equal(new Locks.LockResult(SteamLocked, Target), Locks.UnlockAccount(state, "locked_one").Done);
-        Assert.Equal((404, $"Steam id {SteamLocked} is not locked"), Locks.UnlockAccount(state, "locked_one") is var again ? (again.Status, again.Error) : default);
+        Assert.Equal((404, $"Steam id {SteamLocked} is not locked", true), Locks.UnlockAccount(state, "locked_one") is var again ? (again.Status, again.Error, again.NotLocked) : default);
+        Assert.Equal((404, $"no account {Unknown}", false), Locks.UnlockAccount(state, Unknown) is var none ? (none.Status, none.Error, none.NotLocked) : default);
         Assert.Equal(200, Locks.UnlockAccount(state, SteamOther).Status);
         Assert.Empty(state.Store.LockLines());
     }
@@ -103,6 +104,9 @@ public class AccountLockTests : SeasonTestBase
         var unknown = await Admin($"/admin/unlock?who={Unknown}");
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         Assert.Contains("Unknown account", await unknown.Content.ReadAsStringAsync());
+        var odd = await Admin("/admin/unlock?who=foo%20is%20not%20locked");  // text that looks like the not-locked error is still an unknown account
+        Assert.Equal(HttpStatusCode.NotFound, odd.StatusCode);
+        Assert.Contains("Unknown account", await odd.Content.ReadAsStringAsync());
         Assert.False(state.Store.AccountLocked(Target));
     }
 
@@ -121,6 +125,21 @@ public class AccountLockTests : SeasonTestBase
 
         Unlock();
         Assert.Equal((1, 1), (state.Store.PurgeDevices(later), state.Store.PurgeReadDays(later)));  // an unlocked account ages out as before
+    }
+
+    [Fact]
+    public void TestABanOnTopOfALockKeepsTheKeysAndReadCountsUntilTheUnlock()
+    {
+        Players();
+        var day = (long)state.Clock() / 86400;
+        state.Store.CreateWebSession(Target, TimeSpan.FromDays(1), "app", null, true, "a-key-thumbprint", "tpm");
+        Assert.True(state.Store.SaveReadDay(Target, day, 12, 4));
+        Lock();
+        AdminApi.Ban(state, "locked_one", "cheated");  // the flag is 1 now, the lock row stays
+        var later = (long)state.Clock() + 400 * 86400L;
+        Assert.Equal((0, 0), (state.Store.PurgeDevices(later), state.Store.PurgeReadDays(later)));
+        Assert.Single(state.Store.DeviceKeysOf(Target));
+        Assert.Single(state.Store.ReadDaysOf(Target));
     }
 
     [Fact]
@@ -571,7 +590,10 @@ public class AccountLockCommandTests : IDisposable
         Assert.EndsWith("\ta dispute", list[0]);
         Assert.Equal(list, Ok("review", "list"));  // nothing else waits: the review list shows the locks
         Assert.True(host.Open().Store.AccountLocked(Alice));
-        Assert.Equal([$"lifted the lock of Steam id {AliceSteam} and its account {Alice}: the player signs in again"], Ok("admin", "unlock-account", "alice"));
+        var lifted = Ok("admin", "unlock-account", "alice");
+        Assert.Equal($"lifted the lock of Steam id {AliceSteam} and its account {Alice}: the player signs in again", lifted[0]);
+        Assert.Contains("admin referral pay-qualified", Assert.Single(lifted.Skip(1)));  // the reminder: nothing skipped is paid by itself
+        Assert.Contains("admin bounty pay", lifted[1]);
         Assert.Equal($"Steam id {AliceSteam} is not locked", Fails("admin", "unlock-account", AliceSteam));
         Assert.Equal("no account nobody", Fails("admin", "lock-account", "nobody"));
         Ok("admin", "unlock-account", "76561190000000099");

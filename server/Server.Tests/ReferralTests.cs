@@ -1267,7 +1267,7 @@ public class ReferralTests : StateTestBase
     }
 
     [Fact]
-    public void ALockedRecruiterIsPaidNothingUntilTheUnlockAndThenTheNextCommandPaysHim()
+    public void ALockedRecruiterIsPaidNothingAndAfterTheUnlockOnlyThePayCommandPaysHim()
     {
         Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100}}]}""");
         var (a, b) = (Account("alice"), Account("bob"));

@@ -29,7 +29,7 @@ public static class Locks
     }
 
     /// <summary>The account's side of a lock, in the caller's transaction: the flag (a banned account keeps the ban's), its game tokens and web sessions deleted as Sign out everywhere does and its board rows dropped.
-    /// Its device keys (`devices`) and read counts (`read_days`) stay, and the purges (<see cref="Store.PurgeDevices"/>, <see cref="Store.PurgeReadDays"/>) leave them while the flag is 2: the operator's `admin devices` still lists them.</summary>
+    /// Its device keys (`devices`) and read counts (`read_days`) stay, and the purges (<see cref="Store.PurgeDevices"/>, <see cref="Store.PurgeReadDays"/>) leave them while the Steam id is locked, a ban on top included: the operator's `admin devices` still lists them.</summary>
     static void Lock(Db con, long id)
     {
         con.Exec("UPDATE accounts SET banned = ? WHERE id = ? AND banned = 0", Flag, id);
@@ -107,12 +107,12 @@ public static class Locks
         return steam is null ? (null, status, error) : (new LockResult(steam, state.Store.LockSteam(steam, reason, (long)state.Clock())), 200, null);
     }
 
-    /// <summary>`admin unlock-account`: as <see cref="LockAccount"/>; 404 also for a Steam id that is not locked.</summary>
-    public static (LockResult? Done, int Status, string? Error) UnlockAccount(State state, string who)
+    /// <summary>`admin unlock-account`: as <see cref="LockAccount"/>; 404 also for a Steam id that is not locked (NotLocked is true then, and false for an unknown account).</summary>
+    public static (LockResult? Done, int Status, string? Error, bool NotLocked) UnlockAccount(State state, string who)
     {
         var (steam, status, error) = Holds.Target(state, who, "unlock");
-        if (steam is null) return (null, status, error);
-        return state.Store.UnlockSteam(steam) ? (new LockResult(steam, state.Store.AccountBySteam(steam)), 200, null) : (null, 404, $"Steam id {steam} is not locked");
+        if (steam is null) return (null, status, error, false);
+        return state.Store.UnlockSteam(steam) ? (new LockResult(steam, state.Store.AccountBySteam(steam)), 200, null, false) : (null, 404, $"Steam id {steam} is not locked", true);
     }
 
     /// <summary>The locks, oldest first.</summary>
