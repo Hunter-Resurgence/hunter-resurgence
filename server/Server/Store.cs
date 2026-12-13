@@ -1686,20 +1686,20 @@ public sealed class Store
     }
 
     /// <summary>A cookie session as stored (<see cref="FindWebSession"/>): who, what kind (null: made before #1761), whether the launcher made it, the browser key and label, the first use, the last write of `last_ts`.</summary>
-    public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last);
+    public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last, string? Lang = null);
 
     /// <summary>The session of a cookie; null when it is unknown, expired or its account is banned. A read that finds `last_ts` <see cref="SlideSeconds"/> old (or none) writes it and moves the expiry <see cref="Lifetimes.Cookie"/> on.</summary>
     public WebSession? FindWebSession(string cookie)
     {
         var (hash, now) = (Hash(cookie), Now());
         using var con = Open();
-        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
+        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
                          + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", hash, now).FirstOrDefault();
         if (r is null) return null;
         var last = r[6] as long?;
         if (last is not { } at || now - at >= SlideSeconds)
             con.Exec("UPDATE web_sessions SET last_ts = ?2, expires_ts = MAX(expires_ts, ?2 + ?3) WHERE hash = ?1", hash, now, (long)Lifetimes.Cookie.TotalSeconds);
-        return new(hash, (long)r[0]!, r[1] as string, (long)r[2]! != 0, r[3] as string, r[4] as string, r[5] as long?, last);
+        return new(hash, (long)r[0]!, r[1] as string, (long)r[2]! != 0, r[3] as string, r[4] as string, r[5] as long?, last, r[7] as string);
     }
 
     /// <summary>The account of a cookie; null when it is unknown, expired or its account is banned.</summary>

@@ -168,7 +168,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
         if (web.Agent is not null)
         {
             var b = BrowserId.Parse(web);
-            if (s.Browser is null || s.Browser == b.Key && s.Label != b.Label) store.SetBrowser(s.Hash, b.Key, b.Label, b.Lang);  // the first sight, and a browser update: the list shows the version it has now
+            if (s.Browser is null || s.Browser == b.Key && (s.Label != b.Label || s.Lang != b.Lang)) store.SetBrowser(s.Hash, b.Key, b.Label, b.Lang);  // the first sight, and a browser update: the list shows the version it has now
             else if (s.Browser != b.Key)
             {
                 // whenever the phone-or-desktop flag flipped it only alerts, whatever else changed: "request desktop site" makes Firefox, Chrome and Edge for iOS send Safari's macOS User-Agent, and an iPad does by default

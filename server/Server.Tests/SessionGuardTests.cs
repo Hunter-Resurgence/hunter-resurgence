@@ -303,6 +303,9 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.True(Alive(cookie));
         Assert.Equal("Chrome 145 \u00b7 Windows", state.Store.FindWebSession(cookie)!.Label);  // the list shows the version it has now
         Assert.Equal("fr-FR", state.Store.DevicesOf(state.Store.FindWebSession(cookie)!.Account).Single().Lang);
+        Before(cookie, "/", Site, web: Web(Chrome145, lang: "de-DE"));  // only the language changed
+        Assert.Equal("de-DE", state.Store.FindWebSession(cookie)!.Lang);
+        Assert.Empty(alerts);
     }
 
     [Theory]
