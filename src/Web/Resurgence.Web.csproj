@@ -15,6 +15,8 @@
   <ItemGroup>
     <!-- error tracking, shared with the server (docs/website.md#error-tracking) -->
     <Compile Include="..\Shared\ErrorReports.cs" Link="ErrorReports.cs" />
+    <!-- the licence notices of the bundled libraries (Sentry's MIT permission notice among them) ship with the app -->
+    <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

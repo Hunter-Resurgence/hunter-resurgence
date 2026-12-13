@@ -35,7 +35,7 @@ Bundled with the server (`server/Server`; NuGet packages, direct and transitive;
 | `Microsoft.AspNetCore.OpenApi`, `Microsoft.Data.Sqlite` (with `.Core`), `Microsoft.OpenApi` | 10.0.12, 10.0.12, 2.12.0 | MIT |
 | `Swashbuckle.AspNetCore.SwaggerUI` (embeds the Swagger UI files that the server's admin pages serve) | 10.3.0 | MIT; Swagger UI: Apache-2.0 |
 | `SQLitePCLRaw.bundle_e_sqlite3` (with `.core`, `.provider.e_sqlite3`, `.lib.e_sqlite3`; the native SQLite library) | 2.1.12 | Apache-2.0, copyright 2014-2024 SourceGear, LLC; SQLite itself is in the public domain |
-| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `sentry_dsn`) | 7.1.0 | MIT, copyright 2018 Sentry |
+| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `sentry_dsn`) | 7.1.0 | MIT, copyright 2018 Sentry; the permission notice is below, and both images ship this file |
 
 The server also embeds Roboto's variable fonts, upright and italic, in the cyrillic-ext, cyrillic, latin-ext and latin subsets (`server/Server/fonts/roboto-<subset>[-italic].woff2`; Roboto v3, the files Google Fonts served as `fonts.gstatic.com/s/roboto/v51/`), and serves them, with their licence text (`roboto-LICENSE.txt`, the same text as the website's), to the game's in-game pages instead of those pages loading them from Google: SIL Open Font License 1.1, copyright 2011 The Roboto Project Authors.
 
@@ -45,7 +45,7 @@ Bundled with the website (`src/Web`; NuGet packages besides those of `src/Ui`, d
 
 | What | Version | Licence |
 |---|---|---|
-| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `SENTRY_DSN`) | 7.1.0 | MIT, copyright 2018 Sentry |
+| [Sentry](https://github.com/getsentry/sentry-dotnet) (`Sentry.AspNetCore`, with `Sentry.Extensions.Logging` and `Sentry`; error tracking, started only with `SENTRY_DSN`) | 7.1.0 | MIT, copyright 2018 Sentry; the permission notice is below, and both images ship this file |
 
 The punch-through server's image (`server/natpt`) is built from RakNet (commit `44ec8ec` of the public repository, one line of its message numbers changed at build time), copyright Oculus VR, LLC and its contributors, under the BSD 2-clause licence; RakNet's source is cloned during the build and is not in this repository.
 
@@ -54,3 +54,29 @@ The multiplayer list's distance dots use an offline IP database the operator sup
 The server's tests also use `xunit.v3` (Apache-2.0) and `Microsoft.NET.Test.Sdk` (MIT); they are not shipped.
 
 Font Awesome Free 6.7.2 by [@fontawesome](https://fontawesome.com), copyright 2024 Fonticons, Inc.; the icons are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); they were cut out of the SVG files unchanged except for being merged into one sprite, except `paw-regular`, which is the solid paw redrawn as an outline.
+
+The licence of Sentry's .NET SDK (`Sentry.AspNetCore`, `Sentry.Extensions.Logging`, `Sentry`; server and website), version 7.1.0:
+
+```
+MIT License
+
+Copyright (c) 2018 Sentry
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
