@@ -159,6 +159,15 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void ThePathAScriptChoosesNeverReachesTheChannelAsAMention()
+    {
+        Before(Session(Account()), "/hunters/@everyone`<@123>\nrun: `x`");
+        var alert = Assert.Single(alerts);
+        Assert.Contains("route: `GET /hunters/everyone123run x`", alert);
+        Assert.DoesNotContain("@", alert);
+    }
+
+    [Fact]
     public void ASecondHitOnTheOwnersNewSessionSaysHeSharedAgain()
     {
         var account = Account();

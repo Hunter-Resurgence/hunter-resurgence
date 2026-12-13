@@ -302,6 +302,13 @@ public sealed class SessionGuard(Store store, Func<long> now)
         }
     }
 
+    /// <summary>The route as an alert shows it: plain name characters only (a script chooses the path, and a mention such as `@everyone` must never reach the channel), at most 80.</summary>
+    static string Plain(string route)
+    {
+        var s = Regex.Replace(route, @"[^A-Za-z0-9_./ -]", "");
+        return s.Length > 80 ? s[..80] : s;
+    }
+
     /// <summary>One alert about the account on the review channel (if <see cref="Allow"/> lets it pass): the title with its emoji, the account, the evidence and the command that shows the rest.</summary>
     public void Raise(long account, string emoji, string title, long? created = null, Evidence? e = null, (string, object?)[]? fields = null)
     {
@@ -310,7 +317,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
         rows.AddRange(fields ?? []);
         if (e is not null)
         {
-            rows.Add(("route", e.Route));
+            rows.Add(("route", e.Route is null ? null : $"`{Plain(e.Route)}`"));
             rows.Add(("browsers", e.Browsers));
             rows.Add(("address", e.Ip is null ? null : $"{e.Ip}{(e.Country is null ? "" : " " + e.Country)}{(e.Asn is null ? "" : " AS" + e.Asn)}"));
         }
