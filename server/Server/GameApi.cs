@@ -194,17 +194,23 @@ public static class GameApi
                .WithDescription("The species, items, reserves and locations of the player state (missions only with a catalogue file).")
                .Body<LangForm>("application/json").Produces(200, contentType: "application/json");
             // the game's JWT, asked for by the game on its own host and by the pages on the API host; a local server has no answer
-            Func<Req, Reply?> jwt = r => !s.Online ? null : Own(game, r,
-                a => new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = game.Tokens!.Jwt(a) }), "state"), WithJsonToken(r));
+            Func<Req, Reply?> jwt = r =>
+            {
+                if (!s.Online) return null;
+                foreach (var token in WithJsonToken(r))  // the first token that resolves wins, account and launch from the same row
+                    if (s.Store.ResolveTokenWithLaunch(token) is var (account, launch))
+                        return new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["token"] = game.Tokens!.Jwt(account, launch) }), "state");
+                return Denied(game, r);
+            };
             foreach (var (group, name) in new[] { (gs, "GameJwt"), (api, "ApiJwt") })
                 group.MapExactPost(game, JWT, jwt).WithName(name).WithSummary("A JWT for the game API v2")
                      .WithDescription("`{token}`: a three-part token that expires in 30 minutes and resolves to the account of `oauth_access_token`.")
                      .Body<TokenForm>("application/json").Produces(200, contentType: "application/json");
             api.MapExactPost(game, OAUTH_TOKEN, r => !s.Online ? null : FormValue(r, "oauth_refresh_token") is { } refresh
-                    && refresh.StartsWith(Lifetimes.RefreshPrefix, StringComparison.Ordinal) && s.Store.ResolveToken(refresh) is { } owner
-                    ? new(200, JsonAnyOrigin(), Py.DumpBytes(game.Tokens!.Renew(refresh, owner)), "state") : Denied(game, r))
+                    && refresh.StartsWith(Lifetimes.RefreshPrefix, StringComparison.Ordinal) && s.Store.UseRefreshToken(refresh) is { } owner
+                    ? new(200, JsonAnyOrigin(), Py.DumpBytes(game.Tokens!.Renew(refresh, owner.Account, owner.Launch)), "state") : Denied(game, r))
                .WithName("RenewToken").WithSummary("A new access token for a refresh token")
-               .WithDescription("`{access_token, refresh_token, expires, user_id, account_id}`; the refresh token is not rotated.")
+               .WithDescription("`{access_token, refresh_token, expires, user_id, account_id}`; the refresh token is not rotated: it comes back as it came, and ends after 24 hours without a use or 7 days after its creation.")
                .Produces(200, contentType: "application/json");
             gs.MapMethods(ProtocolLiterals.LauncherBase + "/{**rest}", ["GET", "POST"], Handle(game, r => s.Online ? LauncherCall(r) : null))
               .WithName("LauncherCalls").WithSummary("The old launcher's own calls: token, initialise, compatibleHardware, ping")
@@ -713,7 +719,7 @@ public static class GameApi
     /// <summary>The reply of a session start: `{session_id, network_id}` and the two launch cookies, which the launcher reads from either path.</summary>
     static Reply LaunchSession(State s, long account, long? tutorial)
     {
-        var (session, network) = (s.Store.CreateToken(account, Lifetimes.Session), 7_000_000_000L + RandomNumberGenerator.GetInt32(1_000_000_000));
+        var (session, network) = (s.Store.CreateToken(account, Lifetimes.Session, launch: Store.NewLaunch()), 7_000_000_000L + RandomNumberGenerator.GetInt32(1_000_000_000));
         if (tutorial is { } id) s.NoteTutorial(account, session, id);
         List<(string, string)> headers = [.. JsonAnyOrigin()];
         foreach (var path in new[] { "/", START_SINGLE_PLAYER[..(START_SINGLE_PLAYER.LastIndexOf('/') + 1)] })

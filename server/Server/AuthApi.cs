@@ -60,9 +60,9 @@ public static class AuthApi
         // the current build's credentials, on the game's web host: on in both modes (a local server's player is the local account)
         var gameWeb = app.MapGroup("/auth").RequireHost(game.GameWeb).WithGroupName("game").WithTags("Game credentials (game_web_host)");
         gameWeb.MapPost("/jwt/refresh", Always(r => Refresh(game, r))).WithName("JwtRefresh")
-             .WithSummary("A fresh access JWT and refresh JWT")
+             .WithSummary("A fresh access JWT, and the refresh JWT it was given")
              .WithDescription($"For a refresh JWT of this server (body `refresh_token` or the cookie `{ProtocolLiterals.RefreshCookie}`), else, for the photo uploader (`X-App-Id: client`, the cookie text `refresh_token`, the session), "
-                              + "else, on a local server, the local account. The access JWT expires in 900 s; a stored token is never replayed.")
+                              + "else, on a local server, the local account. The access JWT expires in 900 s; a stored token is never replayed. The refresh JWT is returned as it came (24 hours without a refresh or 7 days from its creation end it: 401); only a caller that presents none gets a new one.")
              .Produces(200, contentType: "application/json").Produces(401, contentType: "application/json");
         gameWeb.MapPost("/emotelauncher/token", Always(_ => new(401, Json(), SteamTicketRefused, "auth"))).WithName("SteamTicket")
              .WithSummary("The launcher's Steam ticket: always refused, so the launcher shows the sign-in page")
@@ -81,27 +81,42 @@ public static class AuthApi
     /// <summary>POST /auth/jwt/refresh: the game and the launcher page ask for a new access JWT before the old one runs out.
     /// Only a refresh JWT this server signed (`typ` refresh: body or cookie) is a credential; an access JWT, a session id or
     /// any other token gets the 401, with one exception: the game's photo uploader (see <see cref="UploaderSession"/>). A local
-    /// server answers for its one account. ponytail: a refresh token is not rotated (the game may keep presenting the one of
-    /// its launch URL); it ends with its 30 days, a ban or a delete.</summary>
+    /// server answers for its one account. The refresh JWT comes back as it came (#1764: it is the launch's one refresh token, kept alive by the
+    /// use and ended by 24 hours without one, 7 days after its creation, a ban or a delete); only a caller that presents none (the uploader,
+    /// a local server's first call) is given a new one.</summary>
     internal static Reply Refresh(Game game, Req r)
     {
         JsonObject? body = null;
         try { body = r.Body.Length is > 0 and < 4096 ? JsonNode.Parse(r.Body) as JsonObject : null; }
         catch (JsonException) { }
         var tokens = game.Tokens!;
-        var account = new[] { (string?)body?["refresh_token"], SignIn.CookieOf(r, ProtocolLiterals.RefreshCookie) }
-            .Select(t => t is { Length: > 0 } ? tokens.RefreshedAccount(t) : null).FirstOrDefault(a => a is not null);
-        var lifetime = Lifetimes.Refresh;
+        string? refresh = null;
+        (long Account, string? Launch, long Deadline)? used = null;
+        foreach (var t in new[] { (string?)body?["refresh_token"], SignIn.CookieOf(r, ProtocolLiterals.RefreshCookie) })
+            if (t is { Length: > 0 } && tokens.UseRefresh(t) is { } u)
+            {
+                (refresh, used) = (t, u);
+                break;
+            }
+        long? account = used?.Account;
+        var launch = used?.Launch;
         if (account is null && UploaderSession(game, r) is { } uploader)
-            (account, lifetime) = (uploader, Lifetimes.Session);  // the session's own lifetime, not the 30 days
+            (account, launch) = (uploader, game.State!.Store.LaunchOf(r.Header("X-Hun-Session")!));  // the uploader's tokens carry the launch of the game session it sends
         account ??= game.State!.Online ? null : game.State.LocalAccount;  // a local server's one player needs no credential
         if (account is not { } id)
             return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        // the launch's last day: a token of it, an uploader's new one included, never lives past it (a session with no launch, from before this server, gets 7 days from now)
+        var deadline = used?.Deadline ?? (launch is null ? null : game.State!.Store.LaunchDeadline(id, launch)) ?? now + (long)Lifetimes.Refresh.TotalSeconds;
+        if (deadline - now < 60)  // the launch's last minute: no token the game could hold for only seconds (an expired one crashes it)
+            return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
         var scope = r.Header("X-App-Id") == "client" ? GameTokens.GameScope : GameTokens.WebScope;
-        var (access, refresh) = (tokens.Access(id, scope), tokens.Sign(id, "refresh", scope, lifetime));
+        var access = tokens.Access(id, scope, launch);
+        refresh ??= tokens.Refresh(id, scope, launch);
+        var life = deadline - now;  // the cookie ends with the token's last day
         return new(200, [("Content-Type", "application/json"), ("Cache-Control", "no-store"),
                          ("Set-Cookie", $"{ProtocolLiterals.AccessCookie}={access}; HttpOnly; Max-Age=63072000; Path=/; SameSite=lax; Secure"),
-                         ("Set-Cookie", $"{ProtocolLiterals.RefreshCookie}={refresh}; HttpOnly; Max-Age={(long)lifetime.TotalSeconds}; Path=/auth/jwt/refresh; SameSite=lax; Secure")],
+                         ("Set-Cookie", $"{ProtocolLiterals.RefreshCookie}={refresh}; HttpOnly; Max-Age={life}; Path=/auth/jwt/refresh; SameSite=lax; Secure")],
                    Py.DumpBytes(new JsonObject { ["expires_in"] = 63072000, ["access_token"] = access, ["refresh_token"] = refresh }), "auth");
     }
 
