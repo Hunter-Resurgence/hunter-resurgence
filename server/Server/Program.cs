@@ -57,7 +57,7 @@ const string AdminUsage = """
     admin signout <account: user id or handle | Steam id (17 digits)> ends every cookie session (website, launcher) and every game token of the account, as the player's own "Sign out everywhere" does (docs/server.md#session-guard): a running game fails its next request. Nothing else is changed; the player signs in again with Steam.
     admin devices <account: user id or handle | Steam id (17 digits)> lists the account's cookie sessions (id, kind, browser or launcher version, language, first and last use) and the read counts of its last 14 days (day, reads, busiest minute).
     admin ban-ip <ip | cidr> [reason] bans an address or a range (docs/server.md#network-logs): an IPv4 address bans itself, an IPv6 address its /64, a range exactly that range; the sign-in, Start game and every request of the game with a token from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. The ban is also made a Cloudflare IP Access Rule when the settings have cloudflare_api_token and cloudflare_zone_id. A range with a private, loopback, link-local or shared address or a trusted_proxies entry in it is refused.
-    admin ban-ip --list <ip | cidr> changes nothing: it prints the range a ban would hold, whether it may be banned and the accounts seen in it, to read before a ban. admin ban-ip --list prints each ban with its reason, time, the accounts seen on it and whether Cloudflare has its rule (a lifted ban whose rule could not be removed is listed as lifted); admin ban-ip --sync creates the missing rules and removes those of lifted bans. admin unban-ip <ip | cidr> lifts a ban and removes its rule.
+    admin ban-ip --list <ip | cidr> changes nothing (an existing database of this schema is opened as the dry runs do: nothing is created, migrated or purged): it prints the range a ban would hold, whether it may be banned and the accounts seen in it, to read before a ban. admin ban-ip --list prints each ban with its reason, time, the accounts seen on it and whether Cloudflare has its rule (a lifted ban whose rule could not be removed is listed as lifted); admin ban-ip --sync creates the missing rules and removes those of lifted bans. admin unban-ip <ip | cidr> lifts a ban and removes its rule.
     admin boards-check <db file> [--local <account id>] MIGRATES AND WRITES the copy of a state.db it is given (a schema before 54 gets its `bests` table filled): never give it the live file. It makes every leaderboard twice, from the players' data as before schema 54 and from `bests`, and prints both times, the time of the best 100 of every species (score and range) of the current season and of the Hall of Fame of the season before, the time of rebuilding every account's rows (the slowest, and its place by harvests; each rolled back) and the rows on which the two differ; exit 1 when any (docs/server.md#leaderboards-and-seasons). --local is the recorded player's account, on no board; without it, the settings' recorded player (the install's connect sample), as the server takes it.
     admin campaign-check <db file> [runs] works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file, never the live file): the state starts on it (migrates, and fills `event_counts` when the rule of the event changed), then the standing of the event of settings.json that has a campaign is made twice, recounted from every account's harvests as the panel did before the table, and read from `event_counts`, and the whole panel answer of the first hunter of the board is timed three ways: the old way with the standing kept, the old way right after it expired (a recount) and from the table. It prints the times (median of `runs`, 5 by default), the time of the fill alone, the whole panel answer of every account that gets one, in parts (median, p90 and slowest, alone and while a writer holds the write lock), and the lines on which the two standings differ (each account's count, the total, the board, the tiers); exit 1 when any (docs/server.md#per-player-aggregates).
     admin hold-profile <archived name | user id> [reason] makes every claim of that archived profile wait for the operator (whatever its hunterscore and account; a `claim` of yours still works); the player sees the same note as for any waiting claim. admin unhold-profile <archived name | user id> lifts it.
@@ -1014,6 +1014,17 @@ void Admin(string[] a)
         }
         return;
     }
+    if (a is ["ban-ip", "--list", var preview])  // read only, like the dry runs above: an existing database of this schema, nothing created, migrated or purged, no write lock
+    {
+        State? loaded;
+        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var (done, error) = IpBans.For(loaded, settings.TrustedProxies, settings.Cfg).Preview(preview);
+        if (done is null) Die(error!);
+        Console.WriteLine($"{done!.Range}\t{(done.Refusal is { } refused ? $"would be refused: {refused}" : "may be banned")}\taccounts {(done.Accounts.Count == 0 ? "-" : string.Join(' ', done.Accounts))}");
+        return;
+    }
     if (a.Length > 0 && a[0] is "ban-ip" or "unban-ip")
     {
         Directory.CreateDirectory(settings.DataDir);
@@ -1027,12 +1038,6 @@ void Admin(string[] a)
             foreach (var ban in bans)
                 Console.WriteLine($"{ban.Range}\t{(ban.Lifted ? "lifted, " : "")}{ban.Describe()}\t{At(ban.Ts)}\t{(ban.Reason == "" ? "-" : ban.Reason)}\taccounts {(ban.Accounts.Count == 0 ? "-" : string.Join(' ', ban.Accounts))}");
             if (bans.Count == 0) Console.WriteLine("no banned address");
-        }
-        else if (a is ["ban-ip", "--list", var preview])
-        {
-            var (done, error) = ips.Preview(preview);
-            if (done is null) Die(error!);
-            Console.WriteLine($"{done!.Range}\t{(done.Refusal is { } refused ? $"would be refused: {refused}" : "may be banned")}\taccounts {(done.Accounts.Count == 0 ? "-" : string.Join(' ', done.Accounts))}");
         }
         else if (a is ["ban-ip", "--sync"])
         {
