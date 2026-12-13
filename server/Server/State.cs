@@ -20,8 +20,8 @@ public sealed partial class State
     /// <summary>The uploads (a picture or a thumbnail) one account may store in a day and their bytes (in memory, <see cref="PhotoTake"/>): a hunt's trophy shots, camera photos and shot screenshots are a few hundred KB each.</summary>
     public const int PhotosPerDay = 2000;
     public const long PhotoBytesPerDay = 1L << 30;
-    /// <summary>The photos (heartbeat event 4) one heartbeat and one hunt may ask for: a hunt asks for a trophy shot a harvest, its automatic shot screenshots and the camera's photos, a few a heartbeat. Past either the event gets no row and no link.</summary>
-    public const int PhotosPerHeartbeat = 20, PhotosPerHunt = 2000;
+    /// <summary>The photos (heartbeat event 4) one hunt may ask for: a hunt asks for a trophy shot a harvest, its automatic shot screenshots and the camera's photos. Past it the event gets no row and no link, but a photo discard (update 12).</summary>
+    public const int PhotosPerHunt = 2000;
     // the client often exits without disconnect: an open expedition with no heartbeat for this long has ended
     // (the client sends heartbeats about every 20 s)
     public const int HEARTBEAT_TIMEOUT = 120;
@@ -192,7 +192,8 @@ public sealed partial class State
     /// standingAt (<see cref="Position"/>) is where the player stands; the hunt adds the walk from its last position (<see cref="Walk"/>).
     /// credit (<see cref="TryCredit"/>) is asked for each harvest (event 3) with the connection and the event's stored row: true when the harvest is not this account's (the shooter's, written in this transaction, or a second one of the animal) and is dropped here;
     /// false (also when the shooter's write failed and was undone) leaves it the account's. isFeeder(item id) is true for a feeder, the items whose event 23 `bait_amount` is a refill.
-    /// A photo request (event 4) past <see cref="PhotosPerHeartbeat"/> in this heartbeat or <see cref="PhotosPerHunt"/> since the account's latest hunt started is ignored: no row, no link; photosRefused gets the cap's text.</summary>
+    /// A photo request (event 4) when the account already took <see cref="PhotosPerHunt"/> photos since its latest hunt started gets no row and no link but the photo discard (update 12, with the request's hash), which the game
+    /// answers by dropping the pending photo; photosRefused gets the cap's text.</summary>
     public static JsonArray Heartbeat(Db con, double now, JsonArray events, Func<long, string, string> uploadUrl,
                                       Func<JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage,
                                       Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
@@ -220,8 +221,6 @@ public sealed partial class State
         con.Exec("DELETE FROM pending WHERE account_id = $a");
         var huntEvent = HuntEvent(con);  // the heartbeat's events are the latest hunt's
         var equippedMoved = false;  // an item moved in or out of an equipped slot: one line for the heartbeat (#932)
-        var photos = 0;
-        long? huntPhotos = null;  // the hunt's photos, read at the heartbeat's first photo request
         foreach (var node in events)
         {
             if (node is not JsonObject e) continue;
@@ -319,11 +318,13 @@ public sealed partial class State
                 MoveUnits(con, e);
             else if (Is(e["event"], 3))
                 StoreHarvest(con, e, trophy, ammoCheck, harvestPage, gmMultiplier, gmEvent, gold => updates.Add(gold));
-            else if (Is(e["event"], 4) && ++photos > PhotosPerHeartbeat)
-                photosRefused?.Invoke($"{PhotosPerHeartbeat} photos a heartbeat");
-            else if (Is(e["event"], 4) && (huntPhotos ??= (long)con.Scalar("SELECT COUNT(*) FROM photos WHERE account_id = $a AND saved IS NULL"
-                                                                          + " AND ts >= COALESCE((SELECT MAX(start_ts) FROM expeditions WHERE account_id = $a), 0)")!) >= PhotosPerHunt)
+            // the account's PhotosPerHunt-th newest photo (the id order is the time order; at most that many index steps, whatever the account holds) is from this hunt: the hunt's photos are all taken
+            else if (Is(e["event"], 4) && con.Scalar("SELECT ts >= COALESCE((SELECT MAX(start_ts) FROM expeditions WHERE account_id = $a), 0) FROM photos"
+                                                     + $" WHERE account_id = $a AND saved IS NULL ORDER BY id DESC LIMIT 1 OFFSET {PhotosPerHunt - 1}") is 1L)
+            {
+                updates.Add(new JsonObject { ["hash"] = C(e["hash"]), ["update"] = 12 });
                 photosRefused?.Invoke($"{PhotosPerHunt} photos a hunt");
+            }
             else if (Is(e["event"], 4))
             {
                 // a trophy shot of an animal whose harvest went to the member who shot it (TryCredit, harvest_links) is that member's kill's photo: its row is his, and this account's game uploads it (UploadReply).
@@ -334,8 +335,6 @@ public sealed partial class State
                     : null;
                 if (link is not null)
                     con.Exec("DELETE FROM harvest_links WHERE account_id = $a AND id = ?", link[0]);
-                else
-                    huntPhotos++;  // a member's kill's photo is his row, not this account's
                 var newId = NextPhotoId(con);
                 var photoId = link is null
                     ? con.Insert($"INSERT INTO photos (id, account_id, hash, photo_type, shot_id, individual, spawn, ts)"

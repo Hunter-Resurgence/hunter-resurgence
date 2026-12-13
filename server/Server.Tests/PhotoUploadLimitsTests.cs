@@ -202,18 +202,33 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void AHeartbeatAsksForAtMostItsPhotosAndThePastOnesAreIgnoredWithOneAlert()
+    public void OnlyBaselineExtendedAndProgressiveFramesAreRead()
     {
-        JsonNode[] many = [.. Enumerable.Range(1, State.PhotosPerHeartbeat + 5).Select(n => O($$"""{"event": 4, "hash": {{n}}, "photo_type": 1}"""))];
-        Assert.Equal(State.PhotosPerHeartbeat, Asked(Hb(many)));
-        Assert.Equal(State.PhotosPerHeartbeat, PhotoRows());
-        Assert.Equal(State.PhotosPerHeartbeat, Asked(Hb(many)));  // each heartbeat has its own
-        Assert.Equal(2 * State.PhotosPerHeartbeat, PhotoRows());
-        Assert.Equal([(ME, $"{State.PhotosPerHeartbeat} photos a heartbeat")], alerts);  // one an hour
+        foreach (byte sof in new byte[] { 192, 193, 194 })
+        {
+            var jpeg = PhotoJpeg();
+            jpeg[3] = sof;
+            Assert.Equal((640, 480), ShotJpeg.Size(jpeg)!.Value);
+        }
+        foreach (byte sof in new byte[] { 195, 197, 201, 207 })  // lossless, hierarchical, arithmetic
+        {
+            var jpeg = PhotoJpeg();
+            jpeg[3] = sof;
+            Assert.Null(ShotJpeg.Size(jpeg));
+        }
     }
 
     [Fact]
-    public void AHuntAsksForAtMostItsPhotosAndTheNextHuntCountsAgain()
+    public void AHeartbeatMayAskForManyPhotosAndEveryOneGetsItsLink()
+    {
+        JsonNode[] many = [.. Enumerable.Range(1, 100).Select(n => O($$"""{"event": 4, "hash": {{n}}, "photo_type": 1}"""))];
+        Assert.Equal(100, Asked(Hb(many)));
+        Assert.Equal(100, PhotoRows());
+        Assert.Empty(alerts);
+    }
+
+    [Fact]
+    public void AHuntAsksForAtMostItsPhotosAndThePastOnesAreDiscardedWithOneAlertAndTheNextHuntCountsAgain()
     {
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
         using (var con = state.Store.Open(ME))
@@ -224,7 +239,10 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
             con.Commit();
         }
         Assert.Equal(1, Asked(Hb(O("""{"event": 4, "hash": 1, "photo_type": 1}"""))));  // the hunt's last one
-        Assert.Equal(0, Asked(Hb(O("""{"event": 4, "hash": 2, "photo_type": 1}"""))));
+        var refused = Hb(O("""{"event": 4, "hash": 2, "photo_type": 1}"""), O("""{"event": 4, "hash": 3, "photo_type": 1}"""));
+        Assert.Equal(0, Asked(refused));
+        // the game keeps a photo request pending until it gets a link or a discard: each refused one gets its discard
+        Assert.Equal([2, 3], refused.Where(u => (int)u!["update"]! == 12).Select(u => (int)u!["hash"]!).ToArray());
         Assert.Equal(State.PhotosPerHunt, PhotoRows());
         Assert.Equal([(ME, $"{State.PhotosPerHunt} photos a hunt")], alerts);
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());

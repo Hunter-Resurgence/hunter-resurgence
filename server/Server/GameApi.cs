@@ -9,7 +9,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Microsoft.AspNetCore.Http.Features;
 using static Resurgence.Server.Replay;
 
 namespace Resurgence.Server;
@@ -753,13 +752,9 @@ public static class GameApi
         // typed, not a bare lambda: a lambda that returns a Task would bind to the RequestDelegate overload, which drops the reply
         Func<HttpContext, Task<Reply>> capped = ctx =>
         {
-            if (ctx.Request.ContentLength > c.Max)
-            {
-                AccountApi.NoBody(ctx);
-                return Task.FromResult(new Reply(413, [("Content-Type", "application/json; charset=UTF-8")], c.TooLarge, "state"));
-            }
-            ctx.Features.Get<IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = c.Max;
-            return exact(ctx);
+            if (!AccountApi.Oversized(ctx, c.Max)) return exact(ctx);
+            AccountApi.NoBody(ctx);
+            return Task.FromResult(new Reply(413, [("Content-Type", "application/json; charset=UTF-8")], c.TooLarge, "state"));
         };
         return group.MapPost(path, capped);
     }

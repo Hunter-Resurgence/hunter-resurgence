@@ -69,7 +69,7 @@ public static class ShotJpeg
         return pos > start && pos + 2 == b.Length && b[pos + 1] == 0xD9 ? null : NotGame;
     }
 
-    /// <summary>The width and height of any JPEG: its frame's (the first start-of-frame segment, reached through the segments after the start of image and before the scan); null when `b` is not a JPEG. Nothing else is checked.</summary>
+    /// <summary>The width and height of a baseline, extended or progressive JPEG: its frame's (the first start-of-frame segment, reached through the segments after the start of image and before the scan); null when `b` is not one, or has another kind of frame. Nothing else is checked.</summary>
     public static (int Width, int Height)? Size(byte[] b)
     {
         if (b.Length < 4 || b[0] != 0xFF || b[1] != 0xD8) return null;
@@ -78,7 +78,7 @@ public static class ShotJpeg
         {
             // fill bytes and the markers without a segment (and an end of image) would put the walk out of step with a decoder's, which could then find another frame
             if (marker is 0xFF or 0x00 or 0x01 or >= 0xD0 and <= 0xD9) return null;
-            if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC))  // SOF0 to SOF15; C4, C8 and CC are the Huffman tables, a reserved marker and the arithmetic coding conditions
+            if (marker is >= 192 and <= 194)  // SOF0 baseline, SOF1 extended, SOF2 progressive: the game writes SOF0; hierarchical, lossless and arithmetic frames are not read
                 return body.Length >= 5 ? (body[3] << 8 | body[4], body[1] << 8 | body[2]) : null;
             if (marker == 0xDA) return null;  // the scan, and no frame before it
             pos += 4 + body.Length;
