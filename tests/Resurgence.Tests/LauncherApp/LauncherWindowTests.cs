@@ -271,7 +271,7 @@ public class LauncherWindowTests
         var f = new Fake();
         var start = f.Game.Started();
         f.Window.DisplayChanged();
-        Assert.False(f.Window.NeedsRedraw); // the game runs: the browser is left alone
+        Assert.False(f.Window.NeedsRedraw); // the game runs and the window stays minimized: it waits
         f.Game.Ended(start);
         Assert.Equal(WindowState.Normal, f.State);
         Assert.True(f.Window.NeedsRedraw);
@@ -308,6 +308,37 @@ public class LauncherWindowTests
         Assert.False(f.Window.NeedsRedraw);
         f.Game.Ended(f.Game.Started());
         f.Window.DrawingLost();
+        Assert.True(f.Window.NeedsRedraw);
+    }
+
+    // #1749: the player brings the launcher back during the hunt: the page is built again then, not when the game has ended
+    [Fact]
+    public void AWindowBroughtBackByHandDuringTheGameBuildsThePageAgain()
+    {
+        var f = new Fake();
+        f.Game.Started();
+        Assert.Equal(WindowState.Minimized, f.State);
+        f.Window.DisplayChanged(); // the game's display mode change
+        Assert.False(f.Window.NeedsRedraw); // still minimized
+        f.State = WindowState.Normal; // Alt+Tab
+        Assert.True(f.Window.NeedsRedraw);
+        f.Window.Redrawn();
+        Assert.False(f.Window.NeedsRedraw);
+    }
+
+    [Fact]
+    public void ARunningGameCostsAtMostTwoRebuildsToo()
+    {
+        var f = new Fake();
+        var start = f.Game.Started();
+        f.State = WindowState.Normal;
+        var rebuilt = 0;
+        for (var i = 0; i < 5; i++) { f.Window.DrawingLost(); if (f.Window.NeedsRedraw) { f.Window.Redrawn(); rebuilt++; } }
+        Assert.Equal(2, rebuilt);
+        // the hunt's rebuilds do not use up the repair after the game (#1325): its display change comes with the window minimized again
+        f.State = WindowState.Minimized;
+        f.Window.DisplayChanged();
+        f.Game.Ended(start);
         Assert.True(f.Window.NeedsRedraw);
     }
 

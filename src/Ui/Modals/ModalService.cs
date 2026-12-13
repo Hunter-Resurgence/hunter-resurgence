@@ -224,6 +224,7 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
         lock (gate) // a dialog shown meanwhile comes before the popup and its pending exit or after both, never between them
         {
             Show<LegacyNoticeModal>(new Dictionary<string, object?> { [nameof(LegacyNoticeModal.Done)] = answered }, "alert");
+            handled = pending; // this page owns the popup and the exit that follows it: HearExit leaves it alone
             game.RecordExit(run, pending);
         }
         cleanup.BringLauncherToFront();
@@ -259,8 +260,20 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
             if (exit.Early || exit.Router || exit.Direct is not null || exit.Cause is not null) Show<GameExitDialog>(new Dictionary<string, object?> { [nameof(GameExitDialog.Exit)] = exit }, "alert");
             else if (!tutorial) Show<GameStartedModal>();
             else return;
+            handled = pending;
             game.RecordExit(run, pending); // after Show, which clears it: a page built again shows the dialog that was not answered; not for an older run
         }
+    }
+
+    PendingExit? handled; // the pending exit this service has shown (or its popup holds), under gate
+
+    /// <summary>#1749: the page that watched a game may be replaced during the hunt (the launcher builds the page again when it is shown with its drawing lost), so the exit is shown by the service of a page that is gone. The root component of the page on screen
+    /// calls this when <see cref="RunningGame.ExitRecorded"/> is raised: it shows a pending exit this service has not shown yet; one it shows or holds itself (the popup, an answered dialog that replaced it) is left alone.</summary>
+    public void HearExit()
+    {
+        PendingExit? pending;
+        lock (gate) pending = ReferenceEquals(game.PendingExit, handled) ? null : game.PendingExit;
+        if (pending is not null) ShowExit(pending, game.Run);
     }
 
     /// <summary>A page built again while the exit dialog of the last game was open (<see cref="RunningGame.PendingExit"/>) shows it again; the launcher's root component calls it once.</summary>

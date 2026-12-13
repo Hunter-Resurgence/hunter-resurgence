@@ -51,7 +51,7 @@ public partial class MainWindow : Window
         // A control built while minimized (the busy-start retry, the browser-process recovery) starts hidden too (NewBlazor)
         StateChanged += (_, _) => { if (Content is UIElement page) page.Visibility = PageVisibility; RedrawSoon(); };
         // #1325: a display change (the game switching its display mode when it starts and ends) while the window is minimized leaves the page control without its Direct3D devices: the rebuild WebView2 runs fails on a window without a drawing area,
-        // or is not reported when it gives up, and the page stays black once the window is back. The control is built again after the game has ended, when the window is shown and the display is quiet
+        // or is not reported when it gives up, and the page stays black once the window is back. The control is built again when the window is shown (after the game, or brought back by hand during it, #1749) and the display is quiet
         redraw.Tick += (_, _) =>
         {
             redraw.Stop();
