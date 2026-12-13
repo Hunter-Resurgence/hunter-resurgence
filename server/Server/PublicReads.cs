@@ -259,7 +259,7 @@ public sealed partial class State
     };
 
     /// <summary>`POST /account/bans/unban` of a player by handle: lifts the account's own ban of it; false when it banned no such player.</summary>
-    public bool WebUnban(long account, string handle) => Store.AccountByHandle(handle) is { } other && Store.UnbanFromGames(account, other);
+    public bool WebUnban(long account, string handle) => Store.AccountByHandle(handle) is { } other && Store.GameBansOf(account).Any(b => b.Account == other) && Store.UnbanFromGames(account, other);  // only a player the list shows
 
     /// <summary>The restored `/game/user/&lt;uid&gt;/profile` reply, by whatever user id the zip or the archive named: the account may keep an id of its own (a restore into an existing account, a claim).</summary>
     JsonNode? RestoredProfile(Db con) =>

@@ -1039,6 +1039,7 @@ public sealed partial class State
                     names.Add(new JsonObject { ["define"] = C(i["define"]), ["item_id"] = C(i["id"]), ["name"] = C(i["name"]), ["variationName"] = C(i["variationname"]) });
         }
         Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
+        games.Hidden = Store.HiddenAmong;
         if (upkeep)
         {
             Store.PurgeExpired();
@@ -3320,7 +3321,7 @@ public sealed partial class State
     string AccountPhotos(long account) => Path.Combine(photosDir, account.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>GET &lt;PHOTO_PREFIX&gt;&lt;account id&gt;/&lt;name&gt; → stored file path or null. The URL names the account: a photo
-    /// is a public picture, shown by its link without a token.</summary>
+    /// is a public picture, shown by its link without a token. Null as for a removed picture when that account is banned or locked (<see cref="Store.Hidden"/>).</summary>
     public string? PhotoFile(string path)
     {
         var rest = path.StartsWith(PHOTO_PREFIX, StringComparison.Ordinal) ? path[PHOTO_PREFIX.Length..] : path;
@@ -3329,7 +3330,7 @@ public sealed partial class State
             return null;
         var name = rest[(slash + 1)..];
         var f = Path.Combine(AccountPhotos(account), name);
-        return name.IndexOfAny(['/', '\\', ':']) < 0 && File.Exists(f) ? f : null;  // ':' would make it drive-relative
+        return name.IndexOfAny(['/', '\\', ':']) < 0 && File.Exists(f) && !Store.Hidden(account) ? f : null;  // ':' would make it drive-relative
     }
 
     // ---- Python dict/str semantics on JSON values

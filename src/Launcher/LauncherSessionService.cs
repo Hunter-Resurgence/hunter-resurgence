@@ -2,6 +2,7 @@ using System.Web;
 using System.Buffers.Text;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
@@ -107,6 +108,8 @@ public sealed class LauncherSessionService : ISessionService
             using var exchange = new HttpRequestMessage(HttpMethod.Post, "/auth/app/exchange") { Content = new FormUrlEncodedContent(form) };
             exchange.Headers.Add("X-Requested-With", "launcher"); // a state-changing request must show it is not a cross-site form
             using var answer = await http.SendAsync(exchange, left);
+            if (answer.StatusCode == HttpStatusCode.Forbidden && await answer.Content.ReadFromJsonAsync<Refusal>(left) is { Status: "locked" })
+                return Result.Fail("Account.Locked");  // the operator locked the account since the browser confirmed (docs/server.md#account-locks)
             var prefix = ServerSessionApi.Cookie + "=";
             var set = answer.IsSuccessStatusCode && answer.Headers.TryGetValues("Set-Cookie", out var all) ? all.FirstOrDefault(c => c.StartsWith(prefix, StringComparison.Ordinal)) : null;
             if (set is null) return Result.Fail(Failed);
@@ -117,7 +120,7 @@ public sealed class LauncherSessionService : ISessionService
             return Result.Success;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { return left.IsCancellationRequested ? new Result(false) : Result.Fail(Expired); }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or SocketException or IOException or NotSupportedException or UnauthorizedAccessException or UriFormatException) { return Result.Fail(Failed); }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or SocketException or IOException or NotSupportedException or UnauthorizedAccessException or UriFormatException or JsonException) { return Result.Fail(Failed); }
         finally
         {
             listener.Stop();
@@ -144,6 +147,9 @@ public sealed class LauncherSessionService : ISessionService
             return null;
         }
     }
+
+    /// <summary>The status of a refused exchange (<c>banned</c>, <c>locked</c>).</summary>
+    sealed record Refusal(string? Status);
 
     /// <summary>The browser's way back: serves 127.0.0.1 until a request carries our <paramref name="state"/> and a code (any other request, a stray one or a page that guesses the port, gets a refusal and changes nothing).</summary>
     static async Task<string> WaitForBrowser(TcpListener listener, string state, CancellationToken ct)

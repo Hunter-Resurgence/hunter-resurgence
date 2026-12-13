@@ -295,6 +295,32 @@ public static class AdminApi
              .WithDescription("`{steam, account}`; 400 for a value that is not 17 digits, 404 for a Steam id that is not banned. The ban stays on record with its lift time: the review list says the id was banned before.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
 
+        admin.MapPost("/lock", Results<Ok<Locks.LockResult>, ProblemHttpResult> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the lock, at most 200 characters")] string? reason) =>
+            {
+                if (state is null) return NoState();
+                var (done, status, error) = Locks.LockAccount(state, who ?? "", reason);
+                return done is { } locked ? TypedResults.Ok(locked) : TypedResults.Problem(error, statusCode: status, title: status == 404 ? "Unknown account" : "No Steam id");
+            })
+             .WithName("LockAccount").WithSummary("Lock an account: its owner cannot sign in or play, and nobody else sees it")
+             .WithDescription("The Steam id is locked (docs/server.md#account-locks) and so is its current account: its web sessions and game tokens are deleted now, sign-in, the app exchange, `/auth/me`, Start game and the game refuse it, and every other player's read finds it as a handle that does not exist. "
+                              + "Nothing of the account is deleted. Kept by Steam id: a new account of it is locked too, and deleting the account does not lift it. `who` is an account (user id or handle) or a Steam id itself, 17 digits. Repeating replaces the reason. "
+                              + "`{steam, account}`; 404 for an account that does not exist, 409 for one without a Steam id.")
+             .ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
+
+        admin.MapPost("/unlock", Results<Ok<Locks.LockResult>, ProblemHttpResult> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who) =>
+            {
+                if (state is null) return NoState();
+                var (done, status, error, notLocked) = Locks.UnlockAccount(state, who ?? "");
+                return done is { } unlocked ? TypedResults.Ok(unlocked) : TypedResults.Problem(error, statusCode: status, title: status == 409 ? "No Steam id" : notLocked ? "Not locked" : "Unknown account");
+            })
+             .WithName("UnlockAccount").WithSummary("Lift the lock of an account")
+             .WithDescription("Everything of the account is shown and works again; its sessions are not given back (the player signs in again), and what was skipped while it was locked is not paid by itself (`admin referral pay-qualified --apply`, `admin referral pay-welcome --apply`, `admin bounty pay`). `{steam, account}`; 404 for an account that does not exist or a Steam id that is not locked, 409 for an account without a Steam id.")
+             .ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
+
+        admin.MapGet("/lock", Results<Ok<List<Locks.LockRow>>, ProblemHttpResult> () => state is null ? NoState() : TypedResults.Ok(state.Store.LockRows()))
+             .WithName("GetLocks").WithSummary("The locked accounts, oldest first")
+             .WithDescription("Each `{steam, account, handle, ts, reason}`: `account` and `handle` are the Steam id's account now, null when it has none.").ProducesProblem(503);
+
         admin.MapPost("/accounts/{account}/message", Results<Ok<MessageSent>, ProblemHttpResult> ([Description("User id or handle of the account")] string account, MessageText body) =>
                 Message(state, account, body.Text))
              .WithName("MessageAccount").WithSummary("Write one player an inbox message from the server")

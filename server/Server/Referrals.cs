@@ -181,6 +181,9 @@ public sealed partial class State
 
     static bool IsBanned(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND {BannedAccount}", account) is not null;
 
+    /// <summary>Banned or locked: nothing is paid to it (a lock freezes the wallet and the inbox; the steps it reaches during the lock are paid after the unlock only by `admin referral pay-qualified --apply`, a recruit's skipped welcome reward only by `admin referral pay-welcome --apply`, not by a later settlement).</summary>
+    internal static bool PaysNothing(Db con, long account) => con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND ({Locks.Of()} OR {BannedAccount})", account) is not null;
+
     internal static double ScoreOf(Db con, long account) => Convert.ToDouble(con.Scalar("SELECT COALESCE(json_extract(account, '$.hunterscore'), 0) FROM accounts WHERE id = ?", account) ?? 0);
 
     /// <summary>The account's code, made (random, unique) the first time it is asked for.</summary>
@@ -223,6 +226,7 @@ public sealed partial class State
         if (Clock() > ReferralEnterUntil(con, account)) return ("expired", null, null);
         if (con.Scalar("SELECT account_id FROM referral_codes WHERE code = ?", NormalizeCode(raw)) is not long owner) return ("unknown", null, null);
         if (owner == account) return ("own", null, null);
+        if (con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND {Locks.Of()}", owner) is not null) return ("unknown", null, null);  // a locked owner's code is no code, as its handle is no player
         if (IsBanned(con, owner)) return ("banned", null, null);
         var reward = referral.RecruitReward;
         con.Exec("INSERT INTO referrals (recruit_id, recruiter_id, entered_ts, score_at_entry, seconds_at_entry, welcome_ts) VALUES (?, ?, ?, ?, ?, ?)",
@@ -346,7 +350,7 @@ public sealed partial class State
             con.Exec("UPDATE referrals SET paid_ts = ? WHERE recruit_id = ?", now, recruit);
             paidThisWeek++;
         }
-        if (IsBanned(con, recruiter)) return;  // a banned recruiter is paid nothing (his recruits are still brought up to date above)
+        if (PaysNothing(con, recruiter)) return;  // a banned or locked recruiter is paid nothing (his recruits are still brought up to date above)
         var (counted, linked) = ReferralCounts(con, recruiter);
         var before = new Dictionary<string, long> { ["tier"] = countedBefore, ["discord"] = linkedBefore };
         var onRecord = new Dictionary<string, long>();
@@ -406,12 +410,14 @@ public sealed partial class State
             SettleReferrals(con, account);
             con.Commit();
         }
-        var entry = con.Rows("SELECT a.handle, c.code FROM referrals r JOIN accounts a ON a.id = r.recruiter_id LEFT JOIN referral_codes c ON c.account_id = r.recruiter_id WHERE r.recruit_id = ?", account).FirstOrDefault();
+        // a locked recruiter's handle and code are not shown (nor his entry's: a code is still entered, so none can be entered again)
+        var entry = con.Rows($"SELECT CASE WHEN {Locks.Of()} THEN NULL ELSE a.handle END, CASE WHEN {Locks.Of()} THEN NULL ELSE c.code END"
+                             + " FROM referrals r JOIN accounts a ON a.id = r.recruiter_id LEFT JOIN referral_codes c ON c.account_id = r.recruiter_id WHERE r.recruit_id = ?", account).FirstOrDefault();
         var until = ReferralEnterUntil(con, account);
         var canEnter = entry is null && !EnteredBySteam(con, account) && Clock() <= until;
         double Ratio(double have, double need) => need <= 0 ? 1 : Math.Min(have / need, 1);
         var recruits = con.Rows("SELECT r.recruit_id, a.handle, r.score_at_entry, r.seconds_at_entry, r.qualified_ts, r.paid_ts, EXISTS (SELECT 1 FROM discord_links l WHERE l.account_id = r.recruit_id)"
-                                + " FROM referrals r JOIN accounts a ON a.id = r.recruit_id WHERE r.recruiter_id = ? AND r.revoked = 0", account)
+                                + $" FROM referrals r JOIN accounts a ON a.id = r.recruit_id WHERE r.recruiter_id = ? AND r.revoked = 0 AND NOT {Locks.Of()}", account)  // a locked recruit is not listed; the counts still count him
             .Select(r =>
             {
                 var (hours, score) = ReferralProgress(con, (long)r[0], Convert.ToDouble(r[2]), Convert.ToDouble(r[3]));
@@ -436,7 +442,7 @@ public sealed partial class State
                 ["handle"] = r.Handle, ["hours"] = Math.Round(r.Hours, 2), ["score"] = (long)Math.Floor(r.Score), ["qualified"] = r.Qualified is not null, ["qualifiedAt"] = r.Qualified,
                 ["discordLinked"] = r.Linked, ["paid"] = r.Paid,
             })]),
-            ["qualifiedCount"] = recruits.Count(r => r.Qualified is not null),
+            ["qualifiedCount"] = (int)(long)con.Scalar("SELECT COUNT(*) FROM referrals WHERE recruiter_id = ? AND revoked = 0 AND qualified_ts IS NOT NULL", account)!,
             ["countedCount"] = (int)counted,
             ["tiers"] = Tiers(cfg.Tiers, counted),
             ["discord"] = new JsonObject { ["linkedCount"] = linked, ["milestones"] = Tiers(cfg.DiscordMilestones, linked), ["extra"] = Extra(cfg.ExtraDiscordReward, cfg.DiscordMilestones, linked) },
@@ -509,7 +515,7 @@ public sealed partial class State
         {
             using var con = Con(recruiter);
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
-            if (IsBanned(con, recruiter)) continue;  // a banned recruiter is paid nothing
+            if (PaysNothing(con, recruiter)) continue;  // a banned or locked recruiter is paid nothing
             var (counted, linked) = ReferralCounts(con, recruiter);
             Dictionary<long, long>? planned = apply ? null : [];  // a dry run plans each step after the ones before it, as apply gives them
             foreach (var (kind, recruits, reward) in ReachedSteps(cfg, counted, linked, _ => 0).Where(s => s.Reward is not null))
@@ -583,7 +589,7 @@ public sealed partial class State
         {
             using var con = Con(recruit);
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
-            if (IsBanned(con, recruit) || con.Scalar("SELECT 1 FROM referrals WHERE recruit_id = ? AND revoked = 0 AND welcome_ts IS NULL", recruit) is null) continue;  // the second check: another command or a revoke came first
+            if (PaysNothing(con, recruit) || con.Scalar("SELECT 1 FROM referrals WHERE recruit_id = ? AND revoked = 0 AND welcome_ts IS NULL", recruit) is null) continue;  // the second check: another command or a revoke came first
             lines.Add($"{recruit} {con.Scalar("SELECT handle FROM accounts WHERE id = ?", recruit)}: {(apply ? "paid" : "would pay")} {PlannedText(con, reward)}");
             if (apply)
             {

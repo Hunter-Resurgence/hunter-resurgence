@@ -230,6 +230,17 @@ public class ServerServersServiceTests
     }
 
     [Fact]
+    public async Task ALockedAccountGetsTheLockedMessageAndStartsNothingWhileAnAddressBanStaysTheGenericFailure()
+    {
+        var bridge = new Bridge();
+        var locked = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.Forbidden, """{"error": "locked"}""") : Answer(r)), bridge);
+        Assert.Equal(Result.Fail("Account.Locked"), await locked.StartSingleAsync(2, 101, 540, 0));
+        var banned = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.Forbidden, """{"error": "banned"}""") : Answer(r)), bridge);
+        Assert.NotEqual("Account.Locked", (await banned.StartSingleAsync(2, 101, 540, 0)).Error);
+        Assert.Empty(bridge.Started);
+    }
+
+    [Fact]
     public async Task AServerThatDoesNotAnswerIsAnEmptyMap()
     {
         var service = Make(new Fake(_ => Json(HttpStatusCode.NotFound, "{}")), new Bridge());

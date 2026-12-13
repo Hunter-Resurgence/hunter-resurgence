@@ -45,7 +45,7 @@ public static class Holds
         return con.Scalar("SELECT 1 FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64 WHERE a.id = ?", account) is not null;
     }
 
-    static string Cut(string? reason)
+    internal static string Cut(string? reason)
     {
         var r = (reason ?? "").Trim();
         return r.Length > MaxReason ? r[..MaxReason] : r;
@@ -89,13 +89,14 @@ public static class Holds
         return lifted;
     }
 
-    /// <summary>`admin hold-account` / `unhold-account`: the Steam id an operator names: itself (17 digits; an account of it may not exist) or the one of an account (user id or handle). Status and Error say why it is null: 404 no such account, 409 no Steam id.</summary>
-    public static (string? Steam, int Status, string? Error) Target(State state, string who)
+    /// <summary>`admin hold-account` / `unhold-account` (and the locks': <paramref name="what"/> names the action in the error): the Steam id an operator names: itself (17 digits; an account of it may not exist) or the one of an account (user id or handle).
+    /// Status and Error say why it is null: 404 no such account, 409 no Steam id.</summary>
+    public static (string? Steam, int Status, string? Error) Target(State state, string who, string what = "hold")
     {
         who = who.Trim();
         if (AdminApi.IsSteamId(who)) return (who, 200, null);
         if (who == "" || AdminApi.ResolveAccount(state, who) is not { } id) return (null, 404, $"no account {who}");
-        return state.Store.SteamId64(id) is { } steam ? (steam, 200, null) : (null, 409, $"account {who} has no Steam id: nothing to hold");
+        return state.Store.SteamId64(id) is { } steam ? (steam, 200, null) : (null, 409, $"account {who} has no Steam id: nothing to {what}");
     }
 
     /// <summary>The holds as the lines `review list` and `admin hold --list` print: kind, target, time and reason, tab separated; profiles first, then accounts, each oldest first.</summary>

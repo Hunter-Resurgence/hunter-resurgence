@@ -112,6 +112,33 @@ public class MpHarvestTests : StateTestBase
         Assert.Empty(KillsOf(HOST));
     }
 
+    const long LOCKED = 14;
+    const string LockedSteam = "76561190000004099";
+
+    [Fact]
+    public void TestAHarvestIsNotCreditedToAMemberLockedBeforeThePickupAndAScreenStopsNamingOneLockedAfterwards()
+    {
+        state.CreateAccount(LOCKED, "locked_hunter", LockedSteam);
+        Game(LOCKED);
+        Beat(LOCKED, Shot(470));
+        Assert.Equal(200, Locks.LockAccount(state, LockedSteam, "a dispute").Status);  // locked after the shot, before the pickup
+        Beat(HOST, Skinned(470));
+        Assert.Equal((1L, 0L), (Count(HOST, "kills"), Count(LOCKED, "kills")));  // the harvest stays the harvester's, and nothing is written to the locked account
+        Assert.Equal(0L, Count(LOCKED, "harvests"));
+    }
+
+    [Fact]
+    public void TestAHarvestScreenThatNamedTheShooterStopsNamingHimOnceHeIsLocked()
+    {
+        state.CreateAccount(LOCKED, "locked_hunter", LockedSteam);
+        Game(LOCKED);
+        Beat(LOCKED, Shot(471));
+        Beat(HOST, Skinned(471));
+        Eq("""{"taxidermy": false, "credited_to": "locked_hunter"}""", state.HarvestScreen(HOST));
+        Assert.Equal(200, Locks.LockAccount(state, LockedSteam, null).Status);  // between the credit and the screen's read
+        Eq("""{"taxidermy": false}""", state.HarvestScreen(HOST));  // still not the harvester's to taxidermize, but no name
+    }
+
     [Fact]
     public void TestTheHarvestScreenNamesTheShooterAndTheRunningBonusAndTheHarvesterGetsTheBonusAmountButNoPayment()
     {
