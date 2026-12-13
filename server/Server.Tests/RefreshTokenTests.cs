@@ -199,4 +199,37 @@ public class RefreshTokenTests : StateTestBase
         Assert.Equal((0L, 3L), state.Store.RetireLegacyRefresh(now));
         foreach (var row in rows) Assert.Equal(9L, state.Store.UseRefreshToken(row)?.Account);
     }
+
+    [Fact]
+    public void TestALaterStartNeverCutsAConvertedTokenThatAGameUsedSinceTheConversion()
+    {
+        // three old refresh rows 15, 10 and 5 minutes before the conversion: one launch; the middle one is a game's current token
+        OldServerToken(9, "a0", 900);
+        OldServerToken(9, "a1", 600);
+        OldServerToken(9, "a2", 300);
+        Assert.Equal((0L, 3L), state.Store.RetireLegacyRefresh(now));
+        // the game used the middle one minutes ago (the clock of the test cannot move: its row says it was used just now); 23 h 55 min later the server restarts, when that row is over a day old
+        Assert.Equal(9L, state.Store.UseRefreshToken("a1")?.Account);
+        Assert.Equal((0L, 3L), state.Store.RetireLegacyRefresh(now + 23 * 3600 + 55 * 60));
+        Assert.Equal(3, Count(9, "a"));
+        Assert.Equal(9L, state.Store.UseRefreshToken("a1")?.Account);
+    }
+
+    [Fact]
+    public void TestTheAccessTokenOfTheOldBuildEndsBeforeItsRefreshTokenCanIdleOut()
+    {
+        Assert.True(Lifetimes.Access < Lifetimes.RefreshIdle);
+        var made = tokens.Launch(9);
+        var (access, refresh) = ((string)made["access_token"]!, (string)made["refresh_token"]!);
+        // the web client keeps the access token until it ends and renews on the expired-token reply: that is as long after the launch as the access token lives
+        var age = (long)Lifetimes.Access.TotalSeconds + 60;
+        Age(access, age, -60);
+        Age(refresh, age, 86400 - age);
+        Assert.Null(state.Store.ResolveToken(access));
+        Assert.Equal(9L, state.Store.UseRefreshToken(refresh)?.Account);
+        var renewed = tokens.Renew(refresh, 9, state.Store.LaunchOf(refresh));
+        Assert.Equal(9L, state.Store.ResolveToken((string)renewed["access_token"]!));
+        Assert.InRange((long)renewed["expires"]! - now, (long)Lifetimes.Access.TotalSeconds - 5, (long)Lifetimes.Access.TotalSeconds + 5);
+        Assert.InRange(Row(refresh).Expires, now + 86400 - 5, now + 86400 + 5);  // and the next renewal is a full access lifetime away from its idle limit
+    }
 }

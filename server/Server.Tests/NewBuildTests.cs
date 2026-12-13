@@ -122,6 +122,30 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestTheUploadersTokensEndWithTheLaunchOfItsSessionNotSevenDaysAfterTheirOwnCreation()
+    {
+        var launch = Store.NewLaunch();
+        var session = state.Store.CreateToken(Account, Lifetimes.Session, launch: launch);
+        var start = Store.Now() - 6 * 86400 - 43200;  // the game started 6.5 days ago
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = ? WHERE hash = ?", start, start + 7 * 86400, Store.Hash(session));
+        var reply = await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, [("X-Hun-Session", session), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token")]);
+        Assert.Equal(200, reply.Status);
+        var (access, refresh) = ((string)Body(reply)["access_token"]!, (string)Body(reply)["refresh_token"]!);
+        var left = start + 7 * 86400 - Store.Now();  // 12 hours
+        Assert.InRange((long)Claims(refresh)["exp"]! - Store.Now(), left - 5, left);
+        Assert.InRange((long)Claims(access)["exp"]! - Store.Now(), 890, 900);
+        Assert.Matches($@"Max-Age=4[23]\d\d\d;", Cookie(reply, ProtocolLiterals.RefreshCookie));
+        // a use slides it only to the launch's deadline
+        Assert.Equal(200, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"))).Status);
+        using (var con = state.Store.Open())
+            Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(refresh))!, start + 7 * 86400 - 5, start + 7 * 86400);
+        // a launch past its seven days: neither the session nor a refresh JWT of it refreshes
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = created_ts - 86400, expires_ts = ? WHERE launch = ?", Store.Now() + 3600, launch);
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"))).Status);
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-Hun-Session", session), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
+    }
+
+    [Fact]
     public async Task TestRefreshingAgainAndAgainAddsNoRefreshToken()
     {
         var refresh = game.Tokens!.LaunchUrl(Account).Split('/')[9];

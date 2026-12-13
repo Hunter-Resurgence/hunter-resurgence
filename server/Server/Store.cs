@@ -1626,11 +1626,23 @@ public sealed class Store
     {
         var now = Now();
         using var con = Open();
+        long? expires = lifetime is { } l ? now + (long)Math.Min(l.TotalSeconds, idle?.TotalSeconds ?? double.MaxValue) : idle is { } i ? now + (long)i.TotalSeconds : null;
+        if (idle is not null && launch is not null && LaunchDeadline(con, accountId, launch) is { } deadline)
+            expires = Math.Min(expires ?? deadline, deadline);  // a refresh token never outlives its launch's 7 days, whenever it was made
         con.Exec("INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) VALUES (?, ?, ?, ?, ?, ?)",
-                 Hash(token), accountId, now, lifetime is { } l ? now + (long)Math.Min(l.TotalSeconds, idle?.TotalSeconds ?? double.MaxValue) : idle is { } i ? now + (long)i.TotalSeconds : null,
-                 launch, idle is { } w ? (long)w.TotalSeconds : null);
+                 Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null);
         return token;
     }
+
+    /// <summary>When a launch ends for good: <see cref="Lifetimes.Refresh"/> after its oldest token was made (null: no token of it yet).</summary>
+    public long? LaunchDeadline(long account, string launch)
+    {
+        using var con = Open();
+        return LaunchDeadline(con, account, launch);
+    }
+
+    static long? LaunchDeadline(Db con, long account, string launch) =>
+        con.Scalar("SELECT MIN(created_ts) FROM tokens WHERE account_id = ? AND launch = ?", account, launch) is long start ? start + (long)Lifetimes.Refresh.TotalSeconds : null;
 
     /// <summary>The id of one start of the game (a launch URL, Launch/start, start_mp, join): its session, access and refresh tokens carry it in `tokens.launch`.</summary>
     public static string NewLaunch() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
@@ -1650,17 +1662,19 @@ public sealed class Store
     }
 
     /// <summary>The game presents a refresh token (a refresh JWT, an `r` token): its account, launch (null: a token that has none, the photo uploader's before it carries its session's and a local server's first; one is never made up here) and creation time when it is live, else null.
-    /// A live one stays live for another <see cref="Lifetimes.RefreshIdle"/> (its own idle time), and never past <see cref="Lifetimes.Refresh"/> from its creation: a token not used for the idle time, or
-    /// older than the maximum, is refused whatever its row says (#1764). A banned account's token is refused.</summary>
-    public (long Account, string? Launch, long Created)? UseRefreshToken(string token)
+    /// A live one stays live for another <see cref="Lifetimes.RefreshIdle"/> (its own idle time), and never past its launch's deadline (<see cref="LaunchDeadline"/>: <see cref="Lifetimes.Refresh"/> after the
+    /// launch's oldest token, or after the token's own creation when it has no launch): a token not used for the idle time, or past the deadline, is refused whatever its row says (#1764). A banned account's token is refused.
+    /// Returns the deadline as the last member.</summary>
+    public (long Account, string? Launch, long Deadline)? UseRefreshToken(string token)
     {
         using var con = Open();
         var (now, hash, max) = (Now(), Hash(token), (long)Lifetimes.Refresh.TotalSeconds);
-        if (con.Exec("UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), created_ts + ?3)"
-                     + " WHERE hash = ?4 AND expires_ts > ?1 AND created_ts + ?3 > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
+        const string Deadline = "(COALESCE((SELECT MIN(t2.created_ts) FROM tokens t2 WHERE t2.account_id = tokens.account_id AND t2.launch = tokens.launch), created_ts) + ?3)";
+        if (con.Exec($"UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), {Deadline})"
+                     + $" WHERE hash = ?4 AND expires_ts > ?1 AND {Deadline} > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
                      now, (long)Lifetimes.RefreshIdle.TotalSeconds, max, hash) == 0)
             return null;
-        var row = con.Rows("SELECT account_id, launch, created_ts FROM tokens WHERE hash = ?", hash)[0];
+        var row = con.Rows($"SELECT account_id, launch, {Deadline.Replace("?3", "?1")} FROM tokens WHERE hash = ?2", max, hash)[0];
         return ((long)row[0], row[1] as string, (long)row[2]);
     }
 
@@ -1674,6 +1688,8 @@ public sealed class Store
         var (now, max, idle) = (at ?? Now(), (long)Lifetimes.Refresh.TotalSeconds, (long)Lifetimes.RefreshIdle.TotalSeconds);
         con.Begin();
         var deleted = con.Exec("DELETE FROM tokens WHERE idle_s IS NULL AND launch IS NULL AND expires_ts - created_ts = ?1 AND created_ts + ?2 <= ?3", LegacyRefreshLife, max, now);
+        // the tokens this call converts, and only they, may be deleted below: a token converted by an earlier start may have been used since (it is a game's current one), and its age says nothing
+        con.Script("DROP TABLE IF EXISTS temp.converting; CREATE TEMP TABLE converting AS SELECT hash FROM tokens WHERE idle_s IS NULL AND launch IS NULL AND expires_ts - created_ts = " + LegacyRefreshLife);
         con.Exec("""
             WITH t AS (SELECT hash, account_id, created_ts, COALESCE(created_ts - LAG(created_ts) OVER w > ?1, 1) AS fresh FROM tokens
                        WHERE idle_s IS NULL AND launch IS NULL AND expires_ts - created_ts = ?2 WINDOW w AS (PARTITION BY account_id ORDER BY created_ts, hash)),
@@ -1684,8 +1700,9 @@ public sealed class Store
         deleted += con.Exec("""
             DELETE FROM tokens WHERE hash IN (SELECT hash FROM (SELECT hash, created_ts, MIN(created_ts) OVER w AS oldest, MAX(created_ts) OVER w AS newest FROM tokens
                                                                 WHERE idle_s IS NOT NULL AND launch LIKE '%-%' WINDOW w AS (PARTITION BY account_id, launch))
-                                              WHERE created_ts > oldest AND created_ts < newest AND created_ts + ?1 <= ?2)
+                                              WHERE created_ts > oldest AND created_ts < newest AND created_ts + ?1 <= ?2 AND hash IN (SELECT hash FROM temp.converting))
             """, idle, now);
+        con.Script("DROP TABLE temp.converting");
         var kept = (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE idle_s IS NOT NULL AND expires_ts > ?", now)!;
         con.Commit();
         return (deleted, kept);

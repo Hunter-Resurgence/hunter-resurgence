@@ -91,7 +91,7 @@ public static class AuthApi
         catch (JsonException) { }
         var tokens = game.Tokens!;
         string? refresh = null;
-        (long Account, string? Launch, long Created)? used = null;
+        (long Account, string? Launch, long Deadline)? used = null;
         foreach (var t in new[] { (string?)body?["refresh_token"], SignIn.CookieOf(r, ProtocolLiterals.RefreshCookie) })
             if (t is { Length: > 0 } && tokens.UseRefresh(t) is { } u)
             {
@@ -105,10 +105,15 @@ public static class AuthApi
         account ??= game.State!.Online ? null : game.State.LocalAccount;  // a local server's one player needs no credential
         if (account is not { } id)
             return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        // the launch's last day: a token of it, an uploader's new one included, never lives past it (a session with no launch, from before this server, gets 7 days from now)
+        var deadline = used?.Deadline ?? (launch is null ? null : game.State!.Store.LaunchDeadline(id, launch)) ?? now + (long)Lifetimes.Refresh.TotalSeconds;
+        if (deadline <= now)
+            return new(401, Json(), """{"error":{"code":"auth.invalid_refresh_token","message":"Invalid refresh token","details":[]}}"""u8.ToArray(), "denied");
         var scope = r.Header("X-App-Id") == "client" ? GameTokens.GameScope : GameTokens.WebScope;
         var access = tokens.Access(id, scope, launch);
         refresh ??= tokens.Refresh(id, scope, launch);
-        var life = used is { } k ? k.Created + (long)Lifetimes.Refresh.TotalSeconds - DateTimeOffset.UtcNow.ToUnixTimeSeconds() : (long)Lifetimes.Refresh.TotalSeconds;  // the cookie ends with the token's last day
+        var life = deadline - now;  // the cookie ends with the token's last day
         return new(200, [("Content-Type", "application/json"), ("Cache-Control", "no-store"),
                          ("Set-Cookie", $"{ProtocolLiterals.AccessCookie}={access}; HttpOnly; Max-Age=63072000; Path=/; SameSite=lax; Secure"),
                          ("Set-Cookie", $"{ProtocolLiterals.RefreshCookie}={refresh}; HttpOnly; Max-Age={life}; Path=/auth/jwt/refresh; SameSite=lax; Secure")],

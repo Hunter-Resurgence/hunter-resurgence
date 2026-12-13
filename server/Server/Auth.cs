@@ -16,7 +16,9 @@ namespace Resurgence.Server;
 public static class Lifetimes
 {
     public static readonly TimeSpan Session = TimeSpan.FromDays(7);
-    public static readonly TimeSpan Access = TimeSpan.FromDays(1);
+    /// <summary>The old build's access token (also the `expires` Oauth/token advertises). Shorter than <see cref="RefreshIdle"/> on purpose: the web client renews when the access token has ended (error 5), and the refresh token it renews with, last used
+    /// at or before the access token was made, must still be live then (#1764).</summary>
+    public static readonly TimeSpan Access = TimeSpan.FromHours(12);
     /// <summary>Refresh tokens start with this letter (the other tokens are hex or a JWT, which starts with e): only they renew.</summary>
     public const string RefreshPrefix = "r";
     /// <summary>A launch's refresh token, from its creation: longer than the longest hunt (38.7 h in 30 days, #1764). Never extended.</summary>
@@ -137,6 +139,8 @@ public sealed class GameTokens(Store store, string webHost)
     public string Sign(long account, string type, int scope, TimeSpan life, string? launch = null)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        if (launch is not null && store.LaunchDeadline(account, launch) is { } deadline)
+            life = TimeSpan.FromSeconds(Math.Clamp(deadline - now, 0, (long)life.TotalSeconds));  // no token of a launch outlives the launch's 7 days
         static string B64(byte[] b) => Convert.ToBase64String(b).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var payload = new JsonObject
         {
@@ -148,7 +152,7 @@ public sealed class GameTokens(Store store, string webHost)
     }
 
     /// <summary>The game presents a refresh JWT: when this server signed it, it is not expired and it is still in `tokens` (<see cref="Store.UseRefreshToken"/>: not idle for a day, not older than 7 days), its account, launch and creation time, and it lives on for another idle period; else null.</summary>
-    public (long Account, string? Launch, long Created)? UseRefresh(string token)
+    public (long Account, string? Launch, long Deadline)? UseRefresh(string token)
     {
         var parts = token.Split('.');
         if (parts.Length != 3) return null;
@@ -181,13 +185,13 @@ public sealed class GameTokens(Store store, string webHost)
 
     /// <summary>A token in the shape of a JWT: the client reads the expiry from the payload to know when to ask again.
     /// The third part is random, not a signature; only this server resolves it.</summary>
-    public string Jwt(long account)
+    public string Jwt(long account, string? launch = null)
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         static string B64(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
         var head = B64("""{"alg":"HS256","typ":"JWT"}""");
         var body = B64($$"""{"sub":"{{account}}","iat":{{now}},"exp":{{now + (long)Lifetimes.Jwt.TotalSeconds}}}""");
-        return store.CreateToken(account, Lifetimes.Jwt, $"{head}.{body}.");
+        return store.CreateToken(account, Lifetimes.Jwt, $"{head}.{body}.", launch);
     }
 
     /// <summary>A fresh access token (of the refresh token's launch) for a refresh token that <see cref="Store.UseRefreshToken"/> accepted; the refresh token stays (it is not rotated).</summary>
