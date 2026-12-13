@@ -45,6 +45,9 @@ public sealed class RunningGame
     /// <summary>Raised when <see cref="Running"/> changes (any thread).</summary>
     public event Action? Changed;
 
+    /// <summary>Raised when a game's exit is recorded as the pending one (<see cref="RecordExit"/>, any thread, under the recording service's lock: handlers only post). The page on screen hears it even when the page that watched the game has been replaced since (#1749: the launcher builds the page again during a hunt), see <see cref="ModalService.HearExit"/>.</summary>
+    public event Action? ExitRecorded;
+
     /// <summary>A game was started: it runs until <see cref="Ended"/> is called with the number returned here.</summary>
     public int Started()
     {
@@ -76,8 +79,9 @@ public sealed class RunningGame
         {
             if (run != latest) return false;
             PendingExit = pending;
-            return true;
         }
+        ExitRecorded?.Invoke();
+        return true;
     }
 }
 
