@@ -267,7 +267,8 @@ public static class ServerApp
                     ? headers["Sec-Fetch-Mode"].ToString() == "navigate" || headers["Sec-Fetch-Dest"].ToString() is "document" or "iframe" or "frame"
                       || headers["Sec-Fetch-Mode"].Count == 0 && headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase) : false;
                 var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
-                    : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation));
+                    : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation,
+                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie)));
                 if (outcome is SessionGuard.Outcome.Refused or SessionGuard.Outcome.Rejected)
                 {
                     // the website-session rule: the guard answers itself, the route never runs (a route that serves without a session, like the catalogue, would otherwise answer a copied cookie)
@@ -355,16 +356,17 @@ public static class ServerApp
                 }
                 catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("purge of reports and deletion records: " + e.Message); }  // retried the next day
             }
-            // the read counts (14 days from the day's start) and the sessions' browser details (gone with the session, 30 days after its last use) go within the hour
+            // the read counts (14 days from the day's start), the sessions' browser details (gone with the session, 30 days after its last use) and the device keys (90 days after their last use) go within the hour
             void PurgeSessions()
             {
                 try
                 {
                     kept.FlushReadDays();  // today's counts so far (the day's end saves the rest)
                     kept.Store.PurgeReadDays(Store.Now());
+                    kept.Store.PurgeDevices(Store.Now());
                     kept.Store.PurgeExpired();
                 }
-                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("purge of read counts and expired sessions: " + e.Message); }  // retried within the hour
+                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("purge of read counts, device keys and expired sessions: " + e.Message); }  // retried within the hour
             }
             Purge();
             PurgeSessions();

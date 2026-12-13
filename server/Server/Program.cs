@@ -978,6 +978,8 @@ void Admin(string[] a)
             foreach (var d in devices)
                 Console.WriteLine($"{d.Id}\t{d.Kind ?? "earlier"}{(d.Launcher ? " (launcher)" : "")}\t{d.Label ?? "-"}\t{d.Lang ?? "-"}\tfirst {At(d.First)}\tlast {At(d.Last)}");
             if (devices.Count == 0) Console.WriteLine("no cookie session");
+            foreach (var (jkt, kind, first, last) in loaded.Store.DeviceKeysOf(owner))
+                Console.WriteLine($"device key {jkt[..12]}\t{kind}\tfirst {At(first)}\tlast {At(last)}");
             foreach (var (day, reads, peak) in loaded.Store.ReadDaysOf(owner))
                 Console.WriteLine($"reads {DateTimeOffset.FromUnixTimeSeconds(day * 86400):yyyy-MM-dd}\t{reads} reads\tbusiest minute {peak}");
         }

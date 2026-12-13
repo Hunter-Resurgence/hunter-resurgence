@@ -270,6 +270,14 @@ public sealed class Store
             account_id INTEGER NOT NULL, day INTEGER NOT NULL, reads INTEGER NOT NULL, peak INTEGER NOT NULL, PRIMARY KEY (account_id, day)) WITHOUT ROWID;
         """;
 
+    // the launchers' device keys of an account (#1761, docs/server.md#device-key): the RFC 7638 thumbprint of a key, its kind (`tpm`, `soft`) and its first and last use, purged <see cref="DeviceKeys.DeviceDays"/> days after the last one.
+    // No foreign key, like `read_days`: DeleteAccount drops the rows and Restorer.Adopt moves them
+    const string DevicesTable = """
+        CREATE TABLE IF NOT EXISTS devices (
+            account_id INTEGER NOT NULL, key_jkt TEXT NOT NULL, key_kind TEXT NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL, PRIMARY KEY (account_id, key_jkt)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS devices_key ON devices (key_jkt);
+        """;
+
     // the accounts whose addresses are kept past the 14 days: banned now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
     const string BannedAccounts = "SELECT id FROM accounts WHERE banned = 1 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
@@ -860,10 +868,12 @@ public sealed class Store
         // additive columns (#1761), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: what a cookie session knows about itself. `kind`: web (the website's sign-in), app (the launcher's
         // or another app's exchange) or link (the old start page), NULL for a session made before (answered as always); `label`: the browser (`Firefox 133 · Windows`) or the launcher's version; `browser`: the key a change of browser is
         // told by (family, OS, mobile); `lang`: the first language of the browser; `launcher`: 1 on an app session whose creation request carried the launcher's User-Agent; `created_ts`, `last_ts`: first and last use
-        foreach (var column in new[] { "kind TEXT", "label TEXT", "browser TEXT", "lang TEXT", "launcher INTEGER NOT NULL DEFAULT 0", "created_ts INTEGER", "last_ts INTEGER" })
+        // and the launcher's device key the session is bound to (`key_jkt`, its thumbprint; `key_kind`: tpm or soft; `rekey_ts`: when a lost key was last replaced; all NULL: an unbound session)
+        foreach (var column in new[] { "kind TEXT", "label TEXT", "browser TEXT", "lang TEXT", "launcher INTEGER NOT NULL DEFAULT 0", "created_ts INTEGER", "last_ts INTEGER", "key_jkt TEXT", "key_kind TEXT", "rekey_ts INTEGER" })
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('web_sessions') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE web_sessions ADD COLUMN {column}");
         con.Script(ReadDaysTable);  // #1761, every start and guarded by its own IF NOT EXISTS (not by the version)
+        con.Script(DevicesTable);  // #1761, the same
         // schema 44 (#1041), every start and guarded by the table and the columns (not by the version): a trophy shot of another member's kill is that kill's photo (`photos.kill_id`, in the shooter's
         // account), and `taker` is the account whose game took and uploads it (its gallery links it)
         con.Script(HarvestLinks);
@@ -1261,6 +1271,7 @@ public sealed class Store
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
         con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec("DELETE FROM devices WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)
         con.Exec("UPDATE OR REPLACE account_ips SET account_id = -account_id WHERE account_id = ?", id);  // what stays is evidence, not the account's: under a negative id, so that a restore that takes this user id later does not inherit it
         con.Exec("DELETE FROM bundle_share_payments WHERE account_id = ?", id);  // no foreign key (the table's comment)
@@ -1805,32 +1816,62 @@ public sealed class Store
     public const int SlideSeconds = 600;
 
     /// <summary>A new session cookie. <paramref name="kind"/> says who asked (`web`, `app` or `link`; null only for a test's bare session), <paramref name="label"/> the launcher's version when the creating request was the launcher's,
-    /// <paramref name="launcher"/> that it was (rule D, <see cref="SessionGuard"/>).</summary>
-    public string CreateWebSession(long accountId, TimeSpan lifetime, string? kind = null, string? label = null, bool launcher = false)
+    /// <paramref name="launcher"/> that it was (rule D, <see cref="SessionGuard"/>), <paramref name="keyJkt"/> and <paramref name="keyKind"/> the device key it is bound to (<see cref="DeviceKeys"/>; null: unbound).</summary>
+    public string CreateWebSession(long accountId, TimeSpan lifetime, string? kind = null, string? label = null, bool launcher = false, string? keyJkt = null, string? keyKind = null)
     {
         var cookie = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
         var now = Now();
         using var con = Open();
-        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                 Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now);
+        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts, key_jkt, key_kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now, keyJkt, keyKind);
         return cookie;
     }
 
-    /// <summary>A cookie session as stored (<see cref="FindWebSession"/>): who, what kind (null: made before #1761), whether the launcher made it, the browser key and label, the first use, the last write of `last_ts`.</summary>
-    public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last, string? Lang = null);
+    /// <summary>A cookie session as stored (<see cref="FindWebSession"/>): who, what kind (null: made before #1761), whether the launcher made it, the browser key and label, the first use, the last write of `last_ts`,
+    /// and the device key it is bound to (thumbprint, kind, the last re-key; null: unbound).</summary>
+    public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last, string? Lang = null, string? KeyJkt = null, string? KeyKind = null, long? Rekeyed = null);
 
     /// <summary>The session of a cookie; null when it is unknown, expired or its account is banned. A read that finds `last_ts` <see cref="SlideSeconds"/> old (or none) writes it and moves the expiry <see cref="Lifetimes.Cookie"/> on.</summary>
     public WebSession? FindWebSession(string cookie)
     {
         var (hash, now) = (Hash(cookie), Now());
         using var con = Open();
-        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
+        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang, s.key_jkt, s.key_kind, s.rekey_ts FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
                          + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", hash, now).FirstOrDefault();
         if (r is null) return null;
         var last = r[6] as long?;
         if (last is not { } at || now - at >= SlideSeconds)
             con.Exec("UPDATE web_sessions SET last_ts = ?2, expires_ts = MAX(expires_ts, ?2 + ?3) WHERE hash = ?1", hash, now, (long)Lifetimes.Cookie.TotalSeconds);
-        return new(hash, (long)r[0]!, r[1] as string, (long)r[2]! != 0, r[3] as string, r[4] as string, r[5] as long?, last, r[7] as string);
+        return new(hash, (long)r[0]!, r[1] as string, (long)r[2]! != 0, r[3] as string, r[4] as string, r[5] as long?, last, r[7] as string, r[8] as string, r[9] as string, r[10] as long?);
+    }
+
+    /// <summary>Binds the session to the device key <paramref name="jkt"/> if it is still bound to <paramref name="was"/> (null: unbound), so two binds at once never both win; <paramref name="rekey"/> records the time of a lost key's replacement. False: it changed meanwhile.</summary>
+    public bool BindSession(string hash, string? was, string jkt, string kind, bool rekey, long now)
+    {
+        using var con = Open();
+        return con.Exec("UPDATE web_sessions SET key_jkt = ?3, key_kind = ?4, rekey_ts = CASE WHEN ?5 THEN ?6 ELSE rekey_ts END WHERE hash = ?1 AND key_jkt IS ?2", hash, was, jkt, kind, rekey ? 1 : 0, now) > 0;
+    }
+
+    /// <summary>Records a use of the device key <paramref name="jkt"/> by the account (`devices`) and returns the other accounts that used it within the last <see cref="DeviceKeys.DeviceDays"/> days (two accounts on one device).</summary>
+    public List<long> SeeDevice(long account, string jkt, string kind, long now)
+    {
+        using var con = Open();
+        con.Exec("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (account_id, key_jkt) DO UPDATE SET last_ts = ?4, key_kind = ?3", account, jkt, kind, now);
+        return [.. con.Rows("SELECT account_id FROM devices WHERE key_jkt = ? AND account_id <> ? AND last_ts > ? ORDER BY account_id", jkt, account, now - DeviceKeys.DeviceDays * 86400L).Select(r => (long)r[0]!)];
+    }
+
+    /// <summary>The account's device keys, the latest use first: thumbprint, kind, first and last use.</summary>
+    public List<(string Jkt, string Kind, long First, long Last)> DeviceKeysOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT key_jkt, key_kind, first_ts, last_ts FROM devices WHERE account_id = ? ORDER BY last_ts DESC, key_jkt", account).Select(r => ((string)r[0]!, (string)r[1]!, (long)r[2]!, (long)r[3]!))];
+    }
+
+    /// <summary>Deletes the device keys last used <see cref="DeviceKeys.DeviceDays"/> days or more before <paramref name="now"/> (the hourly purge).</summary>
+    public int PurgeDevices(long now)
+    {
+        using var con = Open();
+        return con.Exec("DELETE FROM devices WHERE last_ts <= ?", now - DeviceKeys.DeviceDays * 86400L);
     }
 
     /// <summary>The account of a cookie; null when it is unknown, expired or its account is banned.</summary>

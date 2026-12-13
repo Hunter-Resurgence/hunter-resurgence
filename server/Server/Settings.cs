@@ -285,18 +285,25 @@ public sealed class Settings
     /// <summary>`website_peers` as the array of its entries written out (`172.30.10.3/32`), the form <see cref="GmBonusWatch"/> compares. Read at the start and again by the watch.</summary>
     public static JsonArray ParseWebsitePeers(JsonObject root) => new([.. Networks(root, "website_peers", strict: true).Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]);
 
-    /// <summary>`web_cookie_outside` (`revoke`, `refuse`, `alert` or `off`) and `session_rule_a`, `session_rule_c`, `session_rule_d` (`revoke`, `alert` or `off`): what each rule of the session guard does when it fires; absent: `revoke`. The four as one object (<see cref="SessionRules.Of"/>).
+    /// <summary>`web_cookie_outside` (`revoke`, `refuse`, `alert` or `off`) and `session_rule_a`, `session_rule_c`, `session_rule_d`, `session_rule_e` (`revoke`, `alert` or `off`): what each rule of the session guard does when it fires; absent: `revoke`.
+    /// `session_bind` (`observe` or `off`; absent: `observe`): whether the launcher's sessions are bound to its device key. All as one object (<see cref="SessionRules.Of"/>).
     /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
     public static JsonObject ParseSessionRules(JsonObject root)
     {
         var rules = new JsonObject();
-        foreach (var (key, refuse) in new[] { ("web_cookie_outside", true), ("session_rule_a", false), ("session_rule_c", false), ("session_rule_d", false) })
+        foreach (var (key, refuse) in new[] { ("web_cookie_outside", true), ("session_rule_a", false), ("session_rule_c", false), ("session_rule_d", false), ("session_rule_e", false) })
             rules[key] = root[key] switch
             {
                 null => "revoke",
                 JsonValue v when v.TryGetValue<string>(out var mode) && (mode is "revoke" or "alert" or "off" || refuse && mode == "refuse") => mode,
                 _ => throw new InvalidDataException($"{key}: " + (refuse ? "revoke, refuse, alert or off" : "revoke, alert or off")),
             };
+        rules["session_bind"] = root["session_bind"] switch
+        {
+            null => "observe",
+            JsonValue v when v.TryGetValue<string>(out var mode) && mode is "observe" or "off" => mode,
+            _ => throw new InvalidDataException("session_bind: observe or off"),
+        };
         return rules;
     }
 

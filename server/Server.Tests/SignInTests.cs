@@ -1586,6 +1586,167 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Equal(400, (await Exchange("", "", xhr)).Status);
     }
 
+    // ---- the launcher's device key (docs/server.md#device-key)
+
+    static string Jwk(ECDsa key)
+    {
+        var p = key.ExportParameters(false);
+        return new JsonObject { ["crv"] = "P-256", ["kty"] = "EC", ["x"] = Base64Url.EncodeToString(p.Q.X), ["y"] = Base64Url.EncodeToString(p.Q.Y) }.ToJsonString();
+    }
+
+    static string Sig(ECDsa key, string text) => Base64Url.EncodeToString(key.SignData(Encoding.UTF8.GetBytes(text), HashAlgorithmName.SHA256));
+
+    /// <summary>A launcher's sign-in; with <paramref name="key"/>, the exchange carries it (<paramref name="sig"/>: another signature than the key's).</summary>
+    async Task<string> SignInWith(ECDsa? key, string? sig = null)
+    {
+        var (verifier, challenge) = Pkce();
+        var code = CodeOf(await AppConfirm(challenge));
+        var form = $"code={code}&verifier={verifier}" + (key is null ? "" : $"&key={Uri.EscapeDataString(Jwk(key))}&kind=tpm&sig={sig ?? Sig(key, "hr-exchange\n" + code)}");
+        var ok = await server.SendAsync("POST", "web.test", "/auth/app/exchange", [.. Form, ("X-Requested-With", "launcher")], Encoding.UTF8.GetBytes(form));
+        Assert.Equal(200, ok.Status);
+        return Cookie(ok, "hr_session")!;
+    }
+
+    Task<Reply> DevicePost(string cookie, string path, string form = "") =>
+        server.SendAsync("POST", "web.test", path, [.. Form, ("X-Requested-With", "launcher"), Ck("hr_session", cookie)], Encoding.UTF8.GetBytes(form));
+
+    /// <summary>What the launcher does for its proof: a nonce, signed with <paramref name="key"/>, posted to <paramref name="path"/>; the form, to post it again.</summary>
+    async Task<(Reply Reply, string Form)> Prove(string cookie, ECDsa key, string path = "/auth/device/refresh")
+    {
+        var nonce = (string)JsonNode.Parse(Body(await DevicePost(cookie, "/auth/device/refresh")))!["nonce"]!;
+        var form = $"key={Uri.EscapeDataString(Jwk(key))}&kind=soft&nonce={Uri.EscapeDataString(nonce)}&sig={Sig(key, "hr-device\n" + nonce)}";
+        return (await DevicePost(cookie, path, form), form);
+    }
+
+    static string Status(Reply r) => (string)JsonNode.Parse(r.Body)!["status"]!;
+
+    [Fact]
+    public async Task TestALaunchersSignInWithItsKeyBindsTheSessionAndEachSignedNonceGivesAProofOnce()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(key);
+        var session = state.Store.FindWebSession(cookie)!;
+        Assert.Equal("tpm", session.KeyKind);
+        Assert.NotNull(session.KeyJkt);
+        Assert.Equal([(session.KeyJkt!, "tpm")], state.Store.DeviceKeysOf(session.Account).Select(d => (d.Jkt, d.Kind)));
+
+        var (ok, form) = await Prove(cookie, key);
+        Assert.Equal(200, ok.Status);
+        var answer = JsonNode.Parse(ok.Body)!;
+        Assert.Equal(("ok", 900), ((string)answer["status"]!, (int)answer["expires"]!));
+        Assert.Equal(DeviceKeys.Proof.Valid, DeviceKeys.Check(state.Store, (string)answer["bound"]!, session.Hash, session.KeyJkt!, (long)state.Clock()));
+        Assert.Equal(400, (await DevicePost(cookie, "/auth/device/refresh", form)).Status);  // a nonce signs once
+        Assert.Equal(400, (await DevicePost(cookie, "/auth/device/refresh", form.Replace("&sig=", "&sig=A"))).Status);
+        Assert.Equal(401, (await DevicePost("not-a-session", "/auth/device/refresh")).Status);
+        Assert.Equal(400, (await server.SendAsync("POST", "web.test", "/auth/device/refresh", [.. Form, Ck("hr_session", cookie)], [])).Status);  // not the launcher's own request
+    }
+
+    [Fact]
+    public async Task TestAKeyThatDoesNotSignTheCodeAndAnOlderLaunchersSignInLeaveTheSessionUnboundUntilItBinds()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var forged = await SignInWith(key, sig: Sig(key, "hr-exchange\nanother code"));
+        Assert.Null(state.Store.FindWebSession(forged)!.KeyJkt);
+        var old = await SignInWith(null);
+        Assert.Null(state.Store.FindWebSession(old)!.KeyJkt);
+
+        var (refused, form) = await Prove(old, key);
+        Assert.Equal((409, "bind"), (refused.Status, Status(refused)));  // the nonce stays good for the bind
+        var bound = await DevicePost(old, "/auth/device/bind", form);
+        Assert.Equal((200, "ok"), (bound.Status, Status(bound)));
+        Assert.NotNull(state.Store.FindWebSession(old)!.KeyJkt);
+        Assert.Equal(200, (await Prove(old, key)).Reply.Status);
+    }
+
+    [Fact]
+    public async Task TestASessionTakesANewKeyOnceIn30DaysWithTheAlertAndRefusesTheNext()
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var first = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var second = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var third = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(first);
+
+        Assert.Equal(200, (await Prove(cookie, second, "/auth/device/bind")).Reply.Status);  // the key was lost (a new PC, a reset TPM): taken once
+        Assert.Contains(alerts, a => a.Contains("\U0001F511") && a.Contains("Session bound from two devices \u2014 new key taken (once in 30 days)"));
+        var refused = (await Prove(cookie, third, "/auth/device/bind")).Reply;
+        Assert.Equal((409, "refused"), (refused.Status, Status(refused)));
+        Assert.Equal(200, (await Prove(cookie, second)).Reply.Status);  // the session keeps the key it took
+        Assert.Equal(409, (await Prove(cookie, first)).Reply.Status);
+
+        now += 31 * 86400;
+        Assert.Equal(200, (await Prove(cookie, third, "/auth/device/bind")).Reply.Status);
+    }
+
+    [Fact]
+    public async Task TestTwoAccountsBindingOneKeyAlertAndTheKeysGoAfter90DaysOrWithTheAccount()
+    {
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(key);
+        var account = state.Store.FindWebSession(cookie)!.Account;
+        var other = state.Store.NextServerId();
+        state.CreateAccount(other, "Other", null);
+        var second = state.Store.CreateWebSession(other, TimeSpan.FromDays(30), "app", "0.70.0", false);
+        Assert.Equal(200, (await Prove(second, key, "/auth/device/bind")).Reply.Status);
+        var alert = Assert.Single(alerts, a => a.Contains("\U0001F465"));
+        Assert.Contains("Two accounts on one device", alert);
+        Assert.Contains($"other accounts: {account}", alert);
+
+        Assert.Equal(0, state.Store.PurgeDevices((long)state.Clock() + 89 * 86400));
+        state.Store.DeleteAccount(other);
+        Assert.Empty(state.Store.DeviceKeysOf(other));
+        Assert.Equal(1, state.Store.PurgeDevices((long)state.Clock() + 91 * 86400));
+        Assert.Empty(state.Store.DeviceKeysOf(account));
+    }
+
+    [Fact]
+    public async Task TestWithBindingOffTheExchangeIgnoresTheKeyAndTheDeviceRoutesAnswer404()
+    {
+        state.Guard.Modes = new(Bind: false);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(key);
+        Assert.Null(state.Store.FindWebSession(cookie)!.KeyJkt);
+        var off = await DevicePost(cookie, "/auth/device/refresh");
+        Assert.Equal((404, "off"), (off.Status, Status(off)));
+        Assert.Equal(404, (await DevicePost(cookie, "/auth/device/bind")).Status);
+    }
+
+    [Fact]
+    public void TestTheThumbprintIsRfc7638sAndOnlyP256AndRsaKeysAreTaken()
+    {
+        // RFC 7638, section 3.1: the example RSA key and its thumbprint; the members' order and the others (alg, kid) change nothing
+        const string n = "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw";
+        Assert.Equal("NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs", DeviceKeys.Parse($$"""{"kid": "2011-04-29", "n": "{{n}}", "alg": "RS256", "e": "AQAB", "kty": "RSA"}""")!.Jkt);
+
+        using var rsa = RSA.Create(2048);
+        var p = rsa.ExportParameters(false);
+        var rsaKey = DeviceKeys.Parse(new JsonObject { ["e"] = Base64Url.EncodeToString(p.Exponent!), ["kty"] = "RSA", ["n"] = Base64Url.EncodeToString(p.Modulus!) }.ToJsonString())!;
+        Assert.True(DeviceKeys.Verify(rsaKey, "hr-device\nx", Base64Url.EncodeToString(rsa.SignData("hr-device\nx"u8.ToArray(), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))));
+        Assert.False(DeviceKeys.Verify(rsaKey, "hr-device\ny", Base64Url.EncodeToString(rsa.SignData("hr-device\nx"u8.ToArray(), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))));
+        using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var ecKey = DeviceKeys.Parse(Jwk(ec))!;
+        Assert.True(DeviceKeys.Verify(ecKey, "hr-device\nx", Sig(ec, "hr-device\nx")));
+        Assert.False(DeviceKeys.Verify(ecKey, "hr-device\nx", Sig(ec, "hr-device\ny")));
+        Assert.False(DeviceKeys.Verify(ecKey, "hr-device\nx", "not base64url!"));
+
+        using var p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var q = p384.ExportParameters(false).Q;
+        using var small = RSA.Create(1024);
+        var s = small.ExportParameters(false);
+        foreach (var bad in new[]
+        {
+            new JsonObject { ["crv"] = "P-384", ["kty"] = "EC", ["x"] = Base64Url.EncodeToString(q.X), ["y"] = Base64Url.EncodeToString(q.Y) }.ToJsonString(),
+            new JsonObject { ["e"] = Base64Url.EncodeToString(s.Exponent!), ["kty"] = "RSA", ["n"] = Base64Url.EncodeToString(s.Modulus!) }.ToJsonString(),
+            """{"kty": "oct", "k": "AAAA"}""", "{", "", "[]",
+        })
+            Assert.Null(DeviceKeys.Parse(bad));
+    }
+
     [Fact]
     public async Task TestAnAppSignInOnlyStartsWithAValidChallengePortAndState()
     {

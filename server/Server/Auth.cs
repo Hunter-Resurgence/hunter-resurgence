@@ -379,7 +379,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
 
     /// <summary>A state-changing request comes from our own page: its Origin is ours, or (an old browser's XHR, which
     /// sends none) it carries the header a cross-site form cannot set.</summary>
-    static bool OwnPost(Req r) =>
+    internal static bool OwnPost(Req r) =>
         r.Method == "POST" && (r.Header("Origin") is { } o ? o == Origin(r) : r.Header("X-Requested-With") is not null);
 
     long? Account(Req r) => CookieOf(r, SessionCookie) is { } cookie ? Store.ResolveWebSession(cookie) : null;
@@ -682,7 +682,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     }
 
     /// <summary>POST /auth/app/exchange (form `code` and `verifier`): the session cookie, once, for the app whose verifier hashes to the challenge the code is bound to. The code is spent
-    /// by the first try with a well-formed verifier, right or wrong, so a guess costs the code; every failure gives the same answer.</summary>
+    /// by the first try with a well-formed verifier, right or wrong, so a guess costs the code; every failure gives the same answer. The launcher's device key (optional form `key`, `kind`, `sig`: <see cref="DeviceKeys.AtExchange"/>)
+    /// binds the session; without it, or with a bad one, the session is unbound, as an older launcher's and the backup tool's.</summary>
     public Reply ExchangeApp(Req r)
     {
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
@@ -695,7 +696,10 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the app's own address (the browser's was checked at Steam's return)
         state.Ips.Seen(entry.Account, r.Ip);
         var launcher = StatsApi.LauncherOf(r.Header("User-Agent"));  // the launcher's own session: rule D of the session guard holds it to the launcher's User-Agent (the backup tool's and any other app's is not)
-        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null);
+        var key = DeviceKeys.AtExchange(state, code, F("key"), F("sig"));
+        var kind = DeviceKeys.Kind(F("kind"));
+        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null, key?.Jkt, key is null ? null : kind);
+        if (key is not null) DeviceKeys.Seen(state, entry.Account, key.Jkt, kind, (long)state.Clock(), bound: true);
         return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
     }
 
