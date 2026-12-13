@@ -501,6 +501,17 @@ Settings, **Signed-in devices** (`/settings/devices`) is the same page as the we
 
 Every server client of the launcher waits out a refused profile or hunt read (429 with `Retry-After`) before it asks again, as the website does (`ReadPauseHandler`, one pause for the whole process: [website.md](website.md#signed-in-players-only)).
 
+## Device key
+
+The launcher binds its session to a key of the PC, so that a copied `session.dat` cookie is seen by the server next to the real launcher (rule E of the [session guard](server.md#session-guard); the server's side: [server.md](server.md#device-key)). Code: `DeviceKey.cs`.
+
+- **The key** (`DeviceKey.Open`): one per Windows user, named `HunterResurgence.Device`, made once, in the background, the first time it is needed (a sign-in or the server's first nonce), and never exportable: ECDSA P-256 in the TPM (Microsoft Platform Crypto Provider), RSA-2048 there when the TPM has no ECC, else ECDSA P-256 in the Microsoft Software Key Storage Provider (`kind` `tpm` or `soft`). A key counts only when it can be opened again after it was made: Wine and a PC whose key stores keep nothing give no key, and the launcher then works as an older one (unbound session, no proof, no retry loop).
+- **Sign-in:** the loopback exchange also sends the public key, its kind and its signature of the code ([Sign-in](#sign-in)); a key not ready within 20 seconds, or one that cannot sign, leaves it out and the session is bound later by the first proof.
+- **Proof** (`DeviceProof`, `DeviceProofHandler` in `ServerClient`, one for the whole process): before the first request that carries the session cookie, and again before the first one 10 minutes later, the launcher asks `/auth/device/refresh` for a nonce, signs it and gets a proof (an unbound session is bound by `/auth/device/bind` with the same signed nonce); every request with the session then carries it as the cookie `hr_bound`. The age is the tick count, which goes on while the PC sleeps, so after a wake the proof is fetched again before anything else goes out; the PC's clock is never read. The proof's requests carry the launcher's User-Agent (rule D) and `X-Requested-With`.
+- **Failures:** a network failure or a server error of the proof fails the request it was for (it is never sent without its proof, which rule E would see) and the next request tries again. A 404 (binding off, an older server), a signed-out session, a refused key (a third PC within 30 days) or a key that cannot sign leaves the requests without a proof and asks again only 10 minutes later. Nothing of this is shown to the player; `launcher.log` has one line for each (`Device key: ...`).
+
+Tests: `DeviceKeyTests` (a software key of the tests' own name, kept and not exportable, deleted after; the proof against a fake server: bind before the first request, no new proof within 10 minutes, a new one after a sleep, no loop after a refusal, with binding off or without a key, a network failure fails the request) and `LauncherSessionServiceTests` (the exchange carries the key).
+
 ## Settings: folders and caches
 
 The Settings menu's folder and cache entries are `ILauncherBridge.OpenFolder(kind)` and `ClearCache(kind)`, which return a `Result`: nothing is shown on success, and a failure is a text key the menu shows in a message. Nothing reaches the mock. The game folder is a window instead, opened from Game settings (see [website.md](website.md): the Settings menu): it also uses `ChooseGameFolder()` and `UseAutomaticGameFolder()`, and shows a failure in the window.
