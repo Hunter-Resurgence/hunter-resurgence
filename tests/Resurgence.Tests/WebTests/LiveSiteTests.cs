@@ -200,6 +200,17 @@ public sealed class LiveSiteTests : UiContext
     }
 
     [Fact]
+    public void AProfileTheServerRefusedForTooManyReadsSaysToWaitInsteadOfNotFound()
+    {
+        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Answer(HttpStatusCode.TooManyRequests, """{"status":"rate_limited"}""")) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Live(true);
+        var cut = Render<HunterProfile>(p => p.Add(h => h.Handle, "Fox").Add(h => h.Tab, "skills"));
+        cut.WaitForAssertion(() => Assert.Equal("Too many pages were read in a short time. Wait a little, then reload the page.", cut.Find("#read-wait").TextContent.Trim()));
+        Assert.Empty(cut.FindAll("h1"));
+    }
+
+    [Fact]
     public void TheFriendsTabIsOnlyOnTheOwnProfile()
     {
         Services.AddSingleton<IProfileService>(Real(new Server("""{"handle":"Hunter01","hunterscore":5,"rank":3}""", "{}")));  // the page's session is Hunter01

@@ -83,7 +83,13 @@
                 <h4 class="bar">@L["Set.TabDevices"]</h4>
                 <div class="pane">
                     <p class="info">@L["Set.DevicesInfo"]</p>
-                    @if (devices.Count == 0)
+                    @if (deviceError is not null) { <p class="error" id="devices-error" role="alert">@L[deviceError]</p> }
+                    @if (devices is null)
+                    {
+                        <p class="error" id="devices-unavailable" role="alert">@L["Set.DevicesUnavailable"]</p>
+                        <button type="button" class="btn btn-inverse" id="devices-retry" @onclick="LoadDevices">@L["Set.DevicesRetry"]</button>
+                    }
+                    else if (devices.Count == 0)
                     {
                         <p class="empty">@L["Set.DevicesEmpty"]</p>
                     }
@@ -197,7 +203,8 @@
     Account? account;
     IReadOnlyList<AvatarChoice> avatars = [];
     IReadOnlyList<GameBan> bans = [];
-    IReadOnlyList<SignedInDevice> devices = [];
+    IReadOnlyList<SignedInDevice>? devices = [];  // null: the server did not answer (not an empty list)
+    string? deviceError;  // the key of what a failed revoke or sign-out said
     HeaderChoices headers = new(null, []);
     string handle = "";
     string? shown;  // the tab last loaded: the shell sets the parameters again whenever it renders
@@ -210,7 +217,7 @@
         shown = current;
         if (onName) change = await Service.NameChangeAsync();
         else if (onBans) bans = await Service.GameBansAsync();
-        else if (onDevices) devices = await Service.DevicesAsync();
+        else if (onDevices) await LoadDevices();
         else if (onProfile) headers = await Service.HeaderPicturesAsync();
         else (account, avatars) = (await Service.AccountAsync(), await Service.AvatarsAsync());
     }
@@ -279,22 +286,29 @@
     /// <summary>What a sign-in is called: where it was made, then the browser (with its language) or the launcher's version.</summary>
     string DeviceName(SignedInDevice d) => string.Join(" \u00b7 ", new[]
     {
-        d.Kind switch { "web" => L["Set.DevicesWeb"].Value, "app" => L["Set.DevicesApp"].Value, "link" => L["Set.DevicesLink"].Value, _ => L["Set.DevicesOld"].Value },
+        d.Kind switch { "web" => L["Set.DevicesWeb"].Value, "app" => L[d.Launcher ? "Set.DevicesApp" : "Set.DevicesOther"].Value, "link" => L["Set.DevicesLink"].Value, _ => L["Set.DevicesOld"].Value },
         d.Label, d.Lang,
     }.Where(s => !string.IsNullOrEmpty(s)));
+
+    async Task LoadDevices()
+    {
+        devices = await Service.DevicesAsync();
+        deviceError = null;
+    }
 
     async Task Revoke(SignedInDevice d)
     {
         if (!await Modal.Confirm(L["Set.DevicesRevokeConfirm"])) return;
-        await Service.RevokeDeviceAsync(d.Id);
+        if (!(await Service.RevokeDeviceAsync(d.Id)).Ok) { deviceError = "Set.DevicesFailed"; return; }  // not confirmed: it may still be signed in, the player tries again
         if (d.Current) await Sessions.SignOutAsync();  // the sign-in this page runs on ended: the page goes signed out
-        else devices = await Service.DevicesAsync();
+        else await LoadDevices();
     }
 
     async Task SignOutAll()
     {
         if (!await Modal.Confirm(L["Set.DevicesAllConfirm"])) return;
         if ((await Service.SignOutEverywhereAsync()).Ok) await Sessions.SignOutAsync();  // every sign-in is gone, this one too
+        else deviceError = "Set.DevicesFailed";
     }
 
     async Task Unban(GameBan b)

@@ -11,6 +11,8 @@ public sealed class ServerCookie
     public string? Value { get => session; set => session = string.IsNullOrEmpty(value) ? null : value; }
     /// <summary>The sign-in in progress (<see cref="ServerSessionApi.LoginCookie"/>), while there is one.</summary>
     public string? Login { get; set; }
+    /// <summary>The session the server named an account for (<see cref="ServerSessionApi.Me"/>) in this scope: the one cookie the website may set again in its answer (<c>SessionRenewal</c>).</summary>
+    public string? Confirmed { get; set; }
     public string? Host { get; set; }
     /// <summary>The visitor's address as the website saw it (the website only; the launcher has none): every request to the server carries it as <c>X-Forwarded-For</c>, which the server believes from the website's address in its <c>trusted_proxies</c> only, to keep it for the signed-in account (docs/server.md#network-logs).</summary>
     public string? ClientIp { get; set; }
@@ -66,6 +68,7 @@ public sealed class ServerCookie
     /// (<see cref="Request(HttpMethod, string, string?)"/>), compared by reference.</summary>
     public void Drop(string? sent, string why)
     {
+        if (sent == Confirmed) Confirmed = null;  // refused later in the same page: not set again
         if (sent is not null && ReferenceEquals(Interlocked.CompareExchange(ref session, null, sent), sent)) Dropped?.Invoke(why);
     }
 
@@ -134,6 +137,7 @@ public sealed class ServerSessionService(HttpClient http, ServerCookie cookie, I
             cookie.Refused(response, sent);
             if (!response.IsSuccessStatusCode) return null;
             var me = await response.Content.ReadFromJsonAsync<ServerAccount>();
+            if (me is { Handle.Length: > 0 }) cookie.Confirmed = sent;
             return me is { Handle.Length: > 0 } ? new Session(me.Handle, me.Hunterscore, Avatar: Avatars.Slot(me.Avatar), Imperial: me.Imperial, DiscordLinked: me.DiscordLinked, DiscordVeteranAt: me.DiscordVeteranAt, SteamLicence: me.SteamLicence, TimeZone: me.TimeZone is { Length: > 0 } zone ? zone : null, DateFormat: me.DateFormat, TimeFormat: me.TimeFormat) : null;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)

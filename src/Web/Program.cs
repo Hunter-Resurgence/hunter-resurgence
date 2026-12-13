@@ -35,7 +35,9 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.Circu
 if (builder.Configuration["SERVER_URL"] is { Length: > 0 } serverUrl)
 {
     // SERVER_URL (docs/website.md#sign-in): the session is the community server's, reached by its internal address; the player's cookie is sent by hand
+    builder.Services.AddSingleton<ReadPause>();  // a read the server refused (429) is not asked again for the time it names, by any tab of the same session (docs/website.md)
     builder.Services.AddHttpClient("server", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromSeconds(5); })
+        .AddHttpMessageHandler(sp => new ReadPauseHandler(sp.GetRequiredService<ReadPause>()))
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
     builder.Services.AddScoped<ISessionService>(sp => new ServerSessionService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSessionService>>()));
     // the player's backup and data: one part of an upload (up to 90 MiB, streamed from the browser) takes longer than the sign-in's 5 s
@@ -177,6 +179,8 @@ app.Use((ctx, next) =>
     if (Languages.Find(lang) is { } l) ctx.Response.Cookies.Append(CookieRequestCultureProvider.DefaultCookieName, CookieRequestCultureProvider.MakeCookieValue(new(l.Code)), new CookieOptions { Secure = true });
     return next();
 });
+// the browser's sign-in cookie lives on as long as the player visits (the server's own limit is 30 days without use)
+if (live) app.Use((ctx, next) => { if (SessionRenewal.Wants(ctx)) ctx.Response.OnStarting(() => { SessionRenewal.Renew(ctx); return Task.CompletedTask; }); return next(); });
 app.UseRequestLocalization(o =>
 {
     var codes = Languages.All.Select(l => l.Code).ToArray();

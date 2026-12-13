@@ -15,13 +15,25 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
     /// for the hunt and score sheet pages). A tab left out of this set stays hidden on the live site; today every tab has a source.</summary>
     public static readonly IReadOnlySet<string> Tabs = new HashSet<string> { "skills", "statistics", "trophies", "dogs", "friends", "achievements", "ranks", "gallery", "expedition", "score", "antler" };
 
+    DateTimeOffset pausedUntil;
+
+    public bool ReadsPaused => DateTimeOffset.UtcNow < pausedUntil;
+
+    /// <summary>Sends the request; a 429 (the server's, or the client's own pause) is remembered for the time it names.</summary>
+    async Task<HttpResponseMessage> Send(HttpRequestMessage request)
+    {
+        var response = await http.SendAsync(request);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests) pausedUntil = DateTimeOffset.UtcNow + (response.Headers.RetryAfter?.Delta ?? TimeSpan.FromMinutes(1));
+        return response;
+    }
+
     public async Task<Profile?> ProfileAsync(string handle)
     {
         var path = $"{ServerSessionApi.Hunters}/{Uri.EscapeDataString(handle)}";
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.StatusCode == HttpStatusCode.NotFound) return null;
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerProfile>() is { } h)
             {
@@ -64,7 +76,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerRanks>() is { Ranks: not null, Milestones: not null } r) return r;
             log.LogWarning("The server answered {Path} with {Status}: no ranks", ServerSessionApi.Hunters + "/<handle>" + ServerSessionApi.RanksSuffix, (int)response.StatusCode);
         }
@@ -81,7 +93,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerAchievements>() is { } a)
                 return new([.. (a.Categories ?? []).Select(c => new RankBar(c.Name, c.Level, c.Done, c.Total))], a.Unlocked,
                     [.. (a.Recent ?? []).Select(r => new Achievement(r.Title, r.Description, DateOnly.TryParseExact(r.Date, "yyyy-MM-dd", out var d) ? d : default))]);
@@ -109,7 +121,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerSkills>() is { } s)
                 return kind == "weapons"
                     ? [.. (s.Weapons ?? []).Select(w => new Skill(w.Name, w.Group, [Ring("Shooting", w.Value)], null, w.Id, w.Variation, w.Finishes))]
@@ -132,7 +144,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<Totals>() is { Weapons: not null, Animals: not null, Collectables: not null } totals) return totals;
             log.LogWarning("The server answered {Path} with {Status}: empty statistics", ServerSessionApi.Hunters + "/<handle>/statistics", (int)response.StatusCode);
         }
@@ -159,7 +171,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerGalleryPage>() is { } g)
                 return new([.. (g.Rows ?? []).Select(r => new Photo(r.Id, r.Animal, !r.Imported && double.TryParse(r.Label, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var score) && double.IsFinite(score) && score >= 0 ? score : 0, r.Url, r.Thumbnail, r.Kill, r.Share, r.Hunter, r.Imported ? new ImportedPhoto(r.Reserve ?? "", r.Date ?? "") : null))], g.Page, g.Pages, g.Total);
             log.LogWarning("The server answered {Path} with {Status}: no photos", path, (int)response.StatusCode);
@@ -179,7 +191,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
             using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.GalleryDelete);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             request.Content = new FormUrlEncodedContent([KeyValuePair.Create("id", id.ToString(System.Globalization.CultureInfo.InvariantCulture))]);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode) return Result.Success;
             log.LogWarning("The server refused {Path} ({Status})", ServerAccountApi.GalleryDelete, (int)response.StatusCode);
         }
@@ -199,7 +211,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
             using var request = cookie.Request(HttpMethod.Post, path);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             request.Content = JsonContent.Create(new { product, currency });
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerTaxidermized>() is { } d) return Result<TaxidermyDone>.Success(new(d.Done, d.Ems, d.Gms));
             log.LogWarning("The server refused {Path} ({Status})", path, (int)response.StatusCode);
             return Result<TaxidermyDone>.Fail(response.StatusCode switch
@@ -223,7 +235,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.GalleryZip);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode) return await response.Content.ReadAsByteArrayAsync();
             log.LogWarning("The server answered {Path} with {Status}: no gallery file", ServerAccountApi.GalleryZip, (int)response.StatusCode);
         }
@@ -240,7 +252,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerTrophies>() is { } t)
                 return new([.. (t.Rows ?? []).Select(r => new Trophy(r.Name, DateOnly.TryParse(r.Date, out var day) ? day : default, r.CompetitionId, r.Competition, r.Image))], t.Page, t.Pages, t.Total);
             log.LogWarning("The server answered {Path} with {Status}: no trophies", path, (int)response.StatusCode);
@@ -258,7 +270,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerDogs>() is { } d)
                 return [.. (d.Dogs ?? []).Select(x => new Dog(x.Id, x.Name, x.Type, x.Variation, x.Level, x.Percent, [.. (x.Skills ?? []).Select(s => new DogSkill(s.Skill, s.Title, s.Type, s.Level))], x.Ribbons))];
             log.LogWarning("The server answered {Path} with {Status}: no dogs", path, (int)response.StatusCode);
@@ -276,7 +288,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerFriendsPage>() is { } f)
                 return new([.. (f.Rows ?? []).Select(r => new ProfileFriend(r.Handle, r.Hunterscore, Avatars.Slot(r.Avatar)))], f.Page, f.Pages, f.Total);
             log.LogWarning("The server answered {Path} with {Status}: no friends", path, (int)response.StatusCode);
@@ -310,7 +322,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
-            using var response = await http.SendAsync(request);
+            using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<T>() is { } body) return body;
             log.LogWarning("The server answered {Path} with {Status}: no {What}", path, (int)response.StatusCode, what);
         }

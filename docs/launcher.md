@@ -499,6 +499,8 @@ The launcher's session is an `app` session of the server (made by the loopback e
 
 Settings, **Signed-in devices** (`/settings/devices`) is the same page as the website's ([website.md](website.md#signed-in-devices)): the account's sessions with **Sign out** for each and **Sign out everywhere**, which ends every session and game token of the account and so also this launcher's: the launcher then shows the signed-out state and the player signs in again.
 
+Every server client of the launcher waits out a refused profile or hunt read (429 with `Retry-After`) before it asks again, as the website does (`ReadPauseHandler`, one pause for the whole process: [website.md](website.md#signed-in-players-only)).
+
 ## Settings: folders and caches
 
 The Settings menu's folder and cache entries are `ILauncherBridge.OpenFolder(kind)` and `ClearCache(kind)`, which return a `Result`: nothing is shown on success, and a failure is a text key the menu shows in a message. Nothing reaches the mock. The game folder is a window instead, opened from Game settings (see [website.md](website.md): the Settings menu): it also uses `ChooseGameFolder()` and `UseAutomaticGameFolder()`, and shows a failure in the window.

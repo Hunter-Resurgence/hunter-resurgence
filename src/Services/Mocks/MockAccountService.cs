@@ -71,11 +71,11 @@ public sealed class MockAccountService : IAccountService
     readonly List<SignedInDevice> devices =
     [
         new("0a1b2c3d4e5f6071", "web", "Firefox 133 \u00b7 Windows", "en", new(2026, 12, 1, 18, 20, 0, DateTimeKind.Utc), new(2026, 12, 12, 21, 5, 0, DateTimeKind.Utc), true),
-        new("1b2c3d4e5f607182", "app", "0.61.0", null, new(2026, 11, 20, 9, 30, 0, DateTimeKind.Utc), new(2026, 12, 12, 20, 40, 0, DateTimeKind.Utc), false),
+        new("1b2c3d4e5f607182", "app", "0.61.0", null, new(2026, 11, 20, 9, 30, 0, DateTimeKind.Utc), new(2026, 12, 12, 20, 40, 0, DateTimeKind.Utc), false, Launcher: true),
         new("2c3d4e5f60718293", "", null, null, new(2026, 11, 3, 14, 5, 0, DateTimeKind.Utc), new(2026, 11, 3, 14, 5, 0, DateTimeKind.Utc), false),
     ];
 
-    public Task<IReadOnlyList<SignedInDevice>> DevicesAsync() => Task.FromResult<IReadOnlyList<SignedInDevice>>([.. devices]);
+    public Task<IReadOnlyList<SignedInDevice>?> DevicesAsync() => Task.FromResult<IReadOnlyList<SignedInDevice>?>([.. devices]);
 
     public Task<Result> RevokeDeviceAsync(string id) => Task.FromResult(devices.RemoveAll(d => d.Id == id) > 0 ? Result.Success : Result.Fail("Store.Oops"));
 

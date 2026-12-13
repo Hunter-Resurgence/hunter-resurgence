@@ -66,23 +66,24 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
 
     public Task<Result> UnbanAsync(string handle) => PostAsync($"{ServerAccountApi.Bans}/unban", "handle", handle, announce: false);
 
-    public async Task<IReadOnlyList<SignedInDevice>> DevicesAsync()
+    public async Task<IReadOnlyList<SignedInDevice>?> DevicesAsync()
     {
-        if (cookie.Value is null) return [];
+        var sent = cookie.Value;  // the one this request carries: a 401 drops this one, never a sign-in made while it was in flight
+        if (sent is null) return [];
         try
         {
-            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.Devices);
+            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.Devices, sent);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerDevices>() is { Devices: { } devices })
-                return [.. devices.Select(d => new SignedInDevice(d.Id, d.Kind ?? "", d.Label, d.Lang, DateTimeOffset.FromUnixTimeSeconds(d.First).UtcDateTime, DateTimeOffset.FromUnixTimeSeconds(d.Last).UtcDateTime, d.Current))];
-            cookie.Refused(response, cookie.Value);
+                return [.. devices.Select(d => new SignedInDevice(d.Id, d.Kind ?? "", d.Label, d.Lang, DateTimeOffset.FromUnixTimeSeconds(d.First).UtcDateTime, DateTimeOffset.FromUnixTimeSeconds(d.Last).UtcDateTime, d.Current, d.Launcher))];
+            cookie.Refused(response, sent);
             log.LogWarning("The server answered {Path} with {Status}: no devices", ServerAccountApi.Devices, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason}): no devices", ServerAccountApi.Devices, e.Message);
         }
-        return [];
+        return null;
     }
 
     public Task<Result> RevokeDeviceAsync(string id) => PostAsync($"{ServerAccountApi.Devices}/revoke", "id", id, announce: false);

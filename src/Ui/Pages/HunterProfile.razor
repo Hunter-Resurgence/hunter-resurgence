@@ -12,7 +12,12 @@
 <PageTitle>@L["Prof.Title", Handle]@if (tabs.FirstOrDefault(t => t.Key == marked).Label is { } label) { <text> - @L[label]</text> }</PageTitle>
 
 <div class="page-min">
-@if (profile is not null)
+@if (profile is null && waiting)
+{
+    @* the server refused this client's reads (429): the page waits, nothing more is asked for a minute *@
+    <p class="info" id="read-wait" role="status">@L["Prof.ReadWait"]</p>
+}
+else if (profile is not null)
 {
     <header class="head">
         @* the header picture: on the live site the one the player chose (none without one); on the mock the most recent kill's *@
@@ -69,7 +74,7 @@
     ];
 
     Profile? profile;
-    bool signedIn;
+    bool signedIn, waiting;
     string avatar = Avatars.Default;
     string? banner;
 
@@ -89,7 +94,9 @@
     {
         // a hunt or sheet id that is no whole number above 0 (a crawler's "favicon.ico" under a hunt page) is no page: "Page not found" without asking the server
         if (Tab is "expedition" or "score" or "antler" && Sub is not null && id <= 0) { profile = null; Nav.NotFound(); return; }
+        waiting = false;
         profile = await Service.ProfileAsync(Handle);
+        if (profile is null && (waiting = Service.ReadsPaused)) return;  // refused for reading too much: "wait a minute", not "not found"
         if (profile is null) { Nav.NotFound(); return; }  // an unknown handle: "Page not found", HTTP 404
         signedIn = await Session.CurrentAsync() is not null;
         // the avatar of the signed-in player comes from the account (another hunter's is not known here); a player of the server has their own avatar

@@ -1583,7 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Hvor hver jakt koblet seg til fra: landet og nettverksleverandøren blir værende hos jakten, og IP-adressen lagres i 14 dager av hensyn til sikkerhet og feilsøking, og slettes deretter. Når kontoen slettes, slettes alt dette fra serverens data; operatørens sikkerhetskopier av databasen (de daglige erstattes innen 7 dager) kan fortsatt inneholde det til de slettes. Adressene du logger inn fra, starter spillet fra og bruker nettstedet fra som innlogget, lagres i 14 dager etter siste bruk. Adressene til en konto operatøren har utestengt, og adressene til jaktene, lagres så lenge utestengelsen varer, også etter at kontoen er slettet. Hvis operatøren har satt det opp, sendes en adresse han utestenger også til Cloudflare, og den blir stående på utestengelseslisten til utestengelsen oppheves.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Hver zip-fil med sikkerhetskopi du laster opp, uendret: lagres slik at en operatør kan sjekke den, og også etter at den er gjenopprettet, slik at operatøren kan tilbakestille kontoen din og gjenopprette den på nytt. En zip-fil inneholder det sikkerhetskopiverktøyet lagret fra kontoen din.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Innloggingsinformasjonskapsler og spilltokener, som hasher som ikke kan leses tilbake.</value></data>
-  <data name="Data.Stored.Devices" xml:space="preserve"><value>For hver pålogging lagrer vi typen nettleser eller starter du brukte (for eksempel «Firefox på Windows», hovedversjonen og språket), når påloggingen startet og når den sist ble brukt, og hvor mange sider du leser. Vi bruker dem bare til å oppdage en konto som brukes av noen andre og til å stoppe datainnsamling. De slettes når påloggingen avsluttes, og lesetellingene etter 14 dager.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>For hver pålogging lagrer vi typen nettleser eller launcher du brukte (for eksempel «Firefox på Windows», hovedversjonen og språket), når den startet og når den sist ble brukt; for hver konto antall sider lest hver dag. Vi bruker dem bare til å oppdage en konto som brukes av noen andre og til å stoppe datainnsamling. En påloggings opplysninger slettes når den avsluttes: ved utlogging, eller etter 30 dager uten bruk (nettleseren din kan beholde informasjonskapselen lenger, men serveren godtar den ikke lenger). De daglige tallene slettes etter 14 dager. Et varsel i operatørens gjennomgangskanal (en pålogging som ser kopiert ut, eller for mange lesninger) inneholder handlen din, adressen med land og nettverk og nettlesertypen, og blir værende i kanalen. Operatørens sikkerhetskopier inneholder alt dette til de erstattes (de daglige innen 7 dager) eller slettes.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Bare hvis du kobler til Discord: Discord-iden din og tokenene Discord ga serveren for å oppdatere rollene dine, lagret kryptert. Ingenting annet fra Discord-profilen din lagres. Serveren sender handlen din og HunterScore til Discord for rollene dine.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Bare hvis du kobler til Discord: en registrering av at belønningen på 5000 gm$ og 250 em$ er utbetalt for Discord-iden din, lagret som en nøklet hash som ikke kan gjøres om til iden.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Private meldinger mellom venner: teksten og tidspunktet for hver melding du har sendt eller mottatt, spillerne du har blokkert, og meldingene du har rapportert, som operatøren beholder til vedkommende har lest dem. De slettes sammen med kontoen din.</value></data>
@@ -1852,8 +1852,8 @@
   <data name="Set.DevicesInfo" xml:space="preserve"><value>Hvor kontoen din er pålogget. Avslutt en pålogging du ikke kjenner igjen, eller logg ut overalt.</value></data>
   <data name="Set.DevicesEmpty" xml:space="preserve"><value>Ingen pålogging funnet.</value></data>
   <data name="Set.DevicesWeb" xml:space="preserve"><value>Nettsted</value></data>
-  <data name="Set.DevicesApp" xml:space="preserve"><value>Starter</value></data>
-  <data name="Set.DevicesLink" xml:space="preserve"><value>Startside for starteren</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Launcherens startside</value></data>
   <data name="Set.DevicesOld" xml:space="preserve"><value>Tidligere pålogging</value></data>
   <data name="Set.DevicesWhen" xml:space="preserve"><value>Logget på {0}, sist brukt {1}</value></data>
   <data name="Set.DevicesThis" xml:space="preserve"><value>denne påloggingen</value></data>
@@ -1862,6 +1862,11 @@
   <data name="Set.DevicesAll" xml:space="preserve"><value>Logg ut overalt</value></data>
   <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Avslutter alle påloggingene i listen og alle spilltokener på kontoen din. Et spill som kjører, stopper ved neste forespørsel, og du logger på igjen med Steam.</value></data>
   <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Logge ut overalt? Alle påloggingene og alle spilltokener på kontoen din avsluttes, og en pågående jakt stopper.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>For mange sider ble lest på kort tid. Vent litt, og last så inn siden på nytt.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Det virket ikke, ingenting ble logget ut. Prøv igjen.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Prøv igjen</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Listen over pålogginger kunne ikke lastes.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Annen app</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Språk</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Språk:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Bare spill på mitt språk</value></data>

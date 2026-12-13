@@ -36,7 +36,7 @@ public sealed class SignedInDevicesTests : UiContext
     const string List = """
         {"devices":[
           {"id":"0a1b2c3d4e5f6071","kind":"web","label":"Firefox 133 \u00b7 Windows","lang":"en","first":1700000000,"last":1700100000,"current":true},
-          {"id":"1b2c3d4e5f607182","kind":"app","label":"0.61.0","lang":null,"first":1690000000,"last":1700050000,"current":false},
+          {"id":"1b2c3d4e5f607182","kind":"app","label":"0.61.0","lang":null,"first":1690000000,"last":1700050000,"current":false,"launcher":true},
           {"id":"2c3d4e5f60718293","kind":"","label":null,"lang":null,"first":1680000000,"last":1680000000,"current":false}]}
         """;
 
@@ -52,15 +52,69 @@ public sealed class SignedInDevicesTests : UiContext
     public async Task TheServicesListIsTheServersWithTheTimesAndWhichOneIsThePage()
     {
         var fake = new Fake((_, _) => Json(HttpStatusCode.OK, List));
-        var devices = await Account(fake).DevicesAsync();
+        var devices = (await Account(fake).DevicesAsync())!;
         Assert.Equal(["0a1b2c3d4e5f6071", "1b2c3d4e5f607182", "2c3d4e5f60718293"], devices.Select(d => d.Id));
+        Assert.Equal([false, true, false], devices.Select(d => d.Launcher));
         Assert.Equal(("web", "Firefox 133 \u00b7 Windows", "en", true), (devices[0].Kind, devices[0].Label, devices[0].Lang, devices[0].Current));
         Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), devices[0].First);
         Assert.Equal(("", null), (devices[2].Kind, devices[2].Label));  // a sign-in of before the list
         var (method, path, _, request) = Assert.Single(fake.Seen);
         Assert.Equal((HttpMethod.Get, "/account/devices", "hr_session=abc"), (method, path, request.Headers.GetValues("Cookie").Single()));
-        Assert.Empty(await Account(new Fake((_, _) => Json(HttpStatusCode.OK, List)), new ServerCookie()).DevicesAsync());  // no session: the server is not asked
-        Assert.Empty(await Account(new Fake((_, _) => throw new HttpRequestException("down"))).DevicesAsync());
+        Assert.Empty((await Account(new Fake((_, _) => Json(HttpStatusCode.OK, List)), new ServerCookie()).DevicesAsync())!);  // no session: the server is not asked
+        Assert.Null(await Account(new Fake((_, _) => throw new HttpRequestException("down"))).DevicesAsync());  // not "no sign-in": unknown
+    }
+
+    [Fact]
+    public async Task ASignInMadeWhileTheListWasAskedForStaysWhenTheOldOneIsRefused()
+    {
+        var cookie = new ServerCookie { Value = "old" };
+        var fake = new Fake((_, _) => { cookie.Value = "new"; return Json(HttpStatusCode.Unauthorized, "{}"); });
+        Assert.Null(await Account(fake, cookie).DevicesAsync());
+        Assert.Equal("new", cookie.Value);
+    }
+
+    void LiveWith(Func<HttpRequestMessage, string, HttpResponseMessage> answer)
+    {
+        Services.AddSingleton<IAccountService>(Account(new Fake(answer)));
+        Services.GetRequiredService<HostMode>().Live = true;
+    }
+
+    [Fact]
+    public void AListTheServerDidNotGiveSaysSoAndCanBeAskedAgain()
+    {
+        var down = true;
+        LiveWith((_, _) => down ? throw new HttpRequestException("down") : Json(HttpStatusCode.OK, List));
+        var page = Render<Settings>(p => p.Add(s => s.Tab, "devices"));
+        page.WaitForAssertion(() => Assert.Equal("The list of sign-ins could not be loaded.", page.Find("#devices-unavailable").TextContent.Trim()));
+        Assert.Empty(page.FindAll("p.empty"));
+        down = false;
+        page.Find("#devices-retry").Click();
+        page.WaitForAssertion(() => Assert.Equal(3, page.FindAll("ul.devices li").Count));
+        Assert.Empty(page.FindAll("#devices-unavailable"));
+    }
+
+    [Theory]
+    [InlineData("ul.devices li:nth-child(2) button")]
+    [InlineData("#signout-all")]
+    public void ASignOutTheServerRefusedSaysSoAndChangesNothing(string button)
+    {
+        LiveWith((r, _) => r.Method == HttpMethod.Get ? Json(HttpStatusCode.OK, List) : Json(HttpStatusCode.InternalServerError, "{}"));
+        var signedOut = false;
+        Services.GetRequiredService<ISessionService>().Changed += () => signedOut = true;
+        var page = Render<Settings>(p => p.Add(s => s.Tab, "devices"));
+        page.WaitForAssertion(() => Assert.Equal(3, page.FindAll("ul.devices li").Count));
+        Confirm(page, button, yes: true);
+        page.WaitForAssertion(() => Assert.Equal("That did not work, nothing was signed out. Try again.", page.Find("#devices-error").TextContent.Trim()));
+        Assert.Equal(3, page.FindAll("ul.devices li").Count);
+        Assert.False(signedOut);
+    }
+
+    [Fact]
+    public void AnAppSignInThatIsNotTheLaunchersIsNotCalledTheLauncher()
+    {
+        LiveWith((_, _) => Json(HttpStatusCode.OK, """{"devices":[{"id":"1b2c3d4e5f607182","kind":"app","label":"1.2","first":1700000000,"last":1700000000,"current":false}]}"""));
+        var page = Render<Settings>(p => p.Add(s => s.Tab, "devices"));
+        page.WaitForAssertion(() => Assert.Equal("Other app \u00b7 1.2", page.Find("ul.devices li .name").TextContent.Trim()));
     }
 
     [Fact]
@@ -108,7 +162,7 @@ public sealed class SignedInDevicesTests : UiContext
         Assert.False(signedOut);
         Confirm(page, "#signout-all", yes: true);
         page.WaitForAssertion(() => Assert.True(signedOut));
-        Assert.Empty(Services.GetRequiredService<IAccountService>().DevicesAsync().GetAwaiter().GetResult());
+        Assert.Empty(Services.GetRequiredService<IAccountService>().DevicesAsync().GetAwaiter().GetResult()!);
     }
 
     [Fact]

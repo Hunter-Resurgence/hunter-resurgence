@@ -1583,7 +1583,7 @@
   <data name="Data.Stored.Network" xml:space="preserve"><value>Her avın nereden bağlandığı: ülke ve ağ sağlayıcısı ava bağlı olarak kalır, IP adresi güvenlik ve sorun giderme için 14 gün saklanır, sonra silinir. Hesap silindiğinde bunların hepsi sunucunun verilerinden silinir; işletmecinin veritabanı yedekleri (günlük olanlar 7 gün içinde değiştirilir) silinene kadar bunu hâlâ içerebilir. Giriş yaptığınız, oyunu başlattığınız ve oturum açıkken web sitesini kullandığınız adresler son kullanımdan sonra 14 gün saklanır. İşletmecinin yasakladığı bir hesabın adresleri ve avlarının adresleri ise yasak sürdükçe, hesap silinse bile saklanır. İşletmeci bunu ayarladıysa, yasakladığı bir adres ayrıca Cloudflare’e gönderilir ve yasak kaldırılana kadar yasak listesinde kalır.</value></data>
   <data name="Data.Stored.Zip" xml:space="preserve"><value>Yüklediğiniz her yedek zip dosyası, değiştirilmeden: bir operatörün kontrol etmesi için ve geri yüklendikten sonra da operatörün hesabınızı sıfırlayıp yeniden geri yükleyebilmesi için saklanır. Zip dosyası, yedekleme aracının hesabınızdan kaydettiklerini içerir.</value></data>
   <data name="Data.Stored.Sessions" xml:space="preserve"><value>Oturum açma çerezleri ve oyun belirteçleri; geri okunamayan karma değerler olarak.</value></data>
-  <data name="Data.Stored.Devices" xml:space="preserve"><value>Her oturum için kullandığınız tarayıcı veya başlatıcı türünü (örneğin “Windows’ta Firefox”, ana sürümü ve dili), oturumun ne zaman başladığını ve en son ne zaman kullanıldığını ve kaç sayfa okuduğunuzu saklarız. Bunları yalnızca başkası tarafından kullanılan bir hesabı fark etmek ve veri toplamayı durdurmak için kullanırız. Oturum bittiğinde silinir, okuma sayıları ise 14 gün sonra silinir.</value></data>
+  <data name="Data.Stored.Devices" xml:space="preserve"><value>Her oturum için kullandığınız tarayıcı veya launcher türünü (örneğin “Windows’ta Firefox”, ana sürümü ve dili), oturumun ne zaman başladığını ve en son ne zaman kullanıldığını; her hesap için her gün okunan sayfa sayısını saklarız. Bunları yalnızca başkası tarafından kullanılan bir hesabı fark etmek ve veri toplamayı durdurmak için kullanırız. Bir oturumun bilgileri oturum bittiğinde silinir: çıkış yapıldığında veya 30 gün kullanılmadığında (tarayıcınız çerezi daha uzun tutabilir, ama sunucu artık kabul etmez). Günlük sayılar 14 gün sonra silinir. Operatörün inceleme kanalındaki bir uyarı (kopyalanmış görünen bir oturum veya çok fazla okuma) kullanıcı adınızı, ülkesi ve ağıyla birlikte adresi ve tarayıcı türünü içerir ve kanalda kalır. Operatörün yedek kopyaları bunların hepsini, değiştirilene (günlük olanlar 7 gün içinde) veya silinene kadar tutar.</value></data>
   <data name="Data.Stored.Discord" xml:space="preserve"><value>Yalnızca Discord'u bağlarsanız: Discord kimliğiniz ve Discord'un rollerinizi güncellemek için sunucuya verdiği belirteçler, şifrelenmiş olarak saklanır. Discord profilinizden başka hiçbir şey saklanmaz. Sunucu, rolleriniz için kullanıcı adınızı ve HunterScore'unuzu Discord'a gönderir.</value></data>
   <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Yalnızca Discord'u bağlarsanız: 5000 gm$ ve 250 em$ ödülünün Discord kimliğiniz için ödendiğine dair bir kayıt, kimliğe geri çevrilemeyen anahtarlı bir özet (hash) olarak saklanır.</value></data>
   <data name="Data.Stored.Messages" xml:space="preserve"><value>Arkadaşlar arasındaki özel mesajlar: gönderdiğiniz veya aldığınız her mesajın metni ve zamanı, engellediğiniz oyuncular ve bildirdiğiniz mesajlar; operatör bunları okuyana kadar saklar. Hesabınızla birlikte silinirler.</value></data>
@@ -1852,8 +1852,8 @@
   <data name="Set.DevicesInfo" xml:space="preserve"><value>Hesabınızın nerelerde açık olduğu. Tanımadığınız bir oturumu sonlandırın ya da her yerden çıkış yapın.</value></data>
   <data name="Set.DevicesEmpty" xml:space="preserve"><value>Oturum bulunamadı.</value></data>
   <data name="Set.DevicesWeb" xml:space="preserve"><value>Web sitesi</value></data>
-  <data name="Set.DevicesApp" xml:space="preserve"><value>Başlatıcı</value></data>
-  <data name="Set.DevicesLink" xml:space="preserve"><value>Başlatıcının ana sayfası</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Launcher'ın başlangıç sayfası</value></data>
   <data name="Set.DevicesOld" xml:space="preserve"><value>Önceki oturum</value></data>
   <data name="Set.DevicesWhen" xml:space="preserve"><value>{0} tarihinde açıldı, son kullanım {1}</value></data>
   <data name="Set.DevicesThis" xml:space="preserve"><value>bu oturum</value></data>
@@ -1862,6 +1862,11 @@
   <data name="Set.DevicesAll" xml:space="preserve"><value>Her yerden çıkış yap</value></data>
   <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Listedeki her oturumu ve hesabınızın tüm oyun belirteçlerini sonlandırır. Çalışan bir oyun bir sonraki isteğinde durur ve Steam ile yeniden giriş yaparsınız.</value></data>
   <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Her yerden çıkış yapılsın mı? Hesabınızın her oturumu ve her oyun belirteci sona erer, süren bir av durur.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>Kısa sürede çok fazla sayfa okundu. Biraz bekleyin, sonra sayfayı yeniden yükleyin.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Olmadı, hiçbir oturum kapatılmadı. Tekrar deneyin.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Tekrar dene</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Oturum listesi yüklenemedi.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Başka uygulama</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Dil</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Dil:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Yalnızca benim dilimdeki oyunlar</value></data>

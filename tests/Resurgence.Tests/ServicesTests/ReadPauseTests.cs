@@ -1,0 +1,66 @@
+using System.Net;
+using System.Net.Http.Headers;
+using Resurgence.Services;
+
+namespace Resurgence.Tests.ServicesTests;
+
+/// <summary>The clients' side of the read limit (#1761, <see cref="ReadPauseHandler"/>): after the server's 429 a session's reads wait the time it names, without a call, so a player's tabs never trip the server's rule A.</summary>
+public sealed class ReadPauseTests
+{
+    sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now = new(2026, 12, 13, 12, 0, 0, TimeSpan.Zero);
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    sealed class Server(Func<HttpResponseMessage> answer) : HttpMessageHandler
+    {
+        public int Calls;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult(answer());
+        }
+    }
+
+    static HttpRequestMessage Get(string path, string session)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "http://server.test" + path);
+        request.Headers.Add("Cookie", ServerSessionApi.Cookie + "=" + session);
+        return request;
+    }
+
+    static HttpResponseMessage Refused(int? seconds) => new(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = seconds is { } s ? new RetryConditionHeaderValue(TimeSpan.FromSeconds(s)) : null } };
+
+    [Fact]
+    public async Task A429PausesTheSessionsReadsWithoutACallForTheTimeItNames()
+    {
+        var clock = new Clock();
+        var answer = Refused(400);  // the day's cap: until midnight
+        var server = new Server(() => answer);
+        using var http = new HttpClient(new ReadPauseHandler(new ReadPause(clock)) { InnerHandler = server });
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await http.SendAsync(Get("/hunters/Fox", "a"))).StatusCode);
+        answer = new HttpResponseMessage(HttpStatusCode.OK);
+        clock.Now += TimeSpan.FromSeconds(100);
+        var paused = await http.SendAsync(Get("/hunters/Fox/skills", "a"));
+        Assert.Equal((HttpStatusCode.TooManyRequests, 1), (paused.StatusCode, server.Calls));  // answered at once: the server is not asked
+        Assert.Equal(TimeSpan.FromSeconds(300), paused.Headers.RetryAfter!.Delta);
+        Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(Get("/hunters/Fox", "b"))).StatusCode);  // another session reads on
+        Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(Get("/auth/me", "a"))).StatusCode);  // not a read
+        Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(Get("/hunters/_organs/x.png", "a"))).StatusCode);  // a picture, not a read
+        clock.Now += TimeSpan.FromSeconds(300);
+        Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(Get("/hunters/Fox", "a"))).StatusCode);
+        Assert.Equal(5, server.Calls);
+    }
+
+    [Fact]
+    public async Task A429WithoutRetryAfterPausesNothing()
+    {
+        var server = new Server(() => Refused(null));
+        using var http = new HttpClient(new ReadPauseHandler(new ReadPause(new Clock())) { InnerHandler = server });
+        await http.SendAsync(Get("/hunters/Fox", "a"));
+        await http.SendAsync(Get("/hunters/Fox", "a"));
+        Assert.Equal(2, server.Calls);
+    }
+}

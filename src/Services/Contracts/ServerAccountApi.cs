@@ -226,7 +226,7 @@ public sealed record ServerGameBan(string Handle, string? Avatar, long Ts);
 public sealed record ServerGameBans(ServerGameBan[] Bans);
 
 /// <summary>A cookie session of <see cref="ServerAccountApi.Devices"/>: <c>Id</c>, <c>Kind</c> (<c>web</c>, <c>app</c>, <c>link</c> or empty), the browser or launcher <c>Label</c>, the browser's <c>Lang</c>, <c>First</c> and <c>Last</c> use in unix seconds and whether it is the <c>Current</c> one.</summary>
-public sealed record ServerDevice(string Id, string? Kind, string? Label, string? Lang, long First, long Last, bool Current);
+public sealed record ServerDevice(string Id, string? Kind, string? Label, string? Lang, long First, long Last, bool Current, bool Launcher = false);
 
 public sealed record ServerDevices(ServerDevice[] Devices);
 
