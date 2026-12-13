@@ -100,12 +100,13 @@ public sealed class LauncherSessionService : ISessionService
             }
 
             var code = await WaitForBrowser(listener, state, ct);
+            timeout.CancelAfter(Timeout.InfiniteTimeSpan);  // the browser's deadline ends here: the key and the exchange have the client's own timeout, and only the player leaving ends them
             var form = new Dictionary<string, string> { ["code"] = code, ["verifier"] = verifier };
             if (await Signed(key, "hr-exchange\n" + code, left) is var (jwk, kind, sig))  // the session is bound to the key from its start
                 (form["key"], form["kind"], form["sig"]) = (jwk, kind, sig);
             using var exchange = new HttpRequestMessage(HttpMethod.Post, "/auth/app/exchange") { Content = new FormUrlEncodedContent(form) };
             exchange.Headers.Add("X-Requested-With", "launcher"); // a state-changing request must show it is not a cross-site form
-            using var answer = await http.SendAsync(exchange, ct);
+            using var answer = await http.SendAsync(exchange, left);
             var prefix = ServerSessionApi.Cookie + "=";
             var set = answer.IsSuccessStatusCode && answer.Headers.TryGetValues("Set-Cookie", out var all) ? all.FirstOrDefault(c => c.StartsWith(prefix, StringComparison.Ordinal)) : null;
             if (set is null) return Result.Fail(Failed);
@@ -125,7 +126,7 @@ public sealed class LauncherSessionService : ISessionService
     }
 
     /// <summary>The device key's public JWK, kind and signature of <paramref name="text"/>; null without a key, when it is not ready yet (the window started it at the launcher's start), or when it does not sign within a second. The sign-in
-    /// never waits for it beyond that and its own deadline never runs on it: the session is then unbound, and bound by the first proof. Only the player leaving the sign-in (<paramref name="left"/>) ends it.</summary>
+    /// never waits for it beyond that, and it runs after the browser's deadline: the session is then unbound, and bound by the first proof. Only the player leaving the sign-in (<paramref name="left"/>) ends it.</summary>
     async Task<(string Jwk, string Kind, string Sig)?> Signed(Task<DeviceKey?>? key, string text, CancellationToken left)
     {
         try

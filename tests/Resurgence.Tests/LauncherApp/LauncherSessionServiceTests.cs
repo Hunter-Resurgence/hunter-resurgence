@@ -28,6 +28,8 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     bool exchangeBroken;
     /// <summary>The server never answers: only the client's timeout ends a request.</summary>
     bool slow;
+    /// <summary>How long the exchange takes to answer.</summary>
+    TimeSpan exchangeDelay;
     /// <summary>The browser's requests of the last sign-in: awaited before the answers it got are read.</summary>
     Task browser = Task.CompletedTask;
     /// <summary>The last exchange's form.</summary>
@@ -59,6 +61,7 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
         if (req.Method == "POST" && path == "/auth/app/exchange")
         {
             var form = exchanged = HttpUtility.ParseQueryString(await new StreamReader(req.Body).ReadToEndAsync());
+            await Task.Delay(exchangeDelay);
             var hashed = form["verifier"] is { } v ? Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(v))) : "";
             if (exchangeBroken) reply = (502, "<html>");
             else if (form["code"] == Code && hashed == challenge)
@@ -178,6 +181,20 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
         await Make(new ServerCookie(), Browser(opened, answers)).SignInWithBrowserAsync();  // no key (an older launcher's form)
         await browser;
         Assert.Null(exchanged["key"]);
+    }
+
+    [Fact]
+    public async Task ABrowserThatComesBackJustBeforeTheDeadlineIsSignedInWithItsKeyHoweverLongTheSignatureAndTheExchangeTake()
+    {
+        using var key = new DeviceKey(CngKey.Create(CngAlgorithm.ECDsaP256), "soft");  // open from the start
+        var (cookie, opened, answers) = (new ServerCookie(), new List<string>(), new List<string>());
+        var late = Browser(opened, answers);
+        exchangeDelay = TimeSpan.FromSeconds(2);  // the signature and the exchange end well after the browser's deadline
+        var service = Make(cookie, url => Task.Delay(2000).ContinueWith(_ => late(url), TaskScheduler.Default), TimeSpan.FromSeconds(3), key: key);
+        Assert.True((await service.SignInWithBrowserAsync()).Ok);
+        await browser;
+        Assert.Equal(key.Jwk, exchanged["key"]);
+        Assert.Equal("secret", cookie.Value);
     }
 
     [Fact]
