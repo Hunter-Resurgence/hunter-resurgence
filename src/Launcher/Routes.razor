@@ -28,8 +28,8 @@
         Images.Changed += picturesChanged = () => _ = InvokeAsync(StateHasChanged);
         // #1171: the root lives as long as the page, whatever the layout: it keeps <html class="game-running"> in step with the started game (theme.css)
         Game.Changed += changed = () => _ = InvokeAsync(SyncGameRunning);
+        Game.ExitRecorded += exitRecorded = () => _ = InvokeAsync(Modals.HearExit); // a game that ends after the page was built again (#1749); before Reshow, so no exit falls between the two
         Modals.Reshow(); // a page built again while the exit dialog of the game was open (#1325)
-        Game.ExitRecorded += exitRecorded = () => _ = InvokeAsync(Modals.HearExit); // a game that ends after the page was built again (#1749)
         return Mode.ApplyMockSessionAsync(Sessions);
     }
 

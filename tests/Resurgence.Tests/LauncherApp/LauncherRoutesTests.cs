@@ -29,6 +29,8 @@ public sealed class LauncherRoutesTests : UiContext
         exits.SetResult(crash ? new Resurgence.Services.GameExit(16002, 45, "steam", false, null, Direct: "kit") : new Resurgence.Services.GameExit(0, 1800, "steam", false, null));
         SpinWait.SpinUntil(() => modals.Type == dialog, TimeSpan.FromSeconds(10));
         Assert.Equal(dialog, modals.Type);
+        Assert.True(modals.ClaimReportSend()); // the problem report by itself goes once
+        Assert.False(modals.ClaimReportSend());
     }
 
     [Theory]
