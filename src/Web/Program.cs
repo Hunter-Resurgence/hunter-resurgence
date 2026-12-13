@@ -36,6 +36,7 @@ builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.Circu
 // The settings are applied after the SDK's own defaults; a circuit's unhandled exception is reported by ClientAgents (no log entry is an event)
 if (config["SENTRY_DSN"] is { Length: > 0 } sentryDsn)
 {
+    Resurgence.ErrorReports.CheckDsn("SENTRY_DSN", sentryDsn);  // https only, like the server's sentry_dsn
     builder.WebHost.UseSentry();
     builder.Services.PostConfigure<Sentry.AspNetCore.SentryAspNetCoreOptions>(o => Resurgence.ErrorReports.Configure(o, sentryDsn, config["SENTRY_ENVIRONMENT"]));
     agents.Report = e => Sentry.SentrySdk.CaptureException(e);

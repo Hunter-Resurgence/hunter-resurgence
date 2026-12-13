@@ -151,11 +151,11 @@ public class ErrorReportsTests
         Assert.Equal(["alert", "Held account"], e.Fingerprint);
         Assert.Equal(("Held account", "\U0001F441", "2000000123"), (e.Tags["alert"], e.Tags["alert.emoji"], e.Tags["account"]));
         Assert.Equal("2000000123", e.User.Id);
-        Assert.Equal(["attempts"], e.Extra.Keys.Order());  // what the account did, when and from where stays in the channel
+        Assert.Empty(e.Extra);  // what the account did, when and from where, and every other field, stays in the channel
     }
 
     [Fact]
-    public void ABannedSignInAlertKeepsNoSteamIdAndAnAddressInAnotherFieldIsTakenOut()
+    public void ABannedSignInAlertKeepsNoSteamIdOrOtherField()
     {
         const string steamId = "76561190000000001";
         var e = Alerts.Event(Alerts.Text("\U0001F6AB", "Banned Steam id tried to sign in", null, ("steam id", $"`{steamId}`"), ("steam", Alerts.Steam(steamId)), ("account", null),
@@ -164,8 +164,35 @@ public class ErrorReportsTests
         Assert.Equal(["alert", "Banned Steam id tried to sign in"], e.Fingerprint);
         Assert.Null(e.User.Id);
         Assert.False(e.Tags.ContainsKey("account"));
-        Assert.Equal(["note"], e.Extra.Keys.Order());
-        Assert.Equal("from <ip>", e.Extra["note"]);
+        Assert.Empty(e.Extra);
+    }
+
+    [Fact]
+    public void AnAlertSendsNoFieldButItsAccount()
+    {
+        var e = Alerts.Event(Alerts.Text("\U0001F4DD", "Problem report", "review reports", ("account", 2000000123L), ("hunterscore", 4200), ("earlier ban", "2026-01-02 until 2026-02-03"),
+            ("reason", "restore failed: 203.0.113.9"), ("reference", "r-1"), ("last new key", "2026-12-13 09:00:00Z"), ("launches", "a1, b2")));
+
+        Assert.Equal("2000000123", e.User.Id);
+        Assert.Empty(e.Extra);
+    }
+
+    [Theory]
+    [InlineData("https://public@sentry.invalid/1", true)]
+    [InlineData("https://public@sentry.invalid/", false)]
+    [InlineData("https://sentry.invalid/1", false)]
+    [InlineData("http://public@sentry.invalid/1", false)]
+    [InlineData("ftp://public@sentry.invalid/1", false)]
+    [InlineData("sentry.invalid", false)]
+    public void TheDsnOfBothAppsIsHttpsWithAKeyAndAProject(string dsn, bool ok)
+    {
+        if (ok) Assert.Equal(dsn, ErrorReports.CheckDsn("SENTRY_DSN", dsn));
+        else
+        {
+            var message = Assert.Throws<InvalidDataException>(() => ErrorReports.CheckDsn("SENTRY_DSN", dsn)).Message;
+            Assert.StartsWith("SENTRY_DSN:", message);
+            Assert.DoesNotContain("public@", message);
+        }
     }
 
     [Fact]
@@ -176,8 +203,7 @@ public class ErrorReportsTests
             ("browser", "Firefox 133"), ("other accounts", "2000000124, 2000000125"), ("key", "ecdsa")));
 
         Assert.Equal("2000000123", e.User.Id);
-        Assert.Equal(["key", "run"], e.Extra.Keys.Order());
-        Assert.DoesNotContain(e.Extra.Values, v => v?.ToString()?.Contains("bob_x", StringComparison.Ordinal) == true);
+        Assert.Empty(e.Extra);
     }
 }
 

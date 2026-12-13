@@ -404,10 +404,7 @@ public sealed class Settings
     }
 
     /// <summary>`sentry_dsn`: a Sentry DSN, `https://&lt;key&gt;@&lt;host&gt;/&lt;project id&gt;` (https only: the reports name accounts); absent or empty: null. The error never quotes it.</summary>
-    static string? SentryDsn(JsonObject o) =>
-        Text(o, "sentry_dsn") is not { } s ? null
-        : Uri.TryCreate(s, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.UserInfo.Length > 0 && u.AbsolutePath.Trim('/').Length > 0 ? s
-        : throw new InvalidDataException("sentry_dsn: a DSN of the form https://<key>@<host>/<project id>");
+    static string? SentryDsn(JsonObject o) => Text(o, "sentry_dsn") is { } s ? ErrorReports.CheckDsn("sentry_dsn", s) : null;
 
     /// <summary>`avatar_uploads`: an https base URL (no query or fragment; a trailing `/` is dropped); absent: null.</summary>
     static string? AvatarUploads(JsonObject o) =>

@@ -39,13 +39,8 @@ public static class Alerts
         }
     }
 
-    /// <summary>The fields of an alert that name a person or an address, or tell of a person's browser or doings: never in its error-tracking event. A session guard's `route` is the request's path, which can hold a handle.</summary>
-    static readonly HashSet<string> Personal = ["handle", "archived handle", "wants", "steam", "steam id", "address", "archived id", "backup user id", "route",
-        "browsers", "browser", "session age", "action", "time", "other accounts"];
-
     /// <summary>An alert of the shared layout (<see cref="Text"/>) as an error-tracking event: a warning whose message is the title, grouped by its kind (the title) and tagged with it (`alert`) and
-    /// its emoji (`alert.emoji`); the account as the user and the `account` tag; the other fields as extras, without the <see cref="Personal"/> ones and with any IP address or Steam id left in a value
-    /// taken out (<see cref="ErrorReports.ScrubText"/>).</summary>
+    /// its emoji (`alert.emoji`); the account as the user and the `account` tag. No other field is sent (an allowlist: a field a future alert adds stays in the channel).</summary>
     public static SentryEvent Event(string text)
     {
         var lines = text.Split('\n');
@@ -56,15 +51,11 @@ public static class Alerts
         alert.SetTag("alert", title);
         if (emoji is not null) alert.SetTag("alert.emoji", emoji);
         foreach (var line in lines.Skip(1))
-        {
-            if (line.Split(": ", 2) is not [var label, var value] || Personal.Contains(label)) continue;
-            if (label == "account" && value.Length > 0 && value.All(char.IsAsciiDigit))
+            if (line.Split(": ", 2) is ["account", { Length: > 0 } id] && id.All(char.IsAsciiDigit))
             {
-                alert.User = new SentryUser { Id = value };
-                alert.SetTag("account", value);
+                alert.User = new SentryUser { Id = id };
+                alert.SetTag("account", id);
             }
-            else alert.SetExtra(label, ErrorReports.ScrubText(value));
-        }
         return alert;
     }
 

@@ -37,6 +37,12 @@ public static class ErrorReports
     static readonly Regex Identifying = new(@"^/(?:(?<handle>user|hunters|profile|messages|new-message)|(?<code>auth/link|join))/(?!\{)[^/]+",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
+    /// <summary>The DSN of the setting <paramref name="setting"/> (`sentry_dsn`, `SENTRY_DSN`): `https://&lt;key&gt;@&lt;host&gt;/&lt;project id&gt;`, https only (the reports name accounts). A DSN of another form is an
+    /// <see cref="InvalidDataException"/> that names the setting and never quotes the DSN.</summary>
+    public static string CheckDsn(string setting, string dsn) =>
+        Uri.TryCreate(dsn, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.UserInfo.Length > 0 && u.AbsolutePath.Trim('/').Length > 0 ? dsn
+        : throw new InvalidDataException($"{setting}: a DSN of the form https://<key>@<host>/<project id>");
+
     /// <summary>The options of both apps: <paramref name="environment"/> null or empty is <see cref="DefaultEnvironment"/>. Errors only: no tracing (the rate is the SDK's default, null).
     /// No personal data, request body or breadcrumb is collected, and every event goes through <see cref="Scrub(SentryEvent)"/>.</summary>
     public static void Configure(SentryAspNetCoreOptions o, string dsn, string? environment)
