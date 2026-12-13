@@ -26,6 +26,7 @@ public sealed class LauncherSessionService : ISessionService
     readonly Action<string> open;
     readonly TimeSpan wait;
     readonly ILogger log;
+    readonly Func<Task<DeviceKey?>>? device;
     CancellationTokenSource? running;
     string? signInUrl;
     bool openFailed;
@@ -35,9 +36,10 @@ public sealed class LauncherSessionService : ISessionService
     /// <param name="open">Opens an address in the player's browser.</param>
     /// <param name="log">The launcher's log (a <c>Resurgence.Launcher</c> category, so that it reaches launcher.log).</param>
     /// <param name="wait">How long the player has to sign in in the browser.</param>
-    public LauncherSessionService(HttpClient http, ServerCookie cookie, string file, Action<string> open, ILogger log, TimeSpan? wait = null)
+    /// <param name="device">The device key (docs/launcher.md#device-key): the exchange binds the new session to it. Null, or no key on this PC: the session is unbound.</param>
+    public LauncherSessionService(HttpClient http, ServerCookie cookie, string file, Action<string> open, ILogger log, TimeSpan? wait = null, Func<Task<DeviceKey?>>? device = null)
     {
-        (this.http, this.cookie, this.file, this.open, this.log, this.wait) = (http, cookie, file, open, log, wait ?? TimeSpan.FromMinutes(5));
+        (this.http, this.cookie, this.file, this.open, this.log, this.wait, this.device) = (http, cookie, file, open, log, wait ?? TimeSpan.FromMinutes(5), device);
         inner = new(http, cookie, log);
         inner.Changed += () => Changed?.Invoke();
         cookie.Dropped += why => log.LogInformation("The session was dropped, {Why}: signed out", why);
@@ -82,6 +84,7 @@ public sealed class LauncherSessionService : ISessionService
         var ct = timeout.Token;
         var listener = new TcpListener(IPAddress.Loopback, 0);
         string? url = null;
+        var key = device?.Invoke();  // started at the launcher's start: ready by now
         try
         {
             listener.Start();
@@ -97,9 +100,13 @@ public sealed class LauncherSessionService : ISessionService
             }
 
             var code = await WaitForBrowser(listener, state, ct);
-            using var exchange = new HttpRequestMessage(HttpMethod.Post, "/auth/app/exchange") { Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["code"] = code, ["verifier"] = verifier }) };
+            timeout.CancelAfter(Timeout.InfiniteTimeSpan);  // the browser's deadline ends here: the key and the exchange have the client's own timeout, and only the player leaving ends them
+            var form = new Dictionary<string, string> { ["code"] = code, ["verifier"] = verifier };
+            if (await Signed(key, "hr-exchange\n" + code, left) is var (jwk, kind, sig))  // the session is bound to the key from its start
+                (form["key"], form["kind"], form["sig"]) = (jwk, kind, sig);
+            using var exchange = new HttpRequestMessage(HttpMethod.Post, "/auth/app/exchange") { Content = new FormUrlEncodedContent(form) };
             exchange.Headers.Add("X-Requested-With", "launcher"); // a state-changing request must show it is not a cross-site form
-            using var answer = await http.SendAsync(exchange, ct);
+            using var answer = await http.SendAsync(exchange, left);
             var prefix = ServerSessionApi.Cookie + "=";
             var set = answer.IsSuccessStatusCode && answer.Headers.TryGetValues("Set-Cookie", out var all) ? all.FirstOrDefault(c => c.StartsWith(prefix, StringComparison.Ordinal)) : null;
             if (set is null) return Result.Fail(Failed);
@@ -115,6 +122,26 @@ public sealed class LauncherSessionService : ISessionService
         {
             listener.Stop();
             if (signInUrl == url) (signInUrl, openFailed) = (null, false); // not a newer sign-in's
+        }
+    }
+
+    /// <summary>The device key's public JWK, kind and signature of <paramref name="text"/>; null without a key, when it is not ready yet (the window started it at the launcher's start), or when it does not sign within a second. The sign-in
+    /// never waits for it beyond that, and it runs after the browser's deadline: the session is then unbound, and bound by the first proof. Only the player leaving the sign-in (<paramref name="left"/>) ends it.</summary>
+    async Task<(string Jwk, string Kind, string Sig)?> Signed(Task<DeviceKey?>? key, string text, CancellationToken left)
+    {
+        try
+        {
+            if (key is not { IsCompletedSuccessfully: true } || key.Result is not { } k)
+            {
+                if (key is { IsCompleted: false }) log.LogInformation("Device key: not ready yet, the sign-in goes without it");
+                return null;
+            }
+            return (k.Jwk, k.Kind, await Task.Run(() => k.Sign(text), left).WaitAsync(TimeSpan.FromSeconds(1), left));
+        }
+        catch (Exception e) when (e is not OperationCanceledException || !left.IsCancellationRequested)
+        {
+            log.LogWarning("Device key: the sign-in goes without it ({Error})", e.GetType().Name);
+            return null;
         }
     }
 

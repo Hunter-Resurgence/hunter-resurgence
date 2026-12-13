@@ -99,7 +99,7 @@ public sealed class GameTokens(Store store, string webHost)
     /// <summary><see cref="LaunchUrl(long,string?,string?)"/> with every token issued under <paramref name="under"/> (the player's cookie session, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere), nothing of the URL kept.</summary>
     public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under)
     {
-        var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();  // a session that has its launch (the session starts) keeps it
+        var launch = LaunchFor(session, under);
         return SessionOf(account, session, launch, under) is { } s && Sign(account, "access", GameScope, Lifetimes.AccessJwt, launch, under) is { } access && Sign(account, "refresh", GameScope, Lifetimes.Refresh, launch, under) is { } refresh
             ? $"{ProtocolLiterals.LaunchScheme}://{webHost}/{s}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}/access_token/{access}/refresh_token/{refresh}"
             : null;
@@ -181,13 +181,17 @@ public sealed class GameTokens(Store store, string webHost)
         }
     }
 
+    /// <summary>The launch new tokens carry: the one of <paramref name="session"/> when it has one (the session starts), else the one of the game token they are issued under (an in-game `Launch/start`, `start_mp` or `join`: the same
+    /// run of the game, for the 🎮 alert and the run's 7 days), else a new one (the launcher's start, under its cookie session).</summary>
+    string LaunchFor(string? session, Store.Credential? under) => (session is null ? null : store.LaunchOf(session)) ?? store.LaunchOf(under) ?? Store.NewLaunch();
+
     /// <summary>The game's credentials for an account: fresh tokens and, unless one is given (a session already made for a multiplayer game), a fresh session.</summary>
     public JsonObject Launch(long account, string? session = null) => Launch(account, session, null)!;
 
     /// <summary><see cref="Launch(long,string?)"/> with every token issued under <paramref name="under"/> (the token the game's request came with, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere).</summary>
     public JsonObject? Launch(long account, string? session, Store.Credential? under)
     {
-        var launch = (session is null ? null : store.LaunchOf(session)) ?? Store.NewLaunch();
+        var launch = LaunchFor(session, under);
         return store.CreateTokenUnder(under, account, Lifetimes.Access, launch: launch) is { } access
                && store.CreateTokenUnder(under, account, Lifetimes.Refresh, Lifetimes.RefreshPrefix, launch, Lifetimes.RefreshIdle) is { } refresh
                && SessionOf(account, session, launch, under) is { } made
@@ -379,7 +383,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
 
     /// <summary>A state-changing request comes from our own page: its Origin is ours, or (an old browser's XHR, which
     /// sends none) it carries the header a cross-site form cannot set.</summary>
-    static bool OwnPost(Req r) =>
+    internal static bool OwnPost(Req r) =>
         r.Method == "POST" && (r.Header("Origin") is { } o ? o == Origin(r) : r.Header("X-Requested-With") is not null);
 
     long? Account(Req r) => CookieOf(r, SessionCookie) is { } cookie ? Store.ResolveWebSession(cookie) : null;
@@ -682,7 +686,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     }
 
     /// <summary>POST /auth/app/exchange (form `code` and `verifier`): the session cookie, once, for the app whose verifier hashes to the challenge the code is bound to. The code is spent
-    /// by the first try with a well-formed verifier, right or wrong, so a guess costs the code; every failure gives the same answer.</summary>
+    /// by the first try with a well-formed verifier, right or wrong, so a guess costs the code; every failure gives the same answer. The launcher's device key (optional form `key`, `kind`, `sig`: <see cref="DeviceKeys.AtExchange"/>)
+    /// binds the session; without it, or with a bad one, the session is unbound, as an older launcher's and the backup tool's.</summary>
     public Reply ExchangeApp(Req r)
     {
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
@@ -695,7 +700,10 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (state.Ips.Banned(r.Ip)) return Json(403, new JsonObject { ["status"] = "banned" });  // the app's own address (the browser's was checked at Steam's return)
         state.Ips.Seen(entry.Account, r.Ip);
         var launcher = StatsApi.LauncherOf(r.Header("User-Agent"));  // the launcher's own session: rule D of the session guard holds it to the launcher's User-Agent (the backup tool's and any other app's is not)
-        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null);
+        var key = DeviceKeys.AtExchange(state, code, F("key"), F("sig"));
+        var kind = DeviceKeys.Kind(F("kind"));
+        var cookie = Store.CreateWebSession(entry.Account, Lifetimes.Cookie, "app", launcher, launcher is not null, key?.Jkt, key is null ? null : kind);
+        if (key is not null) DeviceKeys.Shared(state, entry.Account, key.Jkt, kind, (long)state.Clock());  // the binding and its `devices` row were written together
         return Json(200, new JsonObject { ["status"] = "ok" }, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge));
     }
 

@@ -22,7 +22,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     const string ChromeTablet = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36";
     const string ChromeTabletDesktop = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36";
     const string FirefoxAndroid = "Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0";
-    const string Launcher = "HunterResurgence-Launcher/0.61.0";
+    const string Launcher = "HunterResurgence-Launcher/0.68.0", OldLauncher = "HunterResurgence-Launcher/0.67.0";  // the first launcher with the device key, and the one before it
     static readonly IPAddress Site = IPAddress.Parse("172.30.10.3"), Outside = IPAddress.Parse("203.0.113.5"), Caddy = IPAddress.Parse("172.30.10.2");
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
     double now = 1_900_000_000;
@@ -56,8 +56,14 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
 
     static WebClient Web(string agent = Chrome, bool? fetch = true, string? platform = null, string? mobile = null, string? lang = "en-US") => new(agent, platform, mobile, lang, fetch);
 
-    SessionGuard.Outcome Before(string cookie, string path = "/hunters/someone", IPAddress? peer = null, string agent = Chrome, WebClient? web = null, string method = "GET", bool data = true, bool navigation = false) =>
-        Guard.Before(new(cookie, method, path, peer ?? Outside, agent, web, "198.51.100.9", "FR", "64496", data, navigation));
+    SessionGuard.Outcome Before(string cookie, string path = "/hunters/someone", IPAddress? peer = null, string agent = Chrome, WebClient? web = null, string method = "GET", bool data = true, bool navigation = false, string? bound = null) =>
+        Guard.Before(new(cookie, method, path, peer ?? Outside, agent, web, "198.51.100.9", "FR", "64496", data, navigation, bound));
+
+    /// <summary>A launcher's session bound to the device key <paramref name="jkt"/> at its sign-in.</summary>
+    string Bound(long account, string jkt = "jkt-of-the-pc") => state.Store.CreateWebSession(account, TimeSpan.FromDays(30), "app", "0.70.0", true, jkt, "tpm");
+
+    /// <summary>The proof the server gave the session's launcher <paramref name="ago"/> seconds ago (900 or more: run out).</summary>
+    string Proof(string cookie, string jkt = "jkt-of-the-pc", double ago = 0) => DeviceKeys.ProofOf(state.Store, Store.Hash(cookie), jkt, (long)(now - ago));
 
     bool Alive(string cookie) => state.Store.ResolveWebSession(cookie) is not null;
 
@@ -650,13 +656,14 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
 
     // ---- each rule: its setting and its breaker, and no game token
 
-    public static TheoryData<Rule> Rules => new() { Rule.WebCookie, Rule.Refusals, Rule.BrowserChange, Rule.LauncherAgent };
+    public static TheoryData<Rule> Rules => new() { Rule.WebCookie, Rule.Refusals, Rule.BrowserChange, Rule.LauncherAgent, Rule.KeyBoth };
 
     string Trigger(Rule rule, long account) => rule switch
     {
         Rule.WebCookie => Fired(Session(account), c => Before(c)),
         Rule.Refusals => Refuse(Session(account), 30),
         Rule.BrowserChange => Fired(Session(account), c => { Before(c, "/", Site, web: Web(Chrome)); Before(c, "/", Site, web: Web(Firefox)); }),
+        Rule.KeyBoth => Fired(Bound(account), c => { Before(c, "/account/inventory", agent: Launcher, bound: Proof(c)); Before(c, "/account/inventory", agent: Launcher); }),
         _ => Fired(Session(account, "app", launcher: true), c => Before(c, "/", agent: "curl/8")),
     };
 
@@ -686,6 +693,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
             Rule.WebCookie => new(WebCookie: m),
             Rule.Refusals => new(Refusals: m),
             Rule.BrowserChange => new(BrowserChange: m),
+            Rule.KeyBoth => new(KeyBoth: m),
             _ => new(LauncherAgent: m),
         };
         Guard.Modes = With(RuleMode.Alert);
@@ -721,6 +729,212 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Throws<InvalidDataException>(() => Settings.ParseSessionRules(new JsonObject { ["web_cookie_outside"] = "yes" }));
         Assert.Throws<InvalidDataException>(() => Settings.ParseSessionRules(new JsonObject { ["session_rule_c"] = 1 }));
         Assert.Equal(rules, SessionRules.Of(rules.ToJson()));
+        var keyed = SessionRules.Of(Settings.ParseSessionRules(new JsonObject { ["session_rule_e"] = "alert", ["session_bind"] = "off" }));
+        Assert.Equal(new SessionRules(KeyBoth: RuleMode.Alert, Bind: false), keyed);
+        Assert.Equal(keyed, SessionRules.Of(keyed.ToJson()));
+        Assert.Throws<InvalidDataException>(() => Settings.ParseSessionRules(new JsonObject { ["session_rule_e"] = "refuse" }));
+        Assert.Throws<InvalidDataException>(() => Settings.ParseSessionRules(new JsonObject { ["session_bind"] = "revoke" }));
+    }
+
+    // ---- E and the device key: a bound session with its proof and without
+
+    [Fact]
+    public void PendingARunOutProofOrAnotherKeysAreNeitherSideOfEAndOnlyAlertOnceADayAfterFiveMinutesWithoutALiveOne()
+    {
+        var cookie = Bound(Account());
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: "pending"));  // a new launcher run before its first proof
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+        now += 600;
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, ago: 1000)));  // after the PC's sleep, before the new proof
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+        Assert.Empty(alerts);
+
+        for (var minute = 0; minute < 24 * 60; minute++, now += 60)  // a launcher whose key the server refused, all day: no proof of this key
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie, "another-key")));
+        Assert.True(Alive(cookie));
+        var key = Assert.Single(alerts);  // one 🔑 a day for the session, after its first 5 minutes without a live proof
+        Assert.Contains("\U0001F511", key);
+        Assert.Contains("Session used without its key", key);
+        Assert.Contains("not live", key);
+
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(cookie, "/account/inventory", agent: Launcher));  // no `hr_bound` at all, a copied cookie's: E
+        Assert.False(Alive(cookie));
+    }
+
+    [Fact]
+    public void ACopierSendingPendingNextToTheLauncherAlertsOnceAndTheLaunchersOwnRunsRestartsSleepAndOutagesNever()
+    {
+        var cookie = Bound(Account());
+        string? held = null;  // the launcher's last proof (null: `pending`)
+        var fetched = 0.0;
+        SessionGuard.Outcome Use() => Before(cookie, "/account/inventory", agent: Launcher, bound: held ?? "pending");
+        void Run(double minutes, bool fetches = true)  // a request every 30 s, a new proof every 10 minutes
+        {
+            for (var t = 0; t < minutes * 2; t++, now += 30)
+            {
+                if (fetches && (held is null || now - fetched >= 600)) (held, fetched) = (Proof(cookie), now);
+                Assert.Equal(SessionGuard.Outcome.Pass, Use());
+            }
+        }
+
+        Assert.Equal(SessionGuard.Outcome.Pass, Use());  // the first run: `pending` before its first proof
+        Run(25);
+        held = null;  // a restart: `pending` right after the last run's live proof
+        Assert.Equal(SessionGuard.Outcome.Pass, Use());
+        Run(10);
+        Run(7, fetches: false);  // the network goes down when the next proof is due: the last one runs out at 15 minutes and goes on
+        Run(5);
+        now += 8 * 3600;  // a night's sleep: the old proof first, then a new one
+        Assert.Equal(SessionGuard.Outcome.Pass, Use());
+        Run(5);
+        held = null;  // another restart, well after the first
+        Assert.Equal(SessionGuard.Outcome.Pass, Use());
+        Run(5);
+        Assert.Empty(alerts);
+        Assert.True(Alive(cookie));
+
+        for (var i = 0; i < 10; i++, now += 30)  // a copy that sends `pending` next to the running launcher
+        {
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: "pending"));
+        }
+        var back = Assert.Single(alerts);
+        Assert.Contains("\U0001F511", back);
+        Assert.Contains("Session sends a proof that is not live after a live one", back);
+        Assert.True(Alive(cookie));  // alert only
+    }
+
+    [Fact]
+    public void AnOlderLauncherOnABoundSessionBeforeOrAfterTheNewOneIsNeitherSideOfE()
+    {
+        var older = Bound(Account());  // the new launcher bound it, then the player starts the older one on the same session.dat
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(older, "/account/inventory", agent: Launcher, bound: Proof(older)));
+        now += 60;
+        for (var i = 0; i < 3; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(older, "/account/inventory", agent: OldLauncher));
+        Assert.True(Alive(older));
+
+        var updated = Bound(Account());  // an older launcher ran on a session bound before (a downgrade back), then updates: its first live proof
+        for (var i = 0; i < 3; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(updated, "/account/inventory", agent: OldLauncher));
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(updated, "/account/inventory", agent: Launcher, bound: Proof(updated)));
+        Assert.True(Alive(updated));
+        Assert.DoesNotContain(alerts, a => a.Contains("\U0001F9EA"));
+
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(updated, "/account/inventory", agent: Launcher));  // the key's own launcher without the cookie: E
+    }
+
+    [Fact]
+    public void ABindAndItsDeviceRowAreOneWriteThatThePurgeAnAdoptionOrADeletionNeverSplits()
+    {
+        // the hourly purge runs between the session's lookup and its bind: the bind writes the binding and its row together, so the next purge keeps both
+        var account = Account();
+        var fresh = Session(account, "app", launcher: true);
+        var s = state.Store.FindWebSession(fresh)!;
+        state.Store.PurgeDevices((long)now);
+        Assert.True(state.Store.UseKey(s.Hash, account, null, "jkt-new", "tpm", rekey: false, (long)now));
+        state.Store.PurgeDevices((long)now);
+        Assert.Equal("jkt-new", state.Store.FindWebSession(fresh)!.KeyJkt);
+        Assert.Contains("jkt-new", state.Store.DeviceKeysOf(account).Select(d => d.Jkt));
+
+        // the purge unbinds a session between its lookup and a refresh: no proof, nothing written back
+        var old = Bound(account, "jkt-old");
+        var o = state.Store.FindWebSession(old)!;
+        using (var con = state.Store.Open()) con.Exec("UPDATE devices SET last_ts = 0 WHERE key_jkt = 'jkt-old'");
+        state.Store.PurgeDevices((long)now);
+        Assert.False(state.Store.UseKey(o.Hash, account, "jkt-old", "jkt-old", "tpm", rekey: false, (long)now));
+        Assert.Null(state.Store.FindWebSession(old)!.KeyJkt);
+        Assert.DoesNotContain("jkt-old", state.Store.DeviceKeysOf(account).Select(d => d.Jkt));
+
+        // the account is restored to another id, or deleted, between the session's lookup and its bind: nothing is bound or written under the old id
+        var (from, to) = (Account(), state.Store.NextServerId());
+        var moved = Session(from, "app", launcher: true);
+        var m = state.Store.FindWebSession(moved)!;
+        using (var con = state.Store.Open(from))
+        {
+            con.Begin();
+            Restorer.Adopt(con, from, to);
+            con.Commit();
+        }
+        Assert.False(state.Store.UseKey(m.Hash, from, null, "jkt-moved", "tpm", rekey: false, (long)now));
+        Assert.Equal((null, true, true), (state.Store.FindWebSession(moved)!.KeyJkt, state.Store.DeviceKeysOf(from).Count == 0, state.Store.DeviceKeysOf(to).Count == 0));
+        var deleted = Account();
+        var gone = state.Store.FindWebSession(Session(deleted, "app", launcher: true))!;
+        state.Store.DeleteAccount(deleted);
+        Assert.False(state.Store.UseKey(gone.Hash, deleted, null, "jkt-gone", "tpm", rekey: false, (long)now));
+        Assert.Empty(state.Store.DeviceKeysOf(deleted));
+    }
+
+    [Fact]
+    public void EIsAProofAndNoneWithinFiveMinutesInEitherOrder()
+    {
+        var late = Bound(Account());
+        Before(late, "/account/inventory", agent: Launcher, bound: Proof(late));
+        now += SessionGuard.KeyBothSeconds;
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(late, "/account/inventory", agent: Launcher));  // 5 minutes later: not E
+        Assert.True(Alive(late));
+
+        var first = Bound(Account());
+        Before(first, "/account/inventory", agent: Launcher);
+        Assert.Equal(SessionGuard.Outcome.Revoked, Before(first, "/account/inventory", agent: Launcher, bound: Proof(first)));  // the request goes on signed out
+        Assert.False(Alive(first));
+        Assert.Contains(alerts, a => a.Contains("\U0001F9EA") && a.Contains("Session used with and without its key \u2014 session revoked"));
+    }
+
+    [Fact]
+    public void AnUnboundSessionAndTheDeviceRoutesAreNeverHeldToAKey()
+    {
+        var old = Session(Account(), "app", launcher: true);  // an older launcher's session, or one on a PC without a key
+        for (var i = 0; i < 3; i++) Assert.Equal(SessionGuard.Outcome.Pass, Before(old, "/account/inventory", agent: Launcher));
+        var bound = Bound(Account());
+        Before(bound, "/account/inventory", agent: Launcher, bound: Proof(bound));
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(bound, "/auth/device/refresh", agent: Launcher, method: "POST"));  // the launcher asking for its next proof
+        Guard.Modes = new(Bind: false);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(bound, "/account/inventory", agent: Launcher));  // binding off: no proof asked
+        Assert.True(Alive(old));
+        Assert.True(Alive(bound));
+        Assert.Empty(alerts);
+    }
+
+    // ---- 🎮: two runs of the game at once
+
+    void Uses(long account, string launch, double from, double to, double every = 30)
+    {
+        for (var t = from; t <= to; t += every)
+        {
+            now = t;
+            Guard.GameUse(account, launch);
+        }
+    }
+
+    [Fact]
+    public void TwoLaunchesInUseAtOnceAlertOnceAnHourAndRevokeNothing()
+    {
+        var account = Account();
+        var start = now;
+        for (var t = start; t <= start + 180; t += 30)
+        {
+            now = t;
+            Guard.GameUse(account, "launch-one");
+            Guard.GameUse(account, "launch-two");
+        }
+        var alert = Assert.Single(alerts);
+        Assert.Contains("\U0001F3AE", alert);
+        Assert.Contains("Two game runs at once", alert);
+        Assert.Contains("`launch-one`, `launch-two`", alert);
+        Guard.GameUse(account, null);  // a token without a launch: never counted
+        Assert.Single(alerts);
+    }
+
+    [Fact]
+    public void AGameQuitThenStartedAgainIsNoSecondRun()
+    {
+        var account = Account();
+        var start = now;
+        Uses(account, "launch-one", start, start + 600);
+        Uses(account, "launch-two", start + 620, start + 1200);  // the new run starts 20 seconds after the last request of the old one
+        Uses(account, "launch-three", start + 1210, start + 1300, every: 5);  // a quick restart: its first request 10 seconds after the last
+        Guard.GameUse(Account(), "launch-two");  // another account's run: its own
+        Assert.Empty(alerts);
     }
 
     // ---- through the real pipeline

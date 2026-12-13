@@ -150,6 +150,25 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestAHuntStartedLateInTheRunEndsWithTheRunSoThePurgeOfTheRunsFirstRowsLeavesNothingToRefreshWith()
+    {
+        var first = game.Tokens!.Launch(Account);
+        var access = (string)first["access_token"]!;
+        var launch = state.Store.LaunchOf(access)!;
+        var start = Store.Now() - 6 * 86400 - 43200;  // the game started 6.5 days ago: its session ends in 12 hours
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = MIN(expires_ts, ?) WHERE launch = ?", start, start + 7 * 86400, launch);
+        // a hunt started now in that game: its session ends with the run, not 7 days from now
+        var hunt = (string)Body(await Post("/v1/session/start_single_player", new JsonObject { ["oauth_access_token"] = access, ["lodge_id"] = 101, ["reserve"] = 2 }, Bearer(access)))["session_id"]!;
+        using (var con = state.Store.Open())
+            Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(hunt))!, start + 7 * 86400 - 5, start + 7 * 86400);
+        // 12 hours later every row of the run has ended and the purge takes them all: the uploader finds no session to refresh with
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = created_ts - 43201, expires_ts = expires_ts - 43201 WHERE launch = ?", launch);
+        state.Store.PurgeExpired();
+        using (var con = state.Store.Open()) Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM tokens WHERE launch = ?", launch));
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, [("X-Hun-Session", hunt), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token")])).Status);
+    }
+
+    [Fact]
     public async Task TestRefreshingAgainAndAgainAddsNoRefreshToken()
     {
         var refresh = game.Tokens!.LaunchUrl(Account).Split('/')[9];
@@ -288,6 +307,47 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         await Post("/v1/inventory/move_multiple2", new JsonObject { ["mapping"] = new JsonArray(new JsonObject { ["item_guid"] = 1, ["slot_id"] = before + 5 }), ["clonedItems"] = new JsonArray() }, Bearer(access));
         Assert.Equal(before + 5, Guid1Slot());
         Assert.Equal(1, Expeditions());
+    }
+
+    [Fact]
+    public async Task TestOneGamesHuntsTutorialAndInGameLaunchesAreOneRunAndASecondGameIsTwoRunsAtOnce()
+    {
+        // #1761, 🎮: the launcher's launch gives the game its access, refresh and session tokens; each hunt or tutorial it starts makes a session of its own, and the game then sends the hunt's session and its access token side by side
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        var now = state.Clock();
+        state.Clock = () => now;
+        var events = new JsonObject { ["events"] = new JsonArray() };
+        async Task Play(int minutes, params (string, string)[][] callers)
+        {
+            for (var t = 0; t < minutes * 2; t++, now += 30)
+                foreach (var caller in callers)
+                    Assert.Equal(200, (await Post(ProtocolLiterals.WebRpcBase + "/heartbeat", events.DeepClone(), caller)).Status);
+        }
+        var first = game.Tokens!.Launch(Account);
+        var access = (string)first["access_token"]!;
+        await Play(3, [Bearer(access)], [("X-Hun-Session", (string)first["session"]!)]);
+        foreach (var start in new[] { "/v1/session/start_single_player", "/v1/session/start_single_player", START_TUTORIAL })
+        {
+            var started = start == START_TUTORIAL
+                ? await server.SendAsync("POST", Host, start, [("Content-Type", "application/x-www-form-urlencoded"), Bearer(access)], "tutorial_id=0"u8.ToArray())
+                : await Post(start, new JsonObject { ["oauth_access_token"] = access, ["lodge_id"] = 101, ["reserve"] = 2 }, Bearer(access));
+            Assert.Equal(200, started.Status);
+            await Play(4, [Bearer(access)], [("X-Hun-Session", (string)Body(started)["session_id"]!)]);
+        }
+        foreach (var (path, form) in new[] { (LAUNCH_START, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0"), (LAUNCH_START_MP, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp") })
+        {
+            // the in-game start of a hunt in another reserve or of a multiplayer game: fresh tokens and a session, which the game uses next to the ones it has
+            var launched = await server.SendAsync("POST", "api.test", path, [("Content-Type", "application/x-www-form-urlencoded")], Encoding.ASCII.GetBytes($"{form}&oauth_access_token={access}"));
+            Assert.Equal((path, 200), (path, launched.Status));
+            var fresh = Body(launched);
+            await Play(4, [Bearer(access)], [Bearer((string)fresh["access_token"]!)], [("X-Hun-Session", (string)fresh["session"]!)]);
+        }
+        Assert.DoesNotContain(alerts, a => a.Contains("\U0001F3AE"));
+
+        var second = game.Tokens.Launch(Account);  // another game of the account, at the same time
+        await Play(3, [Bearer(access)], [Bearer((string)second["access_token"]!)]);
+        Assert.Contains("Two game runs at once", Assert.Single(alerts, a => a.Contains("\U0001F3AE")));
     }
 
     [Fact]

@@ -726,10 +726,13 @@ public static class GameApi
     };
 
     /// <summary>The reply of a session start: `{session_id, network_id}` and the two launch cookies, which the launcher reads from either path. The session is issued under the request's token
-    /// (<see cref="Store.AddTokenUnder"/>; offline, none) and `then` runs only once it is: a Sign out everywhere that ended the token meanwhile gets the expired-token reply.</summary>
+    /// (<see cref="Store.AddTokenUnder"/>; offline, none) and `then` runs only once it is: a Sign out everywhere that ended the token meanwhile gets the expired-token reply. It carries the launch of that token:
+    /// a hunt or a tutorial started in a running game is part of that game's run (the 🎮 alert counts runs by launch), and the uploader's tokens made from its session end with the run's 7 days, as the run's own refresh token does;
+    /// a new launch only when the token has none.</summary>
     static Reply LaunchSession(Game game, Req r, long account, Store.Credential? under, Action<string> then)
     {
-        if (game.State!.Store.CreateTokenUnder(under, account, Lifetimes.Session, launch: Store.NewLaunch()) is not { } session) return Denied(game, r);
+        var store = game.State!.Store;
+        if (store.CreateTokenUnder(under, account, Lifetimes.Session, launch: store.LaunchOf(under) ?? Store.NewLaunch()) is not { } session) return Denied(game, r);
         then(session);
         var network = 7_000_000_000L + RandomNumberGenerator.GetInt32(1_000_000_000);
         List<(string, string)> headers = [.. JsonAnyOrigin()];

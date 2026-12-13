@@ -322,6 +322,8 @@ public static class Restorer
         con.Exec("DELETE FROM account_ips WHERE account_id = ?", from);
         con.Exec("UPDATE OR IGNORE read_days SET account_id = ? WHERE account_id = ?", to, from);  // the read counts (#1761, no foreign key); a day the new id has already stays
         con.Exec("DELETE FROM read_days WHERE account_id = ?", from);
+        con.Exec("UPDATE OR IGNORE devices SET account_id = ? WHERE account_id = ?", to, from);  // the launchers' device keys (#1761, no foreign key); a key the new id has already stays
+        con.Exec("DELETE FROM devices WHERE account_id = ?", from);
         con.Exec("UPDATE OR IGNORE daily_link_claims SET account_id = ? WHERE account_id = ?", to, from);  // no foreign key: a row the new id has already for that link and day stays, the old id's is dropped
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", from);
         foreach (var (table, column) in new[] { ("referral_codes", "account_id"), ("referrals", "recruit_id"), ("referrals", "recruiter_id"), ("referral_payouts", "recruiter_id") })  // referrals (#929): the code, the entry and the recruits move with the account

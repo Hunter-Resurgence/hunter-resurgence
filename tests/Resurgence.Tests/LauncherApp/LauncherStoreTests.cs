@@ -54,7 +54,7 @@ public sealed class LauncherStoreTests : IDisposable
             // the server's checks: a page of its own (the header a cross-site form cannot set), the session; item 1 is for sale, the others are not
             (int, string) reply = req.Url.AbsolutePath != "/account/buy" ? (404, "{}")
                 : req.Headers["X-Requested-With"] is null ? (400, """{"status":"invalid"}""")
-                : req.Headers["Cookie"] != "hr_session=secret" ? (401, """{"status":"signed_out"}""")
+                : req.Headers["Cookie"] != "hr_session=secret; hr_bound=pending" ? (401, """{"status":"signed_out"}""")  // the device key's marker: this server binds nothing (404)
                 : form.StartsWith("id=1&", StringComparison.Ordinal) ? (200, """{"status":"bought","ems":15}""")
                 : (409, """{"status":"refused"}""");
             var bytes = Encoding.UTF8.GetBytes(reply.Item2);
@@ -84,7 +84,7 @@ public sealed class LauncherStoreTests : IDisposable
         (string Line, string Cookie, string Form)[] requests;
         lock (seen) requests = [.. seen];
         var (line, cookie, form) = Assert.Single(requests, r => r.Line.EndsWith("/account/buy"));
-        Assert.Equal(("POST /account/buy", "hr_session=secret", "id=1&count=1&bundle=0&wallet=GOLD"), (line, cookie, form));
+        Assert.Equal(("POST /account/buy", "hr_session=secret; hr_bound=pending", "id=1&count=1&bundle=0&wallet=GOLD"), (line, cookie, form));
     }
 
     [Fact]
