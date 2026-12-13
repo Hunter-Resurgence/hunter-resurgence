@@ -2257,6 +2257,7 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Старая настройка подключения удалена.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Не удалено (окно Windows было отклонено): {0}. Это больше ни на что не влияет: игра не использует эти имена, а центр сертификации ничего не может подписать (его ключ уничтожен при создании) и действует только для старых имён серверов игры. Удалить это можно позже в «Настройках».</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Сервер сообщества ещё не готов к этому лаунчеру, поэтому игра не может запуститься. Попробуйте позже.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Ваш лаунчер слишком старый: скачайте новый.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Эта копия игры не поддерживается: её исполняемый файл не тот, который знает лаунчер. Проверьте файлы игры в Steam и запустите её снова.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Игре не удалось подключиться к серверу сообщества, хотя сервер отвечает лаунчеру.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>НАГРАДЫ</value></data>

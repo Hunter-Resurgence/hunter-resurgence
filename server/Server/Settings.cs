@@ -50,7 +50,8 @@ public sealed class Settings
         cfg["nat_host"] = Text(root, "nat_host");  // optional: the punch-through server's name (Install.PtServer)
         cfg["game_direct_host"] = GameDirectHost(root, cfg);  // optional: the project's public name the patched game talks to (DirectHost.cs); unset: no such host
         cfg["game_direct"] = ParseGameDirect(root);  // whether GET /stats/game announces it, read again by GmBonusWatch
-        cfg["game_direct_min_launcher"] = ParseGameDirectMinLauncher(root)?.ToString(3);  // the oldest launcher it is announced to, read again by GmBonusWatch; unset: every requester
+        cfg["game_direct_min_launcher"] = ParseLauncherVersion(root, "game_direct_min_launcher")?.ToString(3);  // the oldest launcher it is announced to, read again by GmBonusWatch; unset: every requester
+        cfg["min_launcher"] = ParseLauncherVersion(root, "min_launcher")?.ToString(3);  // the oldest launcher allowed to start a hunt, read again by GmBonusWatch; unset: every launcher
         cfg["game_compression"] = ParseGameCompression(root);  // false: GET /stats/game turns the launcher's decompression patch off, read again by GmBonusWatch
         cfg["rename_cooldown_days"] = ParseRenameCooldown(root);  // days between a player's own renames and for which the handle he left stays his, read again by GmBonusWatch
         cfg["session_rules"] = ParseSessionRules(root);  // what each rule of the session guard does (SessionGuard.cs), read again by GmBonusWatch
@@ -253,13 +254,13 @@ public sealed class Settings
         return name;
     }
 
-    /// <summary>`game_direct_min_launcher`: a launcher version of three numbers (`0.48.1`), the oldest launcher `GET /stats/game` names the direct host to; absent: null, no minimum.
+    /// <summary>`game_direct_min_launcher` and `min_launcher`: a launcher version of three numbers (`0.48.1`), the oldest launcher `GET /stats/game` names the direct host to, and the oldest allowed to start a hunt; absent: null, no minimum.
     /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
-    public static Version? ParseGameDirectMinLauncher(JsonObject root) => root["game_direct_min_launcher"] switch
+    public static Version? ParseLauncherVersion(JsonObject root, string key) => root[key] switch
     {
         null => null,
         JsonValue v when v.TryGetValue<string>(out var s) && StatsApi.LauncherVersion.IsMatch(s) && Version.TryParse(s, out var version) => version,
-        _ => throw new InvalidDataException("game_direct_min_launcher: a launcher version of three numbers, such as \"0.48.1\""),
+        _ => throw new InvalidDataException($"{key}: a launcher version of three numbers, such as \"0.48.1\""),
     };
 
     /// <summary>`game_direct`: true or false (absent: false); true needs `game_direct_host`. Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>

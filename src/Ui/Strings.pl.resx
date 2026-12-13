@@ -2257,6 +2257,7 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Stara konfiguracja połączenia została usunięta.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Nie usunięto (odrzucono okno Windows): {0}. To już nic nie robi: gra nie używa tych nazw, a urząd certyfikacji nie może niczego podpisać (jego klucz zniszczono przy tworzeniu) i obejmuje tylko stare nazwy serwerów gry. Możesz to usunąć później w Ustawieniach.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Serwer społeczności nie jest jeszcze gotowy na ten launcher, więc gra nie może się uruchomić. Spróbuj ponownie później.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Twój launcher jest za stary: pobierz nowy.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopia gry nie jest obsługiwana: jej plik wykonywalny nie jest tym, który zna launcher. Zweryfikuj pliki gry w Steam i uruchom ją ponownie.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Gra nie mogła połączyć się z serwerem społeczności, choć serwer odpowiada launcherowi.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>NAGRODY</value></data>

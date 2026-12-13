@@ -2257,6 +2257,7 @@
   <data name="Legacy.Done" xml:space="preserve"><value>The old connection setup is removed.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Not removed (a Windows prompt was refused): {0}. It does nothing any more: the game no longer uses those names, and the certificate authority cannot sign anything (its key was destroyed when it was made) and is valid only for the game's old server names. You can remove it later in Settings.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>The community server is not ready for this launcher yet, so the game cannot start. Try again later.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Your launcher is too old: download the new one.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>This copy of the game is not supported: its program file is not the one the launcher knows. Verify the game's files in Steam, then start again.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>The game could not connect to the community server, although the server answers the launcher.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>REWARDS</value></data>

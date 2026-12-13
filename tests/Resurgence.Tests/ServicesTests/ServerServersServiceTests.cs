@@ -221,6 +221,15 @@ public class ServerServersServiceTests
     }
 
     [Fact]
+    public async Task ALauncherThatIsTooOldGetsTheMessageAndTheDownloadPageAndStartsNothing()
+    {
+        var bridge = new Bridge();
+        var service = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.BadRequest, """{"error": "launcher_too_old"}""") : Answer(r)), bridge);
+        Assert.Equal(new Result(false, "Launch.TooOld", "http://server.test:8080/download"), await service.StartSingleAsync(2, 101, 540, 0));
+        Assert.Empty(bridge.Started);
+    }
+
+    [Fact]
     public async Task AServerThatDoesNotAnswerIsAnEmptyMap()
     {
         var service = Make(new Fake(_ => Json(HttpStatusCode.NotFound, "{}")), new Bridge());

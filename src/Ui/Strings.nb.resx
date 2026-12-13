@@ -2257,6 +2257,7 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Det gamle tilkoblingsoppsettet er fjernet.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Ikke fjernet (en Windows-dialog ble avvist): {0}. Det gjør ingenting lenger: spillet bruker ikke de navnene, og sertifikatutstederen kan ikke signere noe (nøkkelen ble ødelagt da den ble laget) og gjelder bare spillets gamle servernavn. Du kan fjerne det senere under Innstillinger.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Fellesskapsserveren er ikke klar for denne launcheren ennå, så spillet kan ikke starte. Prøv igjen senere.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Launcheren din er for gammel: last ned den nye.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Denne kopien av spillet støttes ikke: programfilen er ikke den launcheren kjenner. Bekreft spillfilene i Steam, og start på nytt.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spillet kunne ikke koble til fellesskapsserveren, selv om serveren svarer launcheren.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELØNNINGER</value></data>
