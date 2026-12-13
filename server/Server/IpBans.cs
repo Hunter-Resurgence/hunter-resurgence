@@ -285,7 +285,7 @@ public sealed class IpBans(Store store, IReadOnlyList<IPNetwork> proxies, Cloudf
                     catch (Exception e)  // whatever a pass throws (the database, an answer that could not be read): the type only, the loop is the only owner and goes on, and the request waiting for it is answered
                     {
                         log($"ip ban: a pass failed: {e.GetType().Name}");
-                        ErrorReports.Capture(e, "ip ban");
+                        ErrorReports.Capture($"ip ban: a pass failed: {e.GetType().Name}", "ip ban");  // the type only to the service too: the message can hold Cloudflare's answer
                     }
                     finally
                     {

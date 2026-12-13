@@ -27,15 +27,21 @@ public class ErrorReportsTests
     [InlineData("CF-IPCountry")]
     [InlineData("X-Game-Host")]
     [InlineData("Referer")]
-    public void AHeaderThatCarriesTheSessionACredentialOrTheClientsAddressIsDropped(string name)
+    [InlineData("User-Agent")]
+    [InlineData("Accept-Language")]
+    [InlineData("X-Web-Agent")]
+    [InlineData("X-Web-CH-UA")]
+    [InlineData("X-Web-Lang")]
+    [InlineData("Sec-CH-UA-Platform")]
+    public void AHeaderThatCarriesTheSessionACredentialTheClientsAddressOrItsBrowserIsDropped(string name)
     {
         var e = new SentryEvent();
         e.Request.Headers[name] = "secret";
-        e.Request.Headers["User-Agent"] = "Mozilla/5.0";
+        e.Request.Headers["Accept"] = "text/html";
 
         ErrorReports.Scrub(e);
 
-        Assert.Equal("User-Agent", Assert.Single(e.Request.Headers.Keys));
+        Assert.Equal("Accept", Assert.Single(e.Request.Headers.Keys));
     }
 
     [Fact]
@@ -126,43 +132,26 @@ public class ErrorReportsTests
     }
 
     [Fact]
-    public void ATransactionsNameAndAddressNeverHoldAHandle()
+    public void OnlyErrorsAreTrackedAndNoLogEntryIsAnEvent()
     {
-        var t = new SentryTransaction("GET /user/bob_x/score/", "http.server");
-        t.Request.Url = "https://198.51.100.1/user/bob_x/score/?token=secret";
+        var o = new Sentry.AspNetCore.SentryAspNetCoreOptions();
+        ErrorReports.Configure(o, "https://public@sentry.invalid/1", null);
 
-        ErrorReports.Scrub(t);
-
-        Assert.Equal(("GET /user/{handle}/score/", "https://<ip>/user/{handle}/score/"), (t.Name, t.Request.Url));
-    }
-
-    [Fact]
-    public void TheSignInLinkIsNeverTracedAndNoLogEntryIsAnEvent()
-    {
-        var traced = new Sentry.AspNetCore.SentryAspNetCoreOptions();
-        var untraced = new Sentry.AspNetCore.SentryAspNetCoreOptions();
-        ErrorReports.Configure(traced, "https://public@sentry.invalid/1", null, 0.5);
-        ErrorReports.Configure(untraced, "https://public@sentry.invalid/1", null, 0);
-        // the key the SDK's ASP.NET Core integration gives the request's path under (SamplingExtensions.TryGetHttpPath)
-        double? Sample(string path) => traced.TracesSampler!(new TransactionSamplingContext(new TransactionContext("GET", "http.server"), new Dictionary<string, object?> { ["__HttpPath"] = path }));
-
-        Assert.Equal<(double?, double?, double?)>((0, 0, null), (Sample("/auth/link/0f1e2d3c4b5a"), Sample("/auth/link"), Sample("/user/bob_x/score/")));  // null: the rate
-        Assert.Equal<(double?, double?)>((0.5, null), (traced.TracesSampleRate, untraced.TracesSampleRate));
-        Assert.Null(untraced.TracesSampler);
-        Assert.Equal(LogLevel.None, traced.MinimumEventLevel);
+        Assert.Equal((null, null), (o.TracesSampleRate, o.TracesSampler));
+        Assert.Equal(LogLevel.None, o.MinimumEventLevel);
     }
 
     [Fact]
     public void AnAlertIsAWarningOfItsKindForItsAccountWithoutItsHandleOrAddress()
     {
         var e = Alerts.Event(Alerts.Text("\U0001F441", "Held account", null, ("handle", Alerts.Handle("bob_x")), ("account", 2000000123L), ("action", "sign-in"),
-            ("time", "2026-12-13 10:00:00Z"), ("address", "`203.0.113.9`")));
+            ("time", "2026-12-13 10:00:00Z"), ("address", "`203.0.113.9`"), ("attempts", 3)));
 
         Assert.Equal((SentryLevel.Warning, "Held account"), (e.Level, e.Message?.Message));
         Assert.Equal(["alert", "Held account"], e.Fingerprint);
         Assert.Equal(("Held account", "\U0001F441", "2000000123"), (e.Tags["alert"], e.Tags["alert.emoji"], e.Tags["account"]));
         Assert.Equal("2000000123", e.User.Id);
-        Assert.Equal(["action", "time"], e.Extra.Keys.Order());
+        Assert.Equal(["attempts"], e.Extra.Keys.Order());  // what the account did, when and from where stays in the channel
     }
 
     [Fact]
@@ -180,13 +169,14 @@ public class ErrorReportsTests
     }
 
     [Fact]
-    public void ASessionGuardAlertKeepsNoRouteHandleOrAddress()
+    public void ASessionGuardAlertKeepsNoRouteHandleAddressBrowserOrOtherAccount()
     {
         var e = Alerts.Event(Alerts.Text("\U0001F9ED", "One session, two browsers \u2014 session revoked", "review diagnostics 2000000123", ("handle", Alerts.Handle("bob_x")), ("account", 2000000123L),
-            ("route", "`GET /user/bob_x/score/`"), ("browsers", "Chrome 144 \u00b7 Windows \u2192 Firefox 133 \u00b7 Windows"), ("address", "203.0.113.9 ZZ AS64500"), ("session age", "3 d 2 h")));
+            ("route", "`GET /user/bob_x/score/`"), ("browsers", "Chrome 144 \u00b7 Windows \u2192 Firefox 133 \u00b7 Windows"), ("address", "203.0.113.9 ZZ AS64500"), ("session age", "3 d 2 h"),
+            ("browser", "Firefox 133"), ("other accounts", "2000000124, 2000000125"), ("key", "ecdsa")));
 
         Assert.Equal("2000000123", e.User.Id);
-        Assert.Equal(["browsers", "run", "session age"], e.Extra.Keys.Order());
+        Assert.Equal(["key", "run"], e.Extra.Keys.Order());
         Assert.DoesNotContain(e.Extra.Values, v => v?.ToString()?.Contains("bob_x", StringComparison.Ordinal) == true);
     }
 }
@@ -262,6 +252,8 @@ public class ErrorTrackingTests : StateTestBase
             failing.Headers.Add("Cookie", "session=secret");
             failing.Headers.Add("Authorization", "Bearer secret");
             failing.Headers.Add("CF-Connecting-IP", "203.0.113.7");
+            failing.Headers.Add("User-Agent", "Mozilla/5.0 (Probe)");
+            failing.Headers.Add("Accept-Language", "xx-probe");
             Assert.Equal(HttpStatusCode.InternalServerError, (await server.Http.SendAsync(failing, TestContext.Current.CancellationToken)).StatusCode);  // answered as without the SDK
 
             // a log entry of an error is the log's alone (the framework's carry what they like, Blazor's failed navigation the page's address)
@@ -285,7 +277,7 @@ public class ErrorTrackingTests : StateTestBase
         var alert = Assert.Single(events, e => (string?)e["tags"]?["alert"] == "Held account");
         Assert.Equal(("warning", player.ToString()), ((string?)alert["level"], (string?)alert["user"]?["id"]));
         foreach (var text in events.Select(e => e.ToJsonString()))
-            foreach (var leak in new[] { "secret", "203.0.113.7", "203.0.113.9", "bob_x", "ACCESS_VIOLATION", "e0000001", "logged only", "Location change" })
+            foreach (var leak in new[] { "secret", "203.0.113.7", "203.0.113.9", "bob_x", "ACCESS_VIOLATION", "e0000001", "logged only", "Location change", "Probe", "xx-probe", "sign-in" })
                 Assert.DoesNotContain(leak, text);
     }
 }

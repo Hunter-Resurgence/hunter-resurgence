@@ -107,22 +107,22 @@ public class ClientAgentsTests
     }
 
     [Fact]
-    public void EveryUnhandledExceptionOfACircuitIsReportedWithItsBrowser()
+    public void EveryUnhandledExceptionOfACircuitIsReportedWithoutItsBrowser()
     {
         var (agents, watch, _) = Make("c1", "Mozilla/5.0\n(X11)");
-        var reported = new List<(Exception, string?)>();
-        agents.Report = (e, agent) => reported.Add((e, agent));
+        var reported = new List<Exception>();
+        agents.Report = reported.Add;
         var render = BrowserFailure();
         var cancelled = new TaskCanceledException("A task was canceled.");
         var unknown = BrowserFailure();
 
         Entry(watch, "c1", render);
         Entry(watch, "c1", cancelled);                                       // not a render failure: reported all the same
-        Entry(watch, "gone", unknown);                                       // a circuit that is not known: no browser
+        Entry(watch, "gone", unknown);                                       // a circuit that is not known: reported all the same
         Entry(watch, "c1", BrowserFailure(), id: 4);                         // another entry of the same logger
         watch.Log(LogLevel.Warning, 111, State("c1"), BrowserFailure(), (_, _) => "");
 
-        Assert.Equal([(render, "Mozilla/5.0(X11)"), (cancelled, "Mozilla/5.0(X11)"), (unknown, null)], reported);
+        Assert.Equal([render, cancelled, unknown], reported);
     }
 
     [Fact]

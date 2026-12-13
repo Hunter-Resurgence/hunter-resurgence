@@ -21,7 +21,8 @@ public sealed class YourDataTests : UiPageContext
         Assert.Contains(T("Data.Stored.Discord"), lists[0].TextContent);
         Assert.Contains(T("Data.Stored.Network"), lists[0].TextContent);
         Assert.Contains(T("Data.Stored.Messages"), lists[0].TextContent);
-        Assert.Equal(6, lists[1].QuerySelectorAll("li").Length);
+        Assert.Equal(7, lists[1].QuerySelectorAll("li").Length);
+        Assert.Contains(T("Data.Keep.Errors"), lists[1].TextContent);
         Assert.Contains(T("Data.Keep.Holds"), lists[1].TextContent);
         Assert.Contains(T("Data.Keep.Discord"), lists[1].TextContent);
         Assert.Contains(T("Data.Keep.Bounty"), lists[1].TextContent);

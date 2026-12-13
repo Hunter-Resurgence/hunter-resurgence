@@ -14,10 +14,11 @@ public static class ErrorReports
     public const string DefaultEnvironment = "production";
 
     /// <summary>The request headers an event never carries: the session (the website's cookie, the game's `X-Hun-Session`), credentials, the client's address and network in any proxy's words
-    /// (`X-Client-ASN`: the client's autonomous system), and the page it came from (its query may hold a token).
-    /// Every `CF-` header (Cloudflare: the visitor's address and country) and `X-Game-` header (the game host's forwarder) goes too.</summary>
-    static readonly string[] DroppedHeaders = ["Cookie", "Authorization", "X-Hun-Session", "X-Forwarded-For", "Forwarded", "X-Real-IP", "X-Client-ASN", "Referer"];
-    static readonly string[] DroppedPrefixes = ["CF-", "X-Game-"];
+    /// (`X-Client-ASN`: the client's autonomous system), the page it came from (its query may hold a token), and the browser's type and language (`User-Agent`, `Accept-Language`).
+    /// Every `CF-` header (Cloudflare: the visitor's address and country), `X-Game-` header (the game host's forwarder), `X-Web-` header (the website's forward of its visitor's browser)
+    /// and `Sec-CH-` header (client hints: the browser's brand, version and platform) goes too.</summary>
+    static readonly string[] DroppedHeaders = ["Cookie", "Authorization", "X-Hun-Session", "X-Forwarded-For", "Forwarded", "X-Real-IP", "X-Client-ASN", "Referer", "User-Agent", "Accept-Language"];
+    static readonly string[] DroppedPrefixes = ["CF-", "X-Game-", "X-Web-", "Sec-CH-"];
 
     // an IPv4 address, or hex groups with two colons or more (an IPv6 candidate, perhaps ending in an IPv4 address), with an optional zone and /prefix: IPAddress.TryParse decides.
     // Not inside a longer word or number, and not the first four parts of a longer dotted version. An IPv4 address may follow a colon (`peer:203.0.113.9`), not a product's slash or a version's
@@ -26,7 +27,7 @@ public static class ErrorReports
         RegexOptions.CultureInvariant);
     static readonly Regex SteamId = new(@"(?<!\d)7656(?:119|120)\d{10}(?!\d)", RegexOptions.CultureInvariant);
 
-    // a transaction name of a request: the method and the matched route template, or the path where no endpoint matched
+    // an event's name of a request: the method and the matched route template, or the path where no endpoint matched
     static readonly Regex RequestName = new(@"^([A-Z]+) (/.*)$", RegexOptions.CultureInvariant);
     // a route template's parameter, with its constraint, default or optional mark: its name alone
     static readonly Regex Parameter = new(@"\{(\**\w*)[^}]*\}", RegexOptions.CultureInvariant);
@@ -36,15 +37,12 @@ public static class ErrorReports
     static readonly Regex Identifying = new(@"^/(?:(?<handle>user|hunters|profile|messages|new-message)|(?<code>auth/link|join))/(?!\{)[^/]+",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
-    /// <summary>The options of both apps: <paramref name="environment"/> null or empty is <see cref="DefaultEnvironment"/>, a <paramref name="tracesSampleRate"/> of 0 traces nothing.
-    /// No personal data, request body or breadcrumb is collected, and every event and transaction goes through <see cref="Scrub(SentryEvent)"/>.</summary>
-    public static void Configure(SentryAspNetCoreOptions o, string dsn, string? environment, double tracesSampleRate)
+    /// <summary>The options of both apps: <paramref name="environment"/> null or empty is <see cref="DefaultEnvironment"/>. Errors only: no tracing (the rate is the SDK's default, null).
+    /// No personal data, request body or breadcrumb is collected, and every event goes through <see cref="Scrub(SentryEvent)"/>.</summary>
+    public static void Configure(SentryAspNetCoreOptions o, string dsn, string? environment)
     {
         o.Dsn = dsn;
         o.Environment = environment is { Length: > 0 } e ? e : DefaultEnvironment;
-        o.TracesSampleRate = tracesSampleRate > 0 ? tracesSampleRate : null;  // null, not 0: no transaction is even started
-        // the sign-in link's poll is never traced: its path is the secret (null: the rate above)
-        if (tracesSampleRate > 0) o.TracesSampler = c => IsSignInLink(c.TryGetHttpPath()) ? 0 : null;
         o.SendDefaultPii = false;
         o.MaxRequestBodySize = RequestSize.None;
         o.CaptureFailedRequests = false;  // an outgoing call that fails is its caller's to report; the event would carry the call's address
@@ -56,7 +54,6 @@ public static class ErrorReports
         o.MinimumEventLevel = Microsoft.Extensions.Logging.LogLevel.None;
         o.AddExceptionFilterForType<Microsoft.AspNetCore.Http.BadHttpRequestException>();  // the client's fault (a body over the limit, a malformed request), answered 4xx
         o.SetBeforeSend(Scrub);
-        o.SetBeforeSendTransaction(Scrub);
     }
 
     /// <summary>The BeforeSend of both apps: the request keeps its method, its address without the query, with the matched route template as its path (<see cref="RequestPath"/>), and its headers
@@ -77,16 +74,6 @@ public static class ErrorReports
         return e;
     }
 
-    /// <summary>The BeforeSendTransaction of both apps (only with a traces sample rate): its name, request and user as <see cref="Scrub(SentryEvent)"/> leaves an event's.</summary>
-    public static SentryTransaction Scrub(SentryTransaction t)
-    {
-        ((IEventLike)t).TransactionName = ScrubName(t.Name);  // the name's only setter
-        ScrubRequest(t.Request, t.Name);
-        t.User = Account(t.User);
-        foreach (var (key, value) in t.Tags.ToList()) t.SetTag(key, ScrubText(value));
-        return t;
-    }
-
     /// <summary>The text with every IP address (v4 or v6, with a zone or prefix; a port stays) as `&lt;ip&gt;` and every Steam id as `&lt;steam id&gt;`.</summary>
     [return: NotNullIfNotNull(nameof(text))]
     public static string? ScrubText(string? text) =>
@@ -96,15 +83,15 @@ public static class ErrorReports
     /// <summary>A failure a background task caught (and logged): reported too. Without a DSN the SDK is not started and this does nothing.</summary>
     public static void Capture(Exception e, string task) => SentrySdk.CaptureException(e, s => s.SetTag("task", task));
 
+    /// <summary>The same for a failure whose message may hold what must not leave (an answer of another service): the caller's own text, the exception's type at most.</summary>
+    public static void Capture(string message, string task) => SentrySdk.CaptureMessage(message, s => s.SetTag("task", task), SentryLevel.Error);
+
     /// <summary>A request's path as it may be sent: a route template's parameters by their name alone (`{code}`), and the segment of <see cref="Identifying"/> that names a person or holds a secret
     /// as `{handle}` or `{code}`.</summary>
     public static string RequestPath(string path) =>
         Identifying.Replace(Parameter.Replace(path, "{$1}"), m => m.Groups["handle"].Success ? $"/{m.Groups["handle"].Value}/{{handle}}" : $"/{m.Groups["code"].Value}/{{code}}");
 
-    static bool IsSignInLink(string? path) =>
-        path is not null && (path.Equals("/auth/link", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/auth/link/", StringComparison.OrdinalIgnoreCase));
-
-    // an event's or a transaction's name: `GET /auth/link/{code}` when an endpoint matched, else (a transaction) the method and the path
+    // an event's name: `GET /auth/link/{code}` when an endpoint matched, else the method and the path
     static string? ScrubName(string? name) =>
         name is not null && RequestName.Match(name) is { Success: true } m ? ScrubText($"{m.Groups[1].Value} {RequestPath(m.Groups[2].Value)}") : ScrubText(name);
 

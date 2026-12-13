@@ -98,7 +98,7 @@ public static class ServerApp
             builder.WebHost.UseSentry();
             builder.Services.PostConfigure<Sentry.AspNetCore.SentryAspNetCoreOptions>(s =>
             {
-                ErrorReports.Configure(s, sentryDsn, (string?)o.Game.Cfg["sentry_environment"], (double?)o.Game.Cfg["sentry_traces_sample_rate"] ?? 0);
+                ErrorReports.Configure(s, sentryDsn, (string?)o.Game.Cfg["sentry_environment"]);
                 if (o.SentryTransport is { } transport) s.Transport = transport;
             });
         }

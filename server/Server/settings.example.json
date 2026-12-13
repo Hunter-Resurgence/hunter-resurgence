@@ -36,7 +36,6 @@
   "cloudflare_zone_id": "",
   "sentry_dsn": "",
   "sentry_environment": "production",
-  "sentry_traces_sample_rate": 0,
   "bug_bounty": null,
   "donate_min_hours": 12,
   "daily_links": []
