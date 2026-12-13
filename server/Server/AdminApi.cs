@@ -257,6 +257,16 @@ public static class AdminApi
              .WithName("GetIpBans").WithSummary("The banned IP addresses and ranges, newest first")
              .WithDescription("Each `{range, ts, reason, mirrored, lifted, accounts, pending, error}`: `mirrored` is whether Cloudflare has the rule, `lifted` a lifted ban whose rule is still at Cloudflare, `pending` that the server has still to settle the row with Cloudflare, `error` (when there is one) what its last try failed with, `accounts` the accounts with a stored address in the range.").ProducesProblem(503);
 
+        admin.MapGet("/ban-ip/preview", Results<Ok<IpBanPreview>, ProblemHttpResult> ([Description("An IP address or a range (`address/prefix`)")] string? target) =>
+            {
+                if (state is null) return NoState();
+                var (done, error) = state.Ips.Preview(target ?? "");
+                return done is { } preview ? TypedResults.Ok(preview) : TypedResults.Problem(error, statusCode: 400, title: "Not a range");
+            })
+             .WithName("PreviewIpBan").WithSummary("What a ban of an IP address or range would reach, before it is made")
+             .WithDescription("Writes nothing. `{range, accounts, refusal?}`: the range as `POST /admin/ban-ip` would ban it, the accounts with a stored address in it (`account_ips` and the hunts' addresses, an IPv6 address as its /64) and, when the ban would be refused, why. 400 for something that is not an address or range.")
+             .ProducesProblem(400).ProducesProblem(503);
+
         admin.MapPost("/ban-ip/sync", async Task<Results<Ok<IpSyncResult>, ProblemHttpResult>> () =>
             {
                 if (state is null) return NoState();
