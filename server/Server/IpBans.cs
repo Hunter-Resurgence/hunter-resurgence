@@ -50,8 +50,8 @@ public static class IpRange
         "::/128", "::1/128", "fc00::/7", "fe80::/10", "fec0::/10", "ff00::/8",
     }.Select(IPNetwork.Parse)];
 
-    // Cloudflare's own addresses, from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6 (read 2026-12-12; Cloudflare changes them rarely): a ban that holds one would block its edge, the front of the whole site
-    static readonly IPNetwork[] CloudflareEdge = [.. new[]
+    // Cloudflare's own addresses, from https://www.cloudflare.com/ips-v4 and https://www.cloudflare.com/ips-v6 (read 2026-12-13; Cloudflare changes them rarely): a ban that holds one would block its edge, the front of the whole site
+    internal static readonly IPNetwork[] CloudflareEdge = [.. new[]
     {
         "173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20",
         "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22",

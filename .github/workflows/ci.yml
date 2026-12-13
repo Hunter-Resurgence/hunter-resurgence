@@ -252,8 +252,8 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=site.test -addext 'subjectAltName=DNS:site.test,DNS:*.site.test' -keyout "$dir/origin.key" -out "$dir/origin.pem" -days 1 2> /dev/null
           chmod 644 "$dir"/*
           docker network create proxy-ci > /dev/null
-          stub() { # a backend that answers its name; on the game's direct host also the Host and the X-Game-Host that reached it
-            printf '%s\n' ':8080 {' "respond @play \"$1 {host} [{header.X-Game-Host}]\"" '@play host play.site.test' "respond $1" '}' > "$dir/stub-$1"
+          stub() { # a backend that answers its name; on the game's direct host also the Host and the X-Game-Host that reached it; on /fwd the X-Forwarded-* that reached it
+            printf '%s\n' ':8080 {' "respond @play \"$1 {host} [{header.X-Game-Host}]\"" '@play host play.site.test' "respond @fwd \"{header.X-Forwarded-For} {header.X-Forwarded-Host} {header.X-Forwarded-Proto}\"" '@fwd path /fwd' "respond $1" '}' > "$dir/stub-$1"
             docker run -d --name "proxy-ci-$1" --network proxy-ci --network-alias "$1" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" caddy:2.11 > /dev/null
           }
           stub server
@@ -289,6 +289,13 @@ jobs:
           check 'server play.site.test []' https://play.site.test/client
           check 'server play.site.test []' -X POST -H 'X-Game-Host: game.test' https://play.site.test/v1/json/x
           check 'server play.site.test []' https://play.site.test/account/friends
+          # this peer is not Cloudflare: what it sends in CF-Connecting-IP and X-Forwarded-* must not reach the backend (the peer's own address, site.test and https do)
+          got=$(docker run --rm --network proxy-ci --entrypoint sh curlimages/curl:8.11.1 -c '
+            c="curl -sk --retry 10 --retry-all-errors --retry-delay 1 -H X-Game-Host:game.test https://site.test/fwd"
+            echo "$($c) | $($c -H CF-Connecting-IP:203.0.113.9 -H X-Forwarded-For:198.51.100.7 -H X-Forwarded-Host:evil.test -H X-Forwarded-Proto:http)"')
+          own=${got%% | *}
+          case $own in [0-9]*' site.test https') ;; *) echo "the backend got '$own', want the peer's address, site.test and https"; exit 1;; esac
+          [ "$got" = "$own | $own" ] || { echo "a spoofed header reached the backend: '$got'"; exit 1; }
           echo routes ok
           # a deploy recreates a container: a request sent while it is gone waits for the new one instead of a 502 (docs/deploy.md, "Deploys")
           docker rm -f proxy-ci-server proxy-ci-web > /dev/null
