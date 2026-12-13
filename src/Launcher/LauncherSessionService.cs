@@ -26,6 +26,7 @@ public sealed class LauncherSessionService : ISessionService
     readonly Action<string> open;
     readonly TimeSpan wait;
     readonly ILogger log;
+    readonly Func<Task<DeviceKey?>>? device;
     CancellationTokenSource? running;
     string? signInUrl;
     bool openFailed;
@@ -35,9 +36,10 @@ public sealed class LauncherSessionService : ISessionService
     /// <param name="open">Opens an address in the player's browser.</param>
     /// <param name="log">The launcher's log (a <c>Resurgence.Launcher</c> category, so that it reaches launcher.log).</param>
     /// <param name="wait">How long the player has to sign in in the browser.</param>
-    public LauncherSessionService(HttpClient http, ServerCookie cookie, string file, Action<string> open, ILogger log, TimeSpan? wait = null)
+    /// <param name="device">The device key (docs/launcher.md#device-key): the exchange binds the new session to it. Null, or no key on this PC: the session is unbound.</param>
+    public LauncherSessionService(HttpClient http, ServerCookie cookie, string file, Action<string> open, ILogger log, TimeSpan? wait = null, Func<Task<DeviceKey?>>? device = null)
     {
-        (this.http, this.cookie, this.file, this.open, this.log, this.wait) = (http, cookie, file, open, log, wait ?? TimeSpan.FromMinutes(5));
+        (this.http, this.cookie, this.file, this.open, this.log, this.wait, this.device) = (http, cookie, file, open, log, wait ?? TimeSpan.FromMinutes(5), device);
         inner = new(http, cookie, log);
         inner.Changed += () => Changed?.Invoke();
         cookie.Dropped += why => log.LogInformation("The session was dropped, {Why}: signed out", why);
@@ -82,6 +84,7 @@ public sealed class LauncherSessionService : ISessionService
         var ct = timeout.Token;
         var listener = new TcpListener(IPAddress.Loopback, 0);
         string? url = null;
+        var key = device?.Invoke();  // made while the player is in the browser (a new TPM key takes seconds)
         try
         {
             listener.Start();
@@ -97,7 +100,10 @@ public sealed class LauncherSessionService : ISessionService
             }
 
             var code = await WaitForBrowser(listener, state, ct);
-            using var exchange = new HttpRequestMessage(HttpMethod.Post, "/auth/app/exchange") { Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["code"] = code, ["verifier"] = verifier }) };
+            var form = new Dictionary<string, string> { ["code"] = code, ["verifier"] = verifier };
+            if (await Signed(key, "hr-exchange\n" + code) is var (jwk, kind, sig))  // the session is bound to the key from its start
+                (form["key"], form["kind"], form["sig"]) = (jwk, kind, sig);
+            using var exchange = new HttpRequestMessage(HttpMethod.Post, "/auth/app/exchange") { Content = new FormUrlEncodedContent(form) };
             exchange.Headers.Add("X-Requested-With", "launcher"); // a state-changing request must show it is not a cross-site form
             using var answer = await http.SendAsync(exchange, ct);
             var prefix = ServerSessionApi.Cookie + "=";
@@ -115,6 +121,21 @@ public sealed class LauncherSessionService : ISessionService
         {
             listener.Stop();
             if (signInUrl == url) (signInUrl, openFailed) = (null, false); // not a newer sign-in's
+        }
+    }
+
+    /// <summary>The device key's public JWK, kind and signature of <paramref name="text"/>; null without a key, or when it is not ready within 20 seconds or cannot sign (the session is then unbound, and bound later by the first proof).</summary>
+    async Task<(string Jwk, string Kind, string Sig)?> Signed(Task<DeviceKey?>? key, string text)
+    {
+        try
+        {
+            if (key is null || await key.WaitAsync(TimeSpan.FromSeconds(20)) is not { } k) return null;
+            return (k.Jwk, k.Kind, await Task.Run(() => k.Sign(text)));
+        }
+        catch (Exception e) when (e is TimeoutException or CryptographicException)
+        {
+            log.LogWarning("Device key: the sign-in goes without it ({Error})", e.GetType().Name);
+            return null;
         }
     }
 
