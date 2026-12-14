@@ -9,6 +9,7 @@ use std::path::Path;
 fn main() {
     println!("cargo:rerun-if-env-changed=HR_CORE_PAYLOAD_KEY");
     println!("cargo:rerun-if-env-changed=HR_CORE_MIN_PAYLOAD");
+    println!("cargo::rustc-check-cfg=cfg(hr_payload_keyed)");
 
     let key = match env::var("HR_CORE_PAYLOAD_KEY") {
         Ok(hex) if !hex.trim().is_empty() => Some(parse_key(hex.trim())),
@@ -27,6 +28,8 @@ fn main() {
     out.push_str("/// The public key payloads are signed with; `None` when the build has none.\n");
     match key {
         Some(key) => {
+            // lib.rs exports `payload_keyed` under this cfg
+            println!("cargo:rustc-cfg=hr_payload_keyed");
             out.push_str("pub const KEY: Option<[u8; 32]> = Some([");
             for b in key {
                 write!(out, "{b}, ").unwrap();

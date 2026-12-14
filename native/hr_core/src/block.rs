@@ -96,7 +96,7 @@ const _: () = {
 };
 
 /// One line of the report: `id`, a tab, `a` (applied), `n` (not applied) or `o` (off), a tab, the reason (empty when applied), a newline.
-/// The launcher turns each into the line `launcher.log` had before (`src/Launcher/HrCore.cs`). Ids: the ones of `crate::patches::Id`, and `payload`.
+/// The launcher turns each into the line `launcher.log` had before (`src/Launcher/HrCore.cs`). Ids: the ones `crate::patches::apply_all` reports, and `payload`.
 pub fn line(id: &str, outcome: Line) -> String {
     match outcome {
         Line::Applied => format!("{id}\ta\t\n"),

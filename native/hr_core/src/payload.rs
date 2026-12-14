@@ -17,6 +17,11 @@
 
 use ed25519_dalek::{Signature, VerifyingKey};
 
+#[cfg(windows)]
+use crate::block::{Line, status};
+#[cfg(windows)]
+use crate::tag::PayloadContext;
+
 include!(concat!(env!("OUT_DIR"), "/payload_key.rs"));
 
 pub const MAGIC: [u8; 4] = *b"HRPL";
@@ -97,7 +102,7 @@ fn u32_at(b: &[u8], at: usize) -> u32 {
 }
 
 /// Copies the code to a page of its own, executable and no longer writable, and returns its entry; `None` when Windows gives no such page.
-#[cfg(all(windows, target_arch = "x86"))]
+#[cfg(windows)]
 pub fn map(payload: &Payload) -> Option<Entry> {
     use windows_sys::Win32::System::Diagnostics::Debug::FlushInstructionCache;
     use windows_sys::Win32::System::Memory::{
@@ -129,6 +134,52 @@ pub fn map(payload: &Payload) -> Option<Entry> {
             base as usize + payload.entry as usize,
         ))
     }
+}
+
+/// What `verify` checks a blob against.
+#[cfg(windows)]
+pub struct Trust<'a> {
+    pub key: Option<&'a [u8; 32]>,
+    pub min_version: u32,
+    /// Seconds since 1970.
+    pub now: u64,
+}
+
+/// Verifies, maps and calls the payload in `blob`, telling `report` the outcome (no line when the game must not run). `exe_sha256` reads the exe's hash, only when `trust` has a key;
+/// `wipe` zeroes the blob's copy, whatever the outcome and before the payload runs. The status that ends the start (`status::TAMPERED`), or `None` when the game starts.
+#[cfg(windows)]
+pub fn run(
+    blob: &[u8],
+    trust: &Trust,
+    exe_sha256: impl FnOnce() -> Option<[u8; 32]>,
+    wipe: impl FnOnce(),
+    context: &PayloadContext,
+    report: &mut dyn FnMut(Line),
+) -> Option<u32> {
+    // without a key `verify` refuses before it compares the exe, which then need not be read
+    let exe = if trust.key.is_some() {
+        exe_sha256()
+    } else {
+        Some([0; 32])
+    };
+    let mapped = match exe {
+        None => Err("the exe could not be read".to_owned()),
+        Some(exe) => verify(blob, trust.key, trust.min_version, trust.now, &exe)
+            .and_then(|p| map(&p).ok_or_else(|| "the payload could not be mapped".to_owned())),
+    };
+    // the blob is not kept whatever the outcome: a mapped payload's code lives only in its own page
+    wipe();
+    match mapped {
+        Err(why) => report(Line::NotApplied(&why)),
+        Ok(entry) => match entry(context) {
+            0 => report(Line::Applied),
+            1 => return Some(status::TAMPERED),
+            code => report(Line::NotApplied(&format!(
+                "the payload did not start (code {code})"
+            ))),
+        },
+    }
+    None
 }
 
 #[cfg(test)]
@@ -366,6 +417,155 @@ mod tests {
             .as_deref(),
             Some("for another exe")
         );
+    }
+
+    /// `init`'s payload path with a test key, on the host's own pages: the 32-bit game runs the same code through `exports::run_payload`.
+    #[cfg(windows)]
+    mod payload_path {
+        use super::*;
+        use std::cell::RefCell;
+
+        /// `mov eax, n` and the return of the host's stdcall (32-bit pops the context).
+        fn returns(n: u32) -> Vec<u8> {
+            let mut code = vec![0xB8];
+            code.extend(n.to_le_bytes());
+            code.extend(if cfg!(target_arch = "x86") {
+                &[0xC2, 4, 0][..]
+            } else {
+                &[0xC3][..]
+            });
+            code
+        }
+
+        /// The status `run` answers and, in order, what it did: `exe` read, `wipe` done, the report's lines.
+        fn start(
+            blob: &[u8],
+            key: Option<&[u8; 32]>,
+            exe: Option<[u8; 32]>,
+        ) -> (Option<u32>, Vec<String>) {
+            let log = RefCell::new(Vec::new());
+            let trust = Trust {
+                key,
+                min_version: MIN,
+                now: NOW,
+            };
+            let status = run(
+                blob,
+                &trust,
+                || {
+                    log.borrow_mut().push("exe".to_owned());
+                    exe
+                },
+                || log.borrow_mut().push("wipe".to_owned()),
+                &crate::tag::context(0, 0),
+                &mut |line| log.borrow_mut().push(crate::block::line("payload", line)),
+            );
+            (status, log.into_inner())
+        }
+
+        fn blob_of(code: Vec<u8>, entry: usize) -> Blob {
+            Blob {
+                code,
+                entry: entry as u32,
+                ..Blob::default()
+            }
+        }
+
+        #[test]
+        fn runs_a_signed_payload_at_its_entry() {
+            let first = returns(1);
+            let code = [first.clone(), returns(0)].concat();
+            let blob = blob_of(code, first.len()).signed();
+            assert_eq!(
+                start(&blob, Some(&key()), Some(EXE)),
+                (
+                    None,
+                    vec!["exe".into(), "wipe".into(), "payload\ta\t\n".into()]
+                )
+            );
+        }
+
+        #[test]
+        fn ends_the_start_when_the_payload_finds_the_game_changed() {
+            let blob = blob_of(returns(1), 0).signed();
+            let (status, log) = start(&blob, Some(&key()), Some(EXE));
+            assert_eq!(status, Some(5));
+            assert_eq!(log, ["exe", "wipe"]);
+        }
+
+        #[test]
+        fn skips_a_payload_that_does_not_start() {
+            let blob = blob_of(returns(7), 0).signed();
+            assert_eq!(
+                start(&blob, Some(&key()), Some(EXE)),
+                (
+                    None,
+                    vec![
+                        "exe".into(),
+                        "wipe".into(),
+                        "payload\tn\tthe payload did not start (code 7)\n".into()
+                    ]
+                )
+            );
+        }
+
+        #[test]
+        fn runs_nothing_it_refuses() {
+            // code that would end the start when run
+            let tamper = returns(1);
+            let mut changed = blob_of(tamper.clone(), 0).signed();
+            changed[60] ^= 1;
+            let other_signer = seal(
+                blob_of(tamper.clone(), 0).unsigned(),
+                &SigningKey::from_bytes(&[43; 32]),
+            );
+            let signed = blob_of(tamper, 0).signed();
+            let cases = [
+                ("changed", changed, Some(key()), Some(EXE), "bad signature"),
+                (
+                    "other signer",
+                    other_signer,
+                    Some(key()),
+                    Some(EXE),
+                    "bad signature",
+                ),
+                (
+                    "other exe",
+                    signed.clone(),
+                    Some(key()),
+                    Some([8; 32]),
+                    "for another exe",
+                ),
+                (
+                    "exe unreadable",
+                    signed,
+                    Some(key()),
+                    None,
+                    "the exe could not be read",
+                ),
+            ];
+            for (case, blob, key, exe, why) in cases {
+                let (status, log) = start(&blob, key.as_ref(), exe);
+                assert_eq!(status, None, "{case}");
+                assert_eq!(log[1], "wipe", "{case}");
+                assert_eq!(log[2], format!("payload\tn\t{why}\n"), "{case}");
+            }
+        }
+
+        #[test]
+        fn reads_no_exe_without_a_key() {
+            let blob = blob_of(returns(1), 0).signed();
+            assert_eq!(
+                start(&blob, None, Some(EXE)),
+                (
+                    None,
+                    vec![
+                        "wipe".into(),
+                        "payload\tn\tno payload key is built in\n".into()
+                    ]
+                )
+            );
+        }
     }
 
     #[test]

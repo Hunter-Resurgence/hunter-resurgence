@@ -9,6 +9,17 @@ pub mod tag;
 #[cfg(test)]
 pub mod fake;
 
+/// Exported only by a build with a payload key (`build.rs`): the launcher finds the name in the DLL's export table to learn that the DLL accepts payloads.
+#[cfg(hr_payload_keyed)]
+#[unsafe(no_mangle)]
+pub extern "C" fn payload_keyed() {}
+
+#[cfg(test)]
+#[test]
+fn exports_payload_keyed_only_with_a_key() {
+    assert_eq!(cfg!(hr_payload_keyed), payload::KEY.is_some());
+}
+
 #[cfg(all(windows, target_arch = "x86"))]
 mod inproc;
 
@@ -88,35 +99,24 @@ mod exports {
                 .map_or(0, |d| d.as_secs()),
             now => now,
         };
-        // without a key `verify` refuses before it compares the exe, which then need not be read
-        let exe = if payload::KEY.is_some() {
-            exe_sha256()
-        } else {
-            Some([0; 32])
-        };
-        let mapped = match exe {
-            None => Err("the exe could not be read".to_owned()),
-            Some(exe) => {
-                payload::verify(blob, payload::KEY.as_ref(), payload::MIN_VERSION, now, &exe)
-                    .and_then(|p| {
-                        payload::map(&p).ok_or_else(|| "the payload could not be mapped".to_owned())
-                    })
-            }
-        };
-        // the blob is not kept whatever the outcome: a mapped payload's code lives only in its own page
-        game.write(snap.payload, &vec![0; blob.len()]);
-        let entry = match mapped {
-            Ok(entry) => entry,
-            Err(why) => return shared.report("payload", Line::NotApplied(&why)),
+        let trust = payload::Trust {
+            key: payload::KEY.as_ref(),
+            min_version: payload::MIN_VERSION,
+            now,
         };
         let context = tag::context(shared.0 as usize as u32, game.image());
-        match entry(&context) {
-            0 => shared.report("payload", Line::Applied),
-            1 => shared.fail(status::TAMPERED),
-            code => shared.report(
-                "payload",
-                Line::NotApplied(&format!("the payload did not start (code {code})")),
-            ),
+        let ended = payload::run(
+            blob,
+            &trust,
+            exe_sha256,
+            || {
+                game.write(snap.payload, &vec![0; blob.len()]);
+            },
+            &context,
+            &mut |line| shared.report("payload", line),
+        );
+        if let Some(end) = ended {
+            shared.fail(end);
         }
     }
 
