@@ -210,11 +210,13 @@ public sealed partial class State
         var row = con.Rows("SELECT file, photo_type FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
         var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
         con.Commit();
-        // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked, under the names the upload gives
-        string[] names = row is null ? [] : row[0] is string file ? [file, ThumbName(file)]
-            : row[1] is long type ? [PhotoName(account, photoId, type.ToString(CultureInfo.InvariantCulture)), PhotoName(account, photoId, type.ToString(CultureInfo.InvariantCulture), "thumb")] : [];
+        var dir = AccountPhotos(account);
+        if (row is null || !Directory.Exists(dir)) return found;  // a photo asked for and never uploaded has no folder
+        // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
+        string[] names = row[0] is string file ? [file, ThumbName(file)]
+            : row[1] is long type ? Directory.EnumerateFiles(dir, $"{photoId}-{type}-*.jpg").Select(f => Path.GetFileName(f)).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n)).ToArray() : [];
         foreach (var name in names)
-            File.Delete(Path.Combine(AccountPhotos(account), name));
+            File.Delete(Path.Combine(dir, name));
         return found;
     }
 

@@ -221,6 +221,34 @@ public class GameAvatarTests : StateTestBase
     }
 
     [Fact]
+    public void AResetStillWorksWhenAPhotoWasAskedForAndNothingWasUploaded()
+    {
+        state.HeartbeatReply(Player, Events(O("""{"event": 4, "hash": 1, "photo_type": 9, "individual": 99}""")));  // a row and an upload link, no folder
+        Assert.False(Directory.Exists(Photos(Player)));
+        Assert.StartsWith($"{Player} a: the default avatar again; 0 own picture(s) and 1 look-at-self photo(s) removed", state.ResetAvatar(Player));
+        Assert.Equal(["avatar-reset"], Directory.GetFiles(Photos(Player)).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void ADeletedPhotoWhosePictureNeverArrivedLosesItsThumbnailEvenAfterTheAccountChangedItsId()
+    {
+        var photo = Take(Player, 1);
+        using (var con = state.Store.Open(Player))
+            con.Exec("UPDATE photos SET file = NULL WHERE account_id = $a");
+        File.Delete(Path.Combine(Photos(Player), state.PhotoName(Player, photo, "9")));
+        File.Delete(Path.Combine(Photos(Player), $"avatar-game-{photo}.jpg"));
+        var neighbours = new[] { $"{photo}1-9-{new string('a', 32)}-thumb.jpg", $"{photo}-2-{new string('a', 32)}-thumb.jpg" };  // another photo's (id 1x, type 2) files stay
+        foreach (var n in neighbours)
+            File.WriteAllBytes(Path.Combine(Photos(Player), n), [1]);
+        state.CreateAccount(99, "b");
+        state.MovePhotos(Player, 99);  // a restore that adopts another user id keeps the names, and their token is the old id's
+        using (var con = state.Store.Open(Player))
+            con.Exec("UPDATE photos SET account_id = 99 WHERE account_id = $a");
+        Assert.True(state.DeletePhoto(99, photo));
+        Assert.Equal(neighbours.Order(), Directory.GetFiles(Photos(99)).Select(f => Path.GetFileName(f)).Order());
+    }
+
+    [Fact]
     public void AResetAlsoRemovesTheThumbnailOfAPictureThatNeverArrived()
     {
         var photo = Take(Player, 1);

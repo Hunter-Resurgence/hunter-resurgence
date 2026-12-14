@@ -25,6 +25,7 @@ public class AvatarsTests
     [InlineData("https://site.test/images/avatars/256/10000000.png", true)]
     [InlineData("/images/avatars/256/10000000.png", true)]
     [InlineData("https://site.test/photos/7/avatar.jpg", true)]
+    [InlineData("data:image/jpeg;base64,/9j/4AAQ", true)]
     [InlineData("avatar-1000005", false)]
     [InlineData("/images/avatars/256/1000005.png", false)]
     public void ALinkIsDrawnAsAPictureAndASlotNameIsNot(string slot, bool link) => Assert.Equal(link, Avatars.IsLink(slot));
@@ -91,6 +92,33 @@ public class AvatarsTests
         Assert.Equal([new AvatarChoice("avatar-1000000", "1000000", false, InGame: true), new AvatarChoice(Game, "", false, FromGame: true, Taken: new DateTime(2026, 11, 30, 0, 53, 20, DateTimeKind.Utc)),
             new AvatarChoice("https://site.test/photos/7/avatar.jpg", "", false)], choices);
         Assert.Equal(Game, (await service.AccountAsync()).Avatar);
+    }
+
+    [Fact]
+    public async Task TheInGamePictureOfAnAccountOnAnotherAvatarIsReadWithTheSessionForItsPreview()  // #1782: the owner-only link answers 401 to the launcher's page
+    {
+        const string Game = "https://site.test/photos/7/avatar-game-5.jpg";
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+        var fake = new Fake(r => r.RequestUri!.AbsolutePath == "/photos/7/avatar-game-5.jpg"
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(jpeg) }
+            : Json(HttpStatusCode.OK, $$"""{"current":"https://site.test/media/avatar/256/1000001.png","ids":[1000000,1000001],"ingame":"{{Game}}","ingame_ts":1796000000,"face":1000001,"own":false}"""));
+        var choice = (await Account(fake).AvatarsAsync()).Single(c => c.FromGame);
+        Assert.Equal((Game, Avatars.JpegPrefix + Convert.ToBase64String(jpeg)), (choice.Id, choice.Preview));  // the key stays the link, the page draws the bytes
+        var photo = fake.Seen[1].Request;
+        Assert.Equal("hr_session=abc", photo.Headers.GetValues("Cookie").Single());
+        Assert.Equal("site.test", photo.Headers.Host);
+    }
+
+    [Fact]
+    public async Task TheInGamePictureThatIsTheAvatarNeedsNoPreviewAndAnUnreadableOneHasNone()
+    {
+        const string Game = "https://site.test/photos/7/avatar-game-5.jpg";
+        var current = new Fake(_ => Json(HttpStatusCode.OK, $$"""{"current":"{{Game}}","ids":[],"ingame":"{{Game}}","own":true}"""));
+        Assert.Null((await Account(current).AvatarsAsync()).Single().Preview);
+        Assert.Single(current.Seen);  // the public link loads in the page
+        var refused = new Fake(r => r.RequestUri!.AbsolutePath.StartsWith("/photos/") ? new HttpResponseMessage(HttpStatusCode.NotFound)
+            : Json(HttpStatusCode.OK, $$"""{"current":"https://site.test/media/avatar/256/1000001.png","ids":[],"ingame":"{{Game}}"}"""));
+        Assert.Null((await Account(refused).AvatarsAsync()).Single().Preview);
     }
 
     [Theory]
