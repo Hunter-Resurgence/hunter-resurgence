@@ -111,6 +111,7 @@ public partial class MainWindow : Window
         b.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(Routes) });
         b.BlazorWebViewInitializing += (_, e) =>
         {
+            if (Profile.Current.WebViewFolder is { } folder) e.UserDataFolder = folder;
             if (env.Prefs.DisableGpu) e.EnvironmentOptions = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = WebViewStart.NoGpuArgument };
             // before the browser starts, so that a failed start is heard; once the page has loaded, a control that is created again after a crash (OnProcessFailed) is no start problem: the game's question stays with Closing
             b.WebView.CoreWebView2InitializationCompleted += (_, c) =>

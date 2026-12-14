@@ -1,0 +1,98 @@
+using Resurgence.Launcher;
+
+namespace Resurgence.Tests.LauncherApp;
+
+/// <summary>The staging profile (#1806): every name the real launcher and a staging launcher could share differs, and the default profile's names are the ones the launcher always had.</summary>
+public sealed class ProfileTests : IDisposable
+{
+    readonly TempDir tmp = new("profile-");
+
+    public void Dispose() => tmp.Dispose();
+
+    static readonly Profile Real = new(false), Staging = new(true);
+
+    [Fact]
+    public void TheDefaultProfileKeepsTheNamesTheLauncherAlwaysHad()
+    {
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        Assert.Equal(Path.Combine(appData, "hunter-resurgence"), Real.DataDir);
+        Assert.Equal(Path.Combine(appData, "hunter-resurgence", "launcher.json"), Real.PrefsPath);
+        Assert.Equal("hunter-resurgence-launcher", Real.Instance);
+        Assert.Equal("HunterResurgence.Device", Real.DeviceKeyName);
+        Assert.Null(Real.WebViewFolder); // the browser's own default, as before
+        Assert.Equal(Path.Combine(Path.GetTempPath(), "hunter-resurgence"), Real.ReportFolder);
+    }
+
+    [Fact]
+    public void EveryNameOfTheStagingProfileDiffersFromTheDefaultOne()
+    {
+        Assert.NotEqual(Real.DataDir, Staging.DataDir);
+        Assert.NotEqual(Real.PrefsPath, Staging.PrefsPath);
+        Assert.NotEqual(Real.Instance, Staging.Instance); // the "show" event is built from it
+        Assert.NotEqual(Real.DeviceKeyName, Staging.DeviceKeyName);
+        Assert.NotNull(Staging.WebViewFolder);
+        Assert.NotEqual(Real.ReportFolder, Staging.ReportFolder);
+    }
+
+    [Fact]
+    public void TheStagingFoldersAreSiblingsOfTheRealOnesSoDeletingOneNeverReachesTheOther()
+    {
+        static bool Inside(string folder, string parent) => folder.StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        Assert.False(Inside(Staging.DataDir, Real.DataDir));
+        Assert.False(Inside(Real.DataDir, Staging.DataDir));
+        Assert.False(Inside(Staging.ReportFolder, Real.ReportFolder));
+        Assert.False(Inside(Staging.WebViewFolder!, Real.DataDir));
+        Assert.Equal(Path.Combine(Staging.DataDir, "launcher.json"), Staging.PrefsPath);
+    }
+
+    [Theory]
+    [InlineData("""{ "profile": "staging" }""", true)]
+    [InlineData("""{ "profile": "Staging" }""", false)]
+    [InlineData("""{ "profile": "production" }""", false)]
+    [InlineData("""{ "profile": "<profile>" }""", false)]
+    [InlineData("""{ "profile": "" }""", false)]
+    [InlineData("""{ "server_url": "https://example.test" }""", false)]
+    public void OnlyTheValueStagingMakesTheStagingProfile(string json, bool staging)
+    {
+        var path = Path.Combine(tmp.Path, "settings.json");
+        File.WriteAllText(path, json);
+        Assert.Equal(staging, Settings.Load(path).Staging);
+    }
+
+    [Fact]
+    public void AStagingBuildWithoutGraphicsFileNamesNoGraphicsFileForAnyMode()
+    {
+        var path = Path.Combine(tmp.Path, "settings.json");
+        File.WriteAllText(path, """{ "steam_app_id": "4711", "client_exe": "game\\client.exe", "server_url": "https://staging.example.test", "profile": "staging" }""");
+        var s = Settings.Load(path);
+        Assert.True(s.Staging);
+        Assert.Null(s.GraphicsFile);
+        Assert.Empty(s.StartGraphicsFiles(null));
+        Assert.Empty(s.StartGraphicsFiles("nosteam"));
+        Assert.Null(GameFiles.CarryGraphics(s, tmp.Path, true));
+        Assert.Equal((false, null), new GameSettingsService(s, new Prefs(), tmp.Path, () => { }).PrepareStart(true));
+        Assert.Empty(Directory.EnumerateFileSystemEntries(tmp.Path).Where(f => !f.EndsWith("settings.json")));
+    }
+
+    [Fact]
+    public void ALauncherOfTheOtherProfileIsNeitherAnOldProgramNorAnOldFolder()
+    {
+        var real = Path.Combine(tmp.Path, "installed", "resurgence-launcher.exe").Also(Files.Touch);
+        var staging = Path.Combine(tmp.Path, "staging", "resurgence-launcher.exe").Also(Files.Touch);
+        Files.Write(Path.Combine(tmp.Path, "staging", "settings.json"), """{ "profile": "staging" }""");
+        var unpacked = Path.Combine(tmp.Path, "unpacked", "resurgence-launcher.exe").Also(Files.Touch);
+        var otherStaging = Path.Combine(tmp.Path, "other-staging", "resurgence-launcher.exe").Also(Files.Touch);
+        Files.Write(Path.Combine(tmp.Path, "other-staging", "settings.json"), """{ "profile": "staging" }""");
+
+        Assert.False(Cleanup.IsOld(staging, real)); // the real launcher's first start leaves a running staging launcher alone
+        Assert.True(Cleanup.IsOld(unpacked, real));
+        Assert.False(Cleanup.IsOld(real, staging));
+        Assert.True(Cleanup.IsOld(otherStaging, staging)); // an older copy of the same profile is still old
+
+        var downloads = Path.Combine(tmp.Path, "Downloads");
+        Files.Touch(Path.Combine(downloads, "launcher-win-x64", "resurgence-launcher.exe"));
+        Assert.Equal([Path.Combine(downloads, "launcher-win-x64")], Cleanup.Folders([downloads], real));
+        Files.Write(Path.Combine(downloads, "launcher-win-x64", "settings.json"), """{ "profile": "staging" }""");
+        Assert.Empty(Cleanup.Folders([downloads], real));
+    }
+}
