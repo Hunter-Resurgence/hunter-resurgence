@@ -35,6 +35,25 @@ public sealed class GameOwnerTests
         Assert.Empty(new GameOwner().Past);
     }
 
+    // the end of a game is the exit time of its process, read from its handle before the handle is closed, not the moment someone asked
+    [Fact]
+    public void ThePastGamesCarryTheProcessesOwnCreationAndExitTimes()
+    {
+        var created = DateTime.UtcNow.AddHours(-2);
+        var exited = created.AddMinutes(7);
+        var owner = new GameOwner();
+        var game = new GameProcess(() => false, () => 0) { Id = 41, Times = () => (created, exited) };
+        owner.Set(game);
+        game.Dispose(); // the Steam retry's first process: never asked about again
+
+        var only = Assert.Single(owner.Past);
+        Assert.Equal((41, created, exited), (only.Pid, only.Start, only.End));
+
+        var running = new GameProcess(() => false, () => null) { Id = 42, Times = () => (created.AddMinutes(1), null) };
+        owner.Set(running);
+        Assert.Null(owner.Past[1].End);
+    }
+
     [Fact]
     public void ADisposedGameIsNoLongerOwn()
     {

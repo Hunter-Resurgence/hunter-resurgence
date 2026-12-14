@@ -99,7 +99,9 @@ public class LauncherBridgeTests
         var (running, exited) = (true, false);
         void End() { running = false; exited = true; }
         var owner = new GameOwner();
-        if (own) owner.Set(new GameProcess(() => false, () => exited ? 0 : null) { Id = 41 });
+        // the own game lived from an hour ago and, once it has exited, ended ten minutes ago: its children started in between
+        var now = DateTime.UtcNow;
+        if (own) owner.Set(new GameProcess(() => false, () => exited ? 0 : null) { Id = 41, Times = () => (now.AddMinutes(-60), exited ? now.AddMinutes(-10) : null) });
         IReadOnlyList<ClientProcess> processes = [];
         Func<string, bool>? heldGame = held ? e => { asked?.Add(e); if (stopWorks) End(); return running; } : null; // GameFiles.ClientBlocks: ends a held client, then says whether one still runs
         var b = new LauncherBridge(() => new(dir, exe), Rest, e => running && e == exe, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null,
@@ -226,7 +228,8 @@ public class LauncherBridgeTests
     }
 
     /// <summary>A copy of the exe as the launcher reads it: a main-type process Windows lets it end, which therefore blocks a start.</summary>
-    static ClientCopy Copy(int id, int parent, DateTime? started = null, bool stuck = false) => new(id, parent, null, started ?? DateTime.UtcNow, 1, false, stuck ? null : ClientCopies.StillActive, false);
+    static ClientCopy Copy(int id, int parent, DateTime? started = null, bool stuck = false, bool window = false, bool helper = true) =>
+        new(id, parent, helper ? "client.exe --type=gpu-process" : "client.exe", started ?? DateTime.UtcNow.AddMinutes(-30), 1, window, stuck ? null : ClientCopies.StillActive, false);
 
     // a game of this launcher's that has closed leaves windowless children winding down: they are waited for as before, not taken for another launcher's game
     [Fact]
@@ -247,6 +250,49 @@ public class LauncherBridgeTests
 
             Assert.Contains("Launch.ClosingPrevious", told);
             Assert.Single(started);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // a process that was given the game's id after the game had exited started its children after that exit: they are not the launcher's, never ended, and Play is refused
+    [Fact]
+    public async Task ACopyOfAReusedProcessIdThatStartedAfterTheGameEndedIsNotTheLaunchersAndNeverEnded()
+    {
+        var ended = new List<int>();
+        var (b, started, _, _, running, processes, dir) = Running(leftOver: TimeSpan.FromSeconds(30),
+            copies: () => [Copy(77, 41, DateTime.UtcNow.AddMinutes(-1))], // its parent id is the dead game's, but it started 9 minutes after that game ended
+            stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
+        try
+        {
+            running(false);
+            running(true);
+            processes([new(77, 0)]);
+            var waited = Stopwatch.StartNew();
+            Assert.Equal("Launch.OtherGame", b.StartGame("srv://x").Error);
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10));
+            Assert.Equal("Launch.OtherGame", (await b.CloseGameAsync()).Error);
+            Assert.Empty(ended);
+            Assert.Empty(started);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // only the browser helpers are the leftovers: a windowless main process or a copy with a window of that parent is never taken for one
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task OnlyAWindowlessBrowserHelperIsALeftOverOfTheGame(bool helper, bool window)
+    {
+        var ended = new List<int>();
+        var (b, _, _, _, running, processes, dir) = Running(leftOver: TimeSpan.FromSeconds(30), copies: () => [Copy(77, 41, helper: helper, window: window)],
+            stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
+        try
+        {
+            running(false);
+            running(true);
+            processes([new(77, window ? 5 : 0)]);
+            Assert.Equal("Launch.OtherGame", (await b.CloseGameAsync()).Error);
+            Assert.Empty(ended);
         }
         finally { Directory.Delete(dir, true); }
     }

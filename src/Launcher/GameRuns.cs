@@ -20,6 +20,23 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>Where the exe is loaded and a read-only view of the process's memory (the bytes, null when they cannot all be read): set only for a game started through the patches (<see cref="GameConnect"/>), so the known exe; null for any other.</summary>
     public uint Image { get; init; }
     public Func<uint, int, byte[]?>? Read { get; init; }
+    /// <summary>When the process was created and, once it has exited, when (UTC), read from its handle (null without one: a test's). The launcher's own game is told apart from a process that later gets its id by these times (#1812).</summary>
+    public Func<(DateTime Created, DateTime? Exited)?>? Times { get; init; }
+
+    DateTime? created, exited;
+
+    /// <summary>When the process was created, from its handle; null when unknown. Kept once read, so it still answers after the handle is closed.</summary>
+    public DateTime? Created => created ??= ReadTimes()?.Created;
+
+    /// <summary>When the process exited, from its handle; null while it runs or when unknown. Read before the handle is closed (<see cref="Dispose"/>), so it still answers after.</summary>
+    public DateTime? Exited => exited ??= ReadTimes()?.Exited;
+
+    (DateTime Created, DateTime? Exited)? ReadTimes()
+    {
+        if (Times is null || disposed.IsCancellationRequested) return null;
+        try { return Times(); }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or ObjectDisposedException) { return null; }
+    }
 
     readonly CancellationTokenSource disposed = new();
 
@@ -55,6 +72,8 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     public void Dispose()
     {
         if (disposed.IsCancellationRequested) return;
+        _ = Created; // the times are read while the handle is still open
+        _ = Exited;
         disposed.Cancel();
         dispose?.Invoke();
     }
@@ -154,7 +173,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         try
         {
             if (Process.Start(info) is not { } p) return null;
-            return new(() => !p.HasExited && HasVisibleWindow((uint)p.Id), () => p.HasExited ? p.ExitCode : null, p.Dispose) { Id = p.Id, Memory = () => GameMemory.Read(p.Handle) };
+            return new(() => !p.HasExited && HasVisibleWindow((uint)p.Id), () => p.HasExited ? p.ExitCode : null, p.Dispose) { Id = p.Id, Memory = () => GameMemory.Read(p.Handle), Times = () => TimesOf(p.Handle) };
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -170,6 +189,10 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         if (IsIconic(window)) ShowWindow(window, 9); // SW_RESTORE
         SetForegroundWindow(window);
     }
+
+    /// <summary>The creation and, once exited, the exit time (UTC) of the process <paramref name="handle"/> holds; null when Windows does not tell.</summary>
+    internal static (DateTime Created, DateTime? Exited)? TimesOf(nint handle) =>
+        GetProcessTimes(handle, out var created, out var exited, out _, out _) && created > 0 ? (DateTime.FromFileTimeUtc(created), exited > 0 ? DateTime.FromFileTimeUtc(exited) : null) : null;
 
     internal static bool HasVisibleWindow(uint pid)
     {
@@ -208,6 +231,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint window);
     [DllImport("kernel32.dll", SetLastError = true)] internal static extern nint OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] internal static extern bool GetExitCodeProcess(nint process, out uint code);
+    [DllImport("kernel32.dll")] static extern bool GetProcessTimes(nint process, out long created, out long exited, out long kernel, out long user);
     [DllImport("kernel32.dll")] internal static extern bool CloseHandle(nint handle);
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(nint handle, uint milliseconds);
 }

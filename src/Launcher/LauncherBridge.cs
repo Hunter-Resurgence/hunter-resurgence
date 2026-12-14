@@ -509,14 +509,15 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     {
         var past = owner.Past;
         if (past.Count > 0 || history is null) return past;
-        return history.Load() is { Count: > 0 } runs && runs[^1] is { Pid: { } pid } run ? [new(pid, run.Start.UtcDateTime, run.Start.UtcDateTime + run.Ran)] : [];
+        // the record's start is when the launcher saw the process, a moment after it began, and its end is the start plus the watch's own clock: a few seconds of room, as the record cannot say better
+        return history.Load() is { Count: > 0 } runs && runs[^1] is { Pid: { } pid } run ? [new(pid, run.Start.UtcDateTime - RecordSlack, run.Start.UtcDateTime + run.Ran + RecordSlack)] : [];
     }
 
-    static readonly TimeSpan ChildSlack = TimeSpan.FromSeconds(5);
+    static readonly TimeSpan RecordSlack = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812): a child of that game's process (<c>Parent</c>) that started while it ran, and what such a child started in turn.
-    /// By parent and time, never by name alone: another launcher's game, Steam's or the player's own has other parents.
+    /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812): a browser helper (<c>--type=</c>, no window) that is a child of that game's process (<c>Parent</c>) and started between that process's creation and exit,
+    /// and what such a helper started in turn. By parent and time, never by name alone: another launcher's game, Steam's or the player's own has other parents, and a process that was given the game's id after it had exited started after its exit.
     /// </summary>
     IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all)
     {
@@ -528,7 +529,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         {
             grew = false;
             foreach (var c in all)
-                if (!found.Contains(c) && (found.Any(f => f.Id == c.Parent) || past.Any(p => c.Parent == p.Pid && c.Started is { } s && s >= p.Start - ChildSlack && s <= (p.End ?? now) + ChildSlack)))
+                if (c.Type is not null && !c.HasWindow && !found.Contains(c) && (found.Any(f => f.Id == c.Parent) || past.Any(p => c.Parent == p.Pid && c.Started is { } s && s >= p.Start && s <= (p.End ?? now))))
                 {
                     found.Add(c);
                     grew = true;
@@ -562,7 +563,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 return Result.Success;
             }
             // the game this launcher started has gone and left children behind (its browser helpers): those are its own to end, by parent and start time; nothing else
-            var left = copies is null ? [] : OwnLeftovers(copies(g.ClientExe)).Where(c => !c.Exiting).ToArray();
+            // the process list is a WMI query and the past games may come from runs.json: not on the window's thread
+            var left = copies is null ? [] : await Task.Run(() => OwnLeftovers(copies(g.ClientExe)).Where(c => !c.Exiting).ToArray());
             if (left.Length == 0 || stopCopies is null)
             {
                 log?.LogWarning("Close the game: the client that runs was not started by this launcher, it is left alone");
@@ -578,7 +580,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 log?.LogInformation("Close the game: the client is closed");
                 return Result.Success;
             }
-            var more = OwnLeftovers(copies!(g.ClientExe)).Any(c => !c.Exiting);
+            var more = await Task.Run(() => OwnLeftovers(copies!(g.ClientExe)).Any(c => !c.Exiting));
             log?.LogWarning("Close the game: a client still runs ({Why})", more ? refused ? "access denied" : "not ended" : "not left by this launcher's game");
             return Result.Fail(!more ? "Launch.OtherGame" : refused ? "Launch.CloseDenied" : "Launch.CloseFailed");
         }
