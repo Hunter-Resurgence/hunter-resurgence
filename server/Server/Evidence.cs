@@ -1,0 +1,148 @@
+// The evidence archive (#1792): what a held or banned account leaves for the operator when it is deleted, and `admin evidence`.
+using System.Globalization;
+using System.IO.Compression;
+using System.Text.Json;
+
+namespace Resurgence.Server;
+
+/// <summary>The archive could not be written: the delete it guards does not run.</summary>
+public sealed class EvidenceException(string message, Exception inner) : Exception(message, inner);
+
+public static class Evidence
+{
+    public const string Folder = "evidence";
+
+    // the account's folders under data_dir, each as <folder>/<account id>
+    static readonly string[] Folders = ["photos", "reports", "restores", "refused"];
+
+    // The columns that name an account by its id, in any table (a negative id: rows a ban moved). The tables are read from the schema at run time,
+    // so a new table is kept when it uses one of these names; EvidenceTests fails for a table that names an account some other way, until it is added here.
+    static readonly string[] AccountColumns = ["account_id", "other_id", "host_id", "banned_id", "sender", "recipient", "blocker", "blocked", "reporter", "recruiter_id", "recruit_id", "owner", "taker"];
+
+    // Login secrets, never archived: the whole table `tokens`, and these columns (the cookie sessions' hashes, Discord's sealed tokens).
+    static readonly HashSet<string> SecretColumns = ["web_sessions.hash", "discord_links.access_token", "discord_links.refresh_token"];
+
+    /// <summary>"banned" (the flag, or an active ban of the Steam id), else "held" (a hold on the Steam id), else null: the account leaves no archive.</summary>
+    public static string? Kind(Store store, long account)
+    {
+        using var con = store.Open();
+        return con.Scalar("SELECT CASE WHEN a.banned = 1 OR EXISTS (SELECT 1 FROM banned_steam b WHERE b.steam_id64 = a.steam_id64 AND b.lifted_ts IS NULL) THEN 'banned' "
+                          + "WHEN EXISTS (SELECT 1 FROM held_accounts h WHERE h.steam_id64 = a.steam_id64) THEN 'held' END FROM accounts a WHERE a.id = ?", account) as string;
+    }
+
+    /// <summary>The columns of <paramref name="table"/> that name an account by id (<c>accounts.id</c> is its own).</summary>
+    // `messages.sender` is the notice sender (State.SYSTEM_SENDER), not an account: a restored account may hold that id, and the notices of others are not its own.
+    internal static List<string> NamedBy(string table, IEnumerable<string> columns) =>
+        table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
+
+    /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.</summary>
+    public static string Write(Store store, string dataDir, long account, DateTimeOffset now)
+    {
+        var dir = Path.Combine(dataDir, Folder);
+        Directory.CreateDirectory(dir);
+        var name = $"{account}-{now.UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}.zip";
+        var part = Path.Combine(dir, name + ".part");
+        try
+        {
+            using (var zip = new ZipArchive(File.Create(part), ZipArchiveMode.Create))
+            {
+                using (var entry = zip.CreateEntry("db.json", CompressionLevel.Optimal).Open())
+                using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
+                    WriteDb(store, account, json);
+                foreach (var folder in Folders)
+                {
+                    var root = Path.Combine(dataDir, folder, account.ToString(CultureInfo.InvariantCulture));
+                    if (!Directory.Exists(root)) continue;
+                    foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
+                        zip.CreateEntryFromFile(file, $"{folder}/{Path.GetRelativePath(root, file).Replace('\\', '/')}", CompressionLevel.Fastest);
+                }
+            }
+            File.Move(part, Path.Combine(dir, name));
+        }
+        catch
+        {
+            File.Delete(part);
+            throw;
+        }
+        return name;
+    }
+
+    // every row, of every table but tokens, that names the account (or, by steam_id64, its Steam id), with the column names, from one snapshot
+    static void WriteDb(Store store, long account, Utf8JsonWriter w)
+    {
+        using var con = store.Open();
+        con.BeginRead();
+        var steam = con.UncheckedRows($"SELECT steam_id64 FROM accounts WHERE id = {account}") is [{ } row] ? row[0] as string : null;
+        w.WriteStartObject();
+        w.WriteNumber("account", account);
+        w.WriteString("steam_id64", steam);
+        w.WriteStartObject("tables");
+        foreach (var table in con.UncheckedRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name").Select(r => (string)r[0]))
+        {
+            if (table == "tokens") continue;
+            var columns = con.UncheckedRows($"SELECT name FROM pragma_table_info('{table}')").Select(r => (string)r[0]).ToList();
+            var named = NamedBy(table, columns).Select(c => $"\"{c}\" IN ({account}, {-account})").ToList();
+            if (steam is not null && columns.Contains("steam_id64")) named.Add($"steam_id64 = '{steam.Replace("'", "''")}'");
+            if (named.Count == 0) continue;
+            var kept = columns.Where(c => !SecretColumns.Contains($"{table}.{c}")).ToList();
+            var rows = con.UncheckedRows($"SELECT {string.Join(", ", kept.Select(c => $"\"{c}\""))} FROM \"{table}\" WHERE {string.Join(" OR ", named)}");
+            if (rows.Count == 0) continue;
+            w.WriteStartObject(table);
+            w.WriteStartArray("columns");
+            foreach (var c in kept) w.WriteStringValue(c);
+            w.WriteEndArray();
+            w.WriteStartArray("rows");
+            foreach (var r in rows)
+            {
+                w.WriteStartArray();
+                foreach (var v in r)
+                    switch (v)
+                    {
+                        case long n: w.WriteNumberValue(n); break;
+                        case double d: w.WriteNumberValue(d); break;
+                        case string s: w.WriteStringValue(s); break;
+                        case byte[] b: w.WriteStringValue(Convert.ToBase64String(b)); break;
+                        default: w.WriteNullValue(); break;
+                    }
+                w.WriteEndArray();
+            }
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        w.WriteEndObject();
+        w.WriteEndObject();
+        con.Commit();
+    }
+
+    /// <summary>`admin evidence list` and `admin evidence delete &lt;file&gt;`: the exit code.</summary>
+    public static int Run(string[] args, string dataDir, TextWriter output, TextWriter error)
+    {
+        var dir = Path.Combine(dataDir, Folder);
+        switch (args)
+        {
+            case ["list"]:
+                var files = Directory.Exists(dir) ? new DirectoryInfo(dir).GetFiles().OrderBy(f => f.Name, StringComparer.Ordinal).ToList() : [];
+                foreach (var f in files) output.WriteLine($"{f.Name}\t{f.Length} bytes\t{new DateTimeOffset(f.LastWriteTimeUtc):u}");
+                if (files.Count == 0) output.WriteLine("no evidence archives");
+                return 0;
+            case ["delete", var file]:
+                if (file.Length == 0 || file.AsSpan().IndexOfAny('/', '\\', ':') >= 0 || file is "." or "..")
+                {
+                    error.WriteLine($"not a file name of {Folder}/: {file}");
+                    return 1;
+                }
+                var path = Path.Combine(dir, file);
+                if (!File.Exists(path))
+                {
+                    error.WriteLine($"no such file in {Folder}/: {file}");
+                    return 1;
+                }
+                File.Delete(path);
+                output.WriteLine($"deleted {file}");
+                return 0;
+            default:
+                error.WriteLine("usage: admin evidence list | admin evidence delete <file>");
+                return 1;
+        }
+    }
+}

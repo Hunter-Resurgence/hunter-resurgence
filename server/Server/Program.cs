@@ -102,7 +102,8 @@ const string AdminUsage = """
     admin rename <account> <new handle> [--apply] gives one account (user id or handle) a new handle, checked as a sign-up checks it (3 to 30 letters, digits, - or _, starting with a letter or a digit; free in any case). It changes `accounts.handle` and the handle in the account's profile in one transaction, so the website, the launcher and the game name the new handle at once and the old one is free. Without --apply it writes nothing and says what it would do.
     admin revoke <account> [--delete] [--force] [--apply] [reason] undoes a wrong restore (an archive claim or a restored backup zip) of one account (user id or handle). Without --apply it writes nothing and prints what would go: one `name: count` line per row kind (every table it clears, the restored files, the restore records, friend edges), then what the account did since its earliest restore (hunts, events, wallet changes).
     Without --delete the account is back to the starting profile (items, trophies, lodges, achievements, restored gallery, friend edges; skills and kit as a new account's, the wallet too when a backup zip was restored: a claim never replaced it), its restored user ids and the archived profile are free again (the claim row becomes `revoked` with the reason, which the player gets in the inbox), and the archived name it took is replaced by user-<id>; hunts, kills and photos taken here stay.
-    With --delete the account is deleted as the website's delete does (its Steam id waits 24 hours before it can claim). An account that played since its earliest restore, or restored a backup of its own as well as a claim, is refused unless --force; a restored backup zip that gave the account its user id can only be deleted. The reason is at most 500 characters.
+    With --delete the account is deleted as the website's delete does (its Steam id waits 24 hours before it can claim; a held or banned account's evidence archive is written first, as for the website's delete). An account that played since its earliest restore, or restored a backup of its own as well as a claim, is refused unless --force; a restored backup zip that gave the account its user id can only be deleted. The reason is at most 500 characters.
+    admin evidence list|delete <file> works on the evidence archives (`<data_dir>/evidence/<account id>-<UTC time>.zip`) that the delete of a held or banned account keeps: `list` prints one line per file (name, size, time), `delete` removes one file by its bare name (a path is refused). Nothing deletes an archive but this command.
     """;
 
 const string ImportUsage = """
@@ -233,6 +234,12 @@ void Admin(string[] a)
         var path = Path.Combine(settings.DataDir, "state.db");
         if (!File.Exists(path)) Die($"no database at {path}: the server has not run here yet");
         var code = Maintenance.Run(a[1..], new Store(path, null, upkeep: false), DateTimeOffset.UtcNow.ToUnixTimeSeconds(), Console.Out, Console.Error);
+        if (code != 0) CliHooks.Exit(code);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "evidence")
+    {
+        var code = Evidence.Run(a[1..], settings.DataDir, Console.Out, Console.Error);
         if (code != 0) CliHooks.Exit(code);
         return;
     }

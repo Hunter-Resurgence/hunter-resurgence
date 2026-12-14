@@ -639,11 +639,32 @@ public sealed class Uploads(State state, string dataDir)
         catch (Exception e) when (e is IOException or InvalidDataException) { return "other"; }
     }
 
-    /// <summary>Delete the account and everything of it: its rows, tokens and sessions (the foreign keys), the kept zips and the photos.</summary>
-    public void Delete(long account)
+    /// <summary>The one evidence decision of a delete: <see cref="Kind"/> is "held" or "banned" when an archive was kept, null when the account needed none.</summary>
+    public readonly record struct EvidenceKept(string? Kind);
+
+    /// <summary>A held or banned account's evidence archive (<see cref="Evidence"/>), written before anything of it goes. A failed write is logged and throws <see cref="EvidenceException"/>: the delete must not run.</summary>
+    public EvidenceKept KeepEvidence(long account)
+    {
+        if (Evidence.Kind(Store, account) is not { } kind) return new(null);
+        try
+        {
+            Log($"evidence kept: account {account} deleted while {kind}: {Evidence.Write(Store, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()))}");
+        }
+        catch (Exception e)
+        {
+            Log($"evidence archive of account {account} not written, delete refused: {e.GetType().Name}: {e.Message}");
+            throw new EvidenceException($"the evidence archive of account {account} could not be written, so the account is not deleted: {e.Message}", e);
+        }
+        return new(kind);
+    }
+
+    /// <summary>Delete the account and everything of it: its rows, tokens and sessions (the foreign keys), the kept zips and the photos. A held or banned account's evidence is kept first
+    /// (<see cref="KeepEvidence"/>), unless <paramref name="decided"/> is its answer, which a caller that revokes something first (the Discord unlink) takes before: that decision stands, so a hold placed meanwhile writes nothing after the revocation.</summary>
+    public void Delete(long account, EvidenceKept? decided = null)
     {
         lock (decide)
         {
+            decided ??= KeepEvidence(account);
             state.DropShotFiles(account);
             Store.DeleteAccount(account, (long)state.Clock());
             foreach (var dir in new[] { "restores", "photos", "refused", "reports" })
@@ -652,5 +673,6 @@ public sealed class Uploads(State state, string dataDir)
                 if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
             }
         }
+        if (decided.Value.Kind is { } kept) Alert($"\U0001F5C2 Evidence kept: account {account} deleted while {kept}");
     }
 }
