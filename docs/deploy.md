@@ -14,6 +14,9 @@ The [website](website.md) (`src/Web/`) and the community server ([server.md](ser
 | `server/natpt/` | the punch-through server's image: `ptserver.cpp` (RakNet's NAT plugin and the clients file, about 70 lines) and a Dockerfile that clones RakNet at commit `44ec8ec`, changes one line of its message numbers and builds only what the server needs ([Punch-through server](#punch-through-server)). Build context: `server/natpt` |
 | `deploy/firewall.sh` | ports 80 and 443 for Cloudflare only |
 | `deploy/rollout.sh` | the deploy's roll-out on the VPS: new tags, health check, the old tags back only when the server fails and the previous server image opens the database ([Deploys](#deploys)) |
+| `deploy/compose.staging.yml` | the staging stack ([Staging](#staging)): `staging-web` and `staging-server` as the compose project `staging` on the external network `staging-edge`, with no published port; each roll-out copies the file of `main` to `~/staging/compose.yml` |
+| `deploy/sites/staging.caddy.example` | the Caddy site of the staging hosts, copied once by the operator to `~/web/sites/staging.caddy` with the operator's addresses in it; no deploy writes it |
+| `deploy/staging-reset.sh`, `deploy/staging-wipe.sh` | the operator's scripts on the VPS that refresh the staging data from the newest backup, scrubbed, and wipe it when it has expired ([Reset the data](#reset-the-data), [Wipe](#wipe)) |
 | `deploy/compose.dev.yml`, `deploy/Caddyfile.dev` | local test on `https://localhost` |
 | `.github/workflows/ci.yml` | the `build` job runs the launcher's publish step without a tag: for `src\Launcher\publish.cmd` it installs `vpk`, checks that the publish folder holds the exe, `settings.json`, `wwwroot` and `dxvk` (DXVK's `d3d9.dll` and its licence, which the publish downloads and checks by SHA-256, [launcher.md](launcher.md#vulkan-renderer-dxvk)) and that the release folder holds the Setup, the full package and `releases.win.json`, then runs the Setup silently and checks the installed exe and the link scheme, and uninstalls it and checks that the link scheme is gone |
 | `.github/workflows/ci.yml` | the `server-ubuntu` job runs the server's tests on Ubuntu ([server.md](server.md#tests)), the only run of them; the `changes` job skips `build`, `server-ubuntu`, `scripts` and the `docker*` jobs (not `checks`) for a pull request that changes only `docs/` and `.md` files |
@@ -21,12 +24,13 @@ The [website](website.md) (`src/Web/`) and the community server ([server.md](ser
 | `.github/workflows/ci.yml` | the `docker-natpt` job builds `server/natpt` and checks that the server starts, logs that it listens on UDP 10000 and stops within 3 s on `docker stop` (run with `--init`, as compose does) |
 | `.github/workflows/ci.yml` | the `docker-server` job builds the server's image, starts it with an empty install and checks that it answers, that the app user can write `/data`, that `server backup` runs, and that the backup loop of `compose.yml` stops within 3 s on `docker stop` (with `--init`) |
 | `.github/workflows/ci.yml` | the `docker` job builds the image, starts it and checks that `/feed` shows the banner and names the fingerprinted `shell.<hash>.js` (the import map, see [website.md](website.md#build-and-run)), that `/robots.txt` is served ([website.md](website.md#build-and-run)), and that `/feed` and a 404 carry the security headers ([website.md](website.md#security-headers)) |
-| `.github/workflows/ci.yml` | the `scripts` job runs actionlint on the workflows, `docker compose config` on `deploy/compose.yml` with `deploy/.env.example` (and that `natpt`, `server-backup` and `server-warm` have `init: true`), shellcheck on `deploy/firewall.sh`, `deploy/rollout.sh` and the git hooks of `tools/hooks/`, the roll-out script against stub `docker`, `curl`, `date` and `sleep` (sleep moves the stub clock: no real waiting) (healthy, also a server that answers after 150 s: the new tags stay, also with a punch-through tag of its own (second argument) that lands in `NATPT_TAG`; a restarting server whose previous image opens the database: the old tags are back; a healthy server beside a 502 or a game's direct host that does not answer: the server is never stopped and the new tags stay; a previous image that refuses the migrated database, a check that errors, or a script stopped during the check: the new tags stay, the new images are started again and the run says whether the release is in place; the stub fails the test on a check that is not the expected command, tag or order, and the test checks that `start_period` matches the script's bound), and the firewall script against stub `iptables` and `curl` (no ranges: it fails and adds no rule; two ranges: the `RETURN`, `DROP` and `DOCKER-USER` rules), and runs the tests of `.github/scripts` (`node --test .github/scripts/*.test.mjs`: the VirusTotal parsing, [VirusTotal scan](#virustotal-scan); the Discord threads script, [Discord threads at release](#discord-threads-at-release); the website's head script that stores the browser's time zone); then it puts the real `Caddyfile` in front of two stub backends and checks which one each path reaches ([routing](#the-community-server)), that the game's direct host reaches the server with its own Host and without a visitor's `X-Game-Host` ([The game's direct host](#the-games-direct-host)), that a request from a peer outside Cloudflare's ranges reaches the backend with its own address (the curl container's, not a constant), host and scheme in `X-Forwarded-*` and not the `CF-Connecting-IP`, `X-Forwarded-For`, `X-Forwarded-Host` or `X-Forwarded-Proto` it sent, that the same `Caddyfile` with the test network added to its trusted ranges passes on two different `CF-Connecting-IP` values as `X-Forwarded-For` and keeps its own host and scheme against the peer's `X-Forwarded-Host` and `X-Forwarded-Proto`, and that a request sent while the backends are gone is answered once they are back ([Deploys](#deploys)). The `docker` job also checks that the app user can write `/home/app/.aspnet/DataProtection-Keys` |
+| `.github/workflows/ci.yml` | the `scripts` job runs actionlint on the workflows, `docker compose config` on `deploy/compose.yml` with `deploy/.env.example` (and that `natpt`, `server-backup` and `server-warm` have `init: true`) and on `deploy/compose.staging.yml` ([Staging](#staging): an unset `SERVER_DIR` fails; digest image references only, `staging-edge` the only network, no published port, `staging_` volumes and `dataprotection` the only read-write mounts, production's `web_natptstate` the one external volume, and the six `SERVER_DIR` paths and `./config` read-only binds that are never created when missing), shellcheck on `deploy/firewall.sh`, `deploy/rollout.sh`, `deploy/staging-reset.sh`, `deploy/staging-wipe.sh` and the git hooks of `tools/hooks/`, the two staging scripts' `--selftest` (a synthetic database, no docker), the real `Caddyfile` with `deploy/sites/staging.caddy.example` unedited in front of stub backends at the compose file's fixed addresses (each path to its service; only the address that a trusted peer's `CF-Connecting-IP` names is let in, a spoofed header from another peer is refused, the staging services cannot be reached from a network Caddy shares with production; the site's three path matchers are copies of the `Caddyfile`'s, compared line by line), the roll-out script against stub `docker`, `curl`, `date` and `sleep` (sleep moves the stub clock: no real waiting) (healthy, also a server that answers after 150 s: the new tags stay, also with a punch-through tag of its own (second argument) that lands in `NATPT_TAG`; a restarting server whose previous image opens the database: the old tags are back; a healthy server beside a 502 or a game's direct host that does not answer: the server is never stopped and the new tags stay; a previous image that refuses the migrated database, a check that errors, or a script stopped during the check: the new tags stay, the new images are started again and the run says whether the release is in place; the stub fails the test on a check that is not the expected command, tag or order, and the test checks that `start_period` matches the script's bound), and the firewall script against stub `iptables` and `curl` (no ranges: it fails and adds no rule; two ranges: the `RETURN`, `DROP` and `DOCKER-USER` rules), and runs the tests of `.github/scripts` (`node --test .github/scripts/*.test.mjs`: the VirusTotal parsing, [VirusTotal scan](#virustotal-scan); the Discord threads script, [Discord threads at release](#discord-threads-at-release); the website's head script that stores the browser's time zone); then it puts the real `Caddyfile` in front of two stub backends and checks which one each path reaches ([routing](#the-community-server)), that the game's direct host reaches the server with its own Host and without a visitor's `X-Game-Host` ([The game's direct host](#the-games-direct-host)), that a request from a peer outside Cloudflare's ranges reaches the backend with its own address (the curl container's, not a constant), host and scheme in `X-Forwarded-*` and not the `CF-Connecting-IP`, `X-Forwarded-For`, `X-Forwarded-Host` or `X-Forwarded-Proto` it sent, that the same `Caddyfile` with the test network added to its trusted ranges passes on two different `CF-Connecting-IP` values as `X-Forwarded-For` and keeps its own host and scheme against the peer's `X-Forwarded-Host` and `X-Forwarded-Proto`, and that a request sent while the backends are gone is answered once they are back ([Deploys](#deploys)). The `docker` job also checks that the app user can write `/home/app/.aspnet/DataProtection-Keys` |
 | `.github/workflows/deploy.yml` | build, push and roll out on a `server-X.Y.Z` tag of a commit of `main` whose `ci` passed |
+| `.github/workflows/deploy-staging.yml` | by hand on `main`: stages a commit whose `ci` passed on the staging copy ([Stage a commit](#stage-a-commit)); never touches production |
 | `.github/workflows/dependabot-locks.yml` | adds the regenerated `packages.lock.json` files to a Dependabot SDK or NuGet pull request |
 | `.github/workflows/virustotal.yml`, `.github/scripts/virustotal-notes.mjs` | after a release is published, scans the Setup and the update stub and launcher exe on VirusTotal and appends the result to the release notes ([VirusTotal scan](#virustotal-scan)) |
 | `.github/workflows/discord-release-threads.yml`, `.github/scripts/discord-release-threads.mjs` | after a launcher release is published or a server deploy succeeds, tells the Discord forum threads linked in the pull requests it ships, and the issues they close, that the fix is out, and resolves them ([Discord threads at release](#discord-threads-at-release)) |
-| `.github/workflows/ghcr-retention.yml` | every Monday (and by hand, a dry run unless told otherwise), deletes the old versions of the three image packages: it keeps the newest 20 tagged versions of each, `latest` and `buildcache`, and removes the rest and the untagged ones older than a week ([Rollback](#rollback)) |
+| `.github/workflows/ghcr-retention.yml` | every Monday (and by hand, a dry run unless told otherwise), deletes the old versions of the three image packages: it keeps the newest 20 tagged versions of each, `latest`, `staging` (the image [Staging](#staging) runs; it is not a deploy and takes no slot) and `buildcache`, and removes the rest and the untagged ones older than a week ([Rollback](#rollback)) |
 | `.github/workflows/codeql-caches.yml` | every 6 hours (and by hand), deletes the Actions caches `codeql-overlay-base-database-*` that CodeQL's default setup saves for every push to `main` (about 1 GB a day), except the newest per language, the only one CodeQL reads |
 | `.github/actions/setup-sdk/action.yml` | installs exactly the SDK of `global.json` for `ci`, `release` and `dependabot-locks`: it reads `sdk.version`, turns `rollForward` off in the runner's copy of `global.json` (never committed), runs `setup-dotnet` with that version and the NuGet package cache (keyed by every `packages.lock.json`) and prints `dotnet --version` |
 | `.github/actions/build-image/action.yml` | `docker buildx build` for the `docker*` jobs of `ci`, with the layer cache in the `buildcache` tag of the image's GHCR package (`ghcr.io/<owner>/<repo>-web:buildcache`, `-server`, `-natpt`): read by every run, written (all stages, `mode=max`) by a push to `main` only; a cache that cannot be read or written never fails the build |
@@ -278,7 +282,7 @@ ssh deploy@<vps> "cd web && sed -i -e 's/^WEB_TAG=.*/WEB_TAG=<older sha>/' -e 's
 
 After running a server image from before #1308 on the data (a rollback past it), delete the start passes' marker before the next deploy: `docker compose exec -T server rm -f /data/passes.stamp` (the server must be up; or `docker compose run --rm --no-deps --entrypoint rm server /data/passes.stamp`). That image runs its own passes and never writes the marker, so it would still name the build that ran before the rollback, and the same build rolled out again would skip passes it needs ([server.md](server.md#the-start-passes)). A rollback between two images from after #1308 needs nothing: their builds differ, so each runs the passes.
 
-Only the newest 20 deploy images of each package stay in GHCR (`ghcr-retention`, weekly, plus `latest` and `buildcache`): a rollback past that is rebuilt by tagging the old commit as above.
+Only the newest 20 deploy images of each package stay in GHCR (`ghcr-retention`, weekly, plus `latest`, `staging` and `buildcache`): a rollback past that is rebuilt by tagging the old commit as above.
 
 **Rolling back past the `Caddyfile` that trusts Cloudflare's ranges (#1758).** An image-only rollback (the deploy's own, which puts the previous tags back, or the `sed` and `up -d` above) keeps the new `Caddyfile` and the edited `sites/`: nothing to undo in Caddy. The older server then lacks the checks of a banned address on tokens and running sessions; no schema is converted. A full rollback by tagging an older commit copies that commit's `Caddyfile` (no `trusted_proxies`) and reloads Caddy, but never touches `sites/`: a site that sends `{client_ip}` would then send the Cloudflare edge's address for every visitor. Put the old pair back **together**, before you push the older tag, and load it with one reload: an old site under the new global block is not safe (an old site that relied on Caddy discarding a visitor's `X-Forwarded-Host` would pass it through from a trusted peer), nor is the new site under the old block. In `~/web`: `cp Caddyfile.before Caddyfile` (in place: the container mounts the file), `cp -a sites.before/. sites/` (remove a site file added since), `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile`, and when it passes `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`. Then push the older tag: the deploy copies the older commit's `Caddyfile` (the file saved as `Caddyfile.before` when it is the version that ran before) and reloads again, which changes nothing. When the tag is of another commit than the one that ran before the deploy, use that commit's `deploy/Caddyfile` instead of `Caddyfile.before`, and check the sites against it. A rollback by hand does the same: both files back together, one validate and one reload.
 
@@ -300,7 +304,7 @@ Going back to the previous images instead means putting the previous tags back i
 | Request | Goes to |
 |---|---|
 | carries the header `X-Game-Host` (every request of a player's local forwarder, for every game host name, the signup host included) | `server:8080`, header kept |
-| path `/auth/*`, `/account/*`, `/discord/*`, `/hooks/github`, `/hunters`, `/hunters/*`, `/catalog/*`, `/photos/*`, `/stats/*`, `/news`, `/news/*` or `/maintenance` (the `@server_paths` matcher, the one place to change the server's website-facing paths): sign-in, the two addresses of [Discord Linked Roles](#discord-linked-roles), the repository's `issues` webhook of the [bug bounty](server.md#bug-bounty) (`/hooks/github`, signed), the player's own data (cookie and `X-Requested-With` or a same-origin `Origin` on every write), the public profiles and board, the store's catalogue, the gallery's pictures, the online counts, the news feed and its pictures, the announced downtime. The website's server reaches them over `SERVER_URL`, the launcher and the backup tool on the public domain | `server:8080`, `X-Game-Host` removed |
+| path `/auth/*`, `/account/*`, `/discord/*`, `/hooks/github`, `/hunters`, `/hunters/*`, `/catalog/*`, `/photos/*`, `/stats/*`, `/news`, `/news/*` or `/maintenance` (the `@server_paths` matcher, the one place to change the production site's website-facing paths: the staging site has a copy of it, of `@server_boards` and of `@game` in `deploy/sites/staging.caddy.example`, which `ci` compares line by line, so a change goes into both files, [Staging](#staging)): sign-in, the two addresses of [Discord Linked Roles](#discord-linked-roles), the repository's `issues` webhook of the [bug bounty](server.md#bug-bounty) (`/hooks/github`, signed), the player's own data (cookie and `X-Requested-With` or a same-origin `Origin` on every write), the public profiles and board, the store's catalogue, the gallery's pictures, the online counts, the news feed and its pictures, the announced downtime. The website's server reaches them over `SERVER_URL`, the launcher and the backup tool on the public domain | `server:8080`, `X-Game-Host` removed |
 | path `/leaderboards/*` whose `Accept` does not name `text/html` (the `@server_boards` matcher): the minigame boards and the species boards by season, which the launcher reads. A browser's page load of the same path (`/leaderboards/lanebandit` is also a page of the website) carries `Accept: text/html` and stays the website's, as does `/leaderboards` itself | `server:8080`, `X-Game-Host` removed |
 | anything else | `web:8080`, `X-Game-Host` removed |
 
@@ -566,6 +570,234 @@ The `Caddyfile`'s global `servers` option applies to these sites too: for a peer
 2. Overwrite `Caddyfile` in place (`cp`, not `mv`: the container mounts the file) with the `deploy/Caddyfile` of the commit to deploy. Edit each file of `sites/`: where its upstream reads `X-Forwarded-For`, `X-Forwarded-Proto` or `X-Forwarded-Host`, add the three `header_up` lines above to its `reverse_proxy`. Reload nothing yet.
 3. `docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile`, and when it passes, `docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`: the global block and the sites load as one configuration. After a failed validation the running Caddy still has the old pair.
 4. Push the tag. The deploy copies the same `Caddyfile` and reloads again, which changes nothing.
+
+## Staging
+
+A private copy of the stack on the production VPS, where the operator tries any commit on a scrubbed copy of the live data before a `server-X.Y.Z` tag ([Deploys](#deploys)) puts it in front of players. `ci` and the local checks do not cover Cloudflare, Caddy, the game's direct host, multiplayer, the launcher against a real server or a migration on real data; staging does. It is the operator's: nobody else can reach it, and only a commit the operator trusts is staged, because the candidate's code runs on the copy of the players' data.
+
+[server.md](server.md#staging) says what the staging server refuses and how it expires, [launcher.md](launcher.md#the-staging-profile) how to build a launcher that plays on it.
+
+### How it is used
+
+1. The operator starts `deploy-staging` by hand with a commit sha: a pull request's head (`gh pr view <n> --json headRefOid -q .headRefOid`) or `main` before a release. Actions, deploy-staging, Run workflow, branch `main`, the `sha` field; or `gh workflow run deploy-staging.yml --ref main -f sha=<sha>`.
+2. The workflow checks that the sha has a successful `ci` run and contains the staging guard, builds the images, rolls them out to `~/staging` and, when the probes pass, records the sha on the `staging` branch ([Stage a commit](#stage-a-commit)).
+3. Production is unchanged: a `server-X.Y.Z` tag on `main`, `deploy.yml`, `rollout.sh`, its `compose.yml`, `.env` and `settings.json` and its images. The one change on the production side is that Caddy joins the network `staging-edge` ([setup](#set-it-up), step 4).
+
+`main` takes squash merges only, so a pull request's head tested on staging is never the commit that deploys. For a change that migrates data: merge it, [reset](#reset-the-data), stage `main`'s sha, then tag. The staged commit migrates the copy at its first start, and an older server refuses a newer schema: stage an older commit after a newer one only after a reset.
+
+### What it is
+
+- **The stack.** The compose project `staging` in `~/staging/` (`compose.yml` is `deploy/compose.staging.yml`): `staging-web` (0.5 CPU, 1 GB) and `staging-server` (1 CPU, 2 GB), on the external network `staging-edge` and nowhere else, with no published port. Caddy of the production stack reaches them there; nothing on production's `edge` or `internal` can. There is no `natpt`, no `server-backup` and no `server-warm`: multiplayer uses production's punch-through server (below), and nothing is backed up. `SENTRY_DSN` is not set, so a staging error never reaches production's error tracking.
+- **The hosts.** `staging.<domain>` (the website, and the server's paths as [routing](#the-community-server) lists them) and `play-staging.<domain>` (the game's direct host, [The game's direct host](#the-games-direct-host)), served by `sites/staging.caddy` of the production Caddy with the same origin certificate. Two gates, so that neither is the only one: a Cloudflare WAF rule blocks both hosts unless the visitor's address is in the operator's list, and the site file's `staging_gate` answers 403 to every other address before anything is proxied (an unedited copy lets nobody in). Cloudflare Access is not used: the game's own HTTP requests cannot do its login.
+- **What it reads of production**, all read-only:
+
+| Mount in `staging-server` | Source |
+|---|---|
+| `/srv/install`, `/srv/mirror`, `/srv/images`, `/srv/avatar-uploads`, `/srv/geoip.mmdb`, `/srv/variants.json` | the same names in production's `SERVER_DIR`, each on its own (never the folder: it holds production's `settings.json`, which the image loads by default). `staging-web` mounts `SERVER_DIR/images` at `/images` |
+| `/srv/config` | `~/staging/config/`, the staging `settings.json` |
+| `/natpt` | production's volume `web_natptstate`: the punch-through server's list of clients, for `natpt_clients_file` |
+
+  Its own, read-write: `/data` (the volume `staging_serverdata`, the copy) and `staging-web`'s `dataprotection` volume (the cookie-signing keys). A path of `SERVER_DIR` that does not exist on the host makes `up` fail (`create_host_path: false`): it is never created as an empty folder owned by root.
+- **The copy.** [Reset the data](#reset-the-data) fills `/data` from production's newest database backup, scrubbed, and stamps it with an expiry. The server refuses to start without a stamp in the future, and the [wipe](#wipe) empties the volume when the stamp has passed.
+- **What the copy holds.** `state.db` of the backup, with these emptied: the website sessions, the launcher tokens, the device keys, the stored addresses and banned addresses, the crash reports, the read counts, the private messages with their reports and blocks, and the chat conversations kept with restored profiles; the Discord tokens and the address, network and country of the hunts are cleared. The accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay: it is real player data, which is why the hosts are closed and the copy lives 7 days at most (the privacy page, `/your-data`, names it). The data files `catalogue.json`, `avatars.json`, `challenges.json` and, as far as production has them, `mission_rules.json`, `named_animals.json`, `spawn.json`, `mission-texts/`, `item-texts/`, `page-texts/`, `news/` and `archive/archive.db` are copied. Never copied: `games.json` (the multiplayer lobbies' passwords), `telemetry.jsonl`, `misses.jsonl`, `photos/`, `reports/`, `restores/`, `evidence/` and the server's key file (the staging server makes its own). A table added to `server/Server/Store.cs` that holds personal data must be added to the scrub of `staging-reset.sh` in the same change.
+- **The copy expires.** The stamp `/data/expires-at` is the backup's UTC date plus 7 days minus 1 hour (the backup `state-20261214.db` gives `2026-12-20T23:00:00Z`), never the time of the reset. The server reads it only when it starts: a server already running keeps serving past the stamp until the hourly [wipe](#wipe) stops it. The expiry is a promise of the wipe, not of the server.
+- **Disk.** About 4 GB at rest (the database copy, the data files and the archive; pictures and the install are mounted, not copied). A reset needs more while it runs: twice the database for its scratch copy plus twice the database and the data files in the volume, all on the same disk, and it must leave free what production's `upload_min_free_bytes` asks (10 GiB unless set). It refuses when the disk cannot hold that.
+
+### Shared names
+
+The compose file, the scripts, the workflow and the launcher use these exactly.
+
+| Thing | Name |
+|---|---|
+| Compose project, folder on the VPS | `staging`, `~/staging/` |
+| Services | `staging-web`, `staging-server` |
+| Data volume | `staging_serverdata` (mounted at `/data`) |
+| Network shared with Caddy | external bridge `staging-edge`, subnet `172.30.20.0/24`: Caddy `172.30.20.2`, `staging-web` `172.30.20.3`, `staging-server` `172.30.20.4` |
+| Image variables in `~/staging/.env` | `WEB_IMAGE`, `SERVER_IMAGE`: full `ghcr.io/…@sha256:…` references, written by every roll-out |
+| Image tags in GHCR | `-web:staging`, `-server:staging` |
+| Settings | `~/staging/config/settings.json`, mounted at `/srv/config`, `SERVER_SETTINGS=/srv/config/settings.json`, key `"staging": true` |
+| Guard variable | `SERVER_STAGING=1` on `staging-server` |
+| Host lock | `flock ~/staging/.lock` (the reset, the wipe and the roll-out) |
+| Expiry stamp | `/data/expires-at`: one line, UTC, `YYYY-MM-DDTHH:MM:SSZ` = the source backup's date + 7 days − 1 hour |
+| Hosts | `staging.<domain>`, `play-staging.<domain>` |
+| Launcher profile | `settings.json` key `profile`, value `staging` |
+
+### The staging settings.json
+
+The server is fail-closed ([server.md](server.md#staging)): with `SERVER_STAGING=1` it refuses a file without `"staging": true`, and a staging file that holds a key reaching the real world (Cloudflare, Discord, GitHub, Sentry, Steam: the list is in server.md) or a `bug_bounty` block, or whose `offline_mode` is not `false`. So a production file copied here by mistake stops the start instead of acting.
+
+Start from production's `settings.json` and change these; everything else (the game's host names, `host_header`, `listeners`, `nat_host`, the bonuses, the store's sales) stays as it is:
+
+- remove every refused key and the `bug_bounty` block;
+- `"staging": true`, `"offline_mode": false`;
+- `web_host`: `staging.<domain>`; `game_direct_host`: `play-staging.<domain>`; **`game_direct`: `true`**: without it the server announces no direct host and every direct start of the staging launcher fails with `Launch.NoDirect`;
+- `trusted_proxies`: `["172.30.20.2", "172.30.20.3"]` (Caddy and the website); `website_peers`: `["172.30.20.3"]`; they repeat the fixed addresses of `deploy/compose.staging.yml`, change them together;
+- `natpt_clients_file`: `/natpt/clients`;
+- **absolute paths**, as the container sees them: `install_dir` `/srv/install`, `mirror_dir` `/srv/mirror`, `images_dir` `/srv/images`, `avatar_uploads_dir` `/srv/avatar-uploads`, `variants_file` `/srv/variants.json`, `geoip_file` `/srv/geoip.mmdb`, `data_dir` `/data`, `archive_db` `/data/archive/archive.db`, and any other setting that names a path. A relative path is taken from the folder of the file, `/srv/config`, where none of these is;
+- leave `min_launcher` and `game_direct_min_launcher` unset: the staging launcher is built from any version, and a minimum would refuse it.
+
+### Set it up
+
+Once, from an empty VPS that already runs production ([VPS prerequisites](#vps-prerequisites), [First start](#first-start)): `web_natptstate` exists, the daily backup has run (`docker compose exec -T server-backup ls /backups` in `~/web`), `SERVER_DIR` holds `install/`, `mirror/`, `images/`, `avatar-uploads/`, `geoip.mmdb` and `variants.json` (production treats the last three as optional, staging's mounts need them: an empty `avatar-uploads/` folder, a `variants.json` holding `[]` and an empty `geoip.mmdb`, which the server reads as no distance dots, do), and the `*.<domain>` origin certificate of [Cloudflare](#cloudflare) is in `certs/` (it covers both staging hosts). There is **no new GitHub secret and no GitHub environment**: the workflow uses `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_KEY` of [Deploys](#deploys), and `GITHUB_TOKEN` pushes the images and the `staging` branch. The packages `<repo>-web` and `<repo>-server` are public already ([First start](#first-start), step 2), so the VPS pulls the `staging` images without a login.
+
+1. **Cloudflare, the rule first,** so that the hosts are never open: Security, WAF, Custom rules, one rule named `Staging: operator only`, expression `(http.host in {"staging.<domain>" "play-staging.<domain>"} and not ip.src in {<operator address> <operator address>})`, action Block. An IPv6 operator lists the prefix (`<prefix>/64`), not one address of it. **Never add the VPS's own address**: the roll-out's probes go straight to the services on `staging-edge`, not through Cloudflare, so nothing on the VPS needs to be let in.
+2. **Cloudflare, DNS:** proxied (orange cloud) `A` records `staging` and `play-staging` pointing at the VPS, as for `play` ([The game's direct host](#the-games-direct-host), step 1); no `AAAA` record ([Cloudflare](#cloudflare)).
+3. **The network.** Check that the subnet is free, then create it. It must exist **before** step 4: Caddy cannot start while the override names a missing external network.
+
+   ```
+   docker network ls -q | xargs docker network inspect -f '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}'
+   docker network create --subnet 172.30.20.0/24 staging-edge
+   ```
+
+   Docker refuses fixed addresses on a network without a subnet, and the create fails with an overlap error when another network holds `172.30.20.0/24`: pick another `/24` and use it for every address of `deploy/compose.staging.yml`, `deploy/sites/staging.caddy.example`, the override below and the settings.
+4. **Caddy joins it,** with its fixed address, in `~/web/compose.override.yml` (host-only, [VPS prerequisites](#vps-prerequisites); when the file exists, add these keys to it):
+
+   ```yaml
+   services:
+     caddy:
+       networks:
+         staging-edge: { ipv4_address: 172.30.20.2 }
+   networks:
+     staging-edge:
+       external: true
+       name: staging-edge
+   ```
+
+   Then, once, `cd ~/web && docker compose up -d caddy`. It recreates Caddy alone, so production is unanswered for a second or two: choose the moment. Check: `docker inspect -f '{{(index .NetworkSettings.Networks "staging-edge").IPAddress}}' $(docker compose ps -q caddy)` prints `172.30.20.2`. Every later deploy and `docker compose up` in `~/web` reads the override too.
+5. **`~/staging/`,** as `deploy`, from a checkout of `main` on the operator's PC:
+
+   ```
+   ssh deploy@<vps> "mkdir -p ~/staging/config"
+   scp deploy/compose.staging.yml deploy@<vps>:staging/compose.yml
+   scp deploy/staging-reset.sh deploy/staging-wipe.sh deploy@<vps>:staging/
+   ```
+
+   and `~/staging/.env`:
+
+   ```
+   SERVER_DIR=/home/deploy/server
+   SITE_DOMAIN=<domain>
+   ```
+
+   `SERVER_DIR` is production's server folder, the one `~/web/.env` names, as an absolute path (no `~`, no relative path: the reset and compose both read it from this file). `SITE_DOMAIN` is optional: the workflow takes the domain of the staging hosts from this file, else from `~/web/.env`. `WEB_IMAGE` and `SERVER_IMAGE` are not written by hand: every roll-out rewrites both lines. Every roll-out also copies `deploy/compose.staging.yml` of `main` over `compose.yml`; the two scripts are not copied by it, so copy them again after a change to them.
+6. **`~/staging/config/settings.json`,** written as [above](#the-staging-settingsjson). It holds no secret; it has to be readable by the server's user (mode 644).
+7. **The Caddy site.** On the operator's PC, copy the example (`cp deploy/sites/staging.caddy.example staging.caddy`) and put the operator's addresses in `staging_gate` (the line `not client_ip 203.0.113.7`: one or more addresses or prefixes, an IPv6 one as a prefix, the same list as the WAF rule), then copy it to the VPS and load it:
+
+   ```
+   scp staging.caddy deploy@<vps>:web/sites/staging.caddy
+   cd ~/web && docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
+   docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+   ```
+
+   Validate first and remove the file when it fails: every production deploy reloads Caddy with every file of `sites/`, so a bad one would break the next production deploy. The file is the operator's and no deploy writes it. The site names the origin certificate `origin.pem` and `origin.key` of `certs/`; a certificate by another name needs its two `tls` lines changed.
+8. **The wipe,** in the crontab of `deploy` (`crontab -e`): hourly, and once at boot, which waits up to 10 minutes for the Docker daemon.
+
+   ```
+   @reboot timeout 600 sh -c 'until docker info >/dev/null 2>&1; do sleep 5; done' && sh ~/staging/staging-wipe.sh
+   0 * * * * sh ~/staging/staging-wipe.sh
+   ```
+
+   A run prints nothing while the copy is valid or the volume is empty; cron mails the output of a failed one.
+9. **First data and first roll-out:** `sh ~/staging/staging-reset.sh` ([Reset the data](#reset-the-data); it creates the volume `staging_serverdata`), then [stage a commit](#stage-a-commit), for example `main`'s head.
+10. **`check-hosts` for the staging host,** once the first roll-out is done and before the first game start: `cd ~/staging && docker compose exec -T staging-server dotnet server.dll check-hosts`. It reads the staging server's own settings, so it checks `play-staging.<domain>`. It must exit 0; decide every name and source it lists as in [The game's direct host](#the-games-direct-host), step 3, and pass the fine ones with `--allow` (the decisions made for production hold here too).
+11. **The path, once from an allowed operator PC,** after the setup and again after every change to `sites/staging.caddy`, the Cloudflare rule or the override:
+    - `curl -s https://staging.<domain>/stats/game` names `"direct_host":"play-staging.<domain>"`, and `curl -s https://play-staging.<domain>/client | grep -c play-staging.<domain>` is more than 0 (Cloudflare, Caddy's gate and the services answer);
+    - sign in on `https://staging.<domain>/` with an account of the copy and open a page that is the server's, such as the wallet: the website reaches the server. Then `cd ~/staging && docker compose exec -T staging-server dotnet server.dll review diagnostics <account>`: the account's second list holds your address, with a `last` time after the one you noted before signing in (`date -u`), as in the address check of [Cloudflare](#cloudflare): the chain of `trusted_proxies` and `website_peers` carries the visitor's address;
+    - from a network that is not in the list (a phone on mobile data), both hosts answer 403.
+
+    Then the game: build the staging launcher ([launcher.md](launcher.md#the-staging-profile): `server_url` `https://staging.<domain>`) and hunt with it beside the real one; the hunt shows in `docker compose logs staging-server` and in the copy.
+
+### Reset the data
+
+`sh ~/staging/staging-reset.sh`, on the VPS, as `deploy`. Run it for the first setup, after every [wipe](#wipe) and to start again from the live data, and right before staging a commit that migrates the data, so that the migration runs on a fresh copy. It takes `~/staging/.lock` (it waits for a roll-out, a wipe or another reset, for an hour at most, and says so when it gives up). It:
+
+1. stops the containers of the project `staging` (by their label: `compose.yml` and `.env` need not load) and checks the disk;
+2. in one `python:3.12-alpine` container that mounts production's backups, data volume and `settings.json` **read-only**: copies the newest `state-<yyyymmdd>.db` into a scratch folder (`~/staging/scratch`), scrubs it, checks that nothing of the scrubbed data is left, empties `staging_serverdata`, publishes the copy with `VACUUM INTO` (deleted rows do not survive in free pages), copies the data files, writes `/data/expires-at` and deletes the scratch folder.
+
+It **refuses a backup more than one day old** (its date is in its name), or one dated in the future. The daily backup is current in the normal case; after a missed day make a copy now (`cd ~/web && docker compose exec -T server-backup dotnet server.dll backup /backups 7`) and run the reset again. On any failure the scratch folder is deleted, the volume is left empty and both services stay stopped. On success they stay stopped too: only the roll-out starts them. `sh ~/staging/staging-reset.sh --selftest` checks the script on a synthetic database without docker.
+
+### Stage a commit
+
+`deploy-staging` (`.github/workflows/deploy-staging.yml`) runs by hand only, on `main`, with one input: `sha`, the 40 lowercase hex digits of the commit. It never runs on a push and never waits for or cancels a production deploy (its own concurrency group: two staging runs go one after the other).
+
+1. **Checks** (nothing is built before they pass): the run is on `main` (the workflow file that runs is `main`'s, so a pushed commit's own workflow files never get the deploy key); `sha` is 40 lowercase hex digits; the commit contains the staging guard (`git merge-base --is-ancestor`, the merge commit of the server's guard); and `ci` has a successful run of that exact sha (any event: a pull request's head counts).
+2. **Build:** the two images are built from the commit and pushed as `-web:staging` and `-server:staging` (never `:latest`; the layer cache is only read, `buildcache` is written by pushes to `main`), and the roll-out uses their digests, so a re-run of an old roll-out deploys the old images and never a newer build.
+3. **Roll-out,** on the VPS under `flock ~/staging/.lock` (it waits up to 10 minutes): reads the domain, checks that `staging_serverdata` exists and that `/data/expires-at` is a valid stamp in the future (read by a trusted image, never the candidate's), writes the new `compose.yml` and `.env` as complete files beside the old ones and validates them, pulls the images, renames the files into place, runs `docker compose up -d --wait` (up to 360 s), checks that the running containers hold exactly this build's images and probes both services on their fixed addresses on `staging-edge` (not through Cloudflare): `staging-web` `/` and `staging-server` `/stats/game`, whose `direct_host` must be `play-staging.<domain>`. It removes no image. The log of the job names no host, no address and no service output; the logs stay on the VPS.
+4. **Record:** the sha goes to `~/staging/deployed-sha` and to the `staging` branch of the repository (created at the first run). When GitHub refuses to move the branch (a change under `.github/workflows` can be refused for `GITHUB_TOKEN`), the run only warns and goes on: the sha is in `~/staging/deployed-sha`.
+
+The probes check the start only. A change that migrates data is checked in the staging server's log: `cd ~/staging && docker compose logs staging-server`. The summary of the run lists both images. The roll-out has no rollback: after a failure the new files are in place and the containers may be unhealthy; fix the cause and run the workflow again (the same sha is fine), or stage another commit.
+
+### Verify a run
+
+- The summary of the run lists the two image references; `cat ~/staging/deployed-sha` and `git ls-remote origin refs/heads/staging` show the sha.
+- `cd ~/staging && docker compose ps`: both services healthy.
+- `docker compose logs --tail 100 staging-server`: the start (and a migration) without an error.
+- `docker compose exec -T staging-server cat /data/expires-at`: the stamp the [wipe](#wipe) goes by.
+- The path check of [Set it up](#set-it-up), step 11, from an allowed PC, and the staging launcher for a hunt.
+
+### Wipe
+
+`sh ~/staging/staging-wipe.sh`, run hourly and at boot by the crontab of the setup. When `/data/expires-at` is not in the future, or the volume holds data but no valid stamp, it stops `staging-server` and `staging-web` (by label) and empties the volume, then says `staging data wiped`. An empty volume, a copy with a future stamp and a missing volume (nothing was ever reset) are left alone, and it never creates the volume. A stop that fails does not keep the data: the volume is emptied anyway and the script exits non-zero. It also deletes the scratch folder an interrupted reset left. It takes `~/staging/.lock` and **waits for it** (an hour at most, then fails loudly) rather than skipping, so a roll-out in progress delays the wipe, never cancels it.
+
+The copy is therefore gone within the hour after its stamp: the backup's date + 7 days − 1 hour, plus at most the hour between two runs and the time a roll-out holds the lock. After a wipe the next roll-out is refused until a [reset](#reset-the-data).
+
+To wipe sooner, put a past stamp on the volume and run the script (it stops the services itself):
+
+```
+docker run --rm --user 1654 -v staging_serverdata:/data python:3.12-alpine sh -c 'echo 2000-01-01T00:00:00Z > /data/expires-at'
+sh ~/staging/staging-wipe.sh
+```
+
+### Clean up images
+
+Every roll-out pulls two images by digest and leaves the previous ones on the host. `deploy-staging` removes none: a removal by digest can also drop a production tag on Docker's containerd image store, so it is a manual step, and a careful one.
+
+```
+cd ~/staging
+docker inspect -f '{{.Image}}' $(docker compose ps -q)    # the IDs staging runs now
+docker image ls --no-trunc --digests --format '{{.ID}} {{.Repository}} {{.Tag}} {{.Digest}} {{.CreatedSince}}' | grep -E -- '-(web|server) '
+```
+
+An image is superseded when no staging container uses it **and** no production tag names the same ID: every line of that ID shows the tag `<none>` (a digest reference), none shows `latest` or a commit sha (`docker image ls --no-trunc` prints one line per name). Check production too: `cd ~/web && docker inspect -f '{{.Image}}' $(docker compose ps -q)` and the `WEB_TAG` and `SERVER_TAG` of its `.env`, which stay with the images of [Rollback](#rollback). Then remove it by its digest reference, never with `-f`:
+
+```
+docker image rm ghcr.io/<owner>/<repo>-web@sha256:<digest>
+```
+
+Never `docker image prune -a` or `docker system prune` on this host: they remove every image no container uses, production's rollback images included. In GHCR, `ghcr-retention` keeps the `staging` tag of each package and removes superseded versions after a week ([Rollback](#rollback)).
+
+### Tear staging down
+
+In this order; the network goes last, because Caddy cannot start while the override names a missing network.
+
+1. `crontab -e`: remove the two wipe lines.
+2. `cd ~/staging && docker compose down --volumes`: removes the containers, `staging_serverdata` and `dataprotection`; production's `web_natptstate` is external and stays.
+3. `rm ~/web/sites/staging.caddy`, then `cd ~/web && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+4. Remove the `staging-edge` keys from `~/web/compose.override.yml` (the file itself when nothing else is in it), then `docker compose up -d caddy` (a second of downtime, as in the setup): Caddy leaves the network.
+5. `docker network rm staging-edge`; `rm -r ~/staging`; remove its images ([Clean up images](#clean-up-images)).
+6. Cloudflare: delete the WAF rule and the two DNS records. On GitHub, if wanted: `git push origin --delete staging` and the `staging` tags of the two packages (the workflow is by hand: nothing runs it, and a run would fail at `~/staging/.env`).
+
+### When the workflow refuses
+
+The log line names the reason; nothing was built or changed unless it says otherwise.
+
+| Message | Cause and fix |
+|---|---|
+| jobs skipped, or `this workflow runs from refs/heads/main only` | it was started on another branch. Run it on `main`; the commit to stage is the `sha` input. |
+| `sha is not 40 lowercase hex digits` | a short sha or one with capitals: `git rev-parse <ref>`. |
+| `<sha> does not contain the staging guard ...: merge main into it first` | the commit is older than the server's staging guard, which a build without would run with a real server's settings. Merge `main` into the branch, wait for `ci`, stage the new head. |
+| `no successful ci run of <sha>: nothing built` | `ci` is still running, failed, or never ran on that exact sha (a new push is a new sha). Wait, fix, or run `ci` by hand on the branch. |
+| `DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set` | the repository secrets of [Deploys](#deploys). |
+| `~/staging/.env is missing` | step 5 of [Set it up](#set-it-up). |
+| `SITE_DOMAIN is missing or malformed in ~/staging/.env and ~/web/.env` | put `SITE_DOMAIN=<domain>` in `~/staging/.env`. |
+| `no staging_serverdata volume: reset staging first` and `/data/expires-at of the staging volume is missing, invalid or past: reset staging first` | the copy was never made, was wiped, or has expired: [reset](#reset-the-data), then run again. |
+| `the compose file of main does not validate with the new .env` | `~/staging/.env` lacks `SERVER_DIR` or holds a malformed line. |
+| `cannot pull the images of <sha>: nothing changed` | the VPS cannot reach GHCR, or the package is not public ([First start](#first-start), step 2). |
+| `docker compose up` fails or does not become healthy in 360 s | the new `compose.yml` and `.env` are already in place. `cd ~/staging && docker compose ps && docker compose logs --tail 100 staging-server`: a mounted path of `SERVER_DIR` is missing on the host; or the server refused its start (a refused key in the settings, a missing or expired stamp, a path that is not absolute). Fix it and run again. |
+| `<service> does not run this build's image` | a container was not recreated; run the workflow again. |
+| `probe of <service> <path> failed (...)` | `status <code>`, `unexpected content`, `no complete answer` or `unreachable`. For `staging-server /stats/game`, `unexpected content` means the direct host is not announced: `game_direct` is not `true` or `game_direct_host` is not `play-staging.<domain>` in the staging settings. The reason is in the logs on the VPS. |
+| `~/staging/.lock is still held after 10 minutes` | a reset or a wipe is running (a reset can take long on a large database). Wait for it and run again. |
+| warning `the staging branch was not moved` | GitHub refused the push of the branch: the run went on, the sha is in `~/staging/deployed-sha`. |
 
 ## Local test
 
