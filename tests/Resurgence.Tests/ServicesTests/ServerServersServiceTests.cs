@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Services;
 
@@ -19,10 +20,19 @@ public class ServerServersServiceTests
         }
     }
 
+    sealed class Lines : ILogger<ServerServersService>
+    {
+        public List<string> Seen { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Seen.Add(formatter(state, exception));
+    }
+
     sealed class Bridge : ILauncherBridge
     {
         public List<string> Started { get; } = [];
         public bool JoinsLodges { get; set; }
+        public bool AcceptsPayload { get; set; } = true;
         public bool WaitingForSteam => false;
         public void StartWithoutSteam() { }
         public event Action? StartStateChanged { add { } remove { } }
@@ -38,7 +48,8 @@ public class ServerServersServiceTests
         public Result ClearCache(string kind) => Result.Success;
         public void OpenExternal(string url) { }
         public Result Next = Result.Success;
-        public Result StartGame(string url) { Started.Add(url); return Next; }
+        public List<GameLaunch> Launches { get; } = [];
+        public Result StartGame(GameLaunch launch) { Started.Add(launch.Url); Launches.Add(launch); return Next; }
         public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null));
         public Result RunGameRuntimes() => Result.Success;
         public void ToggleDevTools() { }
@@ -515,5 +526,161 @@ public class ServerServersServiceTests
         Assert.False((await service.JoinAsync(1, 101, null, 0)).Ok);
         Assert.Empty(fake.Seen);
         Assert.Empty(bridge.Started);
+    }
+
+    static readonly byte[] Blob = [1, 2, 3, 4, 5];
+    static readonly string BlobSha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Blob));
+    const string Seed = "00112233445566778899aabbccddeeff";
+
+    static string LaunchedWith(string? seed = Seed, string? launchId = "launch-1", string? sha = null) =>
+        System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["url"] = "game://play.test/x", ["seed"] = seed, ["launchId"] = launchId, ["payload"] = sha is null ? null : new Dictionary<string, object> { ["version"] = 1, ["sha256"] = sha },
+        });
+
+    /// <summary>Answers the start with <paramref name="launch"/> and each payload request with the next of <paramref name="payloads"/> (null: a transport error).</summary>
+    static Fake PayloadServer(string launch, params Func<HttpResponseMessage>?[] payloads)
+    {
+        var next = 0;
+        return new Fake(r => r.RequestUri!.AbsolutePath switch
+        {
+            ServerLaunchApi.Launch => Json(HttpStatusCode.OK, launch),
+            var p when p.StartsWith(ServerLaunchApi.Payload) => payloads[next++] is { } answer ? answer() : throw new HttpRequestException("unreachable"),
+            _ => Json(HttpStatusCode.NotFound, "{}"),
+        });
+    }
+
+    static HttpResponseMessage Bytes(byte[] body) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
+
+    static ServerServersService MakeQuick(Fake fake, Bridge bridge, List<TimeSpan>? waits = null)
+    {
+        var service = Make(fake, bridge);
+        service.Delay = t => { waits?.Add(t); return Task.CompletedTask; };
+        return service;
+    }
+
+    [Fact]
+    public async Task AStartWithoutAPayloadHandsOnlyTheUrl()
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(seed: null, launchId: null));
+        Assert.True((await MakeQuick(fake, bridge).StartTutorialAsync(1)).Ok);
+        Assert.Equal(new GameLaunch("game://play.test/x"), Assert.Single(bridge.Launches));
+        Assert.DoesNotContain(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+    }
+
+    [Fact]
+    public async Task TheSeedAndLaunchIdGoWithAStartWithoutAPayload()
+    {
+        var bridge = new Bridge();
+        Assert.True((await MakeQuick(PayloadServer(LaunchedWith()), bridge).StartTutorialAsync(1)).Ok);
+        var launch = Assert.Single(bridge.Launches);
+        Assert.Equal(Convert.FromHexString(Seed), launch.Seed);
+        Assert.Equal(("launch-1", (byte[]?)null), (launch.LaunchId, launch.Payload));
+    }
+
+    [Fact]
+    public async Task ThePayloadIsFetchedWithTheCookieAndHandedOn()
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Bytes(Blob));
+        Assert.True((await MakeQuick(fake, bridge).StartTutorialAsync(1)).Ok);
+        var launch = Assert.Single(bridge.Launches);
+        Assert.Equal(Blob, launch.Payload);
+        Assert.Equal(Convert.FromHexString(Seed), launch.Seed);
+        var fetch = Assert.Single(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+        Assert.Equal((HttpMethod.Get, ServerLaunchApi.Payload + BlobSha), (fetch.Method, fetch.Path));
+        Assert.Contains("secret", fetch.Cookie);
+    }
+
+    // hr_core.dll built without a payload key: nothing is fetched, not even for a hash the server got wrong, and the start goes on with the seed and launch id
+    [Theory]
+    [InlineData(null)]
+    [InlineData("ABCDEF")]
+    public async Task WhenHrCoreAcceptsNoPayloadNoneIsFetchedAndTheStartGoesOnWithoutIt(string? malformed)
+    {
+        var bridge = new Bridge { AcceptsPayload = false };
+        var fake = PayloadServer(LaunchedWith(sha: malformed ?? BlobSha), () => Bytes(Blob));
+        var log = new Lines();
+        var service = new ServerServersService(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, new ServerCookie { Value = "secret", Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
+            new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), log);
+        Assert.True((await service.StartTutorialAsync(1)).Ok);
+        var launch = Assert.Single(bridge.Launches);
+        Assert.Equal(Convert.FromHexString(Seed), launch.Seed);
+        Assert.Equal("launch-1", launch.LaunchId);
+        Assert.Null(launch.Payload);
+        Assert.DoesNotContain(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+        Assert.Equal(["The server named a payload, but hr_core.dll accepts none: the game starts without it"], log.Seen);
+    }
+
+    [Fact]
+    public async Task ThePayloadIsKeptForTheNextStart()
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Bytes(Blob));
+        var service = MakeQuick(fake, bridge);
+        Assert.True((await service.StartTutorialAsync(1)).Ok);
+        Assert.True((await service.StartTutorialAsync(1)).Ok);
+        Assert.Single(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+        Assert.All(bridge.Launches, l => Assert.Equal(Blob, l.Payload));
+        Assert.Equal(2, bridge.Launches.Count);
+    }
+
+    [Fact]
+    public async Task AFailedFetchIsTriedAgainAfterAWait()
+    {
+        var bridge = new Bridge();
+        var waits = new List<TimeSpan>();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), null, () => Bytes(Blob));
+        Assert.True((await MakeQuick(fake, bridge, waits).StartTutorialAsync(1)).Ok);
+        Assert.Equal(2, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
+        Assert.Equal([TimeSpan.FromSeconds(1)], waits);
+        Assert.Equal(Blob, Assert.Single(bridge.Launches).Payload);
+    }
+
+    [Fact]
+    public async Task ThreeFailedFetchesRefuseTheStart()
+    {
+        var bridge = new Bridge();
+        var waits = new List<TimeSpan>();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Json(HttpStatusCode.InternalServerError, "{}"), null, () => Json(HttpStatusCode.NotFound, "{}"));
+        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge, waits).StartTutorialAsync(1));
+        Assert.Equal(3, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
+        Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);  // the start itself is never asked again
+        Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], waits);
+        Assert.Empty(bridge.Launches);
+    }
+
+    [Fact]
+    public async Task ABodyOfAnotherHashIsAFailedFetch()
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Bytes([9, 9]), () => Bytes([9, 9]), () => Bytes([9, 9]));
+        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge).StartTutorialAsync(1));
+        Assert.Equal(3, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
+        Assert.Empty(bridge.Launches);
+    }
+
+    [Theory]
+    [InlineData("0011", "launch-1", null)]
+    [InlineData("zz112233445566778899aabbccddeeff", "launch-1", null)]
+    [InlineData(Seed, "", null)]
+    [InlineData(Seed, "launch\u00e9", null)]
+    [InlineData(Seed, "launch-1", "ABCDEF")]
+    public async Task AMalformedLaunchAnswerIsNeverStarted(string seed, string launchId, string? sha)
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(seed, launchId, sha), () => Bytes(Blob));
+        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge).StartTutorialAsync(1));
+        Assert.Empty(bridge.Launches);
+        Assert.DoesNotContain(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+    }
+
+    [Fact]
+    public async Task ALaunchIdLongerThan63IsNeverStarted()
+    {
+        var bridge = new Bridge();
+        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(PayloadServer(LaunchedWith(launchId: new string('a', 64))), bridge).StartTutorialAsync(1));
+        Assert.Empty(bridge.Launches);
     }
 }

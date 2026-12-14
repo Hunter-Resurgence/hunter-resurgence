@@ -18,7 +18,7 @@ namespace Resurgence.Launcher;
 /// <param name="earlyWithin">A game that ends within this long of its start closed right away (20 s).</param>
 /// <param name="routerWithin">A game that ends within this long of its start can have been closed during the router search (<see cref="GameExit.Router"/>, 60 s).</param>
 /// <param name="runInstaller">Runs one redistributable with its switches and completes when it is done (Windows asks for its rights); null: the mock's.</param>
-/// <param name="clock">The PC's clock against the server's; an early exit 0 names the clock only when it is off (<see cref="GameExit.ClockAhead"/>). Null: never.</param>
+/// <param name="clock">The PC's clock against the server's; an early exit 0 names the clock only when it is off (<see cref="GameExit.ClockAhead"/>), and a direct start hands the server's time to hr_core (<see cref="HrCore"/>). Null: never, and no time.</param>
 /// <param name="processes">The client's processes with their main windows; null: none is known to have a window.</param>
 /// <param name="bringToFront">Shows a client window over the others.</param>
 /// <param name="stopClient">Closes the game this launcher started and stops it when it stays (<see cref="GameFiles.StopGameAsync"/>); true: Windows refused to end it (access denied). Null: nothing is closed.</param>
@@ -26,7 +26,7 @@ namespace Resurgence.Launcher;
 /// <param name="memoryEvery">How often the watch logs the running game's memory (<see cref="GameMemory"/>); 30 s when null.</param>
 /// <param name="display">Before a start (<c>/steam</c> or not): writes the graphics file for the display mode (<see cref="GameSettingsService.PrepareStart"/>); true when the game's window is to be made borderless.</param>
 /// <param name="direct">Decides at each start where the game is pointed, or that it cannot start (docs/launcher.md#direct-connection); null: every start is <paramref name="start"/>.</param>
-/// <param name="startDirect">Starts the known exe directly, pointed at the given name (<see cref="GameProcess.StartDirect"/>); null: no direct start.</param>
+/// <param name="startDirect">Starts the known exe directly, pointed at the given name, with the start's <see cref="GameLaunch"/> and the server's time in seconds since 1970 (0: not known) (<see cref="GameProcess.StartDirect"/>); null: no direct start.</param>
 /// <param name="leftOverWithin">How long a start waits for a client without a window to exit before it is a left-over copy (20 s; <see cref="WaitForPrevious"/>).</param>
 /// <param name="noWindowWithin">A game started without Steam that shows no window this long after its start is ended by the watch (<see cref="NoWindowWithin"/>, 60 s); the game's window is normally there within seconds.</param>
 /// <param name="connectEvery">The wait between two reads of a direct start's game for its connect result; null: <see cref="GameConnect"/>'s own (50 ms for the first 15 s, then 250 ms).</param>
@@ -37,7 +37,7 @@ namespace Resurgence.Launcher;
 /// <param name="modsWithin">An abort (exit code 3221226505) within this long of the start, with files in the game folder a clean install does not have, is cause <c>mods</c> (<see cref="ModsWithin"/>, 60 s).</param>
 /// <param name="prefs">The launcher's choices: the answer to the "Extra files" dialog and the files it is not asked again for (<see cref="Prefs.ModsAnswer"/>, <see cref="Prefs.ModsIgnored"/>); null: the mock's.</param>
 /// <param name="savePrefs">Writes <paramref name="prefs"/> to launcher.json.</param>
-/// <param name="dpiAware">Whether Windows treats the exe as DPI-aware (<see cref="DpiCompat.Aware"/>); false: a Borderless start does not use the frameless start patch (<see cref="FramelessStart"/>). Null: it does.</param>
+/// <param name="dpiAware">Whether Windows treats the exe as DPI-aware (<see cref="DpiCompat.Aware"/>); false: a Borderless start does not use the frameless start patch hr_core applies (docs/hr-core.md). Null: it does.</param>
 /// <param name="legacyDue">After a session of a game this launcher started (its connection, how long it ran): whether the removal of the old connection setup runs now (<see cref="LegacyCleanup.Due"/>, <see cref="GameExit.LegacyCleanup"/>); null: never.</param>
 /// <param name="dxvk">The Vulkan renderer (docs/launcher.md#vulkan-renderer-dxvk, <see cref="Launcher.Dxvk"/>): decided and put in the game folder before each start; a game that closes while it starts on DXVK turns it off for this PC (<see cref="GameExit.DxvkOff"/>). Null: never.</param>
 /// <param name="owner">The game this launcher started (<see cref="GameOwner"/>): the only one it closes, ends, watches or brings forward; a game it did not start only blocks a start (<c>Launch.OtherGame</c>). Null: a bridge of its own.</param>
@@ -49,7 +49,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     Func<GameInstallInfo>? gameInstall = null, Func<Result>? chooseFolder = null, Action? useAutomatic = null, InstallChecks? checks = null, TimeSpan? steamWait = null, TimeSpan? quitWithin = null,
     Settings? settings = null, ILogger? log = null, TimeSpan? earlyWithin = null, Func<string, string, Task>? runInstaller = null, ServerClock? clock = null,
     Func<string, IReadOnlyList<ClientProcess>>? processes = null, Action<nint>? bringToFront = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, Func<bool, (bool Borderless, string? Error)>? display = null, Func<bool>? startWithSteam = null, TimeSpan? memoryEvery = null, Action? detectGame = null,
-    DirectMode? direct = null, Func<ProcessStartInfo, string, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
+    DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
     string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
     GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null) : ILauncherBridge
 {
@@ -63,7 +63,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         gameInstall: () => env.GameInstallInfo, chooseFolder: () => env.ChooseGameFolder(env.PickFolder), useAutomatic: env.UseAutomaticGameFolder, checks: env.Checks, settings: env.Settings, log: bridgeLog, runInstaller: RunInstaller, clock: env.Clock,
         processes: GameFiles.ClientProcesses, bringToFront: GameProcess.BringToFront, stopClient: (game, grace) => GameFiles.StopGameAsync(game, grace, bridgeLog),
         display: new GameSettingsService(env.Settings, env.Prefs, GameFiles.AppData, env.Save, clientExe: () => env.Install?.ClientExe, compat: Microsoft.Win32.Registry.CurrentUser, machineCompat: Microsoft.Win32.Registry.LocalMachine, log: bridgeLog, dxvkOn: () => env.Dxvk.Last is { RunsOnDxvk: true }).PrepareStart, startWithSteam: () => env.Prefs.StartWithSteam, detectGame: env.Detect,
-        direct: env.Direct, startDirect: (info, host) => GameProcess.StartDirect(info, env.Settings.GameWebHost!, host, env.Prefs.Compression, bridgeLog), winHttp: WinHttpSetup.Describe, availableMemory: GameMemory.AvailablePhysical,
+        direct: env.Direct, startDirect: (info, host, launch, now) => GameProcess.StartDirect(info, env.Settings.GameWebHost!, host, env.Prefs.Compression, launch, now, bridgeLog), winHttp: WinHttpSetup.Describe, availableMemory: GameMemory.AvailablePhysical,
         movedFiles: GameFolderMods.RootNextTo(env.PrefsPath), blocks: exe => GameFiles.ClientBlocks(exe, bridgeLog, own: GameOwner.Launcher.Ids), prefs: env.Prefs, savePrefs: env.Save, legacyDue: env.Legacy.Due, dxvk: env.Dxvk,
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
         copies: exe => ClientCopies.Read(exe), stopCopies: (left, grace) => GameFiles.StopCopiesAsync(left, grace, bridgeLog))
@@ -87,7 +87,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     /// <summary>
     /// The client's arguments: the switch that turns the game's crash reporter off (<see cref="NoCrashReports"/>: no hosts block sends its reports, with the player's id, to the original third-party service any more; the start patches the
-    /// reporter's call to send them to the community server instead, <see cref="CrashRedirect"/>), the switches for the game's browser (<see cref="BrowserSwitches"/>; the game's own parser reads only the tokens that start with <c>/</c>, its browser
+    /// reporter's call to send them to the community server instead, a fix hr_core applies: docs/hr-core.md), the switches for the game's browser (<see cref="BrowserSwitches"/>; the game's own parser reads only the tokens that start with <c>/</c>, its browser
     /// the ones that start with <c>--</c>), the server, a random number with bit 128 clear, and <c>/steam</c> when the game starts with Steam.
     /// </summary>
     public static string Arguments(string url, int param, bool steam) => $"{NoCrashReports} {BrowserSwitches} /connect:{url} /param:{param & int.MaxValue & ~128}{(steam ? " /steam" : "")}";
@@ -100,6 +100,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
+    public bool AcceptsPayload => HrCore.AcceptsPayload();
     volatile bool lodges;
 
     public GameInstallInfo GameInstall => gameInstall?.Invoke() ?? rest.GameInstall;
@@ -351,16 +352,17 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     int starting;
 
-    public Result StartGame(string url)
+    public Result StartGame(GameLaunch launch)
     {
         // a second press while this launcher is still starting (a double click while it waits for Steam) is no other launcher's start
         if (Interlocked.Exchange(ref starting, 1) == 1) return Result.Fail("Launch.AlreadyStarting");
-        try { return StartOne(url); }
+        try { return StartOne(launch); }
         finally { Volatile.Write(ref starting, 0); }
     }
 
-    Result StartOne(string url)
+    Result StartOne(GameLaunch launch)
     {
+        var url = launch.Url;
         if (install() is not { } g || !File.Exists(g.ClientExe)) return Result.Fail("Launch.NoGame");
         if (url.Any(c => char.IsWhiteSpace(c) || c == '"')) return Result.Fail("Launch.Failed");
         // #1812: one start at a time on this PC, whichever launcher it is: held from the check of the running game to the end of the start (the Steam retry included), so two launchers never both pass that check
@@ -404,10 +406,18 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         var withSteam = SteamUp();
         CarryGraphics(withSteam);
 
-        // one start of the game (the first, or the retry without Steam): a refused host patch fails the start with Launch.Unsupported
+        // one start of the game (the first, or the retry without Steam): a refused host patch fails the start with Launch.Unsupported, a tampered one with the text of a copy the launcher does not know
         Started? Go(bool steam)
         {
-            var game = Launch(g, url, param, steam, plan?.Host, plan?.Why ?? "this launcher has no direct connection", out var refused);
+            var game = Launch(g, launch, param, steam, plan?.Host, plan?.Why ?? "this launcher has no direct connection", out var refused, out var tampered);
+            if (tampered)
+            {
+                // that game was ended while it started; nothing is reported
+                log?.LogWarning("The direct start was ended while the game started, the start fails");
+                history?.Add(new(DateTimeOffset.Now, TimeSpan.Zero, null, false, steam ? "steam" : "nosteam", null, "direct", "tampered", Preflight: preflight));
+                failed = "Launch.UnknownGame";
+                return null;
+            }
             if (refused is null) return game;
             // the host patch refused: that game was ended, never resumed
             log?.LogWarning("The direct start was refused, the start fails: {Why}", refused);
@@ -899,11 +909,13 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     }
 
     /// <summary>
-    /// Starts the client in the exe's own folder (it finds its data and writes its logs relative to the working folder); null when it does not start. With <paramref name="host"/> the start is direct (<c>startDirect</c>):
-    /// <paramref name="refused"/> is then why the host patch refused (that game was ended). One line in the log per start: the mode, the connection and why, the host patch's result.
+    /// Starts the client in the exe's own folder (it finds its data and writes its logs relative to the working folder); null when it does not start. With <paramref name="host"/> the start is direct (<c>startDirect</c>, with <paramref name="launch"/>
+    /// and the server's time): <paramref name="refused"/> is then why the host patch refused, <paramref name="tampered"/> whether the payload ended the start (that game was ended either way). One line in the log per start: the mode,
+    /// the connection and why, the host patch's result.
     /// </summary>
-    Started? Launch(GameInstall g, string url, int param, bool withSteam, string? host, string why, out string? refused)
+    Started? Launch(GameInstall g, GameLaunch launch, int param, bool withSteam, string? host, string why, out string? refused, out bool tampered)
     {
+        var url = launch.Url;
         var info = new ProcessStartInfo(g.ClientExe, Arguments(url, param, withSteam)) { WorkingDirectory = Path.GetDirectoryName(g.ClientExe) };
         // with the app id set the client does not ask Steam to start it again (that would run Steam's launch option), in either mode
         if (steamAppId is not null) info.Environment["SteamAppId"] = info.Environment["SteamGameId"] = steamAppId;
@@ -914,10 +926,11 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         string? patch = null;
         GameProcess? game;
         refused = null;
+        tampered = false;
         GameProcess.StartError = 0;
         GameProcess.LodgePatches = false;  // a start that is not patched must not inherit the last one's answer
         var redirected = false;
-        // a Borderless start creates the game's window without a frame (FramelessStart) when Windows treats the exe as DPI-aware (a game that is not is scaled by Windows at a display scaling above 100%, so a
+        // a Borderless start creates the game's window without a frame (hr_core's frameless start patch) when Windows treats the exe as DPI-aware (a game that is not is scaled by Windows at a display scaling above 100%, so a
         // window created at the monitor's size is not guaranteed there); the flag is cleared again so no other start on this thread inherits it
         var frameless = borderless && (dpiAware?.Invoke(g.ClientExe) ?? true);
         if (borderless && !frameless) log?.LogInformation("The frameless start patch is not used: Windows does not treat the game as DPI-aware (a scaling choice of the player's on the exe, or the launcher's flag could not be written)");
@@ -927,10 +940,13 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             if (host is null) game = start(info);
             else
             {
-                (game, refused, var call) = startDirect!(info, host);
-                redirected = call == true && game is not null;
+                // the server's time, from this PC's clock and its offset; 0: not measured
+                var now = clock?.Offset is { } offset ? (DateTimeOffset.UtcNow - offset).ToUnixTimeSeconds() : 0;
+                var s = startDirect!(info, host, launch, now);
+                (game, refused, tampered) = (s.Game, s.Refused, s.Tampered);
+                redirected = s.CrashRedirected == true && game is not null;
                 // a game that did not start or could not be resumed was ended: whatever was written, nothing of it runs
-                patch = refused is not null ? "refused: " + refused : game is null ? "none: the game did not start" : "applied";
+                patch = tampered ? "tampered" : refused is not null ? "refused: " + refused : game is null ? "none: the game did not start" : "applied";
             }
         }
         finally { GameProcess.Frameless = false; }

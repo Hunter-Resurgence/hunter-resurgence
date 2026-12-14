@@ -20,7 +20,7 @@ public class DirectStartTests
     {
         readonly TempDir dir = new("direct-");
         public readonly Prefs Prefs = new() { DirectHost = Host, Dxvk = true };
-        public string? Sha = LogLock.Known.ExeSha256;
+        public string? Sha = KnownExe.Sha256;
         public bool Steam;
         /// <summary>The fresh read of the server's switch at each start; null: none.</summary>
         public Func<Task<bool>>? Read;
@@ -97,7 +97,7 @@ public class DirectStartTests
         public LauncherBridge Bridge(ProblemReporter? reports = null, TimeSpan? earlyWithin = null, InstallChecks? checks = null, ILogger? log = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<string?, TimeSpan, bool>? legacyDue = null, Func<bool, (bool, string?)>? display = null, Dxvk? dxvk = null) => new(() => new(dir.Path, Exe), Rest, _ => Listed().Count > 0,
             i => { Starts.Add("plain"); Args.Add(i.Arguments); return Listing(Exited(0)); }, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), history: History, reports: reports, startWithSteam: () => Steam,
             direct: Mode(), earlyWithin: earlyWithin, checks: checks, processes: _ => Listed(), log: log, connectEvery: TimeSpan.FromMilliseconds(1), winHttp: () => { WinHttpCalls++; return WinHttp; }, stopClient: stopClient, noWindowWithin: noWindowWithin, routerWithin: routerWithin, legacyDue: legacyDue, display: display, dxvk: dxvk,
-            startDirect: (i, host) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; });
+            startDirect: (i, host, _, _) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; });
 
         /// <summary>A problem reporter that sends by itself (consent auto) into this PC's folder.</summary>
         public ProblemReporter Reports()
@@ -153,7 +153,7 @@ public class DirectStartTests
     public async Task EveryDirectStartTurnsTheCrashReporterOffAndRedirectsItsReports()
     {
         using var pc = new Pc();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = pc.Bridge(log: log);
         bool? retargeted = true; // the patch's own result: the call written and read back
         pc.Direct = () => new(new GameConnectTests.Fake(200).Game(), CrashRedirected: retargeted);
@@ -317,7 +317,7 @@ public class DirectStartTests
     public async Task TheVulkanRendererIsPutInBeforeTheStartAndTheRunSaysSo()
     {
         using var pc = new Pc();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var dxvk = DxvkTests.Make(pc.Prefs, pc.Folder, log: log);
         var d3d9 = Path.Combine(pc.Folder, "d3d9.dll");
         var b = pc.Bridge(dxvk: dxvk, log: log);
@@ -358,7 +358,7 @@ public class DirectStartTests
     public async Task APcWithoutAVulkan14DeviceStartsTheGameNative()
     {
         using var pc = new Pc();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var dxvk = DxvkTests.Make(pc.Prefs, pc.Folder, vulkan: () => new(null, 0, "no Vulkan 1.4 GPU (found: Old GPU 1.3.215)"), log: log);
         var b = pc.Bridge(dxvk: dxvk, log: log);
         Assert.True(b.StartGame("srv://x").Ok);
@@ -737,7 +737,7 @@ public class DirectStartTests
     {
         using var pc = new Pc();
         pc.Direct = () => new(new GameConnectTests.Fake(0, 12175).Game());
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = pc.Bridge(log: log);
         Assert.True(b.StartGame("srv://x").Ok);
         await b.WhenGameExitsAsync();
@@ -756,7 +756,7 @@ public class DirectStartTests
     {
         using var pc = new Pc();
         pc.Direct = () => new(new GameConnectTests.Fake(200).Game());
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = pc.Bridge(log: log);
         Assert.True(b.StartGame("srv://x").Ok);
         Assert.Null((await b.WhenGameExitsAsync())!.Direct);
@@ -784,7 +784,7 @@ public class DirectStartTests
             pc.Session(0);
             return new(fake.Game());
         };
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = pc.Bridge(log: log);
         Assert.True(b.StartGame("srv://x").Ok);
         await b.WhenGameExitsAsync();
@@ -1056,7 +1056,7 @@ public class DirectStartTests
         var json = Entry("report.json");
         Assert.Contains("\"connection\": \"direct\"", json);
         Assert.Contains($"\"direct_host\": \"{Host}\"", json);
-        Assert.Contains($"\"exe_sha256\": \"{LogLock.Known.ExeSha256}\"", json);
+        Assert.Contains($"\"exe_sha256\": \"{KnownExe.Sha256}\"", json);
     }
 
     // #1637: the report says whether the Vulkan renderer is on, native or off by fallback, with the reason and the device

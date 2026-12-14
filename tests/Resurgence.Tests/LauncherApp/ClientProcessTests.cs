@@ -76,7 +76,7 @@ public sealed class ClientProcessTests : IDisposable
         var probe = Probe();
         var info = probe.Info();
         info.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem x";
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         using var game = GameProcess.Start(info, log)!;
         List<int> Children()
         {
@@ -119,7 +119,7 @@ public sealed class ClientProcessTests : IDisposable
     {
         var probe = Probe();
         var other = Probe();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         using var game = GameProcess.Start(probe.Info(), log)!;
         using var foreign = probe.Start();
         using var bystander = other.Start();
@@ -144,7 +144,7 @@ public sealed class ClientProcessTests : IDisposable
         using var held = client.Start();
         using var running = free.Start();
         using var window = reporter.Start($"-p {held.Id}");
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
 
         var ended = await GameFiles.EndHeldByErrorReportingAsync([held.Id, running.Id], TimeSpan.FromMilliseconds(300), log);
 
@@ -187,7 +187,7 @@ public sealed class ClientProcessTests : IDisposable
         var reporter = Probe("WerFault");
         using var held = client.Start();
         using var window = reporter.Start($"-p {held.Id}");
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
 
         Assert.False(GameFiles.ClientBlocks(client.Exe, log, reporterAge: TimeSpan.Zero, own: [held.Id]));
 
@@ -206,7 +206,7 @@ public sealed class ClientProcessTests : IDisposable
         using var held = client.Start();
         using var window = reporter.Start($"-p {held.Id}");
         using var mine = client.Start();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
 
         Assert.True(GameFiles.ClientBlocks(client.Exe, log, reporterAge: TimeSpan.Zero, own: [mine.Id]));
         Assert.True(GameFiles.ClientBlocks(client.Exe, log, reporterAge: TimeSpan.Zero));
@@ -246,7 +246,7 @@ public sealed class ClientProcessTests : IDisposable
     public void AnUnknownExeIsStartedAsItIsAndItsProcessCanBeRead()
     {
         var probe = Probe();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         using var game = GameProcess.Start(probe.Info(), log)!;
         Assert.True(game.Id > 0);
         Assert.False(game.WindowVisible());
@@ -263,7 +263,7 @@ public sealed class ClientProcessTests : IDisposable
     [Fact]
     public void AnExeThatCannotStartGivesNoProcessAndTheWindowsError()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         GameProcess.StartError = 0;
         Assert.Null(GameProcess.Start(new ProcessStartInfo(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".exe")), log));
         Assert.Equal(2, GameProcess.StartError); // ERROR_FILE_NOT_FOUND

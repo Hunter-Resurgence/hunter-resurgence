@@ -73,4 +73,25 @@
     <Copy SourceFiles="$(DxvkCache)d3d9.dll;$(MSBuildProjectDirectory)\dxvk\LICENSE.txt" DestinationFolder="$(PublishDir)dxvk" />
   </Target>
 
+  <!-- The game's fixes: hr_core.dll (native/, Rust), 32-bit like the game, which the game loads from the launcher's folder while it starts. Every build on Windows runs cargo first and puts the DLL next to the exe, in the build output
+       and in the publish folder, outside the single file (the game loads it from disk; Velopack signs and packs it with the exe). cargo runs in native/: rustup takes the toolchain and the i686 target from rust-toolchain.toml there,
+       and cargo the static CRT from .cargo/config.toml there (both are found from the working folder, not from the manifest). HR_CORE_PAYLOAD_KEY and HR_CORE_MIN_PAYLOAD reach cargo from the environment as they are.
+       With RestoreLockedMode (CI, release) Cargo.lock must match too, like packages.lock.json. -->
+  <PropertyGroup>
+    <HrCoreDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '..', '..', 'native'))</HrCoreDir>
+    <HrCoreLocked Condition="'$(RestoreLockedMode)' == 'true'">--locked</HrCoreLocked>
+  </PropertyGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <None Include="$(HrCoreDir)target\i686-pc-windows-msvc\release\hr_core.dll" Link="hr_core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <Target Name="BuildHrCore" BeforeTargets="BeforeBuild" Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+    <Exec Command="where cargo" IgnoreExitCode="true" EchoOff="true" StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="WhereCargoExitCode" />
+    </Exec>
+    <Error Condition="'$(WhereCargoExitCode)' != '0'" Text="cargo is not on the PATH: the launcher's build also builds hr_core.dll (native/) with Rust. Install rustup (https://rustup.rs) and build again in a new terminal; the toolchain and its i686 target install from native/rust-toolchain.toml" />
+    <Exec Command="cargo build --release --target i686-pc-windows-msvc --manifest-path &quot;$(HrCoreDir)Cargo.toml&quot; --workspace $(HrCoreLocked)" WorkingDirectory="$(HrCoreDir)" />
+  </Target>
+
 </Project>

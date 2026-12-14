@@ -1,0 +1,130 @@
+// Where the players' pictures live: one folder of files per account. Every picture access goes through <see cref="IPhotoStore"/> so the bytes can sit on the local disk
+// (<see cref="DiskPhotoStore"/>, today's layout) or in an object store.
+using System.Globalization;
+using System.Security.Cryptography;
+
+namespace Resurgence.Server;
+
+/// <summary>One stored picture. `Name` is the file name without the account part; `Md5` is lower-case hex when the backend knows it, else null (see each store's doc).</summary>
+public sealed record PhotoInfo(string Name, long Length, DateTime ModifiedUtc, string? Md5);
+
+/// <summary>The pictures of every account, by (account id, file name). Synchronous: the handlers are.
+/// A name the store refuses (<see cref="PhotoStores.CheckName"/>) throws <see cref="ArgumentException"/> from every method, before anything is read or written.
+/// An account or a name that is not there is "nothing" (null, false, empty, 0), never an error.</summary>
+public interface IPhotoStore
+{
+    /// <summary>Size, modification time and MD5 of a picture; null when it is not there.</summary>
+    PhotoInfo? Stat(long account, string name);
+
+    /// <summary>The bytes of a picture; null when it is not there.</summary>
+    byte[]? Read(long account, string name);
+
+    /// <summary>Store a picture; a torn write never leaves one. False: `overwrite` is false and the name exists (its bytes are kept); two concurrent writes with `overwrite` false, exactly one gets true.</summary>
+    bool Write(long account, string name, byte[] bytes, bool overwrite = true);
+
+    /// <summary>False: it was not there.</summary>
+    bool Delete(long account, string name);
+
+    /// <summary>The account's pictures whose name starts with `prefix` (ordinal), sorted by name (ordinal). Without temporary files. `Md5` may be null here (cheaper than <see cref="Stat"/>).</summary>
+    IReadOnlyList<PhotoInfo> List(long account, string prefix = "");
+
+    /// <summary>Remove every picture of the account; how many were removed.</summary>
+    int DeleteAccount(long account);
+
+    /// <summary>The ids of the accounts that have a picture folder.</summary>
+    IEnumerable<long> Accounts();
+}
+
+public static class PhotoStores
+{
+    /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or one ending in `.tmp` (a store's own temporary file) is refused.</summary>
+    public static bool ValidName(string name) =>
+        name.Length > 0 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':']) < 0 && !name.EndsWith(".tmp", StringComparison.Ordinal);
+
+    /// <summary>The name itself when <see cref="ValidName"/>, else an <see cref="ArgumentException"/>.</summary>
+    public static string CheckName(string name) =>
+        ValidName(name) ? name : throw new ArgumentException($"not a picture name: '{name}'", nameof(name));
+}
+
+/// <summary>`&lt;root&gt;/&lt;account id&gt;/&lt;name&gt;` on the local disk. A write goes to a temporary file in the folder and is renamed; `overwrite: false` is an atomic create.
+/// `Stat` computes the MD5 (it reads the file); `List` leaves it null (it would read every file).</summary>
+public sealed class DiskPhotoStore(string root) : IPhotoStore
+{
+    string Dir(long account) => Path.Combine(root, account.ToString(CultureInfo.InvariantCulture));
+
+    string PathOf(long account, string name) => Path.Combine(Dir(account), PhotoStores.CheckName(name));
+
+    static bool Temporary(string name) => name.EndsWith(".tmp", StringComparison.Ordinal) || name.EndsWith(".part", StringComparison.Ordinal);
+
+    public PhotoInfo? Stat(long account, string name)
+    {
+        var info = new FileInfo(PathOf(account, name));
+        if (!info.Exists)
+            return null;
+        try { return new PhotoInfo(name, info.Length, info.LastWriteTimeUtc, Convert.ToHexStringLower(MD5.HashData(File.ReadAllBytes(info.FullName)))); }
+        catch (FileNotFoundException) { return null; }  // deleted between the two calls
+    }
+
+    public byte[]? Read(long account, string name)
+    {
+        try { return File.ReadAllBytes(PathOf(account, name)); }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { return null; }
+    }
+
+    public bool Write(long account, string name, byte[] bytes, bool overwrite = true)
+    {
+        var path = PathOf(account, name);
+        Directory.CreateDirectory(Dir(account));
+        var tmp = $"{path}.{Guid.NewGuid():N}.tmp";  // its own file per writer: two writers of one name never share a temporary
+        try
+        {
+            File.WriteAllBytes(tmp, bytes);
+            File.Move(tmp, path, overwrite);  // without overwrite the rename fails when the name exists: one writer wins
+            return true;
+        }
+        catch (IOException) when (!overwrite && File.Exists(path))
+        {
+            return false;
+        }
+        finally
+        {
+            try { File.Delete(tmp); }  // gone after a successful move
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }  // the failure that got here is the one reported
+        }
+    }
+
+    public bool Delete(long account, string name)
+    {
+        var path = PathOf(account, name);
+        if (!File.Exists(path))
+            return false;
+        File.Delete(path);
+        return true;
+    }
+
+    public IReadOnlyList<PhotoInfo> List(long account, string prefix = "")
+    {
+        var dir = new DirectoryInfo(Dir(account));
+        if (!dir.Exists)
+            return [];
+        return [.. dir.EnumerateFiles()
+            .Where(f => !Temporary(f.Name) && f.Name.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(f => new PhotoInfo(f.Name, f.Length, f.LastWriteTimeUtc, null))
+            .OrderBy(p => p.Name, StringComparer.Ordinal)];
+    }
+
+    public int DeleteAccount(long account)
+    {
+        var dir = Dir(account);
+        if (!Directory.Exists(dir))
+            return 0;
+        var n = Directory.EnumerateFiles(dir).Count(f => !Temporary(Path.GetFileName(f)));
+        Directory.Delete(dir, recursive: true);
+        return n;
+    }
+
+    public IEnumerable<long> Accounts() =>
+        Directory.Exists(root)
+            ? Directory.EnumerateDirectories(root).Select(d => long.TryParse(Path.GetFileName(d), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : -1).Where(id => id >= 0)
+            : [];
+}

@@ -151,6 +151,23 @@ _Avoid_: new connection, kitless mode
 The player kit as the launcher's texts name it to players: what older launchers left on a PC, which the launcher removes by itself, once, after a hunt that connected.
 _Avoid_: legacy setup, kit (in player-facing text)
 
+**hr_core**:
+The launcher's DLL (`hr_core.dll`, built from `native/`) that the game loads from the launcher's folder while it starts: it applies the game's fixes and the host patch in the game's own process, and may host a payload.
+_Avoid_: patcher, core DLL
+
+**Launch block**:
+What the launcher writes into the starting game for hr_core: what the start asks for (the fixes, the names of a direct start, the server's seed, launch id and payload) and where hr_core answers (its status and report).
+
+**Entry stub**:
+The few instructions the launcher writes into the starting game, in a page that cannot be written afterwards, and points the exe's entry at: they load hr_core through the game's own imports, call it with the launch block, then go on to the game's entry. When the load fails they wait up to 120 seconds for the launcher to end the game, then end it themselves.
+
+**Payload**:
+Optional code the server may name in a launch, which hr_core runs after the fixes only when it is signed with the key built into the release; a fork or a local build has no key and accepts none, and the launcher never fetches one for it.
+_Avoid_: plugin, module
+
+**Heartbeat tag**:
+A few bytes a game's heartbeat may carry to show the server that it runs with the payload. Only a payload makes one: without a payload there is no tag.
+
 **Game check**:
 The launcher's read-only checks of the game's install (the code calls it the install check), shown on the Hunt now pages as one line with a button that fixes the first problem; a red one stops **Start Game**.
 
