@@ -16,6 +16,15 @@ public class WebViewRecoveryTests
     public void APageBuiltAgainKeepsTheRouteOfTheApp(string? source, string? route) =>
         Assert.Equal(route, Resurgence.Launcher.MainWindow.Route(source is null ? null : new Uri(source)));
 
+    // #1831: a page whose browser has not started is never laid out in a minimized window (WebView2 makes its Direct3D device then, which fails without a drawing area and closed a launcher started minimized); a started one only hides (#1171)
+    [Theory]
+    [InlineData(System.Windows.WindowState.Minimized, false, System.Windows.Visibility.Collapsed)]
+    [InlineData(System.Windows.WindowState.Minimized, true, System.Windows.Visibility.Hidden)]
+    [InlineData(System.Windows.WindowState.Normal, false, System.Windows.Visibility.Visible)]
+    [InlineData(System.Windows.WindowState.Maximized, true, System.Windows.Visibility.Visible)]
+    public void APageStartsOnlyInAWindowThatIsShown(System.Windows.WindowState window, bool started, System.Windows.Visibility expected) =>
+        Assert.Equal(expected, MainWindow.PageVisibility(window, started));
+
     [Theory]
     [InlineData(CoreWebView2ProcessFailedKind.RenderProcessExited, "reload")]
     [InlineData(CoreWebView2ProcessFailedKind.RenderProcessUnresponsive, "reload")]
