@@ -61,16 +61,16 @@ public class UsedUpStacksTests : StateTestBase
     const string Kept = "1:0/3 2:1/1 3:0/2 6:0/0 7:0/0 8:0/0 9:16/1 10:2/ 11:8/1";  // the rows of Make that no rule of #1802 may delete
 
     [Fact]
-    public void TheLastUnitUsedByEvent6DeletesAConsumableAndAStackWithUnitsKeepsItsRow()
+    public void TheLastUnitUsedByEvent6KeepsTheRowAtZeroInTheHuntAndTheNextConnectsReportDeletesIt()
     {
         Make();
         Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 1}"""), O("""{"event": 6, "item": "3", "parent_item": "", "quantity": 1}"""));
-        Assert.Null(Row(2));
-        Assert.Equal("0/1", Row(3));  // 1 unit left: kept
+        Assert.Equal("0/0", Row(2));  // the game still holds the record: the guid is not freed for the next delivery
+        Assert.Equal("0/1", Row(3));  // 1 unit left
         Hb(O("""{"event": 6, "item": "3", "parent_item": "", "quantity": 1}"""), O("""{"event": 6, "item": "9", "parent_item": "", "quantity": 1}"""));
-        Assert.Null(Row(3));
-        Assert.Null(Row(9));  // equipped when used up: no dangling equipped item at the next connect
-        Assert.Equal("1 4 5 6 7 8 10 11", Listed());
+        Assert.Equal("0/0 0/0", $"{Row(3)} {Row(9)}");  // 9 was equipped: slot 0, no dangling equipped item
+        Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 0}"""), O("""{"event": 6, "item": "3", "parent_item": "", "quantity": 0}"""), O("""{"event": 6, "item": "9", "parent_item": "", "quantity": 0}"""));
+        Assert.Equal("1 4 5 6 7 8 10 11", Listed());  // the next connect lists the rest (4 and 5 are reported the same way)
     }
 
     [Fact]
@@ -96,24 +96,29 @@ public class UsedUpStacksTests : StateTestBase
     }
 
     [Fact]
-    public void AnEvent33ThatTakesTheLastUnitDeletesTheSourceAndOneThatLeavesAUnitDoesNot()
+    public void AnEvent33ThatTakesTheLastUnitLeavesTheSourceAtZeroUntilItsReport()
     {
         Make();
         Hb(O("""{"event": 33, "item_from": "3", "quantity": 1, "item_to": "1"}"""));
         Assert.Equal("0/1", Row(3));
         Assert.Equal("0/4", Row(1));
         Hb(O("""{"event": 33, "item_from": "3", "quantity": 1, "item_to": "1"}"""));
-        Assert.Null(Row(3));
+        Assert.Equal("0/0", Row(3));
         Assert.Equal("0/5", Row(1));
+        Hb(O("""{"event": 6, "item": "3", "parent_item": "", "quantity": 0}"""));
+        Assert.Null(Row(3));
     }
 
     [Fact]
-    public void AnEvent6ThatTakesMoreThanTheStackHoldsDeletesIt()
+    public void AnEvent6ThatTakesMoreThanTheStackHoldsLeavesItBelowZeroAndItsReportDeletesIt()
     {
         Make();
         Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 5}"""), O("""{"event": 6, "item": "11", "parent_item": "", "quantity": 5}"""));
-        Assert.Null(Row(2));  // a consumable below 0 goes
+        Assert.Equal("0/-4", Row(2));
         Assert.Equal("0/-4", Row(11));  // ammunition stays (in the lodge, as before)
+        Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 0}"""), O("""{"event": 6, "item": "11", "parent_item": "", "quantity": 0}"""));
+        Assert.Null(Row(2));  // a consumable below 0 goes
+        Assert.Equal("0/-4", Row(11));
     }
 
     [Fact]
@@ -123,7 +128,9 @@ public class UsedUpStacksTests : StateTestBase
         using (var con = state.Store.Open(ME))
             foreach (var guid in new long[] { 1, 2, 4, 5 })
                 PlayerRows.MarkBought(con, guid, 801, "gm", 100, 1);
-        Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 1}"""));  // used up
+        Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 1}"""));  // used up: the row waits for the game's report
+        Assert.Equal([1, 2, 4, 5], Purchases());
+        Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 0}"""));
         Assert.Equal([1, 4, 5], Purchases());
         state.DeleteUsedUpStacks(apply: false);
         Assert.Equal([1, 4, 5], Purchases());

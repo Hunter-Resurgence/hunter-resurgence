@@ -706,7 +706,9 @@ public class InventoryTests : StateTestBase
         Hb(O("""{"event": 6, "item": "200", "quantity": 10}"""), O("""{"event": 6, "item": "100", "quantity": 1}"""),
            O("""{"event": 6, "item": "999", "quantity": 1}"""));
         var items = Items();
-        Assert.False(items.ContainsKey("200"));  // used up: the row is deleted (#1802)
+        Eq("0", items["200"]!["units"]);  // used up: the row stays at 0 until the game's quantity-0 report at the next connect deletes it (#1802)
+        Hb(O("""{"event": 6, "item": "200", "parent_item": "", "quantity": 0}"""));
+        Assert.False(Items().ContainsKey("200"));
         Eq("null", items["100"]!["units"]);
     }
 

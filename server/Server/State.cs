@@ -176,7 +176,7 @@ public sealed partial class State
     /// Updates queued by earlier heartbeats come first. A harvest (event 3) gets its trophy score (update 6) in the
     /// *next* heartbeat and its gold (update 15, new balance) in this one; a photo request (event 4) gets its upload URL
     /// (update 11) right away. An item consumed (event 6) loses `quantity` units (a negative quantity
-    /// refills); at 0 a stack that <paramref name="dropsWhenUsedUp"/> names is deleted (<see cref="DropUsedUp"/>), any other moves to slot 0 like the client's record.
+    /// refills); at 0 a stack moves to slot 0 like the client's record and stays until the next connect: the game's own report of it with quantity 0 deletes it when <paramref name="dropsWhenUsedUp"/> names it (<see cref="DropUsedUp"/>).
     /// uploadUrl(photo_id, part) builds the local upload URL. harvestPage(event3, spawn_event7, expedition_id,
     /// reserve_id, score, score_type) builds the /game/user/harvest/&lt;kill_id&gt; reply stored for the kill, in the
     /// latest expedition. trophy(event3, spawn_event7, event22, last_hit) returns (score, score_type, css).
@@ -256,7 +256,8 @@ public sealed partial class State
                     con.Exec("UPDATE items SET units = CASE WHEN units - ?1 > units THEN MAX(units, MIN(units - ?1, ?3)) ELSE units - ?1 END, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END"
                              + $" WHERE account_id = $a AND guid = ?2 AND units IS NOT NULL AND {Shown}", G(e, "quantity", 0), guid, cap);
                 }
-                DropUsedUp(con, guid, dropsWhenUsedUp);
+                else
+                    DropUsedUp(con, guid, dropsWhenUsedUp);  // the game holds no units of this row: its guid can go
             }
             else if (Is(e["event"], 23) && Py.IsDigit(Py.Str(G(e, "item", ""))) && e["metadata"] is JsonObject hit && hit.ContainsKey("bear_baited"))
             {
@@ -320,7 +321,7 @@ public sealed partial class State
                 equippedMoved |= was is long before && (Equips(before) || Equips(Py.L(e["slot"])));
             }
             else if (Is(e["event"], 33))
-                MoveUnits(con, e, dropsWhenUsedUp);
+                MoveUnits(con, e);
             else if (Is(e["event"], 3))
                 StoreHarvest(con, e, trophy, ammoCheck, harvestPage, gmMultiplier, gmEvent, gold => updates.Add(gold));
             // the hunt's photos are all asked for (this request is already counted)
@@ -454,8 +455,8 @@ public sealed partial class State
 
     /// <summary>Event 33 `{item_from, quantity, item_to?}`: `quantity` units leave a stack and join `item_to`, another stack of the
     /// same item. Nothing moves when a stack is not the account's, has no units, holds fewer than `quantity`, the two are one, or
-    /// `item_to` is missing (ponytail: how the client splits a stack into a new one is not known, no stack is made up). A source left with 0 units is deleted when <paramref name="dropsWhenUsedUp"/> names it (<see cref="DropUsedUp"/>).</summary>
-    static void MoveUnits(Db con, JsonObject e, Func<long, bool> dropsWhenUsedUp)
+    /// `item_to` is missing (ponytail: how the client splits a stack into a new one is not known, no stack is made up). A source left with 0 units moves to slot 0 and stays: its guid is the game's until the next connect (<see cref="DropUsedUp"/>).</summary>
+    static void MoveUnits(Db con, JsonObject e)
     {
         var quantity = Py.IsNum(e["quantity"]) ? (long)Py.D(e["quantity"]) : 0;
         if (ItemGuid(e["item_from"]) is not { } fromGuid || ItemGuid(e["item_to"]) is not { } to || to == fromGuid || quantity <= 0
@@ -463,11 +464,11 @@ public sealed partial class State
             || con.Exec($"UPDATE items SET units = units + ? WHERE account_id = $a AND guid = ? AND item_id = ? AND units IS NOT NULL AND {Shown}", quantity, to, source[0]) == 0)
             return;
         con.Exec("UPDATE items SET units = units - ?1, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END WHERE account_id = $a AND guid = ?2", quantity, fromGuid);
-        DropUsedUp(con, fromGuid, dropsWhenUsedUp);
     }
 
     /// <summary>Deletes the account's row <paramref name="guid"/> when it has 0 units or fewer (event 6 can take more than the stack holds) and <paramref name="dropsWhenUsedUp"/> names its item (<see cref="DropsWhenUsedUp"/>): the one place a used-up stack goes, for
-    /// event 6 (also the game's own quantity-0 report at a connect), event 33 and the feeders' refill (#1802). A row with units, with null units or of a kept item is never touched.</summary>
+    /// the game's own event 6 report with quantity 0 and the feeders' refill outside a hunt (#1802). Never for a use in a running hunt (event 6 with a quantity, event 33, a refill during a hunt): the game still holds the stack's units, and the guid (the account's MAX(guid) + 1) would go to
+    /// the next item delivered, which the game's next use of the old stack would then spend. A row with units, with null units or of a kept item is never touched.</summary>
     internal static void DropUsedUp(Db con, long guid, Func<long, bool> dropsWhenUsedUp)
     {
         if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units <= 0", guid) is long itemId && dropsWhenUsedUp(itemId))
