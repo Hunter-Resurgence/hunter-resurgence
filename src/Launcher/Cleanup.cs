@@ -18,13 +18,17 @@ static class Cleanup
 
     static bool Same(string? a, string? b) => a is not null && b is not null && string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>An old program: <c>play.exe</c> next to its <c>settings.json</c> (the old kit's zip), or an <c>resurgence-launcher.exe</c> that is not in the folder of <paramref name="self"/> (this install).</summary>
+    /// <summary>The launcher in <paramref name="dir"/> is of the other profile than <paramref name="self"/> (<see cref="LauncherProfile"/>, by the settings.json beside each exe): a staging launcher is no old install of the real one, nor the reverse.</summary>
+    static bool OtherProfile(string dir, string self) =>
+        Settings.Load(Path.Combine(dir, "settings.json")).Staging != Settings.Load(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(self))!, "settings.json")).Staging;
+
+    /// <summary>An old program: <c>play.exe</c> next to its <c>settings.json</c> (the old kit's zip), or an <c>resurgence-launcher.exe</c> of this profile that is not in the folder of <paramref name="self"/> (this install).</summary>
     public static bool IsOld(string exe, string self)
     {
         var name = Path.GetFileName(exe);
         var dir = Path.GetDirectoryName(Path.GetFullPath(exe))!;
         if (name.Equals("play.exe", StringComparison.OrdinalIgnoreCase)) return File.Exists(Path.Combine(dir, "settings.json"));
-        return name.Equals("resurgence-launcher.exe", StringComparison.OrdinalIgnoreCase) && !Same(dir, Path.GetDirectoryName(self));
+        return name.Equals("resurgence-launcher.exe", StringComparison.OrdinalIgnoreCase) && !Same(dir, Path.GetDirectoryName(self)) && !OtherProfile(dir, self);
     }
 
     static string? PathOf(Process p)
@@ -64,7 +68,7 @@ static class Cleanup
     {
         var selfDir = Path.GetDirectoryName(self);
         return [.. roots.Where(Directory.Exists).SelectMany(r => OldZips.Select(z => (Dir: Path.Combine(r, z.Folder), z.Exe)))
-            .Where(z => File.Exists(Path.Combine(z.Dir, z.Exe)) && !Same(z.Dir, selfDir)).Select(z => z.Dir).Distinct(StringComparer.OrdinalIgnoreCase)];
+            .Where(z => File.Exists(Path.Combine(z.Dir, z.Exe)) && !Same(z.Dir, selfDir) && !(z.Exe == "resurgence-launcher.exe" && OtherProfile(z.Dir, self))).Select(z => z.Dir).Distinct(StringComparer.OrdinalIgnoreCase)];
     }
 
     /// <summary>Where old folders are looked for: Downloads, the desktop and the folder above each running old program's folder.</summary>
@@ -116,7 +120,7 @@ static class Cleanup
     internal static readonly TimeSpan RefusedFor = TimeSpan.FromSeconds(2);
 
     /// <summary>Velopack's uninstall step: what the old connection setup left (<see cref="LegacyCleanup.Remove"/>: the hosts block, the authority, the certificate's key and its folder), the link scheme and,
-    /// when <paramref name="deleteData"/> says yes, <paramref name="dataDir"/> (<c>%APPDATA%\hunter-resurgence</c>; the question has a default of No and the hook is stopped after 30 seconds, so no answer keeps the data) and with it
+    /// when <paramref name="deleteData"/> says yes, <paramref name="dataDir"/> (the profile's own folder, <c>%APPDATA%\hunter-resurgence</c>; the question has a default of No and the hook is stopped after 30 seconds, so no answer keeps the data) and with it
     /// the device key named <paramref name="deviceKey"/> (<see cref="DeviceKey.Forget"/>). Each step alone: one that fails (a Windows prompt the player refused) does not stop the others.</summary>
     public static void Uninstall(LegacyCleanup.Place place, RegistryKey root, string dataDir, Func<bool> deleteData, string deviceKey)
     {

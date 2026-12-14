@@ -246,13 +246,14 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Coś poszło nie tak podczas tworzenia sesji gry. Odśwież listę serwerów i spróbuj dołączyć do innej gry.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Gra jest już uruchomiona.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopia gry nadal działa w tle bez okna, prawdopodobnie po awarii. Zamknij ją i uruchom grę ponownie.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Działa kopia gry, której ten launcher nie uruchomił (inny launcher, Steam, skrót albo ten sam launcher przed ponownym uruchomieniem), albo inny launcher właśnie uruchamia grę. Zamknij tę grę samodzielnie lub chwilę poczekaj, a potem uruchom ponownie.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Gra już się uruchamia.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Za mało wolnej pamięci, aby uruchomić grę. Zamknij inne programy i spróbuj ponownie.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Nie udało się przygotować pliku renderera wydajnościowego w folderze gry, ponieważ przytrzymuje go inny program. Gra nie została uruchomiona: poczekaj chwilę i spróbuj ponownie.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zamknij grę</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Gra jest zamknięta. Uruchom ją ponownie stąd.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>System Windows nie mógł zakończyć gry. Uruchom komputer ponownie.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Gra działa z uprawnieniami administratora. Zamknij ją w Menedżerze zadań lub uruchom launcher jako administrator.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>System Windows nie może zakończyć niektórych kopii gry działających w tle. To nie jest sama gra i grę nadal można uruchomić. Ponowne uruchomienie komputera je usuwa. Prawdopodobną przyczyną jest nakładka (Discord, NVIDIA, Steam, …): wyłącz ją w ustawieniach tego programu.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zamykanie gry…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zamykanie poprzedniej gry…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Nie znaleziono gry. Sprawdź jej folder w ustawieniach.</value></data>

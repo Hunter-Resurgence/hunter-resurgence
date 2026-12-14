@@ -107,7 +107,7 @@ public class FolderActionTests : IDisposable
         using var held = client.Start();
         using var window = reporter.Start($"-p {held.Id}");
         var b = new LauncherBridge(() => new(game, client.Exe), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), _ => true, LauncherFakes.Up, LauncherFakes.Signed, null,
-            appData: appData, blocks: e => GameFiles.ClientBlocks(e, reporterAge: TimeSpan.Zero));
+            appData: appData, blocks: e => GameFiles.ClientBlocks(e, reporterAge: TimeSpan.Zero, own: [held.Id]));
 
         Assert.True(b.ClearCache("game").Ok);
 
