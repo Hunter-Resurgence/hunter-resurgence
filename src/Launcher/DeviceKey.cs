@@ -274,7 +274,7 @@ public sealed class DeviceKeySource(Func<DeviceKey?> open, Func<DeviceKey, Devic
 /// <summary>The proof of the device key the launcher's session carries (docs/launcher.md#device-key): the cookie <c>hr_bound</c> on <b>every</b> request with the session cookie, so that the server's rule E (a session used with a live proof
 /// and without the cookie within 5 minutes) never sees a real launcher on its "without" side. The value is the last proof this process got, live or run out (the server counts one that ran out for neither side), or `pending` before the first.
 /// A new one is fetched in the background, never inside a request: when the last is 10 minutes old (the age is the tick count, which goes on while the PC sleeps; the PC's clock is never read), from <c>/auth/device/refresh</c>
-/// (a nonce signed with the key; <c>/auth/device/bind</c> for a session that has no key or lost it), under its own 30-second limit. A failed fetch keeps the last proof and tries again after 1, 2, 4, 8, then 10 minutes; a key that
+/// (a nonce signed with the key; the same signed nonce goes to <c>/auth/device/bind</c> only after a 409 for a session bound to a different key), under its own 30-second limit. A failed fetch keeps the last proof and tries again after 1, 2, 4, 8, then 10 minutes; a key that
 /// cannot sign 3 times in a row is made again once. The server's 404 (binding off, an older server) or a launcher without a key asks again in an hour; a refused key once a day.</summary>
 /// <param name="keys">The device key (null: none on this PC).</param>
 /// <param name="ticks">Milliseconds that go on through sleep (<see cref="Environment.TickCount64"/>; the tests pass theirs).</param>

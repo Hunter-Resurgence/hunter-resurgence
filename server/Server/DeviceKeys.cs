@@ -149,7 +149,17 @@ public static class DeviceKeys
         if (SignIn.CookieOf(r, SignIn.SessionCookie) is not { } cookie) return Json(401, new() { ["status"] = "signed_out" });
         if (state.Store.FindWebSession(cookie) is not { } s)
             return state.Store.LockedSession(cookie) ? Json(403, new() { ["status"] = "locked" }) : Json(401, new() { ["status"] = "signed_out" });  // the session stays for /auth/me to end with `locked`
-        if (!Bindable(s, r.Header("User-Agent"))) return Json(404, new() { ["status"] = "off" });
+        if (!Bindable(s, r.Header("User-Agent")))
+        {
+            // a launcher asking about a session with no kind that the website served: its own old session, once a copier loaded one website page with the stolen cookie (it stays unbound and its launcher gets this 404 for good), or a website session
+            if (s.Kind is null && s.Browser is not null && StatsApi.LauncherAtLeast(r.Header("User-Agent"), FirstLauncher))
+            {
+                state.Guard.Log($"session guard: account {s.Account}, session {s.Hash[..8]}, a launcher asks to bind a session without a kind that the website served, not bound");
+                if (state.Guard.Once("key website " + s.Hash, 86400))
+                    state.Guard.Raise(s.Account, "\U0001F511", "Launcher asks to bind a session the website served", s.Created, new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn), [("browser", s.Label), ("now", "not bound: a copied launcher cookie used on the website, or a website session")]);
+            }
+            return Json(404, new() { ["status"] = "off" });
+        }
         var (now, store) = ((long)state.Clock(), state.Store);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string? F(string k) => form.TryGetValue(k, out var v) ? v[0] : null;

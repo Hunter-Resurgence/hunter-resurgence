@@ -1751,6 +1751,28 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestALauncherAskingToBindASessionTheWebsiteServedGetsThe404AndTheSessionRaisesOneAlertADay()
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        var account = state.Store.NextServerId();
+        state.CreateAccount(account, "Old", null);
+        var stolen = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // an old launcher session, then a copier loaded one website page with it
+        state.Store.SetBrowser(Store.Hash(stolen), "Chrome|Windows|d", "Chrome 144 \u00b7 Windows", "en");
+
+        Assert.Equal(404, (await DevicePost(stolen, "/auth/device/refresh", agent: "curl/8.5.0")).Status);  // not a launcher: nothing to say
+        Assert.Empty(alerts);
+        for (var i = 0; i < 3; i++, now += 3700) Assert.Equal(404, (await DevicePost(stolen, "/auth/device/refresh", agent: Launcher068)).Status);  // the owner's launcher, every hour
+        var alert = Assert.Single(alerts);
+        Assert.Contains("Launcher asks to bind a session the website served", alert);
+        now += 86400;
+        Assert.Equal(404, (await DevicePost(stolen, "/auth/device/refresh", agent: Launcher068)).Status);
+        Assert.Equal(2, alerts.Count);
+    }
+
+    [Fact]
     public async Task TestASessionTakesANewKeyOnceIn30DaysWithTheAlertAndRefusesTheNext()
     {
         var now = state.Clock();

@@ -251,7 +251,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
 
     /// <summary>A session whose `hr_bound` goes from a live proof back to one that is not (an old proof, `pending`) within <see cref="KeyBothSeconds"/> twice, at least 2 minutes and at most this many seconds apart, raises 🔑: a copier
     /// that sends a made-up `hr_bound` next to the real launcher. One launcher run never goes back (it only ever replaces `pending` or a run-out proof by a live one), and a restart goes back once but is followed by a live proof newer
-    /// than any before (the old process is gone): a newer live proof takes the step back it follows away again, so restarts, however close, never add up. A copier next to a launcher is followed by the launcher's own proof again, the same one.
+    /// than any before (the old process is gone): a newer live proof clears every step back remembered so far, so restarts, however close, never add up. A copier's two steps count only within one proof window: the launcher's next fetch (every 10 minutes) clears them.
     /// A proof that runs out while the network is down is such a step only 15 minutes after the last live one was fetched.</summary>
     public const int BackSeconds = 600;
 
