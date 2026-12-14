@@ -567,8 +567,10 @@ public class ProblemReportTests
         File.WriteAllText(netlog, "CGameStateRun::OnEnter()\nWM_CLOSE\n");
         File.SetLastWriteTimeUtc(netlog, DateTime.UtcNow.AddMinutes(1)); // the game writes its log while the run lasts: newer than the run's start
         var rest = new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance);
-        var b = new LauncherBridge(() => new(temp.Path, Path.Combine(temp.Path, "client.exe")), rest, _ => true, LauncherFakes.Up, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1),
-            find: _ => new GameProcess(() => window, () => code));
+        var exe = Path.Combine(temp.Path, "client.exe");
+        File.WriteAllText(exe, "");
+        var b = new LauncherBridge(() => new(temp.Path, exe), rest, _ => false, _ => new GameProcess(() => window, () => code), LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false);
+        Assert.True(b.StartGame("srv://x").Ok);
         await b.WhenGameExitsAsync().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(expected, b.LastRun!.QuitCleanly);
     }
@@ -613,12 +615,11 @@ public class ProblemReportTests
         var shown = 0;
         for (var i = 0; i < 12; i++)
         {
-            // the process appears late (the first look finds none), shows a window on the third look, and ends with code 3
-            var runs = new Queue<bool>([false, true, true, true, true, false]);
-            var looks = 0;
-            var b = new LauncherBridge(() => new("dir", "client.exe"), rest, _ => runs.Count > 0 && runs.Dequeue(), LauncherFakes.Up, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1),
-                find: _ => new GameProcess(() => ++looks > 2, () => runs.Count == 0 ? 3 : null), history: history);
+            // the game shows a window on the third look and ends with code 3 a few looks later
+            var (looks, exitLooks) = (0, 0);
+            var b = new LauncherBridge(() => LauncherFakes.Install, rest, _ => false, _ => new GameProcess(() => ++looks > 2, () => ++exitLooks > 6 ? 3 : null), LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false, history: history);
             Assert.Null(b.LastRun);
+            Assert.True(b.StartGame("srv://x").Ok);
             Assert.NotNull(await b.WhenGameExitsAsync().WaitAsync(TimeSpan.FromSeconds(10)));
             var run = b.LastRun!;
             Assert.True(run.WindowSeen);
@@ -632,12 +633,13 @@ public class ProblemReportTests
         Assert.Equal(3, saved[^1].ExitCode);
         Assert.True(saved[^1].WindowSeen);
 
-        // a game that never shows a window, and a game that never appears records nothing more
-        var quiet = new LauncherBridge(() => new("dir", "client.exe"), rest, new Queue<bool>([true, true, false]) is var q ? _ => q.Count > 0 && q.Dequeue() : null!, LauncherFakes.Up, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1),
-            find: _ => new GameProcess(() => false, () => 0), history: history);
+        // a game that never shows a window, and a launcher that started no game records nothing more
+        var polls = 0;
+        var quiet = new LauncherBridge(() => LauncherFakes.Install, rest, _ => false, _ => new GameProcess(() => false, () => ++polls > 3 ? 0 : null), LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false, history: history);
+        Assert.True(quiet.StartGame("srv://x").Ok);
         await quiet.WhenGameExitsAsync();
         Assert.Equal("nowindow", quiet.LastRun!.Trigger);
-        var never = new LauncherBridge(() => new("dir", "client.exe"), rest, _ => false, LauncherFakes.Up, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), appearWithin: TimeSpan.FromMilliseconds(5), history: history);
+        var never = new LauncherBridge(() => LauncherFakes.Install, rest, _ => false, LauncherFakes.Up, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), history: history);
         Assert.Null(await never.WhenGameExitsAsync());
         Assert.Null(never.LastRun);
         Assert.Equal("nowindow", history.Load()[^1].Trigger);
@@ -672,6 +674,41 @@ public class ProblemReportTests
         IReadOnlyList<GameRun> later = [new(DateTimeOffset.UtcNow.AddMinutes(5), TimeSpan.FromSeconds(3), 3, true)];
         Assert.DoesNotContain(Read(Make(temp, g.Install, runs: () => later, dumps: _ => Directory.GetFiles(dumps)).Build("manual").Path).Keys, k => k.EndsWith(".dmp"));
         Assert.Contains("crash dump", Make(temp, g.Install, runs: () => ran, dumps: _ => throw new IOException()).Build("manual").Missing);
+    }
+
+    // #1812: with two launchers on one PC a dump of the exe's name can be the other launcher's game: only the dump of the process this run started goes in
+    [Fact]
+    public void OnlyTheCrashDumpOfTheProcessTheRunStartedIsAttached()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var g = NewGame(temp);
+        var dir = Path.Combine(temp.Path, "dumps");
+        var start = DateTimeOffset.UtcNow.AddMinutes(-30);
+        string Dump(string name, int minutesAfterStart)
+        {
+            var path = Path.Combine(dir, name);
+            Files.Write(path, name);
+            File.SetLastWriteTimeUtc(path, start.UtcDateTime.AddMinutes(minutesAfterStart));
+            return path;
+        }
+        IReadOnlyList<GameRun> ran = [new(start, TimeSpan.FromSeconds(3), 3, true, Pid: 100)];
+        var mine = Dump("client.exe.100.dmp", 1);
+        var another = Dump("client.exe.200.dmp", 2); // newer, named for another process: another launcher's game
+        var late = Dump("memory.dmp", 20); // names no process, written long after this run ended: a later game's
+
+        var report = Make(temp, g.Install, runs: () => ran, dumps: _ => [another, late, mine]).Build("exitcode");
+        Assert.Contains("game/client.exe.100.dmp", report.Files);
+        Assert.DoesNotContain(report.Files, f => f.EndsWith("200.dmp") || f.EndsWith("memory.dmp"));
+
+        // a dump that names no process counts while it is the run's time (one game runs at a time), and the other process's still does not
+        var within = Dump("memory.dmp", 1);
+        var inRun = Make(temp, g.Install, runs: () => ran, dumps: _ => [another, within]).Build("exitcode");
+        Assert.Contains("game/memory.dmp", inRun.Files);
+        Assert.DoesNotContain("game/client.exe.200.dmp", inRun.Files);
+
+        // an older record has no process id: every dump since the start counts, as before
+        IReadOnlyList<GameRun> older = [new(start, TimeSpan.FromSeconds(3), 3, true)];
+        Assert.Contains("game/client.exe.200.dmp", Make(temp, g.Install, runs: () => older, dumps: _ => [mine, another]).Build("exitcode").Files);
     }
 
     /// <summary>Application Error (1000) as the event reader gives its values: the exe at 0, module, stamp, code, offset at 3, 5, 6, 7 and the process id at 8, a number (its text is decimal, the event viewer's XML shows it in hex).</summary>
@@ -850,21 +887,6 @@ public class ProblemReportTests
             Assert.Contains(report.Missing, m => m.StartsWith("game/client.exe.2.dmp") && m.Contains("fault offset 0012abcd") && m.Contains("process id 2"));
             Assert.Contains("client.exe.2.dmp (it could not be read, fault offset 0012abcd, process id 2)", Read(report.Path)["report.json"]);
         }
-    }
-
-    [Fact]
-    public void ARealProcessGivesItsExitCodeAfterItIsGone()
-    {
-        using var temp = new TempDir("resurgence-test-");
-        var exe = Path.Combine(temp.Path, $"hrtest{Guid.NewGuid():N}.exe");
-        File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), exe);
-        using var p = Process.Start(new ProcessStartInfo(exe, "/c ping -n 3 127.0.0.1 >nul & exit 7") { CreateNoWindow = true, UseShellExecute = false })!;
-        using var game = GameProcess.Find(exe)!;
-        Assert.NotNull(game);
-        Assert.Null(game.ExitCode()); // still running
-        Assert.False(game.WindowVisible());
-        Assert.True(p.WaitForExit(30_000));
-        Assert.Equal(7, game.ExitCode());
     }
 
     sealed class Handler(Func<HttpRequestMessage, byte[], HttpResponseMessage> answer) : HttpMessageHandler

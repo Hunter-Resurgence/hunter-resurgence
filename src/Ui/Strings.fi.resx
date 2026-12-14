@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Pelisession luomisessa tapahtui virhe. Lataa palvelinluettelo uudelleen ja yritä liittyä toiseen peliin.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Peli on jo käynnissä.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopio pelistä on yhä käynnissä taustalla ilman ikkunaa, todennäköisesti kaatumisen jälkeen. Sulje se ja aloita uudelleen.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Käynnissä on peli, jota tämä käynnistäjä ei käynnistänyt (sen käynnisti toinen käynnistäjä, Steam tai pikakuvake), tai toinen käynnistäjä käynnistää peliä juuri nyt. Sulje se peli itse tai odota hetki ja aloita uudelleen.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Vapaata muistia ei ole tarpeeksi pelin käynnistämiseen. Sulje muut ohjelmat ja yritä uudelleen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Suorituskykyrenderöijän tiedostoa ei voitu asettaa pelin kansioon, koska toinen ohjelma pitää sitä hallussaan. Peliä ei käynnistetty: odota hetki ja yritä uudelleen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Sulje peli</value></data>

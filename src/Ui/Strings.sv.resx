@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Något gick fel när din spelsession skulle skapas. Ladda om serverlistan och försök gå med i ett annat spel.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spelet körs redan.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopia av spelet körs fortfarande i bakgrunden utan fönster, troligen efter en krasch. Stäng den och starta igen.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Ett spel körs som den här launchern inte startade (en annan launcher, Steam eller en genväg startade det), eller så startar en annan launcher spelet just nu. Stäng det spelet själv eller vänta ett ögonblick och starta sedan igen.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Det finns inte tillräckligt med ledigt minne för att starta spelet. Stäng andra program och försök igen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Prestandarenderarens fil kunde inte ställas in i spelmappen eftersom ett annat program håller den. Spelet startades inte: vänta en stund och försök igen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Stäng spelet</value></data>

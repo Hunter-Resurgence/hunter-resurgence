@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>При создании игровой сессии что-то пошло не так. Обновите список серверов и попробуйте присоединиться к другой игре.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Игра уже запущена.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Копия игры всё ещё работает в фоне без окна, вероятно, после сбоя. Закройте её и запустите игру снова.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Запущена игра, которую этот лаунчер не запускал (её запустил другой лаунчер, Steam или ярлык), либо другой лаунчер как раз запускает игру. Закройте эту игру сами или подождите немного, затем запустите снова.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Недостаточно свободной памяти для запуска игры. Закройте другие программы и повторите попытку.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Не удалось подготовить файл производительного отрисовщика в папке игры: его удерживает другая программа. Игра не запущена: подождите немного и попробуйте снова.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Закрыть игру</value></data>

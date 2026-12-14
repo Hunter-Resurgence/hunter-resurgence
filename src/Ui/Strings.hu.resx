@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Hiba történt a játékmenet létrehozásakor. Kérjük, töltsd újra a szerverlistát, és próbálj meg egy másik játékhoz csatlakozni.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>A játék már fut.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A játék egy példánya még fut a háttérben ablak nélkül, valószínűleg összeomlás után. Zárd be, és indítsd újra.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Fut egy játék, amelyet ez a launcher nem indított el (másik launcher, a Steam vagy egy parancsikon indította), vagy egy másik launcher éppen most indítja a játékot. Zárd be magad azt a játékot, vagy várj egy kicsit, majd indítsd újra.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Nincs elég szabad memória a játék indításához. Zárd be a többi programot, és próbáld újra.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>A teljesítmény-megjelenítő fájlját nem sikerült beállítani a játék mappájában, mert egy másik program használja. A játék nem indult el: várjon egy kicsit, és próbálja újra.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Játék bezárása</value></data>

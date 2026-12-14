@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Coś poszło nie tak podczas tworzenia sesji gry. Odśwież listę serwerów i spróbuj dołączyć do innej gry.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Gra jest już uruchomiona.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopia gry nadal działa w tle bez okna, prawdopodobnie po awarii. Zamknij ją i uruchom grę ponownie.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Działa gra, której ten launcher nie uruchomił (uruchomił ją inny launcher, Steam lub skrót), albo inny launcher właśnie uruchamia grę. Zamknij tę grę samodzielnie lub chwilę poczekaj, a potem uruchom ponownie.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Za mało wolnej pamięci, aby uruchomić grę. Zamknij inne programy i spróbuj ponownie.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Nie udało się przygotować pliku renderera wydajnościowego w folderze gry, ponieważ przytrzymuje go inny program. Gra nie została uruchomiona: poczekaj chwilę i spróbuj ponownie.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zamknij grę</value></data>

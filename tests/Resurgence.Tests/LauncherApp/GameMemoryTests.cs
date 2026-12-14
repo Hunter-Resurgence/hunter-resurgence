@@ -58,7 +58,8 @@ public class GameMemoryTests
         var reads = 0;
         var polls = 0;
         var game = new GameProcess(() => true, () => reads > ticks || every is not null && ++polls > ticks ? 0 : null, dispose) { Memory = () => { reads++; return memory(); } };
-        var b = new LauncherBridge(() => new("dir", "client.exe"), Rest, _ => true, _ => game, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), find: _ => game, log: log, memoryEvery: every ?? TimeSpan.FromMilliseconds(5));
+        var b = new LauncherBridge(() => LauncherFakes.Install, Rest, _ => false, _ => game, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false, log: log, memoryEvery: every ?? TimeSpan.FromMilliseconds(5));
+        Assert.True(b.StartGame("srv://x").Ok); // the watch follows the game the launcher started, never one found by name
         return (b, log, () => reads);
     }
 
@@ -149,14 +150,11 @@ public class GameMemoryTests
     public void EveryFactoryOfTheRealGameProcessSetsTheMemoryReader()
     {
         using var probe = new Probe();
-        // GameProcess.Start for an exe that is not the known one (Process.Start), and GameProcess.Find (the handle opened by id): neither can be read for the connect result (#1150), so nothing is read from an unknown exe
+        // GameProcess.Start for an exe that is not the known one (Process.Start): it cannot be read for the connect result (#1150), so nothing is read from an unknown exe
         using (var started = GameProcess.Start(probe.Info, null)!)
         {
             AssertReadsMemory(started);
             Assert.Null(started.Read);
-            using var found = GameProcess.Find(probe.Exe)!;
-            AssertReadsMemory(found);
-            Assert.Null(found.Read);
         }
         // the suspended start of the known exe, whose handle the running game owns (SuspendedProcess.Started): its memory reads as the process's own (a 32-bit exe, as the game)
         using var x86 = new Probe(x86: true);

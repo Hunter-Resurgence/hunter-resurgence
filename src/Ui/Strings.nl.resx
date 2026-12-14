@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Er is iets misgegaan bij het maken van je spelsessie. Laad de serverlijst opnieuw en probeer deel te nemen aan een ander spel.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Het spel draait al.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Een kopie van het spel draait nog op de achtergrond zonder venster, waarschijnlijk na een crash. Sluit het af en start opnieuw.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Er draait een spel dat deze launcher niet heeft gestart (een andere launcher, Steam of een snelkoppeling heeft het gestart), of een andere launcher start het spel op dit moment. Sluit dat spel zelf of wacht even en start dan opnieuw.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Er is niet genoeg vrij geheugen om het spel te starten. Sluit andere programma's en probeer het opnieuw.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Het bestand van de prestatie-renderer kon niet worden ingesteld in de spelmap omdat een ander programma het vasthoudt. Het spel is niet gestart: wacht even en probeer het opnieuw.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Spel sluiten</value></data>

@@ -171,25 +171,6 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         SetForegroundWindow(window);
     }
 
-    /// <summary>The process named like the client exe (without extension), or null; the same match as <see cref="GameFiles.ClientRunning"/>.</summary>
-    public static GameProcess? Find(string clientExe)
-    {
-        var all = GameFiles.Named(clientExe);
-        foreach (var other in all.Skip(1)) other.Dispose();
-        if (all.FirstOrDefault() is not { } p) return null;
-        var id = (uint)p.Id;
-        // a handle held from now on: the exit code is read from it after the process is gone (a process looked up by name holds none)
-        var handle = OpenProcess(QueryLimited, false, id);
-        return new(() => HasVisibleWindow(id), () => handle != 0 && GetExitCodeProcess(handle, out var code) && code != StillActive ? unchecked((int)code) : null, () =>
-        {
-            if (handle != 0) CloseHandle(handle);
-            p.Dispose();
-        })
-        {
-            Memory = () => handle != 0 ? GameMemory.Read(handle) : null,
-        };
-    }
-
     internal static bool HasVisibleWindow(uint pid)
     {
         var found = false;

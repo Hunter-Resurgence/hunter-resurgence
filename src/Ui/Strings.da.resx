@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Noget gik galt under oprettelsen af din spilsession. Genindlæs serverlisten, og prøv at deltage i et andet spil.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spillet kører allerede.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopi af spillet kører stadig i baggrunden uden vindue, sandsynligvis efter et nedbrud. Luk den, og start igen.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Et spil kører, som denne launcher ikke har startet (en anden launcher, Steam eller en genvej startede det), eller en anden launcher starter spillet lige nu. Luk det spil selv, eller vent et øjeblik, og start igen.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Der er ikke nok ledig hukommelse til at starte spillet. Luk andre programmer, og prøv igen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Ydelsesrendererens fil kunne ikke sættes op i spilmappen, fordi et andet program holder den. Spillet blev ikke startet: vent lidt og prøv igen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Luk spillet</value></data>

@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Beim Erstellen Ihrer Spielsitzung ist ein Fehler aufgetreten. Bitte laden Sie die Serverliste neu und versuchen Sie, einem anderen Spiel beizutreten.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Das Spiel läuft bereits.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Eine Kopie des Spiels läuft noch ohne Fenster im Hintergrund, wahrscheinlich nach einem Absturz. Schließen Sie sie und starten Sie erneut.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Es läuft ein Spiel, das dieser Launcher nicht gestartet hat (ein anderer Launcher, Steam oder eine Verknüpfung hat es gestartet), oder ein anderer Launcher startet das Spiel gerade. Schließen Sie dieses Spiel selbst oder warten Sie einen Moment und starten Sie dann erneut.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Nicht genug freier Arbeitsspeicher, um das Spiel zu starten. Schließen Sie andere Programme und versuchen Sie es erneut.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Die Datei des Leistungs-Renderers konnte im Spielordner nicht eingerichtet werden, weil ein anderes Programm sie festhält. Das Spiel wurde nicht gestartet: Warten Sie einen Moment und versuchen Sie es erneut.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Spiel schließen</value></data>

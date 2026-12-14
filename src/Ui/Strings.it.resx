@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Qualcosa è andato storto durante la creazione della sessione di gioco. Ricarica la lista dei server e prova a entrare in un’altra partita.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Il gioco è già in esecuzione.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Una copia del gioco è ancora in esecuzione in background senza finestra, probabilmente dopo un arresto anomalo. Chiudila e riavvia.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>È in esecuzione un gioco che questo launcher non ha avviato (l’ha avviato un altro launcher, Steam o un collegamento), oppure un altro launcher sta avviando il gioco in questo momento. Chiudi tu quel gioco o attendi un momento, poi riavvia.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Memoria libera insufficiente per avviare il gioco. Chiudi gli altri programmi e riprova.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Non è stato possibile preparare il file del renderer per le prestazioni nella cartella del gioco perché un altro programma lo tiene bloccato. Il gioco non è stato avviato: attendi un momento e riprova.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Chiudi il gioco</value></data>

@@ -246,6 +246,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Pri ustvarjanju seje igre je prišlo do napake. Osveži seznam strežnikov in se poskusi pridružiti drugi igri.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Igra že teče.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopija igre še vedno teče v ozadju brez okna, verjetno po sesutju. Zaprite jo in zaženite znova.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Teče igra, ki je ta launcher ni zagnal (zagnal jo je drug launcher, Steam ali bližnjica), ali pa drug launcher ravno zdaj zaganja igro. To igro zaprite sami ali malo počakajte in nato zaženite znova.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Za zagon igre ni dovolj prostega pomnilnika. Zaprite druge programe in poskusite znova.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Datoteke upodabljanja za boljšo zmogljivost ni bilo mogoče pripraviti v mapi igre, ker jo drži drug program. Igra ni bila zagnana: počakajte trenutek in poskusite znova.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zapri igro</value></data>
