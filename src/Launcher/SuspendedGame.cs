@@ -14,7 +14,7 @@ public interface ISuspendedGame
     byte[]? Read(uint address, int count);
     /// <summary>Writes over any protection, code included (put back afterwards, the instruction cache flushed); false when it fails.</summary>
     bool Write(uint address, byte[] bytes);
-    /// <summary>A new executable page of at least <paramref name="size"/> bytes (also writable when <paramref name="writable"/>: a page with data the routine changes; a read-write page of data only when not <paramref name="executable"/>); 0 when none.</summary>
+    /// <summary>A new page of at least <paramref name="size"/> bytes: executable (also writable when <paramref name="writable"/>: a page with data the routine changes), or a read-write page of data only when not <paramref name="executable"/>; 0 when none.</summary>
     uint Allocate(int size, bool writable = false, bool executable = true);
     /// <summary>Lets the game run; false when it fails.</summary>
     bool Resume();
