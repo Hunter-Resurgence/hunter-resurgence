@@ -1600,7 +1600,7 @@ public sealed record SpawnFuel(string ExeSha256, uint Site, uint Back, uint Calc
 }
 
 /// <summary>
-/// When the game takes a screenshot (a trophy photo, for example) it copies the frame into a texture the size of the window's current inside, and then copies that texture into a surface of the size the graphics file sets,
+/// When the game takes a screenshot it copies the frame into a texture the size of the window's current inside, and then copies that texture into a surface of the size the graphics file sets,
 /// which it creates once at start. Windows refuses that second copy when the two sizes differ, the game does not look at the answer, and the picture is the surface as it was: black, or the one before. The sizes differ in a window that Windows made smaller
 /// than the file's resolution (a framed window the screen cannot hold, 1920x1071 for a 1920x1080 file) and after a window is maximised or resized during a hunt; Borderless and Fullscreen (Exclusive) starts at the file's size never differ.
 /// At each start of the known exe (<see cref="GameProcess.Patch"/>), while the game is suspended, the launcher changes the one address the game loads the texture's size from, in the function that makes the texture: from the window's current size to the graphics file's width and height
