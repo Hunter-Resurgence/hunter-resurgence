@@ -41,6 +41,9 @@ public sealed partial class State
         return url.LastIndexOf(prefix, StringComparison.Ordinal) is var i and >= 0 && url[(i + prefix.Length)..] is var name && IsOwnPicture(name) ? name : null;
     }
 
+    /// <summary>The file `admin avatar reset` leaves in the account's photo folder: <see cref="SweepAvatars"/> leaves the account alone (its saved data still names the picture the reset removed).</summary>
+    const string ResetMarker = "avatar-reset";
+
     static bool IsOwnPicture(string name) => name == ImportedAvatar || GameAvatarName.IsMatch(name);
 
     /// <summary>When the in-game picture was taken (Unix seconds, the time of its photo); null when the row is gone.</summary>
@@ -211,7 +214,7 @@ public sealed partial class State
         return SetAvatar(account, null, game: true);
     }
 
-    /// <summary>`admin avatars --from-game [--account &lt;id&gt;] [--apply]` (#1782): an account whose avatar is one of the game's list (the default included) and that took a look-at-self picture gets its newest one as its avatar (<see cref="SetAvatar"/>); an account with its own picture (imported or any other address) keeps it, a banned or locked one is left alone.
+    /// <summary>`admin avatars --from-game [--account &lt;id&gt;] [--apply]` (#1782): an account whose avatar is one of the game's list (the default included) and that took a look-at-self picture gets its newest one as its avatar (<see cref="SetAvatar"/>); an account with its own picture (imported, in game or any other address) keeps it, a banned or locked one is left alone. An account that has an in-game picture already is skipped, so a later run never overrides a player who switched back to a listed avatar.
     /// A picture counts when its thumbnail is stored and 242 x 242. One line per account that would change or changed, then the counts. Without `apply` nothing is written.</summary>
     public List<string> BackfillGameAvatars(long? only, bool apply)
     {
@@ -236,6 +239,7 @@ public sealed partial class State
             }
             if (picture is null) continue;
             took++;
+            if (GameAvatar(account) is not null) { kept++; continue; }  // it has its in-game picture already (or switched back to a listed avatar later): never override that choice
             if (new ItemCatalogue(items, avatars).AvatarId(url) is null) kept++;
             else if (Store.Hidden(account)) hidden++;
             else
@@ -266,6 +270,8 @@ public sealed partial class State
         foreach (var row in photos)
             DeletePhoto(account, (long)row[0]);
         Store.SetAvatar(account, ListedAvatarUrl(DefaultAvatar), null);
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, ResetMarker), []);
         return $"{account} {Store.HandleOf(account)}: the default avatar again; {removed} own picture(s) and {photos.Count} look-at-self photo(s) removed";
     }
 
@@ -371,7 +377,7 @@ public sealed partial class State
     }
 
     /// <summary>`admin avatars`: for each account (or `only`) whose avatar is the default or a dead upload link, find the uploaded avatar its restored data names (the default avatar, which a restore writes, is no choice and never names one; with no other avatar in it, the archived
-    /// user id of its claim), download it (<see cref="PictureLinks"/>) and set it as after a restore. A stored picture and a stock avatar other than the default are never touched.
+    /// user id of its claim), download it (<see cref="PictureLinks"/>) and set it as after a restore. A stored picture, a stock avatar other than the default and an account `admin avatar reset` was run for are never touched.
     /// One line per account: id, handle, result. `dry`: nothing is fetched or changed; the line says what would be tried.</summary>
     public async Task<List<string>> SweepAvatars(PictureLinks links, long? only, bool dry)
     {
@@ -379,6 +385,7 @@ public sealed partial class State
         foreach (var (account, url) in Store.AvatarUrls().Where(a => only is null || a.Id == only))
         {
             if (new ItemCatalogue(items, avatars).AvatarId(url) is { } stock ? stock != DefaultAvatar : !url.Contains("/uploads/", StringComparison.Ordinal)) continue;
+            if (File.Exists(Path.Combine(AccountPhotos(account), ResetMarker))) continue;  // an admin reset it: no picture back
             var saved = SavedAvatarLinks(account);
             if (UploadUid(url) is not null) saved.Add(url);
             saved.RemoveAll(u => new ItemCatalogue(items, avatars).AvatarId(u) == DefaultAvatar);  // the stock avatar every account starts with (and a restore writes) is no choice

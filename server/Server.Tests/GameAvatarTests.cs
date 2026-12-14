@@ -167,8 +167,8 @@ public class GameAvatarTests : StateTestBase
         Assert.Empty(GameFiles(52));
         Assert.Empty(GameFiles(54));
         Assert.Equal(["set: 0 account(s) with a listed avatar; 4 took a picture, 3 keep their own picture, 1 banned or locked left alone"], state.BackfillGameAvatars(null, apply: true));  // a second run changes nothing
-        Assert.True(state.SetAvatar(Player, 1000000));
-        Assert.Equal(["50 a would set the picture of photo " + own, "would set: 1 account(s) with a listed avatar; 1 took a picture, 0 keep their own picture, 0 banned or locked left alone"], state.BackfillGameAvatars(Player, apply: false));  // one account only
+        Assert.True(state.SetAvatar(Player, 1000000));  // the player switches back to a listed avatar
+        Assert.Equal(["would set: 0 account(s) with a listed avatar; 1 took a picture, 1 keep their own picture, 0 banned or locked left alone"], state.BackfillGameAvatars(Player, apply: false));  // one account only: his choice stays
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public class GameAvatarTests : StateTestBase
         Assert.Null(choices["imported"]);
         Assert.Null(choices["ingame"]);
         Assert.False(state.SetAvatar(Player, null, game: true));
-        Assert.Empty(Directory.GetFiles(Photos(Player)));  // the look-at-self picture and its thumbnail are gone too
+        Assert.Equal(["avatar-reset"], Directory.GetFiles(Photos(Player)).Select(Path.GetFileName));  // the look-at-self picture and its thumbnail are gone too; the marker stays
         Assert.StartsWith("set: 0 account(s)", state.BackfillGameAvatars(null, apply: true).Last());
     }
 }
