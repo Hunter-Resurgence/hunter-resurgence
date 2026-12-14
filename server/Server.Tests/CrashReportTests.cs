@@ -179,6 +179,32 @@ public class CrashReportTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestTheReportsOfAHeldOrBannedAccountSurviveThePurgeAndAfterTheLiftTheAgeRuleAppliesAgain()
+    {
+        var now = Now;
+        long Old(string handle, string steam)
+        {
+            var id = state.Store.NextServerId();
+            state.CreateAccount(id, handle, steam);
+            var then = now - 40 * 86400L;  // received 40 days ago: in time then
+            Assert.Equal(1, CrashReports.Keep(state.Store, Envelope(("event", Event("e0000001", "error", id, ts: then))), then));
+            return id;
+        }
+        var (held, banned, plain) = (Old("held", "99999999999999981"), Old("banned", "99999999999999982"), Old("plain", "99999999999999983"));
+        state.Store.HoldAccount("99999999999999981", "r");
+        state.Store.Ban("99999999999999982", "r", now);
+        CrashReports.Purge(state.Store, now);
+        Assert.Single(Rows(held));
+        Assert.Single(Rows(banned));
+        Assert.Empty(Rows(plain));
+
+        state.Store.UnholdAccount("99999999999999981");
+        CrashReports.Purge(state.Store, now);
+        Assert.Empty(Rows(held));
+        Assert.Single(Rows(banned));
+    }
+
+    [Fact]
     public void TestAnAccountKeepsItsNewest200()
     {
         CrashReports.Keep(state.Store, Envelope(("event", Event("f0000001", "fatal", player))), Now);

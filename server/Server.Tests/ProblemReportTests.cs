@@ -175,6 +175,30 @@ public class ProblemReportTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestTheReportsOfAHeldOrBannedAccountSurviveThePurgeAndAfterTheLiftTheAgeRuleAppliesAgain()
+    {
+        var reports = new ProblemReports(state, tmp) { MinFreeBytes = 0 };
+        string Old(string handle, string steam)
+        {
+            var id = state.Store.NextServerId();
+            state.CreateAccount(id, handle, steam);
+            return reports.Save(id, "manual", Zip(handle + ".txt"), Now - 31 * 86400L).Reference!;
+        }
+        var (held, banned, plain) = (Old("held", "99999999999999981"), Old("banned", "99999999999999982"), Old("plain", "99999999999999983"));
+        state.Store.HoldAccount("99999999999999981", "r");
+        state.Store.Ban("99999999999999982", "r", Now);
+        reports.Purge(Now);
+        Assert.NotNull(reports.PathOf(held));
+        Assert.NotNull(reports.PathOf(banned));
+        Assert.Null(reports.PathOf(plain));
+
+        state.Store.UnholdAccount("99999999999999981");
+        reports.Purge(Now);
+        Assert.Null(reports.PathOf(held));
+        Assert.NotNull(reports.PathOf(banned));
+    }
+
+    [Fact]
     public void TestAReportOfAnAccountDeletedMeanwhileLeavesNoFile()
     {
         var reports = new ProblemReports(state, tmp) { MinFreeBytes = 0 };

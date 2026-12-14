@@ -284,6 +284,18 @@ public sealed class Store
     // the accounts whose addresses are kept past the 14 days: banned or locked now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
     const string BannedAccounts = "SELECT id FROM accounts WHERE banned <> 0 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
+    // the accounts whose Steam id is held now (#1791, Holds): their addresses and reports are kept like a banned account's, until the hold is lifted
+    const string HeldAccounts = "SELECT a.id FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64";
+    const string KeptForHold = $"(account_id IN ({HeldAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM held_accounts), 0))";
+    /// <summary>The accounts whose reports (problem, crash) and addresses the age purges leave: banned (or locked) and held now.</summary>
+    internal const string KeptAccounts = $"{BannedAccounts} UNION {HeldAccounts}";
+
+    /// <summary>Is the account banned, locked or held now: its evidence is not aged out (<see cref="KeptAccounts"/>).</summary>
+    public bool EvidenceKept(long account)
+    {
+        using var con = Open();
+        return con.Scalar($"SELECT 1 WHERE ? IN ({KeptAccounts})", account) is not null;
+    }
 
     // every rename (#1268): the account, the handle it left and the one it took, when, and by whom (`self` the player, `admin` the operator). The handle left is reserved for that account for `rename_cooldown_days` (Reserved),
     // so nobody else takes it at once. Like friends, no foreign keys (an older server that does not know the table can still delete or re-id the account): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in
@@ -2065,20 +2077,20 @@ public sealed class Store
         PurgeDeletions(now);
     }
 
-    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts.</summary>
+    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.</summary>
     public const int IpDays = 14;
 
     /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
-    /// the addresses of an account that is banned now stay (the next purge after its unban clears them). The number of hunts cleared.</summary>
+    /// the addresses of an account that is banned or held now stay (the next purge after its unban or unhold clears them). The number of hunts cleared.</summary>
     public int ClearOldIps(long now)
     {
         using var con = Open();
         var cutoff = now - (IpDays - 1) * 86400L;
-        con.Exec($"DELETE FROM account_ips WHERE last_ts < ? AND NOT {KeptForBan}", cutoff);
+        con.Exec($"DELETE FROM account_ips WHERE last_ts < ? AND NOT {KeptForBan} AND NOT {KeptForHold}", cutoff);
         con.Exec($"DELETE FROM account_ips WHERE account_id < 0 AND NOT {KeptForBan}");  // what a deleted account's ban kept goes at the first purge after the ban ends, young or old
         // ponytail: one statement over every account (Db refuses that for a per-player table, `Unchecked` does not look): it only blanks a column, and it is cheaper than a call per account
         // ponytail: the purge runs once a day, so the cutoff is a day short of the promise: an address is at most IpDays old when it goes. Run it more often (and cut at IpDays) if a day's slack ever matters
-        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({BannedAccounts})");  // the cutoff is a number, formatted in
+        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAccounts})");  // the cutoff is a number, formatted in
     }
 
     /// <summary>The addresses stored for the account (<see cref="IpBans.Seen"/>): address, first and last seen, newest first.</summary>
