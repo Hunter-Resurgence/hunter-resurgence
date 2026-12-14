@@ -115,12 +115,14 @@ public partial class MainWindow : Window
 
     BlazorWebView NewBlazor()
     {
+        // the load check counts from this page's browser start (BlazorWebViewInitializing): a page built collapsed in a minimized window (the busy-start retry) starts nothing until the window is shown, so no question over a minimized window
+        late.Stop();
         var b = new BlazorWebView { HostPage = @"wwwroot\index.html", Services = services, StartPath = startPath, Visibility = PageVisibility(PageWindow, started: false) };
         b.RootComponents.Add(new RootComponent { Selector = "head::after", ComponentType = typeof(Microsoft.AspNetCore.Components.Web.HeadOutlet) });
         b.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(Routes) });
         b.BlazorWebViewInitializing += (_, e) =>
         {
-            if (!pageLoaded && !late.IsEnabled) late.Start();
+            if (!pageLoaded) late.Start();
             if (LauncherProfile.Current.WebViewFolder is { } folder) e.UserDataFolder = folder;
             if (env.Prefs.DisableGpu) e.EnvironmentOptions = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = WebViewStart.NoGpuArgument };
             // before the browser starts, so that a failed start is heard; once the page has loaded, a control that is created again after a crash (OnProcessFailed) is no start problem: the game's question stays with Closing
