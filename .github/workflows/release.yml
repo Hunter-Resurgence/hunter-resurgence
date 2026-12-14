@@ -45,8 +45,8 @@ jobs:
           if [ "$n" = 1 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; echo "ci passed on main: no second test run"; fi
       - if: steps.ci.outputs.passed != 'true'
         run: dotnet test tests/Resurgence.Tests -c Release
-      - if: steps.ci.outputs.passed != 'true'
-        working-directory: native
+      # always: ci builds hr_core without the key, so only this run tests the keyed DLL that ships
+      - working-directory: native
         run: cargo test --workspace --locked
       # One repository secret per launcher settings.json key. Values are never printed; every key but the links is required, so a missing secret fails the release.
       - name: Write settings.json
