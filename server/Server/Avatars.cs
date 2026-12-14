@@ -1,5 +1,6 @@
-// Player avatars: the picture of an account is one of the game's avatars (`avatar_url` is this server's `<game host>/media/avatar/256/<id>.png`, `face` the 3D head of the same number: <see cref="FaceOf"/>) or the one imported from its backup
-// (`photos/<account>/avatar.jpg`, served at the photo link). What a page is told of it, and the player's own choice.
+// Player avatars: the picture of an account is one of the game's avatars (`avatar_url` is this server's `<game host>/media/avatar/256/<id>.png`, `face` the 3D head of the same number: <see cref="FaceOf"/>), the one imported from its backup
+// (`photos/<account>/avatar.jpg`, served at the photo link) or the one the player took in game (`photos/<account>/avatar-game-<photo id>.jpg`, #1782). What a page is told of it, and the player's own choice.
+using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using Resurgence.Restore;
@@ -10,6 +11,50 @@ public sealed partial class State
 {
     /// <summary>The picture imported from a backup, in the account's photo folder: a stable name, so the link does not depend on where the picture came from.</summary>
     public const string ImportedAvatar = "avatar.jpg";
+
+    /// <summary>The game's look-at-self picture (F2, Space, use key): its `photo_type`. Its 242 x 242 thumbnail becomes the player's avatar (<see cref="AdoptGamePicture"/>); the picture itself (256 x 341) is stored and never listed.</summary>
+    const long LookAtSelf = 9;
+
+    /// <summary>The in-game picture, `avatar-game-&lt;photo id&gt;.jpg` in the account's photo folder: the photo's id is in the name so that a new picture is a new link, which no browser or CDN has kept (the imported avatar's link is kept 4 hours).</summary>
+    const string GameAvatarPrefix = "avatar-game-";
+
+    static readonly Regex GameAvatarName = new(@"\Aavatar-game-([0-9]{1,18})\.jpg\z", RegexOptions.ECMAScript);
+
+    /// <summary>The least time between two avatar changes by in-game pictures of one account; a picture taken sooner is stored as any other and does not change the avatar.</summary>
+    public static readonly TimeSpan GameAvatarEvery = TimeSpan.FromMinutes(5);
+
+    /// <summary>The account's in-game picture: its file name and the id of the photo it was made from (the newest when a crash left two); null without one.</summary>
+    (string Name, long Photo)? GameAvatar(long account)
+    {
+        (string Name, long Photo)? best = null;
+        if (Directory.Exists(AccountPhotos(account)))
+            foreach (var file in Directory.EnumerateFiles(AccountPhotos(account), GameAvatarPrefix + "*.jpg"))
+                if (GameAvatarName.Match(Path.GetFileName(file)) is { Success: true } m && long.Parse(m.Groups[1].Value) is var photo && photo > (best?.Photo ?? -1))
+                    best = (m.Value, photo);
+        return best;
+    }
+
+    /// <summary>The name of the account's own picture `url` is (the imported one or the in-game one), null for any other address.</summary>
+    static string? OwnPictureName(long account, string url)
+    {
+        var prefix = $"{PHOTO_PREFIX}{account}/";
+        return url.LastIndexOf(prefix, StringComparison.Ordinal) is var i and >= 0 && url[(i + prefix.Length)..] is var name && IsOwnPicture(name) ? name : null;
+    }
+
+    /// <summary>The file `admin avatar reset` leaves in the account's photo folder: <see cref="SweepAvatars"/> leaves the account alone (its saved data still names the picture the reset removed).</summary>
+    const string ResetMarker = "avatar-reset";
+
+    /// <summary>Is the own picture `name` the account's avatar now?</summary>
+    bool IsCurrentAvatar(long account, string name) => Store.AvatarUrl(account) is { } url && OwnPictureName(account, url) == name;
+
+    static bool IsOwnPicture(string name) => name == ImportedAvatar || GameAvatarName.IsMatch(name);
+
+    /// <summary>When the in-game picture was taken (Unix seconds, the time of its photo); null when the row is gone.</summary>
+    long? GameAvatarTime(long account, long photo)
+    {
+        using var con = Con(account);
+        return con.Scalar("SELECT ts FROM photos WHERE account_id = $a AND id = ?", photo) is double ts ? (long)ts : null;
+    }
 
     /// <summary>The game's `gender` of the male body (`m` of the avatar list): the original's default, and the body of an archive restore, which has no gender.</summary>
     internal const long MaleBody = 1;
@@ -91,8 +136,8 @@ public sealed partial class State
     public string? AvatarUrl(long account, string site, bool game = false)
     {
         if (Store.AvatarUrl(account) is not { Length: > 0 } url) return null;
-        if (url.EndsWith($"{PHOTO_PREFIX}{account}/{ImportedAvatar}", StringComparison.Ordinal))
-            return HasImportedAvatar(account) ? PhotoUrl(account, ImportedAvatar, site) : null;
+        if (OwnPictureName(account, url) is { } own)
+            return File.Exists(Path.Combine(AccountPhotos(account), own)) ? PhotoUrl(account, own, site) : null;
         return new ItemCatalogue(items, avatars).AvatarId(url) is { } id ? game ? ListedAvatarUrl(id) : $"{site}/images/avatars/256/{id}.png" : null;
     }
 
@@ -103,19 +148,22 @@ public sealed partial class State
         return AvatarEntries.ToLookup(e => e.Item is not { } item || owned.Contains(item));
     }
 
-    /// <summary>`GET /account/avatars`: `{current, ids, locked, imported, face, own}`: the player's avatar (<see cref="AvatarUrl"/>), the ids of the game's avatars it can choose (the free ones, and a store avatar once the account owns its item),
-    /// the others as `[{id, item, name}]` (`item` the store item that unlocks it), the imported picture's link (null without one), the `face` the game draws the player with (a 3D head: the id of the listed avatar of the same number; null for an account with none)
-    /// and `own`: whether the current picture is the imported one.</summary>
+    /// <summary>`GET /account/avatars`: `{current, ids, locked, imported, ingame, ingame_ts, face, own}`: the player's avatar (<see cref="AvatarUrl"/>), the ids of the game's avatars it can choose (the free ones, and a store avatar once the account owns its item),
+    /// the others as `[{id, item, name}]` (`item` the store item that unlocks it), the imported picture's link (null without one), the in-game picture's link (null without one) and the time it was taken (Unix seconds), the `face` the game draws the player with
+    /// (a 3D head: the id of the listed avatar of the same number; null for an account with none) and `own`: whether the current picture is the imported or the in-game one.</summary>
     public JsonObject AvatarChoices(long account, string site)
     {
         var parts = AvatarsByUnlock(account);
         var current = AvatarUrl(account, site);
         var imported = HasImportedAvatar(account) ? PhotoUrl(account, ImportedAvatar, site) : null;
+        var game = GameAvatar(account);
+        var ingame = game is { } g ? PhotoUrl(account, g.Name, site) : null;
         return new()
         {
             ["current"] = current, ["ids"] = new JsonArray([.. parts[true].Select(e => (JsonNode)e.Id)]),
             ["locked"] = new JsonArray([.. parts[false].Select(e => (JsonNode)new JsonObject { ["id"] = e.Id, ["item"] = e.Item, ["name"] = e.Name })]),
-            ["imported"] = imported, ["face"] = FaceOfAccount(account), ["own"] = imported is not null && current == imported,
+            ["imported"] = imported, ["ingame"] = ingame, ["ingame_ts"] = game is { } t ? GameAvatarTime(account, t.Photo) : null,
+            ["face"] = FaceOfAccount(account), ["own"] = current is not null && (current == imported || current == ingame),
         };
     }
 
@@ -130,17 +178,104 @@ public sealed partial class State
         return Py.DumpBytes(list);
     }
 
-    /// <summary>`POST /account/avatar`: the player's avatar becomes the game's avatar `id`, or the imported picture for null. False, and nothing changed, for an id that is not in the list, a store avatar whose item the account does not own
-    /// or for no imported picture. A listed avatar also sets `gender` from its list entry; the imported picture keeps `gender` and `face` when the face is a 3D head of that gender (the head the player chose stays), else it gets that gender's default head.
-    /// It writes what a restore does: `avatar_url`, `face` (always a 3D face), `avatar` and `avatar_id` (the head's picture for the imported one) where the account has them.</summary>
-    public bool SetAvatar(long account, long? id)
+    /// <summary>`POST /account/avatar`: the player's avatar becomes the game's avatar `id`, or for null the imported picture (`game`: the in-game one). False, and nothing changed, for an id that is not in the list, a store avatar whose item the account does not own
+    /// or for no such picture. A listed avatar also sets `gender` from its list entry; a picture keeps `gender` and `face` when the face is a 3D head of that gender (the head the player chose stays), else it gets that gender's default head.
+    /// It writes what a restore does: `avatar_url`, `face` (always a 3D face), `avatar` and `avatar_id` (the head's picture for a picture) where the account has them.</summary>
+    public bool SetAvatar(long account, long? id, bool game = false)
     {
-        if (id is null ? !HasImportedAvatar(account) : !AvatarsByUnlock(account)[true].Any(e => e.Id == id.Value)) return false;
-        var url = id is { } listed ? ListedAvatarUrl(listed) : PhotoUrl(account, ImportedAvatar);
+        var own = game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null;
+        if (id is null ? own is null : !AvatarsByUnlock(account)[true].Any(e => e.Id == id.Value)) return false;
+        var url = id is { } listed ? ListedAvatarUrl(listed) : PhotoUrl(account, own!);
         var current = GenderOf(account);
         var (face, picture, gender) = id is null && FaceOfAccount(account) is { } kept && KeepsHead(kept, current) ? (kept, kept, current) : AvatarFace(id, current);
         Store.SetAvatar(account, url, face, gender, picture);
         return true;
+    }
+
+    /// <summary>The game uploaded the 242 x 242 thumbnail of a look-at-self picture (<see cref="UploadReply"/>): it becomes the account's in-game picture and its avatar (#1782), as choosing it does (<see cref="SetAvatar"/>: `face` and `gender` stay).
+    /// Nothing happens for another size, for a photo that is no look-at-self picture, for the picture the avatar is made of already (the game's retry) or an older one (a late thumbnail), and within <see cref="GameAvatarEvery"/> of the last change, counted from its file's write time (a restart keeps it).
+    /// The older picture's file is removed. Returns whether the avatar changed.</summary>
+    bool AdoptGamePicture(long account, long photo, byte[] thumbnail)
+    {
+        if (ShotJpeg.Size(thumbnail) is not (242, 242)) return false;
+        using (var con = Con(account))
+            if (con.Scalar("SELECT photo_type FROM photos WHERE account_id = $a AND id = ?", photo) is not LookAtSelf) return false;
+        if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - File.GetLastWriteTimeUtc(Path.Combine(AccountPhotos(account), last.Name)) < GameAvatarEvery)) return false;
+        return WriteGameAvatar(account, photo, thumbnail);
+    }
+
+    /// <summary>Store `jpeg` as the account's in-game picture of this photo, remove the older ones, and make it the avatar.</summary>
+    bool WriteGameAvatar(long account, long photo, byte[] jpeg)
+    {
+        var dir = AccountPhotos(account);
+        var name = $"{GameAvatarPrefix}{photo}.jpg";
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, name) + ".tmp", jpeg);  // a torn write never leaves a picture for good
+        File.Move(Path.Combine(dir, name) + ".tmp", Path.Combine(dir, name), overwrite: true);
+        foreach (var old in Directory.EnumerateFiles(dir, GameAvatarPrefix + "*.jpg").Where(f => Path.GetFileName(f) != name))
+            File.Delete(old);
+        return SetAvatar(account, null, game: true);
+    }
+
+    /// <summary>`admin avatars --from-game [--account &lt;id&gt;] [--apply]` (#1782): an account whose avatar is one of the game's list (the default included) and that took a look-at-self picture gets its newest one as its avatar (<see cref="SetAvatar"/>); an account with its own picture (imported, in game or any other address) keeps it, a banned or locked one is left alone. An account that has an in-game picture already is skipped, so a later run never overrides a player who switched back to a listed avatar.
+    /// A picture counts when its thumbnail is stored and 242 x 242. One line per account that would change or changed, then the counts. Without `apply` nothing is written.</summary>
+    public List<string> BackfillGameAvatars(long? only, bool apply)
+    {
+        var lines = new List<string>();
+        int took = 0, set = 0, kept = 0, hidden = 0;
+        foreach (var (account, url) in Store.AvatarUrls().Where(a => only is null || a.Id == only).OrderBy(a => a.Id))
+        {
+            List<object[]> photos;
+            using (var con = Con(account))
+                photos = con.Rows("SELECT id FROM photos WHERE account_id = $a AND photo_type = ? ORDER BY id DESC", LookAtSelf);
+            byte[]? picture = null;
+            long photo = 0;
+            foreach (var row in photos)
+            {
+                photo = (long)row[0];
+                var path = Path.Combine(AccountPhotos(account), PhotoName(account, photo, LookAtSelf.ToString(CultureInfo.InvariantCulture), "thumb"));
+                if (File.Exists(path) && new FileInfo(path).Length <= PhotoMaxBytes && File.ReadAllBytes(path) is var bytes && ShotJpeg.Size(bytes) is (242, 242))
+                {
+                    picture = bytes;
+                    break;
+                }
+            }
+            if (picture is null) continue;
+            took++;
+            if (GameAvatar(account) is not null) { kept++; continue; }  // it has its in-game picture already (or switched back to a listed avatar later): never override that choice
+            if (new ItemCatalogue(items, avatars).AvatarId(url) is null) kept++;
+            else if (Store.Hidden(account)) hidden++;
+            else
+            {
+                set++;
+                lines.Add($"{account} {Store.HandleOf(account)} {(apply && WriteGameAvatar(account, photo, picture) ? "set" : "would set")} the picture of photo {photo}");
+            }
+        }
+        lines.Add($"{(apply ? "set" : "would set")}: {set} account(s) with a listed avatar; {took} took a picture, {kept} keep their own picture, {hidden} banned or locked left alone");
+        return lines;
+    }
+
+    /// <summary>`admin avatar reset`: the account's avatar is the default listed avatar again and it keeps no own picture: the imported and the in-game picture are removed from the choices (their files), and so are its look-at-self photos, which
+    /// <see cref="BackfillGameAvatars"/> would give back. `face` and `gender` stay (the body does not change). Returns what was removed.</summary>
+    public string ResetAvatar(long account)
+    {
+        var removed = 0;
+        var dir = AccountPhotos(account);
+        if (Directory.Exists(dir))
+            foreach (var f in Directory.EnumerateFiles(dir).Where(f => IsOwnPicture(Path.GetFileName(f))))
+            {
+                File.Delete(f);
+                removed++;
+            }
+        List<object[]> photos;
+        using (var con = Con(account))
+            photos = con.Rows("SELECT id FROM photos WHERE account_id = $a AND photo_type = ?", LookAtSelf);
+        foreach (var row in photos)
+            DeletePhoto(account, (long)row[0]);
+        Store.SetAvatar(account, ListedAvatarUrl(DefaultAvatar), null);
+        Directory.CreateDirectory(dir);
+        File.WriteAllBytes(Path.Combine(dir, ResetMarker), []);
+        return $"{account} {Store.HandleOf(account)}: the default avatar again; {removed} own picture(s) and {photos.Count} look-at-self photo(s) removed";
     }
 
     long GenderOf(long account) => Store.FindAccountJson(account)?["gender"] is { } g && Py.IsNum(g) ? Py.L(g) : 0;
@@ -245,7 +380,7 @@ public sealed partial class State
     }
 
     /// <summary>`admin avatars`: for each account (or `only`) whose avatar is the default or a dead upload link, find the uploaded avatar its restored data names (the default avatar, which a restore writes, is no choice and never names one; with no other avatar in it, the archived
-    /// user id of its claim), download it (<see cref="PictureLinks"/>) and set it as after a restore. A stored picture and a stock avatar other than the default are never touched.
+    /// user id of its claim), download it (<see cref="PictureLinks"/>) and set it as after a restore. A stored picture, a stock avatar other than the default and an account `admin avatar reset` was run for are never touched.
     /// One line per account: id, handle, result. `dry`: nothing is fetched or changed; the line says what would be tried.</summary>
     public async Task<List<string>> SweepAvatars(PictureLinks links, long? only, bool dry)
     {
@@ -253,6 +388,7 @@ public sealed partial class State
         foreach (var (account, url) in Store.AvatarUrls().Where(a => only is null || a.Id == only))
         {
             if (new ItemCatalogue(items, avatars).AvatarId(url) is { } stock ? stock != DefaultAvatar : !url.Contains("/uploads/", StringComparison.Ordinal)) continue;
+            if (File.Exists(Path.Combine(AccountPhotos(account), ResetMarker))) continue;  // an admin reset it: no picture back
             var saved = SavedAvatarLinks(account);
             if (UploadUid(url) is not null) saved.Add(url);
             saved.RemoveAll(u => new ItemCatalogue(items, avatars).AvatarId(u) == DefaultAvatar);  // the stock avatar every account starts with (and a restore writes) is no choice

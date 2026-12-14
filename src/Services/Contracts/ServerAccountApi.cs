@@ -54,7 +54,7 @@ public static class ServerAccountApi
     public const string MessagesReport = "/account/messages/report";
     /// <summary>GET with the cookie: 200 <see cref="ServerAvatars"/>.</summary>
     public const string AvatarChoices = "/account/avatars";
-    /// <summary>POST with <c>X-Requested-With</c> and the form <c>id</c> (an id of <see cref="ServerAvatars.Ids"/>, or <c>imported</c>): chooses the player's avatar, 200 <see cref="ServerAvatars"/>, or 404 for an id that is none of the choices.</summary>
+    /// <summary>POST with <c>X-Requested-With</c> and the form <c>id</c> (an id of <see cref="ServerAvatars.Ids"/>, <c>imported</c> or <c>ingame</c>): chooses the player's avatar, 200 <see cref="ServerAvatars"/>, or 404 for an id that is none of the choices.</summary>
     public const string SetAvatar = "/account/avatar";
     /// <summary>GET with the cookie: 200 <see cref="ServerHeaders"/>, the profile header pictures the player has unlocked and the one chosen.</summary>
     public const string HeaderChoices = "/account/headers";
@@ -214,8 +214,9 @@ public sealed record ServerMissions(ServerMission[] Missions, ServerMissionGroup
     [property: System.Text.Json.Serialization.JsonPropertyName("hide_completed_favourite")] bool HideCompletedFavourite);
 
 /// <summary><see cref="ServerAccountApi.AvatarChoices"/>: <c>Current</c> the player's avatar URL (null for none), <c>Ids</c> the game's avatars the player can choose, <c>Locked</c> the store's avatars it has not unlocked, <c>Imported</c> the link of the picture imported from the player's backup (null without one),
-/// <c>Face</c> the id of the head the game draws the player with (the listed avatar of that id; null for none) and <c>Own</c> true while the current picture is the imported one.</summary>
-public sealed record ServerAvatars(string? Current, long[]? Ids, ServerLockedAvatar[]? Locked, string? Imported, long? Face = null, bool Own = false);
+/// <c>Ingame</c> the link of the picture the player took in game (null without one) and <c>IngameTs</c> the time it was taken (Unix seconds),
+/// <c>Face</c> the id of the head the game draws the player with (the listed avatar of that id; null for none) and <c>Own</c> true while the current picture is the imported or the in-game one.</summary>
+public sealed record ServerAvatars(string? Current, long[]? Ids, ServerLockedAvatar[]? Locked, string? Imported, long? Face = null, bool Own = false, string? Ingame = null, [property: System.Text.Json.Serialization.JsonPropertyName("ingame_ts")] long? IngameTs = null);
 
 /// <summary>A store avatar the player cannot choose yet: its id, the store <c>Item</c> that unlocks it and its name.</summary>
 public sealed record ServerLockedAvatar(long Id, long? Item, string? Name);

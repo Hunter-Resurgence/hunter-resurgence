@@ -7,9 +7,10 @@ public sealed class MockAccountService : IAccountService
 
     public Task<Account> AccountAsync() => Task.FromResult(new Account(avatar));
 
-    // 54 pictures and one locked one
+    // 54 pictures, a picture taken in game (the notice sender's picture stands in for it: the one link the mock can draw) and one locked one
     public Task<IReadOnlyList<AvatarChoice>> AvatarsAsync() =>
-        Task.FromResult<IReadOnlyList<AvatarChoice>>([.. Enumerable.Range(1, 54).Select(i => new AvatarChoice($"avatar-{i:00}", $"Avatar {i}", false)), new("avatar-locked", "Locked Avatar", true, 224)]);
+        Task.FromResult<IReadOnlyList<AvatarChoice>>([.. Enumerable.Range(1, 54).Select(i => new AvatarChoice($"avatar-{i:00}", $"Avatar {i}", false)),
+            new("/images/avatars/256/10000000.png", "", false, FromGame: true, Taken: new DateTime(2026, 12, 13, 18, 30, 0, DateTimeKind.Utc)), new("avatar-locked", "Locked Avatar", true, 224)]);
 
     // what an account that played a while has unlocked; the choice is the visitor's own, as the avatar is
     string? header;

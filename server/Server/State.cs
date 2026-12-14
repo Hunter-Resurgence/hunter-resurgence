@@ -3321,7 +3321,8 @@ public sealed partial class State
     /// <summary>POST of a photo to UploadUrl(): store it, reply like GCS (storage#object). A trophy shot this account took of another member's kill (`taker`, Heartbeat's event 4)
     /// is stored as that member's, in his folder. Each part (the picture or its thumbnail) is stored once and never replaced, so neither the owner nor the taker can change a picture afterwards.
     /// 404, the reply of an unknown id, also for a part already stored with other bytes (the same bytes again answer as the first upload did, whatever the volume's free space), a body that is not a JPEG of a game window's size at most (<see cref="PhotoFits"/>),
-    /// a new part when the data volume would be left with less than <see cref="ShotMinFreeBytes"/> free (with the room kept for pictures whose thumbnails came first), and past the account's daily uploads or bytes (<see cref="PhotoAdmit"/>; a refusal alerts through <see cref="Refused"/>, at most once an hour).</summary>
+    /// a new part when the data volume would be left with less than <see cref="ShotMinFreeBytes"/> free (with the room kept for pictures whose thumbnails came first), and past the account's daily uploads or bytes (<see cref="PhotoAdmit"/>; a refusal alerts through <see cref="Refused"/>, at most once an hour).
+    /// The thumbnail of a look-at-self picture (`photo_type` 9) becomes the account's avatar (<see cref="AdoptGamePicture"/>).</summary>
     public (int Status, byte[] Body) UploadReply(long account, string query, byte[] data)
     {
         var q = Py.ParseQs(query);
@@ -3351,6 +3352,8 @@ public sealed partial class State
             using (var con = Con(owner))
                 name = SavePhoto(con, AccountPhotos(owner), id, data, Admit, part);
         }
+        if (part == "thumb" && !string.IsNullOrEmpty(name))
+            AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
         if (capped)
             Refused(account, $"{PhotoDayCaps.Uploads} photo uploads or {PhotoDayCaps.Bytes >> 20} MiB a day");
         if (string.IsNullOrEmpty(name))
@@ -3375,8 +3378,9 @@ public sealed partial class State
     string AccountPhotos(long account) => Path.Combine(photosDir, account.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>GET &lt;PHOTO_PREFIX&gt;&lt;account id&gt;/&lt;name&gt; → stored file path or null. The URL names the account: a photo
-    /// is a public picture, shown by its link without a token. Null as for a removed picture when that account is banned or locked (<see cref="Store.Hidden"/>).</summary>
-    public string? PhotoFile(string path)
+    /// is a public picture, shown by its link without a token. Null as for a removed picture when that account is banned or locked (<see cref="Store.Hidden"/>),
+    /// and for an in-game avatar picture (#1782) that is not the account's avatar now, unless `viewer` is the account itself.</summary>
+    public string? PhotoFile(string path, long? viewer = null)
     {
         var rest = path.StartsWith(PHOTO_PREFIX, StringComparison.Ordinal) ? path[PHOTO_PREFIX.Length..] : path;
         var slash = rest.IndexOf('/');
@@ -3384,7 +3388,7 @@ public sealed partial class State
             return null;
         var name = rest[(slash + 1)..];
         var f = Path.Combine(AccountPhotos(account), name);
-        return name.IndexOfAny(['/', '\\', ':']) < 0 && File.Exists(f) && !Store.Hidden(account) ? f : null;  // ':' would make it drive-relative
+        return name.IndexOfAny(['/', '\\', ':']) < 0 && File.Exists(f) && !Store.Hidden(account) && (viewer == account || !GameAvatarName.IsMatch(name) || IsCurrentAvatar(account, name)) ? f : null;  // ':' would make it drive-relative
     }
 
     // ---- Python dict/str semantics on JSON values

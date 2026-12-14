@@ -207,14 +207,16 @@ public sealed partial class State
     {
         using var con = Con(account);
         con.Begin();
-        var file = con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photoId) as string;
+        var row = con.Rows("SELECT file, photo_type FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
         var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
         con.Commit();
-        if (file is not null)
-            foreach (var name in new[] { file, ThumbName(file) })
-            {
-                File.Delete(Path.Combine(AccountPhotos(account), name));
-            }
+        var dir = AccountPhotos(account);
+        if (row is null || !Directory.Exists(dir)) return found;  // a photo asked for and never uploaded has no folder
+        // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
+        string[] names = row[0] is string file ? [file, ThumbName(file)]
+            : row[1] is long type ? Directory.EnumerateFiles(dir, $"{photoId}-{type}-*.jpg").Select(f => Path.GetFileName(f)).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n)).ToArray() : [];
+        foreach (var name in names)
+            File.Delete(Path.Combine(dir, name));
         return found;
     }
 
@@ -242,14 +244,14 @@ public sealed partial class State
 
     /// <summary>GET of the website's `/photos/&lt;account&gt;/&lt;name&gt;` by `viewer` (the session's account, if any): the status and the file to send. `Public` says anyone may keep the answer. A gallery picture's display name (<see cref="DisplayName"/>) opens for anyone who has the link, signed in or not (#1573): 404 for a deleted picture, a wrong name
     /// or a banned owner. The stored file names need a viewer (401 without) and every read of another player's counts in <see cref="PictureAllowed"/> (429 past it); a display-link read is not counted (the gallery and hunt reads that hand the names out are limited, and a signed-out read has no account).
-    /// The imported avatar stays everyone's. 404 for no such picture.</summary>
+    /// The imported avatar stays everyone's; the in-game one (`avatar-game-<photo id>.jpg`, #1782) is everyone's while it is the avatar, else its owner's only (<see cref="PhotoFile"/>). 404 for no such picture, and for a banned or locked owner's (<see cref="PhotoFile"/>).</summary>
     public (int Status, string? File, bool Public) WebPhoto(string name, long? viewer)
     {
-        var file = PhotoFile(PHOTO_PREFIX + name);
-        if (file is not null && Path.GetFileName(file) == ImportedAvatar) return (200, file, true);
+        var file = PhotoFile(PHOTO_PREFIX + name, viewer);
         var slash = name.IndexOf('/');
         long owner = 0;
         var parsed = slash >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out owner);
+        if (file is not null && IsOwnPicture(Path.GetFileName(file))) return (200, file, Path.GetFileName(file) == ImportedAvatar || IsCurrentAvatar(owner, Path.GetFileName(file)));
         if (parsed && name.AsSpan(slash + 1).StartsWith("display-", StringComparison.Ordinal))
         {
             return Store.Listed(owner, null) is not null && DisplayedPicture(owner, name[(slash + 1)..]) is { } original ? (200, original, true) : (404, null, false);
