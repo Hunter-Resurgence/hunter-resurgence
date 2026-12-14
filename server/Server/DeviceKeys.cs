@@ -77,6 +77,9 @@ public static class DeviceKeys
     /// <summary>The kind the launcher says its key is: `tpm` or, for anything else, `soft`.</summary>
     public static string Kind(string? kind) => kind == "tpm" ? "tpm" : "soft";
 
+    /// <summary>When the live proof <paramref name="proof"/> runs out (Unix seconds).</summary>
+    public static long Expiry(string? proof) => long.TryParse(proof?.Split('.')[0], out var expires) ? expires : 0;
+
     static string Mac(Store store, string text) => B64(HMACSHA256.HashData(HMACSHA256.HashData(store.JwtKey, "device proof"u8), Encoding.UTF8.GetBytes(text)))[..32];
 
     /// <summary>This run of the server: a nonce is good only in the run that made it, which alone remembers the nonces already used (a restart forgets them).</summary>
@@ -131,9 +134,9 @@ public static class DeviceKeys
     }
 
     /// <summary>`POST /auth/device/refresh` (<paramref name="bind"/> false) and `POST /auth/device/bind` (true), with the session cookie. Without `sig`: `{nonce}`. With the session's key (form `key`, `kind`, `nonce`, `sig` over
-    /// <see cref="NonceText"/>): `{status: ok, bound, expires}`, the proof and its seconds. Refresh with another key or none bound: 409 `{status: bind}` (the nonce is not spent). Bind: an unbound session takes the key; one bound to another
-    /// key takes the new one at most once in <see cref="RekeyDays"/> days with the 🔑 alert, else 409 `{status: refused}` and the alert (once a day for the session). 404 `{status: off}` while `session_bind` is off and for a session that is not an
-    /// app's (a website cookie is never bound); 400 `{status: invalid}` for a bad key, nonce or signature.</summary>
+    /// <see cref="NonceText"/>): `{status: ok, bound, expires}`, the proof and its seconds. Refresh with another key than the bound one: 409 `{status: bind}` (the nonce is not spent); an unbound session is bound by either route. Bind: an
+    /// unbound session takes the key; one bound to another key takes the new one at most once in <see cref="RekeyDays"/> days with the 🔑 alert, else 409 `{status: refused}` and the alert (once a day for the session). 404 `{status: off}` while
+    /// `session_bind` is off and for a session that is not an app's (a website cookie is never bound); 400 `{status: invalid}` for a bad key, nonce or signature.</summary>
     public static Reply Device(State state, Req r, bool bind)
     {
         if (!SignIn.OwnPost(r)) return Json(400, new() { ["status"] = "invalid" });
@@ -148,7 +151,7 @@ public static class DeviceKeys
         if (F("sig") is not { } sig) return Json(200, new() { ["nonce"] = Nonce(store, s.Hash, now) });
         if (F("nonce") is not { } nonce || !NonceOk(store, s.Hash, nonce, now) || Parse(F("key")) is not { } key || !Verify(key, NonceText(nonce), sig))
             return Json(400, new() { ["status"] = "invalid" });
-        if (!bind && s.KeyJkt != key.Jkt) return Json(409, new() { ["status"] = "bind" });
+        if (!bind && s.KeyJkt is not null && s.KeyJkt != key.Jkt) return Json(409, new() { ["status"] = "bind" });  // an unbound session binds here, as at /auth/device/bind: the launcher's first fetch of a session made without a key is one request, not a 409 and a bind
         if (!state.Guard.Once("nonce " + nonce, NonceSeconds)) return Json(400, new() { ["status"] = "invalid" });  // a nonce signs once
         var kind = Kind(F("kind"));
         var evidence = new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn);

@@ -794,15 +794,33 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Empty(alerts);
         Assert.True(Alive(cookie));
 
+        var live = Proof(cookie);  // the launcher's proof of the last 10 minutes: the copier's `pending` comes between its requests, which carry this one again
         for (var i = 0; i < 10; i++, now += 30)  // a copy that sends `pending` next to the running launcher
         {
-            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: live));
             Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: "pending"));
         }
         var back = Assert.Single(alerts);
         Assert.Contains("\U0001F511", back);
         Assert.Contains("Session sends a proof that is not live after a live one", back);
         Assert.True(Alive(cookie));  // alert only
+    }
+
+    [Fact]
+    public void TwoLauncherRestartsWithinTenMinutesRaiseNoAlertBecauseEachIsFollowedByANewerProof()
+    {
+        var cookie = Bound(Account());
+        var proof = Proof(cookie);
+        for (var i = 0; i < 4; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: proof));
+        for (var restart = 0; restart < 2; restart++)  // an update's restart, then the player's own 6 minutes later: `pending`, then the new process's proof
+        {
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: "pending"));
+            now += 1;
+            proof = Proof(cookie);
+            for (var i = 0; i < 12; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: proof));
+        }
+        Assert.Empty(alerts);
+        Assert.True(Alive(cookie));
     }
 
     [Fact]
