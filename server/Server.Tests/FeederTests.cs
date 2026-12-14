@@ -337,10 +337,10 @@ public class FeederTests : StateTestBase
             con.Exec("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, 0, ?, 0)", Start);
         Stock(units: 20);
         Assert.True((bool)Reply(Refill("silver"))["success"]!);  // the website spends the 20 the game still holds: the row stays at 0
-        Hb(O("""{"event": 6, "item": "301", "parent_item": "", "quantity": 10}"""));  // the game uses 10: the server is below 0, the row stays
+        Hb(O("""{"event": 6, "item": "301", "parent_item": "", "quantity": 10}"""));  // the game uses 10 of the 20 the server no longer has: the row stays, at 0
         using (var con = state.Store.Open(ME))
         {
-            Assert.Equal(-10L, con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"));
+            Assert.Equal(0L, con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"));
             var guid = (long)con.Scalar("SELECT MAX(guid) + 1 FROM items WHERE account_id = $a")!;  // a delivery's id (State.NextId)
             Assert.NotEqual(301, guid);
             PlayerRows.AddItem(con, guid, 137, 0, 10, new JsonObject());
@@ -348,6 +348,7 @@ public class FeederTests : StateTestBase
             Hb(O("""{"event": 6, "item": "301", "parent_item": "", "quantity": 10}"""));  // the game uses 10 more of the old stack
             Eq("10", Py.FromSql(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = ?", guid)));
             Assert.NotNull(con.Scalar("SELECT 1 FROM purchases WHERE account_id = $a AND guid = ?", guid));
+            Eq("0", State.Items(con, Start).Single(i => (string)i!["guid"]! == "301")!["units"]);  // what the next connect sends for the old stack (the delivery is guid 302, listed after it): exactly 0, which the game reports back
             Hb(O("""{"event": 6, "item": "301", "parent_item": "", "quantity": 0}"""));  // the next connect's report
             Assert.Null(con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND guid = 301"));
         }

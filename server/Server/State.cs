@@ -176,7 +176,7 @@ public sealed partial class State
     /// Updates queued by earlier heartbeats come first. A harvest (event 3) gets its trophy score (update 6) in the
     /// *next* heartbeat and its gold (update 15, new balance) in this one; a photo request (event 4) gets its upload URL
     /// (update 11) right away. An item consumed (event 6) loses `quantity` units (a negative quantity
-    /// refills); at 0 a stack moves to slot 0 like the client's record and stays until the next connect: the game's own report of it with quantity 0 deletes it when <paramref name="dropsWhenUsedUp"/> names it (<see cref="DropUsedUp"/>).
+    /// refills); at 0 (a consumable never goes below it) a stack moves to slot 0 like the client's record and stays until the next connect: the game's own report of it with quantity 0 deletes it when <paramref name="dropsWhenUsedUp"/> names it (<see cref="DropUsedUp"/>).
     /// uploadUrl(photo_id, part) builds the local upload URL. harvestPage(event3, spawn_event7, expedition_id,
     /// reserve_id, score, score_type) builds the /game/user/harvest/&lt;kill_id&gt; reply stored for the kill, in the
     /// latest expedition. trophy(event3, spawn_event7, event22, last_hit) returns (score, score_type, css).
@@ -255,9 +255,12 @@ public sealed partial class State
                     var cap = con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ?", guid) is long itemId ? box(itemId) ?? 0 : 0;
                     con.Exec("UPDATE items SET units = CASE WHEN units - ?1 > units THEN MAX(units, MIN(units - ?1, ?3)) ELSE units - ?1 END, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END"
                              + $" WHERE account_id = $a AND guid = ?2 AND units IS NOT NULL AND {Shown}", G(e, "quantity", 0), guid, cap);
+                    // a spent consumable stops at 0 (the game reports exactly 0 at a connect, not a negative count); the row and its guid stay until then
+                    if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units < 0", guid) is long spent && dropsWhenUsedUp(spent))
+                        con.Exec("UPDATE items SET units = 0 WHERE account_id = $a AND guid = ?", guid);
                 }
-                else
-                    DropUsedUp(con, guid, dropsWhenUsedUp);  // the game holds no units of this row: its guid can go
+                else if (Py.IsNum(e["quantity"]))
+                    DropUsedUp(con, guid, dropsWhenUsedUp);  // the game's explicit 0: it holds no units of this row, its guid can go (a missing or null quantity is no report)
             }
             else if (Is(e["event"], 23) && Py.IsDigit(Py.Str(G(e, "item", ""))) && e["metadata"] is JsonObject hit && hit.ContainsKey("bear_baited"))
             {

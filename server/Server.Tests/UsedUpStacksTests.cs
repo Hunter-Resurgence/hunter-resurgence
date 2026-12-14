@@ -110,15 +110,25 @@ public class UsedUpStacksTests : StateTestBase
     }
 
     [Fact]
-    public void AnEvent6ThatTakesMoreThanTheStackHoldsLeavesItBelowZeroAndItsReportDeletesIt()
+    public void AnEvent6ThatTakesMoreThanTheStackHoldsStopsAConsumableAtZeroAndItsReportDeletesIt()
     {
         Make();
         Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 5}"""), O("""{"event": 6, "item": "11", "parent_item": "", "quantity": 5}"""));
-        Assert.Equal("0/-4", Row(2));
+        Assert.Equal("0/0", Row(2));  // the game reports exactly 0 at a connect: a negative count would stay
         Assert.Equal("0/-4", Row(11));  // ammunition stays (in the lodge, as before)
         Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 0}"""), O("""{"event": 6, "item": "11", "parent_item": "", "quantity": 0}"""));
         Assert.Null(Row(2));  // a consumable below 0 goes
         Assert.Equal("0/-4", Row(11));
+    }
+
+    [Fact]
+    public void OnlyAnExplicitZeroQuantityIsTheGamesReport()
+    {
+        Make();
+        Hb(O("""{"event": 6, "item": "4", "parent_item": ""}"""), O("""{"event": 6, "item": "4", "parent_item": "", "quantity": null}"""), O("""{"event": 6, "item": "4", "quantity": false}"""));
+        Assert.Equal("1/0", Row(4));
+        Hb(O("""{"event": 6, "item": "4", "parent_item": "", "quantity": 0}"""));
+        Assert.Null(Row(4));
     }
 
     [Fact]
