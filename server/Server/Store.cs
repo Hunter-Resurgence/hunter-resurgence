@@ -286,7 +286,7 @@ public sealed class Store
     const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
     // the accounts whose Steam id is held now (#1791, Holds): their addresses and reports are kept like a banned account's, until the hold is lifted
     const string HeldAccounts = "SELECT a.id FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64";
-    const string KeptForHold = $"(account_id IN ({HeldAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM held_accounts), 0))";
+    const string KeptForHold = $"account_id IN ({HeldAccounts})";
     /// <summary>The accounts whose reports (problem, crash) and addresses the age purges leave: banned (or locked) and held now.</summary>
     internal const string KeptAccounts = $"{BannedAccounts} UNION {HeldAccounts}";
 
