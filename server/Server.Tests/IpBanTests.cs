@@ -927,6 +927,28 @@ public class IpBanTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TheAddressesOfAHeldAccountStayWhileTheHoldLastsAndTheNextPurgeAfterTheUnholdClearsThem()
+    {
+        state.Ips.Seen(one, "203.0.113.7");
+        using (var con = state.Store.Open(one))
+            con.Exec("INSERT INTO expeditions (account_id, start_ts, ip) VALUES ($a, ?, '203.0.113.7')", (long)now);
+        state.Ips.Seen(two, "203.0.113.9");
+        state.Store.HoldAccount(Steam1, "r");
+        now += 40 * Day;
+        state.Store.ClearOldIps((long)now);
+        Assert.Equal(["203.0.113.7"], Of(one));  // kept: held now
+        Assert.Empty(Of(two));  // neither held nor banned: cleared as before
+        using (var con = state.Store.Open(one))
+            Assert.Equal("203.0.113.7", con.Scalar("SELECT ip FROM expeditions WHERE account_id = $a"));  // the hunt's address too
+
+        Assert.True(state.Store.UnholdAccount(Steam1));
+        state.Store.ClearOldIps((long)now);
+        Assert.Empty(Of(one));
+        using (var con = state.Store.Open(one))
+            Assert.Equal(DBNull.Value, con.Scalar("SELECT ip FROM expeditions WHERE account_id = $a"));
+    }
+
+    [Fact]
     public void DeletingAnAccountRemovesItsAddressesExceptForAnActiveBanThatTheNextPurgeAfterTheUnbanClears()
     {
         state.Ips.Seen(one, "203.0.113.7");
