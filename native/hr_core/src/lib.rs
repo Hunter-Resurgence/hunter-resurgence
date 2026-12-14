@@ -19,25 +19,9 @@ mod exports {
     use crate::inproc::InProcGame;
     use crate::patches::{self, Direct, Start};
     use crate::{payload, tag};
-    use core::ffi::c_void;
-    use core::sync::atomic::{AtomicUsize, Ordering, fence};
+    use core::sync::atomic::{Ordering, fence};
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-    use windows_sys::Win32::Foundation::{HINSTANCE, TRUE};
-    use windows_sys::Win32::System::SystemServices::DLL_PROCESS_ATTACH;
     use windows_sys::Win32::System::Threading::{ExitProcess, Sleep};
-    use windows_sys::core::BOOL;
-
-    static MODULE: AtomicUsize = AtomicUsize::new(0);
-
-    /// Runs under the loader lock: it only notes where the DLL is; the work waits for `init`.
-    #[unsafe(no_mangle)]
-    #[allow(non_snake_case)]
-    pub extern "system" fn DllMain(module: HINSTANCE, reason: u32, _reserved: *mut c_void) -> BOOL {
-        if reason == DLL_PROCESS_ATTACH {
-            MODULE.store(module as usize, Ordering::Relaxed);
-        }
-        TRUE
-    }
 
     /// Called by the stub at the exe's entry point: applies the fixes, runs the payload, reports into the block, waits for the launcher's `go`, puts the
     /// entry's bytes back and returns, so the stub goes on to the game's own entry. When the game must not run, it never returns: it waits for the
@@ -110,22 +94,21 @@ mod exports {
         } else {
             Some([0; 32])
         };
-        let Some(exe) = exe else {
-            return shared.report("payload", Line::NotApplied("the exe could not be read"));
+        let mapped = match exe {
+            None => Err("the exe could not be read".to_owned()),
+            Some(exe) => {
+                payload::verify(blob, payload::KEY.as_ref(), payload::MIN_VERSION, now, &exe)
+                    .and_then(|p| {
+                        payload::map(&p).ok_or_else(|| "the payload could not be mapped".to_owned())
+                    })
+            }
         };
-        let entry =
-            match payload::verify(blob, payload::KEY.as_ref(), payload::MIN_VERSION, now, &exe) {
-                Ok(p) => payload::map(&p),
-                Err(why) => return shared.report("payload", Line::NotApplied(&why)),
-            };
-        let Some(entry) = entry else {
-            return shared.report(
-                "payload",
-                Line::NotApplied("the payload could not be mapped"),
-            );
-        };
-        // the code now lives only in its own page
+        // the blob is not kept whatever the outcome: a mapped payload's code lives only in its own page
         game.write(snap.payload, &vec![0; blob.len()]);
+        let entry = match mapped {
+            Ok(entry) => entry,
+            Err(why) => return shared.report("payload", Line::NotApplied(&why)),
+        };
         let context = tag::context(shared.0 as usize as u32, game.image());
         match entry(&context) {
             0 => shared.report("payload", Line::Applied),

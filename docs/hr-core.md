@@ -129,7 +129,7 @@ An optional signed payload: code the server may hand a launch, which `init` runs
 5. `now` is before the expiry (`expired`);
 6. the exe's file hashes to the blob's SHA-256 (`for another exe`; `the exe could not be read` when it cannot be hashed).
 
-**Mapping.** The code is copied to a new page, which is then made executable and read-only (`the payload could not be mapped` when Windows refuses), and the blob's copy in the game is zeroed. The entry is called (stdcall) with a `PayloadContext` (below) and answers:
+**Mapping.** The launcher writes the blob into a read-write page that cannot run. The code is copied to a new page, which is then made executable and read-only (`the payload could not be mapped` when Windows refuses). The blob's copy is zeroed whatever the outcome. The entry is called (stdcall) with a `PayloadContext` (below) and answers:
 
 | Return | |
 |---|---|

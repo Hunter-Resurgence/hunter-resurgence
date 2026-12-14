@@ -231,5 +231,10 @@ fn full() {
             case.name
         );
         same_writes(case, &game);
+        assert_eq!(
+            game.allocated, case.allocated,
+            "full {}: the allocated size differs",
+            case.name
+        );
     }
 }

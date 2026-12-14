@@ -25,7 +25,7 @@ public class HrCoreTests
     sealed class Game(uint image, byte[] memory) : ISuspendedGame
     {
         public byte[] Memory => memory;
-        public readonly List<(uint At, byte[] Bytes, bool Writable)> Pages = [];
+        public readonly List<(uint At, byte[] Bytes, bool Writable, bool Executable)> Pages = [];
         public List<(uint Address, byte[] Bytes)> Writes { get; } = [];
         public bool Resumed, Killed, ResumeFails;
         /// <summary>The game is gone: every read fails.</summary>
@@ -45,7 +45,7 @@ public class HrCoreTests
 
         (uint At, byte[] Bytes)? Find(uint address, int count)
         {
-            foreach (var (at, bytes, _) in Pages)
+            foreach (var (at, bytes, _, _) in Pages)
                 if (address >= at && address - at + count <= bytes.Length) return (at, bytes);
             return null;
         }
@@ -64,10 +64,10 @@ public class HrCoreTests
             else bytes.CopyTo(memory, address - image);
         }
 
-        public uint Allocate(int size, bool writable = false)
+        public uint Allocate(int size, bool writable = false, bool executable = true)
         {
             var at = 268435456 + 1048576 * (uint)Pages.Count;
-            Pages.Add((at, new byte[size], writable));
+            Pages.Add((at, new byte[size], writable, executable));
             return at;
         }
 
@@ -198,8 +198,8 @@ public class HrCoreTests
 
         Assert.Equal(new HrCore.Outcome(true), outcome);
         Assert.False(game.Killed);
-        // the payload in its own writable page, then the block's
-        Assert.Equal([(268435456u, true), (269484032u, true)], game.Pages.Select(p => (p.At, p.Writable)));
+        // the payload in its own data page, then the block's
+        Assert.Equal([(268435456u, true, false), (269484032u, true, true)], game.Pages.Select(p => (p.At, p.Writable, p.Executable)));
         Assert.Equal(payload, game.Pages[0].Bytes);
         var block = game.Block;
         var b = seen!;
@@ -385,7 +385,7 @@ public class HrCoreTests
         Assert.Equal(new HrCore.Outcome(true, null, false, false), refusedOutcome);
 
         // the decompression switch off; no payload; no crash reporter's redirect tried; one lodge patch missing
-        var (off, _, offOutcome) = Logged("decompression\to\t\npayload\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
+        var (off, _, offOutcome) = Logged("decompression\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
         Assert.Equal(["The game's decompression patch is off (server)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values"], off);
         Assert.Equal(new HrCore.Outcome(true), offOutcome);
     }

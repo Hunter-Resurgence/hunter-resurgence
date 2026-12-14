@@ -14,8 +14,8 @@ public interface ISuspendedGame
     byte[]? Read(uint address, int count);
     /// <summary>Writes over any protection, code included (put back afterwards, the instruction cache flushed); false when it fails.</summary>
     bool Write(uint address, byte[] bytes);
-    /// <summary>A new executable page of at least <paramref name="size"/> bytes (also writable when <paramref name="writable"/>: a page with data the routine changes); 0 when none.</summary>
-    uint Allocate(int size, bool writable = false);
+    /// <summary>A new executable page of at least <paramref name="size"/> bytes (also writable when <paramref name="writable"/>: a page with data the routine changes; a read-write page of data only when not <paramref name="executable"/>); 0 when none.</summary>
+    uint Allocate(int size, bool writable = false, bool executable = true);
     /// <summary>Lets the game run; false when it fails.</summary>
     bool Resume();
     /// <summary>Ends the game without letting it run (a game that is not resumed is never left suspended: hr_core refused the start or did not answer, a failed resume or an exception).</summary>
@@ -59,16 +59,17 @@ sealed class SuspendedProcess : ISuspendedGame
 
     public bool Write(uint address, byte[] bytes)
     {
-        if (!VirtualProtectEx(process, (nint)address, bytes.Length, ReadWrite, out var old)) return false;
+        // execute stays allowed: once the game runs, a write (the launch block's go) can share a page with code the game is about to run
+        if (!VirtualProtectEx(process, (nint)address, bytes.Length, ExecuteReadWrite, out var old)) return false;
         var ok = WriteProcessMemory(process, (nint)address, bytes, bytes.Length, out var n) && n == bytes.Length;
         VirtualProtectEx(process, (nint)address, bytes.Length, old, out _);
         if (ok) FlushInstructionCache(process, (nint)address, bytes.Length);
         return ok;
     }
 
-    public uint Allocate(int size, bool writable = false)
+    public uint Allocate(int size, bool writable = false, bool executable = true)
     {
-        var a = VirtualAllocEx(process, 0, size, Commit | Reserve, writable ? ExecuteReadWrite : ExecuteRead);
+        var a = VirtualAllocEx(process, 0, size, Commit | Reserve, !executable ? ReadWrite : writable ? ExecuteReadWrite : ExecuteRead);
         // the game is 32-bit: a page it cannot address is no use (the lowest free one is taken, so this does not happen in practice)
         if ((ulong)a + (ulong)size <= uint.MaxValue) return (uint)a;
         if (a != 0) VirtualFreeEx(process, a, 0, Release);

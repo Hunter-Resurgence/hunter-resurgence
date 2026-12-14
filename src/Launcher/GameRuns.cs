@@ -72,7 +72,9 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
             return StartUnpatched(info, log);
         }
         if (SuspendedProcess.Create(info, log) is not { } game) return null;
-        return Patch(game, null, log, launch: launch, now: now).Resumed ? game.Started() : null;
+        var (resumed, refused, _) = Patch(game, null, log, launch: launch, now: now);
+        if (refused is not null) log?.LogWarning("The game was ended before it ran: {Why}", refused);
+        return resumed ? game.Started() : null;
     }
 
     /// <summary>A direct start (docs/launcher.md#direct-connection) of the known exe (the caller checked its SHA-256): started suspended, pointed at <paramref name="host"/> instead of <paramref name="canonical"/> by the host patch, then patched as <see cref="Start"/>

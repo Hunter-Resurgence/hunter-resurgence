@@ -101,7 +101,8 @@ public static class HrCore
         var blob = request.Launch?.Payload ?? [];
         if (blob.Length > 0)
         {
-            payload = game.Allocate(blob.Length, writable: true);
+            // data until hr_core has checked it and mapped its code into a page of its own
+            payload = game.Allocate(blob.Length, writable: true, executable: false);
             if (payload == 0) return Refuse("no memory could be allocated in the game");
             if (!WriteBack(game, payload, blob)) return Refuse("the payload could not be written");
         }
@@ -172,7 +173,7 @@ public static class HrCore
     {
         switch (id, kind)
         {
-            case ("host_patch", _) or ("payload", 'o'): return;
+            case ("host_patch", _): return;
             case ("crash_redirect", 'a'): log?.LogInformation("The game's crash reporter is redirected to {Host}", host); return;
             case ("crash_redirect", 'n'): log?.LogWarning("The game's crash reporter stays off, the game starts as it is: {Why}", why); return;
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
