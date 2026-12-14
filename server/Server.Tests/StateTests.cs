@@ -698,7 +698,7 @@ public class InventoryTests : StateTestBase
     [Fact]
     public void TestConsumedUnitsFollowEvent6()
     {
-        // 7 shots from a 10-cartridge stack left 3; quantity -7 refilled it
+        // 7 uses of a 10-use stack left 3; quantity -7 refilled it
         Hb(Repeat(O("""{"event": 6, "item": "200", "parent_item": "300", "quantity": 1}"""), 7));
         Eq("3", Items()["200"]!["units"]);
         Hb(O("""{"event": 6, "item": "200", "parent_item": "", "quantity": -7}"""));
@@ -706,7 +706,10 @@ public class InventoryTests : StateTestBase
         Hb(O("""{"event": 6, "item": "200", "quantity": 10}"""), O("""{"event": 6, "item": "100", "quantity": 1}"""),
            O("""{"event": 6, "item": "999", "quantity": 1}"""));
         var items = Items();
-        Eq("[0, 0, null]", T(items["200"]!["units"], items["200"]!["slot"], items["100"]!["units"]));
+        Eq("0", items["200"]!["units"]);  // used up: the row stays at 0 until the game's quantity-0 report at the next connect deletes it (#1802)
+        Hb(O("""{"event": 6, "item": "200", "parent_item": "", "quantity": 0}"""));
+        Assert.False(Items().ContainsKey("200"));
+        Eq("null", items["100"]!["units"]);
     }
 
     [Fact]

@@ -309,9 +309,49 @@ public class FeederTests : StateTestBase
         Eq($"[{Start}, 0]", T(Meta()["delay_start_ts"], Meta()["bait_attractiveness_org"]));
         Eq("415", state.Wallet(ME)["gm"]);
         using (var con = state.Store.Open(ME))
-            Eq("[0, 0]", T(Py.FromSql(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301")), Py.FromSql(con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = 301"))));
+            Assert.Null(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"));  // the used-up bait stack is deleted (#1802)
         Eq("""{"success": false}""", Reply(Refill("silver")));  // no bait left
         Eq("415", state.Wallet(ME)["gm"]);
+    }
+
+    [Fact]
+    public void AUsedUpBaitStackOrPackKeepsItsRowAtZeroWhileAHuntRuns()
+    {
+        Place(O(Broken));
+        using (var con = state.Store.Open(ME))
+        {
+            PlayerRows.AddItem(con, Pack, 787, 0, 1, new JsonObject());
+            con.Exec("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, 0, ?, 0)", Start);  // a hunt, open now
+        }
+        Stock(units: 20);
+        Assert.True((bool)Reply(Refill("pack"))["success"]!);
+        using var check = state.Store.Open(ME);
+        Eq("[0, 0]", T(Py.FromSql(check.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 302")), Py.FromSql(check.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"))));  // the next connect's quantity-0 report deletes them
+    }
+
+    [Fact]
+    public void AGuidTheGameStillHoldsIsNeverFreedForADeliveryInTheHunt()
+    {
+        Place(O(Broken));
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, 0, ?, 0)", Start);
+        Stock(units: 20);
+        Assert.True((bool)Reply(Refill("silver"))["success"]!);  // the website spends the 20 the game still holds: the row stays at 0
+        Hb(O("""{"event": 6, "item": "301", "parent_item": "", "quantity": 10}"""));  // the game uses 10 of the 20 the server no longer has: the row stays, at 0
+        using (var con = state.Store.Open(ME))
+        {
+            Assert.Equal(0L, con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"));
+            var guid = (long)con.Scalar("SELECT MAX(guid) + 1 FROM items WHERE account_id = $a")!;  // a delivery's id (State.NextId)
+            Assert.NotEqual(301, guid);
+            PlayerRows.AddItem(con, guid, 137, 0, 10, new JsonObject());
+            PlayerRows.MarkBought(con, guid, 137, "gm", 50, 1);
+            Hb(O("""{"event": 6, "item": "301", "parent_item": "", "quantity": 10}"""));  // the game uses 10 more of the old stack
+            Eq("10", Py.FromSql(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = ?", guid)));
+            Assert.NotNull(con.Scalar("SELECT 1 FROM purchases WHERE account_id = $a AND guid = ?", guid));
+            Eq("0", State.Items(con, Start).Single(i => (string)i!["guid"]! == "301")!["units"]);  // what the next connect sends for the old stack (the delivery is guid 302, listed after it): exactly 0, which the game reports back
+            Hb(O("""{"event": 6, "item": "301", "parent_item": "", "quantity": 0}"""));  // the next connect's report
+            Assert.Null(con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND guid = 301"));
+        }
     }
 
     [Fact]
@@ -326,6 +366,18 @@ public class FeederTests : StateTestBase
         using (var con = state.Store.Open(ME))
             Eq("[1, 75]", T(Py.FromSql(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 302")), Py.FromSql(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"))));
         Eq("500", state.Wallet(ME)["gm"]);
+    }
+
+    [Fact]
+    public void TheLastUseOfARefillPackDeletesItsRow()
+    {
+        Place(O(Broken));
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddItem(con, Pack, 787, 0, 1, new JsonObject());
+        Stock(units: 100);
+        Assert.True((bool)Reply(Refill("pack"))["success"]!);
+        using var check = state.Store.Open(ME);
+        Assert.Null(check.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 302"));
     }
 
     [Fact]
@@ -373,7 +425,7 @@ public class FeederTests : StateTestBase
 
         Place(Filled(25, Start), guid: 310);
         using (var con = state.Store.Open(ME))
-            con.Exec("UPDATE items SET units = 5 WHERE account_id = $a AND guid = 301");
+            PlayerRows.AddItem(con, Bait, 137, 0, 5, new JsonObject());  // the first stack went with its last unit
         var missing = Reply(Refill("silver", barrel: 310, buy: true));  // 25 needed, 5 owned: one stack of 50 bought
         Eq("[85.0, 510.0, 50]", T(missing["price"], missing["bait_price"], missing["metadata"]!["bait_amount"]));
         Eq("320", state.Wallet(ME)["gm"]);

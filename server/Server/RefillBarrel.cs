@@ -45,6 +45,7 @@ public sealed partial class State
         var metadata = Parse(barrel[1]);
         var now = Clock();
         var stock = BaitStock(con, feeder);
+        var hunting = HuntAlive(con);  // a deleted row's guid is reused by the next item delivered, and the running game would spend that item's units: in a hunt the used-up row waits at 0 and the next connect's quantity-0 report deletes it (#1802)
         var left = Feeders.Left(metadata, now);
         var needed = Math.Clamp(Py.L(request["max_amount"]), 0, Feeders.MaxAmount) - left;
         var owned = stock.Sum(r => (long)r[1]);
@@ -58,6 +59,8 @@ public sealed partial class State
             if (con.Rows($"SELECT guid FROM items WHERE account_id = $a AND item_id IN ({PackIds}) AND units > 0 ORDER BY guid LIMIT 1").FirstOrDefault() is not { } pack)
                 return BUY_FAILED;
             con.Exec("UPDATE items SET units = units - 1, slot = CASE WHEN units - 1 <= 0 THEN 0 ELSE slot END WHERE account_id = $a AND guid = ?", pack[0]);
+            if (!hunting)
+                DropUsedUp(con, (long)pack[0]!, DropsWhenUsedUp);
         }
         else
         {
@@ -90,6 +93,8 @@ public sealed partial class State
         {
             var take = Math.Min(rest, (long)r[1]);
             con.Exec("UPDATE items SET units = units - ?1, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END WHERE account_id = $a AND guid = ?2", take, r[0]);
+            if (!hunting)
+                DropUsedUp(con, (long)r[0]!, DropsWhenUsedUp);
             rest -= take;
         }
         var fields = Feeders.Refill(metadata, left + moved, now)!;  // left + moved is above what is left
