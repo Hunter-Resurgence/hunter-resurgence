@@ -599,7 +599,7 @@ A private copy of the stack on the production VPS, where the operator tries any 
 
   Its own, read-write: `/data` (the volume `staging_serverdata`, the copy) and `staging-web`'s `dataprotection` volume (the cookie-signing keys). A path of `SERVER_DIR` that does not exist on the host makes `up` fail (`create_host_path: false`): it is never created as an empty folder owned by root.
 - **The copy.** [Reset the data](#reset-the-data) fills `/data` from production's newest database backup, scrubbed, and stamps it with an expiry. The server refuses to start without a stamp in the future, and the [wipe](#wipe) empties the volume when the stamp has passed.
-- **What the copy holds.** `state.db` of the backup, with these emptied: the website sessions, the launcher tokens, the device keys, the stored addresses and banned addresses, the crash reports, the read counts, the private messages with their reports and blocks, and the chat conversations kept with restored profiles; the Discord tokens and the address, network and country of the hunts are cleared. The accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay: it is real player data, which is why the hosts are closed and the copy lives 7 days at most (the privacy page, `/your-data`, names it). The data files `catalogue.json`, `avatars.json`, `challenges.json` and, as far as production has them, `mission_rules.json`, `named_animals.json`, `spawn.json`, `mission-texts/`, `item-texts/`, `page-texts/`, `news/` and `archive/archive.db` are copied. Never copied: `games.json` (the multiplayer lobbies' passwords), `telemetry.jsonl`, `misses.jsonl`, `photos/`, `reports/`, `restores/`, `evidence/` and the server's key file (the staging server makes its own). A table added to `server/Server/Store.cs` that holds personal data must be added to the scrub of `staging-reset.sh` in the same change.
+- **What the copy holds.** `state.db` of the backup, with these emptied: the website sessions, the launcher tokens, the device keys, the stored addresses and banned addresses, the crash reports, the read counts, the private messages with their reports and blocks, and the chat conversations kept with restored profiles; the Discord tokens and the address, network and country of the hunts are cleared. The accounts, handles, Steam and Discord ids, inventories, wallets, hunts and moderation records stay: it is real player data, which is why the hosts are closed and the copy lives 7 days at most (the privacy page, `/your-data`, names it). The data files `catalogue.json`, `avatars.json`, `challenges.json` and, as far as production has them, `mission_rules.json`, `named_animals.json`, `spawn.json`, `mission-texts/`, `item-texts/`, `page-texts/`, `news/` and `archive/archive.db` are copied. Never copied: `games.json` (the multiplayer lobbies' passwords), `telemetry.jsonl`, `misses.jsonl`, `photos/`, `reports/`, `restores/`, `evidence/` and the server's key file (the staging server makes its own). The staging containers log to the host's journal, which keeps up to 30 days ([Logs](#logs)): the server's lines about the copy (accounts and handles in a request line) outlive the 7-day copy, within the 30-day log promise of the privacy page. A table added to `server/Server/Store.cs` that holds personal data must be added to the scrub of `staging-reset.sh` in the same change.
 - **The copy expires.** The stamp `/data/expires-at` is the backup's UTC date plus 7 days minus 1 hour (the backup `state-20261214.db` gives `2026-12-20T23:00:00Z`), never the time of the reset. The server reads it only when it starts: a server already running keeps serving past the stamp until the hourly [wipe](#wipe) stops it. The expiry is a promise of the wipe, not of the server.
 - **Disk.** About 4 GB at rest (the database copy, the data files and the archive; pictures and the install are mounted, not copied). A reset needs more while it runs: twice the database for its scratch copy plus twice the database and the data files in the volume, all on the same disk, and it must leave free what production's `upload_min_free_bytes` asks (10 GiB unless set). It refuses when the disk cannot hold that.
 
@@ -649,7 +649,7 @@ Once, from an empty VPS that already runs production ([VPS prerequisites](#vps-p
    docker network create --subnet 172.30.20.0/24 staging-edge
    ```
 
-   Docker refuses fixed addresses on a network without a subnet, and the create fails with an overlap error when another network holds `172.30.20.0/24`: pick another `/24` and use it for every address of `deploy/compose.staging.yml`, `deploy/sites/staging.caddy.example`, the override below and the settings.
+   Docker refuses fixed addresses on a network without a subnet, and the create fails with an overlap error when another network holds `172.30.20.0/24`. Another `/24` is a change merged to `main`, not a local edit: every roll-out copies `main`'s `deploy/compose.staging.yml` over `~/staging/compose.yml`, and `ci` tests the fixed addresses. Change them together in one pull request: in `deploy/compose.staging.yml` the comment of the create command, `FORWARDED_TRUSTED`, `SERVER_URL` and both `ipv4_address` values; every address in `deploy/sites/staging.caddy.example`, the `ci` steps that name the addresses (`.github/workflows/ci.yml`, "Staging proxy routes") and this section; and on the VPS the override and the staging `settings.json` (`trusted_proxies`, `website_peers`).
 4. **Caddy joins it,** with its fixed address, in `~/web/compose.override.yml` (host-only, [VPS prerequisites](#vps-prerequisites); when the file exists, add these keys to it):
 
    ```yaml
@@ -681,10 +681,15 @@ Once, from an empty VPS that already runs production ([VPS prerequisites](#vps-p
 
    `SERVER_DIR` is production's server folder, the one `~/web/.env` names, as an absolute path (no `~`, no relative path: the reset and compose both read it from this file). `SITE_DOMAIN` is optional: the workflow takes the domain of the staging hosts from this file, else from `~/web/.env`. `WEB_IMAGE` and `SERVER_IMAGE` are not written by hand: every roll-out rewrites both lines. Every roll-out also copies `deploy/compose.staging.yml` of `main` over `compose.yml`; the two scripts are not copied by it, so copy them again after a change to them.
 6. **`~/staging/config/settings.json`,** written as [above](#the-staging-settingsjson). It holds no secret; it has to be readable by the server's user (mode 644).
-7. **The Caddy site.** On the operator's PC, copy the example (`cp deploy/sites/staging.caddy.example staging.caddy`) and put the operator's addresses in `staging_gate` (the line `not client_ip 203.0.113.7`: one or more addresses or prefixes, an IPv6 one as a prefix, the same list as the WAF rule), then copy it to the VPS and load it:
+7. **The Caddy site.** On the operator's PC, in the checkout: `cp deploy/sites/staging.caddy.example deploy/sites/staging.caddy` (`.gitignore` ignores `deploy/sites/*.caddy`; the edited file holds the operator's own addresses and is **never committed**, and not kept anywhere else in the checkout). Put the operator's addresses in `staging_gate` (the line `not client_ip 203.0.113.7`: one or more addresses or prefixes, an IPv6 one as a prefix, the same list as the WAF rule), then copy it to the VPS (on the PC):
 
    ```
-   scp staging.caddy deploy@<vps>:web/sites/staging.caddy
+   scp deploy/sites/staging.caddy deploy@<vps>:web/sites/staging.caddy
+   ```
+
+   and load it (on the VPS, as `deploy`):
+
+   ```
    cd ~/web && docker compose exec caddy caddy validate --config /etc/caddy/Caddyfile
    docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
    ```
@@ -750,7 +755,7 @@ sh ~/staging/staging-wipe.sh
 
 ### Clean up images
 
-Every roll-out pulls two images by digest and leaves the previous ones on the host. `deploy-staging` removes none: a removal by digest can also drop a production tag on Docker's containerd image store, so it is a manual step, and a careful one.
+Every roll-out pulls two images by digest. `deploy-staging` removes none: a removal by digest can also drop a production tag on Docker's containerd image store, so it is a manual step, and a careful one. Not all of it is the operator's: `rollout.sh` of a production deploy runs `docker image prune -f`, and on the classic image store an image that has only a digest reference and no container is dangling, so superseded staging images go at the next production deploy anyway (the current ones keep their containers). What stays for the operator: the images on a host with the containerd store, where that prune leaves them, and any between two production deploys.
 
 ```
 cd ~/staging
@@ -768,18 +773,33 @@ Never `docker image prune -a` or `docker system prune` on this host: they remove
 
 ### Tear staging down
 
-In this order; the network goes last, because Caddy cannot start while the override names a missing network.
+In this order. The data goes first, with the scripts that are still there and no compose file or `.env` (which fail to load when no roll-out ever got past its pull); the cron and `~/staging` go only when the volumes are gone, so a copy of the players' data is never left with nothing to wipe it. The network goes last, because Caddy cannot start while the override names a missing network.
 
-1. `crontab -e`: remove the two wipe lines.
-2. `cd ~/staging && docker compose down --volumes`: removes the containers, `staging_serverdata` and `dataprotection`; production's `web_natptstate` is external and stays.
-3. `rm ~/web/sites/staging.caddy`, then `cd ~/web && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
-4. Remove the `staging-edge` keys from `~/web/compose.override.yml` (the file itself when nothing else is in it), then `docker compose up -d caddy` (a second of downtime, as in the setup): Caddy leaves the network.
-5. `docker network rm staging-edge`; `rm -r ~/staging`; remove its images ([Clean up images](#clean-up-images)).
-6. Cloudflare: delete the WAF rule and the two DNS records. On GitHub, if wanted: `git push origin --delete staging` and the `staging` tags of the two packages (the workflow is by hand: nothing runs it, and a run would fail at `~/staging/.env`).
+1. Empty the data: put a past stamp on the volume and run the wipe, as in [Wipe](#wipe):
+
+   ```
+   docker run --rm --user 1654 -v staging_serverdata:/data python:3.12-alpine sh -c 'echo 2000-01-01T00:00:00Z > /data/expires-at'
+   sh ~/staging/staging-wipe.sh
+   ```
+
+2. Remove the containers by their label, then the two volumes by name (production's `web_natptstate` is external and stays):
+
+   ```
+   docker ps -aq --filter label=com.docker.compose.project=staging | xargs -r docker rm -f
+   docker volume rm staging_serverdata staging_dataprotection
+   ```
+
+   (`dataprotection` of the compose file is `staging_dataprotection` for the project; a name that does not exist is only reported.)
+3. Check: `docker volume ls -q --filter name=staging_` prints nothing. If it prints a name, deal with it before going on.
+4. `crontab -e`: remove the two wipe lines.
+5. `rm ~/web/sites/staging.caddy`, then `cd ~/web && docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile`.
+6. Remove the `staging-edge` keys from `~/web/compose.override.yml` (the file itself when nothing else is in it), then `cd ~/web && docker compose up -d caddy` (a second of downtime, as in the setup): Caddy leaves the network.
+7. `docker network rm staging-edge`; `rm -r ~/staging`; remove its images ([Clean up images](#clean-up-images)).
+8. Cloudflare: delete the WAF rule and the two DNS records. On GitHub, if wanted: `git push origin --delete staging` and the `staging` tags of the two packages. Nothing runs the workflow but a person; a run after the tear-down builds and pushes the images, moves `:staging`, then fails at `cd ~/staging` on the VPS.
 
 ### When the workflow refuses
 
-The log line names the reason; nothing was built or changed unless it says otherwise.
+The log line names the reason. The first four rows (up to `no successful ci run`) stop before anything is built; from the `DEPLOY_HOST` row on, the images are built and GHCR's `:staging` tags have moved, though nothing on the VPS has changed until the roll-out reaches its own steps (the compose file and `.env` are replaced only after the pull; the rows from `cannot pull` on say what is in place).
 
 | Message | Cause and fix |
 |---|---|
