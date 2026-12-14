@@ -1600,11 +1600,11 @@ public sealed record SpawnFuel(string ExeSha256, uint Site, uint Back, uint Calc
 }
 
 /// <summary>
-/// When the game takes a screenshot it copies the frame into a texture the size of the window's current inside, and then copies that texture into a surface of the size the graphics file sets,
-/// which it creates once at start. Windows refuses that second copy when the two sizes differ, the game does not look at the answer, and the picture is the surface as it was: black, or the one before. The sizes differ in a window that Windows made smaller
-/// than the file's resolution (a framed window the screen cannot hold, 1920x1071 for a 1920x1080 file) and after a window is maximised or resized during a hunt; Borderless and Fullscreen (Exclusive) starts at the file's size never differ.
+/// Some pictures the game takes of its screen during a hunt could come out black when the game's window was smaller than its resolution (a window the screen cannot fit, 1920x1071 for a 1920x1080 file, or a maximised window).
+/// The game copies the frame into a texture the size of the window's current inside, and then copies that texture into a surface of the size the graphics file sets, which it creates once at start. Windows refuses the second copy when the two sizes differ,
+/// the game does not look at the answer, and the picture is the surface as it was: black, or the one before. Borderless and Fullscreen (Exclusive) starts at the file's size never differ.
 /// At each start of the known exe (<see cref="GameProcess.Patch"/>), while the game is suspended, the launcher changes the one address the game loads the texture's size from, in the function that makes the texture: from the window's current size to the graphics file's width and height
-/// (two neighbouring values, read as a pair as before). The texture then always has the surface's size and the game's own scaling copy of the frame into it fits the frame to that size. Where the sizes were equal nothing changes. Every value is checked before anything is written;
+/// (two neighbouring values, read as a pair as before). The texture then always has the surface's size and the game's own scaling copy of the frame into it fits the frame to that size. Where the sizes already match nothing changes. Every value is checked before anything is written;
 /// on any other exe or any other value nothing is written and the game starts as it is. The new address is the image base plus a fixed offset, so it is computed for each start. Nothing on disk changes.
 /// </summary>
 /// <param name="ExeSha256">The SHA-256 of the exe this applies to (lowercase hex).</param>
@@ -1612,7 +1612,7 @@ public sealed record SpawnFuel(string ExeSha256, uint Site, uint Back, uint Calc
 /// <param name="Source">Offset from the image base of the graphics file's width, followed by its height; the address that replaces the window size's.</param>
 /// <param name="Checks">The places checked before anything is written, in order: the offset from the image base and the expected bytes as hex, where <c>@N</c> stands for the 4 bytes of the image base plus <c>N</c>.
 /// The first holds the site, with the start of the texture function; the second the rest of that function up to its call that creates the texture, which pins how the loaded size is used; the third the code that copies the file's width and height
-/// into the object that creates the surface, and the fourth the creation of the surface from them.</param>
+/// into the object that creates the surface, the fourth the creation of the surface from them, and the fifth the scaling copy's end, which takes the whole frame.</param>
 public sealed record ShotScale(string ExeSha256, uint Site, uint Source, (uint At, string Expected)[] Checks)
 {
     /// <summary>The same exe as the log lock.</summary>
@@ -1625,6 +1625,8 @@ public sealed record ShotScale(string ExeSha256, uint Site, uint Source, (uint A
         (3475877, "8B 15 @15825764 89 56 48 A1 @15825760 89 46 44"),
         // the creation of that surface, at the width and height the object kept
         (3476672, "A1 @14213432 56 8B F1 8B 08 6A 00 8D 56 3C 52 8B 56 44 6A 02 6A 15 52 8B 56 40 52 50 8B 81 90 00 00 00 FF D0"),
+        // after the scaling copy of the frame into the texture (the whole frame: no source rectangle is passed)
+        (5851306, "8B 54 24 10 6A 00 33 C9 89 73 54"),
     ]);
 
     /// <summary>Checks every place, then writes the address; nothing is written unless every check passed. Null when applied, else why not.</summary>
