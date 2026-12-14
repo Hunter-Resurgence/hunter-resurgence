@@ -112,7 +112,7 @@ public sealed class LauncherProfileTests : IDisposable
         using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe")
         {
             ArgumentList = { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Repo.Path(".github", "scripts", "profile-check.ps1"), file },
-            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+            RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true,
         })!;
         p.StandardOutput.ReadToEnd();
         p.WaitForExit();
