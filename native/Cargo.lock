@@ -125,6 +125,9 @@ dependencies = [
 [[package]]
 name = "hr_core_probe"
 version = "0.0.0"
+dependencies = [
+ "windows-sys",
+]
 
 [[package]]
 name = "iced-x86"

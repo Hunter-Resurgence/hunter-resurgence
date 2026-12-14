@@ -48,7 +48,8 @@ impl FakeGame {
 
     /// The bytes at `address` (image or page), as a read would see them.
     pub fn at(&mut self, address: u32, count: usize) -> Vec<u8> {
-        self.read(address, count).expect("outside the fake's memory")
+        self.read(address, count)
+            .expect("outside the fake's memory")
     }
 
     fn in_page(&self, address: u32, count: usize) -> Option<usize> {

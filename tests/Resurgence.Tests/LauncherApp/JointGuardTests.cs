@@ -71,21 +71,6 @@ public class JointGuardTests
         Assert.Equal("E9B5924D039090", Convert.ToHexString(game.Writes[2].Bytes));
     }
 
-    // a start applies the guard with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesTheGuardWithNoCondition()
-    {
-        var known = JointGuard.Known;
-        var memory = new byte[7_700_000]; // past the last checked place
-        foreach (var (at, expected) in known.Checks) H(expected).CopyTo(memory, (int)at);
-        var game = new FakeGame(Image, memory);
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        Assert.Equal([Page, Image + known.RemoveSite, Image + known.Site], game.Writes.Select(w => w.Address));
-        Assert.Contains("The game's joint guard is applied", log.Seen);
-    }
-
     [Theory]
     [InlineData(Image)] // the page above the image
     [InlineData(134217728u)] // the page below the image

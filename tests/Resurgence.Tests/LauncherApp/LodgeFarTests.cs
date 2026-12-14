@@ -115,19 +115,6 @@ public class LodgeFarTests
         Assert.Equal(H("0F 86 BD 00 00 00"), half.Memory[3429635..3429641]);
     }
 
-    // a start applies the patch with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesTheFarLodgePatchWithNoCondition()
-    {
-        var game = Game();
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        foreach (var (site, now) in LodgeFar.Known.Writes)
-            Assert.Contains(game.Writes, w => w.Address == Image + site && w.Bytes.SequenceEqual(H(now)));
-        Assert.Contains("The game's far lodge patch is applied", log.Seen);
-    }
-
     [Fact]
     public void TheOutcomeIsLoggedAndTheLogLockIsIndependent()
     {
@@ -139,27 +126,5 @@ public class LodgeFarTests
         Assert.Empty(refused.Writes.Where(w => LodgeFar.Known.Writes.Any(x => w.Address == Image + x.Site)));
         Assert.Equal("The game's far lodge patch is not applied: check 6 holds other values", log.Seen[0]);
         Assert.True(refused.Resumed);
-    }
-
-    // the join may say the game loads lodges only when every lodge patch applied: one refused patch leaves the other two applied and the answer false
-    [Fact]
-    public void TheLodgePatchesTogetherAreTrueOnlyWhenAllThreeApplied()
-    {
-        static FakeGame All()
-        {
-            var game = new FakeGame(Image, new byte[3_600_000]);
-            foreach (var (at, expected) in LodgeJoin.Known.Checks.Concat(LodgeFlag.Known.Checks).Concat(LodgeFar.Known.Checks)) H(expected).CopyTo(game.Memory, (int)at);
-            return game;
-        }
-        Assert.True(GameProcess.ApplyLodgePatches(All(), null));
-        foreach (var (name, check) in new[] { ("join", LodgeJoin.Known.Checks[0]), ("mark", LodgeFlag.Known.Checks[1]), ("far", LodgeFar.Known.Checks[^1]) })
-        {
-            var game = All();
-            var log = new GooseCallTests.Lines();
-            game.Memory[check.At]++;
-            Assert.False(GameProcess.ApplyLodgePatches(game, log));
-            Assert.Equal(2, log.Seen.Count(l => l.Contains("is applied")));  // the others still apply, each logged
-            Assert.Single(log.Seen, l => l.Contains("is not applied") && l.Contains(name));
-        }
     }
 }

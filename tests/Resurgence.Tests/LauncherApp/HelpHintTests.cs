@@ -90,21 +90,6 @@ public class HelpHintTests
         Assert.Equal(H("9090"), jump[5..]);
     }
 
-    // a start applies the patch with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesTheHintPatchWithNoCondition()
-    {
-        var known = HelpHint.Known;
-        var memory = new byte[7_000_000];
-        foreach (var (at, expected) in known.Checks) H(expected).CopyTo(memory, (int)at);
-        var game = new FakeGame(Image, memory);
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        Assert.Equal([Page, Image + known.Site], game.Writes.Select(w => w.Address));
-        Assert.Contains("The game's help hint patch is applied", log.Seen);
-    }
-
     [Theory]
     [InlineData(Image)] // the page above the image
     [InlineData(134217728u)] // the page below the image

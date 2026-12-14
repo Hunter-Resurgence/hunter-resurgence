@@ -105,42 +105,6 @@ public class DecompressionTests
     }
 
     [Fact]
-    public void ADirectStartAppliesItUnderTheSwitchAKitStartLeavesItOutAndARefusalStillStartsTheGame()
-    {
-        var known = Decompression.Known;
-        FakeGame Started() => Put(HostPatchTests.Game(HostPatch.Known, size: 12_000_000), known);  // past the known places (the session handle is not read)
-        bool Read(FakeGame game) => game.Reads.Any(r => r.Address == Image + known.Site - 15);
-        bool Called(FakeGame game) => game.Writes.Any(w => w.Address == Image + known.Site);
-
-        var direct = Started();
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(direct, (HostPatchTests.Canonical, HostPatchTests.Direct), log));
-        Assert.True(Called(direct));
-        Assert.Contains("The game's decompression patch is applied", log.Seen);
-
-        var off = Started();
-        log = new GooseCallTests.Lines();
-        Assert.True(GameProcess.Patch(off, (HostPatchTests.Canonical, HostPatchTests.Direct), log, compression: false).Resumed);
-        Assert.False(Read(off));
-        Assert.False(Called(off));
-        Assert.Contains("The game's decompression patch is off (server)", log.Seen);
-
-        var kit = Started();
-        log = new GooseCallTests.Lines();
-        Assert.True(GameProcess.Patch(kit, null, log).Resumed);
-        Assert.False(Read(kit));
-        Assert.DoesNotContain(log.Seen, l => l.Contains("decompression", StringComparison.Ordinal));
-
-        var refused = Started();
-        refused.Memory[(int)known.Setup]++;
-        log = new GooseCallTests.Lines();
-        Assert.True(GameProcess.Patch(refused, (HostPatchTests.Canonical, HostPatchTests.Direct), log).Resumed);
-        Assert.False(Called(refused));
-        Assert.False(refused.Killed);
-        Assert.Contains("The game's decompression patch is not applied, the game starts without it: other values in the session setup", log.Seen);
-    }
-
-    [Fact]
     public void TheRoutineFindsWinHttpSetOptionSetsTheOptionAndJumpsToTheSetupAtAnyBase()
     {
         // push "winhttp.dll"; call [GetModuleHandleA]; test; jz; push "WinHttpSetOption"; push eax; call [GetProcAddress]; test; jz; push 4; push &flags; push 118; push [session]; call eax; jmp setup; filler; 3; the two names

@@ -142,18 +142,6 @@ public class ShotScaleTests
         foreach (var (name, place) in OtherPlaces()) foreach (var check in mine) Assert.False(Overlap(place, check), $"{name} overlaps a place this patch checks");
     }
 
-    // a start applies the patch with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesTheScreenshotSizePatchWithNoCondition()
-    {
-        var game = Game();
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        Assert.Contains(game.Writes, w => w.Address == Image + ShotScale.Known.Site && w.Bytes.SequenceEqual(BitConverter.GetBytes(Image + ShotScale.Known.Source)));
-        Assert.Contains("The game's screenshot size patch is applied", log.Seen);
-    }
-
     [Fact]
     public void TheOutcomeIsLoggedAndTheLogLockIsIndependent()
     {

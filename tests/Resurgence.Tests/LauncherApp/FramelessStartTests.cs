@@ -113,30 +113,6 @@ public class FramelessStartTests
         Assert.Equal(Framed, BitConverter.ToUInt32(half.Memory, (int)FramelessStart.Known.Writes[1].Site));
     }
 
-    // the patch is for Borderless starts: a start applies it only when the display mode says so
-    [Fact]
-    public void AStartAppliesItInBorderlessOnlyAndLogsIt()
-    {
-        var off = Game();
-        var offLog = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(off, null, offLog));
-        Assert.Empty(off.Writes.Where(w => FramelessStart.Known.Writes.Any(x => w.Address == Image + x.Site)));
-        Assert.DoesNotContain(offLog.Seen, l => l.Contains("frameless start patch"));
-
-        GameProcess.Frameless = true;
-        try
-        {
-            var on = Game();
-            var log = new GooseCallTests.Lines();
-            Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(on, null, log));
-            Assert.True(on.Resumed);
-            foreach (var (site, now) in FramelessStart.Known.Writes)
-                Assert.Contains(on.Writes, w => w.Address == Image + site && w.Bytes.SequenceEqual(H(now)));
-            Assert.Contains("The game's frameless start patch is applied", log.Seen);
-        }
-        finally { GameProcess.Frameless = false; }
-    }
-
     [Fact]
     public void ARefusedPatchIsLoggedAndTheGameStillStarts()
     {

@@ -219,9 +219,10 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerLaunch>() is { Url.Length: > 0 } launch)
             {
+                if (await GameLaunchOf(launch) is not { } game) return Result.Fail(Failed);
                 urlKnown?.Invoke(launch.Url);
                 // off the UI thread: the launcher may wait for Steam to sign in
-                return await Task.Run(() => bridge.StartGame(launch.Url));
+                return await Task.Run(() => bridge.StartGame(game));
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: "locked" })
@@ -235,6 +236,76 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             log.LogWarning("The server did not answer {Path} ({Reason})", ServerLaunchApi.Launch, e.Message);
         }
         return Result.Fail(Failed);
+    }
+
+    /// <summary>Waits between payload attempts; tests replace it so they do not sleep.</summary>
+    internal Func<TimeSpan, Task> Delay { get; set; } = Task.Delay;
+
+    static readonly TimeSpan[] PayloadWaits = [TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)];
+
+    (string Sha256, byte[] Blob)? payloadCache;
+
+    /// <summary>The start the launch answer describes, or null when the server sent a malformed seed, launch id or payload hash, or the payload could not be fetched: the game is never started half-configured.</summary>
+    async Task<GameLaunch?> GameLaunchOf(ServerLaunch launch)
+    {
+        byte[]? seed = null;
+        if (launch.Seed is { } s)
+        {
+            if (s.Length != 32 || !s.All(Uri.IsHexDigit))
+            {
+                log.LogWarning("The server sent a malformed seed, the start is refused");
+                return null;
+            }
+            seed = Convert.FromHexString(s);
+        }
+        if (launch.LaunchId is { } id && (id.Length is 0 or > 63 || id.Any(c => c is < ' ' or > '~')))
+        {
+            log.LogWarning("The server sent a malformed launch id, the start is refused");
+            return null;
+        }
+        if (launch.Payload is not { } payload) return new(launch.Url, seed, launch.LaunchId);
+        var sha = payload.Sha256;
+        if (sha is not { Length: 64 } || !sha.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f'))
+        {
+            log.LogWarning("The server sent a malformed payload hash, the start is refused");
+            return null;
+        }
+        if (await PayloadAsync(sha) is not { } blob) return null;
+        return new(launch.Url, seed, launch.LaunchId, blob);
+    }
+
+    /// <summary>The payload blob of <paramref name="sha256"/>: the last one fetched is kept, so starting again makes no request. At most three attempts; a transport error, a timeout, a refusal or a body of another hash fails one.</summary>
+    async Task<byte[]?> PayloadAsync(string sha256)
+    {
+        if (payloadCache is { } cached && cached.Sha256 == sha256) return cached.Blob;
+        var reason = "";
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                using var request = cookie.Request(HttpMethod.Get, ServerLaunchApi.Payload + sha256);
+                using var response = await http.SendAsync(request);
+                if (!response.IsSuccessStatusCode) reason = $"status {(int)response.StatusCode}";
+                else
+                {
+                    var blob = await response.Content.ReadAsByteArrayAsync();
+                    if (Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(blob)) == sha256)
+                    {
+                        payloadCache = (sha256, blob);
+                        return blob;
+                    }
+                    reason = "the body has another hash";
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+            {
+                reason = e.Message;
+            }
+            if (attempt == PayloadWaits.Length) break;
+            await Delay(PayloadWaits[attempt]);
+        }
+        log.LogWarning("The payload {Sha256} could not be fetched ({Reason}), the start is refused", sha256, reason);
+        return null;
     }
 
     async Task<ServerLaunchCatalogue> LoadAsync() =>

@@ -61,9 +61,9 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
 
     /// <summary>
     /// Starts the client; null when Windows does not start it. This process is the launcher's own child, so its exit code is known however fast it quit.
-    /// The known exe is started suspended and gets the patches of <see cref="Patch"/>; any other exe starts as it is.
+    /// The known exe is started suspended and gets the patches of <see cref="Patch"/> with the server's <paramref name="launch"/> and time (<paramref name="now"/>, seconds since 1970, 0: not known); any other exe starts as it is.
     /// </summary>
-    public static GameProcess? Start(ProcessStartInfo info, ILogger? log)
+    public static GameProcess? Start(ProcessStartInfo info, ILogger? log, GameLaunch? launch = null, long now = 0)
     {
         var sha = LogLock.Sha256(info.FileName);
         if (sha != LogLock.Known.ExeSha256)
@@ -72,19 +72,19 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
             return StartUnpatched(info, log);
         }
         if (SuspendedProcess.Create(info, log) is not { } game) return null;
-        return Patch(game, null, log).Resumed ? game.Started() : null;
+        return Patch(game, null, log, launch: launch, now: now).Resumed ? game.Started() : null;
     }
 
-    /// <summary>A direct start (docs/launcher.md#direct-connection) of the known exe (the caller checked its SHA-256): started suspended, pointed at <paramref name="host"/> instead of <paramref name="canonical"/> by the host patch, then patched as <see cref="Start(ProcessStartInfo, ILogger?)"/>
-    /// (<paramref name="compression"/>: the server's switch of <see cref="Decompression"/>).</summary>
-    public static GameStart StartDirect(ProcessStartInfo info, string canonical, string host, bool compression, ILogger? log)
+    /// <summary>A direct start (docs/launcher.md#direct-connection) of the known exe (the caller checked its SHA-256): started suspended, pointed at <paramref name="host"/> instead of <paramref name="canonical"/> by the host patch, then patched as <see cref="Start"/>
+    /// (<paramref name="compression"/>: the server's switch of <see cref="Decompression"/>) with the server's <paramref name="launch"/> and time (<paramref name="now"/>, seconds since 1970, 0: not known).</summary>
+    public static GameStart StartDirect(ProcessStartInfo info, string canonical, string host, bool compression, GameLaunch launch, long now, ILogger? log)
     {
         // the crash reporter's redirect (CrashRedirect) is for a start whose arguments turn the reporter off; its DLLs are checked before the game exists (a throw leaves no suspended game), in the folder the loader reads them from
         var off = info.Arguments.Contains(LauncherBridge.NoCrashReports, StringComparison.Ordinal);
         var clean = off && Path.GetDirectoryName(info.FileName) is { } folder && CrashRedirect.Dlls.All(d => CleanDlls.Clean(Path.Combine(folder, d)));
         if (SuspendedProcess.Create(info, log) is not { } game) return new(null);
-        var (resumed, refused, redirected) = Patch(game, (canonical, host), log, off, clean, compression);
-        return new(resumed ? game.Started() : null, refused, redirected);
+        var (resumed, refused, redirected) = Patch(game, (canonical, host), log, off, clean, compression, launch, now);
+        return new(resumed ? game.Started() : null, refused, redirected, Tampered);
     }
 
     /// <summary>Whether the last <see cref="Patch"/> applied all three lodge patches (the join, the mark and the far one): the game then loads a lodge another player's host allows, so a join may say so to the server (<see cref="ILauncherBridge.JoinsLodges"/>). The start that wants the answer (<see cref="LauncherBridge"/>) clears it first and reads it after, on its own thread: a start that does not call <see cref="Patch"/> (another exe) leaves it false.</summary>
@@ -93,17 +93,12 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>Input of <see cref="Patch"/>, set by <see cref="LauncherBridge"/> around a start (false otherwise, and after it): the start's display mode is Borderless, so the window is created without a frame (<see cref="FramelessStart"/>). The start is synchronous, so the thread is the start's.</summary>
     [ThreadStatic] internal static bool Frameless;
 
-    /// <summary>The three lodge patches, each on its own (a refused one is logged and the others still apply); true when all three applied.</summary>
-    internal static bool ApplyLodgePatches(ISuspendedGame game, ILogger? log)
-    {
-        var join = LodgeJoin.Known.ApplyAndLog(game, log);
-        var mark = LodgeFlag.Known.ApplyAndLog(game, log);
-        var far = LodgeFar.Known.ApplyAndLog(game, log);
-        return join && mark && far;
-    }
+    /// <summary>Whether the last <see cref="Patch"/> on this thread was ended by the payload because it found the game's memory changed (<see cref="HrCore.Status.Tampered"/>); cleared by each <see cref="Patch"/>.</summary>
+    [ThreadStatic] internal static bool Tampered;
 
     /// <summary>
-    /// Patches the known exe started suspended and resumes it. In a direct start (<paramref name="direct"/>: the name the game has built in and the one to use) the host patch (<see cref="HostPatch"/>) comes first and must hold: when it refuses,
+    /// Patches the known exe started suspended and resumes it: hr_core applies the patches in the game's own process (<see cref="HrCore"/>, <paramref name="dll"/>: its DLL, default <see cref="HrCore.DllPath"/>), with the server's
+    /// <paramref name="launch"/> (its seed, launch id and payload) and time (<paramref name="now"/>), and the launcher logs each outcome as before. In a direct start (<paramref name="direct"/>: the name the game has built in and the one to use) the host patch (<see cref="HostPatch"/>) comes first and must hold: when it refuses,
     /// the game is ended, never resumed, and the reason returned. Then the goose call patch (<see cref="GooseCall"/>), the rabbit sound patch (<see cref="RabbitSound"/>), the coat table patch (<see cref="CoatTable"/>), the dog answer patch (<see cref="DogAnswer"/>), the joint guard (<see cref="JointGuard"/>), the empty fetch patch (<see cref="EmptyFetch"/>), the shot weapon name patch (<see cref="ShotWeaponName"/>), the help hint patch (<see cref="HelpHint"/>), the confirm kill score patch (<see cref="ConfirmScore"/>), the own-predator patch (<see cref="PredatorSelf"/>), the antler build patch (<see cref="RackDraw"/>), the pellet organ patch (<see cref="PelletOrgans"/>), the lodge join patch (<see cref="LodgeJoin"/>), the lodge mark patch (<see cref="LodgeFlag"/>), the far lodge patch (<see cref="LodgeFar"/>), the lodge visibility patch (<see cref="LodgeVisibility"/>), the lodge recount patch (<see cref="LodgeRecount"/>),
     /// the remote kill patch (<see cref="RemoteKill"/>), the spawn fuel patch (<see cref="SpawnFuel"/>), the screenshot size patch (<see cref="ShotScale"/>), in a Borderless start only (<see cref="Frameless"/>) the frameless start patch (<see cref="FramelessStart"/>),
     /// in a direct start only the key binding patch (<see cref="KeyBindings"/>, under the server's switch like the host patch), the decompression patch (<see cref="Decompression"/>, under that switch too and its own remote switch,
@@ -112,41 +107,15 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// Only the host patch's refusal ends the game on purpose; every other patch that does not apply is logged and the game starts as it is, or with a harmless part of it (the joint guard's remove jump alone changes nothing that works today).
     /// A game that is not resumed, whatever the reason (a refusal, a failed resume, an exception), is ended: it is never left suspended. Redirected: whether the crash reporter's call was retargeted (written and read back); null when the redirect was not tried.
     /// </summary>
-    internal static (bool Resumed, string? Refused, bool? Redirected) Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true)
+    internal static (bool Resumed, string? Refused, bool? Redirected) Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true,
+        GameLaunch? launch = null, long now = 0, string? dll = null)
     {
-        var resumed = false;
-        LodgePatches = false;
-        try
-        {
-            if (direct is { } d && HostPatch.Known.Apply(game, d.Canonical, d.Host) is { } why) return (false, why, null);
-            GooseCall.Known.ApplyAndLog(game, log);
-            RabbitSound.Known.ApplyAndLog(game, log);
-            CoatTable.Known.ApplyAndLog(game, log);
-            DogAnswer.Known.ApplyAndLog(game, log);
-            JointGuard.Known.ApplyAndLog(game, log);
-            EmptyFetch.Known.ApplyAndLog(game, log);
-            ShotWeaponName.Known.ApplyAndLog(game, log);
-            HelpHint.Known.ApplyAndLog(game, log);
-            ConfirmScore.Known.ApplyAndLog(game, log);
-            PredatorSelf.Known.ApplyAndLog(game, log);
-            RackDraw.Known.ApplyAndLog(game, log);
-            PelletOrgans.Known.ApplyAndLog(game, log);
-            LodgePatches = ApplyLodgePatches(game, log);
-            LodgeVisibility.Known.ApplyAndLog(game, log);
-            LodgeRecount.Known.ApplyAndLog(game, log);
-            RemoteKill.Known.ApplyAndLog(game, log);
-            SpawnFuel.Known.ApplyAndLog(game, log);
-            ShotScale.Known.ApplyAndLog(game, log);
-            if (Frameless) FramelessStart.Known.ApplyAndLog(game, log);
-            if (direct is not null)
-            {
-                KeyBindings.Known.ApplyAndLog(game, log);
-                Decompression.Known.ApplyAndLog(game, compression, log);
-            }
-            bool? redirected = direct is { } to && reporterOff ? CrashRedirect.Known.ApplyAndLog(game, to.Host, dllsClean, log) : null;
-            return (resumed = LogLock.Known.ApplyAndResume(game, log), null, redirected);
-        }
-        finally { if (!resumed) game.Kill(); }
+        LodgePatches = Tampered = false;
+        var flags = (direct is null ? 0 : HrCore.Flag.Direct) | (Frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0)
+            | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0);
+        var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now), log, dll);
+        (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
+        return (outcome.Resumed, outcome.Refused, outcome.CrashRedirected);
     }
 
     static GameProcess? StartUnpatched(ProcessStartInfo info, ILogger? log)
@@ -231,8 +200,9 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(nint handle, uint milliseconds);
 }
 
-/// <summary>A direct start: the game, null when it did not start; <paramref name="Refused"/> is why the host patch refused (that game was ended, never resumed); <paramref name="CrashRedirected"/> whether the crash reporter's call was retargeted, null when not tried.</summary>
-public sealed record GameStart(GameProcess? Game, string? Refused = null, bool? CrashRedirected = null);
+/// <summary>A direct start: the game, null when it did not start; <paramref name="Refused"/> is why the host patch refused (that game was ended, never resumed); <paramref name="CrashRedirected"/> whether the crash reporter's call was retargeted, null when not tried;
+/// <paramref name="Tampered"/>: the payload found the game's memory changed while it started, and that game was ended.</summary>
+public sealed record GameStart(GameProcess? Game, string? Refused = null, bool? CrashRedirected = null, bool Tampered = false);
 
 /// <summary>The last game starts the launcher watched, in runs.json next to launcher.json (at most <see cref="Keep"/>). A missing or damaged file is no history.</summary>
 public sealed class RunHistory(string path, ILogger? log = null)

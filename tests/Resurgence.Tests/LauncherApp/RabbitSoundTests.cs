@@ -190,23 +190,6 @@ public class RabbitSoundTests
         Assert.Equal(site, noJump.Read(Image + 1000, 6));
     }
 
-    // a start applies the patch with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesThePatchWithNoCondition()
-    {
-        var known = RabbitSound.Known;
-        var memory = new byte[11_000_000]; // past the last checked place
-        foreach (var (at, expected) in known.Checks) Bytes(expected, Image).CopyTo(memory, (int)at);
-        var game = new FakeGame(Image, memory);
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        Assert.True(game.LastWritable);
-        Assert.Equal([Page, Image + known.Site], game.Writes.Select(w => w.Address));
-        Assert.Equal(known.Code(Image, Page), game.Writes[0].Bytes);
-        Assert.Contains("The game's rabbit sound patch is applied", log.Seen);
-    }
-
     // the places this patch writes (its site) are not checked or written by another patch, and the places it checks are not written by another patch; overlapping reads of other places are not tested
     [Fact]
     public void ItNeverOverlapsAnotherCodePatch()

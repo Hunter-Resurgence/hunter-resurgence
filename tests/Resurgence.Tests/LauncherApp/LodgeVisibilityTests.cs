@@ -139,19 +139,6 @@ public class LodgeVisibilityTests
         }
     }
 
-    // a start applies the patch with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesTheLodgeVisibilityPatchWithNoCondition()
-    {
-        var game = Game();
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        foreach (var (site, now) in LodgeVisibility.Known.Writes)
-            Assert.Contains(game.Writes, w => w.Address == Image + site && w.Bytes.SequenceEqual(H(now)));
-        Assert.Contains("The game's lodge visibility patch is applied", log.Seen);
-    }
-
     [Fact]
     public void TheOutcomeIsLoggedAndTheLogLockIsIndependent()
     {
@@ -165,7 +152,7 @@ public class LodgeVisibilityTests
         Assert.True(refused.Resumed);
     }
 
-    // the lodge patches answer for the join (ApplyLodgePatches); this one is not among them and touches none of their places
+    // the lodge join, mark and far patches answer for the join; this one is not among them and touches none of their places
     [Fact]
     public void ItTouchesNoPlaceOfTheOtherLodgePatches()
     {

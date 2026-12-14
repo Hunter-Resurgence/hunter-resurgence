@@ -12,14 +12,12 @@ crate-type = ["cdylib", "rlib"]
 ed25519-dalek = { version = "2", default-features = false, features = ["fast"] }
 sha2 = { version = "0.10", default-features = false }
 
-[target.'cfg(windows)'.dependencies]
+[target.'cfg(all(windows, target_arch = "x86"))'.dependencies]
 windows-sys = { version = "0.60", features = [
     "Win32_Foundation",
-    "Win32_Storage_FileSystem",
     "Win32_System_Diagnostics_Debug",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
-    "Win32_System_SystemInformation",
     "Win32_System_SystemServices",
     "Win32_System_Threading",
 ] }

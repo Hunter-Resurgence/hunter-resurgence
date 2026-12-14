@@ -22,8 +22,11 @@ pub fn d(value: u32) -> [u8; 4] {
 /// The bytes of a hex text; spaces are ignored. The texts are the fixes' own constants, so a bad one is a bug.
 pub fn h(hex: &str) -> Vec<u8> {
     let digits: Vec<u8> = hex.bytes().filter(|b| *b != b' ').collect();
-    assert!(digits.len() % 2 == 0, "odd hex: {hex}");
-    digits.chunks(2).map(|p| (nibble(p[0]) << 4) | nibble(p[1])).collect()
+    assert!(digits.len().is_multiple_of(2), "odd hex: {hex}");
+    digits
+        .chunks(2)
+        .map(|p| (nibble(p[0]) << 4) | nibble(p[1]))
+        .collect()
 }
 
 fn nibble(c: u8) -> u8 {
@@ -42,7 +45,9 @@ pub fn expect(expected: &str, image: u32) -> Vec<u8> {
     while let Some(at) = rest.find('@') {
         hex.push_str(&rest[..at]);
         let tail = &rest[at + 1..];
-        let end = tail.find(|c: char| !c.is_ascii_digit()).unwrap_or(tail.len());
+        let end = tail
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(tail.len());
         let n: u32 = tail[..end].parse().expect("@ without a number");
         for b in d(image.wrapping_add(n)) {
             hex.push_str(&format!("{b:02X}"));
@@ -58,7 +63,12 @@ pub fn find(haystack: &[u8], needle: &[u8], at: u32) -> Vec<u32> {
     if needle.is_empty() || needle.len() > haystack.len() {
         return Vec::new();
     }
-    haystack.windows(needle.len()).enumerate().filter(|(_, w)| *w == needle).map(|(i, _)| at.wrapping_add(i as u32)).collect()
+    haystack
+        .windows(needle.len())
+        .enumerate()
+        .filter(|(_, w)| *w == needle)
+        .map(|(i, _)| at.wrapping_add(i as u32))
+        .collect()
 }
 
 /// The `rel32` of a jump or call at `from` (its first byte) of `len` bytes to `to`.

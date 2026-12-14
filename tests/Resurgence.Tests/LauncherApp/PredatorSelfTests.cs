@@ -132,19 +132,6 @@ public class PredatorSelfTests
         Assert.Equal([Page], noJump.Writes.Select(w => w.Address));
     }
 
-    // a start applies the patch with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesThePatchWithNoCondition()
-    {
-        var known = PredatorSelf.Known;
-        var game = Game();
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        Assert.Equal([Page, Image + known.Site], game.Writes.Select(w => w.Address));
-        Assert.Contains("The game's own-predator patch is applied", log.Seen);
-    }
-
     [Fact]
     public void TheOutcomeIsLogged()
     {

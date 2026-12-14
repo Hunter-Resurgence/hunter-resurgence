@@ -148,7 +148,7 @@ public sealed class LauncherIntegrationTests : IAsyncLifetime
         var env = Env(out var exe);
         var started = new List<ProcessStartInfo>();
         var bridge = new LauncherBridge(() => env.Install, new Resurgence.Services.Mocks.MockLauncherBridge(NullLogger<Resurgence.Services.Mocks.MockLauncherBridge>.Instance), _ => false, i => { started.Add(i); return LauncherFakes.Alive(); },
-            LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), direct: env.Direct, startDirect: (_, _) => throw new InvalidOperationException("an exe that is not the known one never starts directly"));
+            LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), direct: env.Direct, startDirect: (_, _, _, _) => throw new InvalidOperationException("an exe that is not the known one never starts directly"));
 
         Assert.Equal(Resurgence.Services.Result.Fail("Launch.UnknownGame"), bridge.StartGame("srv://x"));
 

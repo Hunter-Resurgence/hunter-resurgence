@@ -72,13 +72,39 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder), then the Rust checks on the runner's x64; the solution's build then makes the 32-bit DLL (the launcher's csproj runs cargo)
+      - name: Install the Rust toolchain
+        working-directory: native
+        run: rustup toolchain install
+      # the crates and native/target, keyed by Cargo.lock and the toolchain; written on main only, read by every run
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Rust format
+        working-directory: native
+        run: cargo fmt --all --check
+      # each Rust check runs even when an earlier one failed: one run shows every problem
+      - name: Rust lints
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # the code that runs in the game (init, its memory, the payload's mapping) is built for the 32-bit target only
+      - name: Rust lints (32-bit)
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo clippy --workspace --target i686-pc-windows-msvc --locked -- -D warnings
+      - name: Rust tests
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo test --workspace --locked
       - run: dotnet build hunter-resurgence.slnx -c Release
       # the server's tests run once, in server-ubuntu: the server ships on Linux
       - run: dotnet test --project tests/Resurgence.Tests -c Release --no-build
       # the launcher: the exe, its settings and the page it shows (the exe loads wwwroot at start), packed with Velopack
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.2.161
-      # the release signs with the maintainer's certificate (docs/deploy.md, "Code signing"); here a throwaway one, made and trusted on this runner only, proves that every shipped exe gets a signature that verifies
+      # the release signs with the maintainer's certificate (docs/deploy.md, "Code signing"); here a throwaway one, made and trusted on this runner only, proves that every shipped exe and dll (hr_core.dll too) gets a signature that verifies
       - name: Make a throwaway signing certificate
         shell: pwsh
         run: |
@@ -94,7 +120,7 @@ jobs:
         shell: pwsh
         run: |
           $out = "src\Launcher\bin\Release\net10.0-windows10.0.17763.0\win-x64"
-          foreach ($n in "resurgence-launcher.exe", "settings.json", "wwwroot\index.html", "wwwroot\_framework\blazor.webview.js", "dxvk\d3d9.dll", "dxvk\LICENSE.txt") { if (-not (Test-Path "$out\publish\$n")) { throw "publish lacks $n" } }
+          foreach ($n in "resurgence-launcher.exe", "hr_core.dll", "settings.json", "wwwroot\index.html", "wwwroot\_framework\blazor.webview.js", "dxvk\d3d9.dll", "dxvk\LICENSE.txt") { if (-not (Test-Path "$out\publish\$n")) { throw "publish lacks $n" } }
           foreach ($n in "HunterResurgence-win-Setup.exe", "HunterResurgence-0.0.1-ci-full.nupkg", "releases.win.json") { if (-not (Test-Path "$out\releases\$n")) { throw "releases lack $n" } }
       # the Setup itself: installs for the CI user with no prompt, the install hook writes the link scheme, the uninstall hook removes it; the Setup, the package's and the installed exes are signed
       - name: Install and uninstall the launcher

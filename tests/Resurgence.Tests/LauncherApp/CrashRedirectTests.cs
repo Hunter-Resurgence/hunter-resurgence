@@ -99,55 +99,6 @@ public class CrashRedirectTests
         var lost = Game();
         lost.Lost = 1;
         Assert.Equal("the call reads back otherwise", Known.Apply(lost, Host, dllsClean: true));
-
-        // through the start: every write before the call's goes through (counted on a game where all do), the call's does not
-        var counted = Started();
-        Assert.True(GameProcess.Patch(counted, (HostPatchTests.Canonical, Host), null, reporterOff: true, dllsClean: true).Resumed);
-        var game = Started();
-        game.WritesAllowed = counted.Writes.FindIndex(w => w.Address == Site());
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)false), GameProcess.Patch(game, (HostPatchTests.Canonical, Host), log, reporterOff: true, dllsClean: true));
-        Assert.Contains("The game's crash reporter stays off, the game starts as it is: the call could not be retargeted", log.Seen);
-        Assert.False(game.Killed);
-        // a call written that reads back otherwise is not counted as retargeted either
-        var differs = Started();
-        differs.Lost = counted.Writes.FindIndex(w => w.Address == Site());
-        Assert.Equal((true, (string?)null, (bool?)false), GameProcess.Patch(differs, (HostPatchTests.Canonical, Host), null, reporterOff: true, dllsClean: true));
-    }
-
-    [Fact]
-    public void ADirectStartWithTheReporterOffIsRedirectedAndLogged()
-    {
-        var game = Started();
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)true), GameProcess.Patch(game, (HostPatchTests.Canonical, Host), log, reporterOff: true, dllsClean: true));
-        Assert.Contains("The game's crash reporter is redirected to " + Host, log.Seen);
-        Assert.Equal(232, game.Read(Site(), 1)![0]);
-        Assert.True(game.Resumed);
-
-        var unclean = Started();
-        log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)false), GameProcess.Patch(unclean, (HostPatchTests.Canonical, Host), log, reporterOff: true, dllsClean: false));
-        Assert.Contains("The game's crash reporter stays off, the game starts as it is: the DLLs of the crash reporter are not the known ones", log.Seen);
-        Assert.DoesNotContain(unclean.Writes, w => w.Address == Site());
-    }
-
-    [Fact]
-    public void WithoutTheReporterOffADirectStartOrWhenTheHostPatchRefusedTheCallIsLeftAlone()
-    {
-        var on = Started();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(on, (HostPatchTests.Canonical, Host), null, reporterOff: false, dllsClean: true));
-        Assert.DoesNotContain(on.Writes, w => w.Address == Site());
-        var kit = Started();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(kit, null, null, reporterOff: true, dllsClean: true));
-        Assert.DoesNotContain(kit.Writes, w => w.Address == Site());
-        var refused = Started();
-        refused.Memory[(int)HostPatch.Known.Pushes[2] + 1]++;
-        var (resumed, why, redirected) = GameProcess.Patch(refused, (HostPatchTests.Canonical, Host), null, reporterOff: true, dllsClean: true);
-        Assert.Equal((false, (bool?)null), (resumed, redirected));
-        Assert.NotNull(why);
-        Assert.Empty(refused.Writes);
-        Assert.True(refused.Killed);
     }
 
     [Fact]
@@ -170,9 +121,6 @@ public class CrashRedirectTests
         using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None)) Assert.False(CleanDlls.Clean(locked, clean));
         Assert.True(CleanDlls.Clean(locked, clean));
     }
-
-    /// <summary>The known exe's image as the host patch tests build it, with the call's bytes.</summary>
-    static FakeGame Started() => Game(HostPatchTests.Game(HostPatch.Known, size: 10_800_000));
 
     static void AssertNothing(FakeGame game, Func<FakeGame, string?> apply, string why)
     {

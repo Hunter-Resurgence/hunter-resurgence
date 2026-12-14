@@ -189,18 +189,5 @@ public class RemoteKillTests
         Assert.Equal(["The game's remote kill patch is applied", "The game's remote kill patch is not applied, the game starts without it: check 8 holds other values"], log.Seen);
     }
 
-    // every start of the known exe applies the patch (no box, #1143), with the other patches, and resumes the game
-    [Fact]
-    public void EveryStartAppliesThePatch()
-    {
-        var known = RemoteKill.Known;
-        var game = Built(known, Image, (int)(known.Code + known.CodeSize));
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        Assert.Equal([Page, Image + known.HostSite + 1, Image + known.GuestSite + 1], game.Writes.Select(w => w.Address));
-        Assert.Contains("The game's remote kill patch is applied", log.Seen);
-    }
-
     static byte[] H(string hex) => Convert.FromHexString(hex.Replace(" ", ""));
 }

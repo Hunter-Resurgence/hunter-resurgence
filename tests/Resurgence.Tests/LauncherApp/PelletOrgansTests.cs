@@ -159,19 +159,6 @@ public class PelletOrgansTests
         Assert.Equal(H("8D 44 11 14 F3 0F 11 00"), noJump.Read(Image + PelletOrgans.Known.Site, 8));
     }
 
-    // a start applies the patch with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesThePatchWithNoCondition()
-    {
-        var known = PelletOrgans.Known;
-        var game = Game();
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        Assert.Equal([Page, Image + known.Site], game.Writes.Select(w => w.Address));
-        Assert.Contains("The game's pellet organ patch is applied", log.Seen);
-    }
-
     [Fact]
     public void TheOutcomeIsLogged()
     {

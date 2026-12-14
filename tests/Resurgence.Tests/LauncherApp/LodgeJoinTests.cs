@@ -170,21 +170,6 @@ public class LodgeJoinTests
         Assert.Equal([Page], noJump.Writes.Select(w => w.Address));
     }
 
-    // a start applies the patch with no condition (a kit start; the other patches are refused on this image and logged) and resumes the game
-    [Fact]
-    public void AStartAppliesTheLodgeJoinPatchWithNoCondition()
-    {
-        var known = LodgeJoin.Known;
-        var memory = new byte[1_500_000];
-        foreach (var (at, expected) in known.Checks) H(expected).CopyTo(memory, (int)at);
-        var game = new FakeGame(Image, memory);
-        var log = new GooseCallTests.Lines();
-        Assert.Equal((true, (string?)null, (bool?)null), GameProcess.Patch(game, null, log));
-        Assert.True(game.Resumed);
-        Assert.Contains(game.Writes, w => w.Address == Image + known.Site + 1);
-        Assert.Contains("The game's lodge join patch is applied", log.Seen);
-    }
-
     [Fact]
     public void TheOutcomeIsLoggedAndTheLogLockIsIndependent()
     {
