@@ -50,7 +50,8 @@
 
     async Task Load()
     {
-        var items = (await Service.ItemsAsync()).Where(i => i.Expires != 0);  // an unlimited license (expires 0: every player has them all, docs/server.md#licenses) is not an item to list
+        // an unlimited license (expires 0: every player has them all, docs/server.md#licenses) is not an item to list, nor is a stack with 0 units left (#1802: the game does not list it either)
+        var items = (await Service.ItemsAsync()).Where(i => i.Expires != 0 && i.Units != 0);
         hunting = Service.Hunting;
         var order = (await Store.CategoriesAsync()).SelectMany(c => c.Children).Select(c => c.Key).ToList();
         groups = [.. items.GroupBy(i => i.Category).OrderBy(g => order.IndexOf(g.Key) is var n && n >= 0 ? n : int.MaxValue)];

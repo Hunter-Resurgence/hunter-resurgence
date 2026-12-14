@@ -7,6 +7,7 @@ public sealed class MockInventoryService(string? mock = null) : IInventoryServic
     [
         new(0, "Test Rifle", "Blue", "0", "Rifles", null, true, Guid: 1),
         new(2, "Test Refill", "", "26", "Consumables", 3, false, Guid: 2),
+        new(905, "Test Used-up Kit", "", "26", "Consumables", 0, false, Guid: 5),  // 0 left: the page leaves it out
         new(3, "Test Scope", "", "5", "Rifle Sights", null, false, Guid: 3, Sell: new("gm", 40)),
         new(4, "Test Jacket", "", "117", "Long Night", null, false, Guid: 4),
         new(77, "Test Species License", "7 days", "", "", null, false, Expires: 0),  // what the server lists for every player with all_licenses: the page leaves it out
