@@ -41,6 +41,10 @@ public class ShotScaleTests
         Assert.Equal(known.Checks[0].At + RabbitSound.Expect(known.Checks[0].Expected, Image).Length, known.Checks[1].At);
         Assert.Equal(H("66 0F D6 44 24 24 8B 4C 24 28"), rest[Index(rest, H("66 0F D6 44 24 24"))..][..10]);
         Assert.Equal(H("FF D2"), rest[^2..]);
+        // the fifth check ends with the call of the scaling copy, after pushing a null source rectangle
+        var copy = RabbitSound.Expect(known.Checks[4].Expected, Image);
+        Assert.Equal(H("6A 00"), copy[4..6]);
+        Assert.Equal(H("E8"), copy[11..12]);
         // the new address is the width the surface's object keeps, and the height is the 4 bytes after it, which the same code keeps
         var ctor = Operands(known.Checks[2].Expected);
         Assert.Equal(known.Source + 4, ctor[0]);
@@ -65,8 +69,9 @@ public class ShotScaleTests
         Assert.Equal([image + known.Site], game.Writes.Select(w => w.Address));
         Assert.Equal(BitConverter.GetBytes(image + known.Source), game.Writes[0].Bytes);
         Assert.Equal(0, game.Allocated);
-        for (var i = 0; i < before.Length; i++)
-            if (i < known.Site || i >= known.Site + 4) Assert.Equal(before[i], game.Memory[i]);
+        var site = (int)known.Site;
+        Assert.True(before.AsSpan(0, site).SequenceEqual(game.Memory.AsSpan(0, site)));
+        Assert.True(before.AsSpan(site + 4).SequenceEqual(game.Memory.AsSpan(site + 4)));
         // the written address is the one the checked code of the surface's object loads the file's width from
         var width = BitConverter.ToUInt32(RabbitSound.Expect(known.Checks[2].Expected, image), 10);
         Assert.Equal(width, BitConverter.ToUInt32(game.Memory, (int)known.Site));
