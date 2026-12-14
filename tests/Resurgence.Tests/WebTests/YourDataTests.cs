@@ -12,7 +12,7 @@ public sealed class YourDataTests : UiPageContext
 
         Assert.Equal(T("Data.Title").ToUpperInvariant(), cut.Find("h2.page-title").TextContent);
         Assert.Equal(
-            new[] { "Data.Stored.Title", "Data.Never.Title", "Data.Delete.Title", "Data.Reports.Title", "Data.Contacts.Title", "Data.Who.Title", "Data.Why.Title", "Data.Keep.Title" }.Select(k => T(k)),
+            new[] { "Data.Stored.Title", "Data.Never.Title", "Data.Delete.Title", "Data.Reports.Title", "Data.Payload.Title", "Data.Contacts.Title", "Data.Who.Title", "Data.Why.Title", "Data.Keep.Title" }.Select(k => T(k)),
             cut.FindAll("h3").Select(h => h.TextContent));
         var lists = cut.FindAll("ul");
         Assert.Equal(11, lists[0].QuerySelectorAll("li").Length);
@@ -28,5 +28,7 @@ public sealed class YourDataTests : UiPageContext
         Assert.Contains(T("Data.Keep.Discord"), lists[1].TextContent);
         Assert.Contains(T("Data.Keep.Bounty"), lists[1].TextContent);
         Assert.Contains(T("Data.Place"), cut.Markup);
+        Assert.Contains(T("Data.Payload.Text"), cut.Markup);
+        Assert.Contains(T("Data.Payload.Sends"), cut.Markup);
     }
 }
