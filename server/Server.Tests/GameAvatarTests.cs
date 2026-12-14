@@ -62,7 +62,8 @@ public class GameAvatarTests : StateTestBase
         Assert.Null(choices["imported"]);
         Assert.True((bool)choices["own"]!);
         Assert.Equal((string)choices["current"]!, state.AvatarUrl(Player, "https://site.test"));  // what the boards, the profile and the friends show
-        Assert.Equal(200, state.WebPhoto($"{Player}/avatar-game-{photo}.jpg", null).Status);  // anyone's, signed out too
+        var (status, _, shared) = state.WebPhoto($"{Player}/avatar-game-{photo}.jpg", null);  // anyone's, signed out too
+        Assert.Equal((200, true), (status, shared));
         state.MigrateAvatars();  // the start-up steps leave the picture's address as it is
         state.MigrateListedAvatarUrls();
         state.MigrateAvatarGenders();
@@ -115,6 +116,37 @@ public class GameAvatarTests : StateTestBase
         Assert.Equal($"{BASE}/media/avatar/256/1000000.png", Url(Player));
         Take(Player, 4);
         Assert.Single(GameFiles(Player));
+    }
+
+    [Fact]
+    public void ThePictureIsServedToOthersOnlyWhileItIsTheAvatarAndToItsOwnerAlways()
+    {
+        var photo = Take(Player, 1);
+        var name = $"{Player}/avatar-game-{photo}.jpg";
+        Assert.NotNull(state.PhotoFile($"/photos/{name}"));  // the game's host
+        Assert.True(state.SetAvatar(Player, 1000002));  // the player switches to a listed avatar
+        Assert.Null(state.PhotoFile($"/photos/{name}"));
+        Assert.Equal(401, state.WebPhoto(name, null).Status);
+        Assert.Equal(404, state.WebPhoto(name, ME).Status);
+        var (owned, file, kept) = state.WebPhoto(name, Player);  // the settings page of the owner
+        Assert.Equal((200, false), (owned, kept));
+        Assert.NotNull(file);
+        Assert.NotNull(state.PhotoFile($"/photos/{name}", Player));
+        Assert.True(state.SetAvatar(Player, null, game: true));  // chosen again: public again
+        Assert.NotNull(state.PhotoFile($"/photos/{name}"));
+        var (again, _, open) = state.WebPhoto(name, null);
+        Assert.Equal((200, true), (again, open));
+    }
+
+    [Fact]
+    public void ALateThumbnailOfAnOlderPictureLeavesTheAvatar()
+    {
+        var older = Take(Player, 1, thumbnail: false);
+        var newer = Take(Player, 2);
+        Age(Player);
+        Assert.Equal(200, state.UploadReply(Player, $"uploadType=resumable&upload_id={older}&part=thumb", Thumb(1)).Status);  // the first photo's thumbnail, retried late
+        Assert.Equal([$"avatar-game-{newer}.jpg"], GameFiles(Player));
+        Assert.Equal($"{BASE}/photos/{Player}/avatar-game-{newer}.jpg", Url(Player));
     }
 
     [Fact]
@@ -186,5 +218,17 @@ public class GameAvatarTests : StateTestBase
         Assert.False(state.SetAvatar(Player, null, game: true));
         Assert.Equal(["avatar-reset"], Directory.GetFiles(Photos(Player)).Select(Path.GetFileName));  // the look-at-self picture and its thumbnail are gone too; the marker stays
         Assert.StartsWith("set: 0 account(s)", state.BackfillGameAvatars(null, apply: true).Last());
+    }
+
+    [Fact]
+    public void AResetAlsoRemovesTheThumbnailOfAPictureThatNeverArrived()
+    {
+        var photo = Take(Player, 1);
+        using (var con = state.Store.Open(Player))
+            con.Exec("UPDATE photos SET file = NULL WHERE account_id = $a");  // the picture was refused (daily cap, free space) after the thumbnail was adopted
+        File.Delete(Path.Combine(Photos(Player), state.PhotoName(Player, photo, "9")));
+        Assert.Contains(Directory.GetFiles(Photos(Player)), f => f.EndsWith("-thumb.jpg"));
+        state.ResetAvatar(Player);
+        Assert.Equal(["avatar-reset"], Directory.GetFiles(Photos(Player)).Select(Path.GetFileName));
     }
 }

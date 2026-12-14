@@ -44,6 +44,9 @@ public sealed partial class State
     /// <summary>The file `admin avatar reset` leaves in the account's photo folder: <see cref="SweepAvatars"/> leaves the account alone (its saved data still names the picture the reset removed).</summary>
     const string ResetMarker = "avatar-reset";
 
+    /// <summary>Is the own picture `name` the account's avatar now?</summary>
+    bool IsCurrentAvatar(long account, string name) => Store.AvatarUrl(account) is { } url && OwnPictureName(account, url) == name;
+
     static bool IsOwnPicture(string name) => name == ImportedAvatar || GameAvatarName.IsMatch(name);
 
     /// <summary>When the in-game picture was taken (Unix seconds, the time of its photo); null when the row is gone.</summary>
@@ -190,14 +193,14 @@ public sealed partial class State
     }
 
     /// <summary>The game uploaded the 242 x 242 thumbnail of a look-at-self picture (<see cref="UploadReply"/>): it becomes the account's in-game picture and its avatar (#1782), as choosing it does (<see cref="SetAvatar"/>: `face` and `gender` stay).
-    /// Nothing happens for another size, for a photo that is no look-at-self picture, for the picture the avatar is made of already (the game's retry), and within <see cref="GameAvatarEvery"/> of the last change, counted from its file's write time (a restart keeps it).
+    /// Nothing happens for another size, for a photo that is no look-at-self picture, for the picture the avatar is made of already (the game's retry) or an older one (a late thumbnail), and within <see cref="GameAvatarEvery"/> of the last change, counted from its file's write time (a restart keeps it).
     /// The older picture's file is removed. Returns whether the avatar changed.</summary>
     bool AdoptGamePicture(long account, long photo, byte[] thumbnail)
     {
         if (ShotJpeg.Size(thumbnail) is not (242, 242)) return false;
         using (var con = Con(account))
             if (con.Scalar("SELECT photo_type FROM photos WHERE account_id = $a AND id = ?", photo) is not LookAtSelf) return false;
-        if (GameAvatar(account) is { } last && (last.Photo == photo || DateTime.UtcNow - File.GetLastWriteTimeUtc(Path.Combine(AccountPhotos(account), last.Name)) < GameAvatarEvery)) return false;
+        if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - File.GetLastWriteTimeUtc(Path.Combine(AccountPhotos(account), last.Name)) < GameAvatarEvery)) return false;
         return WriteGameAvatar(account, photo, thumbnail);
     }
 

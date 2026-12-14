@@ -3325,8 +3325,9 @@ public sealed partial class State
     string AccountPhotos(long account) => Path.Combine(photosDir, account.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>GET &lt;PHOTO_PREFIX&gt;&lt;account id&gt;/&lt;name&gt; → stored file path or null. The URL names the account: a photo
-    /// is a public picture, shown by its link without a token. Null as for a removed picture when that account is banned or locked (<see cref="Store.Hidden"/>).</summary>
-    public string? PhotoFile(string path)
+    /// is a public picture, shown by its link without a token. Null as for a removed picture when that account is banned or locked (<see cref="Store.Hidden"/>),
+    /// and for an in-game avatar picture (#1782) that is not the account's avatar now, unless `viewer` is the account itself.</summary>
+    public string? PhotoFile(string path, long? viewer = null)
     {
         var rest = path.StartsWith(PHOTO_PREFIX, StringComparison.Ordinal) ? path[PHOTO_PREFIX.Length..] : path;
         var slash = rest.IndexOf('/');
@@ -3334,7 +3335,7 @@ public sealed partial class State
             return null;
         var name = rest[(slash + 1)..];
         var f = Path.Combine(AccountPhotos(account), name);
-        return name.IndexOfAny(['/', '\\', ':']) < 0 && File.Exists(f) && !Store.Hidden(account) ? f : null;  // ':' would make it drive-relative
+        return name.IndexOfAny(['/', '\\', ':']) < 0 && File.Exists(f) && !Store.Hidden(account) && (viewer == account || !GameAvatarName.IsMatch(name) || IsCurrentAvatar(account, name)) ? f : null;  // ':' would make it drive-relative
     }
 
     // ---- Python dict/str semantics on JSON values
