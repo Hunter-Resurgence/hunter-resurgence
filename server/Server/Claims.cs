@@ -383,7 +383,14 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                       + $"the claim is set to revoked{(named != handle ? $" and the account is renamed {named}" : "")}; the gallery pictures that came with the restore or that an operator imported (trophy shots with no kill) go with its files; hunts, kills and the photos taken here stay.", counts);
             if (delete)
             {
-                uploads.Delete(account);
+                try
+                {
+                    uploads.Delete(account);
+                }
+                catch (EvidenceException e)  // logged by Uploads: the account stays
+                {
+                    return new(500, false, e.Message, counts);
+                }
                 return new(200, true, $"Deleted account {account}. Its Steam id can claim again after {CooldownHours} hours.", counts);
             }
             var text = "The operator took back the old profile restored onto your account: it is back to the starting profile."
