@@ -206,7 +206,7 @@ public static class GameFiles
                 {
                     if (processes[i].HasExited) continue;
                     log?.LogInformation("Close the game: {Id} still runs after {Seconds:0.0} s, killing it", ids[i], waited.Elapsed.TotalSeconds);
-                    processes[i].Kill();
+                    processes[i].Kill(true); // its child processes (the browser helpers) with it, by parent: never another process of the same name
                     log?.LogInformation("Close the game: killed {Id}", ids[i]);
                 }
                 catch (InvalidOperationException) { } // gone already

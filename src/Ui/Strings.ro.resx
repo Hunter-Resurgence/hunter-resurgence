@@ -246,14 +246,13 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Ceva nu a mers bine la crearea sesiunii de joc. Reîncărcați lista de servere și încercați să vă alăturați altui joc.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Jocul rulează deja.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>O copie a jocului încă rulează în fundal, fără fereastră, probabil după o blocare. Închideți-o și porniți din nou.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Rulează un joc pe care acest launcher nu l-a pornit (l-a pornit alt launcher, Steam sau o comandă rapidă), sau alt launcher pornește jocul chiar acum. Închideți singur acel joc sau așteptați puțin, apoi porniți din nou.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Rulează o copie a jocului pe care acest launcher nu a pornit-o (alt launcher, Steam, o comandă rapidă sau acest launcher înainte de repornire), sau alt launcher pornește jocul chiar acum. Închideți singur acel joc sau așteptați puțin, apoi porniți din nou.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Nu este suficientă memorie liberă pentru a porni jocul. Închideți celelalte programe și încercați din nou.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Fișierul randării pentru performanță nu a putut fi pregătit în folderul jocului pentru că îl ține deschis alt program. Jocul nu a fost pornit: așteaptă puțin și încearcă din nou.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Închide jocul</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Jocul este închis. Pornește-l din nou de aici.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows nu a putut încheia jocul. Repornește PC-ul.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Jocul rulează cu drepturi de administrator. Închide-l din Task Manager sau pornește launcherul ca administrator.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows nu poate încheia unele copii ale jocului din fundal. Nu sunt jocul propriu-zis, iar jocul poate porni oricum. Repornirea PC-ului le elimină. Un overlay (Discord, NVIDIA, Steam, …) este o cauză probabilă: dezactivează-l din setările acelui program.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Se închide jocul…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Se închide jocul anterior…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Jocul nu a fost găsit. Verifică folderul lui în setări.</value></data>

@@ -246,14 +246,13 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Noe gikk galt under opprettelsen av spilløkten. Last serverlisten på nytt og prøv å bli med i et annet spill.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spillet kjører allerede.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopi av spillet kjører fortsatt i bakgrunnen uten vindu, sannsynligvis etter et krasj. Lukk den og start på nytt.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Et spill kjører som denne launcheren ikke startet (en annen launcher, Steam eller en snarvei startet det), eller en annen launcher starter spillet akkurat nå. Lukk det spillet selv eller vent litt, og start på nytt.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>En kopi av spillet kjører som denne launcheren ikke startet (en annen launcher, Steam, en snarvei eller denne launcheren før den ble startet på nytt), eller en annen launcher starter spillet akkurat nå. Lukk det spillet selv eller vent litt, og start på nytt.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Ikke nok ledig minne til å starte spillet. Lukk andre programmer og prøv igjen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Filen til ytelsesgjengiveren kunne ikke settes opp i spillmappen fordi et annet program holder den. Spillet ble ikke startet: vent litt og prøv igjen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Lukk spillet</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Spillet er lukket. Start det på nytt herfra.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows kunne ikke avslutte spillet. Start PC-en på nytt.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Spillet kjører med administratorrettigheter. Lukk det fra Oppgavebehandling, eller start launcheren som administrator.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows kan ikke avslutte noen kopier av spillet i bakgrunnen. De er ikke selve spillet, og spillet kan fortsatt starte. En omstart av PC-en fjerner dem. Et overlay (Discord, NVIDIA, Steam, …) er en sannsynlig årsak: slå det av i innstillingene til det programmet.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Lukker spillet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Lukker forrige spill…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Fant ikke spillet. Sjekk mappen i innstillingene.</value></data>

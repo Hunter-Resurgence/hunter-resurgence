@@ -224,6 +224,28 @@ public class LauncherBridgeTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // a game of this launcher's that has closed leaves windowless copies winding down: they are waited for as before, not taken for another launcher's game
+    [Fact]
+    public void LeftOverCopiesOfAGameThisLauncherStartedAreWaitedForAndNotAnotherLaunchersGame()
+    {
+        var (b, started, _, _, running, processes, dir) = Running(leftOver: TimeSpan.FromSeconds(10));
+        try
+        {
+            running(false); // the own game (41) has exited ...
+            running(true); // ... while a helper of it still runs, and is gone a moment later
+            processes([new(77, 0)]);
+            var told = new List<string?>();
+            b.StartStateChanged += () => told.Add(b.ClosingGame);
+            _ = Task.Delay(50).ContinueWith(_ => running(false));
+
+            Assert.True(b.StartGame("srv://x").Ok);
+
+            Assert.Contains("Launch.ClosingPrevious", told);
+            Assert.Single(started);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // the other launcher's game may still be loading: no window yet, and no waiting for it as if it were this launcher's closing game
     [Fact]
     public void AWindowlessGameThatThisLauncherDidNotStartRefusesTheStartAtOnceAndIsNotWaitedFor()

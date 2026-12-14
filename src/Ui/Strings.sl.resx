@@ -246,14 +246,13 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Pri ustvarjanju seje igre je prišlo do napake. Osveži seznam strežnikov in se poskusi pridružiti drugi igri.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Igra že teče.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopija igre še vedno teče v ozadju brez okna, verjetno po sesutju. Zaprite jo in zaženite znova.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Teče igra, ki je ta launcher ni zagnal (zagnal jo je drug launcher, Steam ali bližnjica), ali pa drug launcher ravno zdaj zaganja igro. To igro zaprite sami ali malo počakajte in nato zaženite znova.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Teče kopija igre, ki je ta launcher ni zagnal (drug launcher, Steam, bližnjica ali ta launcher pred ponovnim zagonom), ali pa drug launcher ravno zdaj zaganja igro. To igro zaprite sami ali malo počakajte in nato zaženite znova.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Za zagon igre ni dovolj prostega pomnilnika. Zaprite druge programe in poskusite znova.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Datoteke upodabljanja za boljšo zmogljivost ni bilo mogoče pripraviti v mapi igre, ker jo drži drug program. Igra ni bila zagnana: počakajte trenutek in poskusite znova.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zapri igro</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Igra je zaprta. Znova jo zaženite od tu.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows igre ni mogel končati. Znova zaženite računalnik.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Igra teče s skrbniškimi pravicami. Zaprite jo v upravitelju opravil ali zaženite zaganjalnik kot skrbnik.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows ne more končati nekaterih kopij igre v ozadju. To ni sama igra in igro je vseeno mogoče zagnati. Ponovni zagon računalnika jih odstrani. Verjeten vzrok je prekrivni sloj (Discord, NVIDIA, Steam, …): izklopite ga v nastavitvah tega programa.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zapiranje igre …</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zapiranje prejšnje igre …</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Igre ni bilo mogoče najti. Preverite njeno mapo v nastavitvah.</value></data>

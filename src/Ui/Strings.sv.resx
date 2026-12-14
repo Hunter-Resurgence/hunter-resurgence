@@ -246,14 +246,13 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Något gick fel när din spelsession skulle skapas. Ladda om serverlistan och försök gå med i ett annat spel.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spelet körs redan.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopia av spelet körs fortfarande i bakgrunden utan fönster, troligen efter en krasch. Stäng den och starta igen.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Ett spel körs som den här launchern inte startade (en annan launcher, Steam eller en genväg startade det), eller så startar en annan launcher spelet just nu. Stäng det spelet själv eller vänta ett ögonblick och starta sedan igen.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>En kopia av spelet körs som den här launchern inte startade (en annan launcher, Steam, en genväg eller den här launchern före omstarten), eller så startar en annan launcher spelet just nu. Stäng det spelet själv eller vänta ett ögonblick och starta sedan igen.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Det finns inte tillräckligt med ledigt minne för att starta spelet. Stäng andra program och försök igen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Prestandarenderarens fil kunde inte ställas in i spelmappen eftersom ett annat program håller den. Spelet startades inte: vänta en stund och försök igen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Stäng spelet</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Spelet är stängt. Starta det igen härifrån.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows kunde inte avsluta spelet. Starta om datorn.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Spelet körs med administratörsrättigheter. Stäng det i Aktivitetshanteraren eller starta launchern som administratör.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows kan inte avsluta några kopior av spelet i bakgrunden. De är inte själva spelet, och spelet kan ändå starta. En omstart av datorn tar bort dem. En overlay (Discord, NVIDIA, Steam, …) är en trolig orsak: stäng av den i det programmets inställningar.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Stänger spelet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Stänger det föregående spelet…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spelet hittades inte. Kontrollera dess mapp i inställningarna.</value></data>

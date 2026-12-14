@@ -12,7 +12,14 @@ public sealed class GameOwner
     GameProcess? game;
 
     /// <summary>The latest start's game becomes the launcher's own (the one before it has ended, or was disposed by the Steam retry).</summary>
-    public void Set(GameProcess started) => Volatile.Write(ref game, started);
+    public void Set(GameProcess started)
+    {
+        Volatile.Write(ref game, started);
+        Started = true;
+    }
+
+    /// <summary>This launcher has started a game since it opened (the latest may have ended): copies of it that wind down are its own leftovers, not another launcher's game.</summary>
+    public bool Started { get; private set; }
 
     /// <summary>The own game while it runs; null when none was started or it has ended.</summary>
     public GameProcess? Game => Volatile.Read(ref game) is { Gone: false } g ? g : null;
@@ -42,7 +49,9 @@ public sealed class GameStartLock : IDisposable
     /// <summary>The lock, or null when another start (of this launcher or another) holds it.</summary>
     public static IDisposable? TryTake(string name = Name)
     {
-        var m = new Mutex(false, name);
+        Mutex m;
+        try { m = new Mutex(false, name); }
+        catch (UnauthorizedAccessException) { return null; } // an elevated launcher's mutex, which this one may not open: another launcher is starting
         try
         {
             if (!m.WaitOne(0))

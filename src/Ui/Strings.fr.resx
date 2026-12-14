@@ -246,14 +246,13 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Une erreur est survenue lors de la création de votre session de jeu. Veuillez actualiser la liste des parties et essayer d’en rejoindre une autre.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Le jeu est déjà en cours d’exécution.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Une copie du jeu tourne encore en arrière-plan sans fenêtre, probablement après un plantage. Fermez-la et recommencez.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Un jeu que ce launcher n’a pas démarré est en cours d’exécution (un autre launcher, Steam ou un raccourci l’a lancé), ou un autre launcher démarre le jeu en ce moment. Fermez ce jeu vous-même ou attendez un instant, puis recommencez.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Une copie du jeu que ce launcher n’a pas démarrée est en cours d’exécution (un autre launcher, Steam, un raccourci ou ce launcher avant son redémarrage), ou un autre launcher démarre le jeu en ce moment. Fermez ce jeu vous-même ou attendez un instant, puis recommencez.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Pas assez de mémoire libre pour lancer le jeu. Fermez les autres programmes et réessayez.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Le fichier du moteur de rendu performant n’a pas pu être mis en place dans le dossier du jeu, car un autre programme le retient. Le jeu n’a pas démarré : patientez un instant et réessayez.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Fermer le jeu</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Le jeu est fermé. Relancez-le d'ici.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows n’a pas pu terminer le jeu. Redémarrez le PC.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Le jeu s’exécute avec les droits d’administrateur. Fermez-le depuis le Gestionnaire des tâches ou lancez le launcher en tant qu’administrateur.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows ne peut pas terminer certaines copies du jeu qui tournent en arrière-plan. Ce n’est pas le jeu lui-même, et le jeu peut quand même démarrer. Un redémarrage du PC les supprime. Une surcouche (Discord, NVIDIA, Steam, …) en est une cause probable : désactivez-la dans les paramètres de ce programme.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Fermeture du jeu…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Fermeture du jeu précédent…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Le jeu est introuvable. Vérifiez son dossier dans les paramètres.</value></data>

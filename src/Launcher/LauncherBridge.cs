@@ -429,7 +429,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>
     /// The client runs. #1812: only the game this launcher started is ever shown, waited for or ended. With a window: shown, and the start is refused (<c>Launch.AlreadyRunning</c>). Without one it is a game still closing (Alt+F4, leaving a room, a slow exit): a crashed game
     /// that Windows' error-reporting window holds is ended at once (<see cref="Blocks"/>, #1325), the rest is waited for up to <c>leftOverWithin</c> (20 s, <see cref="ClosingGame"/> says so) and the start goes on when it exits (null); one still there then is <c>Launch.LeftOver</c>.
-    /// A game that is not this launcher's (another launcher's, Steam's, started by hand) with a window, or any copy that still blocks when this launcher has no game of its own running, is <c>Launch.OtherGame</c> at once: nothing is shown, waited for or ended.
+    /// A game that is not this launcher's (another launcher's, Steam's, started by hand) with a window, or any copy that still blocks when this launcher has started no game since it opened, is <c>Launch.OtherGame</c> at once: nothing is shown, waited for or ended.
     /// </summary>
     Result? WaitForPrevious(string exe)
     {
@@ -466,9 +466,10 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                     log?.LogInformation("The client without a window no longer blocks the start (after {Seconds:0.0} s): the start goes on", waited.Elapsed.TotalSeconds);
                     return null;
                 }
-                if (!owner.Running)
+                // a copy winding down after a game of this launcher's (its browser helpers) is waited for as before; with no game started by this launcher it is another's
+                if (!owner.Started)
                 {
-                    log?.LogInformation("The client without a window blocks the start, and this launcher has no game of its own running: left alone, the start is refused ({Processes})", Describe(seen));
+                    log?.LogInformation("The client without a window blocks the start, and this launcher has started no game: left alone, the start is refused ({Processes})", Describe(seen));
                     return Result.Fail("Launch.OtherGame");
                 }
                 if (limited)

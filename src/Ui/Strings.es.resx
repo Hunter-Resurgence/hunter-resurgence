@@ -246,14 +246,13 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Algo salió mal al crear tu sesión de juego. Vuelve a cargar la lista de servidores e intenta unirte a otra partida.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>El juego ya se está ejecutando.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Una copia del juego sigue ejecutándose en segundo plano sin ventana, probablemente tras un fallo. Ciérrala y vuelve a empezar.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Se está ejecutando un juego que este launcher no inició (lo inició otro launcher, Steam o un acceso directo), o bien otro launcher está iniciando el juego ahora mismo. Cierra ese juego tú mismo o espera un momento y vuelve a empezar.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Se está ejecutando una copia del juego que este launcher no inició (otro launcher, Steam, un acceso directo o este mismo launcher antes de reiniciarse), o bien otro launcher está iniciando el juego ahora mismo. Cierra ese juego tú mismo o espera un momento y vuelve a empezar.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>No hay suficiente memoria libre para iniciar el juego. Cierra otros programas e inténtalo de nuevo.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>No se pudo preparar el archivo del renderizador de rendimiento en la carpeta del juego porque otro programa lo tiene bloqueado. El juego no se inició: espera un momento e inténtalo de nuevo.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Cerrar el juego</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>El juego está cerrado. Vuelve a iniciarlo desde aquí.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows no pudo finalizar el juego. Reinicia el PC.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>El juego se ejecuta con derechos de administrador. Ciérralo desde el Administrador de tareas o inicia el launcher como administrador.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows no puede cerrar algunas copias del juego en segundo plano. No son el juego en sí y el juego aún puede iniciarse. Reiniciar el PC las elimina. Un overlay (Discord, NVIDIA, Steam, …) es una causa probable: desactívalo en los ajustes de ese programa.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Cerrando el juego…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Cerrando el juego anterior…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>No se encontró el juego. Comprueba su carpeta en los ajustes.</value></data>

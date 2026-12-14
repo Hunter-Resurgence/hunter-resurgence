@@ -246,14 +246,13 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Při vytváření herní relace se něco pokazilo. Obnovte prosím seznam serverů a zkuste se připojit k jiné hře.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Hra už běží.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopie hry stále běží na pozadí bez okna, pravděpodobně po pádu. Zavřete ji a spusťte hru znovu.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Běží hra, kterou tento launcher nespustil (spustil ji jiný launcher, Steam nebo zástupce), nebo jiný launcher právě hru spouští. Zavřete tu hru sami nebo chvíli počkejte a pak spusťte znovu.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Běží kopie hry, kterou tento launcher nespustil (jiný launcher, Steam, zástupce nebo tento launcher před restartem), nebo jiný launcher právě hru spouští. Zavřete tu hru sami nebo chvíli počkejte a pak spusťte znovu.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Pro spuštění hry není dost volné paměti. Zavřete ostatní programy a zkuste to znovu.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Soubor výkonného vykreslování se nepodařilo připravit ve složce hry, protože ho drží jiný program. Hra nebyla spuštěna: chvíli počkejte a zkuste to znovu.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zavřít hru</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Hra je zavřená. Spusťte ji znovu odtud.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows hru nemohl ukončit. Restartujte počítač.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Hra běží s právy správce. Zavřete ji ve Správci úloh nebo spusťte launcher jako správce.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows nemůže ukončit některé kopie hry běžící na pozadí. Nejsou to samotná hra a hru lze přesto spustit. Restart počítače je odstraní. Pravděpodobnou příčinou je překryvná vrstva (Discord, NVIDIA, Steam, …): vypněte ji v nastavení příslušného programu.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zavírá se hra…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zavírá se předchozí hra…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Hra nebyla nalezena. Zkontrolujte její složku v nastavení.</value></data>

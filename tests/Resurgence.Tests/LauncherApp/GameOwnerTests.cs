@@ -29,6 +29,8 @@ public sealed class GameOwnerTests
         owner.Set(new GameProcess(() => false, () => null) { Id = 43 });
         Assert.True(owner.Owns(43));
         Assert.False(owner.Owns(41));
+        Assert.True(owner.Started);
+        Assert.False(new GameOwner().Started);
     }
 
     [Fact]

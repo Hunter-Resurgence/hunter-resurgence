@@ -39,6 +39,36 @@ public sealed class ClientProcessTests : IDisposable
         Assert.Empty(GameFiles.ClientProcesses(probe.Exe));
     }
 
+    // the game's browser helpers are its children: ending the game ends them too (by parent, so another game's helpers stay), and Play then needs no wait for leftovers
+    [Fact]
+    public async Task StoppingTheGameAlsoEndsItsChildProcessesAndNotThoseOfAnotherGame()
+    {
+        var probe = Probe();
+        var info = probe.Info();
+        info.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem x";
+        using var game = GameProcess.Start(info, null)!;
+        var other = probe.Info();
+        other.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem y";
+        using var foreign = Process.Start(other)!;
+        static List<int> Children(int parent)
+        {
+            using var s = new System.Management.ManagementObjectSearcher($"SELECT ProcessId FROM Win32_Process WHERE ParentProcessId = {parent}");
+            return [.. s.Get().Cast<System.Management.ManagementObject>().Select(o => Convert.ToInt32(o["ProcessId"]))];
+        }
+        Assert.True(SpinWait.SpinUntil(() => Children(game.Id).Count > 0, TimeSpan.FromSeconds(10)));
+        var mine = Children(game.Id);
+        Assert.True(SpinWait.SpinUntil(() => Children(foreign.Id).Count > 0, TimeSpan.FromSeconds(10)));
+        var theirs = Children(foreign.Id);
+
+        await GameFiles.StopGameAsync(game, TimeSpan.FromMilliseconds(300));
+
+        Assert.True(Gone(game.Id));
+        Assert.All(mine, id => Assert.True(SpinWait.SpinUntil(() => Gone(id), TimeSpan.FromSeconds(10)), $"child {id} still runs"));
+        Assert.All(theirs, id => Assert.False(Gone(id)));
+        Assert.False(Gone(foreign.Id));
+        foreach (var id in theirs) { using var p = Process.GetProcessById(id); p.Kill(); }
+    }
+
     // #1812: a process of the same name that this launcher did not start (another launcher's game) is never ended
     [Fact]
     public async Task StoppingTheGameEndsOnlyThatProcessNotAnotherOfTheSameName()

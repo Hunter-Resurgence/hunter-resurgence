@@ -246,14 +246,13 @@
   <data name="Launch.Failed" xml:space="preserve"><value>При создании игровой сессии что-то пошло не так. Обновите список серверов и попробуйте присоединиться к другой игре.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Игра уже запущена.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Копия игры всё ещё работает в фоне без окна, вероятно, после сбоя. Закройте её и запустите игру снова.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Запущена игра, которую этот лаунчер не запускал (её запустил другой лаунчер, Steam или ярлык), либо другой лаунчер как раз запускает игру. Закройте эту игру сами или подождите немного, затем запустите снова.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Запущена копия игры, которую этот лаунчер не запускал (другой лаунчер, Steam, ярлык или этот же лаунчер до перезапуска), либо другой лаунчер как раз запускает игру. Закройте эту игру сами или подождите немного, затем запустите снова.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Недостаточно свободной памяти для запуска игры. Закройте другие программы и повторите попытку.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Не удалось подготовить файл производительного отрисовщика в папке игры: его удерживает другая программа. Игра не запущена: подождите немного и попробуйте снова.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Закрыть игру</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Игра закрыта. Запустите её снова отсюда.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows не смог завершить игру. Перезагрузите компьютер.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Игра запущена с правами администратора. Закройте её в диспетчере задач или запустите лаунчер от имени администратора.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows не может завершить некоторые фоновые копии игры. Это не сама игра, и игру всё равно можно запустить. Перезагрузка ПК их убирает. Вероятная причина — оверлей (Discord, NVIDIA, Steam, …): отключите его в настройках этой программы.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Закрывается игра…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Закрывается предыдущая игра…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Игра не найдена. Проверьте её папку в настройках.</value></data>

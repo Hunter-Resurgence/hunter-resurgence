@@ -150,6 +150,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             {
                 try { _ = new FileInfo(f).Length; }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { missing.Add(self(f, "it is gone")); continue; } // gone since it was listed
+                // ponytail: for a run with a pid only the main process's dump gets here, so this filter serves the older records without one; drop it once they are gone
                 if (DumpPid(f) is { } p && fault.TryGetValue(p, out var x) && x.Helper) missing.Add(self(f, "the browser helper's quit, not the crash"));
                 else found.Add(f);
             }
