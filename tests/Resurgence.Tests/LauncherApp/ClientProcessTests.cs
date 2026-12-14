@@ -69,6 +69,32 @@ public sealed class ClientProcessTests : IDisposable
         foreach (var id in theirs) { using var p = Process.GetProcessById(id); p.Kill(); }
     }
 
+    // Windows refusing the end of a child (an elevated helper) is the same "access denied" as for the game itself: reported, never thrown into Close the game
+    [Fact]
+    public async Task AChildWindowsRefusesToEndMakesTheStopSayAccessDeniedAndNeverThrows()
+    {
+        var probe = Probe();
+        var info = probe.Info();
+        info.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem x";
+        var log = new GooseCallTests.Lines();
+        using var game = GameProcess.Start(info, log)!;
+        List<int> Children()
+        {
+            using var s = new System.Management.ManagementObjectSearcher($"SELECT ProcessId FROM Win32_Process WHERE ParentProcessId = {game.Id}");
+            return [.. s.Get().Cast<System.Management.ManagementObject>().Select(o => Convert.ToInt32(o["ProcessId"]))];
+        }
+        Assert.True(SpinWait.SpinUntil(() => Children().Count > 0, TimeSpan.FromSeconds(10)));
+        using var child = Process.GetProcessById(Children()[0]); // its handle keeps the right to end it
+        ProbeProcess.RefuseEnding(child);
+        Assert.SkipUnless(ClientCopies.TerminateDenied(child.Id), "this account may end any process (an administrator with the debug privilege), so the denial cannot be had here");
+
+        Assert.True(await GameFiles.StopGameAsync(game, TimeSpan.FromMilliseconds(300), log));
+
+        Assert.Contains(log.Seen, l => l.StartsWith($"Close the game: the kill of {game.Id} failed for part of its process tree"));
+        child.Kill();
+        child.WaitForExit(5000);
+    }
+
     // #1812: a process of the same name that this launcher did not start (another launcher's game) is never ended
     [Fact]
     public async Task StoppingTheGameEndsOnlyThatProcessNotAnotherOfTheSameName()

@@ -215,6 +215,12 @@ public static class GameFiles
                     denied |= e.NativeErrorCode == AccessDenied;
                     log?.LogWarning("Close the game: the kill of {Id} failed: {Error} (code {Code})", ids[i], e.Message, e.NativeErrorCode);
                 }
+                catch (AggregateException e) // Kill(true): Windows refused the end of part of the process tree
+                {
+                    var refused = e.Flatten().InnerExceptions.OfType<Win32Exception>().ToArray();
+                    denied |= refused.Any(w => w.NativeErrorCode == AccessDenied);
+                    log?.LogWarning("Close the game: the kill of {Id} failed for part of its process tree: {Error}", ids[i], string.Join("; ", refused.Select(w => $"{w.Message} (code {w.NativeErrorCode})")));
+                }
             }
             for (var i = 0; i < processes.Length; i++)
             {
