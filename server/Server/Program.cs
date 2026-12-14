@@ -65,6 +65,8 @@ const string AdminUsage = """
     admin lock-account <account: user id or handle | Steam id (17 digits)> [reason] freezes an account (a dispute, a legal request, a taken-over account): its owner cannot sign in, start the game or play (its web sessions and game tokens end at once), and every other player finds it as a name that does not exist (profile pages, boards, the games list, friends, messages, photos); nothing of it is deleted. It is kept by Steam id, so a new account of it is locked too. A locked contributor is out of the event community total and gets no event prize: unlock before admin event-prizes only an account locked for a dispute or a request, not a taken-over one (the unlock hands it back). Nothing is paid to a locked account (referral rewards, bug bounty), and nothing skipped is paid by itself at the unlock: run `admin referral pay-qualified --apply` and `admin referral pay-welcome --apply` for its referral steps and welcome reward, and `admin bounty pay` for a bug bounty (the log has `bug bounty: issue #<n>: account <id> is banned or locked`). admin unlock-account <same> lifts it and gives everything back (the player signs in again). admin lock --list lists the locks (docs/server.md#account-locks).
     admin avatars [--account <id or handle>] [--dry-run] sets the uploaded avatar of every account (or one) whose avatar is the default or a dead upload link, from the avatar host (it must be in picture_link_hosts);
     it prints one line per account: id, handle, set / no uploaded avatar / fetch failed. --dry-run fetches nothing.
+    admin avatars --from-game [--account <id or handle>] [--apply] (#1782) gives every account (or one) that has the default avatar and took a look-at-self picture in game its newest one as its avatar: dry run without --apply (one line per account and the counts: nothing is created, migrated or written; accounts with another avatar keep it, banned or locked ones are left alone).
+    admin avatar reset <account: id or handle> (#1782) sets the account back to the default listed avatar (its head and body stay) and removes its imported and in-game pictures and its look-at-self photos, so the backfill does not give them back: moderation of a picture.
     admin rescore [--account <id or handle>] [--kill <id>] [--apply] scores the stored harvests again with today's rules (every account, one, or with --kill, that account's one harvest) and prints one JSON line per harvest whose score changes:
     {account, kill, species, oldScore, newScore, gmsPaid}, then a line per account that changed or would be paid. Without --apply it writes nothing; --kill needs --account (kill ids are per account). gm$ already paid are not taken back.
     admin ethics [--account <id or handle>] [--apply] judges every stored kill again by today's ammunition rule (a possessed animal: the event's silver only; a normal one: its species' list, no silver) and prints one JSON line per kill that changes or is reported, in account and kill order:
@@ -415,6 +417,30 @@ void Admin(string[] a)
         if (a.Length == 3 && (only = AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
         try { foreach (var line in loaded.SweepGalleryDetails(settings.DataDir, only)) Console.WriteLine(line); }
         catch (RestoreException e) { Die($"refused: {e.Message}"); }
+        return;
+    }
+    if (a.Length > 0 && a[0] == "avatars" && a.Contains("--from-game"))
+    {
+        var apply = a.Contains("--apply");
+        var rest = a[1..].Where(x => x is not ("--from-game" or "--apply")).ToArray();
+        if (rest is not ([] or ["--account", _])) Die(AdminUsage);
+        State? loaded;
+        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and the schema step's write lock is not taken
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        long? only = null;
+        if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
+        foreach (var line in loaded.BackfillGameAvatars(only, apply)) Console.WriteLine(line);
+        if (!apply) Console.WriteLine("dry run: nothing written; add --apply to write");
+        return;
+    }
+    if (a is ["avatar", "reset", var resetName])
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        if (AdminApi.ResolveAccount(loaded, resetName) is not { } target || !loaded.Store.AccountExists(target)) { Die($"no account {resetName}"); return; }
+        Console.WriteLine(loaded.ResetAvatar(target));
         return;
     }
     if (a.Length > 0 && a[0] == "avatars")

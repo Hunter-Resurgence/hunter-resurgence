@@ -735,9 +735,10 @@ public static class AccountApi
                 ? Json(200, state.AvatarChoices(account, site))
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountAvatars").WithSummary("The player's avatar and the ones to choose from")
-            .WithDescription("`{current, ids, locked, imported, face, own}`: `current` the player's avatar as in `GET /hunters/<handle>` (null for none), `ids` the game's avatars the player can choose, in the order of its list (docs/server.md#avatars): the free ones and the store's once the player owns their item, "
+            .WithDescription("`{current, ids, locked, imported, ingame, ingame_ts, face, own}`: `current` the player's avatar as in `GET /hunters/<handle>` (null for none), `ids` the game's avatars the player can choose, in the order of its list (docs/server.md#avatars): the free ones and the store's once the player owns their item, "
                              + "`locked` the store avatars it cannot yet, `[{id, item, name}]` (`item` the store item that unlocks it), `imported` the link of the picture imported from the player's backup, null without one, "
-                             + "`face` the 3D head the game draws the player with (the id of the listed avatar of that number; null for an account with none), `own` true while the current picture is the imported one.")
+                             + "`ingame` the link of the picture the player took in game (look at yourself, F2), null without one, and `ingame_ts` the time it was taken (Unix seconds; null without one), "
+                             + "`face` the 3D head the game draws the player with (the id of the listed avatar of that number; null for an account with none), `own` true while the current picture is the imported or the in-game one.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/avatar", async (HttpContext ctx) =>
@@ -746,12 +747,12 @@ public static class AccountApi
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
                 var id = form.TryGetValue("id", out var v) ? v[0] : "";
-                return (id == "imported" ? state.SetAvatar(account, null) : long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var listed) && state.SetAvatar(account, listed))
+                return (id is "imported" or "ingame" ? state.SetAvatar(account, null, id == "ingame") : long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var listed) && state.SetAvatar(account, listed))
                     ? Json(200, state.AvatarChoices(account, site))
                     : Refuse(404, "invalid", "This is none of the avatars you can choose.");
             })
-            .WithName("AccountAvatar").WithSummary("Choose the player's avatar (form `id`: a game avatar's id, or `imported`)")
-            .WithDescription("The game sees it at its next start (`avatar_url`, `face`, `avatar`, `avatar_id`, and for a listed avatar `gender`; `imported` changes only the picture and keeps a `face` that is a 3D head of the account's gender). 200 like `GET /account/avatars`; 404 `invalid` for an id that is not in the game's list, a store avatar whose item the player does not own, or `imported` without an imported picture.")
+            .WithName("AccountAvatar").WithSummary("Choose the player's avatar (form `id`: a game avatar's id, `imported` or `ingame`)")
+            .WithDescription("The game sees it at its next start (`avatar_url`, `face`, `avatar`, `avatar_id`, and for a listed avatar `gender`; `imported` and `ingame` change only the picture and keep a `face` that is a 3D head of the account's gender). 200 like `GET /account/avatars`; 404 `invalid` for an id that is not in the game's list, a store avatar whose item the player does not own, or `imported` or `ingame` without such a picture.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/headers", (HttpContext ctx) => Account(ctx) is { } account

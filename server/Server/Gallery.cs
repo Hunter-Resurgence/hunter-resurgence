@@ -242,11 +242,11 @@ public sealed partial class State
 
     /// <summary>GET of the website's `/photos/&lt;account&gt;/&lt;name&gt;` by `viewer` (the session's account, if any): the status and the file to send. `Public` says anyone may keep the answer. A gallery picture's display name (<see cref="DisplayName"/>) opens for anyone who has the link, signed in or not (#1573): 404 for a deleted picture, a wrong name
     /// or a banned owner. The stored file names need a viewer (401 without) and every read of another player's counts in <see cref="PictureAllowed"/> (429 past it); a display-link read is not counted (the gallery and hunt reads that hand the names out are limited, and a signed-out read has no account).
-    /// The imported avatar stays everyone's. 404 for no such picture.</summary>
+    /// The imported avatar and the in-game one (`avatar-game-<photo id>.jpg`, #1782) stay everyone's. 404 for no such picture, and for a banned or locked owner's (<see cref="PhotoFile"/>).</summary>
     public (int Status, string? File, bool Public) WebPhoto(string name, long? viewer)
     {
         var file = PhotoFile(PHOTO_PREFIX + name);
-        if (file is not null && Path.GetFileName(file) == ImportedAvatar) return (200, file, true);
+        if (file is not null && IsOwnPicture(Path.GetFileName(file))) return (200, file, true);
         var slash = name.IndexOf('/');
         long owner = 0;
         var parsed = slash >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out owner);
