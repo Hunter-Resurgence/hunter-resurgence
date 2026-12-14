@@ -250,7 +250,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     // The archive reads the tables from the schema; it finds an account by the column names of Evidence.AccountColumns and `steam_id64`. A new table that names an account in another way
     // fails here: add its column name there. A table with no account at all joins this list.
     static readonly string[] NoAccount =
-        ["aggregate_marks", "banned_ips", "bug_bounty_paid", "bundle_shares", "events_log", "held_profiles", "id_counter", "ip_ban_meta", "maintenance", "news", "news_texts", "own_limit_pass",
+        ["aggregate_marks", "attestation_mark", "banned_ips", "bug_bounty_paid", "bundle_shares", "events_log", "held_profiles", "id_counter", "ip_ban_meta", "maintenance", "news", "news_texts", "own_limit_pass",
          "photo_counter", "referral_release", "restore_keep", "schema_marks", "seasons", "store_sale_picks", "taxidermy_grace"];
 
     [Fact]

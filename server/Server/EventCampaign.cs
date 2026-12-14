@@ -13,8 +13,8 @@ public sealed partial class State : ICampaignCount
 
     sealed record CampaignDef(long Species, long[] Coats, long Qualify, TierDef[] Tiers);
 
-    /// <summary>One account's count of the campaign's animals in the window.</summary>
-    sealed record HogCount(long Account, string Handle, bool Plays, long Count);
+    /// <summary>One account's count of the campaign's animals in the window; `Shown` the part others see (the harvests of shadowed hunts left out).</summary>
+    sealed record HogCount(long Account, string Handle, bool Plays, long Count, long Shown);
 
     /// <summary>How many board rows the panel sends.</summary>
     const int CampaignBoardRows = 50;
@@ -30,18 +30,18 @@ public sealed partial class State : ICampaignCount
                          .OrderBy(t => t.Level)]);
     }
 
-    /// <summary>The counts of the accounts that have a hog, and the board made of them (hunters who play events: most first, equal counts by handle).</summary>
-    sealed record Standing(List<HogCount> Counts, List<HogCount> Board);
-
-    static Standing StandingOf(List<HogCount> counts) =>
-        new(counts, counts.Where(n => n.Plays && n.Count > 0).OrderByDescending(n => n.Count).ThenBy(n => n.Handle, StringComparer.OrdinalIgnoreCase).ToList());
+    /// <summary>The counts of the accounts that have a hog, and the board made of them (hunters who play events: most first, equal counts by handle), made when first read: the panel makes its own (<see cref="CampaignPanel"/>).</summary>
+    sealed record Standing(List<HogCount> Counts)
+    {
+        public List<HogCount> Board => field ??= Counts.Where(n => n.Plays && n.Count > 0).OrderByDescending(n => n.Count).ThenBy(n => n.Handle, StringComparer.OrdinalIgnoreCase).ToList();
+    }
 
     /// <summary>The standing of the event from `event_counts` (<see cref="EventCountsTable"/>): one query, over the hunters that have a hog, banned accounts and the recorded player's account left out. No request recounts.</summary>
     Standing CampaignStanding(SeasonalEvent e)
     {
         using var con = Store.Open();
-        return StandingOf([.. con.Rows("SELECT a.id, a.handle, a.seasonal_events, n.count FROM event_counts n JOIN accounts a ON a.id = n.account_id WHERE n.event = ? AND n.count > 0 AND a.banned = 0 AND a.id IS NOT ?",
-                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], (long)r[2] != 0, (long)r[3]))]);
+        return new([.. con.Rows("SELECT a.id, a.handle, a.seasonal_events, n.count, n.shown FROM event_counts n JOIN accounts a ON a.id = n.account_id WHERE n.event = ? AND n.count > 0 AND a.banned = 0 AND a.id IS NOT ?",
+                                e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], (long)r[2] != 0, (long)r[3], (long)r[4]))]);
     }
 
     string? ICampaignCount.Event => Seasonal is { } e && CampaignOf(e.Name) is not null ? e.Name : null;
@@ -85,7 +85,8 @@ public sealed partial class State : ICampaignCount
         foreach (var (id, handle, plays) in accounts)
         {
             using var con = Con(id);
-            counts.Add(new(id, handle, plays, CampaignCount(con, c, e)));
+            var count = CampaignCount(con, c, e);
+            counts.Add(new(id, handle, plays, count, count));
         }
         return counts;
     }
@@ -116,7 +117,7 @@ public sealed partial class State : ICampaignCount
     {
         if (Seasonal is not { } e || CampaignOf(e.Name) is not { } c || EventPanel(account, null, site) is null)
             return null;
-        Standing Recount() => StandingOf([.. CampaignCounts(c, e).Where(n => n.Count > 0)]);
+        Standing Recount() => new([.. CampaignCounts(c, e).Where(n => n.Count > 0)]);
         var kept = Recount();
         double Median(Func<SeasonalEvent, Standing> standing)
         {
@@ -168,7 +169,7 @@ public sealed partial class State : ICampaignCount
     {
         if (Seasonal is not { } e || CampaignOf(e.Name) is not { } c)
             return null;
-        var standing = recount ? StandingOf([.. CampaignCounts(c, e).Where(n => n.Count > 0)]) : CampaignStanding(e);
+        var standing = recount ? new Standing([.. CampaignCounts(c, e).Where(n => n.Count > 0)]) : CampaignStanding(e);
         var community = standing.Counts.Sum(n => n.Count);
         return [.. standing.Counts.OrderBy(n => n.Account).Select(n => $"count {n.Account} {n.Handle} {n.Plays} {n.Count}"), $"community {community}",
                 .. standing.Board.Select((n, i) => $"board {i + 1} {n.Account} {n.Handle} {n.Count}"), .. c.Tiers.Select(t => $"tier {t.Level} {t.Min} {community >= t.Min}")];
@@ -181,8 +182,10 @@ public sealed partial class State : ICampaignCount
     {
         if (CampaignOf(e.Name) is not { } c)
             return null;
-        var standing = standingOf(e);
-        var (counts, board) = (standing.Counts, standing.Board);
+        var counts = standingOf(e).Counts;
+        // the viewer sees his own full count, every other hunter what his shadowed hunts did not bring
+        long Seen(HogCount n) => n.Account == account ? n.Count : n.Shown;
+        var board = counts.Where(n => n.Plays && Seen(n) > 0).OrderByDescending(Seen).ThenBy(n => n.Handle, StringComparer.OrdinalIgnoreCase).ToList();
         var community = counts.Sum(n => n.Count);
         var own = counts.FirstOrDefault(n => n.Account == account)?.Count ?? 0;
         var rank = board.FindIndex(n => n.Account == account);
@@ -193,7 +196,7 @@ public sealed partial class State : ICampaignCount
             ["leaderboard"] = new JsonObject
             {
                 ["rank"] = rank < 0 ? null : rank + 1,
-                ["rows"] = new JsonArray([.. board.Take(CampaignBoardRows).Select((n, i) => (JsonNode?)new JsonObject { ["rank"] = i + 1, ["handle"] = n.Handle, ["avatar"] = AvatarUrl(n.Account, site), ["count"] = n.Count })]),
+                ["rows"] = new JsonArray([.. board.Take(CampaignBoardRows).Select((n, i) => (JsonNode?)new JsonObject { ["rank"] = i + 1, ["handle"] = n.Handle, ["avatar"] = AvatarUrl(n.Account, site), ["count"] = Seen(n) })]),
             },
             ["ends"] = e.End.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
         };

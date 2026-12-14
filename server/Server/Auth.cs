@@ -97,9 +97,12 @@ public sealed class GameTokens(Store store, string webHost)
     public string LaunchUrl(long account, string? session = null, string? lang = null) => LaunchUrl(account, session, lang, null)!;
 
     /// <summary><see cref="LaunchUrl(long,string?,string?)"/> with every token issued under <paramref name="under"/> (the player's cookie session, <see cref="Store.AddTokenUnder"/>): null when it ended meanwhile (Sign out everywhere), nothing of the URL kept.</summary>
-    public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under)
+    public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under) => LaunchUrl(account, session, lang, under, out _);
+
+    /// <summary><see cref="LaunchUrl(long,string?,string?,Store.Credential?)"/> that also gives the launch id its tokens carry.</summary>
+    public string? LaunchUrl(long account, string? session, string? lang, Store.Credential? under, out string launch)
     {
-        var launch = LaunchFor(session, under);
+        launch = LaunchFor(session, under);
         return SessionOf(account, session, launch, under) is { } s && Sign(account, "access", GameScope, Lifetimes.AccessJwt, launch, under) is { } access && Sign(account, "refresh", GameScope, Lifetimes.Refresh, launch, under) is { } refresh
             ? $"{ProtocolLiterals.LaunchScheme}://{webHost}/{s}/lang/{(lang is not null && GameLanguages.Contains(lang) ? lang : "en_US")}/access_token/{access}/refresh_token/{refresh}"
             : null;
@@ -759,7 +762,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// opens a multiplayer session (<see cref="State.HostGame"/>: `name`, `description`, `language`, `public_game`, `free_players`, `hs_min`, `hs_max`, `password`, `max_players`); with `mp=join`
     /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve); with `host_tent` 1 the `tent` is one of the host's;
     /// a form with `tutorial` opens that tutorial's session instead; 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
-    /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
+    /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).
+    /// The reply is `{url}`; with attestation on it also carries `seed` (32 hex, kept with the launch id), `launchId` and `payload: {version, sha256}` (<see cref="Payload"/>).</summary>
     public Reply Launch(Req r, GameTokens tokens)
     {
         var reply = LaunchReply(r, tokens);
@@ -780,17 +784,28 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         // every token of the launch is issued under this cookie session (Sign out everywhere ends it and every token of the account in one step: a launch that loses the race gets the 401 and keeps nothing)
         var under = Store.Credential.OfCookie(CookieOf(r, SessionCookie)!);
         var signedOut = Json(401, new JsonObject { ["error"] = "signed out" });
-        // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued
-        Reply Url(string? session = null, Action<string>? then = null)
+        // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued; `hunt`: the launch opened a hunt, which is bound to it
+        Reply Url(string? session = null, Action<string>? then = null, bool hunt = false)
         {
             state.NoteLanguage(account, F("lang"));  // the toasts of this launch speak it
-            if (tokens.LaunchUrl(account, session, F("lang"), under) is not { } url)
+            if (tokens.LaunchUrl(account, session, F("lang"), under, out var launch) is not { } url)
             {
                 if (session is not null) Store.DeleteToken(session);
                 return signedOut;
             }
             then?.Invoke(session!);
-            return Json(200, new JsonObject { ["url"] = url });
+            var reply = new JsonObject { ["url"] = url };
+            if (state.Attestation is { } a)
+            {
+                var seed = Attestation.NewSeed();
+                state.Store.AddLaunchSeed(account, launch, seed, a.Version);
+                reply["seed"] = Convert.ToHexStringLower(seed);
+                reply["launchId"] = launch;
+                reply["payload"] = new JsonObject { ["version"] = a.Version, ["sha256"] = a.Sha256 };
+                if (hunt)
+                    state.BindLaunch(account, launch);
+            }
+            return Json(200, reply);
         }
         if (F("tutorial") is { Length: > 0 } tutorial)
         {
@@ -814,19 +829,28 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         {
             fields.Add(("reserve", reserve));
             state.NoteLaunch(account, Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}"))), r);
-            return Url();
+            return Url(hunt: true);
         }
         foreach (var key in join ? new[] { "network_id", "password", "host_tent" } : ["reserve", "name", "description", "language", "public_game", "free_players", "hs_min", "hs_max", "password", "max_players"])
             fields.Add((key, F(key)));
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
-            return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r)) : signedOut;
+            return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r), true) : signedOut;
         var (error, joined) = state.JoinGame(account, body, r, under);
         if (error == State.SignedOut) return signedOut;
         if (error is not null) return Json(400, new JsonObject { ["error"] = error });
-        var reply = Url(joined);
+        var reply = Url(joined, hunt: true);
         if (reply.Status != 200) state.LeaveGame(account);  // the launch lost to a Sign out everywhere: the player leaves the host's list too
         return reply;
+    }
+
+    /// <summary>GET /auth/payload/&lt;sha256&gt;: the payload a launch reply names, for the signed-in player; 404 for any other hash and while attestation is off, 401 signed out.</summary>
+    public Reply Payload(Req r)
+    {
+        if (Account(r) is null) return Json(401, new JsonObject { ["error"] = "signed out" });
+        return state.Attestation is { } a && r.Path == "/auth/payload/" + a.Sha256
+            ? new(200, [("Content-Type", "application/octet-stream"), ("Cache-Control", "private, max-age=86400")], a.Blob, "auth")
+            : Json(404, new JsonObject { ["error"] = "no such payload" });
     }
 
     /// <summary>POST /auth/lodge_join: the launcher of a joiner says whether the game it started for a join has every lodge patch applied (<see cref="State.SetLodgeJoin"/>): a form with `session` (the join's session token of the launch URL) and `ok` (1 or 0). `{lodge_join}`: true when the report was taken (the cookie's account is a joiner of a game and `session` is its current join's), false otherwise; 400 from outside this server's pages, 401 signed out.</summary>

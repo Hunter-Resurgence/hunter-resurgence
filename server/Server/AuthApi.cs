@@ -61,6 +61,8 @@ public static class AuthApi
         group.MapPost("/signout", Do(game, auth.SignOut)).WithName("AuthSignOut").WithSummary("End the session (needs `X-Requested-With` or a same-origin `Origin`)");
         group.MapPost("/launch", Do(game, r => auth.Launch(r, game.Tokens!))).WithName("AuthLaunch").WithSummary("A launch URL with fresh tokens, for the start page")
              .WithDescription("Optional form `lang`: the game's language, one of its 22 codes (`en_US`, `fr_FR`, …) for the launch URL's `lang` segment; `en_US` when missing or unknown.");
+        group.MapGet("/payload/{sha256}", Do(game, auth.Payload)).WithName("AuthPayload").WithSummary("The payload a launch names")
+             .WithDescription("Needs the session cookie. 200 the payload's bytes (`application/octet-stream`) when `sha256` is the one `POST /auth/launch` named; 404 `{error: \"no such payload\"}` for another hash or while attestation is off; 401 signed out.");
         group.MapPost("/lodge_join", Do(game, auth.LodgeJoin)).WithName("AuthLodgeJoin").WithSummary("The launcher reports whether the game it started for a join has every lodge patch applied")
              .WithDescription("Needs the cookie and `X-Requested-With` (or a same-origin `Origin`), and a form `session` (the join's session token from the launch URL) and `ok` (1 or 0). `{lodge_join}`: true when the report was taken: the player is a joiner of a game and the session is his current join's (the door page then shows him the other players' lodges when `ok` is 1, `GET /v1/game/user/lodge_join`); false for the host, a player of no game and a session of an earlier join.");
 

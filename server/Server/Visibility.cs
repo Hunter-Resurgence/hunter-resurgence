@@ -27,7 +27,7 @@ public sealed partial class State
         if (Store.FriendsOf(caller, LocalAccount).Friends.Contains(other)) return true;
         if (OnView(Store.Rank(other, LocalAccount), Store.Rank(caller, LocalAccount))) return true;
         if (Boards.Shows(caller, other)) return true;
-        return Store.GameIds.Keys.Any(kind => Shows(Store.GameBoard(kind, LocalAccount).Select(r => r.Id), caller, other));
+        return Store.GameIds.Keys.Any(kind => Shows(Store.GameBoard(kind, LocalAccount, caller).Select(r => r.Id), caller, other));
     }
 
     /// <summary>Whether a board (its accounts, best first) shows <paramref name="other"/> to <paramref name="caller"/>.</summary>

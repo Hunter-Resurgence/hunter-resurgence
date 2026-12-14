@@ -193,7 +193,7 @@ public sealed partial class State
     /// credit (<see cref="TryCredit"/>) is asked for each harvest (event 3) with the connection and the event's stored row: true when the harvest is not this account's (the shooter's, written in this transaction, or a second one of the animal) and is dropped here;
     /// false (also when the shooter's write failed and was undone) leaves it the account's. isFeeder(item id) is true for a feeder, the items whose event 23 `bait_amount` is a refill.
     /// A photo request (event 4) past the <see cref="PhotosPerHunt"/> the account made since its latest hunt's first event (<see cref="HuntPhotoRequests"/>) gets no row and no link but the photo discard (update 12, with the request's hash), which the game
-    /// answers by dropping the pending photo; photosRefused gets the cap's text.</summary>
+    /// answers by dropping the pending photo; photosRefused gets the cap's text. judge (<see cref="Attest"/>) runs first in the heartbeat's transaction, so the hunt it judges is the one the heartbeat's harvests are filed under.</summary>
     public static JsonArray Heartbeat(Db con, double now, JsonArray events, Func<long, string, string> uploadUrl,
                                       Func<JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage,
                                       Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
@@ -202,13 +202,14 @@ public sealed partial class State
                                       Action<Db, JsonObject, JsonArray> mission, Func<JsonObject, bool, (double Score, string Text)> pickupScore, Func<long, long?> box,
                                       double gmMultiplier = 1, (double X, double Z)? standingAt = null, long? gmEvent = null,
                                       Func<Db, JsonObject, long, JsonArray, bool>? credit = null, Func<long, bool>? isFeeder = null, Action<Db>? parkMisfits = null,
-                                      Action<string>? photosRefused = null)
+                                      Action<string>? photosRefused = null, Action<Db>? judge = null)
     {
         // a harvest's kill id reads all the account's restored photos and payments (NextKillId): read them once before the lock, so the disk reads are not made while the
         // heartbeats of every player wait for it (#1159); the transaction reads them again, from memory
         if (events.OfType<JsonObject>().Any(e => Is(e["event"], 3)))
             NextKillId(con);
         con.Begin();
+        judge?.Invoke(con);
         // a late heartbeat reopens the hunt a stale close ended at its last heartbeat (every other close ends elsewhere);
         // its statistics are counted again when it closes, and its distance is the walk measured up to then, which goes on
         con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND end_ts = last_seen"
@@ -941,10 +942,11 @@ public sealed partial class State
                  Dictionary<long, string> textures, JsonArray? sampleInfos = null,
                  Dictionary<int, byte[]>? reserveConnects = null, JsonArray? itemDefs = null, bool offline = true,
                  Facts? facts = null, JsonArray? avatars = null, JsonArray? challenges = null, SeasonalEvent? seasonal = null, JsonObject? missionRules = null, bool spawnNamedAnimals = false, bool writeNamedAnimals = true, bool upkeep = true,
-                 bool recount = true, bool migrate = true)
+                 bool recount = true, bool migrate = true, Attestation? attestation = null)
     {
         this.facts = facts ?? Facts.Default;
         Seasonal = seasonal;
+        Attestation = attestation;
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
@@ -1038,7 +1040,7 @@ public sealed partial class State
                 if (named.Add(Py.L(i["id"])))
                     names.Add(new JsonObject { ["define"] = C(i["define"]), ["item_id"] = C(i["id"]), ["name"] = C(i["name"]), ["variationName"] = C(i["variationname"]) });
         }
-        Store = new Store(dbPath, this, upkeep, migrate);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
+        Store = new Store(dbPath, this, upkeep, migrate, shadow: attestation?.Mode == AttestationMode.Enforce);  // the aggregates of its connections, and the fill of the schema step, judge the campaign's harvests by this state's ammunition rule (EventCountsTable)
         games.Hidden = Store.HiddenAmong;
         if (upkeep)
         {
@@ -2711,7 +2713,7 @@ public sealed partial class State
         };
     }
 
-    public byte[] HeartbeatReply(long account, byte[] body)
+    public byte[] HeartbeatReply(long account, byte[] body, Store.Credential? under = null, string? tag = null)
     {
         JsonArray events;
         JsonNode? positions = null;
@@ -2727,8 +2729,10 @@ public sealed partial class State
         {
             events = new JsonArray();
         }
-        NoteNetwork(account, events, positions);
         using var con = Con(account);
+        string? judgment = null;  // the attestation's line, written once the heartbeat is committed
+        var judge = Attestation is { } a ? Attest(con, account, a, under, body, tag, events.OfType<JsonObject>().Any(e => Is(e["event"], 3) || Is(e["event"], 17)), line => judgment = line) : null;
+        NoteNetwork(account, events, positions);
         var harvesting = events.OfType<JsonObject>().Any(e => Is(e["event"], 3));
         if (harvesting)
             Monitor.Enter(harvestGate);  // a harvest's owner is read from the players' stored events: two harvests of one animal at once must not both miss the other
@@ -2744,7 +2748,7 @@ public sealed partial class State
                                 id => items.GetValueOrDefault(id) is { } item && Is(G(item, "cat", null), DogCategory) && Is(G(item, "type", null), DogType),
                                 (c, e, u) => { MissionEvent(c, e, u); ChallengeEvent(c, e); }, PickupScore, Box, gm.Multiplier, position, gm.Event,
                                 (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
-                                limit => photoCap = limit);
+                                limit => photoCap = limit, judge);
             if (harvested)
                 NoteHarvestScreen(account, creditedTo);
         }
@@ -2753,6 +2757,8 @@ public sealed partial class State
             if (harvesting)
                 Monitor.Exit(harvestGate);
         }
+        if (judgment is not null)
+            Console.WriteLine(judgment);
         if (photoCap is not null)
             Refused(account, photoCap);
         foreach (var shooter in shooters.Distinct())

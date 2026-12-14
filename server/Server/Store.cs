@@ -17,7 +17,7 @@ public sealed class Store
          "missions", "mission_prefs", "mission_rollbacks", "challenges", "daily_missions", "own_limit_removals", "unethical_kills", "harvest_links", "purchases"];
 
     /// <summary>PRAGMA user_version of the schema below. A change adds a step to Migrate and raises this.</summary>
-    public const int Version = 55;
+    public const int Version = 56;
 
     const string A = "account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE";
 
@@ -276,6 +276,13 @@ public sealed class Store
         CREATE TABLE IF NOT EXISTS devices (
             account_id INTEGER NOT NULL, key_jkt TEXT NOT NULL, key_kind TEXT NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL, PRIMARY KEY (account_id, key_jkt)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS devices_key ON devices (key_jkt);
+        """;
+
+    // the attestation seed of each launch (POST /auth/launch, Attestation.cs) and the payload version it was served with, purged when no token of the launch can be alive (PurgeExpired). No foreign key, like `read_days`:
+    // DeleteAccount drops the rows and Restorer.Adopt moves them. Not in PlayerTables: the launch writes it on the shared connection, like its tokens
+    const string LaunchSeedsTable = """
+        CREATE TABLE IF NOT EXISTS launch_seeds (
+            account_id INTEGER NOT NULL, launch TEXT NOT NULL, seed BLOB NOT NULL, payload INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID;
         """;
 
     /// <summary>The accounts under an operator's lock (by the lock row, not the flag: a ban on top of a lock sets the flag to 1 and the lock stays): a lock freezes their rows, so the purges that age rows out leave theirs (<see cref="Locks"/>).</summary>
@@ -575,22 +582,36 @@ public sealed class Store
 
     readonly string path;
 
-    /// <summary><paramref name="campaign"/>: the counter of the campaign's harvests every connection carries (<see cref="EventCountsTable"/> needs the ammunition rule of the <see cref="State"/>); a store opened without one (an admin tool) leaves `event_counts` as it is.</summary>
-    public Store(string path, ICampaignCount? campaign = null, bool upkeep = true, bool migrate = true)
+    /// <summary><paramref name="campaign"/>: the counter of the campaign's harvests every connection carries (<see cref="EventCountsTable"/> needs the ammunition rule of the <see cref="State"/>); a store opened without one (an admin tool) leaves `event_counts` as it is.
+    /// <paramref name="shadow"/>: whether the server enforces attestation (<see cref="Db.Shadow"/>), which the schema step records in the database (`attestation_mark`); null (an admin tool) takes what the database last recorded
+    /// (none: false), so that the aggregates' fingerprints stay the server's and the schema step refills nothing.</summary>
+    public Store(string path, ICampaignCount? campaign = null, bool upkeep = true, bool migrate = true, bool? shadow = null)
     {
         this.path = path;
         Campaign = campaign;
         connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true }.ToString();
-        if (migrate) Migrate();
-        else RequireCurrent();
+        if (migrate) Migrate(shadow);
+        else RequireCurrent(shadow);
         if (upkeep)
             Upkeep();
     }
 
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
-    public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign };
+    public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign, Shadow = Shadow };
 
     internal ICampaignCount? Campaign { get; }
+
+    /// <summary>Set before the schema step opens its connection (the aggregates' fingerprints read it), and fixed after.</summary>
+    internal bool Shadow { get; private set; }
+
+    /// <summary>What the last server to migrate the database recorded in `attestation_mark`; false for a database without one.</summary>
+    bool RecordedShadow()
+    {
+        if (!File.Exists(path)) return false;  // opening it would make the file
+        using var con = Open();
+        return (long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'attestation_mark'")! > 0
+            && con.Scalar("SELECT shadow FROM attestation_mark") is 1L;
+    }
 
     /// <summary>When the taxidermy went live (Unix seconds; 0 for a database made with it) and when the window ends for the harvests made before then.</summary>
     public (long Start, long End) TaxidermyGrace()
@@ -682,16 +703,18 @@ public sealed class Store
     }
 
     /// <summary>`migrate` false (a dry run of an admin command, #1337): the database must exist and be this server's schema; nothing is created or migrated, and the schema step's write lock is not taken.</summary>
-    void RequireCurrent()
+    void RequireCurrent(bool? shadow)
     {
         if (!File.Exists(path)) throw new InvalidOperationException($"no database at {path}");
+        Shadow = shadow ?? RecordedShadow();
         using var con = Open();
         var version = (long)con.Scalar("PRAGMA user_version")!;
         if (version != Version) throw new InvalidOperationException($"the database is at schema {version}, this server's is {Version}: start the server once to migrate it");
     }
 
-    void Migrate()
+    void Migrate(bool? shadow)
     {
+        Shadow = shadow ?? RecordedShadow();
         using var con = Open();
         con.Script("PRAGMA journal_mode = WAL");  // persistent: set once, with the schema
         con.Begin();
@@ -961,6 +984,30 @@ public sealed class Store
         con.Script($"INSERT INTO restore_keep SELECT * FROM (SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0), {Now()} FROM lodges) WHERE NOT EXISTS (SELECT 1 FROM restore_keep)");
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: a heartbeat's challenge reads the deaths of the last minutes (Challenges.cs, DeathRows) and the harvests by receive time through it, not all the account's events under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
+        // schema 56, every start and guarded by the columns, the tables and their own IF NOT EXISTS (not by the version), like the steps above: a hunt's attestation and the launch it is bound to, the seed of each
+        // launch, and whether the server enforces (the one row of `attestation_mark`, written by a server, read by a store opened without a setting)
+        foreach (var column in new[] { "attestation TEXT", "attested INTEGER", "tag_number INTEGER", "verdict_flags INTEGER", "verdict INTEGER", "launch TEXT" })
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE expeditions ADD COLUMN {column}");
+        con.Script(LaunchSeedsTable);
+        con.Script("CREATE TABLE IF NOT EXISTS attestation_mark (shadow INTEGER NOT NULL)");
+        if (shadow is { } recorded && con.Scalar("SELECT shadow FROM attestation_mark") as long? != (recorded ? 1L : 0L))  // only a change is written: opening the store for a command writes nothing
+        {
+            con.Exec("DELETE FROM attestation_mark");
+            con.Exec("INSERT INTO attestation_mark (shadow) VALUES (?)", recorded ? 1L : 0L);
+        }
+        // `bests` before shadowed hunts is keyed without `own`: dropped, and made and filled again just below
+        if ((long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'bests'")! > 0
+            && (long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('bests') WHERE name = 'own'")! == 0)
+        {
+            con.Script("DROP TABLE bests");
+            if ((long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'aggregate_marks'")! > 0)
+                con.Exec("DELETE FROM aggregate_marks WHERE name = 'bests'");
+        }
+        // `event_counts` before them gets `shown`, all its harvests shown: right for a server that never enforced; one that does now refills it just below (its fingerprint is another)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'event_counts'")! > 0
+            && (long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('event_counts') WHERE name = 'shown'")! == 0)
+            con.Script("ALTER TABLE event_counts ADD COLUMN shown INTEGER NOT NULL DEFAULT 0; UPDATE event_counts SET shown = count;");
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
@@ -1288,6 +1335,7 @@ public sealed class Store
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
         con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec("DELETE FROM launch_seeds WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM devices WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)
         con.Exec("UPDATE OR REPLACE account_ips SET account_id = -account_id WHERE account_id = ?", id);  // what stays is evidence, not the account's: under a negative id, so that a restore that takes this user id later does not inherit it
@@ -1616,10 +1664,10 @@ public sealed class Store
     public static readonly IReadOnlyDictionary<string, long> GameIds =
         System.Collections.Frozen.FrozenDictionary.ToFrozenDictionary(new Dictionary<string, long> { ["lanebandit"] = 1, ["bustthrough"] = 0 });
 
-    /// <summary>A minigame's whole board (a kind of <see cref="GameIds"/>): the accounts with a score above 0, highest first, equal scores in account id order; the caller pages it.
+    /// <summary>A minigame's whole board (a kind of <see cref="GameIds"/>): the accounts with a score above 0, highest first, equal scores in account id order; the caller pages it. Under enforcement an account other than <paramref name="viewer"/> scores without its shadowed hunts.
     /// ponytail: statistics is a per-player table, so each account is read on its own connection (Db refuses a cross-account read); two queries per account
     /// on every page view, fine for the accounts of a community server. Copy the scores to the accounts row if that gets slow.</summary>
-    public List<(long Id, string Handle, long Score)> GameBoard(string kind, long? excluded)
+    public List<(long Id, string Handle, long Score)> GameBoard(string kind, long? excluded, long? viewer)
     {
         var game = GameIds[kind];
         List<(long Id, string Handle)> accounts;
@@ -1629,7 +1677,7 @@ public sealed class Store
         foreach (var (id, handle) in accounts)
         {
             using var con = Open(id);
-            if (RestoredReads.BestScore(con, game) is { } score and > 0)
+            if (RestoredReads.BestScore(con, game, hideShadow: con.Shadow && id != viewer) is { } score and > 0)
                 scored.Add((id, handle, score));
         }
         return [.. scored.OrderByDescending(s => s.Score)];  // a stable sort: equal scores keep the account id order
@@ -2083,7 +2131,15 @@ public sealed class Store
         var now = Now();
         con.Exec("DELETE FROM tokens WHERE expires_ts <= ?", now);
         con.Exec("DELETE FROM web_sessions WHERE expires_ts <= ?", now);
+        con.Exec("DELETE FROM launch_seeds WHERE ts <= ?", now - (long)Lifetimes.Refresh.TotalSeconds);  // no token of a launch outlives Lifetimes.Refresh
         PurgeDeletions(now);
+    }
+
+    /// <summary>Stores the attestation seed of a launch and the payload version it was served with (replacing an earlier one of the same launch).</summary>
+    public void AddLaunchSeed(long account, string launch, byte[] seed, int payload)
+    {
+        using var con = Open();
+        con.Exec("INSERT OR REPLACE INTO launch_seeds (account_id, launch, seed, payload, ts) VALUES (?, ?, ?, ?, ?)", account, launch, seed, payload, Now());
     }
 
     /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.</summary>

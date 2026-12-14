@@ -249,7 +249,8 @@ public static class Replay
             avatars: avatarsJson as JsonArray,
             challenges: challengesJson as JsonArray,
             seasonal: SeasonalEvent.Parse(cfg["event"]), missionRules: File.Exists(missionRules) ? State.ReadMissionRules(missionRules) : null,
-            spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate)
+            spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate,
+            attestation: Attestation.Of(cfg["attestation"]))
         {
             CatalogueFile = catalogue, AvatarsFile = avatarsFile, ChallengesFile = challengesFile,
             Texts = cfg["mission_texts_dir"] is JsonValue texts ? MissionTexts.Load((string)texts!, log) : MissionTexts.None,
@@ -262,6 +263,7 @@ public static class Replay
             GameDirectMinLauncher = (string?)cfg["game_direct_min_launcher"] is { } min ? Version.Parse(min) : null, MinLauncher = (string?)cfg["min_launcher"] is { } minHunt ? Version.Parse(minHunt) : null, GameCompression = (bool?)cfg["game_compression"] ?? true, Donation = Donate.Of(cfg),
             RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0
         };
+        if (state.Attestation is { } attestation) log?.WriteLine($"attestation: {Attestation.Name(attestation.Mode)}, payload {attestation.Version} served (sha256 {attestation.Sha256})");
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);
         if (state.SpeciesWithoutLocaleName() is { Count: > 0 } unnamed) log?.WriteLine($"species names: the locale scripts do not name {string.Join(", ", unnamed)}: a trophy shot names them in English only");
         state.LoadHarvestGmBonuses(cfg["harvest_gm_bonus"]);

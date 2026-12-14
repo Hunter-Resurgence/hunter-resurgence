@@ -33,6 +33,15 @@ public static class AdminApi
                 : TypedResults.Ok(state.Inventory(id)))
              .WithName("GetInventory").WithSummary("Owned items: item_id, slot (0 = stash), guid, metadata, units").ProducesProblem(503);
 
+        admin.MapGet("/attestation", Results<Ok<JsonArray>, ProblemHttpResult> ([Description(AccountDoc)] string? account) =>
+                state is null ? NoState() : ResolveAccount(state, account) is not { } id ? NoAccount(account!)
+                : TypedResults.Ok(state.Attestations(id)))
+             .WithName("GetAttestation").WithSummary("Hunts of the account that are unattested or flagged")
+             .WithDescription("Newest first. `hunt`: the hunt id; `start`, `end`: its times as stored (`end` null while it runs); `mode`: `report` or `enforce`, the mode it was judged under; "
+                              + "`attested`: 1 while every heartbeat after its first carried a valid tag, else 0; `flags`: the OR of the flag bits of its tags; `verdict`: its last tag's full verdict (null: none); "
+                              + "`launcher`: the launcher it was started from.")
+             .ProducesProblem(503);
+
         admin.MapGet("/items/{itemId:long}", Results<Ok<JsonObject>, ProblemHttpResult> (long itemId) =>
                 state is null ? NoState()
                 : state.ItemInfo(itemId) is { } info ? TypedResults.Ok(info)

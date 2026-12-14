@@ -4,6 +4,7 @@
   "crash_host": "<crash-host>",
   "game_direct_host": "play.site.invalid",
   "game_direct": false,
+  "attestation": "off",
   "install_dir": "<install-dir>",
   "data_dir": "data",
   "mirror_dir": "mirror",

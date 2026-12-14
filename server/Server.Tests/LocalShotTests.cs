@@ -665,8 +665,8 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
     {
         state.RecountHunterscores();
         using var con = state.Store.Open(A);
-        return string.Join("|", Convert.ToHexString(state.RanksReply(A)), state.Store.Rank(A), string.Join(",", state.Store.Board(null, 0, 10)), Convert.ToHexString(state.BoardsAllReply(false, "https://web.test")),
-                           Convert.ToHexString(state.BoardsAllReply(true, "https://web.test")), state.PublicRanks(A).ToJsonString(), con.Scalar("SELECT COUNT(*) FROM kills WHERE account_id = $a"), con.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));
+        return string.Join("|", Convert.ToHexString(state.RanksReply(A)), state.Store.Rank(A), string.Join(",", state.Store.Board(null, 0, 10)), Convert.ToHexString(state.BoardsAllReply(false, "https://web.test", A)),
+                           Convert.ToHexString(state.BoardsAllReply(true, "https://web.test", A)), state.PublicRanks(A).ToJsonString(), con.Scalar("SELECT COUNT(*) FROM kills WHERE account_id = $a"), con.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));
     }
 
     [Fact]

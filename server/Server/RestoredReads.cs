@@ -62,12 +62,14 @@ public static class RestoredReads
     }
 
     /// <summary>A minigame's best score (game 0 Bust Through, 1 Lane Bandit): the higher of the restored one (statistics) and the best
-    /// event 17 `{game_id, score}` of the account's hunts; null when it has neither.</summary>
-    public static long? BestScore(Db con, long game)
+    /// event 17 `{game_id, score}` of the account's hunts (with <paramref name="hideShadow"/>, of its hunts that are not shadowed); null when it has neither.</summary>
+    public static long? BestScore(Db con, long game, bool hideShadow = false)
     {
         var restored = con.Scalar($"SELECT {(game == 0 ? "bust_through_score" : "lane_bandit_score")} FROM statistics WHERE account_id = $a") as long?;
         var played = con.Scalar("SELECT MAX(json_extract(body, '$.score')) FROM events WHERE account_id = $a AND event = 17"
-                                + " AND json_extract(body, '$.game_id') = ? AND typeof(json_extract(body, '$.score')) = 'integer'", game) as long?;
+                                + " AND json_extract(body, '$.game_id') = ? AND typeof(json_extract(body, '$.score')) = 'integer'"
+                                + (!hideShadow ? "" : $" AND NOT EXISTS (SELECT 1 FROM expeditions x WHERE x.account_id = $a AND {State.Shadowed("x")} AND COALESCE(x.first_event, 0) < events.id"
+                                                    + " AND events.id <= COALESCE((SELECT MIN(n.first_event) FROM expeditions n WHERE n.account_id = $a AND n.id > x.id), 9223372036854775807))"), game) as long?;
         return restored is null ? played : played is null ? restored : Math.Max(restored.Value, played.Value);
     }
 

@@ -284,7 +284,7 @@ public static class HuntersApi
         boards.MapGet("/halloffame", (HttpContext ctx) => SeasonOf(ctx) is not { } season ? NoSuchSeason()
                 : Json(200, new JsonObject
                 {
-                    ["rows"] = new JsonArray([.. state.HallOfFame(season).Select(h => (JsonNode?)new JsonObject
+                    ["rows"] = new JsonArray([.. state.HallOfFame(season, SignedIn(ctx)).Select(h => (JsonNode?)new JsonObject
                     {
                         ["id"] = h.Species, ["species"] = state.BoardName(h.Species),
                         ["score"] = h.Score is { } s ? RowJson(s) : null, ["range"] = h.Range is { } r ? RowJson(r) : null,
@@ -298,21 +298,22 @@ public static class HuntersApi
 
         boards.MapGet("/{kind}", (string kind, HttpContext ctx) =>
             {
+                var viewer = SignedIn(ctx);
                 if (kind is "score" or "range")
                     return SeasonOf(ctx) is not { } season ? NoSuchSeason()
                         : Json(200, new JsonObject
                         {
-                            ["boards"] = new JsonArray([.. state.Boards.Tops(kind == "range", season, OverviewTop).Select(b => (JsonNode?)new JsonObject
+                            ["boards"] = new JsonArray([.. state.Boards.Tops(kind == "range", season, OverviewTop, viewer).Select(b => (JsonNode?)new JsonObject
                             {
                                 ["species"] = b.Key, ["name"] = state.BoardName(b.Key), ["top"] = new JsonArray([.. b.Value.Take(OverviewTop).Select(r => (JsonNode?)RowJson(r))]),
                             })]),
                         });
                 if (!Store.GameIds.ContainsKey(kind)) return Json(404, new JsonObject { ["error"] = "no such board" });
-                var board = state.Store.GameBoard(kind, state.LocalAccount);
+                var board = state.Store.GameBoard(kind, state.LocalAccount, viewer);
                 var top = Math.Min(board.Count, State.BoardTop);
                 var pages = Math.Max(1, (top + PageSize - 1) / PageSize);
                 var page = Math.Min(int.TryParse(ctx.Request.Query["page"], out var p) && p > 1 ? p : 1, pages);
-                var (from, count) = State.Window(SignedIn(ctx) is { } me ? board.FindIndex(r => r.Id == me) + 1 : 0);
+                var (from, count) = State.Window(viewer is { } me ? board.FindIndex(r => r.Id == me) + 1 : 0);
                 JsonArray Rows(int skip, int take) =>
                     new([.. board.Skip(skip).Take(take).Select((r, i) => (JsonNode?)new JsonObject { ["rank"] = skip + i + 1, ["handle"] = r.Handle, ["value"] = r.Score, ["avatar"] = state.AvatarUrl(r.Id, site) })]);
                 return Json(200, new JsonObject
@@ -334,16 +335,17 @@ public static class HuntersApi
             {
                 if (kind is not ("score" or "range")) return Json(404, new JsonObject { ["error"] = "no such board" });
                 if (SeasonOf(ctx) is not { } season) return NoSuchSeason();
-                var top100 = state.Boards.Rows(kind == "range", season, species, 0, State.BoardTop);
+                var viewer = SignedIn(ctx);
+                var top100 = state.Boards.Rows(kind == "range", season, species, 0, State.BoardTop, viewer);
                 var top = top100.Count;
                 var pages = Math.Max(1, (top + SpeciesPage - 1) / SpeciesPage);
                 var page = Math.Min(int.TryParse(ctx.Request.Query["page"], out var p) && p > 1 ? p : 1, pages);
-                var (from, count) = State.Window(SignedIn(ctx) is { } me ? state.Boards.Place(kind == "range", season, species, me)?.Rank ?? 0 : 0);
+                var (from, count) = State.Window(viewer is { } me ? state.Boards.Place(kind == "range", season, species, me)?.Rank ?? 0 : 0);
                 return Json(200, new JsonObject
                 {
                     ["page"] = page, ["pages"] = pages,
                     ["rows"] = new JsonArray([.. top100.Skip((page - 1) * SpeciesPage).Take(SpeciesPage).Select(r => (JsonNode?)RowJson(r))]),
-                    ["around"] = new JsonArray([.. state.Boards.Rows(kind == "range", season, species, from, count).Select(r => (JsonNode?)RowJson(r))]),
+                    ["around"] = new JsonArray([.. state.Boards.Rows(kind == "range", season, species, from, count, viewer).Select(r => (JsonNode?)RowJson(r))]),
                 });
             })
             .WithName("SpeciesBoard").WithSummary("One page of the top 100 of a species' score or range board")

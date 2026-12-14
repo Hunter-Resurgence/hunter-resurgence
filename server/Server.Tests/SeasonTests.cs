@@ -438,11 +438,11 @@ public class SeasonTableTests : SeasonTestBase
         foreach (var ((range, season), species) in boards)
             foreach (var (id, rows) in species)
             {
-                Assert.Equal(rows.Take(100).Select(Line), state.Boards.Rows(range, season, id, 0, 100).Select(Line));
-                Assert.Equal(rows.Skip(1).Take(2).Select(Line), state.Boards.Rows(range, season, id, 1, 2).Select(Line));
+                Assert.Equal(rows.Take(100).Select(Line), state.Boards.Rows(range, season, id, 0, 100, null).Select(Line));
+                Assert.Equal(rows.Skip(1).Take(2).Select(Line), state.Boards.Rows(range, season, id, 1, 2, null).Select(Line));
                 foreach (var row in rows)
                     Assert.Equal(Line(row), Line(state.Boards.Place(range, season, id, row.Account)!));
-                Assert.Equal(Line(rows[0]), Line(state.Boards.Tops(range, season, 1)[id][0]));
+                Assert.Equal(Line(rows[0]), Line(state.Boards.Tops(range, season, 1, null)[id][0]));
             }
         Assert.Null(state.Boards.Place(false, 2, Deer, 99999));
         // a rebuild of every account gives the rows the harvests wrote one by one

@@ -125,6 +125,9 @@ The page the community server shows in the old launcher: sign in with Steam, the
 **Launch URL**:
 The address the launcher gives the game to connect: the game web host and the player's session, access and refresh tokens.
 
+**Payload**:
+The signed blob a server with attestation on names in each launch reply and serves at `/auth/payload/<sha256>`. The launcher hands it to the game at its start; it makes the heartbeat tags by which the server judges an [attested hunt](docs/server.md#attested-hunts).
+
 **Game folder**:
 The folder where the game is installed.
 _Avoid_: install folder
@@ -190,6 +193,12 @@ One of the game's hunting areas, with its own map, species and lodges.
 
 **Hunt**:
 One outing on a reserve, from its start to its end; the game calls it an expedition.
+
+**Attested hunt**:
+A hunt whose heartbeats all carried a valid tag of the payload for the hunt's launch; only the first may go untagged, and only while it brings no harvest and no minigame score. A hunt is flagged once a tag carried a flag bit. Under the server's `enforce` setting, an unattested or flagged hunt is a shadowed hunt.
+
+**Shadowed hunt**:
+A hunt judged under the server's `enforce` setting that is unattested or flagged (a tag carried a flag bit). It is left off the species boards, the minigame boards and the event campaign board for every other player; its own player still sees it there.
 
 **Lodge**:
 A house on a reserve's map where a hunt can start and the player reaches their lodge inventory. The docs and the code also say lodge for a trophy lodge.

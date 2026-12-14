@@ -4,7 +4,7 @@ using System.Diagnostics;
 
 namespace Resurgence.Server;
 
-/// <summary>`event_counts` (#1141): one row per (account, event) with the number of the account's harvests that count for the campaign of that event, none for a count of 0. A banned account has no rows. The row is written by the one rule of
+/// <summary>`event_counts` (#1141): one row per (account, event) with the number of the account's harvests that count for the campaign of that event (`shown` those of them whose hunt is not shadowed, what other hunters see), none for a count of 0. A banned account has no rows. The row is written by the one rule of
 /// <see cref="State.CampaignCount"/>, through <see cref="Db.Campaign"/>. A store opened without a server state leaves the table alone (no fingerprint, and a rebuild writes and deletes nothing, except that a banned or deleted account has no rows). A rebuild touches only the running event's row; the rows of an
 /// earlier event stay until the next fill.</summary>
 sealed class EventCountsTable : IAggregate
@@ -15,17 +15,17 @@ sealed class EventCountsTable : IAggregate
 
     public string Schema => """
         CREATE TABLE IF NOT EXISTS event_counts (
-            account_id INTEGER NOT NULL, event TEXT NOT NULL, count INTEGER NOT NULL,
+            account_id INTEGER NOT NULL, event TEXT NOT NULL, count INTEGER NOT NULL, shown INTEGER NOT NULL,
             PRIMARY KEY (account_id, event)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS event_counts_board ON event_counts (event, count DESC);
         """;
 
-    public string? Fingerprint(Db con) => con.Campaign?.Rule;
+    public string? Fingerprint(Db con) => con.Campaign?.Rule is { } rule && con.Shadow ? rule + ";shadow" : con.Campaign?.Rule;
 
     public void OnHarvest(Db con, long kill)
     {
         if (con.Campaign is not { Event: { } e } campaign || campaign.Count(con, kill) == 0) return;
-        con.Exec("INSERT INTO event_counts (account_id, event, count) VALUES (?, ?, 1) ON CONFLICT (account_id, event) DO UPDATE SET count = count + 1", con.Account, e);
+        con.Exec("INSERT INTO event_counts (account_id, event, count, shown) VALUES (?, ?, 1, ?) ON CONFLICT (account_id, event) DO UPDATE SET count = count + 1, shown = shown + excluded.shown", con.Account, e, State.IsShadowKill(con, kill) ? 0 : 1);
     }
 
     public void Rebuild(Db con)
@@ -39,7 +39,10 @@ sealed class EventCountsTable : IAggregate
         if (con.Campaign is not { Event: { } e } campaign) return;  // no counter or no campaign: what is there stays
         con.Exec("DELETE FROM event_counts WHERE account_id = ? AND event = ?", account, e);
         if (campaign.Count(con, null) is > 0 and var count)
-            con.Exec("INSERT INTO event_counts (account_id, event, count) VALUES (?, ?, ?)", account, e, count);
+        {
+            var shown = count - State.ShadowKills(con).Sum(k => campaign.Count(con, k));
+            con.Exec("INSERT INTO event_counts (account_id, event, count, shown) VALUES (?, ?, ?, ?)", account, e, count, shown);
+        }
     }
 }
 
