@@ -96,8 +96,8 @@ jobs:
         with:
           persist-credentials: false
       # Under the host lock (staging-reset and staging-wipe take it too): the domain is read and the data's expiry checked (by a trusted image, not the candidate's) before anything is written, then
-      # the compose file of main and .env are replaced by renames, `up` runs with this build's digests, the running images are compared with them, the probes go straight to the services' fixed
-      # addresses on staging-edge (not through Cloudflare: the VPS must never be on the operator's address list), and only then the previous staging image references go.
+      # the compose file of main and .env are replaced by renames after the images are pulled with the validated copies, `up` runs with this build's digests, the running images are compared with them, the probes go straight to the services' fixed
+      # addresses on staging-edge (not through Cloudflare: the VPS must never be on the operator's address list). The workflow removes no image (no rm, no prune): old staging images are the operator's step (docs/deploy.md).
       # The log of this job names no host, no address and no service output: a failed probe says the service, the path and the kind of failure, and the logs stay on the VPS.
       - name: Roll out
         env:
@@ -107,7 +107,6 @@ jobs:
         run: |
           if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_KEY" ]; then echo "::error::DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set"; exit 1; fi
           # both go into a remote command line: the build's own output, checked
-          img='^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$'
           [[ $WEB_IMAGE =~ $img && $SERVER_IMAGE =~ $img ]] || { echo "::error::the build's image references are malformed"; exit 1; }
           install -m 700 -d ~/.ssh
           trap 'rm -f ~/.ssh/deploy' EXIT
@@ -120,7 +119,6 @@ jobs:
           set -eu
           cd ~/staging
           sha=$1 web=$2 server=$3 compose=$4
-          img='^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$'
           die() { echo "::error::$*"; exit 1; }
           trap 'rm -f .env.new compose.new.yml' EXIT
           # compose takes a variable of the shell before .env: the new digests are given to every call, and the copied file is the one used
@@ -143,18 +141,16 @@ jobs:
           print("keep" if valid and valid > datetime.datetime.strptime(now, FORMAT) else "refuse")
           ' /data "$(date -u +%Y-%m-%dT%H:%M:%SZ)") || verdict=
           [ "$verdict" = keep ] || die "/data/expires-at of the staging volume is missing, invalid or past: reset staging first"
-          # the superseded staging references: what .env names now (only ghcr digests), removed at the end by reference, never by image id
-          old_web=$(sed -n 's/^WEB_IMAGE=//p' .env | tail -1)
-          old_server=$(sed -n 's/^SERVER_IMAGE=//p' .env | tail -1)
           # the replacements are complete files beside the old ones, validated, then renamed: an interruption leaves the previous configuration
           printf '%s' "$compose" | base64 -d > compose.new.yml
           cp -p .env .env.new
           { grep -Ev '^(WEB_IMAGE|SERVER_IMAGE)=' .env || [ $? = 1 ]; printf 'WEB_IMAGE=%s\nSERVER_IMAGE=%s\n' "$web" "$server"; } > .env.new
           [ "$(sed -n 's/^WEB_IMAGE=//p' .env.new)" = "$web" ] && [ "$(sed -n 's/^SERVER_IMAGE=//p' .env.new)" = "$server" ] || die ".env.new is wrong"
           WEB_IMAGE=$web SERVER_IMAGE=$server docker compose -p staging -f compose.new.yml --env-file .env.new config -q > /dev/null 2>&1 || die "the compose file of main does not validate with the new .env"
+          # pulled with the validated copies, before they replace the working configuration: a failed pull changes nothing
+          WEB_IMAGE=$web SERVER_IMAGE=$server docker compose -p staging -f "$PWD/compose.new.yml" --env-file .env.new pull || die "cannot pull the images of $sha: nothing changed"
           mv -f compose.new.yml compose.yml
           mv -f .env.new .env
-          dc pull
           dc up -d --wait --wait-timeout 360
           # the running containers hold exactly this build's images
           for pair in staging-web:$web staging-server:$server; do
@@ -164,7 +160,8 @@ jobs:
           # at least that version). A complete 200 answer is required (curl fails on a truncated one); the content is checked on the saved body. Failures print the service, the path and the kind only.
           addr() { docker inspect -f '{{(index .NetworkSettings.Networks "staging-edge").IPAddress}}' "$(dc ps -q "$1")"; }
           web_ok() { [ -s "$1" ]; }
-          server_ok() { [ "$(sed -n 's/.*"direct_host": *"\([^"]*\)".*/\1/p' "$1")" = "play-staging.$domain" ]; } # equality, not a substring
+          # the body is parsed by the trusted helper image (no network): valid JSON, a top-level direct_host equal to the game's host (not a substring, not a nested one)
+          server_ok() { docker run --rm -i --network none --user 1654 python:3.12-alpine python -c 'import json, sys; d = json.load(sys.stdin); sys.exit(0 if isinstance(d, dict) and d.get("direct_host") == sys.argv[1] else 1)' "play-staging.$domain" < "$1" > /dev/null 2>&1; }
           probe() { # service, path, check function
             body=$(mktemp); why=unreachable
             for _ in $(seq 12); do
@@ -180,10 +177,6 @@ jobs:
           probe staging-web / web_ok
           probe staging-server /stats/game server_ok
           echo "$sha" > deployed-sha
-          # only the superseded staging references, by reference: a digest reference that is the image's last name removes it, one that shares the image with a tag (production's) removes just itself
-          drop() { if [[ $1 =~ $img ]] && [ "$1" != "$2" ]; then docker image rm "$1" > /dev/null 2>&1 || true; fi; } # old reference, new reference
-          drop "$old_web" "$web"
-          drop "$old_server" "$server"
           REMOTE
           )
           # flock -E 75: a lock still held after 10 minutes (a reset or a wipe) is its own message
