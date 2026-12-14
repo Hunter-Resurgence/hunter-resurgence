@@ -394,6 +394,24 @@ public class HrCoreTests
         Assert.True(stuck.Killed);
     }
 
+    // the length and capacity are read from the game's memory: a huge value is capped by the launcher's own report size, never a failed allocation
+    [Fact]
+    public void AHugeReportLengthIsCappedAtTheReportSize()
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = (g, block) =>
+        {
+            Answer(HrCore.Status.Done, "goose_call\ta\t\n")(g, block);
+            g.Poke(block + 388, BitConverter.GetBytes(uint.MaxValue));
+            g.Poke(block + HrCore.ReportLenAt, BitConverter.GetBytes(uint.MaxValue));
+        };
+        var log = new LogLines();
+        Assert.Equal(new HrCore.Outcome(true), HrCore.Start(game, new(0), log, Dll(dir)));
+        Assert.Equal("The game's goose call patch is applied", log.Seen[0]);
+        Assert.False(game.Killed);
+    }
+
     static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
         "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "frameless_start", "key_bindings", "decompression", "crash_redirect", "log_lock", "payload"];
 

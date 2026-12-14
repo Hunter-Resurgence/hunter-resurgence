@@ -171,7 +171,7 @@ public static class HrCore
     static List<(string Id, char Kind, string Why)>? Report(ISuspendedGame game, uint block)
     {
         if (game.Read(block + 384, 12) is not { } r) return null;
-        var (at, length) = (U32(r), Math.Min(U32(r, 8), U32(r, 4)));
+        var (at, length) = (U32(r), Math.Min(U32(r, 8), (uint)ReportCap));
         if (game.Read(at, (int)length) is not { } text) return null;
         return [.. Lines(Encoding.UTF8.GetString(text))];
     }
