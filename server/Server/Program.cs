@@ -1344,6 +1344,9 @@ void Coverage(bool rules)
 
 async Task Serve()
 {
+    if (Staging.Enabled)
+        try { Staging.CheckNotExpired(settings.DataDir, DateTimeOffset.UtcNow); }
+        catch (InvalidDataException e) { Die(e.Message); }
     foreach (var l in settings.Listeners)
         foreach (var file in new[] { l.Cert, l.Key })
             if (file is not null && !File.Exists(file)) Die($"{file}: not found (listener {l.Address}:{l.Port})");

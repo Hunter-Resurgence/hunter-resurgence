@@ -95,4 +95,55 @@ public sealed class LauncherProfileTests : IDisposable
         Files.Write(Path.Combine(downloads, "launcher-win-x64", "settings.json"), """{ "profile": "staging" }""");
         Assert.Empty(Cleanup.Folders([downloads], real));
     }
+
+    [Fact]
+    public void ANullOrNonStringValueReadsAsMissingInsteadOfThrowing()
+    {
+        var path = Path.Combine(tmp.Path, "settings.json");
+        File.WriteAllText(path, """{ "steam_app_id": null, "client_exe": null, "server_url": null, "profile": null }""");
+        Assert.Equal(new Settings(null, null), Settings.Load(path));
+        File.WriteAllText(path, """{ "profile": "staging", "client_exe": 5 }"""); // not all strings: the whole file reads as damaged, as before
+        Assert.Equal(new Settings(null, null), Settings.Load(path));
+    }
+
+    /// <summary>What publish.cmd runs to decide whether a settings.json may be packed (0 the real launcher, 1 staging, 2 unreadable).</summary>
+    static int ProfileCheck(string file)
+    {
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("powershell.exe")
+        {
+            ArgumentList = { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Repo.Path(".github", "scripts", "profile-check.ps1"), file },
+            RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
+        })!;
+        p.StandardOutput.ReadToEnd();
+        p.WaitForExit();
+        return p.ExitCode;
+    }
+
+    [Theory]
+    [InlineData("{ \"profile\":\t\"staging\" }", "utf8", 1)]
+    [InlineData("{ \"profile\":\r\n  \"staging\" }", "utf8", 1)]
+    [InlineData("{ \"\\u0070rofile\": \"staging\" }", "utf8", 1)]
+    [InlineData("{ \"profile\": \"staging\" }", "utf8bom", 1)]
+    [InlineData("{ \"profile\": \"staging\" }", "utf16", 1)]
+    [InlineData("{ \"profile\": \"production\", \"link\": \"staging\" }", "utf8", 0)]
+    [InlineData("{ \"profile\": \"production\" }", "utf16", 0)]
+    [InlineData("{ \"server_url\": \"https://example.test\" }", "utf8", 0)]
+    [InlineData("{ \"profile\": \"staging\"", "utf8", 2)]
+    [InlineData("", "utf8", 2)]
+    [InlineData("[ \"staging\" ]", "utf8", 2)]
+    public void PublishDecidesTheProfileByParsingTheFileInAnyEncoding(string json, string encoding, int expected)
+    {
+        var path = Path.Combine(tmp.Path, "settings.json");
+        File.WriteAllText(path, json, encoding switch
+        {
+            "utf16" => new System.Text.UnicodeEncoding(false, true),
+            "utf8bom" => new System.Text.UTF8Encoding(true),
+            _ => new System.Text.UTF8Encoding(false),
+        });
+        Assert.Equal(expected, ProfileCheck(path));
+    }
+
+    [Fact]
+    public void PublishRefusesAFileThatIsNotThere()
+        => Assert.Equal(2, ProfileCheck(Path.Combine(tmp.Path, "none.json")));
 }

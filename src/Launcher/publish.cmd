@@ -2,10 +2,13 @@
 rem Usage: publish.cmd <path to your settings.json> [version, e.g. 1.2.3 or 1.2.3-rc.1]
 rem Publishes the self-contained launcher, copies the given settings.json next to the exe, then packs it with Velopack (the dotnet tool vpk, the version Velopack in the csproj has: dotnet tool install -g vpk --version <it>)
 rem into %OUT%\releases: Setup.exe, the full package, a delta package when releases of an older version are already in that folder, and releases.win.json.
-rem A settings.json with "profile": "staging" is only published, never packed (see docs/launcher.md, The staging profile).
+rem A settings.json with "profile": "staging" is only published, never packed, and one that cannot be read is refused (.github\scripts\profile-check.ps1; docs/launcher.md, The staging profile).
 rem With the environment variable SIGN_PARAMS (signtool's sign parameters, e.g. /sha1 <thumbprint> /fd sha256 /tr <timestamp server> /td sha256) vpk signs the exes, its Update and stub and the Setup.
 if "%~1"=="" (echo usage: publish.cmd ^<path to settings.json^> [version] & exit /b 1)
 if not exist "%~1" (echo not found: %~1 & exit /b 1)
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\..\.github\scripts\profile-check.ps1" "%~1"
+set PROFILE_CHECK=%errorlevel%
+if %PROFILE_CHECK% geq 2 echo settings.json cannot be read as a JSON object, so its profile is unknown: nothing built & exit /b 1
 set OUT=%~dp0bin\Release\net10.0-windows10.0.17763.0\win-x64
 set VER=
 set PACKVER=0.0.1-dev
@@ -17,6 +20,6 @@ if defined SIGN_PARAMS set SIGN=--signTemplate "powershell -NoProfile -Execution
 dotnet publish "%~dp0Resurgence.Launcher.csproj" -p:PublishProfile=win-x64 %VER% || exit /b
 copy /y "%~1" "%OUT%\publish\settings.json" >nul || exit /b
 rem a staging build (profile=staging) is run unpacked: packing it under the real package id could install it over the real launcher
-findstr /r /c:"\"profile\"[ ]*:[ ]*\"staging\"" "%~1" >nul && (echo staging profile: not packed, exe in %OUT%\publish & exit /b 0)
+if %PROFILE_CHECK%==1 echo staging profile: not packed, exe in %OUT%\publish & exit /b 0
 vpk pack --packId HunterResurgence --packTitle "Hunter Resurgence" --packVersion %PACKVER% --runtime win-x64 --packDir "%OUT%\publish" --mainExe resurgence-launcher.exe --icon "%~dp0wwwroot\favicon.ico" --outputDir "%OUT%\releases" %SIGN% || exit /b
 echo exe, settings.json and wwwroot in %OUT%\publish, Velopack release in %OUT%\releases

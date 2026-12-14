@@ -37,7 +37,7 @@ public sealed record Settings(string? SteamAppId, string? ClientExe, string? Gra
         Dictionary<string, string> d;
         try { d = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(path ?? FilePath)) ?? []; }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { d = []; }
-        string? Get(string k) => d.TryGetValue(k, out var v) && v.Length > 0 && !v.Contains('<') ? v : null;
+        string? Get(string k) => d.TryGetValue(k, out var v) && v is { Length: > 0 } && !v.Contains('<') ? v : null;
         // all of these end up in file paths: no ids with letters, no absolute or parent-relative paths
         string? Relative(string k) => Get(k) is { } v && !Path.IsPathRooted(v) && !v.Split('\\', '/').Contains("..") ? v : null;
         // http only on this PC: the launcher's page is https, a remote http picture would be blocked as mixed content
