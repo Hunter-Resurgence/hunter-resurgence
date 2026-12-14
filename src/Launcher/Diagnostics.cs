@@ -258,7 +258,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             // JSON is scrubbed by value, not by line (a replaced line is no longer JSON; a name with a non-ASCII letter next to a word such as jwt is escaped into a boundary by the serializer)
             Add("report.json", JsonSerializer.Serialize(new { trigger, created = DateTimeOffset.UtcNow, launcher = version, connection = link?.Mode, connection_why = link?.Why, direct_host = link?.Host, exe_sha256 = link?.ExeSha256, renderer = RendererText(missing) is { } render ? Scrub(render) : null, files = files.Select(Scrub), missing = missing.Select(Scrub), checks = checks?.Select(c => c with { Args = c.Args?.ToDictionary(a => a.Key, a => Scrub(a.Value)) }) }, RunHistory.Json), Encoding.UTF8, scrub: false);
         }
-        var folderOut = outFolder ?? Profile.Current.ReportFolder;
+        var folderOut = outFolder ?? LauncherProfile.Current.ReportFolder;
         try
         {
             Directory.CreateDirectory(folderOut);

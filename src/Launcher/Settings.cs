@@ -7,7 +7,7 @@ namespace Resurgence.Launcher;
 /// graphics_file and options_file (names relative to %APPDATA%).
 /// A missing file, a missing key or a placeholder (&lt;...&gt;) gives null: the feature that needs it says "not configured", the launcher still starts.
 /// server_url: the community server's address (its website gives the pictures and its services the data). game_web_host: the host name the game has built in (lowercase), which a direct start replaces (<see cref="HostPatch"/>).
-/// profile: <c>staging</c> for a staging launcher (<see cref="Launcher.Profile"/>); any other value or none is the real launcher.
+/// profile: <c>staging</c> for a staging launcher (<see cref="LauncherProfile"/>); any other value or none is the real launcher.
 /// </summary>
 public sealed record Settings(string? SteamAppId, string? ClientExe, string? GraphicsFile = null, string? OptionsFile = null, Uri? ServerUrl = null, string? GameWebHost = null, bool Staging = false)
 {

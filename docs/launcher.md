@@ -621,7 +621,7 @@ Press Play in Steam. The game's own files stay untouched: the launcher points th
 
 ## The staging profile
 
-A tester runs the real launcher and a **staging launcher** on one PC. The staging launcher is the same code built with `server_url` set to the operator's staging server and the key `profile` set to `staging` (the only other value; none is the real launcher). It is never installed: the Velopack hooks, the link scheme, the updates and the Steam launch option are the installed launcher's, so an unpacked build touches none of them. Each name the two could share comes from `Profile`:
+A tester runs the real launcher and a **staging launcher** on one PC. The staging launcher is the same code built with `server_url` set to the operator's staging server and the key `profile` set to `staging` (the only other value; none is the real launcher). It is never installed: the Velopack hooks, the link scheme, the updates and the Steam launch option are the installed launcher's, so an unpacked build touches none of them. Each name the two could share comes from `LauncherProfile`:
 
 | What | Real launcher | Staging launcher |
 |---|---|---|
@@ -631,11 +631,11 @@ A tester runs the real launcher and a **staging launcher** on one PC. The stagin
 | Browser's user data folder | the default one | `%LOCALAPPDATA%\hunter-resurgence-staging\WebView2` |
 | Problem report's folder | `%TEMP%\hunter-resurgence` | `%TEMP%\hunter-resurgence-staging` |
 
-Both windows open at once, even with different hardware-acceleration settings (a browser data folder takes one setting at a time). The clean-up of an older install ([Install and uninstall](#install-and-uninstall)) never counts a launcher of the other profile (the `settings.json` beside its exe) as old; the uninstall deletes only its own profile's data folder. The staging build leaves `graphics_file` out of its `settings.json`, so it writes neither of the game's graphics files (the game's first-start setup is skipped without one). A crash dump of the other launcher can still land in a problem report: both exes have the same name.
+Both windows open at once, even with different hardware-acceleration settings (a browser data folder takes one setting at a time). The clean-up of an older install ([Install and uninstall](#install-and-uninstall)) never counts a launcher of the other profile (the `settings.json` beside its exe) as old; the uninstall deletes only its own profile's data folder. The staging build leaves `graphics_file` out of its `settings.json`, so it writes neither of the game's graphics files (the game's first-start setup is skipped without one). A problem report picks the game's newest crash dump that fits, so a crash of a game the other launcher started can still land in this profile's report: the game is the same exe.
 
-To build one, write a `settings.json` with the keys of the release's "Write settings.json" step, `server_url` the staging server's address, `"profile": "staging"` and no `graphics_file`, then run `src\Launcher\publish.cmd <that settings.json> <the real version>` and start `publish\resurgence-launcher.exe` unpacked. Do not ship the Setup it also packs.
+To build one, write a `settings.json` with the keys of the release's "Write settings.json" step, `server_url` the staging server's address, `"profile": "staging"` and no `graphics_file`, then run `src\Launcher\publish.cmd <that settings.json> <the real version>` and start `publish\resurgence-launcher.exe` unpacked. `publish.cmd` publishes the exe but skips the Velopack pack when the `settings.json` says `"profile": "staging"`, so a staging build never makes a Setup with the real package id.
 
-Tests: `ProfileTests` (every staging name differs and the real launcher's are unchanged; only `staging` selects the profile; a staging build without `graphics_file` names no graphics file; the clean-up leaves the other profile's launcher alone).
+Tests: `LauncherProfileTests` (every staging name differs and the real launcher's are unchanged; only `staging` selects the profile; a staging build without `graphics_file` names no graphics file; the clean-up leaves the other profile's launcher alone).
 
 ## Install, update and the link
 

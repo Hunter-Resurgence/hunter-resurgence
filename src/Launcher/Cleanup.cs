@@ -18,7 +18,7 @@ static class Cleanup
 
     static bool Same(string? a, string? b) => a is not null && b is not null && string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>The launcher in <paramref name="dir"/> is of the other profile than <paramref name="self"/> (<see cref="Profile"/>, by the settings.json beside each exe): a staging launcher is no old install of the real one, nor the reverse.</summary>
+    /// <summary>The launcher in <paramref name="dir"/> is of the other profile than <paramref name="self"/> (<see cref="LauncherProfile"/>, by the settings.json beside each exe): a staging launcher is no old install of the real one, nor the reverse.</summary>
     static bool OtherProfile(string dir, string self) =>
         Settings.Load(Path.Combine(dir, "settings.json")).Staging != Settings.Load(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(self))!, "settings.json")).Staging;
 

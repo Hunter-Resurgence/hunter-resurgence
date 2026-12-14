@@ -3,13 +3,13 @@ using Resurgence.Launcher;
 namespace Resurgence.Tests.LauncherApp;
 
 /// <summary>The staging profile (#1806): every name the real launcher and a staging launcher could share differs, and the default profile's names are the ones the launcher always had.</summary>
-public sealed class ProfileTests : IDisposable
+public sealed class LauncherProfileTests : IDisposable
 {
     readonly TempDir tmp = new("profile-");
 
     public void Dispose() => tmp.Dispose();
 
-    static readonly Profile Real = new(false), Staging = new(true);
+    static readonly LauncherProfile Real = new(false), Staging = new(true);
 
     [Fact]
     public void TheDefaultProfileKeepsTheNamesTheLauncherAlwaysHad()

@@ -7,7 +7,7 @@ namespace Resurgence.Launcher;
 
 static class Program
 {
-    static string Instance => Profile.Current.Instance;
+    static string Instance => LauncherProfile.Current.Instance;
 
     /// <summary>True in the one start Velopack makes right after the install: the clean-up of an older setup (<see cref="LauncherCleanup"/>) runs then.</summary>
     public static bool FirstRun { get; private set; }
@@ -45,8 +45,8 @@ static class Program
                 var steam = SteamOption.Uninstall(Prefs.DefaultPath, Settings.Load(), Steam.Running,
                     () => MessageBox.Show(Texts.S("Steam.UninstallClose"), Texts.S("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes
                         && Steam.Shutdown(TimeSpan.FromSeconds(20)));
-                Cleanup.Uninstall(LegacyCleanup.Place.Default, Registry.CurrentUser, Profile.Current.DataDir,
-                    () => MessageBox.Show(Texts.S("Uninstall.DeleteData"), Texts.S("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes, Profile.Current.DeviceKeyName);
+                Cleanup.Uninstall(LegacyCleanup.Place.Default, Registry.CurrentUser, LauncherProfile.Current.DataDir,
+                    () => MessageBox.Show(Texts.S("Uninstall.DeleteData"), Texts.S("App.Name"), MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes, LauncherProfile.Current.DeviceKeyName);
                 try { steam?.Invoke(); }
                 catch (Exception e) when (e is FormatException or IOException or UnauthorizedAccessException) { }
             })
