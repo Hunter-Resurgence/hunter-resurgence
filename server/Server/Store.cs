@@ -10,6 +10,8 @@ namespace Resurgence.Server;
 /// Open(account), scoped to that account. A local server is the same Store with one account.</summary>
 public sealed class Store
 {
+    // A table or column added below that holds personal data (sessions, tokens, addresses, devices, messages, Discord tokens, network data of a hunt) must be added to the scrub of deploy/staging-reset.sh, which copies the live database to staging.
+
     /// <summary>Tables with an `account_id` column: Db refuses SQL on them that does not bind the account.</summary>
     public static readonly string[] PlayerTables =
         ["items", "wallet", "skills", "kills", "harvests", "expeditions", "events", "pending", "photos", "messages",
