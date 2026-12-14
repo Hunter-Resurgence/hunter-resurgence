@@ -309,7 +309,7 @@ public class FeederTests : StateTestBase
         Eq($"[{Start}, 0]", T(Meta()["delay_start_ts"], Meta()["bait_attractiveness_org"]));
         Eq("415", state.Wallet(ME)["gm"]);
         using (var con = state.Store.Open(ME))
-            Eq("[0, 0]", T(Py.FromSql(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301")), Py.FromSql(con.Scalar("SELECT slot FROM items WHERE account_id = $a AND guid = 301"))));
+            Assert.Null(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"));  // the used-up bait stack is deleted (#1802)
         Eq("""{"success": false}""", Reply(Refill("silver")));  // no bait left
         Eq("415", state.Wallet(ME)["gm"]);
     }
@@ -326,6 +326,18 @@ public class FeederTests : StateTestBase
         using (var con = state.Store.Open(ME))
             Eq("[1, 75]", T(Py.FromSql(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 302")), Py.FromSql(con.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"))));
         Eq("500", state.Wallet(ME)["gm"]);
+    }
+
+    [Fact]
+    public void TheLastUseOfARefillPackDeletesItsRow()
+    {
+        Place(O(Broken));
+        using (var con = state.Store.Open(ME))
+            PlayerRows.AddItem(con, Pack, 787, 0, 1, new JsonObject());
+        Stock(units: 100);
+        Assert.True((bool)Reply(Refill("pack"))["success"]!);
+        using var check = state.Store.Open(ME);
+        Assert.Null(check.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 302"));
     }
 
     [Fact]
@@ -373,7 +385,7 @@ public class FeederTests : StateTestBase
 
         Place(Filled(25, Start), guid: 310);
         using (var con = state.Store.Open(ME))
-            con.Exec("UPDATE items SET units = 5 WHERE account_id = $a AND guid = 301");
+            PlayerRows.AddItem(con, Bait, 137, 0, 5, new JsonObject());  // the first stack went with its last unit
         var missing = Reply(Refill("silver", barrel: 310, buy: true));  // 25 needed, 5 owned: one stack of 50 bought
         Eq("[85.0, 510.0, 50]", T(missing["price"], missing["bait_price"], missing["metadata"]!["bait_amount"]));
         Eq("320", state.Wallet(ME)["gm"]);

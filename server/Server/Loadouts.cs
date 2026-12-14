@@ -144,7 +144,9 @@ public sealed partial class State
             if (!IntOf(e["slot_id"], out var slot) || !IntOf(e["item_id"], out var itemId) || slot < 1 || slot == PLACED_SLOT) continue;
             if (slot is >= 8 and <= 10 or >= 40 and <= 42 && con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND slot = ? ORDER BY guid DESC LIMIT 1", WeaponSlot(slot)) is long weapon && !Suits(weapon, itemId, slot)) continue;
             long? guid = IntOf(e["item_guid"], out var g) ? g : null;
-            if (con.Scalar("SELECT guid FROM items WHERE account_id = $a AND slot = 0 AND item_id = ?1 AND (?2 IS NULL OR guid = ?2) ORDER BY guid LIMIT 1", itemId, guid) is long free)
+            // a row with units first; a used-up stack that is deleted anyway (#1802) is never taken, any other 0-unit row (ammunition, a free item: the launch refills it after this) only when nothing else is left
+            var row = con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND slot = 0 AND item_id = ?1 AND (?2 IS NULL OR guid = ?2) ORDER BY COALESCE(units, 1) = 0, guid LIMIT 1", itemId, guid).FirstOrDefault();
+            if (row is not null && !(row[1] is 0L && DropsWhenUsedUp(itemId)) && row[0] is long free)
                 con.Exec("UPDATE items SET slot = ? WHERE account_id = $a AND guid = ?", slot, free);
             else if (unlimited && items.TryGetValue(itemId, out var definition) && Is(G(definition, "cat", null), AmmoCategory)
                      && con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ?", itemId) is not null)

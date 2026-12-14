@@ -117,9 +117,10 @@ public class PlacedItemsTests : StateTestBase
              O("""{"event": 33, "item_from": "200", "quantity": -1, "item_to": "201"}"""), O("""{"event": 33, "item_from": "200", "quantity": 1, "item_to": "999"}"""),
              O("""{"event": 33, "item_from": "200", "quantity": 1}"""));
         Eq("[7, 7]", Units());
-        // an emptied stack goes to the stash like a used-up one, and the move survives a reconnect
+        // an emptied stack is deleted like a used-up one (#1802), and the move survives a reconnect
         Beat(ME, O("""{"event": 33, "item_from": "200", "quantity": 7, "item_to": "201"}"""));
         var items = Inventory(Reopen(), ME);
-        Eq("[0, 0, 14]", T(items["200"]!["units"], items["200"]!["slot"], items["201"]!["units"]));
+        Assert.False(items.ContainsKey("200"));
+        Eq("14", items["201"]!["units"]);
     }
 }

@@ -176,7 +176,7 @@ public sealed partial class State
     /// Updates queued by earlier heartbeats come first. A harvest (event 3) gets its trophy score (update 6) in the
     /// *next* heartbeat and its gold (update 15, new balance) in this one; a photo request (event 4) gets its upload URL
     /// (update 11) right away. An item consumed (event 6) loses `quantity` units (a negative quantity
-    /// refills); at 0 it moves to slot 0 like the client's record.
+    /// refills); at 0 a stack that <paramref name="dropsWhenUsedUp"/> names is deleted (<see cref="DropUsedUp"/>), any other moves to slot 0 like the client's record.
     /// uploadUrl(photo_id, part) builds the local upload URL. harvestPage(event3, spawn_event7, expedition_id,
     /// reserve_id, score, score_type) builds the /game/user/harvest/&lt;kill_id&gt; reply stored for the kill, in the
     /// latest expedition. trophy(event3, spawn_event7, event22, last_hit) returns (score, score_type, css).
@@ -199,7 +199,7 @@ public sealed partial class State
                                       Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
                                       Func<JsonObject, JsonNode?, JsonNode?, HuntRule, (JsonObject Toast, string Message, Unethical Why)?> ammoCheck,
                                       Func<Db, JsonObject, JsonObject?, List<JsonObject>> skillUpdates, JsonNode? dogSkills, Func<long, bool> isDog,
-                                      Action<Db, JsonObject, JsonArray> mission, Func<JsonObject, bool, (double Score, string Text)> pickupScore, Func<long, long?> box,
+                                      Action<Db, JsonObject, JsonArray> mission, Func<JsonObject, bool, (double Score, string Text)> pickupScore, Func<long, long?> box, Func<long, bool> dropsWhenUsedUp,
                                       double gmMultiplier = 1, (double X, double Z)? standingAt = null, long? gmEvent = null,
                                       Func<Db, JsonObject, long, JsonArray, bool>? credit = null, Func<long, bool>? isFeeder = null, Action<Db>? parkMisfits = null,
                                       Action<string>? photosRefused = null)
@@ -246,13 +246,17 @@ public sealed partial class State
                     con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, ?, ?, ?)", SYSTEM_SENDER, warning.Message, (long)Py.Now());
                 }
             }
-            if (Is(e["event"], 6) && Py.IsDigit(Py.Str(G(e, "item", ""))) && Py.Truthy(G(e, "quantity", 0)))  // the first heartbeat lists every item with 0
+            if (Is(e["event"], 6) && Py.IsDigit(Py.Str(G(e, "item", ""))))  // quantity 0: the game's report of a row it was sent with 0 units, once per connect and row (it lists the rows the server still has at 0)
             {
                 var guid = long.Parse(Py.Str(e["item"]));
-                // a negative quantity refills, up to the catalogue's stack size and never lowering a larger stack; an item without a stack size is not refilled
-                var cap = con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ?", guid) is long itemId ? box(itemId) ?? 0 : 0;
-                con.Exec("UPDATE items SET units = CASE WHEN units - ?1 > units THEN MAX(units, MIN(units - ?1, ?3)) ELSE units - ?1 END, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END"
-                         + $" WHERE account_id = $a AND guid = ?2 AND units IS NOT NULL AND {Shown}", G(e, "quantity", 0), guid, cap);
+                if (Py.Truthy(G(e, "quantity", 0)))
+                {
+                    // a negative quantity refills, up to the catalogue's stack size and never lowering a larger stack; an item without a stack size is not refilled
+                    var cap = con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ?", guid) is long itemId ? box(itemId) ?? 0 : 0;
+                    con.Exec("UPDATE items SET units = CASE WHEN units - ?1 > units THEN MAX(units, MIN(units - ?1, ?3)) ELSE units - ?1 END, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END"
+                             + $" WHERE account_id = $a AND guid = ?2 AND units IS NOT NULL AND {Shown}", G(e, "quantity", 0), guid, cap);
+                }
+                DropUsedUp(con, guid, dropsWhenUsedUp);
             }
             else if (Is(e["event"], 23) && Py.IsDigit(Py.Str(G(e, "item", ""))) && e["metadata"] is JsonObject hit && hit.ContainsKey("bear_baited"))
             {
@@ -316,7 +320,7 @@ public sealed partial class State
                 equippedMoved |= was is long before && (Equips(before) || Equips(Py.L(e["slot"])));
             }
             else if (Is(e["event"], 33))
-                MoveUnits(con, e);
+                MoveUnits(con, e, dropsWhenUsedUp);
             else if (Is(e["event"], 3))
                 StoreHarvest(con, e, trophy, ammoCheck, harvestPage, gmMultiplier, gmEvent, gold => updates.Add(gold));
             // the hunt's photos are all asked for (this request is already counted)
@@ -450,8 +454,8 @@ public sealed partial class State
 
     /// <summary>Event 33 `{item_from, quantity, item_to?}`: `quantity` units leave a stack and join `item_to`, another stack of the
     /// same item. Nothing moves when a stack is not the account's, has no units, holds fewer than `quantity`, the two are one, or
-    /// `item_to` is missing (ponytail: how the client splits a stack into a new one is not known, no stack is made up).</summary>
-    static void MoveUnits(Db con, JsonObject e)
+    /// `item_to` is missing (ponytail: how the client splits a stack into a new one is not known, no stack is made up). A source left with 0 units is deleted when <paramref name="dropsWhenUsedUp"/> names it (<see cref="DropUsedUp"/>).</summary>
+    static void MoveUnits(Db con, JsonObject e, Func<long, bool> dropsWhenUsedUp)
     {
         var quantity = Py.IsNum(e["quantity"]) ? (long)Py.D(e["quantity"]) : 0;
         if (ItemGuid(e["item_from"]) is not { } fromGuid || ItemGuid(e["item_to"]) is not { } to || to == fromGuid || quantity <= 0
@@ -459,7 +463,21 @@ public sealed partial class State
             || con.Exec($"UPDATE items SET units = units + ? WHERE account_id = $a AND guid = ? AND item_id = ? AND units IS NOT NULL AND {Shown}", quantity, to, source[0]) == 0)
             return;
         con.Exec("UPDATE items SET units = units - ?1, slot = CASE WHEN units - ?1 <= 0 THEN 0 ELSE slot END WHERE account_id = $a AND guid = ?2", quantity, fromGuid);
+        DropUsedUp(con, fromGuid, dropsWhenUsedUp);
     }
+
+    /// <summary>Deletes the account's row <paramref name="guid"/> when it has 0 units and <paramref name="dropsWhenUsedUp"/> names its item (<see cref="DropsWhenUsedUp"/>): the one place a used-up stack goes, for
+    /// event 6 (also the game's own quantity-0 report at a connect), event 33 and the feeders' refill (#1802). A row with units, with null units or of a kept item is never touched.</summary>
+    internal static void DropUsedUp(Db con, long guid, Func<long, bool> dropsWhenUsedUp)
+    {
+        if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units = 0", guid) is long itemId && dropsWhenUsedUp(itemId))
+            con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
+    }
+
+    /// <summary>Whether a stack of this item is deleted when its last unit goes (#1802): an item with a stack size that is not ammunition (unlimited ammunition reads an owned row as the proof of ownership, #1746 decides
+    /// the rest) and not a free item (<see cref="Facts.FreeItems"/>: its oldest row is the one the launch refills, so deleting a used-up one would make the launch refill a bought copy). The original removed used-up
+    /// consumables too (docs/server.md, "Placed items and stacks").</summary>
+    bool DropsWhenUsedUp(long itemId) => Box(itemId) is not null && !IsAmmo(itemId) && !facts.FreeItems().Contains(itemId);
 
     /// <summary>Hit events (event 1) on the animal of a kill since its latest spawn (individual ids are reused across
     /// sessions). harvest is the kill's stored event 3 JSON, identical to its events row; it is found through `events_individual` (the kill's individual is its event 3's),
@@ -2742,7 +2760,7 @@ public sealed partial class State
             var gm = GmAt(now);
             updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, AmmoCheck, SkillUpdates, G(connect, "dog_skills", null),
                                 id => items.GetValueOrDefault(id) is { } item && Is(G(item, "cat", null), DogCategory) && Is(G(item, "type", null), DogType),
-                                (c, e, u) => { MissionEvent(c, e, u); ChallengeEvent(c, e); }, PickupScore, Box, gm.Multiplier, position, gm.Event,
+                                (c, e, u) => { MissionEvent(c, e, u); ChallengeEvent(c, e); }, PickupScore, Box, DropsWhenUsedUp, gm.Multiplier, position, gm.Event,
                                 (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
                                 limit => photoCap = limit);
             if (harvested)
@@ -2961,6 +2979,31 @@ public sealed partial class State
             }
         }
         lines.Add($"{total} stack(s) {(apply ? "moved" : "to move")}{(apply ? "" : ": dry run, nothing written; add --apply to write")}");
+        return lines;
+    }
+
+    /// <summary>`admin used-up-stacks` (#1802): one line per 0-unit row of an item <see cref="DropsWhenUsedUp"/> (a consumable, wherever it sits: lodge, backpack or an equipped slot), for every account (or `only`); with `apply`
+    /// each is deleted, one transaction per account, and a second run finds none. Then a total line. Without `apply` nothing is written. A row with units, with null units, of an ammunition or of a free item is never listed.</summary>
+    public List<string> DeleteUsedUpStacks(bool apply, long? only = null)
+    {
+        var (lines, total) = (new List<string>(), 0);
+        foreach (var account in only is { } one ? [one] : Store.AccountIds())
+        {
+            using var con = Con(account);
+            con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
+            var rows = con.Rows("SELECT guid, item_id, slot FROM items WHERE account_id = $a AND units = 0 ORDER BY guid")
+                .Select(r => (Guid: Convert.ToInt64(r[0]), Item: Convert.ToInt64(r[1]), Slot: Convert.ToInt64(r[2]))).Where(r => DropsWhenUsedUp(r.Item)).ToList();
+            foreach (var (guid, item, slot) in rows)
+            {
+                lines.Add($"account {account} slot {slot}: item {item} ({ItemName(item)}) stack {guid}: {(apply ? "deleted" : "would delete")}");
+                if (apply)
+                    con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
+            }
+            total += rows.Count;
+            if (apply)
+                con.Commit();
+        }
+        lines.Add($"{total} stack(s) {(apply ? "deleted" : "to delete")}{(apply ? "" : ": dry run, nothing written; add --apply to write")}");
         return lines;
     }
 
