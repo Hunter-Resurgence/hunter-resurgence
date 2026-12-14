@@ -63,6 +63,10 @@ public class GameAvatarTests : StateTestBase
         Assert.True((bool)choices["own"]!);
         Assert.Equal((string)choices["current"]!, state.AvatarUrl(Player, "https://site.test"));  // what the boards, the profile and the friends show
         Assert.Equal(200, state.WebPhoto($"{Player}/avatar-game-{photo}.jpg", null).Status);  // anyone's, signed out too
+        state.MigrateAvatars();  // the start-up steps leave the picture's address as it is
+        state.MigrateListedAvatarUrls();
+        state.MigrateAvatarGenders();
+        Assert.Equal($"{BASE}/photos/{Player}/avatar-game-{photo}.jpg", Url(Player));
     }
 
     [Fact]
