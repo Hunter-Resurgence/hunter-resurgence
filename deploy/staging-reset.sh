@@ -2,12 +2,18 @@
 # Refreshes the staging copy of the data from production's newest database backup (docs/deploy.md, "Staging"), under `flock ~/staging/.lock`.
 # Usage, on the VPS: sh staging-reset.sh      Check of the script itself, on a synthetic database and no docker: sh staging-reset.sh --selftest
 #
-# First setup (once): write the first image references into ~/staging/.env (WEB_IMAGE and SERVER_IMAGE, full ghcr.io/...@sha256:... references), run `docker compose create` in ~/staging (it
-# creates the containers and the data volume staging_serverdata, owned by the server's user, and starts nothing), run this script, then run deploy-staging. After the wipe (staging-wipe.sh)
-# run this script again before the next roll-out. To rehearse a migration on merged main, run it right before staging that sha.
+# First setup, on the VPS, once, in this order:
+#   1. the external network staging-edge, as deploy/compose.staging.yml says (its subnet is there);
+#   2. ~/staging/ with a copy of deploy/compose.staging.yml as compose.yml, these two scripts, and .env holding SERVER_DIR=<production's server folder, the one its own .env names> (the reset reads
+#      its settings.json for upload_min_free_bytes) and the first WEB_IMAGE and SERVER_IMAGE lines;
+#   3. ~/staging/config/settings.json;
+#   4. sh ~/staging/staging-reset.sh (it creates the data volume staging_serverdata when it is missing: labelled for the compose project staging, owned by the server's user);
+#   5. then run deploy-staging. It starts the services; after a wipe (staging-wipe.sh) run the reset again before the next roll-out. To rehearse a migration on merged main, reset right before
+#      staging that sha.
 #
-# What it does: stops staging-server and staging-web; checks the disk; then, in ONE python:3.12-alpine container (never the staging image) as the server's user, with production's backups and
-# data volumes mounted read-only, a scratch folder and staging_serverdata read-write:
+# What it does: stops the containers of the compose project staging (by label: compose.yml and .env need not load); checks the disk (about twice the database in the scratch folder, twice
+# it and the data files in the volume, and production's upload_min_free_bytes must stay free); then, in ONE python:3.12-alpine container (never the staging image) as the server's user, with
+# production's backups and data volumes and its settings.json mounted read-only, a scratch folder and staging_serverdata read-write:
 #   1. copies the newest state-<8 digits>.db of the backups into the scratch folder (never into the staging volume); refuses one more than 1 day old (its date is in its name);
 #   2. scrubs the copy: the sessions, tokens, devices, Discord tokens, addresses, crash reports, read counts, private messages, reports and blocks, the chat conversations kept with restored
 #      profiles and the address, network and country of the hunts (the names are those of server/Server/Store.cs; a table added there with personal data must be added to the lists below);
@@ -19,17 +25,28 @@
 # Any failure: the scratch folder is deleted, the staging volume is left empty and both services stopped (fail closed). Success leaves both services stopped too: only deploy-staging starts them.
 set -u
 dir=${STAGING_DIR:-$HOME/staging}
-prod_settings=${PROD_SETTINGS:-$HOME/server/settings.json} # production's settings.json: its upload_min_free_bytes (default 10 GiB) is the free space the reset must leave
 image=python:3.12-alpine
-# where the container sees things (the self-test points them at a fixture); sdir: the scratch folder on the host
-py=python backups=/prod-backups prod=/prod-data scratch=/scratch data=/data settings=/prod-settings.json sdir=$dir/scratch
+# where the container sees things (the self-test points them at a fixture); sroot: the scratch folder's private parent on the host, sdir the folder the container writes in
+py=python backups=/prod-backups prod=/prod-data scratch=/scratch data=/data settings=/prod-settings.json sroot=$dir/scratch sdir=$dir/scratch/work
+prod_settings= # production's settings.json (SERVER_DIR of .env): its upload_min_free_bytes (default 10 GiB) is the free space the reset must leave
 today=
 
-# runs a command in the container: production's volumes only ever read-only (grep this file for web_server), the staging volume and the scratch folder writable
+# runs a command in the container: production's volumes and settings.json only ever read-only, one mount per line (the self-test greps for it; the settings are a --mount, which fails on a
+# missing path where -v would create it), the staging volume and the scratch folder writable
 ctr() {
 	docker run --rm -i --user 1654 \
-		-v "web_serverbackups:$backups:ro" -v "web_serverdata:$prod:ro" -v "$prod_settings:$settings:ro" \
+		-v "web_serverbackups:$backups:ro" \
+		-v "web_serverdata:$prod:ro" \
+		--mount "type=bind,src=$prod_settings,dst=$settings,readonly" \
 		-v "$sdir:$scratch" -v "staging_serverdata:$data" "$image" "$@"
+}
+# the staging volume exists before the first roll-out (deploy-staging refuses without it): created with the labels compose would give it, and given to the server's user (a new volume is the
+# root's). docker volume ls, not inspect: a daemon that is down is an error, not a missing volume
+volume() {
+	list=$(docker volume ls -q --filter name=staging_serverdata) || return 1
+	printf '%s\n' "$list" | grep -qx staging_serverdata && return 0
+	docker volume create --label com.docker.compose.project=staging --label com.docker.compose.volume=serverdata staging_serverdata > /dev/null &&
+		docker run --rm --user 0 -v "staging_serverdata:$data" "$image" chown 1654:1654 "$data"
 }
 # stops the containers of the compose project staging by their label, not through compose.yml and .env: a file that does not load must not keep the data from being emptied
 stop() {
@@ -42,6 +59,7 @@ program() {
 	cat <<'PY'
 import datetime, json, os, re, shutil, sqlite3, sys
 
+os.umask(0o077)  # the unscrubbed copy in the scratch folder is the server user's alone
 today, backups, prod, scratch, data, settings = sys.argv[1:7]
 GiB = 1 << 30
 # emptied: the tables of Store.cs that hold sessions, addresses, devices and messages; nulled: the columns that hold Discord tokens and the hunts' network data
@@ -68,7 +86,7 @@ def check_disk(db_size):
     reserve = json.load(open(settings)).get("upload_min_free_bytes", 10 * GiB)
     files = sum(size(os.path.join(prod, n)) for n in FILES + OPTIONAL)
     need = {}  # filesystem -> [a path on it, what this reset writes there at its peak: the scratch copy, or the published copy and the files]
-    for path, n in ((scratch, db_size), (data, db_size + files)):
+    for path, n in ((scratch, 2 * db_size), (data, 2 * db_size + files)):  # the scrub's journal and the temporary files of VACUUM INTO come on top of the copy
         need.setdefault(os.stat(path).st_dev, [path, 0])[1] += n
     old = size(data)  # emptied before the copy is published
     for dev, (path, n) in need.items():
@@ -137,13 +155,15 @@ PY
 
 main() {
 	ok=
-	# the scratch folder goes and the volume stays empty on any failure or signal; python removes nothing itself, so a killed container is cleaned too
-	trap '[ -n "$ok" ] || { ctr find "$data" -mindepth 1 -delete; rm -rf "$sdir"; }' EXIT
+	volume || exit 1
+	# the scratch folder goes and the volume stays empty on any failure or signal (also a stop that fails); python removes nothing itself, so a killed container is cleaned too
+	trap '[ -n "$ok" ] || { ctr find "$data" -mindepth 1 -delete; rm -rf "$sroot"; }' EXIT
 	trap 'exit 1' HUP INT TERM
 	stop || exit 1
-	rm -rf "$sdir" && mkdir "$sdir" && chmod 777 "$sdir" || exit 1 # the container's user is not the operator's: it writes here, the operator deletes
+	# the container's user is not the operator's: it writes in work (777) inside a folder only the operator can enter, and the operator deletes it all
+	rm -rf "$sroot" && mkdir -m 700 "$sroot" && mkdir -m 777 "$sdir" || exit 1
 	program | ctr "$py" - "$today" "$backups" "$prod" "$scratch" "$data" "$settings" || exit 1
-	rm -rf "$sdir" && ok=1
+	rm -rf "$sroot" && ok=1
 	echo "both services stay stopped: run deploy-staging"
 }
 
@@ -203,16 +223,19 @@ selftest() {
 	py=${PYTHON:-python3}
 	ctr() { "$@"; }
 	stop() { echo stop >> "$t/calls"; }
-	backups=$t/backups prod=$t/prod scratch=$t/scratch data=$t/data settings=$t/settings.json sdir=$t/scratch
+	volume() { echo volume >> "$t/calls"; }
+	backups=$t/backups prod=$t/prod data=$t/data settings=$t/settings.json sroot=$t/scratch sdir=$t/scratch/work scratch=$t/scratch/work
 	bad() { echo "selftest: $*" >&2; exit 1; }
-	# production's volumes are mounted read-only in every command
-	! grep -v '^[[:space:]]*#' "$0" | grep 'web_server[bd]' | grep -v ':ro"' || bad "a production volume is not read-only"
+	# production's volumes and settings.json are mounted read-only, each mount on its own line: both volumes are there, and no mount of them or of the settings lacks its read-only flag
+	[ "$(grep -v '^[[:space:]]*#' "$0" | grep -o '"web_server[bd][^"]*"' | grep -c ':ro"$')" = 2 ] || bad "a production volume is not mounted, or not read-only"
+	! grep -v '^[[:space:]]*#' "$0" | grep -o '"web_server[bd][^"]*"' | grep -v ':ro"$' || bad "a production volume is not read-only"
+	[ "$(grep -v '^[[:space:]]*#' "$0" | grep -c -- '--mount "type=bind,src=[$]prod_settings,dst=[$]settings,readonly"')" = 1 ] || bad "production's settings.json is not a read-only bind mount"
 
 	today=20261214
 	fixture "$t" 20261214
 	( main ) > /dev/null || bad "the reset failed on the fixture"
-	[ "$(cat "$t/calls")" = stop ] || bad "the services were not stopped once"
-	[ ! -e "$scratch" ] || bad "the scratch folder is left"
+	[ "$(tr '\n' ' ' < "$t/calls")" = "volume stop " ] || bad "the volume was not made and the services stopped, once"
+	[ ! -e "$sroot" ] || bad "the scratch folder is left"
 	[ "$(cat "$data/expires-at")" = 2026-12-20T23:00:00Z ] || bad "expires-at is not the backup's date + 7 days - 1 hour"
 	"$py" - "$data" <<'PY' || bad "the copy is wrong"
 import sqlite3, sys
@@ -239,16 +262,16 @@ PY
 	rm "$t/prod/catalogue.json"
 	echo stale > "$data/state.db-wal"
 	( main ) > /dev/null 2>&1 && bad "a missing catalogue.json did not fail the reset"
-	[ -z "$(ls -A "$data")" ] && [ ! -e "$scratch" ] || bad "a failed reset left data or the scratch folder"
+	[ -z "$(ls -A "$data")" ] && [ ! -e "$sroot" ] || bad "a failed reset left data or the scratch folder"
 	echo '{}' > "$t/prod/catalogue.json"
 	echo stale > "$data/state.db-wal"
 	today=20261217
 	( main ) > /dev/null 2>&1 && bad "a backup 3 days old was accepted"
-	[ -z "$(ls -A "$data")" ] && [ ! -e "$scratch" ] || bad "a refused reset left data or the scratch folder"
+	[ -z "$(ls -A "$data")" ] && [ ! -e "$sroot" ] || bad "a refused reset left data or the scratch folder"
 	today=20261214
 	echo '{"upload_min_free_bytes": 1152921504606846976}' > "$settings"
 	( main ) > /dev/null 2>&1 && bad "a reset that leaves no free disk was accepted"
-	[ -z "$(ls -A "$data")" ] && [ ! -e "$scratch" ] || bad "a reset refused for disk left data or the scratch folder"
+	[ -z "$(ls -A "$data")" ] && [ ! -e "$sroot" ] || bad "a reset refused for disk left data or the scratch folder"
 	echo selftest ok
 }
 
@@ -265,5 +288,8 @@ if [ -z "${STAGING_LOCKED:-}" ]; then # waits for a roll-out or the other script
 	exit "$s"
 fi
 cd "$dir" || exit 2
+server_dir=$(sed -n 's/^SERVER_DIR=//p' .env) # the variable the staging compose file reads too
+[ -n "$server_dir" ] || { echo "SERVER_DIR is not set in $dir/.env" >&2; exit 2; }
+prod_settings=$server_dir/settings.json
 today=$(date -u +%Y%m%d)
 main
