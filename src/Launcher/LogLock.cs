@@ -1600,6 +1600,58 @@ public sealed record SpawnFuel(string ExeSha256, uint Site, uint Back, uint Calc
 }
 
 /// <summary>
+/// Some pictures the game takes of its screen during a hunt could come out black when the game's window was smaller than its resolution (a window the screen cannot fit, 1920x1071 for a 1920x1080 file, or a maximised window).
+/// The game copies the frame into a texture the size of the window's current inside, and then copies that texture into a surface of the size the graphics file sets, which it creates once at start. Direct3D refuses the second copy when the two sizes differ (DXVK too),
+/// the game does not look at the answer, and the picture is the surface as it was: black, or the one before. Borderless and Fullscreen (Exclusive) starts at the file's size are not affected.
+/// At each start of the known exe (<see cref="GameProcess.Patch"/>), while the game is suspended, the launcher changes the one address the game loads the texture's size from, in the function that makes the texture: from the window's current size to the graphics file's width and height
+/// (two neighbouring values, read as a pair as before). The texture then has the size the surface was made at (unless the resolution is changed in the game after the start, as before) and the game's own scaling copy of the frame into it fits the frame to that size. Where the sizes already match nothing changes. Every value is checked before anything is written;
+/// on any other exe or any other value nothing is written and the game starts as it is. The new address is the image base plus a fixed offset, so it is computed for each start. Nothing on disk changes.
+/// </summary>
+/// <param name="ExeSha256">The SHA-256 of the exe this applies to (lowercase hex).</param>
+/// <param name="Site">Offset from the image base of the 4 bytes to change: the address of the window size, in the instruction that loads the texture's size.</param>
+/// <param name="Source">Offset from the image base of the graphics file's width, followed by its height; the address that replaces the window size's.</param>
+/// <param name="Checks">The places checked before anything is written, in order: the offset from the image base and the expected bytes as hex, where <c>@N</c> stands for the 4 bytes of the image base plus <c>N</c>.
+/// The first holds the site, with the start of the texture function; the second the rest of that function up to its call that creates the texture, which pins how the loaded size is used; the third the code that copies the file's width and height
+/// into the object that creates the surface, the fourth the creation of the surface from them, and the fifth the arguments of the scaling copy of the frame into the texture, through its call: the whole frame, no source rectangle.</param>
+public sealed record ShotScale(string ExeSha256, uint Site, uint Source, (uint At, string Expected)[] Checks)
+{
+    /// <summary>The same exe as the log lock.</summary>
+    public static readonly ShotScale Known = new(LogLock.Known.ExeSha256, Site: 5851117, Source: 15825760, Checks: [
+        // the start of the function that makes the screenshot texture: the load of the window's width and height as a pair (the address to change), then the next load
+        (5851104, "55 8B EC 83 E4 F8 83 EC 2C F3 0F 7E 05 @14143608 A1 @14143640"),
+        // the pair is kept on the stack and used as the texture's width and height in the call that creates it
+        (5851126, "53 8B 5D 08 8B 8B 88 02 00 00 56 57 89 4C 24 10 33 FF 57 8D 4C 24 10 51 57 6A 15 66 0F D6 44 24 24 8B 4C 24 28 F3 0F 7E 05 @14143616 6A 01 6A 01 51 8B 4C 24 30 89 44 24 50 A1 @14213432 66 0F D6 44 24 38 F3 0F 7E 05 @14143624 89 7C 24 28 8B 10 8B 52 5C 51 66 0F D6 44 24 44 F3 0F 7E 05 @14143632 50 66 0F D6 44 24 50 FF D2"),
+        // the object that makes the surface keeps the file's height, then its width, and the height is the next four bytes after the width
+        (3475877, "8B 15 @15825764 89 56 48 A1 @15825760 89 46 44"),
+        // the creation of that surface, at the width and height the object kept
+        (3476672, "A1 @14213432 56 8B F1 8B 08 6A 00 8D 56 3C 52 8B 56 44 6A 02 6A 15 52 8B 56 40 52 50 8B 81 90 00 00 00 FF D0"),
+        // the arguments of the scaling copy of the frame into the texture, through its call: the whole frame, no source rectangle
+        (5851306, "8B 54 24 10 6A 00 33 C9 89 73 54 E8 16 C3 FF FF"),
+    ]);
+
+    /// <summary>Checks every place, then writes the address; nothing is written unless every check passed. Null when applied, else why not.</summary>
+    public string? Apply(ISuspendedGame game)
+    {
+        var image = game.Image;
+        if (image == 0) return "the game's memory could not be read";
+        for (var i = 0; i < Checks.Length; i++)
+        {
+            var expected = RabbitSound.Expect(Checks[i].Expected, image);
+            if (game.Read(image + Checks[i].At, expected.Length) is not { } found) return $"check {i + 1} could not be read";
+            if (!found.AsSpan().SequenceEqual(expected)) return $"check {i + 1} holds other values";
+        }
+        return game.Write(image + Site, D(image + Source)) ? null : "the address could not be written";
+    }
+
+    /// <summary>Applies the patch to a game started suspended and logs the outcome; the game is resumed by <see cref="LogLock.ApplyAndResume"/>.</summary>
+    public void ApplyAndLog(ISuspendedGame game, ILogger? log)
+    {
+        if (Apply(game) is { } why) log?.LogWarning("The game's screenshot size patch is not applied, the game starts without it: {Why}", why);
+        else log?.LogInformation("The game's screenshot size patch is applied");
+    }
+}
+
+/// <summary>
 /// In the Borderless display mode the game's window used to start with the game's framed style, which Windows limits to about the desktop plus its frame, so the game made its graphics device 9 rows shorter than the monitor (1080p: 1071); the launcher then made
 /// the window monitor-sized and the game reset the device (#1650), after which one of its quarter-size effects kept the old size and a shaded band showed in the last rows of the picture (#1689). At a Borderless start of the known exe
 /// (<see cref="GameProcess.Patch"/>, only then), while the game is suspended, the launcher changes the window style the game passes at the two places of its start-up code that size and create its window, from the framed style to a popup style

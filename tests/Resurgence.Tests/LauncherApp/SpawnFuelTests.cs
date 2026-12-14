@@ -237,7 +237,7 @@ public class SpawnFuelTests
         var mine = known.Checks.Select(c => (c.At, Length: RabbitSound.Expect(c.Expected, Image).Length)).Select(c => Range(c.At, c.Length)).ToArray();
         var others = CheckedPatches().Where(p => p.Name != nameof(SpawnFuel)).ToArray();
         // every table-of-checks patch is found (a record moved or renamed would drop out silently otherwise)
-        Assert.Equal(["CoatTable", "ConfirmScore", "DogAnswer", "EmptyFetch", "FramelessStart", "HelpHint", "JointGuard", "LodgeFar", "LodgeFlag", "LodgeJoin", "LodgeRecount", "LodgeVisibility", "PelletOrgans", "PredatorSelf", "RabbitSound", "RackDraw", "RemoteKill", "ShotWeaponName"],
+        Assert.Equal(["CoatTable", "ConfirmScore", "DogAnswer", "EmptyFetch", "FramelessStart", "HelpHint", "JointGuard", "LodgeFar", "LodgeFlag", "LodgeJoin", "LodgeRecount", "LodgeVisibility", "PelletOrgans", "PredatorSelf", "RabbitSound", "RackDraw", "RemoteKill", "ShotScale", "ShotWeaponName"],
             others.Select(p => p.Name).Order().ToArray());
         foreach (var (name, _, checks) in others)
             foreach (var (at, expected) in checks)
