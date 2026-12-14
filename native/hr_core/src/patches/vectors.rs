@@ -155,12 +155,21 @@ fn check(id: &str, json: &str) {
 }
 
 macro_rules! fixes {
-    ($($id:ident),* $(,)?) => {$(
-        #[test]
-        fn $id() {
-            check(stringify!($id), include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests_data/vectors/", stringify!($id), ".json")));
+    ($($id:ident),* $(,)?) => {
+        $(
+            #[test]
+            fn $id() {
+                check(stringify!($id), json(stringify!($id)));
+            }
+        )*
+
+        fn json(id: &str) -> &'static str {
+            match id {
+                $(stringify!($id) => include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/tests_data/vectors/", stringify!($id), ".json")),)*
+                other => panic!("no vectors for {other}"),
+            }
         }
-    )*};
+    };
 }
 
 fixes!(
@@ -191,6 +200,17 @@ fixes!(
     crash_redirect,
     decompression,
 );
+
+/// A fix applied to the image of its `applied at 4194304` case, which the caller can ask for every read and write.
+pub(super) fn applied(id: &str) -> FakeGame {
+    let case = cases(json(id))
+        .into_iter()
+        .find(|c| c.name == "applied at 4194304")
+        .unwrap_or_else(|| panic!("{id}: no applied case"));
+    let mut game = game(&case);
+    assert_eq!(apply(&case, &mut game), Ok(()), "{id}: does not apply");
+    game
+}
 
 /// Whole starts on one image that holds every fix's places: the same writes in the same order, and a refused host patch stops the start with its reason.
 #[test]

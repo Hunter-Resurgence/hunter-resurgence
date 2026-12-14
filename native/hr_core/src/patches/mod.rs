@@ -210,8 +210,6 @@ mod tests {
         name: &'static str,
         checks: Vec<(u32, Vec<u8>)>,
         apply: fn(&mut FakeGame) -> Outcome,
-        /// Places of a fix with no table of checks, read and written alike: they count on both sides.
-        places: Vec<Range>,
     }
 
     fn fix(name: &'static str, checks: &[(u32, &str)], apply: fn(&mut FakeGame) -> Outcome) -> Fix {
@@ -222,7 +220,6 @@ mod tests {
                 .map(|(at, hex)| (*at, expect(hex, IMAGE)))
                 .collect(),
             apply,
-            places: Vec::new(),
         }
     }
 
@@ -234,7 +231,7 @@ mod tests {
         a.0 < b.1 && b.0 < a.1
     }
 
-    /// Every fix of the launcher with a table of checks (a fix moved or renamed would otherwise drop out silently, so the count is asserted), then the places of those without one.
+    /// Every fix of the launcher with a table of checks (a fix moved or renamed would otherwise drop out silently, so the count is asserted).
     fn fixes() -> Vec<Fix> {
         macro_rules! with_checks {
             ($($m:ident::$t:ident),* $(,)?) => {
@@ -277,65 +274,62 @@ mod tests {
             .checks
             .push((recount.tick_name + 2, b"GetTickCount\0".to_vec()));
 
-        let mut without = |name, places: Vec<Range>| {
-            fixes.push(Fix {
-                name,
-                checks: Vec::new(),
-                apply: |_| Ok(()),
-                places,
-            })
-        };
-        let goose = goose_call::GooseCall::KNOWN;
-        without(
-            "goose_call",
-            vec![
-                range(goose.site, 5),
-                range(goose.args, 13),
-                range(goose.category_push, 7),
-                range(goose.category, 22),
-                range(goose.register, 12),
-            ],
-        );
-        without(
-            "crash_redirect",
-            vec![range(crash_redirect::CrashRedirect::KNOWN.site - 10, 16)],
-        );
-        without(
-            "decompression",
-            vec![range(decompression::Decompression::KNOWN.site - 15, 20)],
-        );
-        without("log_lock", vec![range(log_lock::LogLock::KNOWN.table, 12)]);
-        without(
-            "key_bindings",
-            key_bindings::KeyBindings::KNOWN
-                .templates
-                .iter()
-                .map(|(at, _, tail)| range(*at, 43 + tail.len() / 2 + 1))
-                .collect(),
-        );
-        let host = host_patch::HostPatch::KNOWN;
-        without(
-            "host_patch",
-            host.loads
-                .iter()
-                .map(|(at, _)| range(*at, 5))
-                .chain(host.pushes.iter().map(|at| range(*at, 2)))
-                .collect(),
-        );
         fixes
     }
 
+    /// The fixes with no table of checks: what each reads and writes in the image when it applies on its own recorded `applied at 4194304` image, so no place is listed by hand.
+    /// The two scans of a whole section (the key bindings' data, the host patch's code) are left out: they read far more than the fix checks.
+    const WITHOUT_TABLE: [&str; 6] = [
+        "goose_call",
+        "crash_redirect",
+        "decompression",
+        "log_lock",
+        "key_bindings",
+        "host_patch",
+    ];
+
+    type Footprint = (&'static str, Vec<Range>, Vec<Range>);
+
+    /// The ranges in the image, as offsets, of the reads and the writes of an applied game: reads then writes.
+    fn footprint(name: &'static str, game: &FakeGame, scans: &[(u32, u32)]) -> Footprint {
+        let size = game.memory.len() as u32;
+        let inside = |at: u32| at >= IMAGE && at - IMAGE < size;
+        let checks = game
+            .reads
+            .iter()
+            .filter(|(at, count)| inside(*at) && !scans.contains(&(*at - IMAGE, *count as u32)))
+            .map(|(at, count)| range(*at - IMAGE, *count))
+            .collect();
+        let writes = game
+            .writes
+            .iter()
+            .filter(|(at, _)| inside(*at))
+            .map(|(at, bytes)| range(*at - IMAGE, bytes.len()))
+            .collect();
+        (name, checks, writes)
+    }
+
+    /// The footprints of the fixes with no table of checks (the same on both sides of every pair, so both directions are covered).
+    fn footprints_without_table() -> Vec<Footprint> {
+        let keys = key_bindings::KeyBindings::KNOWN;
+        let host = host_patch::HostPatch::KNOWN;
+        let scans = [(keys.data, keys.data_size), (host.code, host.code_size)];
+        WITHOUT_TABLE
+            .iter()
+            .map(|name| footprint(name, &vectors::applied(name), &scans))
+            .collect()
+    }
+
     /// No fix writes in a place another fix checks or writes; every ordered pair is compared, so both directions are covered.
-    /// Each fix's writes come from applying it to an image made of its own checks.
+    /// Each fix's writes come from applying it to an image made of its own checks (the fixes with a table), or to its recorded image (the others).
     #[test]
     fn no_fix_writes_where_another_checks_or_writes() {
-        let mut footprints = Vec::new();
+        let mut footprints = footprints_without_table();
         for f in fixes() {
             let mut memory = vec![0u8; 12_000_000];
             for (at, bytes) in &f.checks {
                 memory[*at as usize..][..bytes.len()].copy_from_slice(bytes);
             }
-            let size = memory.len() as u32;
             let mut game = FakeGame::new(IMAGE, memory);
             assert_eq!(
                 (f.apply)(&mut game),
@@ -343,23 +337,12 @@ mod tests {
                 "{} does not apply on an image of its own checks",
                 f.name
             );
-            let writes: Vec<Range> = game
-                .writes
-                .iter()
-                .filter(|(at, _)| *at >= IMAGE && *at - IMAGE < size)
-                .map(|(at, bytes)| range(*at - IMAGE, bytes.len()))
-                .chain(f.places.iter().copied())
-                .collect();
-            assert!(
-                f.checks.is_empty() || !writes.is_empty(),
-                "{} wrote nothing in the image",
-                f.name
-            );
-            let checks: Vec<Range> = f
+            let (_, _, writes) = footprint(f.name, &game, &[]);
+            assert!(!writes.is_empty(), "{} wrote nothing in the image", f.name);
+            let checks = f
                 .checks
                 .iter()
                 .map(|(at, bytes)| range(*at, bytes.len()))
-                .chain(f.places.iter().copied())
                 .collect();
             footprints.push((f.name, checks, writes));
         }
