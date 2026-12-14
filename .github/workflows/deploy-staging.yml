@@ -1,0 +1,165 @@
+name: deploy-staging
+# By hand only (Actions, deploy-staging, Run workflow, on main): puts the commit `sha` on the private staging copy of the stack on the VPS (docs/deploy.md, "Staging").
+# A sha whose ci succeeded (any event: a pull request's head counts), that contains the staging guard (STAGING_GUARD_COMMIT) and is 40 lowercase hex digits; otherwise nothing is built.
+# The workflow file that runs is main's (every job needs the ref main), so a pushed commit's own workflow files never get the deploy key. The images are pushed as -web:staging and -server:staging,
+# never :latest, and the roll-out uses their digests, so a re-run of an old roll-out job deploys the old images, never a newer build. Production (deploy.yml, rollout.sh) is not touched.
+# The name is not `deploy`: discord-release-threads follows that one.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: "The commit to stage: 40 lowercase hex digits, with a successful ci run"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: deploy-staging # not `deploy`: a staging run never cancels or waits for a production deploy
+  cancel-in-progress: false
+env:
+  # The merge commit of the server's staging guard (#1807): a build without it would run with a real server's settings. Placeholder until #1807 is merged (all zeros: every run is refused until it is set).
+  STAGING_GUARD_COMMIT: "0000000000000000000000000000000000000000"
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # gh run list: the commit's ci
+    env:
+      SHA: ${{ inputs.sha }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Check the sha format and the guard commit setting
+        run: |
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::sha is not 40 lowercase hex digits"; exit 1; }
+          [[ $STAGING_GUARD_COMMIT =~ ^[0-9a-f]{40}$ && $STAGING_GUARD_COMMIT != "$(printf '0%.0s' {1..40})" ]] || { echo "::error::STAGING_GUARD_COMMIT is not set (#1807 is not merged yet): nothing built"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0 # the guard commit must be found in the sha's history
+          persist-credentials: false
+      - name: Check the guard commit and the ci run
+        run: |
+          git merge-base --is-ancestor "$STAGING_GUARD_COMMIT" "$SHA" || { echo "::error::$SHA does not contain the staging guard $STAGING_GUARD_COMMIT: merge main into it first"; exit 1; }
+          # gh exits 0 on an empty list: the answer must name the sha
+          found=$(gh run list --workflow ci --commit "$SHA" --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+          [ "$found" = "$SHA" ] || { echo "::error::no successful ci run of $SHA: nothing built"; exit 1; }
+  build:
+    needs: check
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      web: ${{ steps.build.outputs.web }}
+      server: ${{ steps.build.outputs.server }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # like deploy.yml, but the tag is `staging` (ghcr-retention keeps it) and the layer cache is only read: `buildcache` is written by main's pushes only
+      - name: Build and push the images
+        id: build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for part in web:src/Web server:server/Server; do
+            name=${part%%:*}
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$name"
+            docker buildx build -f "${part#*:}/Dockerfile" --cache-from "type=registry,ref=$image:buildcache" --provenance=false --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image:staging" --metadata-file "meta-$name.json" --push .
+            digest=$(jq -r '."containerimage.digest"' "meta-$name.json")
+            [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::no digest for $image: '$digest'"; exit 1; }
+            echo "$name=$image@$digest" >> "$GITHUB_OUTPUT"
+          done
+  rollout:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: write # the staging branch
+      actions: read
+    env:
+      SHA: ${{ inputs.sha }}
+      WEB_IMAGE: ${{ needs.build.outputs.web }}
+      SERVER_IMAGE: ${{ needs.build.outputs.server }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (main: the compose file and nothing of the candidate)
+        with:
+          persist-credentials: false
+      # Under the host lock (staging-reset and staging-wipe take it too): the data must not be expired, then the compose file of main, the digests of this run's build, `up`, the probes straight to the
+      # services' fixed addresses on staging-edge (not through Cloudflare: the VPS must never be on the operator's address list), and only then the old image ids go.
+      - name: Roll out
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_KEY" ]; then echo "::error::DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set"; exit 1; fi
+          # both go into a remote command line: the build's own output, checked
+          img='^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$'
+          [[ $WEB_IMAGE =~ $img && $SERVER_IMAGE =~ $img ]] || { echo "::error::the build's image references are malformed"; exit 1; }
+          install -m 700 -d ~/.ssh
+          trap 'rm -f ~/.ssh/deploy' EXIT
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2> /dev/null
+          scp -i ~/.ssh/deploy deploy/compose.staging.yml "$DEPLOY_USER@$DEPLOY_HOST:staging/compose.new.yml"
+          # a script argument of bash -c, not stdin: a command in it that reads stdin would eat the rest of the script
+          script=$(cat <<'REMOTE'
+          set -eu
+          cd ~/staging
+          sha=$1 web=$2 server=$3
+          dc() { docker compose -p staging "$@"; }
+          # the images the staging containers use now, removed at the end unless the new ones are the same
+          old=$(dc images -q 2> /dev/null | sort -u)
+          docker pull -q "$server" > /dev/null
+          vol=$(docker volume ls -q -f label=com.docker.compose.project=staging -f label=com.docker.compose.volume=serverdata) # staging_serverdata
+          [ -n "$vol" ] || { echo "::error::no staging data volume: reset staging first (docs/deploy.md)"; exit 1; }
+          exp=$(docker run --rm -v "$vol:/data:ro" --entrypoint cat "$server" /data/expires-at) || exp=
+          [[ $exp =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || { echo "::error::/data/expires-at of the staging volume is missing or malformed: reset staging first"; exit 1; }
+          [[ $exp > $(date -u +%FT%TZ) ]] || { echo "::error::the staging copy expired at $exp: reset staging first"; exit 1; }
+          [ -f .env ] || { echo "::error::~/staging/.env is missing"; exit 1; }
+          mv compose.new.yml compose.yml
+          sed -i -e '/^\(WEB_IMAGE\|SERVER_IMAGE\)=/d' -e '$a\' .env
+          printf 'WEB_IMAGE=%s\nSERVER_IMAGE=%s\n' "$web" "$server" >> .env
+          dc pull
+          dc up -d --wait --wait-timeout 360
+          # the base domain of the Caddy sites (staging.<domain>): ~/staging/.env, else the production host's ~/web/.env (read, never written)
+          domain=$(sed -n 's/^SITE_DOMAIN=//p' .env ~/web/.env | head -1)
+          [ -n "$domain" ] || { echo "::error::SITE_DOMAIN is in neither ~/staging/.env nor ~/web/.env"; exit 1; }
+          addr() { docker inspect -f '{{(index .NetworkSettings.Networks "staging-edge").IPAddress}}' "$(dc ps -q "$1")"; }
+          # the services' own addresses on staging-edge with the site's Host header; the server's answer names the game's host
+          probe() { # service, host, path, text the answer must hold
+            for _ in $(seq 12); do
+              curl -fsS --max-time 5 -H "Host: $2" "http://$(addr "$1"):8080$3" 2> /dev/null | grep -qF -- "$4" && return 0
+              sleep 5
+            done
+            echo "::error::$1 does not answer $3 for $2 with '$4'"; dc logs --no-color --tail 30 "$1"; return 1
+          }
+          probe staging-web "staging.$domain" / ""
+          probe staging-server "staging.$domain" /stats/game "play-staging.$domain"
+          echo "$sha" > deployed-sha
+          # only staging's previous images, never a host-wide prune; one still in use or tagged elsewhere stays
+          new=$(dc images -q)
+          for id in $old; do printf '%s\n' "$new" | grep -qx "$id" || docker image rm "$id" || true; done
+          REMOTE
+          )
+          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "flock -w 600 ~/staging/.lock bash -c \"\$(echo $(printf '%s' "$script" | base64 -w0) | base64 -d)\" _ $SHA $WEB_IMAGE $SERVER_IMAGE"
+          {
+            echo "### Staging: $SHA"
+            echo "- web: \`$WEB_IMAGE\`"
+            echo "- server: \`$SERVER_IMAGE\`"
+            echo "- The probes check the start only. A change that migrates data is checked separately in the staging server's log (\`docker compose -p staging logs staging-server\` on the VPS)."
+          } >> "$GITHUB_STEP_SUMMARY"
+      # a push that changes .github/workflows may be refused for GITHUB_TOKEN: then the sha stays recorded on the VPS only (~/staging/deployed-sha), the run goes on
+      - name: Record the sha on the staging branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          { gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/staging" -f sha="$SHA" -F force=true > /dev/null \
+            || gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/staging -f sha="$SHA" > /dev/null; } \
+            || { echo "::warning::the staging branch was not moved to $SHA (refused for a change of .github/workflows?): it is recorded in ~/staging/deployed-sha on the VPS"; echo "- the \`staging\` branch was **not** moved: see ~/staging/deployed-sha" >> "$GITHUB_STEP_SUMMARY"; }
