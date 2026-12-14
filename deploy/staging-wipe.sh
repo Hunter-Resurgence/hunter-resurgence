@@ -20,7 +20,7 @@ py=python data=/data sroot=$dir/scratch now=
 ctr() { docker run --rm -i --user 1654 -v "staging_serverdata:$data" "$image" "$@"; }
 # empties $1 and checks it is: BusyBox find prints an error for a file it cannot delete but still exits 0 (run with sh -c in the container, $1 the folder)
 # shellcheck disable=SC2016 # expanded by the sh of the container
-empty_cmd='find "$1" -mindepth 1 -delete; [ -z "$(ls -A "$1")" ]'
+empty_cmd='find "$1" -mindepth 1 -delete; out=$(ls -A "$1") && [ -z "$out" ]'
 # stops the containers of the compose project staging by their label, not through compose.yml and .env: a file that does not load must not keep the data from being emptied
 stop() {
 	ids=$(docker ps -q --filter label=com.docker.compose.project=staging) || return 1
@@ -76,7 +76,7 @@ selftest() {
 	data=$t/data sroot=$t/scratch now=2026-12-20T12:00:00Z
 	bad() { echo "selftest: $*" >&2; exit 1; }
 	# every docker run of this file, whole, pinned: any mount besides the staging volume, in any spelling, or one more docker run, changes the list
-	code=$(grep -v '^[[:space:]]*#' "$0" | sed '/^selftest() {/,/^}/d')
+	code=$(grep -v '^[[:space:]]*#' "$0" | sed '/^selftest() {/,/^}/d' | tr -s ' \t' ' ')
 	# shellcheck disable=SC2016 # the line is text, not an expression
 	[ "$(printf '%s\n' "$code" | grep -o 'docker run .*' | sed 's/; }$//')" = 'docker run --rm -i --user 1654 -v "staging_serverdata:$data" "$image" "$@"' ] || bad "a docker run mounts more than the staging volume"
 	# shellcheck disable=SC2016 # text, not an expression

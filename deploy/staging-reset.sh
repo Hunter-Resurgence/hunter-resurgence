@@ -44,7 +44,7 @@ ctr() {
 # empties the staging volume in a container that mounts nothing else (not production's volumes, not the scratch folder: a mount that cannot be made must not keep the data from going)
 # empties $1 and checks it is: BusyBox find prints an error for a file it cannot delete but still exits 0 (run with sh -c in the container, $1 the folder)
 # shellcheck disable=SC2016 # expanded by the sh of the container
-empty_cmd='find "$1" -mindepth 1 -delete; [ -z "$(ls -A "$1")" ]'
+empty_cmd='find "$1" -mindepth 1 -delete; out=$(ls -A "$1") && [ -z "$out" ]'
 sweep() { docker run --rm --user 1654 -v "staging_serverdata:$data" "$image" sh -c "$empty_cmd" sh "$data"; }
 # the staging volume exists before the first roll-out (deploy-staging refuses without it): created with the labels compose would give it, and at every reset given to the server's user (a new
 # volume is the root's; chown again is harmless). docker volume ls, not inspect: a daemon that is down is an error, not a missing volume
