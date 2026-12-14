@@ -19,3 +19,6 @@ services: # Docker Desktop has no host journal: the default log driver
   server-backup:
     logging: { driver: json-file }
     image: server:dev
+  server-warm:
+    logging: { driver: json-file }
+    image: server:dev

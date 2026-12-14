@@ -77,6 +77,9 @@ public static class DeviceKeys
     /// <summary>The kind the launcher says its key is: `tpm` or, for anything else, `soft`.</summary>
     public static string Kind(string? kind) => kind == "tpm" ? "tpm" : "soft";
 
+    /// <summary>When the live proof <paramref name="proof"/> runs out (Unix seconds).</summary>
+    public static long Expiry(string? proof) => long.TryParse(proof?.Split('.')[0], out var expires) ? expires : 0;
+
     static string Mac(Store store, string text) => B64(HMACSHA256.HashData(HMACSHA256.HashData(store.JwtKey, "device proof"u8), Encoding.UTF8.GetBytes(text)))[..32];
 
     /// <summary>This run of the server: a nonce is good only in the run that made it, which alone remembers the nonces already used (a restart forgets them).</summary>
@@ -130,10 +133,15 @@ public static class DeviceKeys
         }
     }
 
+    /// <summary>The sessions that can be bound: an `app` session, and one made before the kinds (#1761) that no website page ever used (a website's session shows the browser the website forwards, which the guard records) and
+    /// that now asks with a launcher User-Agent of <see cref="FirstLauncher"/> or later: a launcher's own `session.dat` from before #1772. A website cookie that a copier presents is one the owner's browser has used.</summary>
+    static bool Bindable(Store.WebSession s, string? agent) => s.Kind == "app" || s.Kind is null && s.Browser is null && StatsApi.LauncherAtLeast(agent, FirstLauncher);
+
     /// <summary>`POST /auth/device/refresh` (<paramref name="bind"/> false) and `POST /auth/device/bind` (true), with the session cookie. Without `sig`: `{nonce}`. With the session's key (form `key`, `kind`, `nonce`, `sig` over
-    /// <see cref="NonceText"/>): `{status: ok, bound, expires}`, the proof and its seconds. Refresh with another key or none bound: 409 `{status: bind}` (the nonce is not spent). Bind: an unbound session takes the key; one bound to another
-    /// key takes the new one at most once in <see cref="RekeyDays"/> days with the 🔑 alert, else 409 `{status: refused}` and the alert (once a day for the session). 404 `{status: off}` while `session_bind` is off and for a session that is not an
-    /// app's (a website cookie is never bound); 400 `{status: invalid}` for a bad key, nonce or signature.</summary>
+    /// <see cref="NonceText"/>): `{status: ok, bound, expires}`, the proof and its seconds. Refresh with another key than the bound one: 409 `{status: bind}` (the nonce is not spent); an unbound session is bound by either route. Bind: an
+    /// unbound session takes the key; one bound to another key takes the new one at most once in <see cref="RekeyDays"/> days with the 🔑 alert, else 409 `{status: refused}` and the alert (once a day for the session). A session made before the
+    /// kinds takes the key as an app's and becomes one (<see cref="Bindable"/>). 404 `{status: off}` while `session_bind` is off and for a session that cannot be bound (a website cookie is never bound); 400 `{status: invalid}` for a
+    /// bad key, nonce or signature.</summary>
     public static Reply Device(State state, Req r, bool bind)
     {
         if (!SignIn.OwnPost(r)) return Json(400, new() { ["status"] = "invalid" });
@@ -141,14 +149,24 @@ public static class DeviceKeys
         if (SignIn.CookieOf(r, SignIn.SessionCookie) is not { } cookie) return Json(401, new() { ["status"] = "signed_out" });
         if (state.Store.FindWebSession(cookie) is not { } s)
             return state.Store.LockedSession(cookie) ? Json(403, new() { ["status"] = "locked" }) : Json(401, new() { ["status"] = "signed_out" });  // the session stays for /auth/me to end with `locked`
-        if (s.Kind != "app") return Json(404, new() { ["status"] = "off" });
+        if (!Bindable(s, r.Header("User-Agent")))
+        {
+            // a launcher asking about a session with no kind that the website served: its own old session, once a copier loaded one website page with the stolen cookie (it stays unbound and its launcher gets this 404 for good), or a website session
+            if (s.Kind is null && s.Browser is not null && StatsApi.LauncherAtLeast(r.Header("User-Agent"), FirstLauncher))
+            {
+                state.Guard.Log($"session guard: account {s.Account}, session {s.Hash[..8]}, a launcher asks to bind a session without a kind that the website served, not bound");
+                if (state.Guard.Once("key website " + s.Hash, 86400))
+                    state.Guard.Raise(s.Account, "\U0001F511", "Launcher asks to bind a session the website served", s.Created, new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn), [("browser", s.Label), ("now", "not bound: a copied launcher cookie used on the website, or a website session")]);
+            }
+            return Json(404, new() { ["status"] = "off" });
+        }
         var (now, store) = ((long)state.Clock(), state.Store);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string? F(string k) => form.TryGetValue(k, out var v) ? v[0] : null;
         if (F("sig") is not { } sig) return Json(200, new() { ["nonce"] = Nonce(store, s.Hash, now) });
         if (F("nonce") is not { } nonce || !NonceOk(store, s.Hash, nonce, now) || Parse(F("key")) is not { } key || !Verify(key, NonceText(nonce), sig))
             return Json(400, new() { ["status"] = "invalid" });
-        if (!bind && s.KeyJkt != key.Jkt) return Json(409, new() { ["status"] = "bind" });
+        if (!bind && s.KeyJkt is not null && s.KeyJkt != key.Jkt) return Json(409, new() { ["status"] = "bind" });  // an unbound session binds here, as at /auth/device/bind: the launcher's first fetch of a session made without a key is one request, not a 409 and a bind
         if (!state.Guard.Once("nonce " + nonce, NonceSeconds)) return Json(400, new() { ["status"] = "invalid" });  // a nonce signs once
         var kind = Kind(F("kind"));
         var evidence = new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn);
@@ -160,7 +178,7 @@ public static class DeviceKeys
             return Json(409, new() { ["status"] = "refused" });
         }
         // the binding and its `devices` row in one write, only while the session is still the account's and bound as read: else (another bind, the purge's unbinding, a deletion or an adoption meanwhile) the launcher asks again later
-        if (!store.UseKey(s.Hash, s.Account, s.KeyJkt, key.Jkt, kind, rekey: rebind && s.KeyJkt is not null, now)) return Json(409, new() { ["status"] = "bind" });
+        if (!store.UseKey(s.Hash, s.Account, s.KeyJkt, key.Jkt, kind, rekey: rebind && s.KeyJkt is not null, now, StatsApi.LauncherOf(r.Header("User-Agent")))) return Json(409, new() { ["status"] = "bind" });
         if (rebind)
         {
             if (s.KeyJkt is not null)

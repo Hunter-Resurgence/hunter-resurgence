@@ -136,8 +136,8 @@ jobs:
       - name: Check the compose file
         run: |
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config -q
-          # a deploy waits 10 s for each container that ignores SIGTERM (#1308): these two are shell loops and a plain server, so docker's init is PID 1 and passes it on
-          docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -e '.services.natpt.init and .services["server-backup"].init' > /dev/null
+          # a deploy waits 10 s for each container that ignores SIGTERM (#1308): these are shell loops and a plain server, so docker's init is PID 1 and passes it on
+          docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -e '.services.natpt.init and .services["server-backup"].init and .services["server-warm"].init' > /dev/null
       # the staging copy (docs/deploy.md): digest references only, its own network by name, no published port, every mount known: the only read-write ones are its own volumes,
       # production's punch-through list is the one external volume (read-only), the binds are the six paths of SERVER_DIR and ./config (never the whole folder), read-only and never created when missing
       - name: Check the staging compose file
