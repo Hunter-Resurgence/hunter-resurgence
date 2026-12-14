@@ -140,8 +140,8 @@ public static class DeviceKeys
     /// <summary>`POST /auth/device/refresh` (<paramref name="bind"/> false) and `POST /auth/device/bind` (true), with the session cookie. Without `sig`: `{nonce}`. With the session's key (form `key`, `kind`, `nonce`, `sig` over
     /// <see cref="NonceText"/>): `{status: ok, bound, expires}`, the proof and its seconds. Refresh with another key than the bound one: 409 `{status: bind}` (the nonce is not spent); an unbound session is bound by either route. Bind: an
     /// unbound session takes the key; one bound to another key takes the new one at most once in <see cref="RekeyDays"/> days with the 🔑 alert, else 409 `{status: refused}` and the alert (once a day for the session). A session made before the
-    /// kinds takes the key as an app's and becomes one (<see cref="Bindable"/>). 404 `{status: off}` while `session_bind` is off and for a session that cannot be bound (a website cookie is never bound); the same session asked by a launcher
-    /// gets 409 `refused` instead, which the shipped launcher waits a day on, not an hour; 400 `{status: invalid}` for a bad key, nonce or signature.</summary>
+    /// kinds takes the key as an app's and becomes one (<see cref="Bindable"/>). 404 `{status: off}` while `session_bind` is off and for a session that cannot be bound (a website cookie is never bound); 400 `{status: invalid}` for a
+    /// bad key, nonce or signature.</summary>
     public static Reply Device(State state, Req r, bool bind)
     {
         if (!SignIn.OwnPost(r)) return Json(400, new() { ["status"] = "invalid" });
@@ -149,8 +149,7 @@ public static class DeviceKeys
         if (SignIn.CookieOf(r, SignIn.SessionCookie) is not { } cookie) return Json(401, new() { ["status"] = "signed_out" });
         if (state.Store.FindWebSession(cookie) is not { } s)
             return state.Store.LockedSession(cookie) ? Json(403, new() { ["status"] = "locked" }) : Json(401, new() { ["status"] = "signed_out" });  // the session stays for /auth/me to end with `locked`
-        if (!Bindable(s, r.Header("User-Agent")))  // a launcher that cannot have this session bound is told `refused`, which it asks again after a day; the 404's wait is an hour
-            return StatsApi.LauncherAtLeast(r.Header("User-Agent"), FirstLauncher) ? Json(409, new() { ["status"] = "refused" }) : Json(404, new() { ["status"] = "off" });
+        if (!Bindable(s, r.Header("User-Agent"))) return Json(404, new() { ["status"] = "off" });
         var (now, store) = ((long)state.Clock(), state.Store);
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string? F(string k) => form.TryGetValue(k, out var v) ? v[0] : null;

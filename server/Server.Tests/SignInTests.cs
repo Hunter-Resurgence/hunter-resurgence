@@ -1597,12 +1597,12 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     static string Sig(ECDsa key, string text) => Base64Url.EncodeToString(key.SignData(Encoding.UTF8.GetBytes(text), HashAlgorithmName.SHA256));
 
     /// <summary>A launcher's sign-in; with <paramref name="key"/>, the exchange carries it (<paramref name="sig"/>: another signature than the key's).</summary>
-    async Task<string> SignInWith(ECDsa? key, string? sig = null)
+    async Task<string> SignInWith(ECDsa? key, string? sig = null, string? agent = null)
     {
         var (verifier, challenge) = Pkce();
         var code = CodeOf(await AppConfirm(challenge));
         var form = $"code={code}&verifier={verifier}" + (key is null ? "" : $"&key={Uri.EscapeDataString(Jwk(key))}&kind=tpm&sig={sig ?? Sig(key, "hr-exchange\n" + code)}");
-        var ok = await server.SendAsync("POST", "web.test", "/auth/app/exchange", [.. Form, ("X-Requested-With", "launcher")], Encoding.UTF8.GetBytes(form));
+        var ok = await server.SendAsync("POST", "web.test", "/auth/app/exchange", [.. Form, ("X-Requested-With", "launcher"), .. (agent is null ? [] : new[] { ("User-Agent", agent) })], Encoding.UTF8.GetBytes(form));
         Assert.Equal(200, ok.Status);
         return Cookie(ok, "hr_session")!;
     }
@@ -1621,8 +1621,8 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     }
 
     /// <summary>A request of the launcher with its session (`GET /auth/me`): the cookie <c>hr_bound</c> it carries on every request, the User-Agent it names.</summary>
-    Task<Reply> Use(string cookie, string bound, string agent = Launcher068) =>
-        server.SendAsync("GET", "web.test", "/auth/me", [("Cookie", $"hr_session={cookie}; hr_bound={bound}"), ("User-Agent", agent)]);
+    Task<Reply> Use(string cookie, string? bound, string agent = Launcher068) =>
+        server.SendAsync("GET", "web.test", "/auth/me", [("Cookie", bound is null ? $"hr_session={cookie}" : $"hr_session={cookie}; hr_bound={bound}"), ("User-Agent", agent)]);
 
     static string ProofOf(Reply r) => (string)JsonNode.Parse(r.Body)!["bound"]!;
 
@@ -1678,8 +1678,9 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var alerts = new List<string>();
         state.Guard.Post = alerts.Add;
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var cookie = await SignInWith(null);  // signed in by 0.64.1, which has no key
-        for (var i = 0; i < 4; i++, now += 30) Assert.Equal(200, (await Use(cookie, "pending", Launcher064)).Status);  // it sends no `hr_bound` and the session is unbound
+        var cookie = await SignInWith(null, agent: Launcher064);  // signed in by 0.64.1, which has no key: the launcher's own session (rule D holds it to the launcher User-Agent)
+        Assert.True(state.Store.FindWebSession(cookie)!.Launcher);
+        for (var i = 0; i < 4; i++, now += 30) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);  // it sends no `hr_bound`, and the session is unbound
 
         for (var run = 0; run < 3; run++)  // the first start of 0.68.0 after the update, and two restarts within 7 minutes
         {
@@ -1702,7 +1703,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var alerts = new List<string>();
         state.Guard.Post = alerts.Add;
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var cookie = await SignInWith(key);  // bound at the exchange
+        var cookie = await SignInWith(key, agent: Launcher068);  // bound at the exchange
         for (var i = 0; i < 3; i++, now += 2) Assert.Equal(200, (await Use(cookie, "pending")).Status);  // the pages load while the proof is fetched
         var fetched = (await Prove(cookie, key, agent: Launcher068)).Reply;
         Assert.Equal((200, "ok"), (fetched.Status, Status(fetched)));
@@ -1727,13 +1728,16 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var bound = state.Store.FindWebSession(old)!;
         Assert.Equal(("app", true, "0.68.0"), (bound.Kind, bound.Launcher, bound.Label));
         Assert.NotNull(bound.KeyJkt);
-        Assert.Equal(200, (await Prove(old, key, agent: Launcher068)).Reply.Status);  // from then on an `app` session
+        var proof = ProofOf((await Prove(old, key, agent: Launcher068)).Reply);  // from then on an `app` session, held to the guard's rules like one
+        for (var i = 0; i < 4; i++) Assert.Equal(200, (await Use(old, proof)).Status);
+        Assert.Equal(200, (await Use(old, "pending")).Status);
+        Assert.Equal(401, (await Use(old, "pending", "curl/8.5.0")).Status);  // rule D now holds it to the launcher User-Agent
+        Assert.Null(state.Store.ResolveWebSession(old));
 
         var site = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // before #1772, and the website served it
         state.Store.SetBrowser(Store.Hash(site), "Chrome|Windows|d", "Chrome 144 \u00b7 Windows", "en");
-        var refused = await DevicePost(site, "/auth/device/refresh", agent: Launcher068);
-        Assert.Equal((409, "refused"), (refused.Status, Status(refused)));  // a launcher is told to ask again in a day
-        Assert.Equal(404, (await DevicePost(site, "/auth/device/refresh", agent: "curl/8.5.0")).Status);  // anything else: not a launcher's
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/refresh", agent: Launcher068)).Status);  // the launcher's User-Agent does not bind a session the website served
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/refresh", agent: "curl/8.5.0")).Status);
         Assert.Equal(404, (await DevicePost(site, "/auth/device/bind")).Status);
         Assert.Null(state.Store.FindWebSession(site)!.KeyJkt);
 
@@ -1743,8 +1747,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Null(state.Store.FindWebSession(unseen)!.Kind);
 
         var web = state.Store.CreateWebSession(account, TimeSpan.FromDays(30), "web");
-        var webs = await DevicePost(web, "/auth/device/refresh", agent: Launcher068);
-        Assert.Equal((409, "refused"), (webs.Status, Status(webs)));
+        Assert.Equal(404, (await DevicePost(web, "/auth/device/refresh", agent: Launcher068)).Status);
     }
 
     [Fact]
