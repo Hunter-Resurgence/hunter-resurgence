@@ -60,6 +60,18 @@ services:
     security_opt: [no-new-privileges:true]
     depends_on:
       server: { condition: service_healthy }
+  server-warm: # reads state.db once a minute, so the host keeps it in memory (docs/deploy.md, "The database in memory")
+    logging: *logging
+    image: ${SERVER_IMAGE}:${SERVER_TAG:-latest}
+    restart: unless-stopped
+    init: true # as server-backup: the shell loop alone ignores SIGTERM as PID 1
+    entrypoint: ["sh", "-c", "while true; do cat /data/state.db > /dev/null; sleep 60; done"]
+    volumes: ["serverdata:/data:ro"]
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      server: { condition: service_healthy } # the server creates state.db
   natpt: # the multiplayer punch-through server (docs/deploy.md, "Punch-through server"): UDP 10000 straight on the host, not behind Caddy
     logging: *logging
     image: ${NATPT_IMAGE}:${NATPT_TAG:-latest}
