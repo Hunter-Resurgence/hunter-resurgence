@@ -167,8 +167,8 @@ public sealed record GooseCall(string ExeSha256, uint Site, uint Args, uint Cate
 /// At each start of the known exe (the one of <see cref="LogLock.Known"/>), while the game is suspended, the launcher points the start of the game's function that plays an animal's sounds at a small function in a page of the game's memory.
 /// The small function looks at the sound about to play. For every sound but the rabbit's honk and the snow goose's flight honk it runs the game's own code unchanged. For the rabbit's honk it looks at the animal that makes it: an animal whose behaviour profile is one of the event's keeps the honk;
 /// any other animal, and any case that cannot be identified (every step to the profile is guarded), gets the rabbit's quiet stomp instead, which the function finds in the game's own table of sounds and hands over in place of the honk
-/// (a game whose table has no stomp plays the honk as before). For the goose's flight honk it keeps a count in its own page and lets one in <c>23</c> through to the game's code; the others return at once, as if the game had decided not to play it
-/// (23 is prime, so that the goose heard rotates through a flock). Magpie geese and every other sound are not counted.
+/// (a game whose table has no stomp plays the honk as before). For the goose's flight honk it keeps a count in its own page and lets one in <c>7</c> through to the game's code; the others return at once, as if the game had decided not to play it
+/// (7 is prime, so that the goose heard rotates through a flock; it was 1 in 23 first, which left a flock silent for long stretches, and 1 in 7 keeps a flock of up to about 6 geese audible with its honks played whole, while with about 12 geese or a second flock in range some honks are still cut). Magpie geese and every other sound are not counted.
 /// It uses absolute addresses for the image base's values and for the count's place, so it is built for the image base and for the page's address; the page is writable for the count, which is the only game memory the goose's path writes (the rabbit's path only replaces the sound argument on the stack with the stomp).
 /// Every value is checked before anything is written; on any other exe or any other value nothing is written and the game starts as it is. Nothing on disk changes.
 /// </summary>
@@ -213,7 +213,7 @@ public sealed record RabbitSound(string ExeSha256, uint Site, uint Profile, (uin
         // mov eax, [esp+4] (the sound); mov eax, [eax] (its id); the rabbit's honk: je to its case; not the goose's flight honk: jne to the game's own code
         .. H("8B442404 8B00 3D8A6B39B2 742A 3DB6DE2550 7516"),
         // the goose's flight honk: lock dec the count; at zero or below play it and start the next round, else ret 8 without playing
-        .. H("F0FF0D"), .. D(page + 208), .. H("7E03 C20800 C705"), .. D(page + 208), .. D(23),
+        .. H("F0FF0D"), .. D(page + 208), .. H("7E03 C20800 C705"), .. D(page + 208), .. D(7),
         // the game's own first six bytes of the function, then mov eax, the rest of the function; jmp eax: every other sound, a played goose honk and a possessed rabbit's honk go this way
         .. H("558BEC83E4F8 B8"), .. D(image + Site + 6), .. H("FFE0"),
         // the honk's case: mov eax, [esp+8] (the animal); then its first field must be the value that marks a kind of animal with a behaviour profile, each link tested for null on the way (null: the stomp)
