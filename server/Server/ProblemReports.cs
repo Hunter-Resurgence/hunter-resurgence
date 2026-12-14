@@ -114,7 +114,7 @@ public sealed class ProblemReports(State state, string dataDir)
         Reference.Match(reference) is { Success: true } m && long.TryParse(m.Groups[1].Value, out var account)
         && Path.Combine(Dir(account), reference + ".zip") is var zip && File.Exists(zip) ? zip : null;
 
-    /// <summary>Delete the reports older than 30 days (a zip without its note is aged by its file time), except those of an account that is banned, locked or held now.</summary>
+    /// <summary>Delete the reports older than 30 days (a zip without its note is aged by its file time), except those of an account that is banned or held now (not a lock alone).</summary>
     public void Purge(long now)
     {
         var root = Path.Combine(dataDir, "reports");
@@ -124,7 +124,7 @@ public sealed class ProblemReports(State state, string dataDir)
             foreach (var report in Directory.EnumerateFiles(dir).GroupBy(f => Path.ChangeExtension(f, null)))
             {
                 var ts = Sidecar(report.Key + ".json")?.Ts ?? new DateTimeOffset(File.GetLastWriteTimeUtc(report.First())).ToUnixTimeSeconds();
-                if (ts < now - KeepDays * 86400L && !(long.TryParse(Path.GetFileName(dir), out var account) && state.Store.EvidenceKept(account)))
+                if (ts < now - KeepDays * 86400L && !(long.TryParse(Path.GetFileName(dir), out var account) && state.Store.ReportsKept(account)))
                     foreach (var f in report) File.Delete(f);
             }
             if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);

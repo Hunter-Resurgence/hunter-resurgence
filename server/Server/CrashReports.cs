@@ -145,11 +145,11 @@ public static class CrashReports
         return added;
     }
 
-    /// <summary>Delete the reports older than 30 days, except those of an account that is banned, locked or held now.</summary>
+    /// <summary>Delete the reports older than 30 days, except those of an account that is banned or held now (not a lock alone).</summary>
     public static void Purge(Store store, long now)
     {
         using var con = store.Open();
-        con.Exec($"DELETE FROM crash_reports WHERE ts < ? AND account_id NOT IN ({Store.KeptAccounts})", now - KeepDays * 86400L);
+        con.Exec($"DELETE FROM crash_reports WHERE ts < ? AND account_id NOT IN ({Store.KeptReports})", now - KeepDays * 86400L);
     }
 
     /// <summary>One kept report as the operator sees it.</summary>

@@ -190,13 +190,15 @@ public class CrashReportTests : StateTestBase, IAsyncLifetime
             Assert.Equal(1, CrashReports.Keep(state.Store, Envelope(("event", Event("e0000001", "error", id, ts: then))), then));
             return id;
         }
-        var (held, banned, plain) = (Old("held", "99999999999999981"), Old("banned", "99999999999999982"), Old("plain", "99999999999999983"));
+        var (held, banned, plain, locked) = (Old("held", "99999999999999981"), Old("banned", "99999999999999982"), Old("plain", "99999999999999983"), Old("locked", "99999999999999984"));
+        Assert.Equal(200, Locks.LockAccount(state, "locked", "r").Status);  // a lock alone keeps addresses, never reports
         state.Store.HoldAccount("99999999999999981", "r");
         state.Store.Ban("99999999999999982", "r", now);
         CrashReports.Purge(state.Store, now);
         Assert.Single(Rows(held));
         Assert.Single(Rows(banned));
         Assert.Empty(Rows(plain));
+        Assert.Empty(Rows(locked));
 
         state.Store.UnholdAccount("99999999999999981");
         CrashReports.Purge(state.Store, now);

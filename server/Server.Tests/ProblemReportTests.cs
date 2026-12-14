@@ -184,13 +184,15 @@ public class ProblemReportTests : StateTestBase, IAsyncLifetime
             state.CreateAccount(id, handle, steam);
             return reports.Save(id, "manual", Zip(handle + ".txt"), Now - 31 * 86400L).Reference!;
         }
-        var (held, banned, plain) = (Old("held", "99999999999999981"), Old("banned", "99999999999999982"), Old("plain", "99999999999999983"));
+        var (held, banned, plain, locked) = (Old("held", "99999999999999981"), Old("banned", "99999999999999982"), Old("plain", "99999999999999983"), Old("locked", "99999999999999984"));
+        Assert.Equal(200, Locks.LockAccount(state, "locked", "r").Status);  // a lock alone keeps addresses, never reports
         state.Store.HoldAccount("99999999999999981", "r");
         state.Store.Ban("99999999999999982", "r", Now);
         reports.Purge(Now);
         Assert.NotNull(reports.PathOf(held));
         Assert.NotNull(reports.PathOf(banned));
         Assert.Null(reports.PathOf(plain));
+        Assert.Null(reports.PathOf(locked));
 
         state.Store.UnholdAccount("99999999999999981");
         reports.Purge(Now);
