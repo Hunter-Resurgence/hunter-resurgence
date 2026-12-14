@@ -47,7 +47,7 @@ public class RabbitSoundTests
     public void TheFunctionIsTheExpectedBytes()
     {
         // at the image base 4194304 and the page 67108864: the return point (site + 6) is 10941574, the compared value is 15103868 and the count is at 67109072 (the last four bytes); the other values do not depend on either
-        Assert.Equal("8B4424048B003D8A6B39B2742A3DB6DE25507516F0FF0DD00000047E03C20800C705D000000417000000558BEC83E4F8B886F4A600FFE08B44240885C074568B400485C0744F81387C77E60075478B80C003000085C0743D8B801C12000085C074338B400485C0742C8378201072268B400C"
+        Assert.Equal("8B4424048B003D8A6B39B2742A3DB6DE25507516F0FF0DD00000047E03C20800C705D000000407000000558BEC83E4F8B886F4A600FFE08B44240885C074568B400485C0744F81387C77E60075478B80C003000085C0743D8B801C12000085C074338B400485C0742C8378201072268B400C"
             + "8138616E696D751B817804616C2E77751281780865726577750981780C6F6C665F749553568B511C3B512073298B3285F6741A8B063B460473138B1885DB7408813B3BB5DCC2740A83C004EBE883C214EBD6895C240C5E5BE95BFFFFFFCC01000000",
             Convert.ToHexString(RabbitSound.Known.Code(4194304, 67108864)));
         Assert.Equal(RabbitSound.Size, RabbitSound.Known.Code(0, 0).Length);
@@ -74,7 +74,7 @@ public class RabbitSoundTests
         var honk = At("8B442408"); // the rabbit's case
         // the count: the last four bytes, starting at 1 (the first honk plays), in the page and not the image
         Assert.Equal(1u, Dword(code.Length - 4));
-        // the goose's case: its count's decrement, the play branch to the reset, the return that removes both arguments, the reset to 23
+        // the goose's case: its count's decrement, the play branch to the reset, the return that removes both arguments, the reset to 7
         var dec = At("F0FF0D");
         Assert.Equal(cell, Dword(dec + 3));
         Assert.Equal(0x7E, code[dec + 7]);
@@ -83,7 +83,7 @@ public class RabbitSoundTests
         // the skip removes both arguments, like the handler's own return (check 8)
         Assert.Equal(RabbitSound.Expect(known.Checks[7].Expected, image), code[(dec + 9)..(dec + 12)]);
         Assert.Equal(cell, Dword(play + 2));
-        Assert.Equal(23u, Dword(play + 6));
+        Assert.Equal(7u, Dword(play + 6));
         Assert.Equal(exit, play + 10); // the reset's last byte is followed by the game's own code
         // the dispatch: the rabbit's honk to its case, every sound but the goose's to the game's own code
         var rabbit = At("3D8A6B39B274");
