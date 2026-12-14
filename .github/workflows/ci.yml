@@ -138,6 +138,21 @@ jobs:
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config -q
           # a deploy waits 10 s for each container that ignores SIGTERM (#1308): these two are shell loops and a plain server, so docker's init is PID 1 and passes it on
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -e '.services.natpt.init and .services["server-backup"].init' > /dev/null
+      # the staging copy (docs/deploy.md): digest references only, only its own network, no published port, every bind read-only, never the whole of SERVER_DIR, and never created when missing
+      - name: Check the staging compose file
+        run: |
+          sha=$(printf '0%.0s' $(seq 64))
+          export WEB_IMAGE="ghcr.io/owner/repo-web@sha256:$sha" SERVER_IMAGE="ghcr.io/owner/repo-server@sha256:$sha" SERVER_DIR=/home/deploy/server
+          docker compose -f deploy/compose.staging.yml config -q
+          docker compose -f deploy/compose.staging.yml config --format json | jq -e '
+            .name == "staging"
+            and (.networks | keys) == ["staging-edge"]
+            and ([.services[].networks | keys[]] | unique) == ["staging-edge"]
+            and ([.services[] | has("ports")] | any | not)
+            and ([.services[].image | test("@sha256:[0-9a-f]{64}$")] | all)
+            and .services["staging-server"].environment.SERVER_STAGING == "1"
+            and ([.services[].volumes[] | select(.type == "bind")] | all(.read_only == true and ((.bind.create_host_path // false) | not) and .source != "/home/deploy/server"))
+          ' > /dev/null
       - name: Check the shell scripts
         run: shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
       - name: Workflow scripts
@@ -327,6 +342,40 @@ jobs:
             [ "${got%% *}" = 200 ] || { echo "$probe got ${got%% *}, want 200"; exit 1; }
           done
           echo restart ok
+      # deploy/sites/staging.caddy.example as the whole Caddyfile, in front of stub backends at the fixed addresses of compose.staging.yml, the one visitor address in its list replaced by the curl container's: the routes of the main Caddyfile, and a visitor outside the list refused before any proxying
+      - name: Staging proxy routes
+        run: |
+          dir=$(mktemp -d)
+          openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=site.test -addext 'subjectAltName=DNS:site.test,DNS:*.site.test' -keyout "$dir/origin.key" -out "$dir/origin.pem" -days 1 2> /dev/null
+          sed 's/203.0.113.7/172.30.20.9/' deploy/sites/staging.caddy.example > "$dir/Caddyfile"
+          grep -q 'client_ip 172.30.20.9' "$dir/Caddyfile"
+          chmod 644 "$dir"/*
+          docker network create --subnet 172.30.20.0/24 staging-ci > /dev/null
+          stub() { # a backend that answers its name, the Host and the X-Game-Host that reached it
+            printf '%s\n' ':8080 {' "respond \"$1 {host} [{header.X-Game-Host}]\"" '}' > "$dir/stub-$1"
+            docker run -d --name "staging-ci-$1" --network staging-ci --ip "$2" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" caddy:2.11 > /dev/null
+          }
+          stub staging-web 172.30.20.3
+          stub staging-server 172.30.20.4
+          docker run -d --name staging-ci-caddy --network staging-ci --ip 172.30.20.2 -e SITE_DOMAIN=site.test \
+            -v "$dir/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" caddy:2.11 > /dev/null
+          check() { # the address the request comes from, what must answer
+            from=$1 want=$2; shift 2
+            got=$(docker run --rm --network staging-ci --ip "$from" curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 \
+              --resolve staging.site.test:443:172.30.20.2 --resolve play-staging.site.test:443:172.30.20.2 "$@")
+            [ "$got" = "$want" ] || { echo "$from: $* went to '$got', want '$want'"; exit 1; }
+          }
+          check 172.30.20.9 'staging-web staging.site.test []' https://staging.site.test/
+          check 172.30.20.9 'staging-server staging.site.test []' -X POST https://staging.site.test/auth/link
+          check 172.30.20.9 'staging-server staging.site.test []' https://staging.site.test/hunters/someone
+          check 172.30.20.9 'staging-server staging.site.test [game.test]' -H 'X-Game-Host: game.test' https://staging.site.test/anything
+          check 172.30.20.9 'staging-server staging.site.test []' https://staging.site.test/leaderboards/lanebandit
+          check 172.30.20.9 'staging-web staging.site.test []' -H 'Accept: text/html' https://staging.site.test/leaderboards/lanebandit
+          check 172.30.20.9 'staging-server play-staging.site.test []' -H 'X-Game-Host: game.test' https://play-staging.site.test/v1/json/x
+          for url in https://staging.site.test/ https://staging.site.test/auth/link https://play-staging.site.test/client; do
+            check 172.30.20.10 403 -o /dev/null -w '%{http_code}' "$url"
+          done
+          echo staging routes ok
   # the website's container image (deploy/): builds, starts, serves the banner, the import map of shell.js and the search engine tags, lists Linux time zones, serves robots.txt, sends the security headers, and shows the operator's pictures from IMAGES_DIR
   docker:
     needs: changes

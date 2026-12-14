@@ -1,0 +1,71 @@
+# The staging hosts (docs/deploy.md). The operator copies this file to sites/staging.caddy once and puts the operator's own addresses in staging_gate; no deploy writes it
+# (a bad file here would break production's next Caddy reload). Caddy needs to be on staging-edge at 172.30.20.2: host-only ~/web/compose.override.yml, see compose.staging.yml.
+# Inside the main Caddyfile (imported by it), so its global trusted_proxies (Cloudflare's ranges) and client_ip_headers decide {client_ip}; this file repeats its routing and header handling for the staging services.
+
+# the operator's addresses, the only visitors let in: the WAF rule is not the only gate. Anyone else gets a 403 before any proxying. Replace the documentation address; an unedited copy refuses everyone
+(staging_gate) {
+	@outside {
+		not client_ip 203.0.113.7
+	}
+	handle @outside {
+		respond 403
+	}
+}
+
+# as (upstream) of the main Caddyfile
+(staging_upstream) {
+	header_up X-Forwarded-For {client_ip}
+	header_up X-Forwarded-Proto {scheme}
+	header_up X-Forwarded-Host {hostport}
+	lb_try_duration 50s
+	lb_try_interval 500ms
+}
+
+(staging_to_server) {
+	reverse_proxy 172.30.20.4:8080 {
+		import staging_upstream
+		header_up -X-Game-Host
+	}
+}
+
+staging.{$SITE_DOMAIN} {
+	tls /certs/origin.pem /certs/origin.key
+	encode zstd gzip
+	header -Server
+	import staging_gate
+
+	# the main Caddyfile's @server_paths, @server_boards and @game: change them together
+	@server_paths path /auth/* /account/* /discord/* /hooks/github /hunters /hunters/* /catalog/* /photos/* /stats/* /news /news/* /maintenance
+	@server_boards {
+		path /leaderboards/*
+		not header Accept *text/html*
+	}
+	@game header X-Game-Host *
+
+	handle @game {
+		reverse_proxy 172.30.20.4:8080 {
+			import staging_upstream
+		}
+	}
+	handle @server_paths {
+		import staging_to_server
+	}
+	handle @server_boards {
+		import staging_to_server
+	}
+	handle {
+		reverse_proxy 172.30.20.3:8080 {
+			import staging_upstream
+			header_up -X-Game-Host
+			flush_interval -1
+		}
+	}
+}
+
+# the game's direct host: every request is the server's with its own Host, a visitor's X-Game-Host removed, no encode (as play.<domain> of the main Caddyfile)
+play-staging.{$SITE_DOMAIN} {
+	tls /certs/origin.pem /certs/origin.key
+	header -Server
+	import staging_gate
+	import staging_to_server
+}

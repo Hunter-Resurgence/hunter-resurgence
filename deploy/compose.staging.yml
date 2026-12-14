@@ -1,0 +1,69 @@
+# The staging copy of the website and the community server, on the production host beside compose.yml (docs/deploy.md). Run from ~/staging/; values come from the .env there.
+# Own project, own volumes, own network: it never joins production's `edge` or `internal`, so a container of another project cannot reach it, and Caddy (host-only ~/web/compose.override.yml) joins `staging-edge` for it.
+# Created once by the operator, with an explicit subnet (Docker refuses fixed addresses on a network without one): docker network create --subnet 172.30.20.0/24 staging-edge
+name: staging
+x-logging: &logging { driver: journald } # the host journal keeps the logs when a roll-out recreates a container
+x-ro: &ro { create_host_path: false } # a missing path fails `up` instead of being created as an empty folder owned by root
+services:
+  staging-web:
+    logging: *logging
+    image: ${WEB_IMAGE:?a digest reference written by the roll-out} # ghcr.io/...@sha256:..., never a tag
+    restart: unless-stopped
+    environment:
+      FORWARDED_TRUSTED: 172.30.20.2 # Caddy's fixed address on staging-edge, nothing else
+      SERVER_URL: http://172.30.20.4:8080 # staging-server's fixed address: the name `server` would be production's
+      IMAGES_DIR: /images
+      # no SENTRY_DSN: a staging error never reaches production's error tracking
+    volumes:
+      - dataprotection:/home/app/.aspnet/DataProtection-Keys # cookie-signing keys, kept across roll-outs
+      - { type: bind, source: "${SERVER_DIR}/images", target: /images, read_only: true, bind: *ro }
+    networks:
+      staging-edge: { ipv4_address: 172.30.20.3 } # the staging settings' website_peers and trusted_proxies name it
+    cpus: 0.5
+    mem_limit: 1g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"] # the image has no curl
+      interval: 30s
+      start_period: 10s
+  staging-server:
+    logging: *logging
+    image: ${SERVER_IMAGE:?a digest reference written by the roll-out}
+    restart: unless-stopped
+    environment:
+      SERVER_STAGING: "1" # the guard that tells the server it runs on the staging copy
+      SERVER_SETTINGS: /srv/config/settings.json # the staging settings: paths in it are absolute (/srv/install, ...), a relative one would be taken from /srv/config
+    volumes:
+      - serverdata:/data # staging_serverdata: the scrubbed copy of the live data
+      # Never the whole of SERVER_DIR: it holds production's settings.json, which the image loads by default. One path each, read-only, as long syntax
+      # (the short one creates a missing path as an empty folder); `up` fails when the operator has not put one of them there.
+      - { type: bind, source: "${SERVER_DIR}/install", target: /srv/install, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR}/mirror", target: /srv/mirror, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR}/images", target: /srv/images, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR}/avatar-uploads", target: /srv/avatar-uploads, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR}/geoip.mmdb", target: /srv/geoip.mmdb, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR}/variants.json", target: /srv/variants.json, read_only: true, bind: *ro }
+      - { type: bind, source: ./config, target: /srv/config, read_only: true, bind: *ro } # a folder: a single-file bind keeps the old file after an editor replaces it, and the run-time watchers expect a folder
+      - natptstate:/natpt:ro # production's punch-through list of clients, for `natpt_clients_file` of the staging settings: multiplayer uses production's punch-through server
+    networks:
+      staging-edge: { ipv4_address: 172.30.20.4 } # fixed: SERVER_URL of staging-web and the Caddy site name it
+    cpus: 1
+    mem_limit: 2g
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"] # the image has no curl
+      interval: 30s
+      start_period: 300s # as in compose.yml: the data files and the state load first
+      start_interval: 5s
+volumes:
+  dataprotection: {}
+  serverdata: {}
+  natptstate: # production's volume, read-only here; it exists once production runs
+    external: true
+    name: web_natptstate
+networks:
+  staging-edge: # holds Caddy and these two services, nothing else
+    external: true
+    name: staging-edge
