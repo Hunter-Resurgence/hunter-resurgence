@@ -1337,6 +1337,14 @@ public sealed class Store
         return rows.Count == 0 ? null : ((long)rows[0][0], rows[0][1] as long?);
     }
 
+    /// <summary>The Steam ids banned now, oldest first: Steam id, time and the operator's reason ("" without one). What `admin ban --list` prints.</summary>
+    public List<(string Steam, long Ts, string Reason)> ActiveBans()
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT steam_id64, ts, COALESCE(reason, '') FROM banned_steam WHERE lifted_ts IS NULL ORDER BY ts, steam_id64")
+            .Select(r => ((string)r[0]!, (long)r[1]!, (string)r[2]!))];
+    }
+
     /// <summary>One sign-in attempt of a Steam id that is banned now: counts it on the ban row and returns the count with the time of the attempt before (null: the first). Null: no ban row (an account flagged banned by hand).</summary>
     public (long Attempts, long? Previous)? BanAttempt(string steamId64, long at)
     {

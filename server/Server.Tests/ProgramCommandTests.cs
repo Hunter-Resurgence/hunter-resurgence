@@ -105,6 +105,20 @@ public class ProgramCommandTests : IDisposable
         Assert.Equal(1L, check.Scalar("SELECT COUNT(*) FROM daily_link_claims"));
     }
 
+    /// <summary>`admin ban --list` prints the bans in force with the operator's reason (private to him: no answer to a player has it), and none once they are lifted.</summary>
+    [Fact]
+    public void TheBanListShowsTheOperatorsReasonOfEveryBanInForce()
+    {
+        Seed();
+        Assert.Equal(["no banned Steam id"], Ok("admin", "ban", "--list"));
+        Ok("admin", "ban", "alice", "speed", "check", "pictures");
+        Ok("admin", "ban", "76561190000000099");
+        var lines = Ok("admin", "ban", "--list").Select(l => l.Split('\t')).ToList();
+        Assert.Equal([(AliceSteam, "speed check pictures"), ("76561190000000099", "-")], lines.Select(l => (l[0], l[2])));
+        Ok("admin", "unban", AliceSteam);
+        Assert.Equal(["76561190000000099"], Ok("admin", "ban", "--list").Select(l => l.Split('\t')[0]));
+    }
+
     /// <summary>`admin backfill-bundle-shares` (#1729) opens an existing database of this schema and never creates or migrates one: its dry run beside the live server takes no write lock, and `--apply` writes only the rows.</summary>
     [Fact]
     public void TheBundleBackFillCreatesNoDatabaseAndPreviewsWhileAnotherConnectionHoldsTheWriteLock()
