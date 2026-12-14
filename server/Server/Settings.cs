@@ -225,7 +225,9 @@ public sealed class Settings
         {
             throw new InvalidDataException($"{path}: {e.Message}", e);  // the cause stays: GmBonusWatch retries a read that failed (an IOException), not a file that is wrong
         }
-        return parsed as JsonObject ?? throw new InvalidDataException($"{path}: not a JSON object");  // valid JSON that is no object (`[]`, `2`, `null`) is a wrong file too
+        var root = parsed as JsonObject ?? throw new InvalidDataException($"{path}: not a JSON object");  // valid JSON that is no object (`[]`, `2`, `null`) is a wrong file too
+        Staging.Check(root);  // here, so the start, every command and every look of GmBonusWatch refuse the same file
+        return root;
     }
 
     /// <summary>`game_direct_host`: a lower-case DNS name with a dot, 1 to 127 letters, digits, dots and hyphens, that the game accepts (no `dev` or `beta`, no `map_host` in it) and that is no other host of the settings; absent: null.</summary>
