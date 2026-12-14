@@ -159,10 +159,10 @@ _Avoid_: patcher, core DLL
 What the launcher writes into the starting game for hr_core: what the start asks for (the fixes, the names of a direct start, the server's seed, launch id and payload) and where hr_core answers (its status and report).
 
 **Entry stub**:
-The few instructions the launcher writes into the starting game and points the exe's entry at: they load hr_core through the game's own imports, call it with the launch block, then go on to the game's entry.
+The few instructions the launcher writes into the starting game, in a page that cannot be written afterwards, and points the exe's entry at: they load hr_core through the game's own imports, call it with the launch block, then go on to the game's entry. When the load fails they wait up to 120 seconds for the launcher to end the game, then end it themselves.
 
 **Payload**:
-Optional code the server may name in a launch, which hr_core runs after the fixes only when it is signed with the key built into the release; a fork or a local build has no key and accepts none.
+Optional code the server may name in a launch, which hr_core runs after the fixes only when it is signed with the key built into the release; a fork or a local build has no key and accepts none, and the launcher never fetches one for it.
 _Avoid_: plugin, module
 
 **Heartbeat tag**:

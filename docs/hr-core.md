@@ -8,9 +8,9 @@
 
 The launcher starts the known exe suspended (`GameProcess.Patch`, `src/Launcher/GameRuns.cs`) and calls `HrCore.Start`:
 
-1. It reads `init`'s offset from the export table of `hr_core.dll` next to its own exe (`HrCore.InitRva`), the exe's entry point and its import directory from the game's headers in memory, and the exe's import slots of `GetProcAddress` and of `GetModuleHandleW` (else `GetModuleHandleA`). Missing any of them, nothing is written and the game is ended.
-2. It writes the payload blob, when the start has one, into a page of its own in the game, then one page: the launch block, the entry stub, the stub's two texts, the DLL's path and the report buffer. Each write is read back.
-3. It writes a jump to the stub over the entry's first 5 bytes and resumes the game.
+1. It reads `init`'s offset from the export table of `hr_core.dll` next to its own exe (`HrCore.ExportRva`), the exe's entry point and its import directory from the game's headers in memory, and the exe's import slots of `GetProcAddress` and of `GetModuleHandleW` (else `GetModuleHandleA`). Missing any of them, nothing is written and the game is ended.
+2. It writes the payload blob, when the start has one, into a read-write page of its own in the game, then two more pages. The execute-read page holds the entry stub and its three texts (`LoadLibraryW`, `ExitProcess`, `kernel32.dll`). The read-write page, which cannot run, holds the launch block, the DLL's path and the report buffer. Each write is read back.
+3. It writes a jump to the stub over the entry's first 5 bytes and resumes the game. It never writes the stub's page again.
 4. The stub saves every register and the flags, gets `kernel32.dll` through the game's own `GetModuleHandle` import, `LoadLibraryW` through its `GetProcAddress` import, loads `hr_core.dll` by its full path and calls `init` with the block's address.
 5. `init` applies the fixes the block's flags ask for, in order, writing one report line per fix, runs the payload when there is one, sets `status` to done and waits for `go`.
 6. The launcher reads the report, logs each line, and writes `go`.
@@ -23,7 +23,7 @@ sequenceDiagram
     participant S as Entry stub
     participant H as hr_core.dll
     L->>G: CreateProcess, suspended
-    L->>G: payload blob (when any), page: block, stub, path, report buffer
+    L->>G: payload blob (when any), code page: stub and its texts, data page: block, path, report buffer
     L->>G: jump to the stub at the entry
     L->>G: resume
     G->>S: the entry runs
@@ -40,7 +40,7 @@ sequenceDiagram
 
 A game the launcher does not let run is ended, never left suspended; nothing on disk changes. `init` never returns into a game that must not run: it waits for the launcher to end it. When no `go` comes within 120 s (the launcher is gone), the game ends itself.
 
-**The page.** The block at 0 (400 bytes), the stub at 400, `LoadLibraryW` at 496, `kernel32.dll` at 512 (in the width of the `GetModuleHandle` import found), the DLL's path in UTF-16 at 544, and the report at the next multiple of 16 (8192 bytes). The stub holds absolute addresses only. When one of its calls returns 0 it writes the load-failed status and spins until the launcher ends the game.
+**The pages.** The execute-read page is 208 bytes: the stub at 0 (138 bytes), `LoadLibraryW` at 144, `ExitProcess` at 160 and `kernel32.dll` at 176 (in the width of the `GetModuleHandle` import found). The read-write page: the block at 0 (400 bytes), the DLL's path in UTF-16 at 400, and the report at the next multiple of 16 (8192 bytes). The stub holds absolute addresses only. When one of its calls returns 0 it writes the load-failed status and waits at most 120 s for the launcher to end the game (counted on the system's interrupt time, so it needs no call), then ends the game itself with `ExitProcess(1)`. It spins only where it cannot find `ExitProcess` either.
 
 ## The launch block
 
@@ -101,7 +101,7 @@ Only the host patch's refusal stops a start. Every other fix that does not apply
 
 ## The payload
 
-An optional signed payload: code the server may hand a launch, which `init` runs once the fixes are applied, and only when it is signed with the key the DLL was built with (`native/hr_core/src/payload.rs`). hr_core only hosts it; what it does is not part of this repository.
+An optional signed payload: code the server may hand a launch, which `init` runs once the fixes are applied, and only when it is signed with the key the DLL was built with (`native/hr_core/src/payload.rs`). hr_core only hosts it; what it does is not part of this repository. The checks, the mapping, the wipe, the call and the report line are `payload::run`; `init` calls it. What a player is told about it is the "Signed code at game start" section of the Your data page (`Data.Payload.*`).
 
 **The blob**, little-endian:
 
@@ -119,6 +119,8 @@ An optional signed payload: code the server may hand a launch, which `init` runs
 | 60 + n | 64 | the Ed25519 signature of every byte before it |
 
 **Trust** is built into the DLL (`native/hr_core/build.rs`) from two environment variables of its build: `HR_CORE_PAYLOAD_KEY`, the Ed25519 public key (64 hex digits), and `HR_CORE_MIN_PAYLOAD`, the lowest version accepted (default 0). Unset or empty, the DLL has no key and accepts no payload; a value that does not parse fails the build. The release takes both from repository variables ([deploy.md](deploy.md#the-payload-key)).
+
+**The `payload_keyed` export.** Only a build with a key exports `payload_keyed` (it does nothing; its name is the signal). `HrCore.AcceptsPayload` looks for it in the export table. Without it the launcher never fetches a payload: it starts the game with the seed and launch id only, and logs `The server named a payload, but hr_core.dll accepts none: the game starts without it`.
 
 **The checks**, in this order; the first that fails is the reason logged:
 
@@ -160,11 +162,12 @@ A tagger is `u32 stdcall (u32 number, const u8 *body_sha256, u8 *out, u32 cap)`:
 |---|---|---|
 | The exe is not the known one | `GameProcess.Start` starts it as it is, without hr_core; a direct start refuses it before ([launcher.md](launcher.md#direct-connection)) | `Launch.UnknownGame` (direct start) |
 | `hr_core.dll` is missing, not a 32-bit DLL or has no `init`; the game's headers, imports or entry cannot be read; a write or its read-back fails | nothing is written, the game is ended | `Launch.Unsupported` |
-| The stub cannot load the DLL or `init` (status load failed), or no answer within 30 s (`HrCore.AnswerWithin`) | the game is ended | `Launch.Unsupported` |
+| The stub cannot load the DLL or `init` (status load failed), or no answer within 30 s (`HrCore.AnswerWithin`) | the game is ended (a stub that finds no launcher ends the game itself after 120 s) | `Launch.Unsupported` |
 | The host patch refuses | the game is ended, never resumed | `Launch.Unsupported` |
 | A fix's bytes differ from what it checks | that fix is skipped and logged, the game starts | nothing |
 | The server sends no payload | no `payload` line, no tag | nothing |
-| The server sends a malformed seed, launch id or payload hash, or the payload cannot be fetched | nothing is started | `Launch.Failed` |
+| The DLL has no payload key (no `payload_keyed` export) and the server names a payload | the payload is not fetched, the game starts with the seed and launch id only, and the launcher logs a warning | nothing |
+| The server sends a malformed seed or launch id, or (when the DLL accepts payloads) a malformed payload hash, or the payload cannot be fetched | nothing is started | `Launch.Failed` |
 | The payload is refused (format, signature, version, expiry, exe) or does not start | the fixes stay applied, the payload is skipped and logged | nothing |
 | The payload finds the game's memory changed | the game is ended (`runs.json`: `host_patch` `tampered`), no report | `Launch.UnknownGame` |
 
@@ -182,7 +185,7 @@ The 200 reply of `POST /auth/launch` (`ServerLaunch`, `src/Services/Contracts/Se
 | `launchId` | 1 to 63 printable ASCII characters: the block's `launch_id` |
 | `payload` | `{"version": <n>, "sha256": "<64 lowercase hex digits>"}`: the blob to fetch; the DLL checks the blob's own version, not this one |
 
-All three are optional. A malformed one refuses the start (`Launch.Failed`); the game is never started half-configured.
+All three are optional. A malformed one refuses the start (`Launch.Failed`); the game is never started half-configured. A launcher whose DLL accepts no payload (`AcceptsPayload`) neither checks nor fetches the named payload.
 
 The blob: `GET /auth/payload/<sha256>` with the session cookie answers 200 with its bytes. The launcher (`ServerServersService`) tries 3 times, waiting 1 s and then 2 s; a transport error, a timeout, a status other than 2xx or a body of another SHA-256 fails an attempt. The last blob fetched is kept in memory by its hash, so starting again with the same payload makes no request. When all three fail the start is refused with `Launch.Failed` and the log says `The payload <sha256> could not be fetched (<reason>), the start is refused`.
 
@@ -190,8 +193,10 @@ The blob: `GET /auth/payload/<sha256>` with the session cookie answers 200 with 
 
 Rust comes from rustup; `native/rust-toolchain.toml` pins the toolchain and its `i686-pc-windows-msvc` target, and `native/.cargo/config.toml` links the C runtime statically. Both are read from the working folder, so cargo runs in `native/`.
 
-- `cargo test --workspace` in `native/` runs the Rust tests on the PC's own target: each fix module's tests, the block, the payload's checks and the golden vectors. The code that only runs in the game (`init`, `inproc.rs`, the payload's mapping) builds for the 32-bit target only; CI runs `cargo fmt --check`, `cargo clippy` for x64 and for i686, and `cargo test` ([CONTRIBUTING.md](../CONTRIBUTING.md#ci-and-updates)).
+- `cargo test --workspace` in `native/` runs the Rust tests on the PC's own target: each fix module's tests, the block, the payload's checks and the golden vectors. The code that only runs in the game (`init`, `inproc.rs`) builds for the 32-bit target only; the payload's mapping and `payload::run` build on any Windows target and run in the tests on the host's own pages. CI runs `cargo fmt --check`, `cargo clippy` for x64 and for i686, and `cargo test` ([CONTRIBUTING.md](../CONTRIBUTING.md#ci-and-updates)).
 - `dotnet build hunter-resurgence.slnx -c Release` builds the 32-bit DLL too: the launcher's csproj (target `BuildHrCore`) runs `cargo build --release --target i686-pc-windows-msvc --workspace` in `native/` and copies `hr_core.dll` next to `resurgence-launcher.exe`, in the build output and in the publish folder, outside the single file. It fails with a message when cargo is not on the PATH. `HR_CORE_PAYLOAD_KEY` and `HR_CORE_MIN_PAYLOAD` reach cargo from the environment; a local build has none.
-- `HrCoreTests` (`tests/Resurgence.Tests/LauncherApp`) checks the launcher's side against a fake suspended game: the block's offsets, `go` after the answer, the stub, `InitRva`, a value too long for its field, every failure ending the game without `go`, and the report logged as each fix logged it. Its end-to-end test runs the real DLL in a real process: `hr_core_probe` (`native/hr_core_probe`, built with the DLL) imports what the stub needs, as the game does, and exits 0 only when `hr_core.dll` was loaded before its own code ran; a refused direct start must end it before it runs.
+- `patches::tests` (`native/hr_core/src/patches/mod.rs`) is the overlap test between the fixes: it applies each of the 26 fixes to an image made of its own checks and fails when any fix writes where another fix checks or writes.
+- `payload::tests::payload_path` runs `payload::run` with a test key: a signed payload at its entry, the payload that finds the game changed (status tampered), the one that does not start, the refused ones that run nothing, and the order of the exe read, the wipe and the report.
+- `HrCoreTests` (`tests/Resurgence.Tests/LauncherApp`) checks the launcher's side against a fake suspended game: the block's offsets, the two pages (the routine's execute-read, the block's read-write, the routine written before the resume only), `go` after the answer, the stub with its failure path (the 120 s wait, then `ExitProcess`), `ExportRva` and `AcceptsPayload`, a value too long for its field, every failure ending the game without `go`, and the report logged as each fix logged it, then `hr_core answered after <n> ms`. Its end-to-end test runs the real DLL in a real process: `hr_core_probe` (`native/hr_core_probe`, built with the DLL) imports what the stub needs, as the game does, and exits 0 only when `hr_core.dll` was loaded before its own code ran; a refused direct start must end it before it runs.
 
-**The golden vectors** (`native/hr_core/tests_data/vectors/<id>.json`, one file per fix, and `full.json`) pin the fixes to the C# fixes the launcher had before. Each case is a synthetic image that satisfies the fix's checks, or the same image with one byte changed, no page, fewer writes allowed or writes that do not land; it holds the outcome and the reason, the writes in order and the allocations the C# fix made on it. `full.json` holds whole starts on one image with every fix's places, and a refused host patch. `native/hr_core/src/patches/vectors.rs` replays every case on `FakeGame` and fails on any difference. The C# fixes are gone, so the vectors cannot be recorded again: a change to a fix updates that fix's cases by hand, with tests of its own for the new behaviour.
+**The golden vectors** (`native/hr_core/tests_data/vectors/<id>.json`, one file per fix, and `full.json`) pin the fixes to the C# fixes the launcher had before: 635 cases. Each case is a synthetic image that satisfies the fix's checks, or the same image with one byte changed, no page, fewer writes allowed or writes that do not land; it holds the outcome and the reason, the writes in order and the allocations the C# fix made on it. 30 of the cases put the page above 2 GB. `full.json` holds whole starts on one image with every fix's places, and a refused host patch. `native/hr_core/src/patches/vectors.rs` replays every case on `FakeGame` and fails on any difference. The cases were recorded from the C# fixes at commit `f0b29c4a`, the last with the C# code. They can be checked again there by replaying them through `LogLockTests.FakeGame`. The recorder itself is not in the repository, so a change to a fix updates that fix's cases by hand, with tests of its own for the new behaviour.

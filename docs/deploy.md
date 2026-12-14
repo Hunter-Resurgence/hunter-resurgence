@@ -652,7 +652,7 @@ The release builds into `hr_core.dll` which signed payload it accepts ([hr-core.
 | `HR_CORE_PAYLOAD_KEY` | the Ed25519 public key payloads are signed with, 64 hex digits |
 | `HR_CORE_MIN_PAYLOAD` | the lowest payload version accepted, a whole number from 0 to 4294967295; unset or empty: 0 |
 
-Without `HR_CORE_PAYLOAD_KEY` (a fork, `ci`, a local build) the DLL accepts no payload and the game starts with the fixes alone. A value that does not parse fails the release's build. Raising `HR_CORE_MIN_PAYLOAD` makes the next release refuse the payloads below it. The release never needs the private key: it stays out of the repository, its workflows and its secrets.
+Without `HR_CORE_PAYLOAD_KEY` (a fork, `ci`, a local build) the DLL accepts no payload and the game starts with the fixes alone: it exports no `payload_keyed`, so the launcher never fetches a payload, starts the game with the seed and launch id only and logs `The server named a payload, but hr_core.dll accepts none: the game starts without it` when the server names one. A value that does not parse fails the release's build. Raising `HR_CORE_MIN_PAYLOAD` makes the next release refuse the payloads below it. The release never needs the private key: it stays out of the repository, its workflows and its secrets.
 
 ## The pinned Setup
 
