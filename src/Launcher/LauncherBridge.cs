@@ -329,8 +329,9 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>The launcher has updated itself: apply the downloaded update and start the new one (never while the game runs).</summary>
     public void RestartLauncher() { if (restart?.Invoke() != true) rest.RestartLauncher(); }
 
-    public Result StartGame(string url)
+    public Result StartGame(GameLaunch launch)
     {
+        var url = launch.Url;
         if (install() is not { } g || !File.Exists(g.ClientExe)) return Result.Fail("Launch.NoGame");
         if (url.Any(c => char.IsWhiteSpace(c) || c == '"')) return Result.Fail("Launch.Failed");
         if (isRunning(g.ClientExe) && WaitForPrevious(g.ClientExe) is { } refused) return refused;

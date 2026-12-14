@@ -80,9 +80,9 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
         if (url.StartsWith("steam://")) check = null; // the player fixes it in Steam
         if (url.StartsWith("steam://install/") && mock == "licence:owned") installed = true; // Steam installs the game; the next look for it finds it
     }
-    public Result StartGame(string url)
+    public Result StartGame(GameLaunch launch)
     {
-        log.LogInformation("start game {Url}", url);
+        log.LogInformation("start game {Url}", launch.Url);
         if (mock == "start:elevation") return Result.Fail("Launch.StartElevation"); // Windows refused the start with error 740
         // as the launcher: the game and the running game keep their older keys, version, files and exe say the check's text
         if (Checks().FirstOrDefault(c => c.Level == "block") is { } blocked)

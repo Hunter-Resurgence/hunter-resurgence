@@ -25,7 +25,7 @@ public interface ILauncherBridge
     Result ClearCache(string kind);
     void OpenExternal(string url);
     /// <summary>Starts the game client; a failure is a <see cref="Result"/> whose Error is a text key.</summary>
-    Result StartGame(string url);
+    Result StartGame(GameLaunch launch);
     /// <summary>Closes the running game like its window's × and stops it when it does not (also an error-reporting window that holds it). Starts nothing: the player starts again from the page. Fails when the game is still there: with <c>Launch.CloseDenied</c> when Windows refused to end it (it runs with administrator rights or for another user), else <c>Launch.CloseFailed</c>.</summary>
     Task<Result> CloseGameAsync();
     /// <summary>Completes when the game the launcher started LAST has closed (after a 16010 fallback: the retry's process, never an exited one). Null when the game never appeared.</summary>

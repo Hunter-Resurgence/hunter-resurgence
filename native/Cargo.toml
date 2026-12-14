@@ -1,0 +1,19 @@
+[workspace]
+resolver = "3"
+members = ["hr_core", "hr_core_probe"]
+
+[workspace.package]
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+# the game's process must never unwind through its own frames
+[profile.release]
+panic = "abort"
+lto = true
+codegen-units = 1
+opt-level = 3
+strip = true
+
+[profile.dev]
+panic = "abort"

@@ -38,7 +38,7 @@ public class ServerServersServiceTests
         public Result ClearCache(string kind) => Result.Success;
         public void OpenExternal(string url) { }
         public Result Next = Result.Success;
-        public Result StartGame(string url) { Started.Add(url); return Next; }
+        public Result StartGame(GameLaunch launch) { Started.Add(launch.Url); return Next; }
         public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null));
         public Result RunGameRuntimes() => Result.Success;
         public void ToggleDevTools() { }
