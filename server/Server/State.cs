@@ -466,11 +466,11 @@ public sealed partial class State
         DropUsedUp(con, fromGuid, dropsWhenUsedUp);
     }
 
-    /// <summary>Deletes the account's row <paramref name="guid"/> when it has 0 units and <paramref name="dropsWhenUsedUp"/> names its item (<see cref="DropsWhenUsedUp"/>): the one place a used-up stack goes, for
+    /// <summary>Deletes the account's row <paramref name="guid"/> when it has 0 units or fewer (event 6 can take more than the stack holds) and <paramref name="dropsWhenUsedUp"/> names its item (<see cref="DropsWhenUsedUp"/>): the one place a used-up stack goes, for
     /// event 6 (also the game's own quantity-0 report at a connect), event 33 and the feeders' refill (#1802). A row with units, with null units or of a kept item is never touched.</summary>
     internal static void DropUsedUp(Db con, long guid, Func<long, bool> dropsWhenUsedUp)
     {
-        if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units = 0", guid) is long itemId && dropsWhenUsedUp(itemId))
+        if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units <= 0", guid) is long itemId && dropsWhenUsedUp(itemId))
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
     }
 
@@ -2982,7 +2982,7 @@ public sealed partial class State
         return lines;
     }
 
-    /// <summary>`admin used-up-stacks` (#1802): one line per 0-unit row of an item <see cref="DropsWhenUsedUp"/> (a consumable, wherever it sits: lodge, backpack or an equipped slot), for every account (or `only`); with `apply`
+    /// <summary>`admin used-up-stacks` (#1802): one line per row with 0 units or fewer of an item <see cref="DropsWhenUsedUp"/> (a consumable, wherever it sits: lodge, backpack or an equipped slot), for every account (or `only`); with `apply`
     /// each is deleted, one transaction per account, and a second run finds none. Then a total line. Without `apply` nothing is written. A row with units, with null units, of an ammunition or of a free item is never listed.</summary>
     public List<string> DeleteUsedUpStacks(bool apply, long? only = null)
     {
@@ -2991,7 +2991,7 @@ public sealed partial class State
         {
             using var con = Con(account);
             con.Begin(apply);  // a dry run only reads: it never holds the write lock (#1199)
-            var rows = con.Rows("SELECT guid, item_id, slot FROM items WHERE account_id = $a AND units = 0 ORDER BY guid")
+            var rows = con.Rows("SELECT guid, item_id, slot FROM items WHERE account_id = $a AND units <= 0 ORDER BY guid")
                 .Select(r => (Guid: Convert.ToInt64(r[0]), Item: Convert.ToInt64(r[1]), Slot: Convert.ToInt64(r[2]))).Where(r => DropsWhenUsedUp(r.Item)).ToList();
             foreach (var (guid, item, slot) in rows)
             {

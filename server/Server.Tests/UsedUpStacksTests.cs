@@ -108,6 +108,43 @@ public class UsedUpStacksTests : StateTestBase
     }
 
     [Fact]
+    public void AnEvent6ThatTakesMoreThanTheStackHoldsDeletesIt()
+    {
+        Make();
+        Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 5}"""), O("""{"event": 6, "item": "11", "parent_item": "", "quantity": 5}"""));
+        Assert.Null(Row(2));  // a consumable below 0 goes
+        Assert.Equal("0/-4", Row(11));  // ammunition stays (in the lodge, as before)
+    }
+
+    [Fact]
+    public void TheCleanupAlsoTakesAConsumableRowBelowZero()
+    {
+        Make();
+        using (var con = state.Store.Open(ME))
+            con.Exec("UPDATE items SET units = -2 WHERE account_id = $a AND guid IN (1, 11)");
+        var lines = state.DeleteUsedUpStacks(apply: true);
+        Assert.Contains(lines, l => l.Contains("stack 1:"));
+        Assert.Null(Row(1));
+        Assert.Equal("8/-2", Row(11));
+    }
+
+    [Fact]
+    public void ALoadoutKeepsTheOldestFreeBottleAtZeroAheadOfABoughtOneWithAUse()
+    {
+        Make();
+        long id;
+        using (var con = state.Store.Open(ME))
+        {
+            con.Exec("INSERT INTO loadouts (account_id, name, color, entries) VALUES ($a, 'mine', 0, ?)", """[{"slot_id": 3, "item_id": 812}]""");
+            id = (long)con.Scalar("SELECT MAX(id) FROM loadouts WHERE account_id = $a")!;
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 30, 812, 0, '{}', 1)");  // bought, 1 use; the free one is guid 7 at 0
+        }
+        state.NoteLaunch(ME, Encoding.ASCII.GetBytes($"start=100&reserve=2&loadout_id={id}"));
+        Assert.Equal("3/3", Row(7));  // the free bottle was equipped and then refilled
+        Assert.Equal("0/1", Row(30));  // the bought one stays where it was
+    }
+
+    [Fact]
     public void TheCleanupListsTheUsedUpConsumablesTwiceAlikeAndDeletesThemOnlyWithApply()
     {
         Make();
