@@ -211,7 +211,7 @@ public sealed partial class State
         return SetAvatar(account, null, game: true);
     }
 
-    /// <summary>`admin avatars --from-game [--account &lt;id&gt;] [--apply]` (#1782): an account that has the default avatar (or none) and took a look-at-self picture gets its newest one as its avatar (<see cref="SetAvatar"/>); an account with another avatar keeps it, a banned or locked one is left alone.
+    /// <summary>`admin avatars --from-game [--account &lt;id&gt;] [--apply]` (#1782): an account whose avatar is one of the game's list (the default included) and that took a look-at-self picture gets its newest one as its avatar (<see cref="SetAvatar"/>); an account with its own picture (imported or any other address) keeps it, a banned or locked one is left alone.
     /// A picture counts when its thumbnail is stored and 242 x 242. One line per account that would change or changed, then the counts. Without `apply` nothing is written.</summary>
     public List<string> BackfillGameAvatars(long? only, bool apply)
     {
@@ -236,7 +236,7 @@ public sealed partial class State
             }
             if (picture is null) continue;
             took++;
-            if (new ItemCatalogue(items, avatars).AvatarId(url) != DefaultAvatar) kept++;
+            if (new ItemCatalogue(items, avatars).AvatarId(url) is null) kept++;
             else if (Store.Hidden(account)) hidden++;
             else
             {
@@ -244,7 +244,7 @@ public sealed partial class State
                 lines.Add($"{account} {Store.HandleOf(account)} {(apply && WriteGameAvatar(account, photo, picture) ? "set" : "would set")} the picture of photo {photo}");
             }
         }
-        lines.Add($"{(apply ? "set" : "would set")}: {set} account(s) with the default avatar; {took} took a picture, {kept} keep another avatar, {hidden} banned or locked left alone");
+        lines.Add($"{(apply ? "set" : "would set")}: {set} account(s) with a listed avatar; {took} took a picture, {kept} keep their own picture, {hidden} banned or locked left alone");
         return lines;
     }
 

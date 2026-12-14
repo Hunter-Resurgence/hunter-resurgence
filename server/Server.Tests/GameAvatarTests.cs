@@ -131,39 +131,44 @@ public class GameAvatarTests : StateTestBase
     }
 
     [Fact]
-    public void TheBackfillDryRunCountsAndTheApplyTouchesOnlyTheDefaultAvatarOfAnAccountThatIsNotBanned()
+    public void TheBackfillDryRunCountsAndTheApplyTouchesOnlyAListedAvatarOfAnAccountThatIsNotBanned()
     {
         foreach (var id in new long[] { 51, 52, 53, 54 })
         {
             state.CreateAccount(id, $"p{id}");
             state.NoteLaunch(id, "start=100&reserve=2"u8.ToArray());
         }
-        long own = Take(Player, 1);
-        Take(51, 2);
+        long own = Take(Player, 1), listed = Take(51, 2);
         Take(52, 3);
         Take(53, 4, thumbnail: false);  // no thumbnail: no picture
+        Take(54, 5);
         // the pictures were adopted as they were taken: set the state a backfill finds, the avatars from before the feature
-        foreach (var id in new long[] { Player, 51, 52 })
+        foreach (var id in new long[] { Player, 51, 52, 54 })
         {
             Directory.GetFiles(Photos(id), "avatar-game-*").ToList().ForEach(File.Delete);
             state.SetAvatar(id, 1000000);
         }
-        Assert.True(state.SetAvatar(51, 1000002));
+        Assert.True(state.SetAvatar(51, 1000002));  // a listed avatar the player chose
+        File.WriteAllBytes(Path.Combine(Photos(54), State.ImportedAvatar), [1]);
+        Assert.True(state.SetAvatar(54, null));  // an imported picture
         using (var con = state.Store.Open())
             con.Exec("UPDATE accounts SET banned = 1 WHERE id = ?", 52L);
+        const string Counts = "4 took a picture, 1 keep their own picture, 1 banned or locked left alone";
         var dry = state.BackfillGameAvatars(null, apply: false);
-        Assert.Equal(["50 a would set the picture of photo " + own, "would set: 1 account(s) with the default avatar; 3 took a picture, 1 keep another avatar, 1 banned or locked left alone"], dry);
+        Assert.Equal(["50 a would set the picture of photo " + own, "51 p51 would set the picture of photo " + listed, "would set: 2 account(s) with a listed avatar; " + Counts], dry);
         Assert.Empty(GameFiles(Player));
         Assert.Equal($"{BASE}/media/avatar/256/1000000.png", Url(Player));  // nothing written
-        var applied = state.BackfillGameAvatars(null, apply: true);
-        Assert.Equal(["50 a set the picture of photo " + own, "set: 1 account(s) with the default avatar; 3 took a picture, 1 keep another avatar, 1 banned or locked left alone"], applied);
+        Assert.Equal(["50 a set the picture of photo " + own, "51 p51 set the picture of photo " + listed, "set: 2 account(s) with a listed avatar; " + Counts], state.BackfillGameAvatars(null, apply: true));
         Assert.Equal($"{BASE}/photos/{Player}/avatar-game-{own}.jpg", Url(Player));
-        Assert.Equal($"{BASE}/media/avatar/256/1000002.png", Url(51));  // its own choice
+        Assert.Equal($"{BASE}/photos/51/avatar-game-{listed}.jpg", Url(51));  // the listed avatar's choice gives way; its head stays
+        Assert.Equal(1000002L, (long)AccountOf(51)["face"]!);
+        Assert.Equal($"{BASE}/photos/54/{State.ImportedAvatar}", Url(54));  // the imported picture stays
         Assert.Equal($"{BASE}/media/avatar/256/1000000.png", Url(52));
         Assert.Empty(GameFiles(52));
-        Assert.Equal(["set: 0 account(s) with the default avatar; 3 took a picture, 2 keep another avatar, 1 banned or locked left alone"], state.BackfillGameAvatars(null, apply: true));  // a second run changes nothing
+        Assert.Empty(GameFiles(54));
+        Assert.Equal(["set: 0 account(s) with a listed avatar; 4 took a picture, 3 keep their own picture, 1 banned or locked left alone"], state.BackfillGameAvatars(null, apply: true));  // a second run changes nothing
         Assert.True(state.SetAvatar(Player, 1000000));
-        Assert.Equal(["50 a would set the picture of photo " + own, "would set: 1 account(s) with the default avatar; 1 took a picture, 0 keep another avatar, 0 banned or locked left alone"], state.BackfillGameAvatars(Player, apply: false));  // one account only
+        Assert.Equal(["50 a would set the picture of photo " + own, "would set: 1 account(s) with a listed avatar; 1 took a picture, 0 keep their own picture, 0 banned or locked left alone"], state.BackfillGameAvatars(Player, apply: false));  // one account only
     }
 
     [Fact]
