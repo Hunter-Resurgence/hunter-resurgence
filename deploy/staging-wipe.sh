@@ -18,6 +18,9 @@ py=python data=/data sroot=$dir/scratch now=
 
 # runs a command in a container as the server's user, with the staging volume only (production's volumes are not mounted)
 ctr() { docker run --rm -i --user 1654 -v "staging_serverdata:$data" "$image" "$@"; }
+# empties $1 and checks it is: BusyBox find prints an error for a file it cannot delete but still exits 0 (run with sh -c in the container, $1 the folder)
+# shellcheck disable=SC2016 # expanded by the sh of the container
+empty_cmd='find "$1" -mindepth 1 -delete; [ -z "$(ls -A "$1")" ]'
 # stops the containers of the compose project staging by their label, not through compose.yml and .env: a file that does not load must not keep the data from being emptied
 stop() {
 	ids=$(docker ps -q --filter label=com.docker.compose.project=staging) || return 1
@@ -57,7 +60,7 @@ main() {
 	verdict=$(program | ctr "$py" - "$data" "$now") || exit 1
 	if [ "$verdict" = wipe ]; then
 		stop || failed=1 # the data goes all the same
-		ctr find "$data" -mindepth 1 -delete || exit 1
+		ctr sh -c "$empty_cmd" sh "$data" || exit 1
 		echo "staging data wiped: run staging-reset.sh before the next roll-out"
 	fi
 	exit "$failed"
@@ -67,14 +70,23 @@ selftest() {
 	t=$(mktemp -d) || exit 1
 	trap 'rm -rf "$t"' EXIT
 	py=${PYTHON:-python3}
-	ctr() { "$@" | tr -d "\r"; } # tr: python prints CRLF on Windows
+	ctr() { "$@" > "$t/out"; s=$?; tr -d "\r" < "$t/out"; return $s; } # tr: python prints CRLF on Windows
 	stop() { echo stop >> "$t/calls"; }
 	have_volume() { [ -d "$data" ]; }
 	data=$t/data sroot=$t/scratch now=2026-12-20T12:00:00Z
 	bad() { echo "selftest: $*" >&2; exit 1; }
-	# the only mount of any docker run in this file is the staging volume
-	# shellcheck disable=SC2016 # the mount is text, not an expression
-	[ "$(grep -v '^[[:space:]]*#' "$0" | sed '/^selftest() {/,/^}/d' | grep -oE -- '(-v|--mount) "[^"]*"')" = '-v "staging_serverdata:$data"' ] || bad "a docker run mounts more than the staging volume"
+	# every docker run of this file, whole, pinned: any mount besides the staging volume, in any spelling, or one more docker run, changes the list
+	code=$(grep -v '^[[:space:]]*#' "$0" | sed '/^selftest() {/,/^}/d')
+	# shellcheck disable=SC2016 # the line is text, not an expression
+	[ "$(printf '%s\n' "$code" | grep -o 'docker run .*' | sed 's/; }$//')" = 'docker run --rm -i --user 1654 -v "staging_serverdata:$data" "$image" "$@"' ] || bad "a docker run mounts more than the staging volume"
+	# shellcheck disable=SC2016 # text, not an expression
+	[ "$(printf '%s\n' "$code" | grep -c 'ctr sh -c "$empty_cmd" sh "$data"')" = 1 ] || bad "the wipe does not check that the volume is empty"
+	[ "$(printf '%s\n' "$code" | grep -oE 'docker [a-z]+' | sort -u | tr '\n' ' ')" = "docker ps docker run docker stop docker volume " ] || bad "a docker command that is not pinned"
+	# the emptying command fails when a file stays (a find that exits 0 without deleting, as BusyBox's does on an undeletable file)
+	mkdir "$t/full"
+	echo x > "$t/full/f"
+	sh -c "find() { return 0; }; $empty_cmd" sh "$t/full" && bad "a find that deletes nothing passed as emptied"
+	sh -c "$empty_cmd" sh "$t/full" || bad "the emptying command failed on a deletable folder"
 	# stamp: what expires-at holds ("-": no file), then whether the volume must be wiped
 	case_() {
 		rm -rf "$data" "$t/calls"

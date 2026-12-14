@@ -42,7 +42,10 @@ ctr() {
 		-v "staging_serverdata:$data" "$image" "$@"
 }
 # empties the staging volume in a container that mounts nothing else (not production's volumes, not the scratch folder: a mount that cannot be made must not keep the data from going)
-sweep() { docker run --rm --user 1654 -v "staging_serverdata:$data" "$image" find "$data" -mindepth 1 -delete; }
+# empties $1 and checks it is: BusyBox find prints an error for a file it cannot delete but still exits 0 (run with sh -c in the container, $1 the folder)
+# shellcheck disable=SC2016 # expanded by the sh of the container
+empty_cmd='find "$1" -mindepth 1 -delete; [ -z "$(ls -A "$1")" ]'
+sweep() { docker run --rm --user 1654 -v "staging_serverdata:$data" "$image" sh -c "$empty_cmd" sh "$data"; }
 # the staging volume exists before the first roll-out (deploy-staging refuses without it): created with the labels compose would give it, and at every reset given to the server's user (a new
 # volume is the root's; chown again is harmless). docker volume ls, not inspect: a daemon that is down is an error, not a missing volume
 volume() {
@@ -133,7 +136,10 @@ if not names:
     die("no state-<date>.db in the backups")
 name = names[-1]
 day = datetime.datetime.strptime(name[6:14], "%Y%m%d")
-if (datetime.datetime.strptime(today, "%Y%m%d") - day).days > 1:
+age = (datetime.datetime.strptime(today, "%Y%m%d") - day).days
+if age < 0:
+    die(f"the newest backup, {name}, is dated after today: nothing was reset")
+if age > 1:
     die(f"the newest backup, {name}, is more than 1 day old: nothing was reset")
 check_disk(os.path.getsize(os.path.join(backups, name)))  # 1
 
@@ -170,7 +176,7 @@ main() {
 	trap 'exit 1' HUP INT TERM
 	stop || exit 1
 	# the container's user is not the operator's: it writes in work (777) inside a folder only the operator can enter, and the operator deletes it all
-	rm -rf "$sroot" && mkdir -m 700 "$sroot" && mkdir -m 777 "$sdir" || exit 1
+	rm -rf "$sroot" && (umask 077 && mkdir "$sroot") && chmod 700 "$sroot" && mkdir "$sdir" && chmod 777 "$sdir" || exit 1
 	program | ctr "$py" - "$today" "$backups" "$prod" "$scratch" "$data" "$settings" || exit 1
 	rm -rf "$sroot" && ok=1
 	echo "both services stay stopped: run deploy-staging"
@@ -234,21 +240,20 @@ selftest() {
 	stop() { echo stop >> "$t/calls"; }
 	volume() { echo volume >> "$t/calls"; }
 	# shellcheck disable=SC2329 # run by main's trap
-	sweep() { find "$data" -mindepth 1 -delete; }
+	sweep() { sh -c "$empty_cmd" sh "$data"; }
 	backups=$t/backups prod=$t/prod data=$t/data settings=$t/settings.json sroot=$t/scratch sdir=$t/scratch/work scratch=$t/scratch/work
 	bad() { echo "selftest: $*" >&2; exit 1; }
-	# every mount of every docker run in this file, in order: production's volumes and settings.json only read-only, none of them twice or anywhere else, the scratch folder a --mount (it must fail when
-	# missing, not be created by docker as the root's), the staging volume alone in the volume helper and the failure cleanup
-	mounts=$(grep -v '^[[:space:]]*#' "$0" | sed '/^selftest() {/,/^}/d' | grep -oE -- '(-v|--mount) "[^"]*"')
-	# shellcheck disable=SC2016 # the mount lines are text, not expressions
-	want='-v "web_serverbackups:$backups:ro"
--v "web_serverdata:$prod:ro"
---mount "type=bind,src=$prod_settings,dst=$settings,readonly"
---mount "type=bind,src=$sdir,dst=$scratch"
--v "staging_serverdata:$data"
--v "staging_serverdata:$data"
--v "staging_serverdata:$data"'
-	[ "$mounts" = "$want" ] || bad "the mounts are not exactly the expected ones: $mounts"
+	# every docker run of this file, whole (continued lines joined), pinned: a mount in any spelling (-v, --volume, --mount, quoted or not, with = or a space) of production, writable or not, or
+	# one more docker run, changes the list. Production's volumes and settings.json only read-only, the scratch folder a --mount (it must fail when missing, not be created by docker as
+	# the root's), the staging volume alone in the helper runs and the failure cleanup
+	code=$(grep -v '^[[:space:]]*#' "$0" | sed '/^selftest() {/,/^}/d' | sed ':a;/\\$/{N;s/\\\n[[:space:]]*/ /;ba}' | tr -s ' \t' ' ')
+	runs=$(printf '%s\n' "$code" | grep -o 'docker run .*' | sed 's/; }$//')
+	# shellcheck disable=SC2016 # the lines are text, not expressions
+	want='docker run --rm -i --user 1654 -v "web_serverbackups:$backups:ro" -v "web_serverdata:$prod:ro" --mount "type=bind,src=$prod_settings,dst=$settings,readonly" --mount "type=bind,src=$sdir,dst=$scratch" -v "staging_serverdata:$data" "$image" "$@"
+docker run --rm --user 1654 -v "staging_serverdata:$data" "$image" sh -c "$empty_cmd" sh "$data"
+docker run --rm --user 0 -v "staging_serverdata:$data" "$image" chown 1654:1654 "$data"'
+	[ "$runs" = "$want" ] || bad "the docker runs are not exactly the expected ones: $runs"
+	[ "$(printf '%s\n' "$code" | grep -oE 'docker [a-z]+' | sort -u | tr '\n' ' ')" = "docker ps docker run docker stop docker volume " ] || bad "a docker command that is not pinned"
 	for v in '/home/deploy/server:/home/deploy/server' '"/home/deploy/server"' "'/home/deploy/server'" '/home/deploy/server  '; do
 		printf 'X=1\nSERVER_DIR=%s\n' "$v" > "$t/env"
 		[ "$(server_dir "$t/env" 2>&1)" = /home/deploy/server ] || [ "$v" = '/home/deploy/server:/home/deploy/server' ] || bad "SERVER_DIR '$v' was not read"
@@ -262,7 +267,7 @@ selftest() {
 	[ "$(server_dir "$t/env")" = /home/deploy/server ] || bad "the last SERVER_DIR did not win"
 	server_dir "$t/none" > /dev/null 2>&1 && bad "a missing .env was accepted"
 
-	today=20261214
+	today=20261215 # a day after the backup: the stamp follows the backup's date, never the reset's
 	fixture "$t" 20261214
 	( main ) > /dev/null || bad "the reset failed on the fixture"
 	[ "$(tr '\n' ' ' < "$t/calls")" = "volume stop " ] || bad "the volume was not made and the services stopped, once"
@@ -311,10 +316,19 @@ PY
 	today=20261217
 	( main ) > /dev/null 2>&1 && bad "a backup 3 days old was accepted"
 	[ -z "$(ls -A "$data")" ] && [ ! -e "$sroot" ] || bad "a refused reset left data or the scratch folder"
-	today=20261214
+	echo stale > "$data/state.db-wal"
+	today=20261213
+	( main ) > /dev/null 2>&1 && bad "a backup dated after today was accepted"
+	[ -z "$(ls -A "$data")" ] && [ ! -e "$sroot" ] || bad "a refused future backup left data or the scratch folder"
+	today=20261215
 	echo '{"upload_min_free_bytes": 1152921504606846976}' > "$settings"
 	( main ) > /dev/null 2>&1 && bad "a reset that leaves no free disk was accepted"
 	[ -z "$(ls -A "$data")" ] && [ ! -e "$sroot" ] || bad "a reset refused for disk left data or the scratch folder"
+	# the emptying command fails when a file stays (a find that exits 0 without deleting, as BusyBox's does on an undeletable file)
+	mkdir "$t/full"
+	echo x > "$t/full/f"
+	sh -c "find() { return 0; }; $empty_cmd" sh "$t/full" && bad "a find that deletes nothing passed as emptied"
+	sh -c "$empty_cmd" sh "$t/full" || bad "the emptying command failed on a deletable folder"
 	echo selftest ok
 }
 
