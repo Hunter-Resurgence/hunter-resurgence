@@ -24,4 +24,7 @@ public static class Avatars
 
     /// <summary>The server's id of an avatar choice (<c>avatar-&lt;id&gt;</c>) the other way: the id; null for the imported picture (a link) or anything else.</summary>
     public static string? IdOf(string slot) => slot.StartsWith("avatar-", StringComparison.Ordinal) && slot[7..] is { Length: > 0 } id && id.All(char.IsAsciiDigit) ? id : null;
+
+    /// <summary>The server's id of an own picture's link (<c>POST /account/avatar</c>): <c>ingame</c> for the picture taken in game (<c>/photos/&lt;account&gt;/avatar-game-&lt;n&gt;.jpg</c>), else <c>imported</c>.</summary>
+    public static string PictureId(string link) => link.Contains("/avatar-game-", StringComparison.Ordinal) ? "ingame" : "imported";
 }

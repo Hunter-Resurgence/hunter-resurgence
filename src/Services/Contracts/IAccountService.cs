@@ -1,8 +1,9 @@
 namespace Resurgence.Services;
 
 public sealed record Account(string Avatar);
-/// <summary>An avatar picture of the settings; a locked one is unlocked by buying the store item <c>Item</c>. <c>InGame</c>: while the player's own picture is selected, the listed avatar whose head the game draws the player with.</summary>
-public sealed record AvatarChoice(string Id, string Name, bool Locked, long? Item = null, bool InGame = false);
+/// <summary>An avatar picture of the settings; a locked one is unlocked by buying the store item <c>Item</c>. <c>InGame</c>: while the player's own picture is selected, the listed avatar whose head the game draws the player with.
+/// <c>FromGame</c>: the player's own picture taken in game (the other own picture is the one imported from a backup), <c>Taken</c> the UTC time it was taken.</summary>
+public sealed record AvatarChoice(string Id, string Name, bool Locked, long? Item = null, bool InGame = false, bool FromGame = false, DateTime? Taken = null);
 /// <summary>A profile header picture the player has unlocked: its file name (what <see cref="IAccountService.SetHeaderPictureAsync"/> takes), the title of its achievement category and the picture slot the profile draws it in.</summary>
 public sealed record HeaderPicture(string File, string Title)
 {

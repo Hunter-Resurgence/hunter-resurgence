@@ -926,6 +926,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Dieser Avatar ist gesperrt. Sie können ihn im Shop freischalten.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Bild</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>Im Spiel</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Bild aus dem Spiel</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Bild aus deiner Sicherung</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Solange Ihr Bild gewählt ist, ist der Kopf, den das Spiel verwendet, mit „Im Spiel“ markiert. Um ihn zu ändern, wählen Sie einen Avatar aus der Liste und danach erneut Ihr Bild.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Willkommen bei Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Herzlichen Glückwunsch, {0}! Ihr brandneues Hunter-Resurgence-Konto wurde erstellt!</value></data>

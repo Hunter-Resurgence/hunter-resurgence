@@ -159,7 +159,9 @@
                         {
                             var on = a.Id == account?.Avatar;
                             var css = "pick" + (on ? " on" : "") + (a.InGame ? " game" : "");
-                            <button type="button" class="@css" title="@a.Name" @onclick="() => Pick(a.Id)"><AssetSlot Name="@a.Id" Width="60" Height="60" />@if (on && Avatars.IdOf(a.Id) is null) { <span class="tag">@L["Set.AvatarPicture"]</span> } else if (a.InGame) { <span class="tag">@L["Set.AvatarInGame"]</span> }</button>
+                            var picture = Avatars.IdOf(a.Id) is null;
+                            var title = !picture ? a.Name : a.FromGame ? L["Set.AvatarFromGame"] : L["Set.AvatarFromBackup"];
+                            <button type="button" class="@css" title="@title" @onclick="() => Pick(a.Id)"><AssetSlot Name="@a.Id" Width="60" Height="60" />@if (a.FromGame) { <span class="tag">@(a.Taken is { } taken ? Fmt.Date(Fmt.Local(taken, Zone), DateFormat) : L["Set.AvatarPicture"].Value)</span> } else if (on && picture) { <span class="tag">@L["Set.AvatarPicture"]</span> } else if (a.InGame) { <span class="tag">@L["Set.AvatarInGame"]</span> }</button>
                         }
                     </div>
                     <h5>@L["Set.AvatarUnlockable"]</h5>

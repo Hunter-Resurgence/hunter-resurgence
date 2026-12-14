@@ -926,6 +926,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Tento avatar je uzamčen. Odemknete ho zakoupením v obchodě.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Obrázek</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>Ve hře</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Obrázek ze hry</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Obrázek z vaší zálohy</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Dokud je vybrán váš obrázek, je hlava, kterou hra používá, označena „Ve hře“. Chcete-li ji změnit, vyberte avatar ze seznamu a poté znovu vyberte svůj obrázek.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Vítejte v Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Gratulujeme, {0}, váš zbrusu nový účet Hunter Resurgence byl vytvořen!</value></data>

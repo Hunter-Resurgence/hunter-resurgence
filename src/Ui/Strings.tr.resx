@@ -926,6 +926,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Bu avatar kilitli. Mağazadan satın alarak kilidini açabilirsiniz.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Resim</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>Oyunda</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Oyundan resim</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Yedeğinizden resim</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Resminiz seçiliyken oyunun kullandığı kafa “Oyunda” olarak işaretlenir. Değiştirmek için listeden bir avatar seçin, ardından resminizi yeniden seçin.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Hunter Resurgence'a hoş geldiniz</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Tebrikler {0}, yepyeni Hunter Resurgence hesabınız oluşturuldu!</value></data>

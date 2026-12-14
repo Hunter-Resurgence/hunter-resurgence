@@ -926,6 +926,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Deze avatar is vergrendeld. Je kunt hem ontgrendelen door hem in de winkel te kopen.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Afbeelding</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>In het spel</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Afbeelding uit het spel</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Afbeelding uit je back-up</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Zolang je afbeelding is gekozen, is het hoofd dat het spel gebruikt gemarkeerd met “In het spel”. Kies om het te wijzigen een avatar uit de lijst en kies daarna je afbeelding opnieuw.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Welkom bij Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Gefeliciteerd {0}, je gloednieuwe Hunter Resurgence-account is aangemaakt!</value></data>

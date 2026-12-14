@@ -82,9 +82,21 @@ public class AvatarsTests
         Assert.Equal([false, marked, false], (await service.AvatarsAsync()).Select(a => a.InGame));
     }
 
+    [Fact]
+    public async Task ThePictureTakenInGameIsAChoiceWithItsDateNextToTheImportedOne()  // #1782
+    {
+        const string Game = "https://site.test/photos/7/avatar-game-5.jpg";
+        var service = Account(new Fake(_ => Json(HttpStatusCode.OK, $$"""{"current":"{{Game}}","ids":[1000000],"imported":"https://site.test/photos/7/avatar.jpg","ingame":"{{Game}}","ingame_ts":1796000000,"face":1000000,"own":true}""")));
+        var choices = await service.AvatarsAsync();
+        Assert.Equal([new AvatarChoice("avatar-1000000", "1000000", false, InGame: true), new AvatarChoice(Game, "", false, FromGame: true, Taken: new DateTime(2026, 11, 30, 0, 53, 20, DateTimeKind.Utc)),
+            new AvatarChoice("https://site.test/photos/7/avatar.jpg", "", false)], choices);
+        Assert.Equal(Game, (await service.AccountAsync()).Avatar);
+    }
+
     [Theory]
     [InlineData("avatar-1000001", "id=1000001")]
     [InlineData("https://site.test/photos/7/avatar.jpg", "id=imported")]
+    [InlineData("https://site.test/photos/7/avatar-game-5.jpg", "id=ingame")]
     public async Task AChoiceIsPostedWithTheServersId(string slot, string form)
     {
         var fake = new Fake(_ => Json(HttpStatusCode.OK, Choices));

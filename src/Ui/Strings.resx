@@ -926,6 +926,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>This avatar is locked. You can unlock it by buying it in the store.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Picture</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>In game</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Picture from the game</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Picture from your backup</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>While your picture is selected, the head the game uses is marked "In game". To change it, choose a listed avatar, then pick your picture again.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Welcome to Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Congratulations {0}, your brand new Hunter Resurgence account has been created!</value></data>

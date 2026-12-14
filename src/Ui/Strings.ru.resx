@@ -926,6 +926,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Этот аватар заблокирован. Его можно открыть, купив в магазине.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Картинка</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>В игре</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Картинка из игры</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Картинка из вашей резервной копии</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Пока выбрана ваша картинка, голова, которую использует игра, отмечена надписью «В игре». Чтобы изменить её, выберите аватар из списка, а затем снова выберите свою картинку.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Добро пожаловать в Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Поздравляем, {0}! Ваш новый аккаунт Hunter Resurgence создан!</value></data>

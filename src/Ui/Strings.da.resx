@@ -926,6 +926,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Denne avatar er låst. Du kan låse den op ved at købe den i butikken.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Billede</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>I spillet</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Billede fra spillet</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Billede fra din sikkerhedskopi</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Når dit billede er valgt, er det hoved, spillet bruger, markeret „I spillet“. Vil du ændre det, så vælg en avatar fra listen og vælg derefter dit billede igen.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Velkommen til Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Tillykke, {0}! Din splinternye Hunter Resurgence-konto er oprettet!</value></data>

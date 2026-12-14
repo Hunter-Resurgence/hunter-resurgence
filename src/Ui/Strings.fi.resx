@@ -926,6 +926,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Tämä avatar on lukittu. Voit avata sen ostamalla sen kaupasta.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Kuva</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>Pelissä</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Kuva pelistä</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Kuva varmuuskopiostasi</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Kun kuvasi on valittuna, pelin käyttämä pää on merkitty tekstillä ”Pelissä”. Vaihda se valitsemalla luettelosta avatar ja valitse sitten kuvasi uudelleen.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Tervetuloa Hunter Resurgenceen</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Onneksi olkoon, {0}! Uusi Hunter Resurgence -tilisi on luotu!</value></data>
