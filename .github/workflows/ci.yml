@@ -155,6 +155,7 @@ jobs:
             and ([.services[].image | test("@sha256:[0-9a-f]{64}$")] | all)
             and .services["staging-server"].environment.SERVER_STAGING == "1"
             and ([.volumes[] | select(.external) | .name] == ["web_natptstate"])
+            and ([.volumes[] | select(.external | not) | (.name // "")] | all(startswith("staging_")))
             and (([.services[].volumes[] | select(.read_only != true) | .source] | unique) - ["serverdata", "dataprotection"] == [])
             and ([.services[].volumes[] | select(.type == "bind")] | all(.read_only == true and ((.bind.create_host_path // false) | not)))
             and (([.services[].volumes[] | select(.type == "bind") | .source] | unique | sort) == ([$c] + ["install", "mirror", "images", "avatar-uploads", "geoip.mmdb", "variants.json"] | map(if . == $c then . else "\($s)/\(.)" end) | sort))
@@ -408,7 +409,10 @@ jobs:
           got=$(docker run --rm --network edge-ci --ip 172.30.30.9 curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 --resolve "staging.site.test:443:$edge_ip" -o /dev/null -w '%{http_code}' https://staging.site.test/)
           [ "$got" = 403 ] || { echo "Caddy on the edge-like network answered '$got', want 403"; exit 1; }
           for addr in 172.30.20.3 172.30.20.4; do
-            if docker run --rm --network edge-ci curlimages/curl:8.11.1 -s --connect-timeout 3 -o /dev/null "http://$addr:8080/"; then echo "$addr is reachable from the edge-like network"; exit 1; fi
+            rc=0
+            docker run --rm --network edge-ci curlimages/curl:8.11.1 -s --connect-timeout 3 -o /dev/null "http://$addr:8080/" || rc=$?
+            # curl's own failure to connect (7) or its timeout (28); a docker error or a reply is not "cannot reach"
+            [ "$rc" = 7 ] || [ "$rc" = 28 ] || { echo "$addr from the edge-like network: curl exit $rc, want 7 or 28"; exit 1; }
           done
           echo staging routes ok
   # the website's container image (deploy/): builds, starts, serves the banner, the import map of shell.js and the search engine tags, lists Linux time zones, serves robots.txt, sends the security headers, and shows the operator's pictures from IMAGES_DIR
