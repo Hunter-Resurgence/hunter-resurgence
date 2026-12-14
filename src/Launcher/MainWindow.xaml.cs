@@ -27,11 +27,9 @@ public partial class MainWindow : Window
         clean = new(this, CleanUp, CleanUpTimeout, log);
         startPath = Environment.GetCommandLineArgs().FirstOrDefault(a => a.StartsWith("--route="))?[8..] ?? "/splash";
         Content = NewBlazor();
-        // a driver that cannot draw leaves the window black without any failure: no first successful navigation after the timeout is reported too
-        var late = new System.Windows.Threading.DispatcherTimer { Interval = WebViewStart.LoadTimeout };
+        // a driver that cannot draw leaves the window black without any failure: no first successful navigation after the timeout is reported too (counted from the browser's start, NewBlazor: a window started minimized starts it once shown)
         // not over the close question (asking): that one is about a running game
         late.Tick += (_, _) => { late.Stop(); if (!pageLoaded && !gameWindow.Asking && !clean.Cleaning) ShowProblem(WebViewStart.Problem.NotLoaded, null); };
-        late.Start();
         Title += " v" + LauncherEnv.AppVersion;
         // dev aid: resurgence-launcher.exe --route=/store opens that route first
         // the window opens where it was closed (on a screen that is still there); else it is sized so that the page area is exactly 1280x760, as in every reference picture
@@ -42,7 +40,8 @@ public partial class MainWindow : Window
             (Left, Top, Width, Height) = (place.Left, place.Top, place.Width, place.Height);
             if (place.Maximized) WindowState = WindowState.Maximized;
         }
-        else Loaded += (_, _) => { Width += 1280 - Blazor.ActualWidth; Height += 760 - Blazor.ActualHeight; };
+        // the window's own drawing area, not the page: a page that has not started is collapsed (PageVisibility) and has no size
+        else Loaded += (_, _) => { var area = (FrameworkElement)System.Windows.Media.VisualTreeHelper.GetChild(this, 0); Width += 1280 - area.ActualWidth; Height += 760 - area.ActualHeight; };
         // the close-game answer minimizes before closing: the last state that was not minimized is the one to keep
         // #1271: the window follows the one RunningGame (minimized from a start until the game has closed), see GameWindow.OnUi
         running = services.GetRequiredService<RunningGame>();
@@ -50,8 +49,9 @@ public partial class MainWindow : Window
         StateChanged += (_, _) => gameWindow.Changed();
         running.Changed += () => GameWindow.OnUi(Dispatcher, () => { gameWindow.Sync(); RedrawSoon(); });
         // #1171: the page control (WebView2CompositionControl) keeps drawing a minimized window's page and copying every frame; hidden, the browser stops drawing it (document.hidden) until the window is shown again.
-        // A control built while minimized (the busy-start retry, the browser-process recovery) starts hidden too (NewBlazor)
-        StateChanged += (_, _) => { if (Content is UIElement page) page.Visibility = PageVisibility; RedrawSoon(); };
+        // A control built before the window is shown or while it is minimized (a start minimized, the busy-start retry, the browser-process recovery) waits collapsed until the window is shown (PageVisibility, #1831)
+        Loaded += (_, _) => ShowPage();
+        StateChanged += (_, _) => { ShowPage(); RedrawSoon(); };
         // #1325: a display change (the game switching its display mode when it starts and ends) while the window is minimized leaves the page control without its Direct3D devices: the rebuild WebView2 runs fails on a window without a drawing area,
         // or is not reported when it gives up, and the page stays black once the window is back. The control is built again when the window is shown (after the game, or brought back by hand during it, #1749) and the display is quiet
         redraw.Tick += (_, _) =>
@@ -92,6 +92,7 @@ public partial class MainWindow : Window
     readonly ILogger<MainWindow> log;
     string startPath;
     readonly System.Windows.Threading.DispatcherTimer redraw = new() { Interval = GameWindow.RedrawQuiet };
+    readonly System.Windows.Threading.DispatcherTimer late = new() { Interval = WebViewStart.LoadTimeout };
 
     /// <summary>The longest the launcher waits for its page to stop when it closes.</summary>
     static readonly TimeSpan CleanUpTimeout = TimeSpan.FromSeconds(5);
@@ -102,15 +103,24 @@ public partial class MainWindow : Window
     /// <summary>Waits for the display to be quiet (<see cref="GameWindow.RedrawQuiet"/> after the last change of state) before <see cref="GameWindow.NeedsRedraw"/> is asked.</summary>
     void RedrawSoon() { redraw.Stop(); redraw.Start(); }
     BlazorWebView Blazor => (BlazorWebView)Content;
-    Visibility PageVisibility => WindowState == WindowState.Minimized ? Visibility.Hidden : Visibility.Visible;
+
+    /// <summary>The window's state as the page sees it: minimized until the window is shown (Loaded), as WPF lays out the page before it knows whether the window opens minimized.</summary>
+    WindowState PageWindow => IsLoaded ? WindowState : WindowState.Minimized;
+
+    void ShowPage() { if (Content is BlazorWebView page) page.Visibility = PageVisibility(PageWindow, started: page.WebView is not null); }
+
+    /// <summary>The page control's visibility: shown in a window that is not minimized; in a minimized one hidden (#1171: the browser stops drawing), or collapsed while its browser has not <paramref name="started"/> (#1831): WebView2's control makes its
+    /// Direct3D device when it is laid out, and that fails on a minimized window (it has no drawing area), which closed a launcher started minimized. Collapsed, it is not laid out, and starts when the window is shown.</summary>
+    public static Visibility PageVisibility(WindowState window, bool started) => window != WindowState.Minimized ? Visibility.Visible : started ? Visibility.Hidden : Visibility.Collapsed;
 
     BlazorWebView NewBlazor()
     {
-        var b = new BlazorWebView { HostPage = @"wwwroot\index.html", Services = services, StartPath = startPath, Visibility = PageVisibility };
+        var b = new BlazorWebView { HostPage = @"wwwroot\index.html", Services = services, StartPath = startPath, Visibility = PageVisibility(PageWindow, started: false) };
         b.RootComponents.Add(new RootComponent { Selector = "head::after", ComponentType = typeof(Microsoft.AspNetCore.Components.Web.HeadOutlet) });
         b.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(Routes) });
         b.BlazorWebViewInitializing += (_, e) =>
         {
+            if (!pageLoaded && !late.IsEnabled) late.Start();
             if (LauncherProfile.Current.WebViewFolder is { } folder) e.UserDataFolder = folder;
             if (env.Prefs.DisableGpu) e.EnvironmentOptions = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = WebViewStart.NoGpuArgument };
             // before the browser starts, so that a failed start is heard; once the page has loaded, a control that is created again after a crash (OnProcessFailed) is no start problem: the game's question stays with Closing
