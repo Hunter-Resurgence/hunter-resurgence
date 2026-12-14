@@ -28,9 +28,9 @@ public interface ILauncherBridge
     void OpenExternal(string url);
     /// <summary>Starts the game client; a failure is a <see cref="Result"/> whose Error is a text key.</summary>
     Result StartGame(GameLaunch launch);
-    /// <summary>Closes the running game like its window's × and stops it when it does not (also an error-reporting window that holds it). Starts nothing: the player starts again from the page. Fails when the game is still there: with <c>Launch.CloseDenied</c> when Windows refused to end it (it runs with administrator rights or for another user), else <c>Launch.CloseFailed</c>.</summary>
+    /// <summary>Closes the game this launcher started like its window's × and stops it when it does not (also an error-reporting window that holds it); a game found running that this launcher did not start (another launcher's, Steam's) is never touched and fails with <c>Launch.OtherGame</c>. Starts nothing: the player starts again from the page. Fails when the game is still there: with <c>Launch.CloseDenied</c> when Windows refused to end it (it runs with administrator rights or for another user), else <c>Launch.CloseFailed</c>.</summary>
     Task<Result> CloseGameAsync();
-    /// <summary>Completes when the game the launcher started LAST has closed (after a 16010 fallback: the retry's process, never an exited one). Null when the game never appeared.</summary>
+    /// <summary>Completes when the game the launcher started LAST has closed (after a 16010 fallback: the retry's process, never an exited one). Null when this launcher started none: a game found by its exe name is never watched.</summary>
     Task<GameExit?> WhenGameExitsAsync();
     /// <summary>Installs what Steam's first-time setup would, from the redistributables found in the game folder (<c>_CommonRedist</c> or the install's redist folder) or Steam's shared ones: Visual C++ 2010 and 2005 (x86) and DirectX June 2010, one after the other; Windows asks for the rights of each. A failure is a <see cref="Result"/> whose Error is a text key (<c>Launch.NoRuntimes</c> when there are none).</summary>
     Result RunGameRuntimes();

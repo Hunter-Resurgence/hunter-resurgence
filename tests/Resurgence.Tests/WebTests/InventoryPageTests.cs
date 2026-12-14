@@ -32,6 +32,18 @@ public sealed class InventoryPageTests : UiContext
         Assert.Contains("3", cut.Find(".units").TextContent);
     }
 
+    [Fact]
+    public void AStackWithNoUnitsLeftIsNotListedAndALoneOneLeavesNoGroup()
+    {
+        Services.AddSingleton<IInventoryService>(new Items(new(9, "Made-up Refill", "", "9005", "Refills", 3, false), new(10, "Made-up Used-up Refill", "", "9005", "Refills", 0, true), new(11, "Made-up Used-up Pack", "", "9006", "Packs", 0, false)));
+
+        var cut = Render<Inventory>();
+
+        Assert.Equal(["Made-up Refill"], cut.FindAll(".card .name").Select(n => n.TextContent));
+        Assert.Single(cut.FindAll(".group"));
+        Assert.Empty(cut.FindAll(".equipped"));
+    }
+
     // #1582: the heading is the launcher's own text of the sub-category, as in the store; a sub-category without one shows the server's name
     [Fact]
     public void AGroupIsNamedByTheStoresTextOfItsSubCategoryElseTheServersName()

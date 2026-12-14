@@ -10,6 +10,8 @@ namespace Resurgence.Server;
 /// Open(account), scoped to that account. A local server is the same Store with one account.</summary>
 public sealed class Store
 {
+    // A table or column added below that holds personal data (sessions, tokens, addresses, devices, messages, Discord tokens, network data of a hunt) must be added to the scrub of deploy/staging-reset.sh, which copies the live database to staging.
+
     /// <summary>Tables with an `account_id` column: Db refuses SQL on them that does not bind the account.</summary>
     public static readonly string[] PlayerTables =
         ["items", "wallet", "skills", "kills", "harvests", "expeditions", "events", "pending", "photos", "messages",
@@ -1913,8 +1915,8 @@ public sealed class Store
     /// <summary>A use of the device key <paramref name="jkt"/> by the session <paramref name="hash"/> of <paramref name="account"/>, which is bound to <paramref name="was"/> (null: unbound): binds it to the key when that differs
     /// (<paramref name="rekey"/> records the time of a lost key's replacement) and records the use in `devices` (`last_ts` at most once a day, enough for the 90-day purge), both in one transaction (BEGIN IMMEDIATE) that first checks
     /// the session is still that account's and bound to <paramref name="was"/>: the hourly purge, an account's deletion or adoption and another bind commit before or after it, never between. False, with nothing written: it changed
-    /// meanwhile.</summary>
-    public bool UseKey(string hash, long account, string? was, string jkt, string kind, bool rekey, long now)
+    /// meanwhile. A session made before the kinds (`kind` NULL) becomes an `app` session of the launcher whose version <paramref name="launcher"/> is (#1784).</summary>
+    public bool UseKey(string hash, long account, string? was, string jkt, string kind, bool rekey, long now, string? launcher = null)
     {
         using var con = Open();
         con.Begin();
@@ -1926,7 +1928,9 @@ public sealed class Store
                 return false;
             }
             if (was != jkt)
-                con.Exec("UPDATE web_sessions SET key_jkt = ?2, key_kind = ?3, rekey_ts = CASE WHEN ?4 THEN ?5 ELSE rekey_ts END WHERE hash = ?1", hash, jkt, kind, rekey ? 1 : 0, now);
+                con.Exec("UPDATE web_sessions SET key_jkt = ?2, key_kind = ?3, rekey_ts = CASE WHEN ?4 THEN ?5 ELSE rekey_ts END,"
+                         + " launcher = CASE WHEN kind IS NULL AND ?6 IS NOT NULL THEN 1 ELSE launcher END, label = CASE WHEN kind IS NULL THEN COALESCE(?6, label) ELSE label END, kind = COALESCE(kind, 'app') WHERE hash = ?1",
+                         hash, jkt, kind, rekey ? 1 : 0, now, launcher);
             UsedDevice(con, account, jkt, kind, now);
             con.Commit();
             return true;

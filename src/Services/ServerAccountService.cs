@@ -14,17 +14,38 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
 
     public async Task<Account> AccountAsync() => new(Avatars.Slot((await FetchAsync(http, cookie, log))?.Current));
 
-    /// <summary>The game's avatars the player can choose in the order of its list (while the imported picture is selected, the one whose id is the head the game uses is <c>InGame</c>), then the imported picture when the player has one, then the store's avatars it has not unlocked (locked, with the store item that unlocks one); the avatar-<c>id</c> slots, the picture's link for the imported one.</summary>
+    /// <summary>The game's avatars the player can choose in the order of its list (while an own picture is selected, the one whose id is the head the game uses is <c>InGame</c>), then the picture taken in game and the one imported from a backup when the player has them, then the store's avatars it has not unlocked (locked, with the store item that unlocks one); the avatar-<c>id</c> slots, the picture's link for a picture.</summary>
     public async Task<IReadOnlyList<AvatarChoice>> AvatarsAsync()
     {
         if (await FetchAsync(http, cookie, log) is not { } a) return [];
         var choices = (a.Ids ?? []).Select(id => new AvatarChoice($"avatar-{id}", $"{id}", false, InGame: a.Own && a.Face == id)).ToList();
+        if (a.Ingame is not null) choices.Add(new(Avatars.Slot(a.Ingame), "", false, FromGame: true, Taken: a.IngameTs is { } ts ? DateTimeOffset.FromUnixTimeSeconds(ts).UtcDateTime : null,
+            Preview: a.Ingame == a.Current ? null : await PreviewAsync(a.Ingame)));
         if (a.Imported is not null) choices.Add(new(Avatars.Slot(a.Imported), "", false));
         choices.AddRange((a.Locked ?? []).Select(l => new AvatarChoice($"avatar-{l.Id}", l.Name ?? $"{l.Id}", true, l.Item)));
         return choices;
     }
 
-    public Task<Result> SetAvatarAsync(string id) => PostAsync(ServerAccountApi.SetAvatar, "id", Avatars.IdOf(id) ?? "imported");
+    /// <summary>The in-game picture while it is not the avatar: the server serves it to its signed-in owner only, and a page's <c>&lt;img&gt;</c> (the launcher's WebView) sends no session, so the picture is read here with the cookie and drawn from its bytes
+    /// (<c>data:</c>, a 242 x 242 JPEG); null when it cannot be read (the page then draws its link, which shows nothing).</summary>
+    async Task<string?> PreviewAsync(string link)
+    {
+        if (cookie.Value is null || !Uri.TryCreate(link, UriKind.Absolute, out var u)) return null;
+        try
+        {
+            using var request = cookie.Request(HttpMethod.Get, u.AbsolutePath);
+            using var response = await http.SendAsync(request);
+            if (response.IsSuccessStatusCode) return Avatars.JpegPrefix + Convert.ToBase64String(await response.Content.ReadAsByteArrayAsync());
+            log.LogWarning("The server answered {Path} with {Status}: no preview of the in-game picture", u.AbsolutePath, (int)response.StatusCode);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+            log.LogWarning("The server did not answer {Path} ({Reason}): no preview of the in-game picture", u.AbsolutePath, e.Message);
+        }
+        return null;
+    }
+
+    public Task<Result> SetAvatarAsync(string id) => PostAsync(ServerAccountApi.SetAvatar, "id", Avatars.IdOf(id) ?? Avatars.PictureId(id));
 
     public async Task<HeaderChoices> HeaderPicturesAsync()
     {

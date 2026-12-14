@@ -144,7 +144,10 @@ public sealed partial class State
             if (!IntOf(e["slot_id"], out var slot) || !IntOf(e["item_id"], out var itemId) || slot < 1 || slot == PLACED_SLOT) continue;
             if (slot is >= 8 and <= 10 or >= 40 and <= 42 && con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND slot = ? ORDER BY guid DESC LIMIT 1", WeaponSlot(slot)) is long weapon && !Suits(weapon, itemId, slot)) continue;
             long? guid = IntOf(e["item_guid"], out var g) ? g : null;
-            if (con.Scalar("SELECT guid FROM items WHERE account_id = $a AND slot = 0 AND item_id = ?1 AND (?2 IS NULL OR guid = ?2) ORDER BY guid LIMIT 1", itemId, guid) is long free)
+            // a consumable's used-up row (#1802) is deleted anyway: the oldest row with units is taken. Any other item keeps the oldest row, 0 units or not: the launch refills the oldest free item and the free ammunition after this (RefillFreeItems), so a bought copy must not take its place
+            var spent = new Lazy<bool>(() => DropsWhenUsedUp(itemId));  // asked only for a row at 0 or below
+            if (con.Rows("SELECT guid, units FROM items WHERE account_id = $a AND slot = 0 AND item_id = ?1 AND (?2 IS NULL OR guid = ?2) ORDER BY guid", itemId, guid)
+                    .FirstOrDefault(r => !(r[1] is long u && u <= 0 && spent.Value)) is { } found && found[0] is long free)
                 con.Exec("UPDATE items SET slot = ? WHERE account_id = $a AND guid = ?", slot, free);
             else if (unlimited && items.TryGetValue(itemId, out var definition) && Is(G(definition, "cat", null), AmmoCategory)
                      && con.Scalar("SELECT 1 FROM items WHERE account_id = $a AND item_id = ?", itemId) is not null)

@@ -88,7 +88,7 @@ public sealed class GameSettingsService(Settings settings, Prefs prefs, string a
     public async Task<Result> SaveAsync(GameOptions options)
     {
         // the client reads the files once at start; the check queries WMI while a game runs: off the dialog's thread
-        return await Task.Run(() => (clientBlocks ?? (e => GameFiles.ClientBlocks(e, log)))(settings.ClientExe)) ? Result.Fail("GameSettings.ClientRunning") : Save(options);
+        return await Task.Run(() => (clientBlocks ?? (e => GameFiles.ClientBlocks(e, log, own: GameOwner.Launcher.Ids)))(settings.ClientExe)) ? Result.Fail("GameSettings.ClientRunning") : Save(options);
     }
 
     Result Save(GameOptions options)

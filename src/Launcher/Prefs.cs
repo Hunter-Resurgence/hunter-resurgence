@@ -4,12 +4,12 @@ using Resurgence.Services;
 
 namespace Resurgence.Launcher;
 
-/// <summary>The player's choices in %APPDATA%\hunter-resurgence\launcher.json. A missing or damaged file means the defaults.</summary>
+/// <summary>The player's choices in %APPDATA%\hunter-resurgence\launcher.json (the staging profile's: <c>hunter-resurgence-staging</c>, <see cref="LauncherProfile"/>). A missing or damaged file means the defaults.</summary>
 public sealed class Prefs
 {
     static readonly JsonSerializerOptions J = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower, WriteIndented = true };
 
-    public static string DefaultPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "hunter-resurgence", "launcher.json");
+    public static string DefaultPath => LauncherProfile.Current.PrefsPath;
 
     /// <summary>Language code (en, fr, de, es, pt-BR, ru); empty until the player chooses, then the Windows display language is used.</summary>
     public string Language { get; set; } = "";

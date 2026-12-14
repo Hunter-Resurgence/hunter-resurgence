@@ -24,7 +24,7 @@ namespace Resurgence.Launcher;
 /// <param name="installChecks">The install check's results (docs/launcher.md#the-install-check): they go into system.txt and report.json.</param>
 /// <param name="popups">The newest Application Popup events (System log, id 26) naming the exe, each one formatted; default this PC's. Read only after a run that ended with STATUS_ENTRYPOINT_NOT_FOUND or STATUS_DLL_NOT_FOUND.</param>
 /// <param name="cleanDlls">The DLLs of a clean install by name (docs/launcher.md#the-install-check); default <see cref="CleanDlls.Files"/>.</param>
-/// <param name="dumps">Crash dump files that may be the game exe's, by its file name (the default looks where Windows writes them); the newest one written after the start of the last run (not the browser helper's, see <paramref name="faults"/>; a full-memory .hdmp gives way to a .dmp or .mdmp of the same crash) that opens and, compressed, fits the report limit goes into the zip.</param>
+/// <param name="dumps">Crash dump files that may be the game exe's, by its file name (the default looks where Windows writes them); the newest one written after the start of the last run and of the process that run started (#1812: <see cref="GameRun.Pid"/>; not the browser helper's, see <paramref name="faults"/>; a full-memory .hdmp gives way to a .dmp or .mdmp of the same crash) that opens and, compressed, fits the report limit goes into the zip.</param>
 /// <param name="launcherLog">The launcher's own log (<see cref="LauncherLog"/>); it and its older copy <c>launcher.1.log</c> go into the zip. Null: none.</param>
 /// <param name="connection">The connection of the next start (<see cref="DirectMode.Describe"/>): its mode, why, the name the server announced and the exe's SHA-256 go into system.txt and report.json (the SHA-256 into report.json only: the line scrub would remove it). Null: none.</param>
 /// <param name="clockOffset">This PC's clock minus the server's (<see cref="ServerClock.Offset"/>), a line in system.txt (null from it: not measured). Null: no line.</param>
@@ -101,7 +101,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         var events = EventsText(missing, exe, history.Count > 0 ? history[^1].ExitCode : null);
         var run = JsonSerializer.Serialize(history, RunHistory.Json);
         Func<string, string, string> left = (dump, _) => dump; // no game exe, no dumps
-        var candidates = exe is null ? [] : Dumps(missing, exe, history.Count > 0 ? history[^1].Start : null, out left);
+        var candidates = exe is null ? [] : Dumps(missing, exe, history.Count > 0 ? history[^1] : null, out left);
         // the dump is worth more than long log tails: the logs shrink first, and the dump gives way only when it does not fit with the shortest
         ProblemReport Fit(string? dump)
         {
@@ -122,10 +122,10 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         return Fit(null);
     }
 
-    /// <summary>The game exe's crash dumps written after the start of the last run (an older one belongs to another crash; no run, no dump), newest first, at most <see cref="DumpTries"/>; one that is gone is listed in <c>missing</c> and skipped, and so is the dump of a
+    /// <summary>The game exe's crash dumps of the last run's own process (<see cref="Mine"/>: an older one belongs to another crash, one of another launcher's game or of a game nobody here started to another process; no run, no dump), newest first, at most <see cref="DumpTries"/>; one that is gone is listed in <c>missing</c> and skipped, and so is the dump of a
     /// browser helper's quit cleanup (<see cref="HelperExit"/>), found by the process id in the dump's name and the game's Application Error event of this run with that id; never throws. The Windows log is read only when there is a dump to judge.
     /// <paramref name="left"/> words a dump that is left out, with the fault offset and process id when known. A full-memory <c>.hdmp</c> gives way to a <c>.dmp</c> or <c>.mdmp</c> of the same crash (the same folder).</summary>
-    List<string> Dumps(List<string> missing, string exe, DateTimeOffset? since, out Func<string, string, string> left)
+    List<string> Dumps(List<string> missing, string exe, GameRun? last, out Func<string, string, string> left)
     {
         var fault = new Dictionary<int, (string Offset, bool Helper)>(); // process id -> the fault of this run's process
         left = (dump, reason) =>
@@ -134,21 +134,23 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             var offset = pid is { } p && fault.TryGetValue(p, out var f) ? f.Offset : null;
             return $"game/{Path.GetFileName(dump)} ({reason}{(offset is null ? "" : $", fault offset {offset}")}{(pid is null ? "" : $", process id {pid}")})";
         };
-        if (since is null) return [];
+        if (last is null) return [];
+        var since = last.Start;
         var self = left;
         return Try(() =>
         {
-            var listed = (dumps ?? FindDumps)(exe).Where(File.Exists).Where(f => File.GetLastWriteTimeUtc(f) >= since.Value.UtcDateTime).OrderByDescending(File.GetLastWriteTimeUtc).ToList();
+            var listed = (dumps ?? FindDumps)(exe).Where(File.Exists).Where(f => Mine(f, last)).OrderByDescending(File.GetLastWriteTimeUtc).ToList();
             if (listed.Count == 0) return new List<string>();
             // Application Error (1000): the exe at 0, the fault offset at 7 and the process id at 8, which the reader gives as a number; newest first, so the first one of an id is the newest. Windows reuses ids: only this exe, since this run
             string[] names = [exe, .. OwnExes];
-            foreach (var e in Try(() => (faults ?? ReadFaults)(names).Where(e => e.Id == 1000 && e.Values.Count > 8 && string.Equals(e.Values[0], exe, StringComparison.OrdinalIgnoreCase) && e.Time is { } t && t >= since.Value).ToList(), missing, "crash events") ?? [])
+            foreach (var e in Try(() => (faults ?? ReadFaults)(names).Where(e => e.Id == 1000 && e.Values.Count > 8 && string.Equals(e.Values[0], exe, StringComparison.OrdinalIgnoreCase) && e.Time is { } t && t >= since).ToList(), missing, "crash events") ?? [])
                 if (int.TryParse(e.Values[8], NumberStyles.None, CultureInfo.InvariantCulture, out var id)) fault.TryAdd(id, (e.Values[7] ?? "", HelperExit(e, names)));
             var found = new List<string>();
             foreach (var f in listed)
             {
                 try { _ = new FileInfo(f).Length; }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { missing.Add(self(f, "it is gone")); continue; } // gone since it was listed
+                // ponytail: for a run with a pid only the main process's dump gets here, so this filter serves the older records without one; drop it once they are gone
                 if (DumpPid(f) is { } p && fault.TryGetValue(p, out var x) && x.Helper) missing.Add(self(f, "the browser helper's quit, not the crash"));
                 else found.Add(f);
             }
@@ -156,6 +158,21 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             return found.Where(f => !Heap(f) || !found.Any(o => !Heap(o) && Path.GetDirectoryName(o) == Path.GetDirectoryName(f))).Take(DumpTries).ToList();
         }, missing, "crash dump") ?? [];
     }
+
+    /// <summary>
+    /// Whether the dump can be of the game that <paramref name="run"/> started (#1812): written after its start and, when the run kept its process id (<see cref="GameRun.Pid"/>), of that process: a dump of another id, which another launcher's or a hand-started game left, is not.
+    /// A dump that names no process (WER's report folders) counts only when it was written within <see cref="DumpAfterEnd"/> of the run's end: one game runs at a time (<see cref="GameStartLock"/>), so a crash in that time is this run's.
+    /// </summary>
+    static bool Mine(string dump, GameRun run)
+    {
+        var written = File.GetLastWriteTimeUtc(dump);
+        if (written < run.Start.UtcDateTime) return false;
+        if (run.Pid is not { } pid) return true;
+        return DumpPid(dump) is { } named ? named == pid : written <= run.Start.UtcDateTime + run.Ran + DumpAfterEnd;
+    }
+
+    /// <summary>How long after a run's end a crash dump that names no process still counts as the run's: Windows writes it in the seconds after the crash.</summary>
+    static readonly TimeSpan DumpAfterEnd = TimeSpan.FromMinutes(2);
 
     /// <summary>The process id in a dump's name, <c>&lt;exe&gt;.&lt;id&gt;.dmp</c> (WER's report folders name none).</summary>
     static int? DumpPid(string dump) => Regex.Match(Path.GetFileName(dump), @"\.(\d{1,9})\.dmp$", RegexOptions.IgnoreCase) is { Success: true } m ? int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) : null;
@@ -258,7 +275,7 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
             // JSON is scrubbed by value, not by line (a replaced line is no longer JSON; a name with a non-ASCII letter next to a word such as jwt is escaped into a boundary by the serializer)
             Add("report.json", JsonSerializer.Serialize(new { trigger, created = DateTimeOffset.UtcNow, launcher = version, connection = link?.Mode, connection_why = link?.Why, direct_host = link?.Host, exe_sha256 = link?.ExeSha256, renderer = RendererText(missing) is { } render ? Scrub(render) : null, files = files.Select(Scrub), missing = missing.Select(Scrub), checks = checks?.Select(c => c with { Args = c.Args?.ToDictionary(a => a.Key, a => Scrub(a.Value)) }) }, RunHistory.Json), Encoding.UTF8, scrub: false);
         }
-        var folderOut = outFolder ?? Path.Combine(Path.GetTempPath(), "hunter-resurgence");
+        var folderOut = outFolder ?? LauncherProfile.Current.ReportFolder;
         try
         {
             Directory.CreateDirectory(folderOut);

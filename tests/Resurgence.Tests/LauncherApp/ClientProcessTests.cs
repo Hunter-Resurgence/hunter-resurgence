@@ -39,23 +39,99 @@ public sealed class ClientProcessTests : IDisposable
         Assert.Empty(GameFiles.ClientProcesses(probe.Exe));
     }
 
+    // the game's browser helpers are its children: ending the game ends them too (by parent, so another game's helpers stay), and Play then needs no wait for leftovers
     [Fact]
-    public async Task StoppingTheClientEndsEveryProcessOfThatNameAndNothingElse()
+    public async Task StoppingTheGameAlsoEndsItsChildProcessesAndNotThoseOfAnotherGame()
+    {
+        var probe = Probe();
+        var info = probe.Info();
+        info.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem x";
+        using var game = GameProcess.Start(info, null)!;
+        var other = probe.Info();
+        other.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem y";
+        using var foreign = Process.Start(other)!;
+        static List<int> Children(int parent)
+        {
+            using var s = new System.Management.ManagementObjectSearcher($"SELECT ProcessId FROM Win32_Process WHERE ParentProcessId = {parent}");
+            return [.. s.Get().Cast<System.Management.ManagementObject>().Select(o => Convert.ToInt32(o["ProcessId"]))];
+        }
+        Assert.True(SpinWait.SpinUntil(() => Children(game.Id).Count > 0, TimeSpan.FromSeconds(10)));
+        var mine = Children(game.Id);
+        Assert.True(SpinWait.SpinUntil(() => Children(foreign.Id).Count > 0, TimeSpan.FromSeconds(10)));
+        var theirs = Children(foreign.Id);
+
+        await GameFiles.StopGameAsync(game, TimeSpan.FromMilliseconds(300));
+
+        Assert.True(Gone(game.Id));
+        Assert.All(mine, id => Assert.True(SpinWait.SpinUntil(() => Gone(id), TimeSpan.FromSeconds(10)), $"child {id} still runs"));
+        Assert.All(theirs, id => Assert.False(Gone(id)));
+        Assert.False(Gone(foreign.Id));
+        foreach (var id in theirs) { using var p = Process.GetProcessById(id); p.Kill(); }
+    }
+
+    // Windows refusing the end of a child (an elevated helper) is the same "access denied" as for the game itself: reported, never thrown into Close the game
+    [Fact]
+    public async Task AChildWindowsRefusesToEndMakesTheStopSayAccessDeniedAndNeverThrows()
+    {
+        var probe = Probe();
+        var info = probe.Info();
+        info.Arguments = "/c ping -n 60 127.0.0.1 >nul & rem x";
+        var log = new LogLines();
+        using var game = GameProcess.Start(info, log)!;
+        List<int> Children()
+        {
+            using var s = new System.Management.ManagementObjectSearcher($"SELECT ProcessId FROM Win32_Process WHERE ParentProcessId = {game.Id}");
+            return [.. s.Get().Cast<System.Management.ManagementObject>().Select(o => Convert.ToInt32(o["ProcessId"]))];
+        }
+        Assert.True(SpinWait.SpinUntil(() => Children().Count > 0, TimeSpan.FromSeconds(10)));
+        using var child = Process.GetProcessById(Children()[0]); // its handle keeps the right to end it
+        ProbeProcess.RefuseEnding(child);
+        Assert.SkipUnless(ClientCopies.TerminateDenied(child.Id), "this account may end any process (an administrator with the debug privilege), so the denial cannot be had here");
+
+        Assert.True(await GameFiles.StopGameAsync(game, TimeSpan.FromMilliseconds(300), log));
+
+        Assert.Contains(log.Seen, l => l.StartsWith($"Close the game: the kill of {game.Id} failed for part of its process tree"));
+        child.Kill();
+        child.WaitForExit(5000);
+    }
+
+    // the leftover copies named to it are ended, another process of the same name is not, and a copy whose id went to another process meanwhile is not either
+    [Fact]
+    public async Task StoppingCopiesEndsOnlyTheOnesNamedAndStillTheProcessThatWasRead()
+    {
+        var probe = Probe();
+        using var a = probe.Start();
+        using var b = probe.Start();
+        using var c = probe.Start();
+        var read = ClientCopies.Read(probe.Exe);
+        var (copyA, copyC) = (read.Single(x => x.Id == a.Id), read.Single(x => x.Id == c.Id));
+
+        Assert.False(await GameFiles.StopCopiesAsync([copyA, copyC with { Started = DateTime.UtcNow.AddHours(-5) }], TimeSpan.FromMilliseconds(300))); // C's start time says it is another process by now
+
+        Assert.True(Gone(a.Id));
+        Assert.False(Gone(b.Id));
+        Assert.False(Gone(c.Id));
+    }
+
+    // #1812: a process of the same name that this launcher did not start (another launcher's game) is never ended
+    [Fact]
+    public async Task StoppingTheGameEndsOnlyThatProcessNotAnotherOfTheSameName()
     {
         var probe = Probe();
         var other = Probe();
-        using var a = probe.Start();
-        using var b = probe.Start();
-        using var bystander = other.Start();
         var log = new LogLines();
+        using var game = GameProcess.Start(probe.Info(), log)!;
+        using var foreign = probe.Start();
+        using var bystander = other.Start();
 
-        Assert.False(await GameFiles.StopClientAsync(probe.Exe, TimeSpan.FromMilliseconds(300), log));
+        Assert.False(await GameFiles.StopGameAsync(game, TimeSpan.FromMilliseconds(300), log));
 
-        Assert.True(Gone(a.Id) && Gone(b.Id));
+        Assert.True(Gone(game.Id));
+        Assert.False(Gone(foreign.Id));
         Assert.False(Gone(bystander.Id));
-        Assert.Contains($"Close the game: killed {a.Id}", log.Seen);
-        Assert.False(await GameFiles.StopClientAsync(null, TimeSpan.Zero)); // no exe: nothing to stop
-        Assert.False(await GameFiles.StopClientAsync(probe.Exe, TimeSpan.Zero)); // none left
+        Assert.Contains($"Close the game: killed {game.Id}", log.Seen);
+        Assert.True(game.Gone);
+        Assert.False(await GameFiles.StopGameAsync(game, TimeSpan.Zero)); // gone: nothing to stop
     }
 
     // #1325: a crashed client stays alive behind Windows' error-reporting window (WerFault.exe -p <id>); the window goes first, then the client
@@ -90,16 +166,16 @@ public sealed class ClientProcessTests : IDisposable
     }
 
     [Fact]
-    public async Task StoppingTheClientAlsoEndsTheErrorReportingWindowThatHoldsIt()
+    public async Task StoppingTheGameAlsoEndsTheErrorReportingWindowThatHoldsIt()
     {
         var client = Probe();
         var reporter = Probe("WerFault");
-        using var held = client.Start();
-        using var window = reporter.Start($"-p {held.Id}");
+        using var game = GameProcess.Start(client.Info(), null)!;
+        using var window = reporter.Start($"-p {game.Id}");
 
-        Assert.False(await GameFiles.StopClientAsync(client.Exe, TimeSpan.FromMilliseconds(300)));
+        Assert.False(await GameFiles.StopGameAsync(game, TimeSpan.FromMilliseconds(300)));
 
-        Assert.True(Gone(held.Id));
+        Assert.True(Gone(game.Id));
         Assert.True(Gone(window.Id));
     }
 
@@ -113,12 +189,30 @@ public sealed class ClientProcessTests : IDisposable
         using var window = reporter.Start($"-p {held.Id}");
         var log = new LogLines();
 
-        Assert.False(GameFiles.ClientBlocks(client.Exe, log, reporterAge: TimeSpan.Zero));
+        Assert.False(GameFiles.ClientBlocks(client.Exe, log, reporterAge: TimeSpan.Zero, own: [held.Id]));
 
         Assert.True(Gone(held.Id) && Gone(window.Id));
         Assert.Single(log.Seen, l => l == $"The client was held by Windows' error reporting, a crashed game: ended pid {held.Id}");
         Assert.False(GameFiles.ClientBlocks(client.Exe, log)); // nothing left: not asked again, not logged again
         Assert.Single(log.Seen, l => l.StartsWith("The client was held by Windows' error reporting"));
+    }
+
+    // #1812: a crashed game that this launcher did not start (another launcher's) stays behind its error-reporting window and keeps blocking: only its own launcher cleans it up
+    [Fact]
+    public void AHeldClientThatIsNotTheLaunchersOwnIsNeitherEndedNorForgotten()
+    {
+        var client = Probe();
+        var reporter = Probe("WerFault");
+        using var held = client.Start();
+        using var window = reporter.Start($"-p {held.Id}");
+        using var mine = client.Start();
+        var log = new LogLines();
+
+        Assert.True(GameFiles.ClientBlocks(client.Exe, log, reporterAge: TimeSpan.Zero, own: [mine.Id]));
+        Assert.True(GameFiles.ClientBlocks(client.Exe, log, reporterAge: TimeSpan.Zero));
+
+        Assert.False(Gone(held.Id) || Gone(window.Id) || Gone(mine.Id));
+        Assert.DoesNotContain(log.Seen, l => l.StartsWith("The client was held by Windows' error reporting"));
     }
 
     // a window that has just appeared is still collecting what the problem report reads: callers that are no player's action leave it, and its game blocks for now
@@ -130,9 +224,9 @@ public sealed class ClientProcessTests : IDisposable
         using var held = client.Start();
         using var window = reporter.Start($"-p {held.Id}");
 
-        Assert.True(GameFiles.ClientBlocks(client.Exe)); // the default age is 10 s
+        Assert.True(GameFiles.ClientBlocks(client.Exe, own: [held.Id])); // the default age is 10 s
         Assert.False(Gone(held.Id) || Gone(window.Id));
-        Assert.False(GameFiles.ClientBlocks(client.Exe, reporterAge: TimeSpan.FromMilliseconds(1))); // old enough by now
+        Assert.False(GameFiles.ClientBlocks(client.Exe, reporterAge: TimeSpan.FromMilliseconds(1), own: [held.Id])); // old enough by now
         Assert.True(Gone(held.Id) && Gone(window.Id));
     }
 
@@ -149,7 +243,7 @@ public sealed class ClientProcessTests : IDisposable
     }
 
     [Fact]
-    public void AnUnknownExeIsStartedAsItIsAndItsProcessCanBeReadAndFoundByName()
+    public void AnUnknownExeIsStartedAsItIsAndItsProcessCanBeRead()
     {
         var probe = Probe();
         var log = new LogLines();
@@ -161,18 +255,9 @@ public sealed class ClientProcessTests : IDisposable
         Assert.True(game.Memory!()!.Value.Private > 0);
         Assert.Contains(log.Seen, l => l.StartsWith("The game's patches are not applied, the game starts without them: not the known exe"));
 
-        using var found = GameProcess.Find(probe.Exe)!;
-        Assert.False(found.WindowVisible());
-        Assert.Null(found.ExitCode());
-        Assert.True(found.Memory!()!.Value.Virtual > 0);
-
         using (var ended = Process.GetProcessById(game.Id)) { ended.Kill(); ended.WaitForExit(5000); }
         Assert.NotNull(game.ExitCode());
-        Assert.NotNull(found.ExitCode()); // read through the handle held since the look-up
         Assert.True(game.Gone);
-        found.Dispose();
-        Assert.True(found.Gone);
-        Assert.Null(GameProcess.Find(probe.Exe));
     }
 
     [Fact]

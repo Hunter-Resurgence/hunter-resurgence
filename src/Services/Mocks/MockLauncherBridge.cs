@@ -8,12 +8,12 @@ namespace Resurgence.Services.Mocks;
 /// Steam states of a start (docs/website.md#starting-without-steam): "steam:none" (Steam is not installed: the start goes on without it at once) and "steam:wait" (Steam is not signed in: the start waits for it 20 seconds or until "Start without Steam"); "check:steam" is the first one.
 /// "launch:nodirect", "launch:unknown" and "launch:refused": the starts the direct connection refuses (no name announced, a copy of the game the launcher does not know, the host patch refused).
 /// States of a game that is closing (docs/website.md#the-game-check): "leftover:wait" (a start waits 10 seconds for the previous game, "Closing the previous game…", then goes on, without Steam as "steam:none"; Close the game works as slowly), and with the game running "close:slow" (Close the game
-/// works 10 seconds, then the game is closed), "close:denied" (then it says the game runs with administrator rights), "close:helpers" (then it says Windows cannot end some background copies, which do not stop a start) and "close:stuck" (then it says Windows could not end it).</param>
+/// works 10 seconds, then the game is closed), "close:denied" (then it says the game runs with administrator rights), and "close:stuck" (then it says Windows could not end it).</param>
 public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? mock = null) : ILauncherBridge
 {
     const string Steam = @"C:\Program Files (x86)\Steam\steamapps\common\Hunter", Chosen = @"D:\Games\Hunter";
 
-    string? check = mock switch { { } m when m.StartsWith("check:") => m[6..], "close:slow" or "close:denied" or "close:helpers" or "close:stuck" => "running", "leftover:wait" => "steam-none", "steam:wait" => "steam", "steam:none" => "steam-none", _ => null };
+    string? check = mock switch { { } m when m.StartsWith("check:") => m[6..], "close:slow" or "close:denied" or "close:stuck" => "running", "leftover:wait" => "steam-none", "steam:wait" => "steam", "steam:none" => "steam-none", _ => null };
     readonly ManualResetEventSlim skipWait = new();
 
     public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync() => Task.FromResult(Checks());
@@ -47,7 +47,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
             check == "windows" ? Problem("windows", "warn", "Check.Windows.Blocked", null, ("file", "crashreport.dll")) : Ok("windows"),
             check is "disk" or "systemdisk" or "many" ? disk : Ok("disk"),
             check == "display" ? Problem("display", "warn", "Check.Display.Mode", "fix-display", ("mode", "1366x768 60 Hz")) : check == "virtual" ? Problem("display", "warn", "Check.Display.Virtual", null, ("adapter", "Remote Display Adapter")) : Ok("display"),
-            check == "running" ? Problem("running", "block", "Check.Running", "close-game") : Ok("running"),
+            check == "running" ? Problem("running", "block", "Check.Running") : Ok("running"),
             check == "dlls" ? Problem("dlls", "warn", "Check.Dlls.Extra", "open-folder", ("files", "d3d9.dll")) : Ok("dlls"),
         ];
         return all;
@@ -107,9 +107,8 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     public async Task<Result> CloseGameAsync()
     {
         log.LogInformation("close game");
-        if (mock is "leftover:wait" or "close:slow" or "close:denied" or "close:helpers" or "close:stuck") await Closing("Launch.Closing");
+        if (mock is "leftover:wait" or "close:slow" or "close:denied" or "close:stuck") await Closing("Launch.Closing");
         if (mock == "close:denied") return Result.Fail("Launch.CloseDenied");
-        if (mock == "close:helpers") return Result.Fail("Launch.CloseHelpers");
         if (mock == "close:stuck") return Result.Fail("Launch.CloseFailed");
         if (check == "running") check = null;
         return Result.Success;

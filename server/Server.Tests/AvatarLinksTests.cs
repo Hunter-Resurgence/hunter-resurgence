@@ -162,6 +162,20 @@ public class AvatarLinksTests : StateTestBase
     }
 
     [Fact]
+    public async Task TheSweepLeavesAnAccountAnAdminResetAlone()
+    {
+        state.CreateAccount(71, "reset");
+        state.Store.SetAvatar(71, Default, null);
+        using (var con = state.Store.Open(71))
+            con.Exec("INSERT INTO claims (account_id, archived_uid, handle, hunterscore, state, ts, note, keep_handle) VALUES ($a, 3001, 'reset', 0, 'restored', 0, '', 0)");
+        var links = new PictureLinks([Host], new AvatarHost());
+        Assert.Equal(["71 reset would fetch the avatar of user 3001"], await state.SweepAvatars(links, null, dry: true));
+        state.ResetAvatar(71);
+        Assert.Empty(await state.SweepAvatars(links, null, dry: false));
+        Assert.Equal(Default, AvatarUrl(71));
+    }
+
+    [Fact]
     public async Task TheSweepDoesNotCountTheDefaultAvatarARestoreWroteAsTheChoiceOfThePlayer()
     {
         const string StockOnWeb = "https://site.example/media/avatar/256/1000000.png";  // the default avatar, as the profile of a restored account names it
