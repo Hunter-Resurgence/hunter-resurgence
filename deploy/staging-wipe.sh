@@ -1,5 +1,5 @@
 #!/bin/sh
-# Wipes the staging copy of the data when it has expired (docs/deploy.md, "Staging"), under `flock ~/staging/.lock`, the same lock as staging-reset.sh and the roll-out.
+# Wipes the staging copy of the data when it has expired (docs/deploy.md, "Staging"), under `flock ~/staging/.lock`, the same lock as staging-reset.sh and the roll-out: it waits for the lock (up to an hour, then fails loudly), so a roll-out never delays the wipe past its time.
 # Run hourly by cron and at boot, on the VPS: sh staging-wipe.sh      Check of the script itself, on a fixture and no docker: sh staging-wipe.sh --selftest
 #
 # When /data/expires-at (one line, UTC, YYYY-MM-DDTHH:MM:SSZ, written by staging-reset.sh) is not in the future, or the volume holds data and no valid expires-at, it stops staging-server and
@@ -81,7 +81,12 @@ case ${1:-} in
 *) echo "usage: staging-wipe.sh [--selftest]" >&2; exit 2;;
 esac
 [ -d "$dir" ] || { echo "$dir does not exist" >&2; exit 2; }
-[ -n "${STAGING_LOCKED:-}" ] || exec env STAGING_LOCKED=1 flock -w 900 "$dir/.lock" sh "$0"
+if [ -z "${STAGING_LOCKED:-}" ]; then # waits for a roll-out or the other script, never skips; fails loudly after an hour
+	env STAGING_LOCKED=1 flock -w 3600 -E 75 "$dir/.lock" sh "$0"
+	s=$?
+	[ "$s" != 75 ] || echo "staging-wipe.sh: $dir/.lock was held for an hour: nothing done" >&2
+	exit "$s"
+fi
 cd "$dir" || exit 2
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 main

@@ -253,7 +253,12 @@ case ${1:-} in
 *) echo "usage: staging-reset.sh [--selftest]" >&2; exit 2;;
 esac
 [ -d "$dir" ] || { echo "$dir does not exist" >&2; exit 2; }
-[ -n "${STAGING_LOCKED:-}" ] || exec env STAGING_LOCKED=1 flock -w 900 "$dir/.lock" sh "$0"
+if [ -z "${STAGING_LOCKED:-}" ]; then # waits for a roll-out or the other script, never skips; fails loudly after an hour
+	env STAGING_LOCKED=1 flock -w 3600 -E 75 "$dir/.lock" sh "$0"
+	s=$?
+	[ "$s" != 75 ] || echo "staging-reset.sh: $dir/.lock was held for an hour: nothing done" >&2
+	exit "$s"
+fi
 cd "$dir" || exit 2
 today=$(date -u +%Y%m%d)
 main
