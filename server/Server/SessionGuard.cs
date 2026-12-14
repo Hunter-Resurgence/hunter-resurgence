@@ -186,6 +186,12 @@ public sealed class SessionGuard(Store store, Func<long> now)
         var cfg = config;  // one snapshot for the whole decision
         var website = InAny(p.Peer, cfg.Peers);
         var evidence = new Evidence(p.Method + " " + p.Path, p.Ip, p.Country, p.Asn);
+        // a session made before the kinds that the website serves is a website's: its browser is recorded (the list shows it) and the device key is never bound to it (#1784, DeviceKeys.Bindable); no rule else looks at it
+        if (s.Kind is null && s.Browser is null && website && p.Web is { Agent: not null } served)
+        {
+            var first = BrowserId.Parse(served);
+            store.SetBrowser(s.Hash, first.Key, first.Label, first.Lang);
+        }
         // 1: a website session shown outside the website on a data route (a browser never asks for one; the launcher's session is an app one). Only a request routed to a real data endpoint
         // by a script is revoked; a browser's document navigation, a path with no data endpoint and a method the route does not take are refused with the 401 and the session stays (alert mode
         // and a tripped rule: served). They alert all the same (a script can send the navigation headers too), and never count for the breaker

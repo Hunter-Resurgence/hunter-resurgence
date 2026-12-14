@@ -824,6 +824,23 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void ASessionMadeBeforeTheKindsIsMarkedAWebsitesOnlyWhenTheWebsiteServesIt()
+    {
+        var launchers = Session(Account(), kind: null);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(launchers, "/auth/me", agent: Launcher));  // from outside the website: a launcher's, as the old launchers' requests all are
+        Assert.Null(state.Store.FindWebSession(launchers)!.Browser);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(launchers, "/auth/me", peer: Outside, agent: Chrome, web: Web()));  // a script's header from outside is not believed
+        Assert.Null(state.Store.FindWebSession(launchers)!.Browser);
+
+        var sites = Session(Account(), kind: null);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(sites, "/auth/me", peer: Site, agent: "HunterResurgence-Web", web: Web(Chrome)));
+        Assert.Equal(("Chrome|Windows|d", null), (state.Store.FindWebSession(sites)!.Browser, state.Store.FindWebSession(sites)!.Kind));  // recorded, and still no rule looks at it
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(sites, "/auth/me", peer: Site, agent: "HunterResurgence-Web", web: Web(Firefox)));
+        Assert.Equal("Chrome|Windows|d", state.Store.FindWebSession(sites)!.Browser);  // the first sight stays
+        Assert.Empty(alerts);
+    }
+
+    [Fact]
     public void AnOlderLauncherOnABoundSessionBeforeOrAfterTheNewOneIsNeitherSideOfE()
     {
         var older = Bound(Account());  // the new launcher bound it, then the player starts the older one on the same session.dat

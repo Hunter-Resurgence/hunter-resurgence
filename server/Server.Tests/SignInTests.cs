@@ -1714,6 +1714,40 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestASessionMadeBeforeTheKindsBindsForTheLauncherOnItsFirstProofFetchAndOnlyWhenNoWebsitePageUsedIt()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var account = state.Store.NextServerId();
+        state.CreateAccount(account, "Old", null);
+        var old = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // before #1772: no kind
+        Assert.Null(state.Store.FindWebSession(old)!.Kind);
+
+        var (ok, _) = await Prove(old, key, agent: Launcher068);
+        Assert.Equal((200, "ok"), (ok.Status, Status(ok)));
+        var bound = state.Store.FindWebSession(old)!;
+        Assert.Equal(("app", true, "0.68.0"), (bound.Kind, bound.Launcher, bound.Label));
+        Assert.NotNull(bound.KeyJkt);
+        Assert.Equal(200, (await Prove(old, key, agent: Launcher068)).Reply.Status);  // from then on an `app` session
+
+        var site = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // before #1772, and the website served it
+        state.Store.SetBrowser(Store.Hash(site), "Chrome|Windows|d", "Chrome 144 \u00b7 Windows", "en");
+        var refused = await DevicePost(site, "/auth/device/refresh", agent: Launcher068);
+        Assert.Equal((409, "refused"), (refused.Status, Status(refused)));  // a launcher is told to ask again in a day
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/refresh", agent: "curl/8.5.0")).Status);  // anything else: not a launcher's
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/bind")).Status);
+        Assert.Null(state.Store.FindWebSession(site)!.KeyJkt);
+
+        var unseen = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // no kind, never served by the website, but not the launcher's own request
+        Assert.Equal(404, (await DevicePost(unseen, "/auth/device/refresh")).Status);
+        Assert.Equal(404, (await DevicePost(unseen, "/auth/device/refresh", agent: "HunterResurgence-Launcher/0.67.0")).Status);
+        Assert.Null(state.Store.FindWebSession(unseen)!.Kind);
+
+        var web = state.Store.CreateWebSession(account, TimeSpan.FromDays(30), "web");
+        var webs = await DevicePost(web, "/auth/device/refresh", agent: Launcher068);
+        Assert.Equal((409, "refused"), (webs.Status, Status(webs)));
+    }
+
+    [Fact]
     public async Task TestASessionTakesANewKeyOnceIn30DaysWithTheAlertAndRefusesTheNext()
     {
         var now = state.Clock();
