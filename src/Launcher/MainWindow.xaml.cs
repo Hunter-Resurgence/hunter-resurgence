@@ -115,8 +115,9 @@ public partial class MainWindow : Window
 
     BlazorWebView NewBlazor()
     {
-        // the load check counts from this page's browser start (BlazorWebViewInitializing): a page built collapsed in a minimized window (the busy-start retry) starts nothing until the window is shown, so no question over a minimized window
-        late.Stop();
+        // the load check runs from the first browser start (BlazorWebViewInitializing; Start leaves a running deadline alone, so a page rebuilt in a shown window gets no new time). A page built collapsed in a minimized window starts nothing until the window
+        // is shown: its check starts with it then, so no question over a minimized window
+        if (PageWindow == WindowState.Minimized) late.Stop();
         var b = new BlazorWebView { HostPage = @"wwwroot\index.html", Services = services, StartPath = startPath, Visibility = PageVisibility(PageWindow, started: false) };
         b.RootComponents.Add(new RootComponent { Selector = "head::after", ComponentType = typeof(Microsoft.AspNetCore.Components.Web.HeadOutlet) });
         b.RootComponents.Add(new RootComponent { Selector = "#app", ComponentType = typeof(Routes) });
@@ -156,6 +157,7 @@ public partial class MainWindow : Window
     void RebuildAfterBusy(Exception? cause) => Dispatcher.InvokeAsync(async () =>
     {
         log.LogWarning(cause, "WebView2 is busy with an earlier start (ERROR_INVALID_STATE): building the page again in {Seconds} seconds", WebViewStart.BusyDelay.TotalSeconds);
+        late.Stop(); // the one retry has its own check, from its browser start: the first one must not report while the retry waits
         await Task.Delay(WebViewStart.BusyDelay);
         var old = Content as BlazorWebView;
         Content = NewBlazor();
