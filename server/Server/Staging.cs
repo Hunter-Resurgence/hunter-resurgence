@@ -18,12 +18,19 @@ public static class Staging
         "bug_bounty",  // the block holds the production GitHub webhook secret
     ];
 
-    public static bool Enabled => Environment.GetEnvironmentVariable(Variable) == "1";
+    /// <summary>Whether the guard is on: the variable is `1`. Unset or empty: off. Anything else (`true`, `yes`, `0`) is refused, so a mistyped value never turns the guard off silently.</summary>
+    public static bool Enabled => Environment.GetEnvironmentVariable(Variable) switch
+    {
+        null or "" => false,
+        "1" => true,
+        var other => throw new InvalidDataException($"staging: {Variable} must be 1 (or unset), not \"{other}\""),
+    };
 
     /// <summary>Checks a settings file's object: with `SERVER_STAGING=1` it must say `"staging": true`, and one that does may hold none of the refused keys and needs `offline_mode: false`.
     /// InvalidDataException names the key and says "staging".</summary>
     public static void Check(JsonObject root)
     {
+        var enabled = Enabled;  // refuses a wrong value of the variable whatever the file says
         var staging = root["staging"] switch
         {
             null => false,
@@ -32,7 +39,7 @@ public static class Staging
         };
         if (!staging)
         {
-            if (Enabled) throw new InvalidDataException($"staging: {Variable}=1 is set, but the settings file lacks \"staging\": true");
+            if (enabled) throw new InvalidDataException($"staging: {Variable}=1 is set, but the settings file lacks \"staging\": true");
             return;
         }
         foreach (var key in Refused)

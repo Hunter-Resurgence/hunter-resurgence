@@ -105,8 +105,22 @@ public class StagingSettingsTests : IDisposable
         o["cloudflare_zone_id"] = new string('a', 32);
         o["sentry_dsn"] = "https://key@sentry.test/1";
         Assert.Equal("token", (string?)Load(o).Cfg["cloudflare_api_token"]);
-        Environment.SetEnvironmentVariable(Staging.Variable, "0");  // only 1 turns the guard on
+        Environment.SetEnvironmentVariable(Staging.Variable, "");  // empty is unset
         Load(o);
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("yes")]
+    [InlineData("0")]
+    [InlineData("TRUE")]
+    [InlineData(" 1")]
+    public void AnyValueOtherThanOneIsRefusedSoItCannotSkipTheGuardSilently(string value)
+    {
+        Environment.SetEnvironmentVariable(Staging.Variable, value);
+        var message = Assert.Throws<InvalidDataException>(() => Load(Staged())).Message;  // even a file that is a staging one
+        Assert.Equal($"staging: SERVER_STAGING must be 1 (or unset), not \"{value}\"", message);
+        Assert.Throws<InvalidDataException>(() => Load(Minimal()));
     }
 
     [Fact]
