@@ -105,7 +105,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>
     /// Patches the known exe started suspended and resumes it. In a direct start (<paramref name="direct"/>: the name the game has built in and the one to use) the host patch (<see cref="HostPatch"/>) comes first and must hold: when it refuses,
     /// the game is ended, never resumed, and the reason returned. Then the goose call patch (<see cref="GooseCall"/>), the rabbit sound patch (<see cref="RabbitSound"/>), the coat table patch (<see cref="CoatTable"/>), the dog answer patch (<see cref="DogAnswer"/>), the joint guard (<see cref="JointGuard"/>), the empty fetch patch (<see cref="EmptyFetch"/>), the shot weapon name patch (<see cref="ShotWeaponName"/>), the help hint patch (<see cref="HelpHint"/>), the confirm kill score patch (<see cref="ConfirmScore"/>), the own-predator patch (<see cref="PredatorSelf"/>), the antler build patch (<see cref="RackDraw"/>), the pellet organ patch (<see cref="PelletOrgans"/>), the lodge join patch (<see cref="LodgeJoin"/>), the lodge mark patch (<see cref="LodgeFlag"/>), the far lodge patch (<see cref="LodgeFar"/>), the lodge visibility patch (<see cref="LodgeVisibility"/>), the lodge recount patch (<see cref="LodgeRecount"/>),
-    /// the remote kill patch (<see cref="RemoteKill"/>), the spawn fuel patch (<see cref="SpawnFuel"/>), in a Borderless start only (<see cref="Frameless"/>) the frameless start patch (<see cref="FramelessStart"/>),
+    /// the remote kill patch (<see cref="RemoteKill"/>), the spawn fuel patch (<see cref="SpawnFuel"/>), the screenshot size patch (<see cref="ShotScale"/>), in a Borderless start only (<see cref="Frameless"/>) the frameless start patch (<see cref="FramelessStart"/>),
     /// in a direct start only the key binding patch (<see cref="KeyBindings"/>, under the server's switch like the host patch), the decompression patch (<see cref="Decompression"/>, under that switch too and its own remote switch,
     /// <paramref name="compression"/>: when off the log says so and its places are not even read) and, when the start's arguments turn the crash reporter off (<paramref name="reporterOff"/>), its redirect
     /// (<see cref="CrashRedirect"/>; <paramref name="dllsClean"/>: the reporter's two DLLs are the clean files), and the log lock (<see cref="LogLock"/>), each on its own: one that does not apply is logged and the game starts without it.
@@ -136,6 +136,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
             LodgeRecount.Known.ApplyAndLog(game, log);
             RemoteKill.Known.ApplyAndLog(game, log);
             SpawnFuel.Known.ApplyAndLog(game, log);
+            ShotScale.Known.ApplyAndLog(game, log);
             if (Frameless) FramelessStart.Known.ApplyAndLog(game, log);
             if (direct is not null)
             {
