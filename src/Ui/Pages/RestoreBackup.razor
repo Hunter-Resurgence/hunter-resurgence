@@ -192,6 +192,7 @@
         <p>@L["Restore.Delete.Discord"]</p>
         <p>@L["Data.Keep.Holds"]</p>
         <p>@L["Data.Keep.Bounty"]</p>
+        <p>@L["Data.Keep.Terms"]</p>
         <p><label><input type="checkbox" class="tick" @bind="confirmDelete" /> @L["Restore.Delete.Confirm"]</label></p>
         <button type="button" class="btn btn-danger" disabled="@(!confirmDelete || busy)" @onclick="Delete">@L["Restore.Delete.Button"]</button>
         @if (deleteFailed) { <p class="alert bad" role="alert">@L["Restore.Delete.Failed"]</p> }
