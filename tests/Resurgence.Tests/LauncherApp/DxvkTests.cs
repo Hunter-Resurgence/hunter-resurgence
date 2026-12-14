@@ -627,7 +627,7 @@ public sealed class DxvkTests : IDisposable
     [Fact]
     public void TheFallbackLogsTheLastThirtyLinesOfDxvksOwnLog()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var dxvk = Make(prefs, dir.Path, () => saves++, log: log);
         dxvk.Prepare(Game);
         // the shader cache is no log; the older log is not the newest

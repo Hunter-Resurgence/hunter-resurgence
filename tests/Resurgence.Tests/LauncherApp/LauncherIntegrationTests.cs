@@ -50,7 +50,7 @@ public sealed class LauncherIntegrationTests : IAsyncLifetime
 
     string SessionFile => Path.Combine(tmp.Path, "session.dat");
 
-    (LauncherSessionService Service, ServerCookie Cookie) Session(GooseCallTests.Lines? log = null)
+    (LauncherSessionService Service, ServerCookie Cookie) Session(LogLines? log = null)
     {
         var cookie = new ServerCookie();
         return (new(new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(root) }, cookie, SessionFile, _ => { }, log ?? (Microsoft.Extensions.Logging.ILogger)NullLogger.Instance), cookie);
@@ -82,7 +82,7 @@ public sealed class LauncherIntegrationTests : IAsyncLifetime
     public async Task ASessionFileThatCannotBeDeletedIsLoggedAndSigningOutGoesOn()
     {
         KeepSession(SessionFile);
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var (service, cookie) = Session(log);
         using var hold = new FileStream(SessionFile, FileMode.Open, FileAccess.Read, FileShare.None);
 

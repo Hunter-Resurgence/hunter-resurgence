@@ -172,7 +172,7 @@ public sealed class ClientCopiesTests : IDisposable
         var probe = Probe();
         using var stuck = probe.Start("--type=gpu-process");
         Func<int, bool> denied = id => id == stuck.Id;
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         try
         {
             var copy = Assert.Single(ClientCopies.Read(probe.Exe, endDenied: denied));
@@ -254,7 +254,7 @@ public sealed class ClientCopiesTests : IDisposable
             Assert.SkipUnless(ClientCopies.ExitCodeOf(hidden.Id) is null, "this account may open any process (an administrator with the debug privilege), so the denial cannot be had here");
             Assert.True(GameFiles.ClientRunning(probe.Exe)); // a process the launcher cannot open is never taken as ended
             Assert.Single(GameFiles.ClientProcesses(probe.Exe));
-            var log = new GooseCallTests.Lines();
+            var log = new LogLines();
 
             var copy = Assert.Single(ClientCopies.Read(probe.Exe));
 

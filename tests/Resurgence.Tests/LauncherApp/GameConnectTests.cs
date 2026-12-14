@@ -55,7 +55,7 @@ public class GameConnectTests
     public void TheRealOffsetsAreTheGameClientsStatusAndErrorBesideIt()
     {
         // as decimal offsets, like the patches' constants: the client pointer, the connection and the game client, then the request's status (the error follows it)
-        Assert.Equal(new GameConnect(LogLock.Known.ExeSha256, 16310264, 216, 328, 628), GameConnect.Known);
+        Assert.Equal(new GameConnect(KnownExe.Sha256, 16310264, 216, 328, 628), GameConnect.Known);
         // past the game's own connect, send and receive time-outs (30, 30 and 60 s)
         Assert.Equal(TimeSpan.FromSeconds(150), GameConnect.Within);
     }

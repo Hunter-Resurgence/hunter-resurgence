@@ -4,7 +4,6 @@ using System.Reflection.PortableExecutable;
 using System.Text;
 using Microsoft.Extensions.Logging;
 using Resurgence.Services;
-using static Resurgence.Launcher.LogLock;
 
 namespace Resurgence.Launcher;
 
@@ -19,6 +18,9 @@ public static class HrCore
 {
     /// <summary>The DLL the game loads: next to the launcher's exe.</summary>
     public static string DllPath => Path.Combine(AppContext.BaseDirectory, "hr_core.dll");
+
+    /// <summary>The DLLs of the game's folder the crash reporter is made of: both must be the clean files (<see cref="CleanDlls.Clean"/>).</summary>
+    public static readonly string[] ReporterDlls = ["sentry.dll", "SentryProxy.dll"];
 
     /// <summary>The block's <c>flags</c>: the start's choices.</summary>
     public static class Flag
@@ -333,6 +335,9 @@ public static class HrCore
 
     /// <summary>Writes and reads back.</summary>
     static bool WriteBack(ISuspendedGame game, uint at, byte[] bytes) => game.Write(at, bytes) && game.Read(at, bytes.Length) is { } back && back.AsSpan().SequenceEqual(bytes);
+
+    static byte[] D(uint value) => BitConverter.GetBytes(value);
+    static byte[] H(string hex) => Convert.FromHexString(hex.Replace(" ", ""));
 
     static uint U32(byte[] b, int at = 0) => BinaryPrimitives.ReadUInt32LittleEndian(b.AsSpan(at));
     static void Put(byte[] b, int at, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(b.AsSpan(at), value);

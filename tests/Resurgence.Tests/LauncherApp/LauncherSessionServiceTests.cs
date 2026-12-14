@@ -240,7 +240,7 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     [Fact]
     public async Task ABrowserThatCannotBeOpenedKeepsWaitingLogsTheErrorAndTheCopiedAddressSignsIn()
     {
-        var (cookie, log, opened, answers) = (new ServerCookie(), new GooseCallTests.Lines(), new List<string>(), new List<string>());
+        var (cookie, log, opened, answers) = (new ServerCookie(), new LogLines(), new List<string>(), new List<string>());
         var service = Make(cookie, _ => throw new System.ComponentModel.Win32Exception(1155), log: log);
         Assert.Null(service.BrowserSignInUrl);
 
@@ -266,7 +266,7 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     [Fact]
     public async Task AFailedOpenThatIsNotAWin32ErrorIsLoggedWithoutACode()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var service = Make(new ServerCookie(), _ => throw new InvalidOperationException(), log: log);
 
         var wait = service.SignInWithBrowserAsync();
@@ -354,7 +354,7 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     public async Task ARefusedSavedSessionIsSignedOutOnceAndLoggedWithoutItsValue()
     {
         File.WriteAllBytes(File_, ProtectedData.Protect("stale"u8.ToArray(), null, DataProtectionScope.CurrentUser));
-        var (cookie, log) = (new ServerCookie(), new GooseCallTests.Lines());
+        var (cookie, log) = (new ServerCookie(), new LogLines());
         var service = Make(cookie, log: log);
         Assert.Equal("stale", cookie.Value);
 

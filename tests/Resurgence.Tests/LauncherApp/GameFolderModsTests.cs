@@ -49,7 +49,7 @@ public sealed class GameFolderModsTests : IDisposable
     public void MovedOutAndBackTheFilesAreByteIdenticalAndNothingIsDeleted()
     {
         var before = Everywhere();
-        var lines = new GooseCallTests.Lines();
+        var lines = new LogLines();
 
         var moved = GameFolderMods.Move(Game, Root, new DateTimeOffset(2026, 12, 1, 18, 4, 5, TimeSpan.Zero), lines, clean);
 

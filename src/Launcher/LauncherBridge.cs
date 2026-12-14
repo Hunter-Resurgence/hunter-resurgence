@@ -37,7 +37,7 @@ namespace Resurgence.Launcher;
 /// <param name="modsWithin">An abort (exit code 3221226505) within this long of the start, with files in the game folder a clean install does not have, is cause <c>mods</c> (<see cref="ModsWithin"/>, 60 s).</param>
 /// <param name="prefs">The launcher's choices: the answer to the "Extra files" dialog and the files it is not asked again for (<see cref="Prefs.ModsAnswer"/>, <see cref="Prefs.ModsIgnored"/>); null: the mock's.</param>
 /// <param name="savePrefs">Writes <paramref name="prefs"/> to launcher.json.</param>
-/// <param name="dpiAware">Whether Windows treats the exe as DPI-aware (<see cref="DpiCompat.Aware"/>); false: a Borderless start does not use the frameless start patch (<see cref="FramelessStart"/>). Null: it does.</param>
+/// <param name="dpiAware">Whether Windows treats the exe as DPI-aware (<see cref="DpiCompat.Aware"/>); false: a Borderless start does not use the frameless start patch hr_core applies (docs/hr-core.md). Null: it does.</param>
 /// <param name="legacyDue">After a session of a game this launcher started (its connection, how long it ran): whether the removal of the old connection setup runs now (<see cref="LegacyCleanup.Due"/>, <see cref="GameExit.LegacyCleanup"/>); null: never.</param>
 /// <param name="dxvk">The Vulkan renderer (docs/launcher.md#vulkan-renderer-dxvk, <see cref="Launcher.Dxvk"/>): decided and put in the game folder before each start; a game that closes while it starts on DXVK turns it off for this PC (<see cref="GameExit.DxvkOff"/>). Null: never.</param>
 public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge rest, Func<string, bool> isRunning, Func<ProcessStartInfo, GameProcess?> start, SteamProbes steam, string? steamAppId, Func<bool>? restart = null, TimeSpan? poll = null, TimeSpan? appearWithin = null,
@@ -79,7 +79,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     /// <summary>
     /// The client's arguments: the switch that turns the game's crash reporter off (<see cref="NoCrashReports"/>: no hosts block sends its reports, with the player's id, to the original third-party service any more; the start patches the
-    /// reporter's call to send them to the community server instead, <see cref="CrashRedirect"/>), the switches for the game's browser (<see cref="BrowserSwitches"/>; the game's own parser reads only the tokens that start with <c>/</c>, its browser
+    /// reporter's call to send them to the community server instead, a fix hr_core applies: docs/hr-core.md), the switches for the game's browser (<see cref="BrowserSwitches"/>; the game's own parser reads only the tokens that start with <c>/</c>, its browser
     /// the ones that start with <c>--</c>), the server, a random number with bit 128 clear, and <c>/steam</c> when the game starts with Steam.
     /// </summary>
     public static string Arguments(string url, int param, bool steam) => $"{NoCrashReports} {BrowserSwitches} /connect:{url} /param:{param & int.MaxValue & ~128}{(steam ? " /steam" : "")}";
@@ -812,7 +812,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         GameProcess.StartError = 0;
         GameProcess.LodgePatches = false;  // a start that is not patched must not inherit the last one's answer
         var redirected = false;
-        // a Borderless start creates the game's window without a frame (FramelessStart) when Windows treats the exe as DPI-aware (a game that is not is scaled by Windows at a display scaling above 100%, so a
+        // a Borderless start creates the game's window without a frame (hr_core's frameless start patch) when Windows treats the exe as DPI-aware (a game that is not is scaled by Windows at a display scaling above 100%, so a
         // window created at the monitor's size is not guaranteed there); the flag is cleared again so no other start on this thread inherits it
         var frameless = borderless && (dpiAware?.Invoke(g.ClientExe) ?? true);
         if (borderless && !frameless) log?.LogInformation("The frameless start patch is not used: Windows does not treat the game as DPI-aware (a scaling choice of the player's on the exe, or the launcher's flag could not be written)");

@@ -33,7 +33,7 @@ public sealed class Prefs
     public string? ModsAnswer { get; set; }
     /// <summary>The public name the server announced last for direct starts (<c>direct_host</c> of <c>GET /stats/game</c>); null: direct starts are off, or were never announced (the game then does not start). Used when the server does not answer.</summary>
     public string? DirectHost { get; set; }
-    /// <summary>The server's remote switch of a direct start's decompression patch (<see cref="Launcher.Decompression"/>) as it was last read: false when <c>GET /stats/game</c> answered <c>"compression": false</c>, true when the field was missing. Used when the server does not answer.</summary>
+    /// <summary>The server's remote switch of a direct start's decompression patch (applied by hr_core, docs/hr-core.md) as it was last read: false when <c>GET /stats/game</c> answered <c>"compression": false</c>, true when the field was missing. Used when the server does not answer.</summary>
     public bool Compression { get; set; } = true;
     /// <summary>The Game settings were saved once: the first game start no longer asks for them.</summary>
     public bool GameSettingsSaved { get; set; }

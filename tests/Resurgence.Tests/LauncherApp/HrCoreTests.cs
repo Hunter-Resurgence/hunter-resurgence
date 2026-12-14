@@ -304,7 +304,7 @@ public class HrCoreTests
         using var dir = new TempDir("hr-core-");
         var game = Exe();
         game.Init = Answer(status, report);
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         Assert.Equal(new HrCore.Outcome(false, refused, Tampered: tampered), HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host), log, Dll(dir)));
         Assert.True(game.Killed);
         Assert.Equal(0u, game.U32(game.Block + HrCore.GoAt));
@@ -346,7 +346,7 @@ public class HrCoreTests
         using var dir = new TempDir("hr-core-");
         var game = Exe();
         game.Init = Answer(HrCore.Status.Done, report);
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var outcome = HrCore.Start(game, new(HrCore.Flag.Direct | HrCore.Flag.ReporterOff, Canonical, Host), log, Dll(dir));
         Assert.True(outcome.Resumed);
         return (log.Seen, log.Levels, outcome);
@@ -403,7 +403,7 @@ public class HrCoreTests
         var launch = new GameLaunch("srv://x", new byte[16], "launch-1", [9]);
         var starts = new List<(GameLaunch Launch, long Now)>();
         LauncherBridge Bridge(ServerClock? c, GameStart start) => new(() => new(dir.Path, exe), new MockLauncherBridge(NullLogger<MockLauncherBridge>.Instance), _ => false, _ => throw new InvalidOperationException("every start is direct"),
-            LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), history: history, startWithSteam: () => false, clock: c, direct: new(new Prefs { DirectHost = Host }, () => { }, Canonical, _ => LogLock.Known.ExeSha256),
+            LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), history: history, startWithSteam: () => false, clock: c, direct: new(new Prefs { DirectHost = Host }, () => { }, Canonical, _ => KnownExe.Sha256),
             startDirect: (_, host, l, now) => { Assert.Equal(Host, host); starts.Add((l, now)); return start; });
 
         Assert.Equal("Launch.UnknownGame", Bridge(clock, new(null, Tampered: true)).StartGame(launch).Error);
@@ -430,7 +430,7 @@ public class HrCoreTests
         ProcessStartInfo Info() => new(probe, $"\"{marker}\"") { WorkingDirectory = dir.Path };
         Assert.NotNull(HrCore.InitRva(dll));
 
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var game = SuspendedProcess.Create(Info(), log)!;
         var (resumed, refused, _) = GameProcess.Patch(game, null, log, dll: dll);
         Assert.Null(refused);

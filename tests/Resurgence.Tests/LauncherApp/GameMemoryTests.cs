@@ -52,9 +52,9 @@ public class GameMemoryTests
     }
 
     /// <summary>A game that runs for <paramref name="ticks"/> memory readings and then exits (the exit code is known after them).</summary>
-    static (LauncherBridge Bridge, GooseCallTests.Lines Log, Func<int> Reads) Watch(Func<GameMemory?> memory, int ticks, TimeSpan? every = null, Action? dispose = null)
+    static (LauncherBridge Bridge, LogLines Log, Func<int> Reads) Watch(Func<GameMemory?> memory, int ticks, TimeSpan? every = null, Action? dispose = null)
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var reads = 0;
         var polls = 0;
         var game = new GameProcess(() => true, () => reads > ticks || every is not null && ++polls > ticks ? 0 : null, dispose) { Memory = () => { reads++; return memory(); } };
