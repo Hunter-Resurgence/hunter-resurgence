@@ -1360,9 +1360,9 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
 
         var begun = await Begin("web.test");
         var back = await Return("web.test", begun);
-        Problem(back, "banned");  // the URL carries no reason: a link anyone makes could
-        var shown = JsonNode.Parse((await Pending("web.test", begun.Login)).Body)!;  // this browser's sign-in gives the page the operator's reason
-        Assert.Equal(("banned", "test reason"), ((string)shown["step"]!, (string)shown["reason"]!));
+        Problem(back, "banned");
+        var shown = JsonNode.Parse((await Pending("web.test", begun.Login)).Body)!;  // this browser's sign-in knows it is banned, never why
+        Assert.Equal(("banned", ""), ((string)shown["step"]!, (string)shown["reason"]!));
         Assert.Equal(404, (await Pending("web.test", "0000")).Status);  // another browser gets none
         Assert.Null(Cookie(back, "hr_session"));
         Assert.Null(state.Store.AccountBySteam("99999999999999991"));  // no account was made

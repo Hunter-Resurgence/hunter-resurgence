@@ -186,16 +186,5 @@ public sealed class SmallDialogsTests : UiPageContext
     {
         var cut = Render<SignInProblem>(p => p.Add(c => c.Reason, reason));
         Assert.Equal(T(key), cut.Find("p").TextContent);
-        Assert.Empty(cut.FindAll("p.ban-reason"));
-    }
-
-    [Fact]
-    public void ABannedPlayerReadsTheOperatorsReasonOnlyWhenThereIsOne()
-    {
-        var cut = Render<SignInProblem>(p => p.Add(c => c.Reason, "banned").Add(c => c.Why, "Cheating."));
-        Assert.Equal(T("SignInPage.Problem.Banned"), cut.Find("p").TextContent);
-        Assert.Equal($"{T("SignInPage.Problem.BanReason")} Cheating.", cut.Find("p.ban-reason").TextContent);
-
-        Assert.Empty(Render<SignInProblem>(p => p.Add(c => c.Reason, "banned").Add(c => c.Why, "  ")).FindAll("p.ban-reason"));
     }
 }

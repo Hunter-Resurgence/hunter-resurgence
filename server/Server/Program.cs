@@ -52,7 +52,7 @@ const string AdminUsage = """
     It prints one JSON line per account and species that changes (account, species, name, trackingBefore, trackingAfter, spottingBefore, spottingAfter: the numbers of Skill/list) and a total line (accounts, rows, skipped, applied); `skipped` counts the qualifying accounts with no statistics row. Without --apply nothing is written and no write lock is taken; --apply changes each account in one transaction and marks its restore (a line in its report), so a second run lists nothing. It opens an existing database of this schema: a missing one or an older schema is refused (start the server once to migrate it), nothing is created or migrated. Run it once, with the server stopped, after `backup` (docs/server.md#restore-skills).
     admin weapon-families prints the table of every weapon item of the catalogue (Markdown, ascending by id): id, name, finish, the family (its representative's id) and why the item is in it (name, chain, shares, alone), then a count line. It writes nothing and the same catalogue prints the same bytes (docs/server.md#weapon-families).
     admin mission-weapons <folder> writes the two audit tables of the weapons the mission objectives accept into the folder: mission-objectives.md (every objective, its weapon condition and the accepted weapons) and weapon-missions.md (every weapon and the objectives that accept it). A community server's catalogue only; the same catalogue gives the same bytes (docs/server.md#weapons-of-a-mission).
-    admin ban <account: user id or handle | Steam id (17 digits)> [reason] [--with-ips] bans the Steam id for good (no sign-in with it, deleting the account does not lift it) and sets banned on its current account, if any. The player reads the reason on the sign-in page: write it for him. --with-ips also bans every address the account used in the stored window (an IPv6 address as its /64), as ban-ip does.
+    admin ban <account: user id or handle | Steam id (17 digits)> [reason] [--with-ips] bans the Steam id for good (no sign-in with it, deleting the account does not lift it) and sets banned on its current account, if any. The reason is private to the operator (kept in banned_steam, never shown to the player). admin ban --list prints the bans in force (Steam id, time, reason). --with-ips also bans every address the account used in the stored window (an IPv6 address as its /64), as ban-ip does.
     admin unban <Steam id> lifts the ban of the Steam id and of its account; the ban stays on record, the review list shows it on a claim of that Steam id.
     admin signout <account: user id or handle | Steam id (17 digits)> ends every cookie session (website, launcher) and every game token of the account, as the player's own "Sign out everywhere" does (docs/server.md#session-guard): a running game fails its next request. Nothing else is changed; the player signs in again with Steam.
     admin devices <account: user id or handle | Steam id (17 digits)> lists the account's cookie sessions (id, kind, browser or launcher version, language, first and last use) and the read counts of its last 14 days (day, reads, busiest minute).
@@ -1021,6 +1021,17 @@ void Admin(string[] a)
         var locks = loaded.Store.LockLines();
         foreach (var line in locks) Console.WriteLine(line);
         if (locks.Count == 0) Console.WriteLine("nothing is locked");
+        return;
+    }
+    if (a is ["ban", "--list"])
+    {
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        var bans = loaded.Store.ActiveBans();
+        foreach (var (steam, ts, reason) in bans)
+            Console.WriteLine($"{steam}\t{DateTimeOffset.FromUnixTimeSeconds(ts).ToString("u", CultureInfo.InvariantCulture)}\t{(reason == "" ? "-" : reason)}");
+        if (bans.Count == 0) Console.WriteLine("no banned Steam id");
         return;
     }
     if (a.Length > 0 && a[0] == "ban")

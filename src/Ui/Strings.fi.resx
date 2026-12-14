@@ -1701,7 +1701,6 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Tämä kirjautumislinkki ei kelpaa. Aloita alusta launcherista tai varmuuskopiotyökalusta.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam ei vahvistanut kirjautumista. Aloita alusta.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Tämä Steam-tili on estetty, eikä sillä voi kirjautua sisään.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Syy:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Tämä lomake ei ole tältä palvelimelta.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Tämä kirjautuminen on jo vahvistettu.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Tämä tili on lukittu. Ota meihin yhteyttä Discordissa.</value></data>

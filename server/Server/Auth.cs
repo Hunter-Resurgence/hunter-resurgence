@@ -246,7 +246,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>One sign-in in progress in one browser. Steam: set when Steam confirmed the id. Account: set when the
     /// account exists (first sign-in: after the name). Link: the launcher waiting for it, if any. App: the app on this PC that asked for it, if any.
     /// Typed, Old and Error: the last name form and what was wrong with it, for the website's page to show again (Typed also holds the name suggested from the Steam persona).
-    /// Banned: the operator's ban reason ("" without one) once the Steam id turned out banned; the sign-in goes no further and /auth/pending gives the reason to this browser only.</summary>
+    /// Banned: set once the Steam id (or its address) turned out banned; the sign-in goes no further. The operator's ban reason is never kept here: the player does not read it.</summary>
     sealed class Login(string id, string next, string? link, AppRequest? app, DateTimeOffset expires)
     {
         public readonly string Id = id, Next = next;
@@ -259,7 +259,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         public string? Error;
         /// <summary>The archived profile of the old name the last refused form carried (as <see cref="Card"/>), so the page shows it again without a new lookup.</summary>
         public JsonObject? Card;
-        public string? Banned;
+        public bool Banned;
     }
 
     /// <summary>What an app (the launcher or the backup tool) sent to the start route: SHA-256 of its secret verifier, the port it listens on at 127.0.0.1, and its random state.</summary>
@@ -337,11 +337,11 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         return Problem(r, "locked");
     }
 
-    /// <summary>The problem page of a banned Steam id. The reason stays in this browser's sign-in (/auth/pending), never in the URL: a link someone else made shows no reason.</summary>
-    Reply Banned(Req r, Login login, string steamId, string? why)
+    /// <summary>The problem page of a banned Steam id. The ban's reason is the operator's: it reaches no page, URL or answer of the player.</summary>
+    Reply Banned(Req r, Login login, string steamId)
     {
         login.Steam = steamId;
-        login.Banned = why ?? "";
+        login.Banned = true;
         logins[login.Id] = login;
         NoteBanAttempt(login, steamId);
         return Problem(r, "banned");
@@ -351,7 +351,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     Reply BannedAddress(Req r, Login login, string steamId)
     {
         login.Steam = steamId;
-        login.Banned = "";
+        login.Banned = true;
         logins[login.Id] = login;
         var route = login.App is not null ? "app" : login.Link is not null ? "launcher link" : "web";
         Log($"banned sign-in {now():u} steam {steamId} account {Store.AccountBySteam(steamId)?.ToString() ?? "none"} route {route} address ban");
@@ -463,8 +463,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             logins.TryRemove(id, out _);
             return Problem(r, "steam");
         }
-        if (Store.BanReason(steamId) is { } why)  // a banned Steam id signs nothing in and makes no account, whether or not an account of it exists
-            return Banned(r, login, steamId, why);
+        if (Store.IsBanned(steamId))  // a banned Steam id signs nothing in and makes no account, whether or not an account of it exists
+            return Banned(r, login, steamId);
         if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, steamId);  // a banned address signs nothing in, with any Steam id
         if (Store.SteamLocked(steamId)) return Locked(r, login);  // nor a locked Steam id, whether or not an account of it exists
         login.Steam = steamId;
@@ -497,7 +497,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (Store.ResolveWebSession(cookie) is null)  // a banned or locked account gets no session
         {
             Store.DeleteWebSession(cookie);
-            return Store.SteamLocked(login.Steam!) ? Locked(r, login) : Banned(r, login, login.Steam!, Store.BanReason(login.Steam!));
+            return Store.SteamLocked(login.Steam!) ? Locked(r, login) : Banned(r, login, login.Steam!);
         }
         return Redirect(login.Next, Set(SessionCookie, cookie, "/", Lifetimes.CookieAge), Clear(LoginCookie, "/"));
     }
@@ -510,8 +510,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (r.Header("X-Requested-With") is null) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
         if (Current(r) is not { Steam: not null } login || login.Link is { } link && !links.ContainsKey(link))
             return Json(404, new JsonObject { ["status"] = "expired" });
-        if (login.Banned is { } reason)
-            return Json(200, new JsonObject { ["step"] = "banned", ["csrf"] = "", ["reason"] = reason });
+        if (login.Banned)
+            return Json(200, new JsonObject { ["step"] = "banned", ["csrf"] = "", ["reason"] = "" });  // the reason is the operator's
         if (login.Account is not { } account)
             return Json(200, new JsonObject
             {
@@ -534,9 +534,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     {
         if (Current(r) is not { Steam: { } steamId, Account: null } login)
             return Problem(r, "expired");
-        if (login.Banned is not null) return Problem(r, "banned");  // a refused sign-in (of its address too) goes no further, whatever the form says
-        if (Store.BanReason(steamId) is { } why)  // banned between the Steam round trip and the form
-            return Banned(r, login, steamId, why);
+        if (login.Banned) return Problem(r, "banned");  // a refused sign-in (of its address too) goes no further, whatever the form says
+        if (Store.IsBanned(steamId))  // banned between the Steam round trip and the form
+            return Banned(r, login, steamId);
         if (state.Ips.Banned(r.Ip)) return BannedAddress(r, login, steamId);  // or its address was
         if (Store.SteamLocked(steamId)) return Locked(r, login);  // or it was locked
         if (Store.AccountBySteam(steamId) is { } existing)  // another tab of this sign-in was faster
@@ -615,9 +615,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string k) => form.TryGetValue(k, out var v) ? v[0] : "";
-        if (Current(r) is not { Steam: not null, Account: null, Banned: null } login || claims is not { Enabled: true } || F("csrf") != login.Id)
+        if (Current(r) is not { Steam: not null, Account: null, Banned: false } login || claims is not { Enabled: true } || F("csrf") != login.Id)
             return Json(404, new JsonObject { ["status"] = "expired" });
-        if (Store.BanReason(login.Steam) is not null || Store.SteamLocked(login.Steam)) return Json(404, new JsonObject { ["status"] = "expired" });  // as the name form: a banned or locked Steam id gets nothing
+        if (Store.IsBanned(login.Steam) || Store.SteamLocked(login.Steam)) return Json(404, new JsonObject { ["status"] = "expired" });  // as the name form: a banned or locked Steam id gets nothing
         if (!claims.SpendFor(login.Steam)) return Json(429, new JsonObject { ["status"] = "limit" });
         if (claims.Peek(F("old").Trim()) is not { } p) return Json(200, new JsonObject { ["found"] = false });
         return Json(200, Card(p));
@@ -638,7 +638,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         if (Current(r) is not { Account: { } account } login || (login.Link is null && login.App is null)
             || (login.Link is { } code && !links.ContainsKey(code)))
             return Problem(r, "expired");
-        if (login.Banned is not null) return Problem(r, "banned");  // a refused confirmation is final: a second one from an allowed address completes nothing
+        if (login.Banned) return Problem(r, "banned");  // a refused confirmation is final: a second one from an allowed address completes nothing
         if (r.Method == "GET") return Redirect(Page(r, "confirm"));
         if (!OwnPost(r) || (Py.ParseQs(Encoding.UTF8.GetString(r.Body)).TryGetValue("csrf", out var csrf) ? csrf[0] : "") != login.Id)
             return Problem(r, "form");
