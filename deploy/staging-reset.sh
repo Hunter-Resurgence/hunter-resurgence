@@ -31,7 +31,12 @@ ctr() {
 		-v "web_serverbackups:$backups:ro" -v "web_serverdata:$prod:ro" -v "$prod_settings:$settings:ro" \
 		-v "$sdir:$scratch" -v "staging_serverdata:$data" "$image" "$@"
 }
-stop() { docker compose stop staging-server staging-web; }
+# stops the containers of the compose project staging by their label, not through compose.yml and .env: a file that does not load must not keep the data from being emptied
+stop() {
+	ids=$(docker ps -q --filter label=com.docker.compose.project=staging) || return 1
+	# shellcheck disable=SC2086 # container ids
+	[ -z "$ids" ] || docker stop $ids
+}
 
 program() {
 	cat <<'PY'

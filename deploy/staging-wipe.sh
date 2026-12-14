@@ -12,7 +12,12 @@ py=python data=/data sdir=$dir/scratch now=
 
 # runs a command in a container as the server's user, with the staging volume only (production's volumes are not mounted)
 ctr() { docker run --rm -i --user 1654 -v "staging_serverdata:$data" "$image" "$@"; }
-stop() { docker compose stop staging-server staging-web; }
+# stops the containers of the compose project staging by their label, not through compose.yml and .env: a file that does not load must not keep the data from being emptied
+stop() {
+	ids=$(docker ps -q --filter label=com.docker.compose.project=staging) || return 1
+	# shellcheck disable=SC2086 # container ids
+	[ -z "$ids" ] || docker stop $ids
+}
 
 # prints empty (no data), keep (a valid expires-at in the future) or wipe
 program() {
