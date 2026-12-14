@@ -138,8 +138,35 @@ jobs:
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config -q
           # a deploy waits 10 s for each container that ignores SIGTERM (#1308): these two are shell loops and a plain server, so docker's init is PID 1 and passes it on
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -e '.services.natpt.init and .services["server-backup"].init' > /dev/null
+      # the staging copy (docs/deploy.md): digest references only, its own network by name, no published port, every mount known: the only read-write ones are its own volumes,
+      # production's punch-through list is the one external volume (read-only), the binds are the six paths of SERVER_DIR and ./config (never the whole folder), read-only and never created when missing
+      - name: Check the staging compose file
+        run: |
+          sha=$(printf '0%.0s' $(seq 64))
+          export WEB_IMAGE="ghcr.io/owner/repo-web@sha256:$sha" SERVER_IMAGE="ghcr.io/owner/repo-server@sha256:$sha" SERVER_DIR=/home/deploy/server
+          docker compose -f deploy/compose.staging.yml config -q
+          if env -u SERVER_DIR docker compose -f deploy/compose.staging.yml config -q 2> /dev/null; then echo 'an unset SERVER_DIR must fail'; exit 1; fi
+          docker compose -f deploy/compose.staging.yml config --format json | jq -e --arg s "$SERVER_DIR" --arg c "$PWD/deploy/config" '
+            .name == "staging"
+            and (.networks | keys) == ["staging-edge"]
+            and .networks["staging-edge"].name == "staging-edge"
+            and ([.services[].networks | keys[]] | unique) == ["staging-edge"]
+            and ([.services[] | has("ports")] | any | not)
+            and ([.services[].image | test("@sha256:[0-9a-f]{64}$")] | all)
+            and .services["staging-server"].environment.SERVER_STAGING == "1"
+            and ([.volumes[] | select(.external) | .name] == ["web_natptstate"])
+            and ([.volumes[] | select(.external | not) | (.name // "")] | all(startswith("staging_")))
+            and (([.services[].volumes[] | select(.read_only != true) | .source] | unique) - ["serverdata", "dataprotection"] == [])
+            and ([.services[].volumes[] | select(.type == "bind")] | all(.read_only == true and ((.bind.create_host_path // false) | not)))
+            and (([.services[].volumes[] | select(.type == "bind") | .source] | unique | sort) == ([$c] + ["install", "mirror", "images", "avatar-uploads", "geoip.mmdb", "variants.json"] | map(if . == $c then . else "\($s)/\(.)" end) | sort))
+          ' > /dev/null
       - name: Check the shell scripts
-        run: shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
+        run: |
+          shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
+          # the staging scripts check themselves on a synthetic database, no docker (the guard can go once they are on main)
+          for f in deploy/staging-reset.sh deploy/staging-wipe.sh; do
+            if [ -f "$f" ]; then shellcheck "$f"; sh "$f" --selftest; fi
+          done
       - name: Workflow scripts
         run: node --test .github/scripts/*.test.mjs
       # iptables and curl are stubs that log their calls: no ranges from Cloudflare must change nothing
@@ -327,6 +354,67 @@ jobs:
             [ "${got%% *}" = 200 ] || { echo "$probe got ${got%% *}, want 200"; exit 1; }
           done
           echo restart ok
+      # the real Caddyfile with deploy/sites/staging.caddy.example, unedited, as its sites/staging.caddy, and 172.30.20.9 standing for a Cloudflare edge (added to trusted_proxies), in front of stub
+      # backends at the fixed addresses of compose.staging.yml: the routes of the main Caddyfile, and only the operator's address (CF-Connecting-IP of a trusted peer) let in, a spoofed header from an
+      # untrusted peer refused; a container of an edge-like network that Caddy is also on cannot reach the staging services (the signed-in website page is the roll-out's check, docs/deploy.md)
+      - name: Staging proxy routes
+        run: |
+          # the matchers that route the server's paths are copies of the main Caddyfile's
+          m() { grep -E '^[[:space:]]*(@server_paths path|@game header|path /leaderboards|not header Accept)' "$1" | sed 's/^[[:space:]]*//'; }
+          [ "$(m deploy/Caddyfile | wc -l)" = 4 ]
+          diff <(m deploy/Caddyfile) <(m deploy/sites/staging.caddy.example)
+          dir=$(mktemp -d)
+          openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=site.test -addext 'subjectAltName=DNS:site.test,DNS:*.site.test' -keyout "$dir/origin.key" -out "$dir/origin.pem" -days 1 2> /dev/null
+          sed 's#trusted_proxies static #trusted_proxies static 172.30.20.9/32 #' deploy/Caddyfile > "$dir/Caddyfile"
+          grep -q 'trusted_proxies static 172.30.20.9/32 ' "$dir/Caddyfile"
+          cp deploy/sites/staging.caddy.example "$dir/staging.caddy"
+          chmod 644 "$dir"/*
+          docker network create --subnet 172.30.20.0/24 staging-ci > /dev/null
+          docker network create --subnet 172.30.30.0/24 edge-ci > /dev/null
+          stub() { # a backend that answers its name, the Host, the X-Game-Host and the X-Forwarded-For that reached it
+            printf '%s\n' ':8080 {' "respond \"$1 {host} [{header.X-Game-Host}] {header.X-Forwarded-For}\"" '}' > "$dir/stub-$1"
+            docker run -d --name "staging-ci-$1" --network staging-ci --ip "$2" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" caddy:2.11 > /dev/null
+          }
+          stub staging-web 172.30.20.3
+          stub staging-server 172.30.20.4
+          docker run -d --name staging-ci-caddy --network staging-ci --ip 172.30.20.2 -e SITE_DOMAIN=site.test \
+            -v "$dir/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir/staging.caddy:/etc/caddy/sites/staging.caddy:ro" -v "$dir:/certs:ro" caddy:2.11 > /dev/null
+          docker network connect edge-ci staging-ci-caddy
+          curl_from() { # the network and address the request comes from, then curl's arguments
+            net=$1 from=$2; shift 2
+            docker run --rm --network "$net" --ip "$from" curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 \
+              --resolve staging.site.test:443:172.30.20.2 --resolve play-staging.site.test:443:172.30.20.2 "$@"
+          }
+          check() { # the address the request comes from, what must answer, curl's arguments
+            from=$1 want=$2; shift 2
+            got=$(curl_from staging-ci "$from" "$@")
+            [ "$got" = "$want" ] || { echo "$from: $* went to '$got', want '$want'"; exit 1; }
+          }
+          cf='CF-Connecting-IP: 203.0.113.7'
+          check 172.30.20.9 'staging-web staging.site.test [] 203.0.113.7' -H "$cf" https://staging.site.test/
+          check 172.30.20.9 'staging-server staging.site.test [] 203.0.113.7' -H "$cf" -X POST https://staging.site.test/auth/link
+          check 172.30.20.9 'staging-server staging.site.test [] 203.0.113.7' -H "$cf" https://staging.site.test/hunters/someone
+          check 172.30.20.9 'staging-server staging.site.test [game.test] 203.0.113.7' -H "$cf" -H 'X-Game-Host: game.test' https://staging.site.test/anything
+          check 172.30.20.9 'staging-server staging.site.test [] 203.0.113.7' -H "$cf" https://staging.site.test/leaderboards/lanebandit
+          check 172.30.20.9 'staging-web staging.site.test [] 203.0.113.7' -H "$cf" -H 'Accept: text/html' https://staging.site.test/leaderboards/lanebandit
+          check 172.30.20.9 'staging-server play-staging.site.test [] 203.0.113.7' -H "$cf" -H 'X-Game-Host: game.test' https://play-staging.site.test/v1/json/x
+          # refused: another address in the header, none (the peer's own address), a spoofed header from a peer that is not Cloudflare's
+          for url in https://staging.site.test/ https://staging.site.test/auth/link https://play-staging.site.test/client; do
+            check 172.30.20.9 403 -H 'CF-Connecting-IP: 198.51.100.8' -o /dev/null -w '%{http_code}' "$url"
+            check 172.30.20.9 403 -o /dev/null -w '%{http_code}' "$url"
+            check 172.30.20.10 403 -H "$cf" -o /dev/null -w '%{http_code}' "$url"
+          done
+          # the edge-like network: Caddy answers there (refusing this visitor), the staging services cannot be reached
+          edge_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "edge-ci").IPAddress}}' staging-ci-caddy)
+          got=$(docker run --rm --network edge-ci --ip 172.30.30.9 curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 --resolve "staging.site.test:443:$edge_ip" -o /dev/null -w '%{http_code}' https://staging.site.test/)
+          [ "$got" = 403 ] || { echo "Caddy on the edge-like network answered '$got', want 403"; exit 1; }
+          for addr in 172.30.20.3 172.30.20.4; do
+            rc=0
+            docker run --rm --network edge-ci curlimages/curl:8.11.1 -s --connect-timeout 3 -o /dev/null "http://$addr:8080/" || rc=$?
+            # curl's own failure to connect (7) or its timeout (28); a docker error or a reply is not "cannot reach"
+            [ "$rc" = 7 ] || [ "$rc" = 28 ] || { echo "$addr from the edge-like network: curl exit $rc, want 7 or 28"; exit 1; }
+          done
+          echo staging routes ok
   # the website's container image (deploy/): builds, starts, serves the banner, the import map of shell.js and the search engine tags, lists Linux time zones, serves robots.txt, sends the security headers, and shows the operator's pictures from IMAGES_DIR
   docker:
     needs: changes
