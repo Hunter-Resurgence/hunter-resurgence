@@ -17,7 +17,7 @@ public static class Evidence
 
     // The columns that name an account by its id, in any table (a negative id: rows a ban moved). The tables are read from the schema at run time,
     // so a new table is kept when it uses one of these names; EvidenceTests fails for a table that names an account some other way, until it is added here.
-    static readonly string[] AccountColumns = ["account_id", "other_id", "host_id", "banned_id", "sender", "recipient", "blocker", "blocked", "reporter", "recruiter_id", "recruit_id"];
+    static readonly string[] AccountColumns = ["account_id", "other_id", "host_id", "banned_id", "sender", "recipient", "blocker", "blocked", "reporter", "recruiter_id", "recruit_id", "owner", "taker"];
 
     // Login secrets, never archived: the whole table `tokens`, and these columns (the cookie sessions' hashes, Discord's sealed tokens).
     static readonly HashSet<string> SecretColumns = ["web_sessions.hash", "discord_links.access_token", "discord_links.refresh_token"];
@@ -31,8 +31,9 @@ public static class Evidence
     }
 
     /// <summary>The columns of <paramref name="table"/> that name an account by id (<c>accounts.id</c> is its own).</summary>
+    // `messages.sender` is the notice sender (State.SYSTEM_SENDER), not an account: a restored account may hold that id, and the notices of others are not its own.
     internal static List<string> NamedBy(string table, IEnumerable<string> columns) =>
-        table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c))];
+        table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
     /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.</summary>
     public static string Write(Store store, string dataDir, long account, DateTimeOffset now)

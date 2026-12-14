@@ -185,7 +185,7 @@ public static class AccountApi
                 if (!form.TryGetValue("confirm", out var c) || c[0] != "delete")
                     return Refuse(400, "invalid", "Deleting needs confirm=delete.");
                 if (uploads.Busy(account) || reports.Busy(account)) return Refuse(429, "busy", "An upload or report of yours is still being processed. Try again in a minute.");
-                string? kept;
+                Uploads.EvidenceKept kept;
                 try
                 {
                     kept = uploads.KeepEvidence(account);  // before Discord's unlink, which deletes the link row

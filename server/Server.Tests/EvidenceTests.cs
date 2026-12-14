@@ -94,6 +94,70 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestTheRowsOfAnotherMemberThatNameTheDeletedAccountAsOwnerOrTakerAreKept()
+    {
+        var (id, steam, _) = Player();
+        var (other, _, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        using (var con = state.Store.Open(other))
+        {
+            con.Exec("INSERT INTO harvest_links (account_id, individual, spawn, owner, kill_id) VALUES ($a, 5, 6, ?, 7)", id);  // the other member harvested the deleted account's kill
+            con.Exec("INSERT INTO photos (account_id, file, taker) VALUES ($a, 'shot.jpg', ?)", id);  // the deleted account took a shot of the other member's kill
+        }
+        Make().Delete(id);
+        var tables = Open(Only()).Db["tables"]!;
+        Assert.Single(tables["harvest_links"]!["rows"]!.AsArray());
+        Assert.Single(tables["photos"]!["rows"]!.AsArray());
+        Assert.True(state.Store.AccountExists(other));
+
+        var (third, thirdSteam, _) = Player();  // a third account's rows name neither
+        state.Store.HoldAccount(thirdSteam, null);
+        Make().Delete(third);
+        var thirdTables = Open(Directory.GetFiles(EvidenceDir, $"{third}-*.zip").Select(Path.GetFileName).Single()!).Db["tables"]!;
+        Assert.Null(thirdTables["harvest_links"]);
+    }
+
+    [Fact]
+    public void TestTheNoticeSenderOfMessagesIsNotAnAccountEvenWhenTheArchivedIdIsTheSame()
+    {
+        var (bystander, _, _) = Player();
+        using (var con = state.Store.Open(bystander))
+            con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, ?, 'notice for someone else', 1)", State.SYSTEM_SENDER);
+        var id = State.SYSTEM_SENDER;  // a restored account may hold the id the server gives its notices
+        state.CreateAccount(id, "restored", "76561190000003000");
+        state.Store.HoldAccount("76561190000003000", null);
+        using (var con = state.Store.Open(id))
+            con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, 5, 'own message', 2)");
+        Make().Delete(id);
+        var messages = Open(Directory.GetFiles(EvidenceDir, $"{id}-*.zip").Select(Path.GetFileName).Single()!).Db["tables"]!["messages"]!["rows"]!.AsArray();
+        Assert.Contains("own message", messages.Select(r => r!.ToJsonString()).Single());
+        Assert.DoesNotContain("notice for someone else", messages.ToJsonString());
+    }
+
+    [Fact]
+    public void TestAHoldPlacedAfterTheDecisionWritesNothingMore()
+    {
+        var (id, steam, _) = Player();
+        var up = Make();
+        var decided = up.KeepEvidence(id);  // before the Discord unlink: not held, no archive
+        Assert.Null(decided.Kind);
+        state.Store.HoldAccount(steam, null);  // the operator holds it while Discord is asked
+        File.WriteAllText(EvidenceDir, "a file where the folder goes");  // a second write would fail, after the revocation
+        up.Delete(id, decided);
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Empty(alerts);
+
+        var (held, heldSteam, _) = Player();
+        state.Store.HoldAccount(heldSteam, null);
+        File.Delete(EvidenceDir);
+        var kept = up.KeepEvidence(held);
+        state.Store.UnholdAccount(heldSteam);  // lifted meanwhile: the archive stays decided and written once
+        up.Delete(held, kept);
+        Assert.Single(Directory.GetFiles(EvidenceDir, "*.zip"));
+        Assert.Equal([$"\U0001F5C2 Evidence kept: account {held} deleted while held"], alerts);
+    }
+
+    [Fact]
     public void TestAnAccountNeitherHeldNorBannedLeavesNoArchive()
     {
         var (id, _, _) = Player();
@@ -200,5 +264,16 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
             if (Evidence.NamedBy(table, columns).Count == 0 && !columns.Contains("steam_id64") && table != "tokens" && !NoAccount.Contains(table)) unread.Add(table + "(" + string.Join(", ", columns) + ")");
         }
         Assert.Empty(unread);
+
+        // every foreign key to accounts is read too: the harvest owner and the photo taker name an account in rows that carry another one in account_id
+        var unreadKeys = new List<string>();
+        foreach (var table in con.UncheckedRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name").Select(r => (string)r[0]))
+        {
+            var columns = con.UncheckedRows($"SELECT name FROM pragma_table_info('{table}')").Select(r => (string)r[0]).ToList();
+            var read = Evidence.NamedBy(table, columns);
+            foreach (var key in con.UncheckedRows($"SELECT \"from\" FROM pragma_foreign_key_list('{table}') WHERE \"table\" = 'accounts'").Select(r => (string)r[0]))
+                if (table != "tokens" && !read.Contains(key)) unreadKeys.Add($"{table}.{key}");
+        }
+        Assert.Empty(unreadKeys);
     }
 }
