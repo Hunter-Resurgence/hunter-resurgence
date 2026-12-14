@@ -95,6 +95,24 @@ public sealed class ClientProcessTests : IDisposable
         child.WaitForExit(5000);
     }
 
+    // the leftover copies named to it are ended, another process of the same name is not, and a copy whose id went to another process meanwhile is not either
+    [Fact]
+    public async Task StoppingCopiesEndsOnlyTheOnesNamedAndStillTheProcessThatWasRead()
+    {
+        var probe = Probe();
+        using var a = probe.Start();
+        using var b = probe.Start();
+        using var c = probe.Start();
+        var read = ClientCopies.Read(probe.Exe);
+        var (copyA, copyC) = (read.Single(x => x.Id == a.Id), read.Single(x => x.Id == c.Id));
+
+        Assert.False(await GameFiles.StopCopiesAsync([copyA, copyC with { Started = DateTime.UtcNow.AddHours(-5) }], TimeSpan.FromMilliseconds(300))); // C's start time says it is another process by now
+
+        Assert.True(Gone(a.Id));
+        Assert.False(Gone(b.Id));
+        Assert.False(Gone(c.Id));
+    }
+
     // #1812: a process of the same name that this launcher did not start (another launcher's game) is never ended
     [Fact]
     public async Task StoppingTheGameEndsOnlyThatProcessNotAnotherOfTheSameName()

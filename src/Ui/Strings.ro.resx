@@ -247,6 +247,7 @@
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Jocul rulează deja.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>O copie a jocului încă rulează în fundal, fără fereastră, probabil după o blocare. Închideți-o și porniți din nou.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Rulează o copie a jocului pe care acest launcher nu a pornit-o (alt launcher, Steam, o comandă rapidă sau acest launcher înainte de repornire), sau alt launcher pornește jocul chiar acum. Închideți singur acel joc sau așteptați puțin, apoi porniți din nou.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Jocul pornește deja.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Nu este suficientă memorie liberă pentru a porni jocul. Închideți celelalte programe și încercați din nou.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Fișierul randării pentru performanță nu a putut fi pregătit în folderul jocului pentru că îl ține deschis alt program. Jocul nu a fost pornit: așteaptă puțin și încearcă din nou.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Închide jocul</value></data>

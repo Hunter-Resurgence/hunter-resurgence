@@ -247,6 +247,7 @@
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spillet kjører allerede.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopi av spillet kjører fortsatt i bakgrunnen uten vindu, sannsynligvis etter et krasj. Lukk den og start på nytt.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>En kopi av spillet kjører som denne launcheren ikke startet (en annen launcher, Steam, en snarvei eller denne launcheren før den ble startet på nytt), eller en annen launcher starter spillet akkurat nå. Lukk det spillet selv eller vent litt, og start på nytt.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Spillet starter allerede.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Ikke nok ledig minne til å starte spillet. Lukk andre programmer og prøv igjen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Filen til ytelsesgjengiveren kunne ikke settes opp i spillmappen fordi et annet program holder den. Spillet ble ikke startet: vent litt og prøv igjen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Lukk spillet</value></data>

@@ -10,19 +10,49 @@ public sealed class GameOwner
     public static GameOwner Launcher { get; } = new();
 
     GameProcess? game;
+    readonly List<PastGame> past = [];
+    readonly object gate = new();
+
+    /// <summary>One game this launcher started: its process id and when it ran (UTC; <paramref name="End"/> null while it runs or before its end was seen). The copies of the exe whose parent is that process and that started in that time are its leftover children (its browser helpers), the only other processes the launcher may end.</summary>
+    public sealed record PastGame(int Pid, DateTime Start, DateTime? End);
 
     /// <summary>The latest start's game becomes the launcher's own (the one before it has ended, or was disposed by the Steam retry).</summary>
     public void Set(GameProcess started)
     {
         Volatile.Write(ref game, started);
-        Started = true;
+        if (started.Id == 0) return;
+        lock (gate)
+        {
+            past.Add(new(started.Id, DateTime.UtcNow, null));
+            if (past.Count > 5) past.RemoveAt(0);
+        }
     }
 
-    /// <summary>This launcher has started a game since it opened (the latest may have ended): copies of it that wind down are its own leftovers, not another launcher's game.</summary>
-    public bool Started { get; private set; }
+    /// <summary>The games this launcher started since it opened, oldest first, with the end of the ones that were seen to end.</summary>
+    public IReadOnlyList<PastGame> Past
+    {
+        get
+        {
+            _ = Game; // notes the end of one that has gone
+            lock (gate) return [.. past];
+        }
+    }
 
     /// <summary>The own game while it runs; null when none was started or it has ended.</summary>
-    public GameProcess? Game => Volatile.Read(ref game) is { Gone: false } g ? g : null;
+    public GameProcess? Game
+    {
+        get
+        {
+            if (Volatile.Read(ref game) is not { } g) return null;
+            if (!g.Gone) return g;
+            lock (gate)
+            {
+                var i = past.FindLastIndex(p => p.Pid == g.Id && p.End is null);
+                if (i >= 0) past[i] = past[i] with { End = DateTime.UtcNow };
+            }
+            return null;
+        }
+    }
 
     public bool Running => Game is not null;
 

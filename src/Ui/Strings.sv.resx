@@ -247,6 +247,7 @@
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spelet körs redan.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopia av spelet körs fortfarande i bakgrunden utan fönster, troligen efter en krasch. Stäng den och starta igen.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>En kopia av spelet körs som den här launchern inte startade (en annan launcher, Steam, en genväg eller den här launchern före omstarten), eller så startar en annan launcher spelet just nu. Stäng det spelet själv eller vänta ett ögonblick och starta sedan igen.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Spelet startar redan.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Det finns inte tillräckligt med ledigt minne för att starta spelet. Stäng andra program och försök igen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Prestandarenderarens fil kunde inte ställas in i spelmappen eftersom ett annat program håller den. Spelet startades inte: vänta en stund och försök igen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Stäng spelet</value></data>

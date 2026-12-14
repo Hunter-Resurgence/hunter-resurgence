@@ -247,6 +247,7 @@
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Hra už běží.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopie hry stále běží na pozadí bez okna, pravděpodobně po pádu. Zavřete ji a spusťte hru znovu.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Běží kopie hry, kterou tento launcher nespustil (jiný launcher, Steam, zástupce nebo tento launcher před restartem), nebo jiný launcher právě hru spouští. Zavřete tu hru sami nebo chvíli počkejte a pak spusťte znovu.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Hra se už spouští.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Pro spuštění hry není dost volné paměti. Zavřete ostatní programy a zkuste to znovu.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Soubor výkonného vykreslování se nepodařilo připravit ve složce hry, protože ho drží jiný program. Hra nebyla spuštěna: chvíli počkejte a zkuste to znovu.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zavřít hru</value></data>

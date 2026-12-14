@@ -247,6 +247,7 @@
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Gra jest już uruchomiona.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopia gry nadal działa w tle bez okna, prawdopodobnie po awarii. Zamknij ją i uruchom grę ponownie.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Działa kopia gry, której ten launcher nie uruchomił (inny launcher, Steam, skrót albo ten sam launcher przed ponownym uruchomieniem), albo inny launcher właśnie uruchamia grę. Zamknij tę grę samodzielnie lub chwilę poczekaj, a potem uruchom ponownie.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Gra już się uruchamia.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Za mało wolnej pamięci, aby uruchomić grę. Zamknij inne programy i spróbuj ponownie.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Nie udało się przygotować pliku renderera wydajnościowego w folderze gry, ponieważ przytrzymuje go inny program. Gra nie została uruchomiona: poczekaj chwilę i spróbuj ponownie.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zamknij grę</value></data>

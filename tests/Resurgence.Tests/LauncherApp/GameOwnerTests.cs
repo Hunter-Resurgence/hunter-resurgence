@@ -29,8 +29,10 @@ public sealed class GameOwnerTests
         owner.Set(new GameProcess(() => false, () => null) { Id = 43 });
         Assert.True(owner.Owns(43));
         Assert.False(owner.Owns(41));
-        Assert.True(owner.Started);
-        Assert.False(new GameOwner().Started);
+        Assert.Equal([41, 43], owner.Past.Select(p => p.Pid)); // the games it started, the first one with the end it was seen to have
+        Assert.NotNull(owner.Past[0].End);
+        Assert.Null(owner.Past[1].End);
+        Assert.Empty(new GameOwner().Past);
     }
 
     [Fact]

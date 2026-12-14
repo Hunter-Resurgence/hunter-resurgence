@@ -247,6 +247,7 @@
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>O jogo já está em execução.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Uma cópia do jogo ainda está em execução em segundo plano, sem janela, provavelmente após uma falha. Feche-a e inicie de novo.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Está uma cópia do jogo em execução que este launcher não iniciou (outro launcher, a Steam, um atalho ou este launcher antes de ser reiniciado), ou outro launcher está a iniciar o jogo neste momento. Feche esse jogo você mesmo ou aguarde um momento e inicie de novo.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>O jogo já está a iniciar.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Não há memória livre suficiente para iniciar o jogo. Feche outros programas e tente novamente.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Não foi possível preparar o ficheiro do renderizador de desempenho na pasta do jogo porque outro programa o mantém aberto. O jogo não foi iniciado: aguarde um momento e tente novamente.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Fechar o jogo</value></data>

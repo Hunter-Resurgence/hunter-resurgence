@@ -139,6 +139,20 @@ public static class GameFiles
         return await StopAsync([p], grace, log);
     }
 
+    /// <summary>Ends the leftover <paramref name="copies"/> of a game this launcher started (its browser helpers, which stay when the game quit or crashed): each only while it is still the process that was read (the start time), then as <see cref="StopGameAsync"/>. True when Windows refused to end one.</summary>
+    public static async Task<bool> StopCopiesAsync(IReadOnlyList<ClientCopy> copies, TimeSpan grace, ILogger? log = null)
+    {
+        var processes = new List<Process>();
+        foreach (var c in copies)
+            try
+            {
+                var p = Process.GetProcessById(c.Id);
+                if (ClientCopies.SameProcess(c.Started, StartTime(p))) processes.Add(p); else p.Dispose(); // an id that went to another process meanwhile is not ours
+            }
+            catch (ArgumentException) { } // gone already
+        return await StopAsync([.. processes], grace, log);
+    }
+
     /// <summary>The <c>WerFault.exe</c> processes whose command line names one of <paramref name="clients"/> as <c>-p &lt;id&gt;</c>: the client's id and the error-reporting window's.</summary>
     internal static IEnumerable<(int Client, int Reporter)> ErrorReportingOf(IReadOnlyCollection<int> clients, IEnumerable<(int Id, string? CommandLine)> werFaults) =>
         from w in werFaults

@@ -247,6 +247,7 @@
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Oyun zaten çalışıyor.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Oyunun bir kopyası pencere olmadan arka planda hâlâ çalışıyor, muhtemelen bir çökmeden sonra. Kapatın ve yeniden başlatın.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Bu başlatıcının başlatmadığı bir oyun kopyası çalışıyor (başka bir başlatıcı, Steam, bir kısayol veya yeniden başlatılmadan önceki bu başlatıcı) ya da başka bir başlatıcı şu anda oyunu başlatıyor. O oyunu kendiniz kapatın veya biraz bekleyin, ardından yeniden başlatın.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Oyun zaten başlatılıyor.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Oyunu başlatmak için yeterli boş bellek yok. Diğer programları kapatın ve yeniden deneyin.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Performans oluşturucunun dosyası, başka bir program tuttuğu için oyun klasöründe hazırlanamadı. Oyun başlatılmadı: biraz bekleyip tekrar deneyin.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Oyunu kapat</value></data>

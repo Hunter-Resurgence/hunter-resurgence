@@ -88,7 +88,7 @@ public class LauncherBridgeTests
     }
 
     /// <summary>A bridge for a game that runs under the exe's name. <paramref name="own"/>: this launcher started it (process 41); false: another launcher's or the player's, which the launcher must never touch. Stopped: the ids of the games it was asked to end.</summary>
-    static (LauncherBridge Bridge, List<ProcessStartInfo> Started, List<nint> Shown, List<int> Stopped, Action<bool> Running, Action<IReadOnlyList<ClientProcess>> Processes, string Dir) Running(bool stopWorks = true, bool denied = false, GooseCallTests.Lines? log = null, TimeSpan? leftOver = null, bool held = false, List<string>? asked = null, bool own = true)
+    static (LauncherBridge Bridge, List<ProcessStartInfo> Started, List<nint> Shown, List<int> Stopped, Action<bool> Running, Action<IReadOnlyList<ClientProcess>> Processes, string Dir) Running(bool stopWorks = true, bool denied = false, GooseCallTests.Lines? log = null, TimeSpan? leftOver = null, bool held = false, List<string>? asked = null, bool own = true, Func<IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, Task<bool>>? stopCopies = null, RunHistory? history = null)
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
         var exe = Path.Combine(dir, "client.exe");
@@ -104,7 +104,8 @@ public class LauncherBridgeTests
         Func<string, bool>? heldGame = held ? e => { asked?.Add(e); if (stopWorks) End(); return running; } : null; // GameFiles.ClientBlocks: ends a held client, then says whether one still runs
         var b = new LauncherBridge(() => new(dir, exe), Rest, e => running && e == exe, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null,
             processes: _ => processes, bringToFront: shown.Add, stopClient: (g, _) => { stopped.Add(g.Id); if (stopWorks) End(); return Task.FromResult(denied); },
-            log: log, poll: TimeSpan.FromMilliseconds(1), leftOverWithin: leftOver ?? TimeSpan.FromMilliseconds(100), blocks: heldGame, owner: owner);
+            log: log, poll: TimeSpan.FromMilliseconds(1), leftOverWithin: leftOver ?? TimeSpan.FromMilliseconds(100), blocks: heldGame, owner: owner,
+            copies: copies is null ? null : _ => copies(), stopCopies: stopCopies is null ? null : (c, _) => stopCopies(c), history: history);
         return (b, started, shown, stopped, r => { running = r; exited |= !r; }, p => processes = p, dir);
     }
 
@@ -224,24 +225,132 @@ public class LauncherBridgeTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // a game of this launcher's that has closed leaves windowless copies winding down: they are waited for as before, not taken for another launcher's game
+    /// <summary>A copy of the exe as the launcher reads it: a main-type process Windows lets it end, which therefore blocks a start.</summary>
+    static ClientCopy Copy(int id, int parent, DateTime? started = null, bool stuck = false) => new(id, parent, null, started ?? DateTime.UtcNow, 1, false, stuck ? null : ClientCopies.StillActive, false);
+
+    // a game of this launcher's that has closed leaves windowless children winding down: they are waited for as before, not taken for another launcher's game
     [Fact]
-    public void LeftOverCopiesOfAGameThisLauncherStartedAreWaitedForAndNotAnotherLaunchersGame()
+    public void LeftOverChildrenOfAGameThisLauncherStartedAreWaitedForAndNotAnotherLaunchersGame()
     {
-        var (b, started, _, _, running, processes, dir) = Running(leftOver: TimeSpan.FromSeconds(10));
+        var gone = false;
+        var (b, started, _, _, running, processes, dir) = Running(leftOver: TimeSpan.FromSeconds(10), copies: () => gone ? [] : [Copy(77, 41)]);
         try
         {
             running(false); // the own game (41) has exited ...
-            running(true); // ... while a helper of it still runs, and is gone a moment later
+            running(true); // ... while a child of it still runs, and is gone a moment later
             processes([new(77, 0)]);
             var told = new List<string?>();
             b.StartStateChanged += () => told.Add(b.ClosingGame);
-            _ = Task.Delay(50).ContinueWith(_ => running(false));
+            _ = Task.Delay(50).ContinueWith(_ => { gone = true; running(false); });
 
             Assert.True(b.StartGame("srv://x").Ok);
 
             Assert.Contains("Launch.ClosingPrevious", told);
             Assert.Single(started);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // a copy that is not a child of this launcher's game is another's, whatever else is left over
+    [Fact]
+    public void ABlockingCopyThatIsNoChildOfThisLaunchersGameRefusesTheStartAtOnceBesideItsOwnLeftovers()
+    {
+        var (b, started, _, stopped, running, processes, dir) = Running(leftOver: TimeSpan.FromSeconds(30), copies: () => [Copy(77, 41), Copy(88, 5)]);
+        try
+        {
+            running(false);
+            running(true);
+            processes([new(77, 0), new(88, 0)]);
+            var waited = Stopwatch.StartNew();
+            Assert.Equal("Launch.OtherGame", b.StartGame("srv://x").Error);
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10));
+            Assert.Empty(started);
+            Assert.Empty(stopped);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // the dead end of "Close the game" after the game quit or crashed: the leftover child is ended, an unrelated process of the same name is not
+    [Fact]
+    public async Task CloseTheGameEndsTheLeftOverChildrenOfTheGameThisLauncherStartedAndNothingElse()
+    {
+        var ended = new List<int>();
+        var live = true;
+        Action<bool> set = _ => { };
+        var (b, started, _, stopped, running, processes, dir) = Running(leftOver: TimeSpan.FromMilliseconds(100), stopWorks: false,
+            copies: () => [.. live ? new[] { Copy(77, 41), Copy(78, 77) } : [], Copy(88, 5, stuck: true), Copy(89, 41, DateTime.UtcNow.AddHours(-2), stuck: true)], // 78: the child's child; 88 and 89: unreadable, so no block; 89 has the game's parent id but started long before it
+            stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); live = false; set(false); return Task.FromResult(false); });
+        set = running;
+        try
+        {
+            running(false); // the own game (41) has gone ...
+            running(true); // ... its children have not
+            processes([new(77, 0)]);
+            Assert.Equal("Launch.LeftOver", b.StartGame("srv://x").Error);
+            Assert.Empty(started);
+
+            Assert.True((await b.CloseGameAsync()).Ok);
+
+            Assert.Equal([77, 78], ended.Order());
+            Assert.Empty(stopped); // no game of its own was running: nothing was stopped by the own-game path
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public async Task CloseTheGameSaysOtherGameWhenWhatRunsIsNoLeftOverOfThisLaunchersGame()
+    {
+        var ended = new List<int>();
+        var (b, _, _, _, _, _, dir) = Running(own: false, copies: () => [Copy(88, 5)], stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
+        try
+        {
+            Assert.Equal("Launch.OtherGame", (await b.CloseGameAsync()).Error);
+            Assert.Empty(ended);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // a reopened launcher knows the last run's process from runs.json: its children are waited for as its own, a copy that started after that run ended is another's
+    [Theory]
+    [InlineData(30, "Launch.LeftOver")]
+    [InlineData(600, "Launch.OtherGame")]
+    public void AReopenedLauncherTakesTheChildrenOfTheLastRecordedRunAsItsOwn(int secondsAfterStart, string error)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var history = new RunHistory(Path.Combine(temp.Path, "runs.json"));
+        var began = DateTimeOffset.UtcNow.AddMinutes(-20);
+        history.Add(new(began, TimeSpan.FromMinutes(2), 1, true, Pid: 41));
+        var (b, started, _, _, _, processes, dir) = Running(own: false, leftOver: TimeSpan.FromMilliseconds(100), history: history, copies: () => [Copy(77, 41, began.UtcDateTime.AddSeconds(secondsAfterStart))]);
+        try
+        {
+            processes([new(77, 0)]);
+            Assert.Equal(error, b.StartGame("srv://x").Error);
+            Assert.Empty(started);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // a second press while the launcher is still starting is no other launcher's start
+    [Fact]
+    public void ASecondStartWhileTheFirstRunsIsToldItIsAlreadyStartingAndStartsNothing()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            var (inside, release) = (new ManualResetEventSlim(), new ManualResetEventSlim());
+            var started = new List<ProcessStartInfo>();
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => { started.Add(i); inside.Set(); release.Wait(); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false);
+            var first = Task.Run(() => b.StartGame("srv://x"));
+            inside.Wait();
+
+            Assert.Equal("Launch.AlreadyStarting", b.StartGame("srv://x").Error);
+
+            release.Set();
+            Assert.True(first.Result.Ok);
+            Assert.Single(started);
+            Assert.True(b.StartGame("srv://x").Ok); // free again
         }
         finally { Directory.Delete(dir, true); }
     }

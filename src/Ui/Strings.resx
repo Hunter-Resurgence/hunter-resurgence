@@ -247,6 +247,7 @@
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>The game is already running.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A copy of the game is still running in the background without a window, probably after a crash. Close it and start again.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>A copy of the game is running that this launcher did not start (another launcher, Steam, a shortcut, or this launcher before it was restarted), or another launcher is starting the game right now. Close that game yourself or wait a moment, then start again.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>The game is already starting.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Not enough free memory to start the game. Close other programs and try again.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>The Performance renderer's file could not be set up in the game folder because another program holds it. The game was not started: wait a moment and try again.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Close the game</value></data>
