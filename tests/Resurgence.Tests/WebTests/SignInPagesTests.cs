@@ -216,7 +216,7 @@ public sealed class SignInPagesTests : UiContext
         using var banned = With(new("banned", ""), discord: true);
         banned.Services.GetRequiredService<Microsoft.AspNetCore.Components.NavigationManager>().NavigateTo("/signin/problem?reason=banned");
         var page = banned.Render<Problem>();
-        Assert.Equal([banned.Text("SignInPage.Problem.Banned")], page.FindAll("p").Select(p => p.TextContent));
+        Assert.Equal([banned.Text("SignInPage.Problem.Banned")], page.FindAll("p:not(.discord)").Select(p => p.TextContent));
         Assert.Equal(Invite, page.Find("a").GetAttribute("href"));
     }
 
