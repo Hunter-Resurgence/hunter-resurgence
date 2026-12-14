@@ -86,13 +86,15 @@ mod exports {
     }
 
     fn run_payload(shared: &Shared, snap: &LaunchBlock, game: &mut InProcGame) {
-        // SAFETY: the launcher wrote `payload_len` bytes at `payload` in this process.
+        // SAFETY: the launcher wrote `payload_len` bytes at `payload` in this process. Copied, so that wiping the original below is not a write behind a live reference.
         let blob = unsafe {
             core::slice::from_raw_parts(
                 snap.payload as usize as *const u8,
                 snap.payload_len as usize,
             )
-        };
+        }
+        .to_vec();
+        let len = blob.len();
         let now = match snap.now {
             0 => SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -106,11 +108,11 @@ mod exports {
         };
         let context = tag::context(shared.0 as usize as u32, game.image());
         let ended = payload::run(
-            blob,
+            &blob,
             &trust,
             exe_sha256,
             || {
-                game.write(snap.payload, &vec![0; blob.len()]);
+                game.write(snap.payload, &vec![0; len]);
             },
             &context,
             &mut |line| shared.report("payload", line),
