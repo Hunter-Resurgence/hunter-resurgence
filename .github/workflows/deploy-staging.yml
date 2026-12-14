@@ -107,22 +107,28 @@ jobs:
           trap 'rm -f ~/.ssh/deploy' EXIT
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy)
           ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2> /dev/null
-          scp -i ~/.ssh/deploy deploy/compose.staging.yml "$DEPLOY_USER@$DEPLOY_HOST:staging/compose.new.yml"
+          # main's compose file goes over with the script, so nothing is written on the VPS before the lock is held
+          compose=$(base64 -w0 deploy/compose.staging.yml)
           # a script argument of bash -c, not stdin: a command in it that reads stdin would eat the rest of the script
           script=$(cat <<'REMOTE'
           set -eu
           cd ~/staging
-          sha=$1 web=$2 server=$3
+          sha=$1 web=$2 server=$3 compose=$4
           dc() { docker compose -p staging "$@"; }
+          # the image pulled below only to read the stamp goes again when the run is refused (only that image, and only when it was not there before)
+          pulled=
+          trap '[ -z "$pulled" ] || docker image rm "$server" > /dev/null 2>&1 || true' EXIT
           # the images the staging containers use now, removed at the end unless the new ones are the same
           old=$(dc images -q 2> /dev/null | sort -u)
+          docker image inspect "$server" > /dev/null 2>&1 || pulled=1
           docker pull -q "$server" > /dev/null
-          vol=$(docker volume ls -q -f label=com.docker.compose.project=staging -f label=com.docker.compose.volume=serverdata) # staging_serverdata
-          [ -n "$vol" ] || { echo "::error::no staging data volume: reset staging first (docs/deploy.md)"; exit 1; }
-          exp=$(docker run --rm -v "$vol:/data:ro" --entrypoint cat "$server" /data/expires-at) || exp=
+          docker volume inspect staging_serverdata > /dev/null 2>&1 || { echo "::error::no staging_serverdata volume: reset staging first (docs/deploy.md)"; exit 1; }
+          exp=$(docker run --rm -v staging_serverdata:/data:ro --entrypoint cat "$server" /data/expires-at) || exp=
           [[ $exp =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || { echo "::error::/data/expires-at of the staging volume is missing or malformed: reset staging first"; exit 1; }
           [[ $exp > $(date -u +%FT%TZ) ]] || { echo "::error::the staging copy expired at $exp: reset staging first"; exit 1; }
           [ -f .env ] || { echo "::error::~/staging/.env is missing"; exit 1; }
+          pulled=
+          printf '%s' "$compose" | base64 -d > compose.new.yml
           mv compose.new.yml compose.yml
           sed -i -e '/^\(WEB_IMAGE\|SERVER_IMAGE\)=/d' -e '$a\' .env
           printf 'WEB_IMAGE=%s\nSERVER_IMAGE=%s\n' "$web" "$server" >> .env
@@ -132,10 +138,11 @@ jobs:
           domain=$(sed -n 's/^SITE_DOMAIN=//p' .env ~/web/.env | head -1)
           [ -n "$domain" ] || { echo "::error::SITE_DOMAIN is in neither ~/staging/.env nor ~/web/.env"; exit 1; }
           addr() { docker inspect -f '{{(index .NetworkSettings.Networks "staging-edge").IPAddress}}' "$(dc ps -q "$1")"; }
-          # the services' own addresses on staging-edge with the site's Host header; the server's answer names the game's host
+          # The services' own addresses on staging-edge with the site's Host header; the server's answer names the game's host. The User-Agent is a launcher's, far above any
+          # game_direct_min_launcher: the server announces the direct host only to a launcher of at least that version.
           probe() { # service, host, path, text the answer must hold
             for _ in $(seq 12); do
-              curl -fsS --max-time 5 -H "Host: $2" "http://$(addr "$1"):8080$3" 2> /dev/null | grep -qF -- "$4" && return 0
+              curl -fsS --max-time 5 -A 'HunterResurgence-Launcher/999.0.0' -H "Host: $2" "http://$(addr "$1"):8080$3" 2> /dev/null | grep -qF -- "$4" && return 0
               sleep 5
             done
             echo "::error::$1 does not answer $3 for $2 with '$4'"; dc logs --no-color --tail 30 "$1"; return 1
@@ -148,7 +155,11 @@ jobs:
           for id in $old; do printf '%s\n' "$new" | grep -qx "$id" || docker image rm "$id" || true; done
           REMOTE
           )
-          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "flock -w 600 ~/staging/.lock bash -c \"\$(echo $(printf '%s' "$script" | base64 -w0) | base64 -d)\" _ $SHA $WEB_IMAGE $SERVER_IMAGE"
+          # flock -E 75: a lock still held after 10 minutes (a reset or a wipe) is its own message
+          rc=0
+          ssh -i ~/.ssh/deploy "$DEPLOY_USER@$DEPLOY_HOST" "flock -w 600 -E 75 ~/staging/.lock bash -c \"\$(echo $(printf '%s' "$script" | base64 -w0) | base64 -d)\" _ $SHA $WEB_IMAGE $SERVER_IMAGE $compose" || rc=$?
+          if [ "$rc" = 75 ]; then echo "::error::~/staging/.lock is still held after 10 minutes (a staging reset or wipe is running?): nothing changed"; fi
+          [ "$rc" = 0 ] || exit "$rc"
           {
             echo "### Staging: $SHA"
             echo "- web: \`$WEB_IMAGE\`"
