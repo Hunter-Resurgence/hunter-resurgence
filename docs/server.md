@@ -26,6 +26,7 @@ dotnet run --project server/Server -c Release -- [--settings <file>] serve | adm
 | `images_dir` | Default `images`: the operator's pictures, `<images_dir>/<file>`. The game's avatars are read from it as `avatar-<id>.png`, else the stock copy `avatars/256/<id>.png` ([Avatars](#avatars)); the website reads the same folder for its slots ([images.md](images.md)) |
 | `variants_file` | Optional: a JSON list of `{id, min_score, max_score, css_multiplier}` per trophy variant for the score sheets; its rows win over the facts file's `variants`, which hold the bounds of every scored species ([Scoring and paying a harvest](#scoring-and-paying-a-harvest)), so the file is only needed to change them |
 | `offline_mode` | Default `true`: a request that no token resolves is the local account's (a player's own PC). `false` on a community server: it gets the reply of an expired token, see [Accounts](#accounts) |
+| `staging` | Default `false`: `true` marks the file of a staging copy of the live data ([Staging](#staging)). The server then refuses a file that holds a key reaching the real world or a production secret, or whose `offline_mode` is not `false` |
 | `all_licenses` | Default `true`: every player hunts with an unlimited license, see [Licenses](#licenses). `false`: licenses are items like any other |
 | `unlimited_ammo` | Default `true`: every player has unlimited ammunition, see [Unlimited ammunition](#unlimited-ammunition). `false`: ammunition is an item like any other. Independent of `all_licenses` |
 | `unlimited_fuel` | Default `true`: every player has unlimited vehicle fuel and none is sold, see [Unlimited fuel](#unlimited-fuel). `false`: fuel is an item like any other. Independent of `unlimited_ammo` |
@@ -126,6 +127,15 @@ When `admin spawn` adds a species the reserve does not have, the connect reply s
 `backup <folder> [keep]` copies the databases the server uses (`DbBackup.Databases`: `state.db`; not the archive, not an operator's safety copy) of `data_dir` to `<folder>/<name>-<yyyymmdd>.db` with SQLite's `VACUUM INTO` (consistent while the server runs) and keeps the newest `keep` (default 7) copies of each (only files named `<name>-<8 digits>.db` count); one run at a time per folder (`backup.lock`: a second one fails); the community server's daily backup is this command ([deploy.md](deploy.md#backups)).
 
 `check-hosts [--allow <name or source>]...` counts the host names in what the game may be served (the database read-only) and exits 1 for what the direct host's reply rewrite does not cover ([The game without the player kit](#the-game-without-the-player-kit)).
+
+### Staging
+
+A staging server runs a copy of the live data beside production ([deploy.md](deploy.md)) and must never act on the real world or hold a production secret, even when the production settings file is copied to it by mistake.
+
+- **`SERVER_STAGING`**: the environment variable of the staging container. Unset (or empty), the server is a production one and nothing below applies but a file's own `"staging": true`. `1` makes the guard mandatory. Any other value (`true`, `yes`, `0`) is refused at the start with a message naming the variable, so a mistyped value never turns the guard off.
+- **A staging file**: with `SERVER_STAGING=1`, a settings file without `"staging": true` is refused (`serve` and every admin command), so a production file copied there fails closed. A file with `"staging": true` is refused, whatever the variable says, when it holds any of `cloudflare_api_token`, `cloudflare_zone_id`, `discord_role_bot_token`, `discord_client_id`, `discord_client_secret`, `review_webhook`, `news_webhook`, `signup_webhook`, `sentry_dsn`, `steam_web_api_key`, `steam_app_id` or a `bug_bounty` block (an empty text counts as unset), or unless `offline_mode` is `false`. Each message names the setting and says "staging".
+- **While it runs**: the same check runs every time the watch reads the file again (`bug_bounty`, the bonuses, `game_direct` and the other re-read settings), so an edit that brings a refused key back is not applied; the refusal is logged and what is in force stays.
+- **The copy expires**: `serve` with `SERVER_STAGING=1` refuses to start when `<data_dir>/expires-at` (one line, UTC, `2026-12-21T05:00:00Z`) is missing, unreadable, not that form or not in the future. The stamp is checked only at the start: a running server is stopped by the wipe, not by the server. The admin commands do not read it, so a stopped copy can still be looked at.
 
 ## How a request is answered
 
