@@ -107,6 +107,7 @@ jobs:
         run: |
           if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ] || [ -z "$DEPLOY_KEY" ]; then echo "::error::DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set"; exit 1; fi
           # both go into a remote command line: the build's own output, checked
+          img='^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$'
           [[ $WEB_IMAGE =~ $img && $SERVER_IMAGE =~ $img ]] || { echo "::error::the build's image references are malformed"; exit 1; }
           install -m 700 -d ~/.ssh
           trap 'rm -f ~/.ssh/deploy' EXIT
