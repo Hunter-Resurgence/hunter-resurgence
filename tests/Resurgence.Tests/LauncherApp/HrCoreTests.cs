@@ -21,11 +21,11 @@ public class HrCoreTests
     const string Canonical = "game.example.test", Host = "play.example.test";
     static readonly byte[] EntryBytes = [85, 139, 236, 131, 236, 16, 83, 86];
 
-    /// <summary>A suspended game whose memory is the exe's image and the pages the launcher allocates (each its own, at 0x10000000 and every 1 MB after); <see cref="Init"/> plays hr_core when the game is resumed.</summary>
+    /// <summary>A suspended game whose memory is the exe's image and the pages the launcher allocates (each its own, at 1 << 28 and every 1 MB after); <see cref="Init"/> plays hr_core when the game is resumed.</summary>
     sealed class Game(uint image, byte[] memory) : ISuspendedGame
     {
         public byte[] Memory => memory;
-        public readonly List<(uint At, byte[] Bytes, bool Writable, bool Executable)> Pages = [];
+        public readonly List<(uint At, byte[] Bytes, bool Executable)> Pages = [];
         public List<(uint Address, byte[] Bytes)> Writes { get; } = [];
         public bool Resumed, Killed, ResumeFails;
         /// <summary>The game is gone: every read fails.</summary>
@@ -33,7 +33,7 @@ public class HrCoreTests
         /// <summary>What hr_core does once the game runs, given the block's address.</summary>
         public Action<Game, uint>? Init;
         public uint Image => image;
-        /// <summary>The page of the launch block: the last one allocated (a payload's comes first).</summary>
+        /// <summary>The page of the launch block: the last one allocated (a payload's and the routine's come first).</summary>
         public uint Block => Pages[^1].At;
 
         public byte[]? Read(uint address, int count)
@@ -45,7 +45,7 @@ public class HrCoreTests
 
         (uint At, byte[] Bytes)? Find(uint address, int count)
         {
-            foreach (var (at, bytes, _, _) in Pages)
+            foreach (var (at, bytes, _) in Pages)
                 if (address >= at && address - at + count <= bytes.Length) return (at, bytes);
             return null;
         }
@@ -64,10 +64,10 @@ public class HrCoreTests
             else bytes.CopyTo(memory, address - image);
         }
 
-        public uint Allocate(int size, bool writable = false, bool executable = true)
+        public uint Allocate(int size, bool executable = true)
         {
             var at = 268435456 + 1048576 * (uint)Pages.Count;
-            Pages.Add((at, new byte[size], writable, executable));
+            Pages.Add((at, new byte[size], executable));
             return at;
         }
 
@@ -198,8 +198,8 @@ public class HrCoreTests
 
         Assert.Equal(new HrCore.Outcome(true), outcome);
         Assert.False(game.Killed);
-        // the payload in its own data page, then the block's
-        Assert.Equal([(268435456u, true, false), (269484032u, true, true)], game.Pages.Select(p => (p.At, p.Writable, p.Executable)));
+        // the payload in its own data page, the routine's execute-read page, then the block's read-write one
+        Assert.Equal([(268435456u, false), (269484032u, true), (270532608u, false)], game.Pages.Select(p => (p.At, p.Executable)));
         Assert.Equal(payload, game.Pages[0].Bytes);
         var block = game.Block;
         var b = seen!;
@@ -239,29 +239,85 @@ public class HrCoreTests
             var game = Exe(wide);
             game.Init = Answer(HrCore.Status.Done);
             Assert.True(HrCore.Start(game, new(0), null, dll).Resumed);
-            var page = game.Block;
-            Assert.Equal(268435456u, page);
+            var (code, data) = (game.Pages[0].At, game.Block);
+            Assert.Equal((268435456u, 269484032u), (code, data));
             var getModule = wide ? GetModuleW : GetModuleA;
-            // pushad; pushfd; GetModuleHandle(kernel32); GetProcAddress(it, LoadLibraryW); LoadLibraryW(path); eax += init; init(block); popfd; popad; push entry; ret; the failure: status 4, pause, jmp to the pause
-            Assert.Equal("609C6800020010FF15" + (wide ? "00244000" : "08224000") + "85C07432" + "68F0010010" + "50FF150C224000" + "85C07422" + "6820020010FFD085C07417"
-                + "0534120000" + "6800000010" + "FFD083C4049D61" + "6800104000C3" + "C7050800001004000000F390EBFC", Convert.ToHexString(game.Read(page + HrCore.StubAt, 81)!));
-            Assert.Equal(HrCore.Stub(page, Image, getModule, GetProc, InitAt, Image + Entry), game.Read(page + HrCore.StubAt, 81));
-            Assert.Equal([233, .. BitConverter.GetBytes(page + HrCore.StubAt - (Image + Entry + 5))], game.Read(Image + Entry, 5));
-            Assert.Equal("LoadLibraryW\0"u8.ToArray(), game.Read(page + HrCore.LoadLibraryAt, 13));
-            Assert.Equal(wide ? Encoding.Unicode.GetBytes("kernel32.dll\0") : "kernel32.dll\0"u8.ToArray(), game.Read(page + HrCore.KernelAt, wide ? 26 : 13));
-            Assert.Equal(Encoding.Unicode.GetBytes(dll + "\0"), game.Read(page + HrCore.PathAt, Encoding.Unicode.GetByteCount(dll + "\0")));
+            // pushad; pushfd; GetModuleHandle(kernel32); GetProcAddress(it, LoadLibraryW); LoadLibraryW(path); eax += init; init(block); popfd; popad; push entry; ret;
+            // the failure: status 4, the interrupt time, pause until 120 s have passed, GetModuleHandle(kernel32), GetProcAddress(it, ExitProcess), ExitProcess(1), pause, jmp to the pause
+            var expected = "609C68B0000010FF15" + (wide ? "00244000" : "08224000") + "85C07432" + "6890000010" + "50FF150C224000" + "85C07422" + "6890011010FFD085C07417"
+                + "0534120000" + "6800001010" + "FFD083C4049D61" + "6800104000C3"
+                + "C705" + "08001010" + "04000000" + "8B35" + "0800FE7F" + "F390A1" + "0800FE7F" + "29F03D" + "008C8647" + "72F0"
+                + "68B0000010FF15" + (wide ? "00244000" : "08224000") + "85C07414" + "68A0000010" + "50FF150C224000" + "85C07404" + "6A01FFD0F390EBFC";
+            Assert.Equal(expected, Convert.ToHexString(game.Read(code + HrCore.StubAt, 138)!));
+            Assert.Equal(HrCore.Stub(code, data, Image, getModule, GetProc, InitAt, Image + Entry), game.Read(code + HrCore.StubAt, 138));
+            Assert.Equal([233, .. BitConverter.GetBytes(code + HrCore.StubAt - (Image + Entry + 5))], game.Read(Image + Entry, 5));
+            Assert.Equal("LoadLibraryW\0"u8.ToArray(), game.Read(code + HrCore.LoadLibraryAt, 13));
+            Assert.Equal("ExitProcess\0"u8.ToArray(), game.Read(code + HrCore.ExitProcessAt, 12));
+            Assert.Equal(wide ? Encoding.Unicode.GetBytes("kernel32.dll\0") : "kernel32.dll\0"u8.ToArray(), game.Read(code + HrCore.KernelAt, wide ? 26 : 13));
+            Assert.Equal(Encoding.Unicode.GetBytes(dll + "\0"), game.Read(data + HrCore.PathAt, Encoding.Unicode.GetByteCount(dll + "\0")));
         }
     }
 
+    // the failure path waits at most 120 s of the interrupt time for the launcher to end the game, then ends it itself; only where ExitProcess is not found either does the game spin
     [Fact]
-    public void InitIsFoundInTheDllsExports()
+    public void WhenAStepFailsTheRoutineWaitsAtMost120SecondsThenCallsExitProcess()
+    {
+        var stub = HrCore.Stub(268435456, 269484032, Image, GetModuleW, GetProc, InitAt, Image + Entry);
+        Assert.Equal(138, stub.Length);
+        int Target(int jump) => jump + 2 + (sbyte)stub[jump + 1];
+        // the three loading steps fail to the status write (offset 67); the two ExitProcess steps to the spin, the last 4 bytes
+        Assert.Equal([67, 67, 67], new[] { 15, 31, 42 }.Select(j => Target(j)));
+        Assert.Equal(stub.Length - 4, Target(112));
+        Assert.Equal(stub.Length - 4, Target(128));
+        Assert.Equal("F390EBFC", Convert.ToHexString(stub[^4..]));
+        Assert.Equal((ushort)0xC705, BinaryPrimitives.ReadUInt16BigEndian(stub.AsSpan(67)));
+        Assert.Equal((269484032u + HrCore.StatusAt, HrCore.Status.LoadFailed), (BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(69)), BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(73))));
+        // the loop: pause, read the interrupt time, subtract the start's, compare with 120 s in 100 ns units, jb back to the pause
+        Assert.Equal("F390A1" + Convert.ToHexString(BitConverter.GetBytes(HrCore.InterruptTime)) + "29F03D", Convert.ToHexString(stub[83..93]));
+        Assert.Equal(120u * 10_000_000, BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(93)));
+        Assert.Equal((byte)0x72, stub[97]);
+        Assert.Equal(83, 99 + (sbyte)stub[98]);
+        // it then asks for ExitProcess, whose text the page holds, and calls it with 1
+        Assert.Equal(268435456u + HrCore.ExitProcessAt, BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(115)));
+        Assert.Equal("6A01FFD0", Convert.ToHexString(stub[130..134]));
+    }
+
+    [Fact]
+    public void TheRoutineIsInAPageThatCannotBeWrittenAndTheBlockInOneThatCannotRun()
     {
         using var dir = new TempDir("hr-core-");
-        Assert.Equal(InitAt, HrCore.InitRva(Dll(dir)));
-        Assert.Null(HrCore.InitRva(Dll(dir, "other")));
-        Assert.Null(HrCore.InitRva(Path.Combine(dir.Path, "missing.dll")));
+        var game = Exe();
+        var writesAtResume = 0;
+        game.Init = (g, block) => { writesAtResume = g.Writes.Count; Answer(HrCore.Status.Done)(g, block); };
+        Assert.True(HrCore.Start(game, new(0), null, Dll(dir)).Resumed);
+        var (code, data) = (game.Pages[0], game.Pages[1]);
+        Assert.Equal((true, false), (code.Executable, data.Executable));
+        Assert.Equal(HrCore.CodeSize, code.Bytes.Length);
+        Assert.Equal(ReportAt(Path.Combine(dir.Path, "hr_core.dll")) + HrCore.ReportCap, data.Bytes.Length);
+        // the routine and its texts are written before the resume, and never after it; the block's page is written to once more, for go
+        Assert.Contains(game.Writes.Take(writesAtResume), w => w.Address == code.At);
+        Assert.Equal([data.At + (uint)HrCore.GoAt], game.Writes.Skip(writesAtResume).Select(w => w.Address));
+        // the block is not in the routine's page and the routine is not in the block's
+        Assert.Equal("HRLB"u8.ToArray(), data.Bytes[..4]);
+        Assert.NotEqual("HRLB"u8.ToArray(), code.Bytes[..4]);
+        Assert.Equal(HrCore.Stub(code.At, data.At, Image, GetModuleW, GetProc, InitAt, Image + Entry), code.Bytes[..138]);
+    }
+
+    [Fact]
+    public void ExportsAreFoundInTheDllsExportTableAndPayloadKeyedSaysItAcceptsPayloads()
+    {
+        using var dir = new TempDir("hr-core-");
+        Assert.Equal(InitAt, HrCore.ExportRva(Dll(dir), "init"));
+        Assert.Null(HrCore.ExportRva(Dll(dir, "other"), "init"));
+        Assert.Null(HrCore.ExportRva(Path.Combine(dir.Path, "missing.dll"), "init"));
         File.WriteAllText(Path.Combine(dir.Path, "text.dll"), "not a DLL");
-        Assert.Null(HrCore.InitRva(Path.Combine(dir.Path, "text.dll")));
+        Assert.Null(HrCore.ExportRva(Path.Combine(dir.Path, "text.dll"), "init"));
+
+        Assert.True(HrCore.AcceptsPayload(Dll(dir, "payload_keyed")));
+        Assert.False(HrCore.AcceptsPayload(Dll(dir)));  // the fixes' DLL without a key
+        Assert.False(HrCore.AcceptsPayload(Dll(dir, "payload_keyed_not")));
+        Assert.False(HrCore.AcceptsPayload(Path.Combine(dir.Path, "missing.dll")));
+        Assert.False(HrCore.AcceptsPayload(Path.Combine(dir.Path, "text.dll")));
     }
 
     // without the DLL, its init or both imports nothing is written and the game is ended
@@ -349,7 +405,10 @@ public class HrCoreTests
         var log = new LogLines();
         var outcome = HrCore.Start(game, new(HrCore.Flag.Direct | HrCore.Flag.ReporterOff, Canonical, Host), log, Dll(dir));
         Assert.True(outcome.Resumed);
-        return (log.Seen, log.Levels, outcome);
+        // after the report's lines, once: how long hr_core took
+        Assert.Matches(@"^hr_core answered after \d+ ms$", log.Seen[^1]);
+        Assert.Equal(LogLevel.Information, log.Levels[^1]);
+        return (log.Seen.SkipLast(1).ToList(), log.Levels.SkipLast(1).ToList(), outcome);
     }
 
     // the report becomes the lines launcher.log had when the launcher applied each fix itself, in the report's order
@@ -428,7 +487,7 @@ public class HrCoreTests
         using var dir = new TempDir("hr-core-probe-");
         var marker = Path.Combine(dir.Path, "ran");
         ProcessStartInfo Info() => new(probe, $"\"{marker}\"") { WorkingDirectory = dir.Path };
-        Assert.NotNull(HrCore.InitRva(dll));
+        Assert.NotNull(HrCore.ExportRva(dll, "init"));
 
         var log = new LogLines();
         var game = SuspendedProcess.Create(Info(), log)!;

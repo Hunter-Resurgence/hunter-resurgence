@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Services;
 
@@ -19,10 +20,19 @@ public class ServerServersServiceTests
         }
     }
 
+    sealed class Lines : ILogger<ServerServersService>
+    {
+        public List<string> Seen { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Seen.Add(formatter(state, exception));
+    }
+
     sealed class Bridge : ILauncherBridge
     {
         public List<string> Started { get; } = [];
         public bool JoinsLodges { get; set; }
+        public bool AcceptsPayload { get; set; } = true;
         public bool WaitingForSteam => false;
         public void StartWithoutSteam() { }
         public event Action? StartStateChanged { add { } remove { } }
@@ -581,6 +591,26 @@ public class ServerServersServiceTests
         var fetch = Assert.Single(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
         Assert.Equal((HttpMethod.Get, ServerLaunchApi.Payload + BlobSha), (fetch.Method, fetch.Path));
         Assert.Contains("secret", fetch.Cookie);
+    }
+
+    // hr_core.dll built without a payload key: nothing is fetched, not even for a hash the server got wrong, and the start goes on with the seed and launch id
+    [Theory]
+    [InlineData(null)]
+    [InlineData("ABCDEF")]
+    public async Task WhenHrCoreAcceptsNoPayloadNoneIsFetchedAndTheStartGoesOnWithoutIt(string? malformed)
+    {
+        var bridge = new Bridge { AcceptsPayload = false };
+        var fake = PayloadServer(LaunchedWith(sha: malformed ?? BlobSha), () => Bytes(Blob));
+        var log = new Lines();
+        var service = new ServerServersService(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, new ServerCookie { Value = "secret", Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
+            new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), log);
+        Assert.True((await service.StartTutorialAsync(1)).Ok);
+        var launch = Assert.Single(bridge.Launches);
+        Assert.Equal(Convert.FromHexString(Seed), launch.Seed);
+        Assert.Equal("launch-1", launch.LaunchId);
+        Assert.Null(launch.Payload);
+        Assert.DoesNotContain(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+        Assert.Equal(["The server named a payload, but hr_core.dll accepts none: the game starts without it"], log.Seen);
     }
 
     [Fact]

@@ -92,6 +92,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
+    public bool AcceptsPayload => HrCore.AcceptsPayload();
     volatile bool lodges;
 
     public GameInstallInfo GameInstall => gameInstall?.Invoke() ?? rest.GameInstall;

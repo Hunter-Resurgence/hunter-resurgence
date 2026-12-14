@@ -8,8 +8,8 @@ using Resurgence.Services;
 namespace Resurgence.Launcher;
 
 /// <summary>
-/// The game's fixes run in the game's own process (docs/hr-core.md): <c>hr_core.dll</c>, next to the launcher's exe, applies them while the game starts. The launcher starts the game suspended and writes, in one page of the game's
-/// memory, the launch block (<see cref="Block"/>: what this start asks for, and where hr_core answers), the DLL's path, a report buffer and a small routine (<see cref="Stub"/>), and points the exe's entry at the routine.
+/// The game's fixes run in the game's own process (docs/hr-core.md): <c>hr_core.dll</c>, next to the launcher's exe, applies them while the game starts. The launcher starts the game suspended and writes, in a read-write page of the game's
+/// memory, the launch block (<see cref="Block"/>: what this start asks for, and where hr_core answers), the DLL's path and a report buffer, and in an execute-read page a small routine (<see cref="Stub"/>) with its texts, and points the exe's entry at the routine.
 /// When the game runs, the routine loads the DLL through the game's own imports of <c>GetModuleHandle</c> and <c>GetProcAddress</c> and calls its <c>init</c> with the block. <c>init</c> applies the fixes, reports each outcome,
 /// runs the payload when the start has one, and waits until the launcher has read the report (<c>go</c>); it then puts the entry's bytes back and the game starts as it would have.
 /// Nothing is written unless the DLL, its <c>init</c> and both imports are found; a game the launcher does not let run is ended, never left suspended. Nothing on disk changes.
@@ -54,8 +54,11 @@ public static class HrCore
     /// <summary>The block's size and the offsets the launcher reads and writes (the same as <c>native/hr_core/src/block.rs</c>).</summary>
     public const int BlockSize = 400, StatusAt = 8, GoAt = 12, ReportLenAt = 392;
 
-    /// <summary>Where the page's parts start: the routine after the block, then its two texts (<c>LoadLibraryW</c>, then <c>kernel32.dll</c> in the width of the import used), the DLL's path (UTF-16) and, at the next multiple of 16, the report.</summary>
-    public const int StubAt = 400, LoadLibraryAt = 496, KernelAt = 512, PathAt = 544;
+    /// <summary>Where the parts of the execute-read page start (its <see cref="CodeSize"/> bytes): the routine, then its three texts (<c>LoadLibraryW</c>, <c>ExitProcess</c>, then <c>kernel32.dll</c> in the width of the import used).</summary>
+    public const int StubAt = 0, LoadLibraryAt = 144, ExitProcessAt = 160, KernelAt = 176, CodeSize = 208;
+
+    /// <summary>Where the read-write page's parts start: the block (<see cref="BlockSize"/> bytes), the DLL's path (UTF-16) and, at the next multiple of 16, the report.</summary>
+    public const int PathAt = 400;
 
     /// <summary>The report's room; hr_core drops a line that does not fit whole.</summary>
     public const int ReportCap = 8192;
@@ -90,7 +93,7 @@ public static class HrCore
 
     static Outcome Run(ISuspendedGame game, Request request, ILogger? log, string dll, TimeSpan within)
     {
-        if (InitRva(dll) is not { } init) return Refuse($"{Path.GetFileName(dll)} is missing or has no init");
+        if (ExportRva(dll, "init") is not { } init) return Refuse($"{Path.GetFileName(dll)} is missing or has no init");
         var image = game.Image;
         if (image == 0 || Headers(game, image) is not { } pe) return Refuse("the game's headers could not be read");
         if (Slots(game, image, pe.Imports) is not { } slots) return Refuse("the game's imports of GetProcAddress and GetModuleHandle could not be found");
@@ -102,32 +105,38 @@ public static class HrCore
         if (blob.Length > 0)
         {
             // data until hr_core has checked it and mapped its code into a page of its own
-            payload = game.Allocate(blob.Length, writable: true, executable: false);
+            payload = game.Allocate(blob.Length, executable: false);
             if (payload == 0) return Refuse("no memory could be allocated in the game");
             if (!WriteBack(game, payload, blob)) return Refuse("the payload could not be written");
         }
         var path = Encoding.Unicode.GetBytes(dll + "\0");
         var reportAt = (PathAt + path.Length + 15) & ~15;
-        var at = game.Allocate(reportAt + ReportCap, writable: true);
-        if (at == 0) return Refuse("no memory could be allocated in the game");
+        // the routine and its texts in a page that cannot be written once they are in; the block, the path and the report in one that cannot run
+        var code = game.Allocate(CodeSize);
+        var data = game.Allocate(reportAt + ReportCap, executable: false);
+        if (code == 0 || data == 0) return Refuse("no memory could be allocated in the game");
         byte[] kernel = slots.Wide ? Encoding.Unicode.GetBytes("kernel32.dll\0") : [.. "kernel32.dll\0"u8];
         var page = new byte[reportAt + ReportCap];
-        Block(request, entry, entryBytes, payload, (uint)blob.Length, at + (uint)reportAt).CopyTo(page, 0);
-        Stub(at, image, slots.GetModule, slots.GetProc, init, entry).CopyTo(page, StubAt);
-        "LoadLibraryW\0"u8.CopyTo(page.AsSpan(LoadLibraryAt));
-        kernel.CopyTo(page, KernelAt);
+        Block(request, entry, entryBytes, payload, (uint)blob.Length, data + (uint)reportAt).CopyTo(page, 0);
         path.CopyTo(page, PathAt);
-        if (!WriteBack(game, at, page)) return Refuse("the launch block could not be written");
-        if (!WriteBack(game, entry, [.. H("E9"), .. D(unchecked(at + StubAt - (entry + 5)))])) return Refuse("the jump to hr_core could not be written");
+        var text = new byte[CodeSize];
+        Stub(code, data, image, slots.GetModule, slots.GetProc, init, entry).CopyTo(text, StubAt);
+        "LoadLibraryW\0"u8.CopyTo(text.AsSpan(LoadLibraryAt));
+        "ExitProcess\0"u8.CopyTo(text.AsSpan(ExitProcessAt));
+        kernel.CopyTo(text, KernelAt);
+        if (!WriteBack(game, data, page)) return Refuse("the launch block could not be written");
+        if (!WriteBack(game, code, text)) return Refuse("the routine could not be written");
+        if (!WriteBack(game, entry, [.. H("E9"), .. D(unchecked(code + StubAt - (entry + 5)))])) return Refuse("the jump to hr_core could not be written");
+        var waited = Stopwatch.StartNew();
         if (!game.Resume()) return new(false);
-        return Answer(game, at, request.Host, log, within);
+        return Answer(game, data, request.Host, log, within, waited);
     }
 
-    /// <summary>Waits for hr_core's status; on <see cref="Status.Done"/> logs the report and writes <c>go</c>.</summary>
-    static Outcome Answer(ISuspendedGame game, uint block, string? host, ILogger? log, TimeSpan within)
+    /// <summary>Waits for hr_core's status (<paramref name="waited"/> since the resume); on <see cref="Status.Done"/> logs the report and writes <c>go</c>.</summary>
+    static Outcome Answer(ISuspendedGame game, uint block, string? host, ILogger? log, TimeSpan within, Stopwatch waited)
     {
         uint status;
-        for (var waited = Stopwatch.StartNew(); ; Thread.Sleep(Every))
+        for (; ; Thread.Sleep(Every))
         {
             // a game that ended meanwhile has no memory left to read
             if (game.Read(block + StatusAt, 4) is not { } s) return Refuse("the game ended while hr_core ran");
@@ -136,7 +145,7 @@ public static class HrCore
         }
         return status switch
         {
-            Status.Done => Done(game, block, host, log),
+            Status.Done => Done(game, block, host, log, waited),
             Status.Refused => Refuse(Report(game, block)?.FirstOrDefault(l => l is { Id: "host_patch", Kind: 'n' }).Why ?? "hr_core refused the start"),
             Status.LoadFailed => Refuse("hr_core.dll could not be loaded"),
             Status.Tampered => new Outcome(false, Tampered: true),
@@ -145,10 +154,11 @@ public static class HrCore
     }
 
     /// <summary>Logs the report, then lets hr_core return into the game (<c>go</c>).</summary>
-    static Outcome Done(ISuspendedGame game, uint block, string? host, ILogger? log)
+    static Outcome Done(ISuspendedGame game, uint block, string? host, ILogger? log, Stopwatch waited)
     {
         if (Report(game, block) is not { } lines) return Refuse("hr_core's report could not be read");
         foreach (var (id, kind, why) in lines) Tell(log, id, kind, why, host);
+        log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
         return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far")) : new(false);
@@ -247,25 +257,42 @@ public static class HrCore
     }
 
     /// <summary>
-    /// The routine for a page at <paramref name="page"/>, written at <see cref="StubAt"/> in it: loads the DLL through the game's import slots <paramref name="getModule"/> (<c>GetModuleHandleW</c> or <c>GetModuleHandleA</c>, the text at
-    /// <see cref="KernelAt"/> in its width) and <paramref name="getProc"/> (<c>GetProcAddress</c>), calls its <c>init</c> (<paramref name="init"/> from the DLL's base) with the block and jumps to the game's entry with every register as the game had it.
-    /// When a step returns 0 it sets the status to <see cref="Status.LoadFailed"/> and spins until the launcher ends the game. It uses absolute addresses only.
+    /// The routine of the execute-read page at <paramref name="code"/>, written at <see cref="StubAt"/> in it (its texts at <see cref="LoadLibraryAt"/>, <see cref="ExitProcessAt"/> and <see cref="KernelAt"/>): loads the DLL through the game's import slots
+    /// <paramref name="getModule"/> (<c>GetModuleHandleW</c> or <c>GetModuleHandleA</c>, the text at <see cref="KernelAt"/> in its width) and <paramref name="getProc"/> (<c>GetProcAddress</c>), calls its <c>init</c> (<paramref name="init"/> from the DLL's
+    /// base) with the block at the start of the read-write page <paramref name="data"/> and jumps to the game's entry with every register as the game had it. When a step returns 0 it sets the status to <see cref="Status.LoadFailed"/>, waits
+    /// <see cref="EndAfter"/> for the launcher to end the game (counted on the system's interrupt time, no call needed) and ends the game itself with <c>ExitProcess(1)</c>; where that cannot be found either it spins. It uses absolute addresses only.
     /// </summary>
-    public static byte[] Stub(uint page, uint image, uint getModule, uint getProc, uint init, uint entry) => [
+    public static byte[] Stub(uint code, uint data, uint image, uint getModule, uint getProc, uint init, uint entry) => [
         // pushad; pushfd; GetModuleHandle("kernel32.dll"); 0: jz to the failure
-        .. H("60 9C 68"), .. D(page + KernelAt), .. H("FF15"), .. D(image + getModule), .. H("85C0 7432"),
+        .. H("60 9C 68"), .. D(code + KernelAt), .. H("FF15"), .. D(image + getModule), .. H("85C0 7432"),
         // GetProcAddress(it, "LoadLibraryW"); 0: jz to the failure
-        .. H("68"), .. D(page + LoadLibraryAt), .. H("50 FF15"), .. D(image + getProc), .. H("85C0 7422"),
+        .. H("68"), .. D(code + LoadLibraryAt), .. H("50 FF15"), .. D(image + getProc), .. H("85C0 7422"),
         // LoadLibraryW(the DLL's path); 0: jz to the failure
-        .. H("68"), .. D(page + PathAt), .. H("FFD0 85C0 7417"),
+        .. H("68"), .. D(data + PathAt), .. H("FFD0 85C0 7417"),
         // init(block), cdecl; the registers and flags back; push the entry; ret
-        .. H("05"), .. D(init), .. H("68"), .. D(page), .. H("FFD0 83C404 9D 61 68"), .. D(entry), .. H("C3"),
-        // the failure: mov dword [status], LoadFailed; pause; jmp to the pause
-        .. H("C705"), .. D(page + StatusAt), .. D(Status.LoadFailed), .. H("F390 EBFC"),
+        .. H("05"), .. D(init), .. H("68"), .. D(data), .. H("FFD0 83C404 9D 61 68"), .. D(entry), .. H("C3"),
+        // the failure: mov dword [status], LoadFailed; mov esi, [interrupt time]
+        .. H("C705"), .. D(data + StatusAt), .. D(Status.LoadFailed), .. H("8B35"), .. D(InterruptTime),
+        // the wait: pause; eax = interrupt time - esi; below the limit: jb the pause
+        .. H("F390 A1"), .. D(InterruptTime), .. H("29F0 3D"), .. D(EndAfter), .. H("72F0"),
+        // GetModuleHandle("kernel32.dll"), GetProcAddress(it, "ExitProcess"); 0: jz to the spin
+        .. H("68"), .. D(code + KernelAt), .. H("FF15"), .. D(image + getModule), .. H("85C0 7414"),
+        .. H("68"), .. D(code + ExitProcessAt), .. H("50 FF15"), .. D(image + getProc), .. H("85C0 7404"),
+        // ExitProcess(1); the spin: pause; jmp to the pause
+        .. H("6A01 FFD0 F390 EBFC"),
     ];
 
-    /// <summary>The offset from the DLL's base of its export <c>init</c>; null when the file is missing, unreadable, no 32-bit DLL or has no such export.</summary>
-    public static uint? InitRva(string path)
+    /// <summary>The address of the system's interrupt clock (KUSER_SHARED_DATA.InterruptTime, 100 ns units; the low 32 bits are read) in the page Windows maps at the same address in every process; the stub's clock.</summary>
+    internal const uint InterruptTime = 2147352584;
+
+    /// <summary>How long the stub waits for the launcher to end the game after a failure: 120 s, in the interrupt time's unit.</summary>
+    const uint EndAfter = 1_200_000_000;
+
+    /// <summary>Whether <paramref name="dll"/> (default <see cref="DllPath"/>) accepts a payload: it was built with a payload key and so exports <c>payload_keyed</c>. Without it the launcher never fetches a payload.</summary>
+    public static bool AcceptsPayload(string? dll = null) => ExportRva(dll ?? DllPath, "payload_keyed") is not null;
+
+    /// <summary>The offset from the DLL's base of its export <paramref name="name"/>; null when the file is missing, unreadable, no 32-bit DLL or has no such export.</summary>
+    public static uint? ExportRva(string path, string name)
     {
         try
         {
@@ -275,7 +302,7 @@ public static class HrCore
             var (count, functions, names, ordinals) = (U32(dir, 24), (int)U32(dir, 28), (int)U32(dir, 32), (int)U32(dir, 36));
             for (var i = 0; i < count; i++)
             {
-                if (!Bytes(pe, (int)U32(Bytes(pe, names + 4 * i, 4)), 5).AsSpan().SequenceEqual("init\0"u8)) continue;
+                if (!ExportNamed(pe, (int)U32(Bytes(pe, names + 4 * i, 4)), name)) continue;
                 var ordinal = BinaryPrimitives.ReadUInt16LittleEndian(Bytes(pe, ordinals + 2 * i, 2));
                 var rva = U32(Bytes(pe, functions + 4 * ordinal, 4));
                 // an address inside the export directory is a forward to another DLL, not code
@@ -284,6 +311,12 @@ public static class HrCore
             return null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException or ArgumentException) { return null; }
+    }
+
+    static bool ExportNamed(PEReader pe, int rva, string name)
+    {
+        var block = pe.GetSectionData(rva);
+        return block.Length > name.Length && block.GetReader(0, name.Length + 1).ReadBytes(name.Length + 1).AsSpan().SequenceEqual(Encoding.ASCII.GetBytes(name + "\0"));
     }
 
     static byte[] Bytes(PEReader pe, int rva, int count)

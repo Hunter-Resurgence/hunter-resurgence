@@ -21,6 +21,7 @@ public class LauncherBridgeContractTests
         ILauncherBridge bridge = new BareBridge();
 
         Assert.False(bridge.JoinsLodges);
+        Assert.False(bridge.AcceptsPayload);
         Assert.True(bridge.SteamInstalled);
         Assert.Null(bridge.ClosingGame);
         Assert.Equal(new FileMove(false, "Mods.Failed"), bridge.MoveModFiles());

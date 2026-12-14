@@ -245,7 +245,8 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     (string Sha256, byte[] Blob)? payloadCache;
 
-    /// <summary>The start the launch answer describes, or null when the server sent a malformed seed, launch id or payload hash, or the payload could not be fetched: the game is never started half-configured.</summary>
+    /// <summary>The start the launch answer describes, or null when the server sent a malformed seed or launch id, or (when <see cref="ILauncherBridge.AcceptsPayload"/>) a malformed payload hash, or the payload could not be fetched: the game is never started half-configured.
+    /// A launcher whose hr_core accepts no payload neither fetches nor checks the named one: the game starts with the seed and launch id alone.</summary>
     async Task<GameLaunch?> GameLaunchOf(ServerLaunch launch)
     {
         byte[]? seed = null;
@@ -264,6 +265,11 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             return null;
         }
         if (launch.Payload is not { } payload) return new(launch.Url, seed, launch.LaunchId);
+        if (!bridge.AcceptsPayload)
+        {
+            log.LogWarning("The server named a payload, but hr_core.dll accepts none: the game starts without it");
+            return new(launch.Url, seed, launch.LaunchId);
+        }
         var sha = payload.Sha256;
         if (sha is not { Length: 64 } || !sha.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f'))
         {
