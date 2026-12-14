@@ -196,3 +196,187 @@ pub fn apply_all(
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fake::{FakeGame, IMAGE};
+    use crate::game::{Outcome, d, expect};
+
+    type Range = (u32, u32);
+
+    /// One fix's footprint in the image: the places it checks (their bytes) and the places it writes, as offsets from the image base.
+    struct Fix {
+        name: &'static str,
+        checks: Vec<(u32, Vec<u8>)>,
+        apply: fn(&mut FakeGame) -> Outcome,
+        /// Places of a fix with no table of checks, read and written alike: they count on both sides.
+        places: Vec<Range>,
+    }
+
+    fn fix(name: &'static str, checks: &[(u32, &str)], apply: fn(&mut FakeGame) -> Outcome) -> Fix {
+        Fix {
+            name,
+            checks: checks
+                .iter()
+                .map(|(at, hex)| (*at, expect(hex, IMAGE)))
+                .collect(),
+            apply,
+            places: Vec::new(),
+        }
+    }
+
+    fn range(at: u32, len: usize) -> Range {
+        (at, at + len as u32)
+    }
+
+    fn overlap(a: Range, b: Range) -> bool {
+        a.0 < b.1 && b.0 < a.1
+    }
+
+    /// Every fix of the launcher with a table of checks (a fix moved or renamed would otherwise drop out silently, so the count is asserted), then the places of those without one.
+    fn fixes() -> Vec<Fix> {
+        macro_rules! with_checks {
+            ($($m:ident::$t:ident),* $(,)?) => {
+                vec![$(fix(stringify!($m), $m::$t::KNOWN.checks, |g| $m::$t::KNOWN.apply(g))),*]
+            };
+        }
+        let mut fixes = with_checks!(
+            coat_table::CoatTable,
+            confirm_score::ConfirmScore,
+            dog_answer::DogAnswer,
+            empty_fetch::EmptyFetch,
+            frameless_start::FramelessStart,
+            help_hint::HelpHint,
+            joint_guard::JointGuard,
+            lodge_far::LodgeFar,
+            lodge_flag::LodgeFlag,
+            lodge_join::LodgeJoin,
+            lodge_recount::LodgeRecount,
+            lodge_visibility::LodgeVisibility,
+            pellet_organs::PelletOrgans,
+            predator_self::PredatorSelf,
+            rabbit_sound::RabbitSound,
+            rack_draw::RackDraw,
+            remote_kill::RemoteKill,
+            shot_scale::ShotScale,
+            shot_weapon_name::ShotWeaponName,
+            spawn_fuel::SpawnFuel,
+        );
+        assert_eq!(fixes.len(), 20);
+        // the lodge recount also checks the import of `GetTickCount` and its name
+        let recount = lodge_recount::LodgeRecount::KNOWN;
+        let at = fixes
+            .iter()
+            .position(|f| f.name == "lodge_recount")
+            .unwrap();
+        fixes[at]
+            .checks
+            .push((recount.tick, d(recount.tick_name).to_vec()));
+        fixes[at]
+            .checks
+            .push((recount.tick_name + 2, b"GetTickCount\0".to_vec()));
+
+        let mut without = |name, places: Vec<Range>| {
+            fixes.push(Fix {
+                name,
+                checks: Vec::new(),
+                apply: |_| Ok(()),
+                places,
+            })
+        };
+        let goose = goose_call::GooseCall::KNOWN;
+        without(
+            "goose_call",
+            vec![
+                range(goose.site, 5),
+                range(goose.args, 13),
+                range(goose.category_push, 7),
+                range(goose.category, 22),
+                range(goose.register, 12),
+            ],
+        );
+        without(
+            "crash_redirect",
+            vec![range(crash_redirect::CrashRedirect::KNOWN.site - 10, 16)],
+        );
+        without(
+            "decompression",
+            vec![range(decompression::Decompression::KNOWN.site - 15, 20)],
+        );
+        without("log_lock", vec![range(log_lock::LogLock::KNOWN.table, 12)]);
+        without(
+            "key_bindings",
+            key_bindings::KeyBindings::KNOWN
+                .templates
+                .iter()
+                .map(|(at, _, tail)| range(*at, 43 + tail.len() / 2 + 1))
+                .collect(),
+        );
+        let host = host_patch::HostPatch::KNOWN;
+        without(
+            "host_patch",
+            host.loads
+                .iter()
+                .map(|(at, _)| range(*at, 5))
+                .chain(host.pushes.iter().map(|at| range(*at, 2)))
+                .collect(),
+        );
+        fixes
+    }
+
+    /// No fix writes in a place another fix checks or writes; every ordered pair is compared, so both directions are covered.
+    /// Each fix's writes come from applying it to an image made of its own checks.
+    #[test]
+    fn no_fix_writes_where_another_checks_or_writes() {
+        let mut footprints = Vec::new();
+        for f in fixes() {
+            let mut memory = vec![0u8; 12_000_000];
+            for (at, bytes) in &f.checks {
+                memory[*at as usize..][..bytes.len()].copy_from_slice(bytes);
+            }
+            let size = memory.len() as u32;
+            let mut game = FakeGame::new(IMAGE, memory);
+            assert_eq!(
+                (f.apply)(&mut game),
+                Ok(()),
+                "{} does not apply on an image of its own checks",
+                f.name
+            );
+            let writes: Vec<Range> = game
+                .writes
+                .iter()
+                .filter(|(at, _)| *at >= IMAGE && *at - IMAGE < size)
+                .map(|(at, bytes)| range(*at - IMAGE, bytes.len()))
+                .chain(f.places.iter().copied())
+                .collect();
+            assert!(
+                f.checks.is_empty() || !writes.is_empty(),
+                "{} wrote nothing in the image",
+                f.name
+            );
+            let checks: Vec<Range> = f
+                .checks
+                .iter()
+                .map(|(at, bytes)| range(*at, bytes.len()))
+                .chain(f.places.iter().copied())
+                .collect();
+            footprints.push((f.name, checks, writes));
+        }
+        for (a, _, writes) in &footprints {
+            for (b, checks, other_writes) in &footprints {
+                if a == b {
+                    continue;
+                }
+                for w in writes {
+                    for c in checks {
+                        assert!(!overlap(*w, *c), "{a} writes {w:?} where {b} checks {c:?}");
+                    }
+                    for c in other_writes {
+                        assert!(!overlap(*w, *c), "{a} writes {w:?} where {b} writes {c:?}");
+                    }
+                }
+            }
+        }
+    }
+}
