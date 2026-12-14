@@ -17,8 +17,8 @@ concurrency:
   group: deploy-staging # not `deploy`: a staging run never cancels or waits for a production deploy
   cancel-in-progress: false
 env:
-  # The merge commit of the server's staging guard (#1807): a build without it would run with a real server's settings. Placeholder until #1807 is merged (all zeros: every run is refused until it is set).
-  STAGING_GUARD_COMMIT: "0000000000000000000000000000000000000000"
+  # The merge commit of the server's staging guard (#1807): a build without it would run with a real server's settings. The merge commit of #1807 (PR #1820); an all-zero value would refuse every run.
+  STAGING_GUARD_COMMIT: "52e8748d4e3860ee884a711bede7226dfd3635ec"
 jobs:
   check:
     if: github.ref == 'refs/heads/main'
