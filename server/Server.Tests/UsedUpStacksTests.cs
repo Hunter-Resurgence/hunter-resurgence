@@ -117,6 +117,27 @@ public class UsedUpStacksTests : StateTestBase
     }
 
     [Fact]
+    public void ADeletedRowTakesItsPurchaseRecordWithItAndAKeptRowKeepsIt()
+    {
+        Make();
+        using (var con = state.Store.Open(ME))
+            foreach (var guid in new long[] { 1, 2, 4, 5 })
+                PlayerRows.MarkBought(con, guid, 801, "gm", 100, 1);
+        Hb(O("""{"event": 6, "item": "2", "parent_item": "", "quantity": 1}"""));  // used up
+        Assert.Equal([1, 4, 5], Purchases());
+        state.DeleteUsedUpStacks(apply: false);
+        Assert.Equal([1, 4, 5], Purchases());
+        state.DeleteUsedUpStacks(apply: true);  // 4 and 5 are 0-unit rows
+        Assert.Equal([1], Purchases());
+    }
+
+    List<long> Purchases()
+    {
+        using var con = state.Store.Open(ME);
+        return con.Rows("SELECT guid FROM purchases WHERE account_id = $a ORDER BY guid").Select(r => Convert.ToInt64(r[0])).ToList();
+    }
+
+    [Fact]
     public void TheCleanupAlsoTakesAConsumableRowBelowZero()
     {
         Make();

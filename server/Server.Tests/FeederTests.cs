@@ -315,6 +315,21 @@ public class FeederTests : StateTestBase
     }
 
     [Fact]
+    public void AUsedUpBaitStackOrPackKeepsItsRowAtZeroWhileAHuntRuns()
+    {
+        Place(O(Broken));
+        using (var con = state.Store.Open(ME))
+        {
+            PlayerRows.AddItem(con, Pack, 787, 0, 1, new JsonObject());
+            con.Exec("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, 0, ?, 0)", Start);  // a hunt, open now
+        }
+        Stock(units: 20);
+        Assert.True((bool)Reply(Refill("pack"))["success"]!);
+        using var check = state.Store.Open(ME);
+        Eq("[0, 0]", T(Py.FromSql(check.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 302")), Py.FromSql(check.Scalar("SELECT units FROM items WHERE account_id = $a AND guid = 301"))));  // the next connect's quantity-0 report deletes them
+    }
+
+    [Fact]
     public void ARefillPackPaysOneUseAndAFeederThatHasBaitKeepsItsWarmUp()
     {
         Place(Filled(30, Start - Day));

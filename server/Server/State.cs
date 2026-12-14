@@ -471,7 +471,10 @@ public sealed partial class State
     internal static void DropUsedUp(Db con, long guid, Func<long, bool> dropsWhenUsedUp)
     {
         if (con.Scalar("SELECT item_id FROM items WHERE account_id = $a AND guid = ? AND units <= 0", guid) is long itemId && dropsWhenUsedUp(itemId))
+        {
             con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
+            con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);  // as a sale does: a reused guid must not look bought
+        }
     }
 
     /// <summary>Whether a stack of this item is deleted when its last unit goes (#1802): an item with a stack size that is not ammunition (unlimited ammunition reads an owned row as the proof of ownership, #1746 decides
@@ -2997,7 +3000,10 @@ public sealed partial class State
             {
                 lines.Add($"account {account} slot {slot}: item {item} ({ItemName(item)}) stack {guid}: {(apply ? "deleted" : "would delete")}");
                 if (apply)
+                {
                     con.Exec("DELETE FROM items WHERE account_id = $a AND guid = ?", guid);
+                    con.Exec("DELETE FROM purchases WHERE account_id = $a AND guid = ?", guid);
+                }
             }
             total += rows.Count;
             if (apply)
