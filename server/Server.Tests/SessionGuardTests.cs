@@ -794,15 +794,50 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
         Assert.Empty(alerts);
         Assert.True(Alive(cookie));
 
+        var live = Proof(cookie);  // the launcher's proof of the last 10 minutes: the copier's `pending` comes between its requests, which carry this one again
         for (var i = 0; i < 10; i++, now += 30)  // a copy that sends `pending` next to the running launcher
         {
-            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: Proof(cookie)));
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: live));
             Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: "pending"));
         }
         var back = Assert.Single(alerts);
         Assert.Contains("\U0001F511", back);
         Assert.Contains("Session sends a proof that is not live after a live one", back);
         Assert.True(Alive(cookie));  // alert only
+    }
+
+    [Fact]
+    public void TwoLauncherRestartsWithinTenMinutesRaiseNoAlertBecauseEachIsFollowedByANewerProof()
+    {
+        var cookie = Bound(Account());
+        var proof = Proof(cookie);
+        for (var i = 0; i < 4; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/account/inventory", agent: Launcher, bound: proof));
+        for (var restart = 0; restart < 2; restart++)  // an update's restart, then the player's own 6 minutes later: `pending`, then the new process's proof
+        {
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: "pending"));
+            now += 1;
+            proof = Proof(cookie);
+            for (var i = 0; i < 12; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: proof));
+        }
+        Assert.Empty(alerts);
+        Assert.True(Alive(cookie));
+    }
+
+    [Fact]
+    public void ASessionMadeBeforeTheKindsIsMarkedAWebsitesOnlyWhenTheWebsiteServesIt()
+    {
+        var launchers = Session(Account(), kind: null);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(launchers, "/auth/me", agent: Launcher));  // from outside the website: a launcher's, as the old launchers' requests all are
+        Assert.Null(state.Store.FindWebSession(launchers)!.Browser);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(launchers, "/auth/me", peer: Outside, agent: Chrome, web: Web()));  // a script's header from outside is not believed
+        Assert.Null(state.Store.FindWebSession(launchers)!.Browser);
+
+        var sites = Session(Account(), kind: null);
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(sites, "/auth/me", peer: Site, agent: "HunterResurgence-Web", web: Web(Chrome)));
+        Assert.Equal(("Chrome|Windows|d", null), (state.Store.FindWebSession(sites)!.Browser, state.Store.FindWebSession(sites)!.Kind));  // recorded, and still no rule looks at it
+        Assert.Equal(SessionGuard.Outcome.Pass, Before(sites, "/auth/me", peer: Site, agent: "HunterResurgence-Web", web: Web(Firefox)));
+        Assert.Equal("Chrome|Windows|d", state.Store.FindWebSession(sites)!.Browser);  // the first sight stays
+        Assert.Empty(alerts);
     }
 
     [Fact]

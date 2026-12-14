@@ -186,6 +186,12 @@ public sealed class SessionGuard(Store store, Func<long> now)
         var cfg = config;  // one snapshot for the whole decision
         var website = InAny(p.Peer, cfg.Peers);
         var evidence = new Evidence(p.Method + " " + p.Path, p.Ip, p.Country, p.Asn);
+        // a session made before the kinds that the website serves is a website's: its browser is recorded (the list shows it) and the device key is never bound to it (#1784, DeviceKeys.Bindable); no rule else looks at it
+        if (s.Kind is null && s.Browser is null && website && p.Web is { Agent: not null } served)
+        {
+            var first = BrowserId.Parse(served);
+            store.SetBrowser(s.Hash, first.Key, first.Label, first.Lang);
+        }
         // 1: a website session shown outside the website on a data route (a browser never asks for one; the launcher's session is an app one). Only a request routed to a real data endpoint
         // by a script is revoked; a browser's document navigation, a path with no data endpoint and a method the route does not take are refused with the 401 and the session stays (alert mode
         // and a tripped rule: served). They alert all the same (a script can send the navigation headers too), and never count for the breaker
@@ -207,7 +213,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
             return Fire(cfg, Rule.LauncherAgent, s, evidence, "\U0001F9EA", "Launcher session used without the launcher", [("rule", "D: no launcher User-Agent")]);
         // the device key: a bound session's requests carry its proof (the key's own routes, which fetch it, do not)
         if (s.KeyJkt is { } jkt && cfg.Modes.Bind && !p.Path.StartsWith("/auth/device/", StringComparison.OrdinalIgnoreCase)
-            && KeyUse(cfg, s, DeviceKeys.Check(store, p.Bound, s.Hash, jkt, now(), p.Agent), evidence) is var keyed and not Outcome.Pass)
+            && KeyUse(cfg, s, DeviceKeys.Check(store, p.Bound, s.Hash, jkt, now(), p.Agent), evidence, p.Bound) is var keyed and not Outcome.Pass)
             return keyed;
         if (s.Kind != "web" || !website || p.Web is not { } web) return Outcome.Pass;
         // C: the browser changes; 1b: the page was fetched by a script
@@ -241,16 +247,17 @@ public sealed class SessionGuard(Store store, Func<long> now)
 
     /// <summary>What rule E knows of a bound session: its last use with a live proof, its last use without the `hr_bound` cookie, the first use without a live proof since the last live one, its last use (the sweep), whether that one
     /// had a live proof, and the first time within <see cref="BackSeconds"/> a use without one came right after a live one.</summary>
-    readonly record struct KeyState(long? Valid, long? Bare, long? Since, long Last, bool LastValid, long? Back);
+    readonly record struct KeyState(long? Valid, long? Bare, long? Since, long Last, bool LastValid, long? Back, long Exp = 0);
 
     /// <summary>A session whose `hr_bound` goes from a live proof back to one that is not (an old proof, `pending`) within <see cref="KeyBothSeconds"/> twice, at least 2 minutes and at most this many seconds apart, raises 🔑: a copier
-    /// that sends a made-up `hr_bound` next to the real launcher. One launcher run never goes back (it only ever replaces `pending` or a run-out proof by a live one); a restart is one such step, a proof that runs out while the network is
-    /// down another only 15 minutes after the last live one was fetched. Two restarts within 10 minutes raise it too (alert only).</summary>
+    /// that sends a made-up `hr_bound` next to the real launcher. One launcher run never goes back (it only ever replaces `pending` or a run-out proof by a live one), and a restart goes back once but is followed by a live proof newer
+    /// than any before (the old process is gone): a newer live proof clears every step back remembered so far, so restarts, however close, never add up. A copier's two steps count only within one proof window: the launcher's next fetch (every 10 minutes) clears them.
+    /// A proof that runs out while the network is down is such a step only 15 minutes after the last live one was fetched.</summary>
     public const int BackSeconds = 600;
 
     /// <summary>A request of a bound session: rule E when a live proof and no `hr_bound` cookie at all were both seen within <see cref="KeyBothSeconds"/> (two machines on one session; the launcher sends the cookie on every request,
     /// a run-out proof or `pending` when it has no live one, and those are neither side), else the 🔑 alert once the session has gone <see cref="KeyBothSeconds"/> without a live proof, at most once a day for the session.</summary>
-    Outcome KeyUse(GuardConfig cfg, Store.WebSession s, DeviceKeys.Proof proof, Evidence evidence)
+    Outcome KeyUse(GuardConfig cfg, Store.WebSession s, DeviceKeys.Proof proof, Evidence evidence, string? bound)
     {
         var at = now();
         bool both, lone, back;
@@ -265,7 +272,8 @@ public sealed class SessionGuard(Store store, Func<long> now)
             var stepBack = proof == DeviceKeys.Proof.Stale && k0.LastValid && k0.Valid is { } was && at - was < KeyBothSeconds;
             back = stepBack && k0.Back is { } first && at - first >= 120 && at - first <= BackSeconds;
             var window = stepBack && (k0.Back is not { } f || at - f > BackSeconds) ? at : k0.Back;  // the first step back of the last 10 minutes
-            var k1 = proof == DeviceKeys.Proof.Valid ? k0 with { Valid = at, Since = null, Last = at, LastValid = true }
+            var exp = proof == DeviceKeys.Proof.Valid ? DeviceKeys.Expiry(bound) : 0;
+            var k1 = proof == DeviceKeys.Proof.Valid ? k0 with { Valid = at, Since = null, Last = at, LastValid = true, Exp = Math.Max(k0.Exp, exp), Back = exp > k0.Exp ? null : k0.Back }
                 : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? at, Last = at, LastValid = false, Back = window };
             both = k1.Valid is { } v && k1.Bare is { } b && Math.Abs(v - b) < KeyBothSeconds;
             lone = !both && k1.Since is { } since && at - since >= KeyBothSeconds;
