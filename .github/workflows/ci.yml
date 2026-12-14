@@ -160,7 +160,12 @@ jobs:
             and (([.services[].volumes[] | select(.type == "bind") | .source] | unique | sort) == ([$c] + ["install", "mirror", "images", "avatar-uploads", "geoip.mmdb", "variants.json"] | map(if . == $c then . else "\($s)/\(.)" end) | sort))
           ' > /dev/null
       - name: Check the shell scripts
-        run: shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
+        run: |
+          shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
+          # the staging scripts check themselves on a synthetic database, no docker (the guard can go once they are on main)
+          for f in deploy/staging-reset.sh deploy/staging-wipe.sh; do
+            if [ -f "$f" ]; then shellcheck "$f"; sh "$f" --selftest; fi
+          done
       - name: Workflow scripts
         run: node --test .github/scripts/*.test.mjs
       # iptables and curl are stubs that log their calls: no ranges from Cloudflare must change nothing
