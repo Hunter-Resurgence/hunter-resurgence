@@ -1700,7 +1700,6 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Ten link do logowania jest nieprawidłowy. Zacznij od nowa w launcherze lub narzędziu do kopii zapasowej.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam nie potwierdził logowania. Zacznij od nowa.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>To konto Steam jest zablokowane i nie może się zalogować.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Powód:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ten formularz nie pochodzi z tego serwera.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>To logowanie zostało już potwierdzone.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>To konto jest zablokowane. Skontaktuj się z nami na Discordzie.</value></data>

@@ -1,17 +1,14 @@
 <h1>@L["SignInPage.Problem.Title"]</h1>
 <p>@L[Key]</p>
-@* a banned player reads the operator's reason and is told to come and talk: the operator lifts a ban after a word on Discord; a locked account's owner too, with no reason *@
+@* a banned player (or a locked account's owner) is told to come and talk, with no reason: the operator lifts a ban after a word on Discord *@
 @if (Reason is "banned" or "locked")
 {
-    @if (Reason == "banned" && !string.IsNullOrWhiteSpace(Why)) { <p class="ban-reason">@L["SignInPage.Problem.BanReason"] @Why</p> }
     <SignInDiscord />
 }
 
 @code {
     /// <summary>One of the fixed reasons of the server's redirect (expired, link, app, steam, banned, locked, form, confirmed); any other is "expired".</summary>
     [Parameter] public string? Reason { get; set; }
-    /// <summary>The operator's reason of a ban, shown under the banned text; nothing for the other reasons.</summary>
-    [Parameter] public string? Why { get; set; }
 
     string Key => Reason switch
     {

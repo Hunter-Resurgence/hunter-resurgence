@@ -1700,7 +1700,6 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Bu oturum açma bağlantısı geçerli değil. Launcher’dan veya yedekleme aracından yeniden başlayın.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam oturum açmayı onaylamadı. Yeniden başlayın.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Bu Steam hesabı yasaklandı ve oturum açamaz.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Neden:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Bu form bu sunucudan gelmiyor.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Bu oturum açma zaten onaylandı.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Bu hesap kilitlendi. Bize Discord üzerinden ulaşın.</value></data>

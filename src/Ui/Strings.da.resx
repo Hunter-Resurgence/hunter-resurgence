@@ -1700,7 +1700,6 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Dette loginlink er ikke gyldigt. Start forfra fra launcheren eller backupværktøjet.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam bekræftede ikke login. Start forfra.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Denne Steam-konto er udelukket og kan ikke logge ind.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Årsag:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Denne formular kommer ikke fra denne server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Dette login er allerede bekræftet.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Denne konto er låst. Kontakt os på Discord.</value></data>

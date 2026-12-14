@@ -1297,7 +1297,7 @@ public sealed class Store
     /// <summary>Is this Steam id banned now: no sign-in with it makes or opens an account.</summary>
     public bool IsBanned(string steamId64) => BanReason(steamId64) is not null;
 
-    /// <summary>The operator's reason for the Steam id's ban ("" when he gave none), null when it is not banned now. The banned player reads it on the sign-in problem page.</summary>
+    /// <summary>The operator's reason for the Steam id's ban ("" when he gave none), null when it is not banned now. Private to the operator: no answer to a player carries it.</summary>
     public string? BanReason(string steamId64)
     {
         using var con = Open();

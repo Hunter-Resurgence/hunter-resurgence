@@ -1700,7 +1700,6 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Denne påloggingslenken er ugyldig. Start på nytt fra launcheren eller sikkerhetskopiverktøyet.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam bekreftet ikke påloggingen. Start på nytt.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Denne Steam-kontoen er utestengt og kan ikke logge inn.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Årsak:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dette skjemaet kommer ikke fra denne serveren.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Denne påloggingen er allerede bekreftet.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Denne kontoen er låst. Kontakt oss på Discord.</value></data>
