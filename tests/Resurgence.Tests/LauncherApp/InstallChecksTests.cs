@@ -458,7 +458,7 @@ public class InstallChecksTests
         using var t = new TempDir("checks-");
         var g = Game(t);
         var r = await Check(Make(g, running: true), "running", opening: true);
-        Assert.Equal(("block", "Check.Running", "close-game"), (r.Level, r.Text, r.Fix));
+        Assert.Equal(("block", "Check.Running", null), (r.Level, r.Text, r.Fix)); // nothing to close: a launcher that has just opened started no game
         Assert.Equal("ok", (await Check(Make(g, running: true), "running", opening: false)).Level);
         Assert.Equal("ok", (await Check(Make(g, running: false), "running", opening: true)).Level);
     }
@@ -663,7 +663,7 @@ public class InstallChecksTests
         using var held = client.Start();
         using var window = reporter.Start($"-p {held.Id}");
         var bad = Graphics(t, "bad.cfg", true, 1366, 768, 60);
-        var c = Make(new(t.Path, client.Exe), isRunning: exe => GameFiles.ClientBlocks(exe, reporterAge: TimeSpan.Zero), screen: Screen(Offered, [bad], (1360, 768, 60), RealGpu));
+        var c = Make(new(t.Path, client.Exe), isRunning: exe => GameFiles.ClientBlocks(exe, reporterAge: TimeSpan.Zero, own: [held.Id]), screen: Screen(Offered, [bad], (1360, 768, 60), RealGpu));
 
         Assert.True(c.FixDisplay().Ok);
 

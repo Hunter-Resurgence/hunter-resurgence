@@ -73,8 +73,8 @@ public partial class MainWindow : Window
         };
         Closing += (_, e) =>
         {
-            // the cheap question here (a process of the client's name): the event needs the answer at once; Ask asks the helper (WMI) off this thread and closes straight away when only stuck copies are left
-            if (Asks(closing, clean.Cleaning, ending, GameFiles.ClientRunningNow))
+            // closing with the game this launcher started running asks; a game it did not start (#1812) is nothing to close
+            if (Asks(closing, clean.Cleaning, ending, () => GameOwner.Launcher.Running))
             {
                 e.Cancel = true;
                 // the dialog opens after this event: a window cannot own a dialog while it is closing
@@ -282,8 +282,6 @@ public partial class MainWindow : Window
         env.Save();
     }
 
-    static bool GameRunning() => GameFiles.ClientBlocksNow(); // #1552: stuck copies the game left are not a running game
-
     public enum CloseChoice { Exit, CloseGame, Minimize }
 
     /// <summary>Only a running game and no Windows shutdown or sign-out call for a question.</summary>
@@ -301,8 +299,8 @@ public partial class MainWindow : Window
         gameWindow.Asking = true;
         try
         {
-            var blocks = await Task.Run(GameRunning);
-            var d = Decide(ending, () => blocks, () =>
+            var ownRunning = GameOwner.Launcher.Running;
+            var d = Decide(ending, () => ownRunning, () =>
             {
                 WindowState = gameWindow.ForQuestion(); // a dialog centres on a visible owner; a maximized window is shown maximized again
                 return new CloseDialog { Owner = this }.ShowDialog() == true;
@@ -318,7 +316,7 @@ public partial class MainWindow : Window
                 // the game ends its hunt on the server while it closes
                 WindowState = WindowState.Minimized; // still in the taskbar while the game closes, so no second copy is started by mistake
                 running.LauncherClosing = true; // its exit is no news: no cleanup may start while the launcher shuts down
-                try { await GameFiles.StopClientAsync(Settings.Load().ClientExe, TimeSpan.FromSeconds(10)); }
+                try { if (GameOwner.Launcher.Game is { } own) await GameFiles.StopGameAsync(own, TimeSpan.FromSeconds(10)); }
                 finally { closing = true; Close(); }
                 return;
             }

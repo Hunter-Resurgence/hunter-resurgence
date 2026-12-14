@@ -246,13 +246,14 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Hiba történt a játékmenet létrehozásakor. Kérjük, töltsd újra a szerverlistát, és próbálj meg egy másik játékhoz csatlakozni.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>A játék már fut.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A játék egy példánya még fut a háttérben ablak nélkül, valószínűleg összeomlás után. Zárd be, és indítsd újra.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Fut a játéknak egy példánya, amelyet ez a launcher nem indított el (másik launcher, a Steam, egy parancsikon vagy ez a launcher az újraindítása előtt), vagy egy másik launcher éppen most indítja a játékot. Zárd be magad azt a játékot, vagy várj egy kicsit, majd indítsd újra.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>A játék már indul.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Nincs elég szabad memória a játék indításához. Zárd be a többi programot, és próbáld újra.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>A teljesítmény-megjelenítő fájlját nem sikerült beállítani a játék mappájában, mert egy másik program használja. A játék nem indult el: várjon egy kicsit, és próbálja újra.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Játék bezárása</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>A játék bezárult. Indítsd újra innen.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>A Windows nem tudta befejezni a játékot. Indítsd újra a gépet.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>A játék rendszergazdai jogokkal fut. Zárd be a Feladatkezelőből, vagy indítsd a launchert rendszergazdaként.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>A Windows nem tudja leállítani a játék néhány háttérben futó másolatát. Ezek nem maga a játék, és a játék ettől még elindulhat. A számítógép újraindítása megszünteti őket. Valószínű ok egy overlay (Discord, NVIDIA, Steam, …): kapcsold ki az adott program beállításaiban.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>A játék bezárása…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Az előző játék bezárása…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>A játék nem található. Ellenőrizd a mappáját a beállításokban.</value></data>

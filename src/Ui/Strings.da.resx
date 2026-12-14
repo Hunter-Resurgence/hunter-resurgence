@@ -246,13 +246,14 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Noget gik galt under oprettelsen af din spilsession. Genindlæs serverlisten, og prøv at deltage i et andet spil.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spillet kører allerede.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopi af spillet kører stadig i baggrunden uden vindue, sandsynligvis efter et nedbrud. Luk den, og start igen.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>En kopi af spillet kører, som denne launcher ikke har startet (en anden launcher, Steam, en genvej eller denne launcher før den blev genstartet), eller en anden launcher starter spillet lige nu. Luk det spil selv, eller vent et øjeblik, og start igen.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Spillet starter allerede.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Der er ikke nok ledig hukommelse til at starte spillet. Luk andre programmer, og prøv igen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Ydelsesrendererens fil kunne ikke sættes op i spilmappen, fordi et andet program holder den. Spillet blev ikke startet: vent lidt og prøv igen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Luk spillet</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Spillet er lukket. Start det igen herfra.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows kunne ikke afslutte spillet. Genstart pc'en.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Spillet kører med administratorrettigheder. Luk det fra Jobliste, eller start launcheren som administrator.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows kan ikke afslutte nogle kopier af spillet i baggrunden. De er ikke selve spillet, og spillet kan stadig starte. En genstart af pc’en fjerner dem. Et overlay (Discord, NVIDIA, Steam, …) er en sandsynlig årsag: slå det fra i det pågældende programs indstillinger.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Lukker spillet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Lukker det forrige spil…</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spillet blev ikke fundet. Tjek dets mappe i indstillingerne.</value></data>

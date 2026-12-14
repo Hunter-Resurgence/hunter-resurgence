@@ -61,6 +61,30 @@ public sealed class DxvkTests : IDisposable
         Assert.False(File.Exists(Conf));
     }
 
+    // #1812: the real launcher and a staging one write the same game folder, each with its own record of what it wrote: neither takes the other's files away, whatever its setting or its fallback says
+    [Fact]
+    public void ALauncherNeverRemovesTheFilesAnotherLauncherWroteInTheSameGameFolder()
+    {
+        using var otherDir = new TempDir("dxvk-other-");
+        var other = new Prefs { Dxvk = true };
+        var first = Make();
+        var second = Make(other, otherDir.Path); // the same DXVK, its own preferences, data folder and record
+        first.Prepare(Game);
+
+        Assert.True(second.Prepare(Game).On); // the files are there and identical: the game runs on them, and nothing is written or recorded
+        Assert.Null(other.DxvkWritten);
+
+        other.Dxvk = false;
+        Assert.True(second.Prepare(Game).PlayersDll);
+        second.Fallback("the game closed while it started");
+        Assert.True(File.Exists(D3d9) && File.Exists(Conf));
+        Assert.Null(other.DxvkWritten);
+
+        prefs.Dxvk = false; // the launcher that wrote them takes them away
+        first.Prepare(Game);
+        Assert.False(File.Exists(D3d9) || File.Exists(Conf));
+    }
+
     [Fact]
     public void AnotherD3d9DllIsNeverTouched()
     {

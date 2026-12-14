@@ -71,15 +71,17 @@ public static class GameFiles
 
     /// <summary>
     /// #1551, #1552: the one answer to "does the game's running refuse this?" for Play, Game settings → Save, the file check and the cache clearing (the other readers of <see cref="ClientRunning"/> only ask whether it runs).
-    /// A client that Windows' error-reporting window holds is a crashed game, never a running one: it and its window are ended first (<see cref="EndHeldByErrorReportingAsync"/>, logged once in <paramref name="log"/>).
+    /// A client of this launcher's own (<paramref name="own"/>, <see cref="GameOwner.Ids"/>) that Windows' error-reporting window holds is a crashed game, never a running one: it and its window are ended first (<see cref="EndHeldByErrorReportingAsync"/>, logged once in <paramref name="log"/>);
+    /// one that this launcher did not start is never ended, it keeps blocking (#1812).
     /// Then the copies still there decide (<see cref="ClientCopies.Blocking"/>): only windowless copies that Windows lets the launcher neither read nor end, or browser helpers that are already exiting or that Windows will not let the launcher end (<see cref="ClientCopy.Stuck"/>)
     /// are no reason to refuse; they are logged once as a warning, and so is a copy whose WMI row (its command line) was not used, with the reason. Runs the WMI queries off the calling thread; nothing is asked when no client runs.
     /// </summary>
     /// <param name="reporterAge">How long an error-reporting window must have run before it is ended (default 10 s: it is still collecting what the problem report reads, and the callers that are no player's action, the update poll and the start, must not cut it short); a younger one holds its game, which then blocks for now.</param>
-    public static bool ClientBlocks(string? clientExe, ILogger? log = null, Func<int, bool>? endDenied = null, TimeSpan? reporterAge = null)
+    /// <param name="own">The ids of the games this launcher started and that run; null: none, so nothing is ended.</param>
+    public static bool ClientBlocks(string? clientExe, ILogger? log = null, Func<int, bool>? endDenied = null, TimeSpan? reporterAge = null, IReadOnlyCollection<int>? own = null)
     {
         if (!ClientRunning(clientExe)) return false;
-        var asked = Task.Run(() => ClientBlocksAsync(clientExe!, log, endDenied, reporterAge ?? ReporterAge));
+        var asked = Task.Run(() => ClientBlocksAsync(clientExe!, log, endDenied, reporterAge ?? ReporterAge, own ?? []));
         // the WMI queries (their connecting is not covered by their own timeout) and a held client's grace run on a pool thread: a service that hangs must not freeze the caller. No answer in time: the game blocks, as before this check existed
         if (asked.Wait(ClientBlocksWithin)) return asked.Result;
         log?.LogWarning("The client check had no answer after {Seconds} s: the game is taken as running", (int)ClientBlocksWithin.TotalSeconds);
@@ -89,16 +91,12 @@ public static class GameFiles
     static readonly TimeSpan ReporterAge = TimeSpan.FromSeconds(10), ClientBlocksWithin = TimeSpan.FromSeconds(10);
     static string? lastStuck, lastNoRow;
 
-    /// <summary><see cref="ClientRunning"/> for the configured client exe.</summary>
-    internal static bool ClientRunningNow() => ClientRunning(Settings.Load().ClientExe);
+    /// <summary><see cref="ClientBlocks"/> for the configured client exe, logging to launcher.log: the launcher's own questions (update now?) ask it too.</summary>
+    internal static bool ClientBlocksNow() => ClientBlocks(Settings.Load().ClientExe, LauncherLog.Default.CreateLogger(typeof(GameFiles).FullName!), own: GameOwner.Launcher.Ids);
 
-    /// <summary><see cref="ClientBlocks"/> for the configured client exe, logging to launcher.log: the launcher's own questions (close it? update now?) ask it too.</summary>
-    internal static bool ClientBlocksNow() => ClientBlocks(Settings.Load().ClientExe, LauncherLog.Default.CreateLogger(typeof(GameFiles).FullName!));
-
-    static async Task<bool> ClientBlocksAsync(string clientExe, ILogger? log, Func<int, bool>? endDenied, TimeSpan reporterAge)
+    static async Task<bool> ClientBlocksAsync(string clientExe, ILogger? log, Func<int, bool>? endDenied, TimeSpan reporterAge, IReadOnlyCollection<int> own)
     {
-        var ids = ClientProcesses(clientExe).Select(p => p.Id).ToArray();
-        if (await EndHeldByErrorReportingAsync(ids, TimeSpan.FromSeconds(3), log, reporterAge) is { Count: > 0 } ended)
+        if (await EndHeldByErrorReportingAsync(own, TimeSpan.FromSeconds(3), log, reporterAge) is { Count: > 0 } ended)
             log?.LogWarning("The client was held by Windows' error reporting, a crashed game: ended pid {Ended}", string.Join(", ", ended));
         var left = ClientCopies.Read(clientExe, endDenied: endDenied);
         var blocking = ClientCopies.Blocking(left);
@@ -127,16 +125,32 @@ public static class GameFiles
         catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { return null; }
     }
 
-    /// <summary>Asks every process named like the client exe to close like its window's × (the hunt ends as a normal quit) and stops those still running after <paramref name="grace"/>.
-    /// An error-reporting window that holds one of them (<c>WerFault.exe -p &lt;id&gt;</c>) is ended first: a crashed client stays alive behind it. Every step goes to <paramref name="log"/> (launcher.log).
-    /// True when Windows refused to end a process (access denied: the game runs elevated or under another user).</summary>
-    public static async Task<bool> StopClientAsync(string? clientExe, TimeSpan grace, ILogger? log = null)
+    /// <summary>Asks the game this launcher started to close like its window's × (the hunt ends as a normal quit) and stops it when it still runs after <paramref name="grace"/> (#1812: never a process found by name).
+    /// An error-reporting window that holds it (<c>WerFault.exe -p &lt;id&gt;</c>) is ended first: a crashed client stays alive behind it. Every step goes to <paramref name="log"/> (launcher.log).
+    /// True when Windows refused to end it (access denied: the game runs elevated or under another user).</summary>
+    public static async Task<bool> StopGameAsync(GameProcess game, TimeSpan grace, ILogger? log = null)
     {
-        if (string.IsNullOrEmpty(clientExe)) return false;
-        var all = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(clientExe));
-        var ids = all.Select(p => p.Id).ToArray();
-        await Task.Run(() => EndErrorReporting(ErrorReportingHolding(ids, log).Select(h => h.Reporter), log)); // a WMI query: never on the window's thread
-        return await StopAsync(all, grace, log);
+        if (game.Gone) return false;
+        Process p;
+        // the handle the launcher holds from the game's start keeps its id from being given to another process
+        try { p = Process.GetProcessById(game.Id); }
+        catch (ArgumentException) { return false; } // gone already
+        await Task.Run(() => EndErrorReporting(ErrorReportingHolding([p.Id], log).Select(h => h.Reporter), log)); // a WMI query: never on the window's thread
+        return await StopAsync([p], grace, log);
+    }
+
+    /// <summary>Ends the leftover <paramref name="copies"/> of a game this launcher started (its browser helpers, which stay when the game quit or crashed): each only while it is still the process that was read (the start time), then as <see cref="StopGameAsync"/>. True when Windows refused to end one.</summary>
+    public static async Task<bool> StopCopiesAsync(IReadOnlyList<ClientCopy> copies, TimeSpan grace, ILogger? log = null)
+    {
+        var processes = new List<Process>();
+        foreach (var c in copies)
+            try
+            {
+                var p = Process.GetProcessById(c.Id);
+                if (ClientCopies.SameProcess(c.Started, StartTime(p))) processes.Add(p); else p.Dispose(); // an id that went to another process meanwhile is not ours
+            }
+            catch (ArgumentException) { } // gone already
+        return await StopAsync([.. processes], grace, log);
     }
 
     /// <summary>The <c>WerFault.exe</c> processes whose command line names one of <paramref name="clients"/> as <c>-p &lt;id&gt;</c>: the client's id and the error-reporting window's.</summary>
@@ -206,7 +220,7 @@ public static class GameFiles
                 {
                     if (processes[i].HasExited) continue;
                     log?.LogInformation("Close the game: {Id} still runs after {Seconds:0.0} s, killing it", ids[i], waited.Elapsed.TotalSeconds);
-                    processes[i].Kill();
+                    processes[i].Kill(true); // its child processes (the browser helpers) with it, by parent: never another process of the same name
                     log?.LogInformation("Close the game: killed {Id}", ids[i]);
                 }
                 catch (InvalidOperationException) { } // gone already
@@ -214,6 +228,12 @@ public static class GameFiles
                 {
                     denied |= e.NativeErrorCode == AccessDenied;
                     log?.LogWarning("Close the game: the kill of {Id} failed: {Error} (code {Code})", ids[i], e.Message, e.NativeErrorCode);
+                }
+                catch (AggregateException e) // Kill(true): Windows refused the end of part of the process tree
+                {
+                    var refused = e.Flatten().InnerExceptions.OfType<Win32Exception>().ToArray();
+                    denied |= refused.Any(w => w.NativeErrorCode == AccessDenied);
+                    log?.LogWarning("Close the game: the kill of {Id} failed for part of its process tree: {Error}", ids[i], string.Join("; ", refused.Select(w => $"{w.Message} (code {w.NativeErrorCode})")));
                 }
             }
             for (var i = 0; i < processes.Length; i++)

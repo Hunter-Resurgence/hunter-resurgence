@@ -45,7 +45,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
     {
         var s = env.Settings;
         var http = s.ServerUrl is { } server ? LauncherServices.ServerClient(server, TimeSpan.FromSeconds(5)) : null;
-        return new(() => env.Install, s.SteamAppId, () => http is null ? Task.FromResult<long?>(null) : FetchBuild(http, env.Clock, env.Direct), () => Steam.ActiveAccount() != 0, exe => GameFiles.ClientBlocks(exe, env.Log),
+        return new(() => env.Install, s.SteamAppId, () => http is null ? Task.FromResult<long?>(null) : FetchBuild(http, env.Clock, env.Direct), () => Steam.ActiveAccount() != 0, exe => GameFiles.ClientBlocks(exe, env.Log, own: GameOwner.Launcher.Ids),
             steamInstalled: Steam.Installed, startWithSteam: () => env.Prefs.StartWithSteam,
             screen: ScreenProbes.Real(s, () => env.Prefs.StartWithSteam ? SteamProbes.Real.PlannedMode() : "nosteam", () => env.Prefs.DisplayMode == DisplayMode.Fullscreen));
     }
@@ -84,7 +84,8 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             Info("windows", Windows),
             Info("disk", Disk),
             Run("display", Display),
-            Run("running", x => opening && isRunning(x.ClientExe) ? new("running", "block", "Check.Running", null, "close-game") : Ok("running")),
+            // a launcher that has just opened has started no game: the one that runs is not its own, so there is nothing for it to close (#1812)
+            Run("running", x => opening && isRunning(x.ClientExe) ? new("running", "block", "Check.Running") : Ok("running")),
             Info("dlls", x => Dlls(x, version.Args?.GetValueOrDefault("build"))),
         ];
     });
