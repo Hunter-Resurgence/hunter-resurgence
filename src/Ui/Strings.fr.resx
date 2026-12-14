@@ -1701,7 +1701,6 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Ce lien de connexion n’est pas valide. Recommencez depuis le launcher ou l’outil de sauvegarde.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam n’a pas confirmé la connexion. Recommencez.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ce compte Steam est banni et ne peut pas se connecter.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Motif :</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ce formulaire ne provient pas de ce serveur.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Cette connexion a déjà été confirmée.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ce compte est verrouillé. Contactez-nous sur Discord.</value></data>

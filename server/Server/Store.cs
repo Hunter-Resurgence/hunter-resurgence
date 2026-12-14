@@ -1310,7 +1310,7 @@ public sealed class Store
     /// <summary>Is this Steam id banned now: no sign-in with it makes or opens an account.</summary>
     public bool IsBanned(string steamId64) => BanReason(steamId64) is not null;
 
-    /// <summary>The operator's reason for the Steam id's ban ("" when he gave none), null when it is not banned now. The banned player reads it on the sign-in problem page.</summary>
+    /// <summary>The operator's reason for the Steam id's ban ("" when he gave none), null when it is not banned now. Private to the operator: no answer to a player carries it.</summary>
     public string? BanReason(string steamId64)
     {
         using var con = Open();
@@ -1348,6 +1348,14 @@ public sealed class Store
         using var con = Open();
         var rows = con.Rows("SELECT ts, lifted_ts FROM banned_steam WHERE steam_id64 = ?", steamId64).ToList();
         return rows.Count == 0 ? null : ((long)rows[0][0], rows[0][1] as long?);
+    }
+
+    /// <summary>The Steam ids banned now, oldest first: Steam id, time and the operator's reason ("" without one). What `admin ban --list` prints.</summary>
+    public List<(string Steam, long Ts, string Reason)> ActiveBans()
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT steam_id64, ts, COALESCE(reason, '') FROM banned_steam WHERE lifted_ts IS NULL ORDER BY ts, steam_id64")
+            .Select(r => ((string)r[0]!, (long)r[1]!, (string)r[2]!))];
     }
 
     /// <summary>One sign-in attempt of a Steam id that is banned now: counts it on the ban row and returns the count with the time of the attempt before (null: the first). Null: no ban row (an account flagged banned by hand).</summary>

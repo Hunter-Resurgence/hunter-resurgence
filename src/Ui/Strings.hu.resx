@@ -1701,7 +1701,6 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Ez a bejelentkezési hivatkozás érvénytelen. Kezdd elölről a launcherből vagy a mentőeszközből.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>A Steam nem erősítette meg a bejelentkezést. Kezdd elölről.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ez a Steam-fiók ki van tiltva, és nem tud bejelentkezni.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Indok:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ez az űrlap nem erről a szerverről származik.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Ezt a bejelentkezést már megerősítették.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Ez a fiók zárolva van. Írj nekünk a Discordon.</value></data>

@@ -1701,7 +1701,6 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Deze inloglink is ongeldig. Begin opnieuw vanuit de launcher of de back-uptool.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam heeft het inloggen niet bevestigd. Begin opnieuw.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Dit Steam-account is geblokkeerd en kan niet inloggen.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Reden:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Dit formulier komt niet van deze server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Dit inloggen is al bevestigd.</value></data>
   <data name="Account.Locked" xml:space="preserve"><value>Dit account is vergrendeld. Neem contact met ons op via Discord.</value></data>
