@@ -8,7 +8,7 @@
 #
 # When /data/expires-at (one line, UTC, YYYY-MM-DDTHH:MM:SSZ, written by staging-reset.sh) is not in the future, or the volume holds data and no valid expires-at, it stops staging-server and
 # staging-web (by their compose project's label: compose.yml and .env need not load) and empties the staging volume. A stop that fails does not keep the data: the volume is emptied anyway and the
-# script exits non-zero. An empty volume or one with a future expires-at is left alone, a missing volume (nothing was ever reset) is nothing to wipe, and the script never creates it. It also deletes
+# script exits non-zero; so does a scratch folder it cannot delete (it belongs to someone else), after the volume is dealt with. An empty volume or one with a future expires-at is left alone, a missing volume (nothing was ever reset) is nothing to wipe, and the script never creates it. It also deletes
 # the scratch folder an interrupted reset left in ~/staging.
 # After a wipe run staging-reset.sh before the next roll-out (see its header for the first setup).
 set -u
@@ -51,14 +51,15 @@ PY
 
 main() {
 	failed=0
-	rm -rf "$sroot" || exit 1 # what an interrupted reset left: a reset holds the lock while it runs, so none runs now
+	rm -rf "$sroot" || failed=1 # what an interrupted reset left (a reset holds the lock while it runs, so none runs now); a failure is reported at the end, it never keeps the volume from going
 	have_volume
-	case $? in 0) ;; 1) exit 0;; *) exit 1;; esac
+	case $? in 0) ;; 1) exit "$failed";; *) exit 1;; esac
 	verdict=$(program | ctr "$py" - "$data" "$now") || exit 1
-	[ "$verdict" = wipe ] || exit 0
-	stop || failed=1 # the data goes all the same, the failure is reported after
-	ctr find "$data" -mindepth 1 -delete || exit 1
-	echo "staging data wiped: run staging-reset.sh before the next roll-out"
+	if [ "$verdict" = wipe ]; then
+		stop || failed=1 # the data goes all the same
+		ctr find "$data" -mindepth 1 -delete || exit 1
+		echo "staging data wiped: run staging-reset.sh before the next roll-out"
+	fi
 	exit "$failed"
 }
 
@@ -71,6 +72,9 @@ selftest() {
 	have_volume() { [ -d "$data" ]; }
 	data=$t/data sroot=$t/scratch now=2026-12-20T12:00:00Z
 	bad() { echo "selftest: $*" >&2; exit 1; }
+	# the only mount of any docker run in this file is the staging volume
+	# shellcheck disable=SC2016 # the mount is text, not an expression
+	[ "$(grep -v '^[[:space:]]*#' "$0" | sed '/^selftest() {/,/^}/d' | grep -oE -- '(-v|--mount) "[^"]*"')" = '-v "staging_serverdata:$data"' ] || bad "a docker run mounts more than the staging volume"
 	# stamp: what expires-at holds ("-": no file), then whether the volume must be wiped
 	case_() {
 		rm -rf "$data" "$t/calls"
@@ -100,6 +104,20 @@ selftest() {
 	echo x > "$data/state.db"
 	( main ) > /dev/null 2>&1 && bad "a failed stop was not reported"
 	[ -z "$(ls -A "$data")" ] && [ ! -e "$sroot" ] || bad "a failed stop kept the expired data"
+	# the scratch folder belongs to someone else (it cannot be deleted): the expired data goes all the same and the run fails; kept data stay and the run fails too
+	stop() { echo stop >> "$t/calls"; }
+	rm() { case "$*" in *"$sroot"*) return 1;; esac; command rm "$@"; }
+	mkdir -p "$data" "$sroot"
+	echo x > "$data/state.db"
+	( main ) > /dev/null 2>&1 && bad "an undeletable scratch folder was not reported"
+	[ -z "$(ls -A "$data")" ] || bad "an undeletable scratch folder kept the expired data"
+	mkdir -p "$data"
+	echo x > "$data/state.db"
+	echo 2026-12-20T12:00:01Z > "$data/expires-at"
+	( main ) > /dev/null 2>&1 && bad "an undeletable scratch folder was not reported for kept data"
+	[ -f "$data/state.db" ] || bad "an undeletable scratch folder wiped valid data"
+	unset -f rm
+	rm -rf "$sroot"
 	# no volume: nothing to wipe, nothing created, the scratch folder still goes
 	rm -rf "$data"
 	mkdir -p "$sroot"

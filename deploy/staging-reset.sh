@@ -38,15 +38,24 @@ ctr() {
 		-v "web_serverbackups:$backups:ro" \
 		-v "web_serverdata:$prod:ro" \
 		--mount "type=bind,src=$prod_settings,dst=$settings,readonly" \
-		-v "$sdir:$scratch" -v "staging_serverdata:$data" "$image" "$@"
+		--mount "type=bind,src=$sdir,dst=$scratch" \
+		-v "staging_serverdata:$data" "$image" "$@"
 }
-# the staging volume exists before the first roll-out (deploy-staging refuses without it): created with the labels compose would give it, and given to the server's user (a new volume is the
-# root's). docker volume ls, not inspect: a daemon that is down is an error, not a missing volume
+# empties the staging volume in a container that mounts nothing else (not production's volumes, not the scratch folder: a mount that cannot be made must not keep the data from going)
+sweep() { docker run --rm --user 1654 -v "staging_serverdata:$data" "$image" find "$data" -mindepth 1 -delete; }
+# the staging volume exists before the first roll-out (deploy-staging refuses without it): created with the labels compose would give it, and at every reset given to the server's user (a new
+# volume is the root's; chown again is harmless). docker volume ls, not inspect: a daemon that is down is an error, not a missing volume
 volume() {
 	list=$(docker volume ls -q --filter name=staging_serverdata) || return 1
-	printf '%s\n' "$list" | grep -qx staging_serverdata && return 0
-	docker volume create --label com.docker.compose.project=staging --label com.docker.compose.volume=serverdata staging_serverdata > /dev/null &&
-		docker run --rm --user 0 -v "staging_serverdata:$data" "$image" chown 1654:1654 "$data"
+	printf '%s\n' "$list" | grep -qx staging_serverdata ||
+		docker volume create --label com.docker.compose.project=staging --label com.docker.compose.volume=serverdata staging_serverdata > /dev/null || return 1
+	docker run --rm --user 0 -v "staging_serverdata:$data" "$image" chown 1654:1654 "$data"
+}
+# prints SERVER_DIR of the .env file $1 (the last assignment wins; one pair of quotes around it is dropped, as compose's .env reading does). It must be an absolute path: ~ is not expanded here
+# and compose does not expand it in a .env value either, and a relative path would be relative to ~/staging, not to production's .env
+server_dir() {
+	v=$(sed -n 's/^SERVER_DIR=//p' "$1" | tail -n 1 | sed "s/[[:space:]]*\$//; s/^\"\(.*\)\"\$/\1/; s/^'\(.*\)'\$/\1/")
+	case $v in /*) printf '%s\n' "$v";; *) echo "SERVER_DIR in $1 must be an absolute path without ~, quotes aside (got '$v')" >&2; return 1;; esac
 }
 # stops the containers of the compose project staging by their label, not through compose.yml and .env: a file that does not load must not keep the data from being emptied
 stop() {
@@ -157,7 +166,7 @@ main() {
 	ok=
 	volume || exit 1
 	# the scratch folder goes and the volume stays empty on any failure or signal (also a stop that fails); python removes nothing itself, so a killed container is cleaned too
-	trap '[ -n "$ok" ] || { ctr find "$data" -mindepth 1 -delete; rm -rf "$sroot"; }' EXIT
+	trap '[ -n "$ok" ] || { sweep; rm -rf "$sroot"; }' EXIT
 	trap 'exit 1' HUP INT TERM
 	stop || exit 1
 	# the container's user is not the operator's: it writes in work (777) inside a folder only the operator can enter, and the operator deletes it all
@@ -224,12 +233,34 @@ selftest() {
 	ctr() { "$@"; }
 	stop() { echo stop >> "$t/calls"; }
 	volume() { echo volume >> "$t/calls"; }
+	# shellcheck disable=SC2329 # run by main's trap
+	sweep() { find "$data" -mindepth 1 -delete; }
 	backups=$t/backups prod=$t/prod data=$t/data settings=$t/settings.json sroot=$t/scratch sdir=$t/scratch/work scratch=$t/scratch/work
 	bad() { echo "selftest: $*" >&2; exit 1; }
-	# production's volumes and settings.json are mounted read-only, each mount on its own line: both volumes are there, and no mount of them or of the settings lacks its read-only flag
-	[ "$(grep -v '^[[:space:]]*#' "$0" | grep -o '"web_server[bd][^"]*"' | grep -c ':ro"$')" = 2 ] || bad "a production volume is not mounted, or not read-only"
-	! grep -v '^[[:space:]]*#' "$0" | grep -o '"web_server[bd][^"]*"' | grep -v ':ro"$' || bad "a production volume is not read-only"
-	[ "$(grep -v '^[[:space:]]*#' "$0" | grep -c -- '--mount "type=bind,src=[$]prod_settings,dst=[$]settings,readonly"')" = 1 ] || bad "production's settings.json is not a read-only bind mount"
+	# every mount of every docker run in this file, in order: production's volumes and settings.json only read-only, none of them twice or anywhere else, the scratch folder a --mount (it must fail when
+	# missing, not be created by docker as the root's), the staging volume alone in the volume helper and the failure cleanup
+	mounts=$(grep -v '^[[:space:]]*#' "$0" | sed '/^selftest() {/,/^}/d' | grep -oE -- '(-v|--mount) "[^"]*"')
+	# shellcheck disable=SC2016 # the mount lines are text, not expressions
+	want='-v "web_serverbackups:$backups:ro"
+-v "web_serverdata:$prod:ro"
+--mount "type=bind,src=$prod_settings,dst=$settings,readonly"
+--mount "type=bind,src=$sdir,dst=$scratch"
+-v "staging_serverdata:$data"
+-v "staging_serverdata:$data"
+-v "staging_serverdata:$data"'
+	[ "$mounts" = "$want" ] || bad "the mounts are not exactly the expected ones: $mounts"
+	for v in '/home/deploy/server:/home/deploy/server' '"/home/deploy/server"' "'/home/deploy/server'" '/home/deploy/server  '; do
+		printf 'X=1\nSERVER_DIR=%s\n' "$v" > "$t/env"
+		[ "$(server_dir "$t/env" 2>&1)" = /home/deploy/server ] || [ "$v" = '/home/deploy/server:/home/deploy/server' ] || bad "SERVER_DIR '$v' was not read"
+	done
+	# shellcheck disable=SC2088 # a literal ~ is the point
+	for v in '~/server' 'server' '' '"~/server"'; do
+		printf 'SERVER_DIR=%s\n' "$v" > "$t/env"
+		server_dir "$t/env" > /dev/null 2>&1 && bad "SERVER_DIR '$v' was accepted"
+	done
+	printf 'SERVER_DIR=/a\nSERVER_DIR=/home/deploy/server\n' > "$t/env"
+	[ "$(server_dir "$t/env")" = /home/deploy/server ] || bad "the last SERVER_DIR did not win"
+	server_dir "$t/none" > /dev/null 2>&1 && bad "a missing .env was accepted"
 
 	today=20261214
 	fixture "$t" 20261214
@@ -263,6 +294,18 @@ PY
 	echo stale > "$data/state.db-wal"
 	( main ) > /dev/null 2>&1 && bad "a missing catalogue.json did not fail the reset"
 	[ -z "$(ls -A "$data")" ] && [ ! -e "$sroot" ] || bad "a failed reset left data or the scratch folder"
+	# the same when the services do not stop and the scratch folder cannot be deleted (it belongs to someone else): the volume is emptied all the same
+	echo '{}' > "$t/prod/catalogue.json"
+	echo stale > "$data/state.db-wal"
+	mkdir -p "$sroot"
+	rm() { case "$*" in *"$sroot"*) return 1;; esac; command rm "$@"; }
+	stop() { return 1; }
+	( main ) > /dev/null 2>&1 && bad "a failed stop did not fail the reset"
+	[ -z "$(ls -A "$data")" ] || bad "a failed stop and an undeletable scratch folder kept the data"
+	unset -f rm
+	stop() { echo stop >> "$t/calls"; }
+	rm -rf "$sroot"
+	rm "$t/prod/catalogue.json"
 	echo '{}' > "$t/prod/catalogue.json"
 	echo stale > "$data/state.db-wal"
 	today=20261217
@@ -288,8 +331,7 @@ if [ -z "${STAGING_LOCKED:-}" ]; then # waits for a roll-out or the other script
 	exit "$s"
 fi
 cd "$dir" || exit 2
-server_dir=$(sed -n 's/^SERVER_DIR=//p' .env) # the variable the staging compose file reads too
-[ -n "$server_dir" ] || { echo "SERVER_DIR is not set in $dir/.env" >&2; exit 2; }
+server_dir=$(server_dir .env) || exit 2 # the variable the staging compose file reads too
 prod_settings=$server_dir/settings.json
 today=$(date -u +%Y%m%d)
 main
