@@ -16,7 +16,7 @@ services:
       # no SENTRY_DSN: a staging error never reaches production's error tracking
     volumes:
       - dataprotection:/home/app/.aspnet/DataProtection-Keys # cookie-signing keys, kept across roll-outs
-      - { type: bind, source: "${SERVER_DIR}/images", target: /images, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR:?production's server folder}/images", target: /images, read_only: true, bind: *ro }
     networks:
       staging-edge: { ipv4_address: 172.30.20.3 } # the staging settings' website_peers and trusted_proxies name it
     cpus: 0.5
@@ -38,12 +38,12 @@ services:
       - serverdata:/data # staging_serverdata: the scrubbed copy of the live data
       # Never the whole of SERVER_DIR: it holds production's settings.json, which the image loads by default. One path each, read-only, as long syntax
       # (the short one creates a missing path as an empty folder); `up` fails when the operator has not put one of them there.
-      - { type: bind, source: "${SERVER_DIR}/install", target: /srv/install, read_only: true, bind: *ro }
-      - { type: bind, source: "${SERVER_DIR}/mirror", target: /srv/mirror, read_only: true, bind: *ro }
-      - { type: bind, source: "${SERVER_DIR}/images", target: /srv/images, read_only: true, bind: *ro }
-      - { type: bind, source: "${SERVER_DIR}/avatar-uploads", target: /srv/avatar-uploads, read_only: true, bind: *ro }
-      - { type: bind, source: "${SERVER_DIR}/geoip.mmdb", target: /srv/geoip.mmdb, read_only: true, bind: *ro }
-      - { type: bind, source: "${SERVER_DIR}/variants.json", target: /srv/variants.json, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR:?production's server folder}/install", target: /srv/install, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR:?production's server folder}/mirror", target: /srv/mirror, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR:?production's server folder}/images", target: /srv/images, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR:?production's server folder}/avatar-uploads", target: /srv/avatar-uploads, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR:?production's server folder}/geoip.mmdb", target: /srv/geoip.mmdb, read_only: true, bind: *ro }
+      - { type: bind, source: "${SERVER_DIR:?production's server folder}/variants.json", target: /srv/variants.json, read_only: true, bind: *ro }
       - { type: bind, source: ./config, target: /srv/config, read_only: true, bind: *ro } # a folder: a single-file bind keeps the old file after an editor replaces it, and the run-time watchers expect a folder
       - natptstate:/natpt:ro # production's punch-through list of clients, for `natpt_clients_file` of the staging settings: multiplayer uses production's punch-through server
     networks:

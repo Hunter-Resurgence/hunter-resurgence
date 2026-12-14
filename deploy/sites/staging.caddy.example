@@ -34,7 +34,7 @@ staging.{$SITE_DOMAIN} {
 	header -Server
 	import staging_gate
 
-	# the main Caddyfile's @server_paths, @server_boards and @game: change them together
+	# copies of the main Caddyfile's @server_paths, @server_boards and @game: ci fails when they differ
 	@server_paths path /auth/* /account/* /discord/* /hooks/github /hunters /hunters/* /catalog/* /photos/* /stats/* /news /news/* /maintenance
 	@server_boards {
 		path /leaderboards/*
