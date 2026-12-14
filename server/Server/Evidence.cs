@@ -125,7 +125,7 @@ public static class Evidence
                 if (files.Count == 0) output.WriteLine("no evidence archives");
                 return 0;
             case ["delete", var file]:
-                if (file.Length == 0 || file.AsSpan().IndexOfAny('/', '\\') >= 0 || file is "." or "..")
+                if (file.Length == 0 || file.AsSpan().IndexOfAny('/', '\\', ':') >= 0 || file is "." or "..")
                 {
                     error.WriteLine($"not a file name of {Folder}/: {file}");
                     return 1;

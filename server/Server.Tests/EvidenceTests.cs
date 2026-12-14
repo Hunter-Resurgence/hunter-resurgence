@@ -112,9 +112,9 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         using (var con = state.Store.Open())
             con.Exec("UPDATE accounts SET banned = 0 WHERE id = ?", lifted);
         Make().Delete(lifted);
-        var (locked, _, _) = Player();
-        using (var con = state.Store.Open())
-            con.Exec($"UPDATE accounts SET banned = {Locks.Flag} WHERE id = ?", locked);
+        var (locked, lockedSteam, _) = Player();
+        Assert.NotNull(state.Store.LockSteam(lockedSteam, "dispute", 1));
+        Assert.True(state.Store.AccountLocked(locked));
         Make().Delete(locked);
         Assert.False(Directory.Exists(EvidenceDir));
     }
@@ -173,7 +173,7 @@ public class EvidenceTests : StateTestBase, IAsyncLifetime
         Assert.Equal(0, list.Code);
         Assert.StartsWith($"{file}\t", list.Out);
         Assert.Contains(" bytes\t", list.Out);
-        foreach (var bad in new[] { "../state-keep.txt", "..\\state-keep.txt", "..", ".", "", Path.Combine(EvidenceDir, file), "nothere.zip" })
+        foreach (var bad in new[] { "../state-keep.txt", "..\\state-keep.txt", "..", ".", "", "C:evil.zip", Path.Combine(EvidenceDir, file), "nothere.zip" })
             Assert.Equal(1, Run("delete", bad).Code);
         Assert.True(File.Exists(Path.Combine(tmp, "state-keep.txt")));
         Assert.True(File.Exists(Path.Combine(EvidenceDir, file)));
