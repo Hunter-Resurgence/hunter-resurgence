@@ -54,8 +54,8 @@ public static class HrCore
     /// <summary>The block's size and the offsets the launcher reads and writes (the same as <c>native/hr_core/src/block.rs</c>).</summary>
     public const int BlockSize = 400, StatusAt = 8, GoAt = 12, ReportLenAt = 392;
 
-    /// <summary>Where the parts of the execute-read page start (its <see cref="CodeSize"/> bytes): the routine, then its three texts (<c>LoadLibraryW</c>, <c>ExitProcess</c>, then <c>kernel32.dll</c> in the width of the import used).</summary>
-    public const int StubAt = 0, LoadLibraryAt = 144, ExitProcessAt = 160, KernelAt = 176, CodeSize = 208;
+    /// <summary>Where the parts of the execute-read page start (its <see cref="CodeSize"/> bytes): the routine, then its four texts (<c>LoadLibraryW</c>, <c>ExitProcess</c>, <c>Sleep</c>, then <c>kernel32.dll</c> in the width of the import used).</summary>
+    public const int StubAt = 0, LoadLibraryAt = 144, ExitProcessAt = 160, SleepAt = 176, KernelAt = 192, CodeSize = 224;
 
     /// <summary>Where the read-write page's parts start: the block (<see cref="BlockSize"/> bytes), the DLL's path (UTF-16) and, at the next multiple of 16, the report.</summary>
     public const int PathAt = 400;
@@ -123,6 +123,7 @@ public static class HrCore
         Stub(code, data, image, slots.GetModule, slots.GetProc, init, entry).CopyTo(text, StubAt);
         "LoadLibraryW\0"u8.CopyTo(text.AsSpan(LoadLibraryAt));
         "ExitProcess\0"u8.CopyTo(text.AsSpan(ExitProcessAt));
+        "Sleep\0"u8.CopyTo(text.AsSpan(SleepAt));
         kernel.CopyTo(text, KernelAt);
         if (!WriteBack(game, data, page)) return Refuse("the launch block could not be written");
         if (!WriteBack(game, code, text)) return Refuse("the routine could not be written");
@@ -257,10 +258,10 @@ public static class HrCore
     }
 
     /// <summary>
-    /// The routine of the execute-read page at <paramref name="code"/>, written at <see cref="StubAt"/> in it (its texts at <see cref="LoadLibraryAt"/>, <see cref="ExitProcessAt"/> and <see cref="KernelAt"/>): loads the DLL through the game's import slots
+    /// The routine of the execute-read page at <paramref name="code"/>, written at <see cref="StubAt"/> in it (its texts at <see cref="LoadLibraryAt"/>, <see cref="ExitProcessAt"/>, <see cref="SleepAt"/> and <see cref="KernelAt"/>): loads the DLL through the game's import slots
     /// <paramref name="getModule"/> (<c>GetModuleHandleW</c> or <c>GetModuleHandleA</c>, the text at <see cref="KernelAt"/> in its width) and <paramref name="getProc"/> (<c>GetProcAddress</c>), calls its <c>init</c> (<paramref name="init"/> from the DLL's
-    /// base) with the block at the start of the read-write page <paramref name="data"/> and jumps to the game's entry with every register as the game had it. When a step returns 0 it sets the status to <see cref="Status.LoadFailed"/>, waits
-    /// <see cref="EndAfter"/> for the launcher to end the game (counted on the system's interrupt time, no call needed) and ends the game itself with <c>ExitProcess(1)</c>; where that cannot be found either it spins. It uses absolute addresses only.
+    /// base) with the block at the start of the read-write page <paramref name="data"/> and jumps to the game's entry with every register as the game had it. When a step returns 0 it sets the status to <see cref="Status.LoadFailed"/>, sleeps
+    /// <see cref="EndAfterMs"/> ms (<c>Sleep</c>: the launcher ends the game meanwhile) and ends the game itself with <c>ExitProcess(1)</c>; when <c>kernel32.dll</c>, <c>ExitProcess</c> or <c>Sleep</c> cannot be found it spins. It uses absolute addresses only.
     /// </summary>
     public static byte[] Stub(uint code, uint data, uint image, uint getModule, uint getProc, uint init, uint entry) => [
         // pushad; pushfd; GetModuleHandle("kernel32.dll"); 0: jz to the failure
@@ -271,22 +272,18 @@ public static class HrCore
         .. H("68"), .. D(data + PathAt), .. H("FFD0 85C0 7417"),
         // init(block), cdecl; the registers and flags back; push the entry; ret
         .. H("05"), .. D(init), .. H("68"), .. D(data), .. H("FFD0 83C404 9D 61 68"), .. D(entry), .. H("C3"),
-        // the failure: mov dword [status], LoadFailed; mov esi, [interrupt time]
-        .. H("C705"), .. D(data + StatusAt), .. D(Status.LoadFailed), .. H("8B35"), .. D(InterruptTime),
-        // the wait: pause; eax = interrupt time - esi; below the limit: jb the pause
-        .. H("F390 A1"), .. D(InterruptTime), .. H("29F0 3D"), .. D(EndAfter), .. H("72F0"),
-        // GetModuleHandle("kernel32.dll"), GetProcAddress(it, "ExitProcess"); 0: jz to the spin
-        .. H("68"), .. D(code + KernelAt), .. H("FF15"), .. D(image + getModule), .. H("85C0 7414"),
-        .. H("68"), .. D(code + ExitProcessAt), .. H("50 FF15"), .. D(image + getProc), .. H("85C0 7404"),
-        // ExitProcess(1); the spin: pause; jmp to the pause
-        .. H("6A01 FFD0 F390 EBFC"),
+        // the failure: mov dword [status], LoadFailed; GetModuleHandle("kernel32.dll") into esi; 0: jz to the spin
+        .. H("C705"), .. D(data + StatusAt), .. D(Status.LoadFailed),
+        .. H("68"), .. D(code + KernelAt), .. H("FF15"), .. D(image + getModule), .. H("85C0 742F 89C6"),
+        // GetProcAddress(esi, "ExitProcess") into edi; GetProcAddress(esi, "Sleep"); 0: jz to the spin
+        .. H("68"), .. D(code + ExitProcessAt), .. H("56 FF15"), .. D(image + getProc), .. H("85C0 741D 89C7"),
+        .. H("68"), .. D(code + SleepAt), .. H("56 FF15"), .. D(image + getProc), .. H("85C0 740B"),
+        // Sleep(EndAfterMs); ExitProcess(1); the spin: pause; jmp to the pause
+        .. H("68"), .. D(EndAfterMs), .. H("FFD0 6A01 FFD7 F390 EBFC"),
     ];
 
-    /// <summary>The address of the system's interrupt clock (KUSER_SHARED_DATA.InterruptTime, 100 ns units; the low 32 bits are read) in the page Windows maps at the same address in every process; the stub's clock.</summary>
-    internal const uint InterruptTime = 2147352584;
-
-    /// <summary>How long the stub waits for the launcher to end the game after a failure: 120 s, in the interrupt time's unit.</summary>
-    const uint EndAfter = 1_200_000_000;
+    /// <summary>How long the stub sleeps for the launcher to end the game after a failure: 120 s.</summary>
+    const uint EndAfterMs = 120000;
 
     /// <summary>Whether <paramref name="dll"/> (default <see cref="DllPath"/>) accepts a payload: it was built with a payload key and so exports <c>payload_keyed</c>. Without it the launcher never fetches a payload.</summary>
     public static bool AcceptsPayload(string? dll = null) => ExportRva(dll ?? DllPath, "payload_keyed") is not null;

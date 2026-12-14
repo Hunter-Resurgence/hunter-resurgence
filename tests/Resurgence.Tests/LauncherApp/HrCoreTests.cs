@@ -243,43 +243,43 @@ public class HrCoreTests
             Assert.Equal((268435456u, 269484032u), (code, data));
             var getModule = wide ? GetModuleW : GetModuleA;
             // pushad; pushfd; GetModuleHandle(kernel32); GetProcAddress(it, LoadLibraryW); LoadLibraryW(path); eax += init; init(block); popfd; popad; push entry; ret;
-            // the failure: status 4, the interrupt time, pause until 120 s have passed, GetModuleHandle(kernel32), GetProcAddress(it, ExitProcess), ExitProcess(1), pause, jmp to the pause
-            var expected = "609C68B0000010FF15" + (wide ? "00244000" : "08224000") + "85C07432" + "6890000010" + "50FF150C224000" + "85C07422" + "6890011010FFD085C07417"
+            // the failure: status 4, GetModuleHandle(kernel32) into esi, GetProcAddress(esi, ExitProcess) into edi, GetProcAddress(esi, Sleep), Sleep(120000), ExitProcess(1), pause, jmp to the pause
+            var slot = wide ? "00244000" : "08224000";
+            var expected = "609C68C0000010FF15" + slot + "85C07432" + "6890000010" + "50FF150C224000" + "85C07422" + "6890011010FFD085C07417"
                 + "0534120000" + "6800001010" + "FFD083C4049D61" + "6800104000C3"
-                + "C705" + "08001010" + "04000000" + "8B35" + "0800FE7F" + "F390A1" + "0800FE7F" + "29F03D" + "008C8647" + "72F0"
-                + "68B0000010FF15" + (wide ? "00244000" : "08224000") + "85C07414" + "68A0000010" + "50FF150C224000" + "85C07404" + "6A01FFD0F390EBFC";
-            Assert.Equal(expected, Convert.ToHexString(game.Read(code + HrCore.StubAt, 138)!));
-            Assert.Equal(HrCore.Stub(code, data, Image, getModule, GetProc, InitAt, Image + Entry), game.Read(code + HrCore.StubAt, 138));
+                + "C705" + "08001010" + "04000000" + "68C0000010FF15" + slot + "85C0742F" + "89C6"
+                + "68A000001056FF150C224000" + "85C0741D" + "89C7" + "68B000001056FF150C224000" + "85C0740B"
+                + "68C0D40100" + "FFD0" + "6A01" + "FFD7" + "F390EBFC";
+            Assert.Equal(expected, Convert.ToHexString(game.Read(code + HrCore.StubAt, 143)!));
+            Assert.Equal(HrCore.Stub(code, data, Image, getModule, GetProc, InitAt, Image + Entry), game.Read(code + HrCore.StubAt, 143));
             Assert.Equal([233, .. BitConverter.GetBytes(code + HrCore.StubAt - (Image + Entry + 5))], game.Read(Image + Entry, 5));
             Assert.Equal("LoadLibraryW\0"u8.ToArray(), game.Read(code + HrCore.LoadLibraryAt, 13));
             Assert.Equal("ExitProcess\0"u8.ToArray(), game.Read(code + HrCore.ExitProcessAt, 12));
+            Assert.Equal("Sleep\0"u8.ToArray(), game.Read(code + HrCore.SleepAt, 6));
             Assert.Equal(wide ? Encoding.Unicode.GetBytes("kernel32.dll\0") : "kernel32.dll\0"u8.ToArray(), game.Read(code + HrCore.KernelAt, wide ? 26 : 13));
             Assert.Equal(Encoding.Unicode.GetBytes(dll + "\0"), game.Read(data + HrCore.PathAt, Encoding.Unicode.GetByteCount(dll + "\0")));
         }
     }
 
-    // the failure path waits at most 120 s of the interrupt time for the launcher to end the game, then ends it itself; only where ExitProcess is not found either does the game spin
+    // the failure path sleeps 120 s (the launcher ends the game meanwhile, so no CPU is used), then ends the game itself; only where kernel32, ExitProcess or Sleep is not found does the game spin
     [Fact]
-    public void WhenAStepFailsTheRoutineWaitsAtMost120SecondsThenCallsExitProcess()
+    public void WhenAStepFailsTheRoutineSleeps120SecondsThenCallsExitProcess()
     {
         var stub = HrCore.Stub(268435456, 269484032, Image, GetModuleW, GetProc, InitAt, Image + Entry);
-        Assert.Equal(138, stub.Length);
+        Assert.Equal(143, stub.Length);
+        Assert.True(stub.Length <= HrCore.LoadLibraryAt);
         int Target(int jump) => jump + 2 + (sbyte)stub[jump + 1];
-        // the three loading steps fail to the status write (offset 67); the two ExitProcess steps to the spin, the last 4 bytes
+        // the three loading steps fail to the status write (offset 67); the three lookups to the spin, the last 4 bytes
         Assert.Equal([67, 67, 67], new[] { 15, 31, 42 }.Select(j => Target(j)));
-        Assert.Equal(stub.Length - 4, Target(112));
-        Assert.Equal(stub.Length - 4, Target(128));
+        Assert.Equal([stub.Length - 4, stub.Length - 4, stub.Length - 4], new[] { 90, 108, 126 }.Select(j => Target(j)));
         Assert.Equal("F390EBFC", Convert.ToHexString(stub[^4..]));
         Assert.Equal((ushort)0xC705, BinaryPrimitives.ReadUInt16BigEndian(stub.AsSpan(67)));
         Assert.Equal((269484032u + HrCore.StatusAt, HrCore.Status.LoadFailed), (BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(69)), BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(73))));
-        // the loop: pause, read the interrupt time, subtract the start's, compare with 120 s in 100 ns units, jb back to the pause
-        Assert.Equal("F390A1" + Convert.ToHexString(BitConverter.GetBytes(HrCore.InterruptTime)) + "29F03D", Convert.ToHexString(stub[83..93]));
-        Assert.Equal(120u * 10_000_000, BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(93)));
-        Assert.Equal((byte)0x72, stub[97]);
-        Assert.Equal(83, 99 + (sbyte)stub[98]);
-        // it then asks for ExitProcess, whose text the page holds, and calls it with 1
-        Assert.Equal(268435456u + HrCore.ExitProcessAt, BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(115)));
-        Assert.Equal("6A01FFD0", Convert.ToHexString(stub[130..134]));
+        // the texts the lookups push: kernel32.dll, ExitProcess, Sleep
+        Assert.Equal([268435456u + HrCore.KernelAt, 268435456u + HrCore.ExitProcessAt, 268435456u + HrCore.SleepAt], new[] { 78, 95, 113 }.Select(a => BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(a))));
+        // Sleep(120000); ExitProcess(1), through edi
+        Assert.Equal(120000u, BinaryPrimitives.ReadUInt32LittleEndian(stub.AsSpan(129)));
+        Assert.Equal("FFD06A01FFD7", Convert.ToHexString(stub[133..139]));
     }
 
     [Fact]
@@ -300,7 +300,7 @@ public class HrCoreTests
         // the block is not in the routine's page and the routine is not in the block's
         Assert.Equal("HRLB"u8.ToArray(), data.Bytes[..4]);
         Assert.NotEqual("HRLB"u8.ToArray(), code.Bytes[..4]);
-        Assert.Equal(HrCore.Stub(code.At, data.At, Image, GetModuleW, GetProc, InitAt, Image + Entry), code.Bytes[..138]);
+        Assert.Equal(HrCore.Stub(code.At, data.At, Image, GetModuleW, GetProc, InitAt, Image + Entry), code.Bytes[..143]);
     }
 
     [Fact]
