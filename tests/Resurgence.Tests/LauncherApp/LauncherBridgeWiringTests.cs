@@ -22,7 +22,7 @@ public sealed class LauncherBridgeWiringTests : IDisposable
         return InstallChecksTests.Exe(new(folder, Path.Combine(folder, "client.exe")), stamp).ClientExe;
     }
 
-    LauncherBridge Bridge(string? exe, string? movedFiles = null, Prefs? prefs = null, Action? savePrefs = null, GooseCallTests.Lines? log = null) =>
+    LauncherBridge Bridge(string? exe, string? movedFiles = null, Prefs? prefs = null, Action? savePrefs = null, LogLines? log = null) =>
         new(() => exe is null ? null : new(Path.GetDirectoryName(exe)!, exe), rest, _ => false, LauncherFakes.Up, LauncherFakes.Signed, null, movedFiles: movedFiles, prefs: prefs, savePrefs: savePrefs, log: log);
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class LauncherBridgeWiringTests : IDisposable
         File.WriteAllText(Path.Combine(Path.GetDirectoryName(exe)!, "d3d9.dll"), "an extra");
         var saved = 0;
         var prefs = new Prefs();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = Bridge(exe, Path.Combine(tmp.Path, "moved-files"), prefs, () => saved++, log);
 
         Assert.Equal(["d3d9.dll"], b.ModsAtPlay()!.Extra);
@@ -136,7 +136,7 @@ public sealed class LauncherBridgeWiringTests : IDisposable
     public async Task ABorderlessStartKeepsTheWindowUntilTheGameEndsAndALogOfAFailedGraphicsFileIsKept()
     {
         var exe = Game();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var checks = 0;
         var b = new LauncherBridge(() => new(Path.GetDirectoryName(exe)!, exe), rest, _ => false, _ => new GameProcess(() => false, () => ++checks > 8 ? 0 : null), LauncherFakes.Signed, "123",
             poll: TimeSpan.FromMilliseconds(1), quitWithin: TimeSpan.FromMilliseconds(20), log: log, display: _ => (true, "the disk is full"));
@@ -148,7 +148,7 @@ public sealed class LauncherBridgeWiringTests : IDisposable
         Assert.True(checks > 8); // the window was looked after for as long as the game ran
     }
 
-    // the start's patches see the display mode (FramelessStart applies only in Borderless), and a later start on the same thread does not inherit it
+    // the start's patches see the display mode (the frameless start patch applies only in Borderless), and a later start on the same thread does not inherit it
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -172,7 +172,7 @@ public sealed class LauncherBridgeWiringTests : IDisposable
     {
         var exe = Game();
         bool? seen = null;
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         string? asked = null;
         var b = new LauncherBridge(() => new(Path.GetDirectoryName(exe)!, exe), rest, _ => false, _ => { seen = GameProcess.Frameless; return new GameProcess(() => true, () => null); }, LauncherFakes.Signed, "123",
             poll: TimeSpan.FromMilliseconds(1), quitWithin: TimeSpan.FromMilliseconds(20), log: log, display: _ => (true, null), dpiAware: e => { asked = e; return aware; });
@@ -187,7 +187,7 @@ public sealed class LauncherBridgeWiringTests : IDisposable
     public void ADpiAwareGameThatIsNotStartedBorderlessIsNotAskedAndNotLogged()
     {
         var exe = Game();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var asked = false;
         var b = new LauncherBridge(() => new(Path.GetDirectoryName(exe)!, exe), rest, _ => false, _ => new GameProcess(() => true, () => null), LauncherFakes.Signed, "123",
             poll: TimeSpan.FromMilliseconds(1), quitWithin: TimeSpan.FromMilliseconds(20), log: log, display: _ => (false, null), dpiAware: _ => { asked = true; return false; });

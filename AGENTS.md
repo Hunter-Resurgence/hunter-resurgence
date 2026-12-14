@@ -9,6 +9,7 @@ This is a public repo. The rules in [CONTRIBUTING.md](CONTRIBUTING.md#rules) app
 - One doc per component:
   - `docs/backup.md`: `tools/backup`
   - `docs/launcher.md`: `src/Launcher`, and the service contracts and mocks of `src/Services` ("The service layer")
+    - `docs/hr-core.md`: `native/` (`hr_core.dll`, the game's fixes and the payload host) and its launcher side, `src/Launcher/HrCore.cs`
   - `docs/website.md`: `src/Web` and `src/Ui`
   - `docs/restore.md`: `src/Restore`
   - `docs/server.md`: `server/Server` and `server/facts`

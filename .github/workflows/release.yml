@@ -13,9 +13,17 @@ jobs:
     environment: signing # the signing secrets: readable by v* tag runs only (docs/deploy.md, "Code signing")
     env:
       RestoreLockedMode: "true" # every restore of this job (build, test, publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
+      # what payload hr_core.dll accepts, built into it (native/hr_core/build.rs): the Ed25519 public key (64 hex digits) and the lowest payload build version. Repository variables, not secrets: a public key is public.
+      # Unset or empty, the DLL accepts no payload. Every build of this job (build, test, publish.cmd) gets the same two, so the tested DLL is the shipped one
+      HR_CORE_PAYLOAD_KEY: ${{ vars.HR_CORE_PAYLOAD_KEY }}
+      HR_CORE_MIN_PAYLOAD: ${{ vars.HR_CORE_MIN_PAYLOAD }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
+      # the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder) for hr_core.dll, which the launcher's csproj builds with cargo; no cargo cache: a release builds the DLL from scratch
+      - name: Install the Rust toolchain
+        working-directory: native
+        run: rustup toolchain install
       # The tag is the only version: vX.Y.Z or vX.Y.Z-suffix, checked before anything is built.
       - name: Version from the tag
         shell: pwsh
@@ -37,6 +45,9 @@ jobs:
           if [ "$n" = 1 ]; then echo "passed=true" >> "$GITHUB_OUTPUT"; echo "ci passed on main: no second test run"; fi
       - if: steps.ci.outputs.passed != 'true'
         run: dotnet test tests/Resurgence.Tests -c Release
+      # always: ci builds hr_core without the key, so only this run tests the keyed DLL that ships
+      - working-directory: native
+        run: cargo test --workspace --locked
       # One repository secret per launcher settings.json key. Values are never printed; every key but the links is required, so a missing secret fails the release.
       - name: Write settings.json
         shell: pwsh

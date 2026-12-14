@@ -23,6 +23,16 @@ updates:
     groups:
       dotnet:
         patterns: ["Microsoft.*", "System.*"]
+  - package-ecosystem: cargo
+    directory: /native # the workspace: Cargo.lock of hr_core and hr_core_probe
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      rust:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directories: ["/", "/.github/actions/*"] # "/" covers the workflows; the composite actions (setup-sdk uses setup-dotnet) are looked up per folder
     schedule:

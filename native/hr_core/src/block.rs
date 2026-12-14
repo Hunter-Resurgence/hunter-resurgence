@@ -1,0 +1,112 @@
+//! The launch block: what the launcher writes into the suspended game for `init`, and where `init` answers. The launcher (`src/Launcher/HrCore.cs`) writes the same offsets.
+//! Little-endian, no pointers wider than 32 bits, so the layout is the same in the 32-bit game and in a 64-bit test.
+
+use core::mem::offset_of;
+
+pub const MAGIC: u32 = u32::from_le_bytes(*b"HRLB");
+pub const ABI: u32 = 1;
+
+/// `status`, written by the stub and `init`; the launcher waits for anything but `PENDING` and `RUNNING`.
+pub mod status {
+    /// Written by the launcher.
+    pub const PENDING: u32 = 0;
+    /// `init` runs.
+    pub const RUNNING: u32 = 1;
+    /// The fixes are applied (each as it could) and the payload ran or was skipped: the report is complete, `init` waits for `go`.
+    pub const DONE: u32 = 2;
+    /// The host patch refused: nothing after it was applied; the launcher ends the game.
+    pub const REFUSED: u32 = 3;
+    /// Written by the stub: `hr_core.dll` or its `init` could not be loaded; the launcher ends the game.
+    pub const LOAD_FAILED: u32 = 4;
+    /// The payload found the game's memory changed under it: the launcher ends the game with a neutral text.
+    pub const TAMPERED: u32 = 5;
+}
+
+/// `go`, written by the launcher once it has read the report.
+pub mod go {
+    pub const WAIT: u32 = 0;
+    /// Restore the entry and let the game run.
+    pub const RUN: u32 = 1;
+}
+
+/// `flags`: the start's choices, as `GameProcess.Patch` took them.
+pub mod flags {
+    /// A direct start: the host patch with `canonical` and `host`, the key binding patch, the decompression patch (with `COMPRESSION`), the crash reporter's redirect (with `REPORTER_OFF`).
+    pub const DIRECT: u32 = 1;
+    /// A Borderless start: the frameless start patch.
+    pub const FRAMELESS: u32 = 2;
+    /// The server's switch of the decompression patch.
+    pub const COMPRESSION: u32 = 4;
+    /// The start's arguments turn the crash reporter off.
+    pub const REPORTER_OFF: u32 = 8;
+    /// The crash reporter's two DLLs are the clean files.
+    pub const DLLS_CLEAN: u32 = 16;
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LaunchBlock {
+    pub magic: u32,
+    pub abi: u32,
+    pub status: u32,
+    pub go: u32,
+    pub flags: u32,
+    /// The address of the exe's entry point, where the launcher wrote the jump to the stub.
+    pub entry: u32,
+    /// The entry's first bytes before the jump (5 used), which `init` puts back.
+    pub entry_bytes: [u8; 8],
+    /// The server's per-launch seed; zeros when it sent none.
+    pub seed: [u8; 16],
+    /// The address and the size of the payload blob in the game; 0 when there is none.
+    pub payload: u32,
+    pub payload_len: u32,
+    /// Seconds since 1970 by the server's clock (the launcher's measure); 0: not known, the PC's clock is used.
+    pub now: u64,
+    pub launch_id_len: u8,
+    pub launch_id: [u8; 63],
+    /// The name the game has built in (`game_web_host`), ASCII.
+    pub canonical_len: u8,
+    pub canonical: [u8; 127],
+    /// The name the server announced, ASCII.
+    pub host_len: u8,
+    pub host: [u8; 127],
+    /// The report `init` writes: its address and capacity (the launcher's), and its length (`init`'s).
+    pub report: u32,
+    pub report_cap: u32,
+    pub report_len: u32,
+}
+
+const _: () = {
+    assert!(offset_of!(LaunchBlock, status) == 8);
+    assert!(offset_of!(LaunchBlock, go) == 12);
+    assert!(offset_of!(LaunchBlock, flags) == 16);
+    assert!(offset_of!(LaunchBlock, entry) == 20);
+    assert!(offset_of!(LaunchBlock, entry_bytes) == 24);
+    assert!(offset_of!(LaunchBlock, seed) == 32);
+    assert!(offset_of!(LaunchBlock, payload) == 48);
+    assert!(offset_of!(LaunchBlock, payload_len) == 52);
+    assert!(offset_of!(LaunchBlock, now) == 56);
+    assert!(offset_of!(LaunchBlock, launch_id_len) == 64);
+    assert!(offset_of!(LaunchBlock, canonical_len) == 128);
+    assert!(offset_of!(LaunchBlock, host_len) == 256);
+    assert!(offset_of!(LaunchBlock, report) == 384);
+    assert!(offset_of!(LaunchBlock, report_cap) == 388);
+    assert!(offset_of!(LaunchBlock, report_len) == 392);
+    assert!(size_of::<LaunchBlock>() == 400);
+};
+
+/// One line of the report: `id`, a tab, `a` (applied), `n` (not applied) or `o` (off), a tab, the reason (empty when applied), a newline.
+/// The launcher turns each into the line `launcher.log` had before (`src/Launcher/HrCore.cs`). Ids: the ones `crate::patches::apply_all` reports, and `payload`.
+pub fn line(id: &str, outcome: Line) -> String {
+    match outcome {
+        Line::Applied => format!("{id}\ta\t\n"),
+        Line::NotApplied(why) => format!("{id}\tn\t{}\n", why.replace(['\t', '\n', '\r'], " ")),
+        Line::Off => format!("{id}\to\t\n"),
+    }
+}
+
+pub enum Line<'a> {
+    Applied,
+    NotApplied(&'a str),
+    Off,
+}

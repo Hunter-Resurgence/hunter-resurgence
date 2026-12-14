@@ -88,7 +88,7 @@ public class LauncherBridgeTests
     }
 
     /// <summary>A bridge for a game that runs under the exe's name. <paramref name="own"/>: this launcher started it (process 41); false: another launcher's or the player's, which the launcher must never touch. Stopped: the ids of the games it was asked to end.</summary>
-    static (LauncherBridge Bridge, List<ProcessStartInfo> Started, List<nint> Shown, List<int> Stopped, Action<bool> Running, Action<IReadOnlyList<ClientProcess>> Processes, string Dir) Running(bool stopWorks = true, bool denied = false, GooseCallTests.Lines? log = null, TimeSpan? leftOver = null, bool held = false, List<string>? asked = null, bool own = true, Func<IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, Task<bool>>? stopCopies = null, RunHistory? history = null)
+    static (LauncherBridge Bridge, List<ProcessStartInfo> Started, List<nint> Shown, List<int> Stopped, Action<bool> Running, Action<IReadOnlyList<ClientProcess>> Processes, string Dir) Running(bool stopWorks = true, bool denied = false, LogLines? log = null, TimeSpan? leftOver = null, bool held = false, List<string>? asked = null, bool own = true, Func<IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, Task<bool>>? stopCopies = null, RunHistory? history = null)
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
         var exe = Path.Combine(dir, "client.exe");
@@ -207,7 +207,7 @@ public class LauncherBridgeTests
     [Fact]
     public async Task AGameThatThisLauncherDidNotStartIsNeverShownOrClosedAndBlocksTheStart()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var (b, started, shown, stopped, _, processes, dir) = Running(own: false, log: log, leftOver: TimeSpan.FromSeconds(30));
         try
         {
@@ -526,7 +526,7 @@ public class LauncherBridgeTests
     [Fact]
     public void AClientThatIsStillClosingIsWaitedForAndTheStartGoesOn()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var (b, started, shown, _, running, processes, dir) = Running(log: log, leftOver: TimeSpan.FromSeconds(10));
         try
         {
@@ -565,7 +565,7 @@ public class LauncherBridgeTests
     [Fact]
     public async Task AGameThatStaysIsALeftOverAfterTheWaitAndACloseFailure()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var (stuck, started, _, _, _, processes, dir) = Running(stopWorks: false, log: log);
         try
         {
@@ -588,7 +588,7 @@ public class LauncherBridgeTests
     [Fact]
     public async Task AKillWindowsRefusesSaysTheGameRunsWithAdministratorRights()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var (b, _, _, _, _, _, dir) = Running(stopWorks: false, denied: true, log: log);
         try
         {
@@ -642,7 +642,7 @@ public class LauncherBridgeTests
     {
         readonly string dir = Directory.CreateTempSubdirectory().FullName;
         public readonly List<ProcessStartInfo> Started = [];
-        public readonly GooseCallTests.Lines Log = new();
+        public readonly LogLines Log = new();
         public readonly string Exe;
         /// <summary>The bridge's Steam wait: short, so a test whose Steam never signs in ends quickly; a test that waits for a sign-in sets it long (the wait is timed).</summary>
         public TimeSpan SteamWait = TimeSpan.FromMilliseconds(50);
@@ -733,7 +733,7 @@ public class LauncherBridgeTests
     public async Task StartWithoutSteamEndsTheWaitAtOnce()
     {
         using var s = new Start();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = new LauncherBridge(() => new(Path.GetDirectoryName(s.Exe)!, s.Exe), Rest, _ => false, i => { s.Started.Add(i); return LauncherFakes.Alive(); }, new(() => true, () => false, () => true), "123",
             poll: TimeSpan.FromMilliseconds(5), steamWait: TimeSpan.FromMinutes(5), log: log);
         b.StartWithoutSteam(); // nothing waits: ignored, it must not skip the next wait
@@ -854,12 +854,12 @@ public class LauncherBridgeTests
     }
 
     /// <summary>A bridge over a game folder of the clean build with the extra files <paramref name="extra"/>, its prefs in memory (and how often they were written), the backups next to the game.</summary>
-    static (LauncherBridge Bridge, Prefs Prefs, string Folder, GooseCallTests.Lines Log, Func<int> Saves) Playing(Start s, string[] extra, uint stamp = CleanDlls.ExeStamp)
+    static (LauncherBridge Bridge, Prefs Prefs, string Folder, LogLines Log, Func<int> Saves) Playing(Start s, string[] extra, uint stamp = CleanDlls.ExeStamp)
     {
         var folder = Path.GetDirectoryName(s.Exe)!;
         InstallChecksTests.Exe(new(folder, s.Exe), stamp);
         foreach (var name in extra) File.WriteAllText(Path.Combine(folder, name), name);
-        var (prefs, saves, log) = (new Prefs(), 0, new GooseCallTests.Lines());
+        var (prefs, saves, log) = (new Prefs(), 0, new LogLines());
         var b = new LauncherBridge(() => new(folder, s.Exe), Rest, _ => false, _ => null, LauncherFakes.Signed, "123", movedFiles: Path.Combine(folder, "moved-files"), log: log, prefs: prefs, savePrefs: () => saves++);
         return (b, prefs, folder, log, () => saves);
     }
@@ -1061,7 +1061,7 @@ public class LauncherBridgeTests
     {
         using var s = new Start();
         using var temp = new TempDir("resurgence-test-");
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var alive = false;
         var b = new LauncherBridge(() => new(Path.GetDirectoryName(s.Exe)!, s.Exe), Rest, _ => alive, i =>
         {

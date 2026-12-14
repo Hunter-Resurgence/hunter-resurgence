@@ -27,7 +27,7 @@ public sealed class SettingsMenuTests : UiContext
         public Result FixDisplay() => Result.Success;
         public Result ClearCache(string kind) { Asked.Add("clear " + kind); return Result.Fail(error); }
         public void OpenExternal(string url) { }
-        public Result StartGame(string url) => Result.Success;
+        public Result StartGame(GameLaunch launch) => Result.Success;
         public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null));
         public Result RunGameRuntimes() => Result.Success;
         public void ToggleDevTools() { }

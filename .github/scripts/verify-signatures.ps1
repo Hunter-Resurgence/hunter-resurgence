@@ -2,7 +2,8 @@
 # install folder pass `signtool verify /pa` and are signed by the certificate with -Thumbprint (a file that came signed
 # by someone else is not ours); with -Timestamp each must also carry a timestamp (a signature without one
 # stops verifying when the certificate expires). The package is extracted to $env:RUNNER_TEMP\package: its lib\app holds
-# the exes as shipped (vpk signs its own copies, the publish folder stays unsigned).
+# the exes as shipped (vpk signs its own copies, the publish folder stays unsigned). hr_core.dll, which the game loads from the launcher's
+# folder, must be in the package and the install folder: a package without it would pass with nothing to check.
 # DXVK's d3d9.dll (dxvk\d3d9.dll) is left out: it is not signed, check-dxvk.ps1 checks its SHA-256.
 param(
     [Parameter(Mandatory)][string]$Releases,
@@ -16,6 +17,9 @@ $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\s
 $package = "$env:RUNNER_TEMP\package"
 [IO.Compression.ZipFile]::ExtractToDirectory((Resolve-Path "$Releases\HunterResurgence-$Version-full.nupkg"), $package)
 $folders = @($package) + @($Installed | Where-Object { $_ })
+foreach ($dll in @("$package\lib\app\hr_core.dll") + @($Installed | Where-Object { $_ } | ForEach-Object { "$_\current\hr_core.dll" })) {
+    if (-not (Test-Path -LiteralPath $dll)) { throw "$dll is missing" }
+}
 $files = @(Get-Item "$Releases\HunterResurgence-win-Setup.exe") + @(Get-ChildItem $folders -Recurse -File -Include *.exe, *.dll) | Where-Object { $_.FullName -notmatch '[\\/]dxvk[\\/]d3d9\.dll$' } # DXVK's d3d9.dll is not signed (a signature would change it): check-dxvk.ps1 checks its SHA-256
 $bad = 0
 foreach ($f in $files) {

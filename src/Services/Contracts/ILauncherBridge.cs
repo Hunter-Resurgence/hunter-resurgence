@@ -5,6 +5,8 @@ public interface ILauncherBridge
 {
     /// <summary>The game the launcher started last has every lodge patch applied (the join, the mark and the far one): after a join the launcher says so to the server (<c>POST /auth/lodge_join</c>), which then lets the door page show this player the other players' lodges (#1311). The website never does.</summary>
     bool JoinsLodges => false;
+    /// <summary>The launcher's <c>hr_core.dll</c> accepts a signed payload (it was built with a payload key: it exports <c>payload_keyed</c>). When false a launch's payload is never fetched or handed over: the game starts with the seed and launch id only. The website's stub says false.</summary>
+    bool AcceptsPayload => false;
     /// <summary>Opens a folder in Explorer; a failure is a <see cref="Result"/> whose Error is a text key (<c>Settings.NoFolder</c>).</summary>
     /// <param name="kind">game, screenshots or logs</param>
     Result OpenFolder(string kind);
@@ -25,7 +27,7 @@ public interface ILauncherBridge
     Result ClearCache(string kind);
     void OpenExternal(string url);
     /// <summary>Starts the game client; a failure is a <see cref="Result"/> whose Error is a text key.</summary>
-    Result StartGame(string url);
+    Result StartGame(GameLaunch launch);
     /// <summary>Closes the game this launcher started like its window's × and stops it when it does not (also an error-reporting window that holds it); a game found running that this launcher did not start (another launcher's, Steam's) is never touched and fails with <c>Launch.OtherGame</c>. Starts nothing: the player starts again from the page. Fails when the game is still there: with <c>Launch.CloseDenied</c> when Windows refused to end it (it runs with administrator rights or for another user), else <c>Launch.CloseFailed</c>.</summary>
     Task<Result> CloseGameAsync();
     /// <summary>Completes when the game the launcher started LAST has closed (after a 16010 fallback: the retry's process, never an exited one). Null when this launcher started none: a game found by its exe name is never watched.</summary>

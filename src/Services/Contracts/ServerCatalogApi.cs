@@ -32,9 +32,15 @@ public static class ServerLaunchApi
     public const string Launch = "/auth/launch";
     /// <summary>After the game of a join has started with every lodge patch applied: <c>POST</c> with the cookie and <c>X-Requested-With</c> and a form of <c>session</c> (the join's token of the launch URL) and <c>ok</c> (1 or 0); 200 <c>{lodge_join}</c> (true when the report was taken: a joiner of a game whose current join the session is).</summary>
     public const string LodgeJoin = "/auth/lodge_join";
+    /// <summary>The payload a launch names (<see cref="ServerLaunch.Payload"/>): <c>GET</c> this path plus its SHA-256 (lowercase hex) with the cookie; 200 the blob. Idempotent, so a failed fetch is retried.</summary>
+    public const string Payload = "/auth/payload/";
 }
 
-public sealed record ServerLaunch(string Url);
+/// <summary>The reply of <see cref="ServerLaunchApi.Launch"/>. <c>Seed</c> (32 hex digits), <c>LaunchId</c> (at most 63 ASCII characters) and <c>Payload</c> are sent only by a server that serves a payload; all null otherwise.</summary>
+public sealed record ServerLaunch(string Url, string? Seed = null, string? LaunchId = null, ServerPayload? Payload = null);
+
+/// <summary>The payload of a launch: its version and the SHA-256 of its blob (lowercase hex), which <see cref="ServerLaunchApi.Payload"/> serves.</summary>
+public sealed record ServerPayload(int Version, string Sha256);
 
 public sealed record ServerRefusal(string? Error);
 

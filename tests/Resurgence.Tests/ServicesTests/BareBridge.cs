@@ -13,7 +13,7 @@ public sealed class BareBridge : ILauncherBridge
     public void UseAutomaticGameFolder() { }
     public Result ClearCache(string kind) => Result.Success;
     public void OpenExternal(string url) { }
-    public Result StartGame(string url) { Started.Add(url); return Result.Success; }
+    public Result StartGame(GameLaunch launch) { Started.Add(launch.Url); return Result.Success; }
     public Task<Result> CloseGameAsync() => Task.FromResult(Result.Success);
     public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(null);
     public Result RunGameRuntimes() => Result.Success;
