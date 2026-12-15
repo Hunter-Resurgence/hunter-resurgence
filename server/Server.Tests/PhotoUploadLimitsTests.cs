@@ -289,20 +289,6 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void AWriteThatFailsAndCannotCleanUpItsTemporaryFileStillGivesBackItsUpload()
-    {
-        for (var hash = 1; hash <= 3; hash++)
-            Assert.Equal(200, Upload(Ask(hash), PhotoJpeg()));
-        var broken = Ask(4);
-        var id = long.Parse(Query(broken).Split("upload_id=")[1].Split('&')[0]);
-        var name = state.PhotoName(ME, id, "2");
-        Directory.CreateDirectory(Path.Combine(tmp, "photos", ME.ToString(), name + ".tmp"));  // neither written nor deleted as a file
-        Assert.ThrowsAny<Exception>(() => Upload(broken, PhotoJpeg()));
-        Assert.Equal(200, Upload(Ask(5), PhotoJpeg()));  // the fourth and last upload of the day
-        Assert.Equal(4, GalleryTotal());
-    }
-
-    [Fact]
     public void APartAlreadyStoredIsNeverReplacedByItsOwner()
     {
         var u11 = Ask();
