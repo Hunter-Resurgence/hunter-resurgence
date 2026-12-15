@@ -468,6 +468,37 @@ public class BackupOffsiteTests : IDisposable
     }
 
     [Fact]
+    public void AMarkerCopiedBesideAnotherDailyProvesNothingForIt()
+    {
+        var one = Daily("20200101", "one");
+        Assert.Equal(0, Upload(bucket));
+        var two = Daily("20200102", "two");  // the same length and time
+        File.Copy(one + ".offsite", two + ".offsite");
+        Assert.False(OffsiteMarker.Verified(bucket, two));
+        bucket.Fault = (method, key) => method == "Put" && key == KeyOf(two) ? new R2Exception("R2 PutObject: HTTP 503") : null;
+        KeepLocal(1);
+        Assert.Equal(2, Offsite(bak, "7", "--offsite"));
+        Assert.Equal("two", File.ReadAllText(two));
+        Assert.Equal(["backup prune: kept state-20200102.db: not verified in the bucket"], Pruned("kept"));
+        Assert.Equal(["backup prune: removed state-20200101.db"], Pruned("removed"));
+    }
+
+    [Fact]
+    public void ACopyWhoseUploadFailedInTheRunIsNotPrunedOnItsOldMarker()
+    {
+        var copy = Daily("20200101", "one");
+        Assert.Equal(0, Upload(bucket));
+        Daily("20200101", "two");  // other bytes, the same length and time, the marker left
+        var (key, stats) = (KeyOf(copy), 0);
+        bucket.Fault = (method, k) => method == "Stat" && k == key && ++stats == 1 ? new R2Exception("R2 HeadObject: HTTP 503") : null;
+        KeepLocal(1);
+        Assert.Equal(2, Offsite(bak, "7", "--offsite"));
+        Assert.Equal(["backup upload failed: state-20200101.db: the key exists with other bytes"], Lines(error).Where(l => l.StartsWith("backup upload failed: ", StringComparison.Ordinal)));
+        Assert.Equal("two", File.ReadAllText(copy));
+        Assert.Equal(["backup prune: kept state-20200101.db: not verified in the bucket"], Pruned("kept"));
+    }
+
+    [Fact]
     public void ALaterDatedCopyNeverPushesOutTheDaysCopy()
     {
         Daily("29991231", "from a clock that ran ahead");
