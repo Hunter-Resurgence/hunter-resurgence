@@ -191,6 +191,15 @@ public class ProgramCommandTests : IDisposable
         var (code, _, err) = host.RunBare("--settings", Path.Combine(host.Root, "none.json"), "backup", Path.Combine(host.Root, "bk"));
         Assert.Equal(1, code);
         Assert.Contains("none.json", err);
+        File.WriteAllText(Path.Combine(host.Root, "half.json"), "{\"data_dir\": ");  // a settings file caught while it is written
+        foreach (var file in new[] { "none.json", "half.json" })
+        {
+            var (offsite, _, why) = host.RunBare("--settings", Path.Combine(host.Root, file), "backup", Path.Combine(host.Root, "bk"), "7", "--offsite");
+            Assert.Equal(3, offsite);  // never 1: compose's loop would take it for an image from before --offsite and make a copy without the upload
+            Assert.NotEmpty(why);
+            Assert.Equal(1, host.RunBare("--settings", Path.Combine(host.Root, file), "backup", Path.Combine(host.Root, "bk"), "7").Code);
+        }
+        Assert.False(Directory.Exists(Path.Combine(host.Root, "bk")));
         File.WriteAllText(host.SettingsFile, host.Config.ToJsonString());
         var old = Environment.GetEnvironmentVariable("SERVER_SETTINGS");
         Environment.SetEnvironmentVariable("SERVER_SETTINGS", host.SettingsFile);

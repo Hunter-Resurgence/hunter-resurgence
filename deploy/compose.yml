@@ -50,8 +50,8 @@ services:
     image: ${SERVER_IMAGE}:${SERVER_TAG:-latest}
     restart: unless-stopped
     init: true # PID 1 is then docker's init, which passes SIGTERM on: the shell loop alone ignores it as PID 1 and the stop waited 10 s (#1308). A backup in progress is cut off; DbBackup writes a .part file and renames it, so no half copy stays
-    # exit 1 is only a refused command line (or unreadable settings): an image from before --offsite (#1871, the deploy's automatic rollback keeps this file) then makes the plain copy;
-    # exit 2 (the copy is made, an upload failed) and any other failure only say so, never a second copy
+    # exit 1 is only a refused command line: an image from before --offsite (#1871, the deploy's automatic rollback keeps this file) then makes the plain copy;
+    # exit 2 (the copy is made, an upload failed), 3 (settings.json unreadable) and any other failure only say so, never a second copy
     entrypoint: ["sh", "-c", "while true; do dotnet server.dll backup /backups 7 --offsite; case $$? in 0) ;; 1) dotnet server.dll backup /backups 7 || echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"]
     volumes:
       - serverdata:/data # read-write only because a database in WAL mode is opened through its -shm file

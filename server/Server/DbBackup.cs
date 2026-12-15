@@ -11,7 +11,8 @@ public static class DbBackup
     // operator's safety copy or the claims archive (archive_db), is not copied (#1125, docs/deploy.md).
     internal static readonly string[] Databases = ["state.db"];
 
-    /// <summary>`backup &lt;folder&gt; [keep] [--offsite]`: 0, 1 for a wrong command line, 2 when an upload failed. The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs).</summary>
+    /// <summary>`backup &lt;folder&gt; [keep] [--offsite]`: 0, 1 for a wrong command line, 2 when an upload failed (Program.cs: 3 when settings.json cannot be read with --offsite, so compose's loop never takes it for an image from before --offsite).
+    /// The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs).</summary>
     public static int Command(IEnumerable<string> args, string dataDir, JsonObject cfg, TextWriter output, TextWriter error, Func<R2Config, IBackupStore>? open = null, HttpClient? http = null)
     {
         var words = args.ToList();

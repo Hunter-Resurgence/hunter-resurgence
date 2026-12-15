@@ -193,7 +193,12 @@ if (words.IndexOf("--settings") is var at and >= 0)
 settingsFile ??= Environment.GetEnvironmentVariable("SERVER_SETTINGS") ?? "settings.json";
 Settings settings = null!;
 try { settings = Settings.Load(settingsFile); }
-catch (Exception e) when (e is InvalidDataException or IOException) { Die(e.Message); }
+catch (Exception e) when (e is InvalidDataException or IOException)
+{
+    // `backup --offsite` (compose's loop) exits 3, never 1: the loop takes exit 1 for an image from before --offsite and makes a plain copy, without the upload (#1871)
+    Console.Error.WriteLine(e.Message);
+    CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : 1);
+}
 Scoring.Load(settings.Cfg, settings.VariantsFile);
 
 var cmd = words.Count > 0 ? words[0] : "serve";
