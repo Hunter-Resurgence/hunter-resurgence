@@ -131,12 +131,12 @@ public class StagingSettingsTests : IDisposable
         Environment.SetEnvironmentVariable(Staging.Variable, null);
         var prod = Minimal();
         prod["backup_store"] = new JsonObject { ["endpoint"] = "https://acct.eu.r2.test", ["bucket"] = "bkt", ["access_key_id"] = "k", ["secret_access_key"] = "s" };
-        Load(prod);
+        Assert.NotNull(Load(prod).Cfg["backup_store"]);
         On();
         var staged = Staged();
         Load(staged);
         staged["backup_store"] = "";  // an empty text is unset
-        Load(staged);
+        Assert.Null(Load(staged).Cfg["backup_store"]);
     }
 
     [Theory]
