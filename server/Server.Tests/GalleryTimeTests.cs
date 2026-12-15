@@ -68,6 +68,25 @@ public class GalleryTimeTests : StateTestBase
         Assert.Equal([imported, theirs, own], Ids(state.PublicGallery(A, 1, "https://web.test", A)["rows"]!.AsArray()));
     }
 
+    /// <summary>#1877: the gallery tab and the zip never list the store, for the own folder or another owner's (a listing of a big folder in the bucket is pages of 1,000 keys, one after another: the tab timed out).</summary>
+    [Fact]
+    public void TheGalleryTabAndTheZipListNoFolderOfTheStore()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "listing.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES) { Photos = memory };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        state.CreateAccount(B, "bravo", "76561190000000002");
+        var own = Photo(A, 100);
+        var theirs = Photo(B, 200, taker: A);  // another owner's folder: listed too before
+        memory.Write(A, $"{own}-2.jpg", [1]);
+        memory.Write(B, $"{theirs}-2.jpg", [3]);
+
+        Assert.Equal([theirs, own], Ids(state.PublicGallery(A, 1, "https://web.test", A)["rows"]!.AsArray()));
+        using (var zip = new ZipArchive(new MemoryStream(state.GalleryZip(A))))
+            Assert.Equal([$"{theirs}-2.jpg", $"{own}-2.jpg"], zip.Entries.Select(e => e.FullName));
+        Assert.Equal(0, memory.Calls(nameof(IPhotoStore.List)));
+    }
+
     /// <summary>The start step on a database that has the pictures but no time yet: a new server starts on it, a second start changes nothing.</summary>
     [Fact]
     public void TheStartStepSetsTheTimeOfImportedMatchedAndUnmatchedPicturesAndASecondStartChangesNothing()
