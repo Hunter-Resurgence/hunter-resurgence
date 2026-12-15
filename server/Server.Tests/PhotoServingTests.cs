@@ -144,7 +144,7 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void AGalleryPageOf24PicturesListsTheAccountOnceAndNeverStatsOrReads()
+    public void GalleryListListsTheAccountOnceAndTheGalleryTabNeverAsksTheStore()
     {
         for (var i = 0; i < 24; i++)
             Photo(Owner, type: 1 + i % 2, thumb: i % 3 == 0);
@@ -156,7 +156,7 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
         store.Calls.Clear();
         var page = state.PublicGallery(Owner, 1, "https://web.test", Owner);
         Assert.Equal(24, page["rows"]!.AsArray().Count);
-        Assert.Equal([$"List {Owner} "], store.Calls);
+        Assert.Empty(store.Calls);  // its tiles are the display links: no thumbnail to find (#1877)
     }
 
     [Fact]

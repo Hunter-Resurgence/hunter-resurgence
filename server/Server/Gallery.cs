@@ -113,10 +113,11 @@ public sealed partial class State
     }
 
     /// <summary>The account's gallery pictures, newest first (by `photos.ts`, then `id`; a NULL `ts` last), each `{id, type, url, thumbnail, label, animal}` with the account whose picture it is (`Owner`): its own (<see cref="OwnRows"/>), and the trophy shots
-    /// its game took of other members' kills (`taker`), which are theirs, but not those of a banned member (hidden like everywhere else, <see cref="Store.Listed"/>); with `kills` such a row also has `hunter`, the handle of the member whose kill it shows.</summary>
-    List<(long Owner, JsonObject Row, double? Ts)> GalleryRows(long account, string? site = null, bool kills = false)
+    /// its game took of other members' kills (`taker`), which are theirs, but not those of a banned member (hidden like everywhere else, <see cref="Store.Listed"/>); with `kills` such a row also has `hunter`, the handle of the member whose kill it shows.
+    /// `thumbnails`: see <see cref="OwnRows"/>.</summary>
+    List<(long Owner, JsonObject Row, double? Ts)> GalleryRows(long account, string? site = null, bool kills = false, bool thumbnails = false)
     {
-        var rows = OwnRows(account, site, kills).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
+        var rows = OwnRows(account, site, kills, thumbnails).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
         List<object[]> taken;
         using (var con = Con(account))
             taken = con.Rows("SELECT account_id, id FROM photos WHERE taker = $a AND file IS NOT NULL");
@@ -125,7 +126,7 @@ public sealed partial class State
             if (Store.Listed(owner.Key, null) is null)
                 continue;
             var handle = Store.HandleOf(owner.Key);
-            foreach (var row in OwnRows(owner.Key, site, kills).Where(r => owner.Contains((long)r.Row["id"]!)))
+            foreach (var row in OwnRows(owner.Key, site, kills, thumbnails).Where(r => owner.Contains((long)r.Row["id"]!)))
             {
                 if (kills) row.Row["hunter"] = handle;
                 rows.Add((owner.Key, row.Ts, row.Row));
@@ -137,10 +138,11 @@ public sealed partial class State
     /// <summary>The account's own gallery pictures, newest first (`photos.ts`, then `id`; a NULL `ts` last), each with its `Ts` and `{id, type, url, thumbnail, label, animal}`: an uploaded camera photo or trophy shot (<see cref="GalleryTypes"/>), or a picture a restore unpacked;
     /// `animal` is the species of the kill the photo shows (its `kill_id`, a trophy shot another member took of the kill, else the kill with the photo's individual; "" without one), `label` that kill's score ("" without one); an imported picture
     /// (an operator put a kept trophy shot here with no kill, <see cref="AttachShot"/>) has no kill: its `animal`, `reserve` and local `date` are as saved, its `label` is "" (the number in its file's name is not its score; the saved `label` is never sent), and the row says `imported` (true); `thumbnail` is the
-    /// picture's own link when the game sent no thumbnail; with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read, and the account's pictures are listed once per request (not one lookup per thumbnail); page it in SQL if galleries grow past a few hundred photos.</summary>
-    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills)
+    /// picture's own link when the game sent no thumbnail, and always without `thumbnails` (#1877: finding the thumbnail lists the account's whole folder in the store, thousands of keys, pages of 1,000 one after another in the bucket; only `Gallery/list` sends it);
+    /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read, and with `thumbnails` the account's pictures are listed once per request (not one lookup per thumbnail); page it in SQL if galleries grow past a few hundred photos.</summary>
+    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool thumbnails)
     {
-        var stored = new Lazy<HashSet<string>>(() => [.. Photos.List(account).Select(p => p.Name)]);  // an account without a picture row lists nothing
+        var stored = new Lazy<HashSet<string>>(() => thumbnails ? [.. Photos.List(account).Select(p => p.Name)] : []);  // an account without a picture row lists nothing
         using var con = Con(account);
         return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
                             + " LEFT JOIN kills k ON k.account_id = $a AND (k.kill_id = p.kill_id OR k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + ")"
@@ -184,7 +186,7 @@ public sealed partial class State
                 return null;
             account = other;
         }
-        var all = GalleryRows(account).Select(r => r.Row).ToList();
+        var all = GalleryRows(account, thumbnails: true).Select(r => r.Row).ToList();
         var page = all.Skip((int)Math.Min(Number("offset"), int.MaxValue));
         var limit = Number("limit");
         return Py.DumpBytes(new JsonObject { ["total"] = all.Count, ["photos"] = new JsonArray((limit > 0 ? page.Take((int)Math.Min(limit, int.MaxValue)) : page).Cast<JsonNode?>().ToArray()) });
