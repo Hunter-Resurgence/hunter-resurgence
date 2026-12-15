@@ -658,7 +658,19 @@ journalctl CONTAINER_NAME=web-server-1 --since -7d -g 'but its pictures remain'
 Then, with `<id>` from the line (check that the bucket answers first: `docker compose exec -T server dotnet server.dll admin photos-check`):
 
 1. **In the bucket**, in the Cloudflare dashboard: **R2 object storage**, `<bucket>`, **Objects**, the folder `photos/`, the folder `<id>/`: select the folder and delete it (the dashboard removes the objects under it). The server's key is limited to the VPS's address and is not for the PC, so this is done with the dashboard, not with a tool on the PC.
-2. **On the disk**, if the folder still exists (the server deleted from the bucket first and so may not have reached it): `cd ~/web && docker compose exec -T server sh -c 'ls /data/photos/<id> 2>/dev/null | wc -l; rm -rf /data/photos/<id>'`. Only this one numbered folder: never `/data/photos` itself.
+2. **On the disk**, if the folder still exists (the server deleted from the bucket first and so may not have reached it). Put the id in `ID=` by hand; the command refuses an empty or non-numeric one (an empty or mistyped id would otherwise point `rm` at all the pictures). First only count, which is read-only:
+
+   ```
+   cd ~/web && docker compose exec -T -e ID=<id> server sh -c 'case "$ID" in ""|*[!0-9]*) echo "bad id"; exit 1;; esac; ls "/data/photos/$ID" | wc -l'
+   ```
+
+   It prints the number of files in that one account's folder (an error says there is no such folder: nothing to do). When the number is what you expect, remove the folder:
+
+   ```
+   cd ~/web && docker compose exec -T -e ID=<id> server sh -c 'case "$ID" in ""|*[!0-9]*) echo "bad id"; exit 1;; esac; rm -rf -- "/data/photos/$ID"'
+   ```
+
+   Only this one numbered folder, never `/data/photos` itself.
 3. **Check that nothing is left.** The dashboard's folder `photos/` no longer lists `<id>/` (reload the page). On the server, `cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --account <id>` must report no local file, nothing in the bucket for that account and no problem, and `docker compose exec -T server ls /data/photos/<id>` must say that it does not exist.
 
 If `photos-check` fails at `delete-many` (the batch delete an account's deletion uses), fix that first (the token's permission or address filter) or the next deletion leaves objects behind again.
