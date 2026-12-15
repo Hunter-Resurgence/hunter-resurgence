@@ -733,7 +733,8 @@ public sealed partial class State
     /// `thumbnailFirst` is a thumbnail whose picture is not linked yet, which also reserves the room of its picture. On the local disk the check and the write are one step for every writer (<see cref="DiskRoom"/>).
     /// The charge goes back whenever the write did not store these bytes (a failure included); `undo(true)` gives back the count only: the upload that lost a race for the same part leaves the reservation to the one that won it.
     /// The reservation of a thumbnail goes when its picture is linked (also when the link came while the thumbnail was being written, which the row says after the write).
-    /// A main part links `file` only while it is empty; a photo deleted while its upload is in flight leaves an unreferenced object (the account's deletion removes it; the name is never used again).</summary>
+    /// A main part links `file` only while it is empty. A write for an account deleted meanwhile is deleted again (<see cref="StillThere"/>: the account's deletion removes its rows first and its pictures after, so a picture written while the account still exists is removed by it, and one written after is removed here).
+    /// A photo deleted while its upload is in flight leaves an unreferenced object, which the account's deletion removes; the name is never used again.</summary>
     public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action<bool>?> admit, string part = "")
     {
         var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
@@ -765,7 +766,12 @@ public sealed partial class State
                 if ((stored = Photos.Read(account, name)) is null)
                     return null;
             }
-            else if (first && con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photoId) is string)
+            else if (!StillThere(account, name))  // the account was deleted while the part was written: nothing of it stays
+            {
+                undo(false);
+                return null;
+            }
+            if (first && con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photoId) is string)
                 PhotoRelease(photoId);  // the picture was linked while this thumbnail was read and written: nothing is waiting for its room
         }
         if (stored is not null && !stored.AsSpan().SequenceEqual(data))

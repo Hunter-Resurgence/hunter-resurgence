@@ -211,6 +211,19 @@ public class PhotoStoreWritesTests : StateTestBase
     }
 
     [Fact]
+    public async Task AnUploadInFlightWhileItsAccountIsDeletedLeavesNoObjectAndIsNotFound()
+    {
+        var u11 = Ask(Other, 1);
+        var gate = memory.Hold("Write");
+        var upload = Task.Run(() => Upload(Other, u11, PhotoJpeg(fill: 1)).Status);
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 1, TimeSpan.FromSeconds(30));
+        state.Store.DeleteAccount(Other);  // the account is deleted while the object is being written
+        gate.Set();
+        Assert.Equal(404, await upload);
+        Assert.Empty(memory.List(Other));
+    }
+
+    [Fact]
     public void AtStartNoStoreCallIsMadeForAccountsWhoseAvatarIsNotAnOriginalSiteLink()
     {
         state.Store.SetAvatar(ME, $"{BASE}/photos/{ME}/avatar.jpg", null);  // this server's own picture: no original-site address to look for

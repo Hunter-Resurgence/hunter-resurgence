@@ -490,6 +490,11 @@ public sealed partial class State
         {
             Photos.Write(account, file, clean);
             con.Begin();
+            if (!Store.AccountExists(account))  // deleted meanwhile (its rows are gone): no row for it; the object goes in the end
+            {
+                con.Rollback();
+                return false;
+            }
             if (kill is not null && (backup || HasShotRow(con, account, kill)))
             {
                 con.Rollback();

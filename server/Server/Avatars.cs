@@ -220,10 +220,17 @@ public sealed partial class State
         using (var con = Con(account))
             if (con.Scalar("SELECT photo_type FROM photos WHERE account_id = $a AND id = ?", photo) is not LookAtSelf) return false;
         if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - last.At < GameAvatarEvery)) return false;
-        var changed = WriteGameAvatar(account, photo, thumbnail);
-        if (!Store.AccountExists(account))  // deleted while the picture was written: its pictures went with it already, this one came after
-            Photos.Delete(account, $"{GameAvatarPrefix}{photo}.jpg");
-        return changed;
+        return WriteGameAvatar(account, photo, thumbnail);
+    }
+
+    /// <summary>After a write of the picture `name` for the account: false, and the picture deleted again, when the account was deleted meanwhile. The deletion removes an account's rows first and its pictures after,
+    /// so a picture written while the account exists is removed by it, and one that came after is removed here; no write of a picture checks the account before and trusts it.</summary>
+    bool StillThere(long account, string name)
+    {
+        if (Store.AccountExists(account))
+            return true;
+        Photos.Delete(account, name);
+        return false;
     }
 
     /// <summary>Store `jpeg` as the account's in-game picture of this photo, remove the older ones, and make it the avatar.</summary>
@@ -231,6 +238,8 @@ public sealed partial class State
     {
         var name = $"{GameAvatarPrefix}{photo}.jpg";
         Photos.Write(account, name, jpeg);  // the new picture first: a stop before the older ones are deleted leaves two, and the newest wins (GameAvatar)
+        if (!StillThere(account, name))
+            return false;
         foreach (var old in Photos.List(account, GameAvatarPrefix).Where(p => p.Name != name && p.Name.EndsWith(".jpg", StringComparison.Ordinal)))
             Photos.Delete(account, old.Name);
         return SetAvatar(account, null, game: true);
@@ -288,6 +297,7 @@ public sealed partial class State
             DeletePhoto(account, (long)row[0]);
         Store.SetAvatar(account, ListedAvatarUrl(DefaultAvatar), null);
         Photos.Write(account, ResetMarker, []);
+        StillThere(account, ResetMarker);
         return $"{account} {Store.HandleOf(account)}: the default avatar again; {removed} own picture(s) and {photos.Count} look-at-self photo(s) removed";
     }
 
@@ -418,8 +428,12 @@ public sealed partial class State
             else
             {
                 Photos.Write(account, ImportedAvatar, bytes.ToArray());
-                Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), DefaultFace(GenderOf(account)), null);
-                result = "set";
+                if (StillThere(account, ImportedAvatar))
+                {
+                    Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), DefaultFace(GenderOf(account)), null);
+                    result = "set";
+                }
+                else result = "account deleted meanwhile";
             }
             lines.Add($"{account} {handle} {result}");
         }
