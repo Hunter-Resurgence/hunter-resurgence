@@ -725,54 +725,52 @@ public sealed partial class State
         return new JsonObject { ["duration"] = duration, ["distance"] = distance, ["data"] = data };
     }
 
-    /// <summary>Store an upload as &lt;photos_dir&gt;/<see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
-    /// A part stored already with these very bytes (the game's retry of an upload whose reply it lost) returns its name, without writing or asking `admit`; a main picture the row was never linked to (the file was written, the link was not)
-    /// is linked then and there. `admit(thumbnailFirst)` is asked for a part that would be stored, in the transaction that holds the database's write lock, which makes the volume's check and the write one step for every writer
-    /// (<see cref="PhotoAdmit"/>, <see cref="Keep"/>); it charges the upload and returns how to give the charge back, null to refuse; `thumbnailFirst` is a thumbnail whose picture is not linked yet. The charge goes back whenever nothing was committed
-    /// and written (a failure included), whatever becomes of the cleanup of the temporary file.</summary>
-    public string? SavePhoto(Db con, string photosDir, long photoId, byte[] data, Func<bool, Action?> admit, string part = "")
+    /// <summary>Store an upload in <see cref="Photos"/> as <see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
+    /// A part stored already with these very bytes (the game's retry of an upload whose reply it lost, or an upload of the same part that got there first) returns its name, without writing or asking `admit`; a main picture the row was never linked to
+    /// (the object was written, the link was not) is linked then and there. No store call is made inside a transaction: the row is read, then the part is written with `overwrite: false` (the store makes two uploads of one part never both write),
+    /// then the row's `file` is linked in a short transaction of its own. Neither step can leave a linked row without an object: a failure after the write leaves an unlinked object, which the game's retry links; a failed write throws (a server error) with nothing linked.
+    /// `admit(thumbnailFirst)` is asked for a part that would be stored; it charges the upload (and, on the local disk, checks the volume's room: <see cref="PhotoAdmit"/>) and returns how to give the charge back, null to refuse;
+    /// `thumbnailFirst` is a thumbnail whose picture is not linked yet. On the local disk the check and the write are one step for every writer (<see cref="DiskRoom"/>). The charge goes back whenever the write did not store these bytes (a failure included).</summary>
+    public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action?> admit, string part = "")
     {
-        con.Begin();
         var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
         if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
             return null;
-        var name = PhotoName(con.Account!.Value, photoId, Py.Str(Py.FromSql(row[0])), part);
-        var path = Path.Combine(photosDir, name);
-        if (File.Exists(path))  // the transaction holds the write lock: two uploads of one part never both find it missing
+        var account = con.Account!.Value;
+        var name = PhotoName(account, photoId, Py.Str(Py.FromSql(row[0])), part);
+        var linked = row[1] is not DBNull;
+        var stored = Photos.Read(account, name);
+        if (stored is null)
         {
-            if (new FileInfo(path).Length != data.Length || !File.ReadAllBytes(path).AsSpan().SequenceEqual(data))
-                return null;
-            if (part == "" && row[1] is DBNull)
+            Action? undo;
+            bool wrote;
+            lock (DiskRoom)
             {
-                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
-                con.Commit();
+                if ((undo = admit(part != "" && !linked)) is null)
+                    return null;
+                try { wrote = Photos.Write(account, name, data, overwrite: false); }
+                catch
+                {
+                    undo();
+                    throw;
+                }
             }
-            return name;
+            if (!wrote)  // another upload of this part was stored in between: the bytes decide
+            {
+                undo();
+                if ((stored = Photos.Read(account, name)) is null)
+                    return null;
+            }
         }
-        var undo = admit(part != "" && row[1] is DBNull);
-        if (undo is null)
+        if (stored is not null && !stored.AsSpan().SequenceEqual(data))
             return null;
-        var done = false;
-        try
+        if (part == "" && !linked)
         {
-            Directory.CreateDirectory(photosDir);
-            File.WriteAllBytes(path + ".tmp", data);  // a torn write never leaves a part stored for good
-            File.Move(path + ".tmp", path, overwrite: true);
-            if (part == "")
-                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
+            con.Begin();
+            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
             con.Commit();
-            done = true;
-            return name;
         }
-        finally
-        {
-            if (!done)
-            {
-                undo();  // first: it cannot fail, and the cleanup below can
-                try { File.Delete(path + ".tmp"); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }  // the failure that got here is the one reported
-            }
-        }
+        return name;
     }
 
     /// <summary>Apply an Inventory/move_multiple2 call in one transaction.
@@ -3324,7 +3322,8 @@ public sealed partial class State
     /// <summary>POST of a photo to UploadUrl(): store it, reply like GCS (storage#object). A trophy shot this account took of another member's kill (`taker`, Heartbeat's event 4)
     /// is stored as that member's, in his folder. Each part (the picture or its thumbnail) is stored once and never replaced, so neither the owner nor the taker can change a picture afterwards.
     /// 404, the reply of an unknown id, also for a part already stored with other bytes (the same bytes again answer as the first upload did, whatever the volume's free space), a body that is not a JPEG of a game window's size at most (<see cref="PhotoFits"/>),
-    /// a new part when the data volume would be left with less than <see cref="ShotMinFreeBytes"/> free (with the room kept for pictures whose thumbnails came first), and past the account's daily uploads or bytes (<see cref="PhotoAdmit"/>; a refusal alerts through <see cref="Refused"/>, at most once an hour).
+    /// a new part when the pictures are on the local disk and the data volume would be left with less than <see cref="ShotMinFreeBytes"/> free (with the room kept for pictures whose thumbnails came first), and past the account's daily uploads or bytes (<see cref="PhotoAdmit"/>; a refusal alerts through <see cref="Refused"/>, at most once an hour).
+    /// A store that cannot write the part throws: the route answers a server error, nothing is linked and the upload is not counted.
     /// The thumbnail of a look-at-self picture (`photo_type` 9) becomes the account's avatar (<see cref="AdoptGamePicture"/>).</summary>
     public (int Status, byte[] Body) UploadReply(long account, string query, byte[] data)
     {
@@ -3353,7 +3352,7 @@ public sealed partial class State
             if (taken is not null)
                 owner = (long)taken[0];
             using (var con = Con(owner))
-                name = SavePhoto(con, AccountPhotos(owner), id, data, Admit, part);
+                name = SavePhoto(con, id, data, Admit, part);
         }
         if (part == "thumb" && !string.IsNullOrEmpty(name))
             AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)

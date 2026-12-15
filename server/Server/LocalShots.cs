@@ -114,8 +114,15 @@ public sealed partial class State
 
     long ShotFree() => ShotFreeBytes?.Invoke() ?? new DriveInfo(Path.GetFullPath(Path.GetDirectoryName(photosDir) is { Length: > 0 } dir ? dir : ".")).AvailableFreeSpace;
 
-    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; the writes (<see cref="Keep"/>, <see cref="SavePhoto"/>) ask again with the file, inside their transaction: the database's one write lock is what makes the check and the write one step, so two writers never both fit in what is left, and no second lock can be taken in the other order.</summary>
+    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; the writes (<see cref="Keep"/>, and <see cref="SavePhoto"/> while the pictures are on this disk) ask again with the file, under <see cref="DiskRoom"/>, which makes the check and the write one step, so two writers never both fit in what is left.</summary>
     public bool ShotDiskRoom(long add) => ShotFree() - add >= ShotMinFreeBytes;
+
+    readonly object diskRoom = new();
+
+    /// <summary>What a writer into the data volume holds from its room check to the end of its write (<see cref="ShotDiskRoom"/>). Whoever holds it never waits for the database's write lock (<see cref="SavePhoto"/> takes it with none held, <see cref="Keep"/> takes it inside that lock),
+    /// so the two cannot deadlock. An object store has no room to share: its writers get a lock of their own and never wait for each other.</summary>
+    object DiskRoom => Photos is DiskPhotoStore ? diskRoom : new();
+
     // the time of a file's name (the PC's clock) against the kill's (UTC): the file is named when the player accepts the picture, a few minutes at most after the kill, and the kill's own time can be
     // a little later than the picture's; the zone is any a PC can have (whole hours, and the half and three-quarter hours of a few countries), which is all the time tells apart
     const int ShotBefore = 180, ShotAfter = 600;
@@ -272,7 +279,7 @@ public sealed partial class State
     {
         if (k.Played) return KillPhoto(con, account, k.Individual, k.Harvest, k.Id) is not null;
         return con.Scalar($"SELECT 1 FROM photos WHERE account_id = $a AND file IS NOT NULL AND photo_type = {TrophyShot} AND CAST(json_extract(saved, '$.kill_id') AS TEXT) = ?", k.Id.ToString(CultureInfo.InvariantCulture)) is not null
-               || (k.Photo is not null && Importer.MediaPath("kills", k.Photo) is { } path && File.Exists(Path.Combine(AccountPhotos(account), Importer.CleanName(path))));
+               || (k.Photo is not null && Importer.MediaPath("kills", k.Photo) is { } path && Importer.CleanName(path) is var stored && PhotoStores.ValidName(stored) && Photos.Stat(account, stored) is not null);
     }
 
     /// <summary>The photo a record `attached` names, when it is still that picture: the row exists and its file is the very bytes the record holds (the SHA-256). A photo id is reused once the newest photo is deleted, so the id alone
@@ -280,8 +287,7 @@ public sealed partial class State
     long? ShotPhoto(Db con, long account, object? photo, string sha)
     {
         if (photo is not long id || con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", id) is not string file) return null;
-        var path = Path.Combine(AccountPhotos(account), file);
-        return File.Exists(path) && Restorer.Sha256(path) == sha ? id : null;
+        return Photos.Read(account, file) is { } bytes && Convert.ToHexStringLower(SHA256.HashData(bytes)) == sha ? id : null;
     }
 
     /// <summary>The kill a file named `shot` is proposed for: the one of the account's kills that fits (the same animal, the same reserve, a time that fits under a time zone) and has no picture, when it is the only such kill (the others it fits
@@ -305,11 +311,12 @@ public sealed partial class State
         return [.. ShotKills(con, account).Where(k => ShotDelay(shot.Local, k.Ts) is not null && reserves.Contains(k.Reserve) && (k.Species.Intersect(wanted).Any() || k.Defines.Intersect(defines).Any()))];
     }
 
-    /// <summary>Whether the account already has this very picture among its stored photos (same bytes): only the photos of the size of the file are read, so it costs a few reads however many photos there are.</summary>
+    /// <summary>Whether the account already has this very picture among its stored photos (same bytes): one listing of its pictures, and only those of the size of the file are read, so it costs a few reads however many photos there are.</summary>
     bool HasStoredPicture(Db con, long account, int length, string sha)
     {
+        var sizes = Photos.List(account).ToDictionary(p => p.Name, p => p.Length);
         foreach (var r in con.Rows("SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL"))
-            if (Path.Combine(AccountPhotos(account), (string)r[0]) is var path && File.Exists(path) && new FileInfo(path).Length == length && Restorer.Sha256(path) == sha) return true;
+            if (sizes.TryGetValue((string)r[0], out var size) && size == length && Photos.Read(account, (string)r[0]) is { } bytes && Convert.ToHexStringLower(SHA256.HashData(bytes)) == sha) return true;
         return false;
     }
 
@@ -481,21 +488,21 @@ public sealed partial class State
             var photo = con.Insert($"INSERT INTO photos (id, account_id, photo_type, kill_id, saved, ts) VALUES ({NextPhotoId(con)}, $a, ?, ?, ?, ?)", TrophyShot, kill is { Played: true } ? (long?)kill.Id : null, saved, kill is null ? ShotUnix(imported!.Local) : Clock());
             var file = PhotoName(account, photo, TrophyShot.ToString(CultureInfo.InvariantCulture));
             con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", file, photo);
-            Directory.CreateDirectory(AccountPhotos(account));
-            written = Path.Combine(AccountPhotos(account), file);
-            File.WriteAllBytes(written, clean);
             if (con.Exec("UPDATE local_shots SET state = 'attached', photo_id = ?, proposed = NULL WHERE id = ? AND state = 'review'", photo, at) == 0)
             {
                 con.Rollback();  // approved or rejected meanwhile: this approval adds no second picture
-                File.Delete(written);
                 return false;
             }
+            Photos.Write(account, file, clean);  // the one store call under the write lock: the operator's approval, one picture; the commit follows at once
+            written = file;
             con.Commit();
             return true;
         }
         catch
         {
-            if (written is not null) File.Delete(written);
+            if (written is not null)
+                try { Photos.Delete(account, written); }
+                catch (Exception) { }  // the failure that got here is the one reported; at worst an unlinked object stays
             throw;  // the connection's dispose rolls the transaction back
         }
     }
@@ -506,18 +513,21 @@ public sealed partial class State
         if ((long)con.Scalar("SELECT COUNT(*) FROM local_shots WHERE account_id = ? AND state = 'review'", account)! >= ShotReviewMax)
             return new(429, "full", $"{ShotReviewMax} of your files wait for the operator already. Send more once he has looked at them.");
         if (!Store.AccountExists(account)) return new(404, "invalid", "The account is gone.");  // the account was deleted while the file came in
-        con.Begin();  // the write lock: the room check, the record and the file are one step (see ShotDiskRoom); a refusal or a failed write rolls the record back
+        con.Begin();  // the write lock: the record and the file are one step; a refusal or a failed write rolls the record back
         long row;
         try
         {
-            if (!ShotDiskRoom(clean.Length + PhotoReservedBytes()))
+            lock (diskRoom)  // the room check and the file are one step with every other writer into the volume (see ShotDiskRoom)
             {
-                con.Rollback();
-                return ShotPaused;
+                if (!ShotDiskRoom(clean.Length + PhotoReservedBytes()))
+                {
+                    con.Rollback();
+                    return ShotPaused;
+                }
+                row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
+                Directory.CreateDirectory(ShotsDir);
+                File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
             }
-            row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
-            Directory.CreateDirectory(ShotsDir);
-            File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
             con.Commit();
         }
         catch

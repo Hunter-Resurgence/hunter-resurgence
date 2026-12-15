@@ -182,7 +182,7 @@ public sealed partial class State
     }
 
     /// <summary>Admit one game photo upload of `bytes` (photo `photoId`, by the account) and count it: false, nothing counted, past <see cref="PhotoDayCaps"/> (uploads or bytes) in the last day (`capped` says so, the caller
-    /// alerts) or when the data volume would keep less than <see cref="ShotMinFreeBytes"/> free. Every thumbnail stored before its picture holds a reservation of one upload and <see cref="PhotoDayCaps"/>'s `Picture` bytes (a picture is
+    /// alerts) or, when the pictures are on the local disk, when the data volume would keep less than <see cref="ShotMinFreeBytes"/> free (an object store has no such gate). Every thumbnail stored before its picture holds a reservation of one upload and <see cref="PhotoDayCaps"/>'s `Picture` bytes (a picture is
     /// at most that), on the caps and on the volume, until its picture is admitted (which consumes it) or a day passes: no upload, thumbnail or picture, is admitted into what another photo's reservation holds, so a thumbnail
     /// never displaces a picture, however thumbnails and pictures interleave. The count, the check and the reservation are one step under the lock. No alert here: the caller raises it (<see cref="Refused"/>, not a refused read for rule A).</summary>
     bool PhotoAdmit(long account, long photoId, long bytes, bool thumbnailFirst, out bool capped)
@@ -200,7 +200,7 @@ public sealed partial class State
             var reserve = thumbnailFirst ? 1 : 0;
             if (sent.Count + held + reserve + 1 > PhotoDayCaps.Uploads || sent.Sum(s => s.Bytes) + (held + reserve) * PhotoDayCaps.Picture + bytes > PhotoDayCaps.Bytes)
                 return !(capped = true);
-            if (!ShotDiskRoom(bytes + (photoRoom.Count - own + reserve) * PhotoDayCaps.Picture))
+            if (Photos is DiskPhotoStore && !ShotDiskRoom(bytes + (photoRoom.Count - own + reserve) * PhotoDayCaps.Picture))
                 return false;
             if (thumbnailFirst) photoRoom[photoId] = (account, now);
             else photoRoom.Remove(photoId);

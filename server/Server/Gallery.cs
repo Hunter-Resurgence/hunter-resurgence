@@ -39,7 +39,8 @@ public sealed partial class State
     static readonly Regex OldPhotoName = new(@"\A[0-9]+-([0-9]+)\.jpg\z", RegexOptions.ECMAScript);
 
     /// <summary>Once, at start: every photo stored as `&lt;id&gt;-&lt;photo_type&gt;.jpg` (the names before <see cref="PhotoName"/>, which anyone could guess) is renamed to its new name,
-    /// its thumbnail with it, and its row follows; a file that is gone just updates the row. Files of every type are renamed (the automatic screenshots stay stored, only unlinked). A second start changes nothing.</summary>
+    /// its thumbnail with it, and its row follows; a file that is gone just updates the row. Files of every type are renamed (the automatic screenshots stay stored, only unlinked). A second start changes nothing, and asks the store nothing:
+    /// only a row with an old name does. A picture is copied to its new name before the old one is deleted, so a stop in between leaves both and the next start finishes.</summary>
     public void MigratePhotoNames()
     {
         List<long> accounts;
@@ -47,7 +48,6 @@ public sealed partial class State
             accounts = [.. all.Rows("SELECT id FROM accounts").Select(r => (long)r[0])];
         foreach (var account in accounts)
         {
-            var dir = AccountPhotos(account);
             using var con = Con(account);
             foreach (var r in con.Rows("SELECT id, file FROM photos WHERE account_id = $a AND file IS NOT NULL").ToList())
             {
@@ -56,8 +56,11 @@ public sealed partial class State
                     continue;
                 var name = PhotoName(account, (long)r[0], m.Groups[1].Value);
                 foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
-                    if (File.Exists(Path.Combine(dir, from)))
-                        File.Move(Path.Combine(dir, from), Path.Combine(dir, to), overwrite: true);
+                    if (Photos.Read(account, from) is { } bytes)
+                    {
+                        Photos.Write(account, to, bytes);
+                        Photos.Delete(account, from);
+                    }
                 con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, (long)r[0]);
             }
         }
@@ -210,13 +213,12 @@ public sealed partial class State
         var row = con.Rows("SELECT file, photo_type FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
         var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
         con.Commit();
-        var dir = AccountPhotos(account);
-        if (row is null || !Directory.Exists(dir)) return found;  // a photo asked for and never uploaded has no folder
+        if (row is null) return found;
         // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
         string[] names = row[0] is string file ? [file, ThumbName(file)]
-            : row[1] is long type ? Directory.EnumerateFiles(dir, $"{photoId}-{type}-*.jpg").Select(f => Path.GetFileName(f)).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n)).ToArray() : [];
+            : row[1] is long type ? [.. Photos.List(account, $"{photoId}-{type}-").Select(p => p.Name).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n))] : [];
         foreach (var name in names)
-            File.Delete(Path.Combine(dir, name));
+            Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes
         return found;
     }
 
