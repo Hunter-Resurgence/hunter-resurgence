@@ -270,6 +270,41 @@ public class BackupOffsiteTests : IDisposable
     }
 
     [Fact]
+    public void UnderABucketLockAPutWhoseReplyWasLostIsVerifiedByTheRetry()
+    {
+        var copy = Daily("20200101", "one");
+        var fake = new FakeR2 { Locked = true };
+        var puts = 0;
+        fake.Fault = request =>
+        {
+            if (!request.StartsWith("PUT ", StringComparison.Ordinal) || puts++ > 0) return null;
+            fake.Seed(KeyOf(copy), File.ReadAllBytes(copy));  // the first try landed
+            throw new HttpRequestException("the answer broke off");
+        };
+        Assert.Equal(0, Upload(FakeR2.BackupStore(fake)));
+        Assert.Equal([$"PUT {KeyOf(copy)}", $"PUT {KeyOf(copy)}", $"HEAD {KeyOf(copy)}"], fake.Requests);  // the retry is the lock's 409
+        Assert.True(OffsiteMarker.Verified(FakeR2.BackupStore(fake), copy));
+        Assert.Empty(Lines(error));
+        Assert.Empty(hook.Texts);
+    }
+
+    [Fact]
+    public void UnderABucketLockACopyUploadedBeforeACrashGetsItsMarkerAndOtherBytesAreAFailure()
+    {
+        var landed = Daily("20200101", "landed");
+        var other = Daily("20200102", "ours");
+        var fake = new FakeR2 { Locked = true };
+        fake.Seed(KeyOf(landed), File.ReadAllBytes(landed));  // the run that put it stopped before the marker
+        fake.Seed(KeyOf(other), "theirs"u8.ToArray());
+        Assert.Equal(2, Upload(FakeR2.BackupStore(fake)));
+        Assert.True(OffsiteMarker.Verified(FakeR2.BackupStore(fake), landed));
+        Assert.Contains($"backup upload: {KeyOf(landed)} 6 bytes md5 ok", Lines(output));
+        Assert.False(File.Exists(other + ".offsite"));
+        Assert.Equal(["backup upload failed: state-20200102.db: the key exists with other bytes"], Lines(error));
+        Assert.Equal("theirs"u8.ToArray(), fake.Objects[KeyOf(other)].Bytes);
+    }
+
+    [Fact]
     public void WithoutAWebhookTheFailureIsAStderrLineAndManyFailuresFitOneMessage()
     {
         for (var day = 1; day <= 9; day++) Daily($"2020010{day}", $"copy {day}");

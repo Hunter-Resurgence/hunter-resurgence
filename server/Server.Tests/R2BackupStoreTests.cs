@@ -255,13 +255,22 @@ public class R2BackupStoreTests : IDisposable
         }
     }
 
-    [Fact]
-    public void AnExistingKeyIs412AndFalseWithoutARetry()
+    [Theory]
+    [InlineData(HttpStatusCode.PreconditionFailed, "PreconditionFailed")]
+    [InlineData(HttpStatusCode.Conflict, "ObjectLockedByBucketPolicy")]  // a bucket lock rule is checked before If-None-Match
+    public void AnExistingKeyIsFalseWithoutARetry(HttpStatusCode status, string code)
     {
         var file = PatternFile(100);
-        var handler = new Handler(_ => FakeR2.Error(HttpStatusCode.PreconditionFailed, "PreconditionFailed"));
+        var handler = new Handler(_ => FakeR2.Error(status, code));
         Assert.False(Store(handler).Put(Key, file, Pattern.Md5Of(100)));
         Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public void AnotherConflictIsAFailure()
+    {
+        var handler = new Handler(_ => FakeR2.Error(HttpStatusCode.Conflict, "OperationAborted"));
+        Assert.Equal("R2 PutObject: HTTP 409 OperationAborted", Assert.Throws<R2Exception>(() => Store(handler).Put(Key, PatternFile(100), Pattern.Md5Of(100))).Message);
     }
 
     [Fact]

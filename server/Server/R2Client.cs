@@ -18,7 +18,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     static readonly HashSet<string> KnownCodes = new(StringComparer.Ordinal)
     {
         "AccessDenied", "BadDigest", "EntityTooLarge", "EntityTooSmall", "ExpiredToken", "IncompleteBody", "InternalError", "InvalidAccessKeyId", "InvalidArgument", "InvalidBucketName", "InvalidDigest",
-        "InvalidRequest", "InvalidToken", "MalformedXML", "MethodNotAllowed", "MissingContentLength", "NoSuchBucket", "NoSuchKey", "NotImplemented", "OperationAborted", "PreconditionFailed",
+        "InvalidRequest", "InvalidToken", "MalformedXML", "MethodNotAllowed", "MissingContentLength", "NoSuchBucket", "NoSuchKey", "NotImplemented", "ObjectLockedByBucketPolicy", "OperationAborted", "PreconditionFailed",
         "RequestTimeTooSkewed", "RequestTimeout", "ServiceUnavailable", "SignatureDoesNotMatch", "SlowDown", "Unauthorized", "XAmzContentSHA256Mismatch",
     };
 
