@@ -673,7 +673,7 @@ public sealed class Uploads(State state, string dataDir)
             decided ??= KeepEvidence(account);
             try
             {
-                state.Photos.DeleteAccount(account);
+                lock (state.PhotoLock(account)) state.Photos.DeleteAccount(account);
             }
             catch (Exception e)
             {
@@ -684,7 +684,7 @@ public sealed class Uploads(State state, string dataDir)
             Store.DeleteAccount(account, (long)state.Clock());
             try
             {
-                state.Photos.DeleteAccount(account);
+                lock (state.PhotoLock(account)) state.Photos.DeleteAccount(account);  // a writer that waited on the lock sees no account when it gets in
             }
             catch (Exception e)
             {

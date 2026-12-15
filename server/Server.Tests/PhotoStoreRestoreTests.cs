@@ -271,6 +271,7 @@ public class PhotoStoreRestoreTests : StateTestBase
     {
         var real = new byte[1000];
         new Random(1).NextBytes(real);
+        state.CreateAccount(1001, "unpack");
         state.Unpack(1001, LyingZip(real, 1_800_000_000), null, Unpacking("kills_lie.jpg"));  // a buffer of the declared size would be 1.8 GB
         Assert.Equal(real, photos.Read(1001, "kills_lie.jpg"));
     }
@@ -278,6 +279,7 @@ public class PhotoStoreRestoreTests : StateTestBase
     [Fact]
     public void AnEntryOverTheCapIsRefused()
     {
+        state.CreateAccount(1001, "unpack");
         var path = LyingZip(new byte[new Limits().EntryBytes + 1], (uint)new Limits().EntryBytes + 1);
         Assert.Throws<InvalidDataException>(() => state.Unpack(1001, path, null, Unpacking("kills_big.jpg")));
         Assert.Empty(photos.List(1001));
@@ -483,5 +485,41 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Contains("bucket down", error.Message);
         Assert.True(File.Exists(Path.Combine(tmp, "reports", "1001", "p1001-1.zip")));
         Assert.False(Directory.Exists(reports));
+    }
+
+    [Fact]
+    public void ADeleteAndAnUnpackWaitForTheAccountsPictureLockAndNothingIsLeftForTheGoneAccount()
+    {
+        var id = Account("76561190000000313", ("a.jpg", [1]));
+        var zip = LyingZip([1, 2, 3], 3);
+        Task del, unpack;
+        lock (state.PhotoLock(id))
+        {
+            del = Task.Run(() => new Uploads(state, tmp).Delete(id));
+            unpack = Task.Run(() => state.Unpack(id, zip, null, Unpacking("kills_late.jpg")));
+            Assert.False(del.Wait(300));  // the first picture pass waits for the lock
+            Assert.Equal(0, photos.Calls("DeleteAccount"));
+        }
+        Task.WaitAll(del, unpack);  // the unpack went first and the delete removed it, or the delete went first and the unpack found no account
+        Assert.Empty(photos.List(id));
+        Assert.False(state.Store.AccountExists(id));
+    }
+
+    [Fact]
+    public void AMoveTakesTheLocksOfBothIdsLowerFirst()
+    {
+        var (low, high) = (state.Store.NextServerId(), state.Store.NextServerId());
+        photos.Write(high, "a.jpg", [1]);
+        Task move;
+        lock (state.PhotoLock(low))
+        {
+            move = Task.Run(() => state.MovePhotos(high, low));
+            Assert.False(move.Wait(300));
+            Assert.Equal(["a.jpg"], Names(high));
+        }
+        move.Wait();
+        Assert.Equal(["a.jpg"], Names(low));
+        Task.Run(() => state.MovePhotos(low, high)).Wait();  // the other direction takes the same two locks in the same order
+        Assert.Equal(["a.jpg"], Names(high));
     }
 }

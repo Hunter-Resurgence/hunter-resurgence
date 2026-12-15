@@ -213,32 +213,36 @@ public sealed partial class State
     /// declares is the uploader's and is never used to size a buffer. An entry over the cap throws <see cref="InvalidDataException"/> (the reader refused such a zip already).</summary>
     internal void Unpack(long account, string? zipPath, string? linksPath, Unpacking u)
     {
-        if (u.Replace)
+        lock (PhotoLock(account))  // a delete of the account holds it around its picture passes (see Uploads.Delete)
         {
-            foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
-                Photos.Delete(account, name);
-            foreach (var folder in StoredFolders)
-                foreach (var p in Photos.List(account, folder + "_"))
-                    Photos.Delete(account, p.Name);
-            Photos.Delete(account, ImportedAvatar);
-        }
-        if (u.Files.Count == 0)
-            return;
-        using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
-        using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
-        foreach (var (name, entry, link) in u.Files)
-        {
-            var found = (link ? linked! : zip!).GetEntry(entry) ?? throw new InvalidDataException($"{entry} is not in the zip");
-            using var from = found.Open();
-            using var held = new MemoryStream();
-            var buffer = new byte[81920];
-            int n;
-            while ((n = from.Read(buffer)) > 0)
+            if (!Store.AccountExists(account)) return;  // deleted since the restore committed: nothing is written for it
+            if (u.Replace)
             {
-                if (held.Length + n > EntryCap) throw new InvalidDataException($"{entry} is over {EntryCap} bytes");
-                held.Write(buffer, 0, n);
+                foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
+                    Photos.Delete(account, name);
+                foreach (var folder in StoredFolders)
+                    foreach (var p in Photos.List(account, folder + "_"))
+                        Photos.Delete(account, p.Name);
+                Photos.Delete(account, ImportedAvatar);
             }
-            Photos.Write(account, name, held.ToArray());
+            if (u.Files.Count == 0)
+                return;
+            using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
+            using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
+            foreach (var (name, entry, link) in u.Files)
+            {
+                var found = (link ? linked! : zip!).GetEntry(entry) ?? throw new InvalidDataException($"{entry} is not in the zip");
+                using var from = found.Open();
+                using var held = new MemoryStream();
+                var buffer = new byte[81920];
+                int n;
+                while ((n = from.Read(buffer)) > 0)
+                {
+                    if (held.Length + n > EntryCap) throw new InvalidDataException($"{entry} is over {EntryCap} bytes");
+                    held.Write(buffer, 0, n);
+                }
+                Photos.Write(account, name, held.ToArray());
+            }
         }
     }
 
@@ -247,6 +251,14 @@ public sealed partial class State
     /// that one may be under both ids, the rest are still under `from`. The restore's rows are committed by then and nothing moves the rest later (the account has its new id, so a later restore does not call this):
     /// the error reaches the operator, and `from` holds pictures no link serves. The rows hold file names only, so the links (built from the account id) follow.</summary>
     public void MovePhotos(long from, long to)
+    {
+        var (first, second) = from < to ? (from, to) : (to, from);
+        lock (PhotoLock(first))
+            lock (PhotoLock(second))  // lower id first: two moves in opposite directions cannot wait on each other
+                MoveUnderLock(from, to);
+    }
+
+    void MoveUnderLock(long from, long to)
     {
         IReadOnlyList<PhotoInfo> names;
         try
