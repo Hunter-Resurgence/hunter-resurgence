@@ -1870,7 +1870,7 @@ public sealed partial class State
             {
                 var lodge = connect["expedition"]!["lodge"];
                 expeditionId = con.Insert("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, ?, ?, ?)",
-                                          lodge, Py.Now(), LastEvent(con));
+                                          lodge, Clock(), LastEvent(con));
                 (locationId, reserve) = (C(lodge), null);
             }
             if (tutorial is null && connection is not null)
@@ -2850,7 +2850,7 @@ public sealed partial class State
         var tentStart = TentDefine.IsMatch(Form1(form, "loctype"));  // a placed tent's loctype is its define: TENT, TENT06 ...
         using var con = Con(account);
         con.Begin();
-        var now = Py.Now();
+        var now = Clock();  // the hunt starts by the same clock the stale close reads (#1861)
         var closed = con.Exec($"UPDATE expeditions SET end_ts = COALESCE(last_seen, start_ts), distance = COALESCE(distance, {WalkedMetres}) WHERE account_id = $a AND end_ts IS NULL") > 0;  // no heartbeat: an empty hunt, not one that lasted until now (#1861)
         var tent = !hostTent && tentStart && Py.IsDigit(start) && long.TryParse(start, out var guid) && Py.IsDigit(reserve) && long.TryParse(reserve, out var web) && TentAt(con, guid, web) ? guid : (long?)null;
         long? location = null;
