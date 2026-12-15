@@ -148,11 +148,63 @@ public class R2PhotoStoreTests
         Assert.DoesNotContain("a.jpg", error.Message);
     }
 
+    [Theory]
+    [InlineData("<Error><Code>AccessDenied</Code></Error>")]  // a 200 that is an error document
+    [InlineData("<DeleteResult/>")]  // a 200 that confirms nothing
+    [InlineData("<DeleteResult><Deleted><Key>photos/7/other.jpg</Key></Deleted></DeleteResult>")]  // a key that was not sent
+    public void ABatchAnswerThatDoesNotConfirmEveryKeyThrows(string answer)
+    {
+        bucket.Seed("photos/7/a.jpg", A);
+        bucket.Fault = request => request.StartsWith("POST", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer) } : null;
+        var error = Assert.Throws<R2Exception>(() => store.DeleteAccount(7));
+        Assert.Contains("R2 DeleteObjects:", error.Message);
+        Assert.DoesNotContain("a.jpg", error.Message);
+    }
+
+    [Fact]
+    public void AMissingBucketIsAnExceptionForEveryOperationAndHeadBucketIsAskedOnceWhenItIsThere()
+    {
+        var wrong = new R2PhotoStore(FakeR2.Config with { Bucket = "other" }, new HttpClient(bucket)) { Backoff = TimeSpan.Zero };
+        Assert.Contains("NoSuchBucket", Assert.Throws<R2Exception>(() => wrong.Read(7, "a.jpg")).Message);
+        Assert.Contains("HeadBucket: HTTP 404", Assert.Throws<R2Exception>(() => wrong.Stat(7, "a.jpg")).Message);  // a HEAD answer has no body to name the error: the bucket is asked
+        // a HEAD 404 has no body: the bucket is asked once, and a bucket that is not there throws
+        bucket.Fault = request => request.StartsWith("HEAD", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.NotFound) : null;
+        Assert.Contains("HeadBucket: HTTP 404", Assert.Throws<R2Exception>(() => store.Stat(7, "a.jpg")).Message);
+        bucket.Fault = null;
+        bucket.Requests.Clear();
+        Assert.Null(store.Stat(7, "a.jpg"));
+        Assert.Null(store.Stat(7, "b.jpg"));
+        Assert.Single(bucket.Requests, "HEAD ?");
+    }
+
+    [Fact]
+    public void AGetThatIs404WithAnyCodeButNoSuchKeyThrows()
+    {
+        bucket.Fault = request => request.StartsWith("GET", StringComparison.Ordinal) ? FakeR2.Error(HttpStatusCode.NotFound, "SomethingElse") : null;
+        Assert.Contains("SomethingElse", Assert.Throws<R2Exception>(() => store.Read(7, "a.jpg")).Message);
+    }
+
+    [Fact]
+    public void AHeadAnswerWithoutLastModifiedThrowsInsteadOfBecomingTimeZero()
+    {
+        bucket.Fault = request => request.StartsWith("HEAD", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) { Headers = { ContentLength = 3 } } } : null;
+        Assert.Contains("no Content-Length or Last-Modified", Assert.Throws<R2Exception>(() => store.Stat(7, "a.jpg")).Message);
+    }
+
+    [Fact]
+    public void ADoctypeInAnAnswerIsRefusedAndNeverExpanded()
+    {
+        bucket.Fault = request => request.StartsWith("GET ?", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<!DOCTYPE r [<!ENTITY e \"boom\">]><ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>") } : null;
+        Assert.Contains("not XML", Assert.Throws<R2Exception>(() => store.List(7)).Message);
+    }
+
     [Fact]
     public void DeletingAMissingNameIsFalseAndSendsNoDelete()
     {
         Assert.False(store.Delete(7, "no.jpg"));
-        Assert.Equal(["HEAD photos/7/no.jpg"], bucket.Requests);  // R2 answers 204 to a DELETE of a missing key: the HEAD says it was not there
+        Assert.Equal(["HEAD photos/7/no.jpg", "HEAD ?"], bucket.Requests);  // R2 answers 204 to a DELETE of a missing key: the HEAD says it was not there, the HeadBucket that the bucket is
     }
 
     [Fact]
@@ -219,7 +271,7 @@ public class R2PhotoStoreTests
     {
         Assert.Null(store.Read(7, "no.jpg"));
         Assert.Null(store.Stat(7, "no.jpg"));
-        Assert.Equal(["GET photos/7/no.jpg", "HEAD photos/7/no.jpg"], bucket.Requests);
+        Assert.Equal(["GET photos/7/no.jpg", "HEAD photos/7/no.jpg", "HEAD ?"], bucket.Requests);  // the HEAD 404 has no body: one HeadBucket says the bucket is there
     }
 
     [Fact]

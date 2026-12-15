@@ -41,7 +41,7 @@ public class PhotoCheckTests : IDisposable
         bucket.Fault = request => request.StartsWith(method, StringComparison.Ordinal) && ++seen == 1 ? FakeR2.Error(HttpStatusCode.Forbidden, "AccessDenied") : null;
         Assert.Equal(1, Run());
         Assert.Contains($"{step} failed: R2 ", error.ToString());
-        Assert.Contains("HTTP 403 AccessDenied", error.ToString());
+        Assert.Contains(method == "HEAD" ? "HTTP 403" : "HTTP 403 AccessDenied", error.ToString());  // a HEAD answer has no body, so no code
         Assert.DoesNotContain("photos-check: ok", output.ToString());
         Assert.Empty(bucket.Objects);
     }
@@ -53,6 +53,15 @@ public class PhotoCheckTests : IDisposable
         Assert.Equal(1, Run());
         Assert.Matches(@"the probe object could not be removed \(R2 DeleteObject: HTTP 403 AccessDenied\): remove photos/0/check-[0-9a-f]{32}\.jpg by hand", error.ToString());
         Assert.Single(bucket.Objects);
+    }
+
+    [Fact]
+    public void AnExceptionOfAnotherKindStillRemovesTheProbes()
+    {
+        var failed = false;
+        bucket.Fault = request => request.StartsWith("GET photos/0/check-", StringComparison.Ordinal) && !failed && (failed = true) ? throw new InvalidOperationException("boom") : null;
+        Assert.Throws<InvalidOperationException>(() => Run());
+        Assert.Empty(bucket.Objects);
     }
 
     [Fact]

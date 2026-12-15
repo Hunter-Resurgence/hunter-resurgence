@@ -42,13 +42,17 @@ public static class PhotoCheck
         {
             error.WriteLine($"photos-check: {step} failed: {e.Message}");
         }
-        if (!ok)
+        finally
         {
-            foreach (var probe in new[] { name, second })
-                try { if (store.Delete(Account, probe)) output.WriteLine("the probe object was removed"); }
-                catch (R2Exception e) { error.WriteLine($"photos-check: the probe object could not be removed ({e.Message}): remove photos/0/{probe} by hand"); }
+            if (!ok)  // whatever stopped the check, the probes are removed
+                foreach (var probe in new[] { name, second })
+                    try { if (store.Delete(Account, probe)) output.WriteLine("the probe object was removed"); }
+                    catch (Exception e)
+                    {
+                        error.WriteLine($"photos-check: the probe object could not be removed ({(e is R2Exception ? e.Message : e.GetType().Name)}): remove photos/0/{probe} by hand");
+                    }
         }
-        else output.WriteLine("photos-check: ok");
+        if (ok) output.WriteLine("photos-check: ok");
         return ok ? 0 : 1;
 
         // runs one step and prints its time and note; false: it ran but the answer was wrong
