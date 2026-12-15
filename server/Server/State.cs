@@ -3055,13 +3055,13 @@ public sealed partial class State
         return lines;
     }
 
-    /// <summary>`admin empty-hunts` (#1861): every closed hunt that never had a heartbeat (`last_seen` null) and does not end at its start ends there now, with distance 0 and its statistics made again (hunt time, the hunterscore),
-    /// so it counts 0 s like the ones <see cref="CloseStale"/> closes from now on. One JSON line per hunt before the change, `{account, hunt, start, oldEnd, oldDistance}`: the record that undoes the step (set `end_ts` to `oldEnd`,
-    /// `distance` to `oldDistance`, `stats` null), then a total line `{hunts, accounts, hoursRemoved, applied}`. Without `apply` nothing is written and no write lock is taken; `apply` changes each account in one
-    /// transaction that reads its hunts again, and a second run finds none. An open hunt is left to the timer.</summary>
+    /// <summary>`admin empty-hunts` (#1861): every closed hunt that never had a heartbeat (`last_seen` null) and does not end at its start ends there now, with distance 0 and the `duration` and `distance` of its stored statistics 0, so it counts 0 s
+    /// (the hunt time of the statistics) like the ones <see cref="CloseStale"/> closes from now on. Nothing else is written: no other hunt, no hunterscore, wallet or referral row (its kills and pickups, if any, stay counted). One JSON line per hunt
+    /// before the change, `{account, hunt, start, oldEnd, oldDistance, oldStatsDuration, oldStatsDistance}` with the times as stored: the record that undoes the step; then a total line `{hunts, accounts, hoursRemoved, applied}`. Without `apply` nothing is
+    /// written and no write lock is taken; `apply` changes each account in one transaction that reads its hunts again, and a second run finds none. An open hunt is left to the timer.</summary>
     public List<string> EmptyNoHeartbeatHunts(bool apply, long? only = null)
     {
-        const string Find = "SELECT id, start_ts, end_ts, distance FROM expeditions WHERE account_id = $a AND end_ts IS NOT NULL AND last_seen IS NULL AND end_ts != start_ts ORDER BY id";
+        const string Find = "SELECT id, start_ts, end_ts, distance, json_extract(stats, '$.duration'), json_extract(stats, '$.distance') FROM expeditions WHERE account_id = $a AND end_ts IS NOT NULL AND last_seen IS NULL AND end_ts != start_ts ORDER BY id";
         var (lines, hunts, accounts, removed) = (new List<string>(), 0, 0, 0.0);
         foreach (var account in only is { } one ? [one] : Store.AccountIds())
         {
@@ -3073,15 +3073,19 @@ public sealed partial class State
             {
                 con.Begin();
                 rows = con.Rows(Find);
-                con.Exec("UPDATE expeditions SET end_ts = start_ts, distance = 0, stats = NULL WHERE account_id = $a AND end_ts IS NOT NULL AND last_seen IS NULL AND end_ts != start_ts");
-                HunterscoreIn(con, account, closing: false);  // the hunt time of the statistics is read from the stored copy of each hunt
+                // a closed hunt's stored statistics hold its time and walk; one still flagged `open` is made again at the next close
+                con.Exec("UPDATE expeditions SET end_ts = start_ts, distance = 0, stats = CASE WHEN stats IS NULL OR json_extract(stats, '$.open') = 1 THEN stats ELSE json_set(stats, '$.duration', 0, '$.distance', 0) END"
+                         + " WHERE account_id = $a AND end_ts IS NOT NULL AND last_seen IS NULL AND end_ts != start_ts");
                 con.Commit();
             }
             foreach (var r in rows)
             {
-                var (start, end) = (Convert.ToDouble(r[1]), Convert.ToDouble(r[2]));
-                removed += end - start;
-                lines.Add(new JsonObject { ["account"] = account, ["hunt"] = (long)r[0], ["start"] = (long)start, ["oldEnd"] = (long)end, ["oldDistance"] = Py.FromSql(r[3]) }.ToJsonString());
+                removed += Convert.ToDouble(r[2]) - Convert.ToDouble(r[1]);
+                lines.Add(new JsonObject
+                {
+                    ["account"] = account, ["hunt"] = (long)r[0], ["start"] = Py.FromSql(r[1]), ["oldEnd"] = Py.FromSql(r[2]), ["oldDistance"] = Py.FromSql(r[3]),
+                    ["oldStatsDuration"] = Py.FromSql(r[4]), ["oldStatsDistance"] = Py.FromSql(r[5]),
+                }.ToJsonString());
             }
             hunts += rows.Count;
             accounts++;

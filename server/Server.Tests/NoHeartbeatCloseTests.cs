@@ -150,10 +150,13 @@ public class NoHeartbeatCloseTests : StateTestBase
         Kill(81);
         now += 60;
         state.Disconnect(B, "{}"u8.ToArray());  // a hunt with heartbeats
-        state.NoteLaunch(B, "start=100&reserve=2"u8.ToArray());  // and one still open with none
+        state.NoteLaunch(B, "start=100&reserve=2"u8.ToArray());  // and one still open, with a heartbeat
+        now += 30;
+        Kill(82);
         using (var con = state.Store.Open(B))
             state.UpdateHunterscore(con, B);
         var (before, second, third) = (Dump(0), Dump(1), Dump(2));
+        var account = state.Store.AccountJson(B).ToJsonString();
         var duration = (double)TotalStats()["duration"]!;
         Assert.True(duration >= 7200);
 
@@ -162,15 +165,17 @@ public class NoHeartbeatCloseTests : StateTestBase
             firstId = (long)con.Scalar("SELECT MIN(id) FROM expeditions WHERE account_id = $a")!;
         var dry = state.EmptyNoHeartbeatHunts(apply: false);
         Assert.Equal(2, dry.Count);
-        Eq($$"""{"account": {{B}}, "hunt": {{firstId}}, "start": {{(long)start}}, "oldEnd": {{(long)start + 7200}}, "oldDistance": 50}""", JsonNode.Parse(dry[0]));
+        Eq($$"""{"account": {{B}}, "hunt": {{firstId}}, "start": {{start.ToString(System.Globalization.CultureInfo.InvariantCulture)}}, "oldEnd": {{(start + 7200).ToString(System.Globalization.CultureInfo.InvariantCulture)}}, "oldDistance": 50, "oldStatsDuration": 7200, "oldStatsDistance": 50}""", JsonNode.Parse(dry[0]));
         Eq("""{"hunts": 1, "accounts": 1, "hoursRemoved": 2, "applied": false}""", JsonNode.Parse(dry[1]));
         Assert.Equal((before, second, third), (Dump(0), Dump(1), Dump(2)));  // a dry run changes nothing
         Assert.Equal(duration, (double)TotalStats()["duration"]!);
 
+        now += 600;  // the clock moves on: an open hunt's stored statistics are not made again by the command
         Eq("""{"hunts": 1, "accounts": 1, "hoursRemoved": 2, "applied": true}""", JsonNode.Parse(state.EmptyNoHeartbeatHunts(apply: true).Last()));
         var after = Hunts();
         Assert.Equal((start, (double?)0), (after[0].End, after[0].Distance));
-        Assert.Equal((second, third), (Dump(1), Dump(2)));  // a hunt with heartbeats and the open one are left alone
+        Assert.Equal((second, third), (Dump(1), Dump(2)));  // the hunt with heartbeats and the open one are byte-identical
+        Assert.Equal(account, state.Store.AccountJson(B).ToJsonString());  // the hunterscore and the rest of the account are not written
         Assert.Equal(duration - 7200, (double)TotalStats()["duration"]!);  // the hunt time lost the hours
         Eq("""{"hunts": 0, "accounts": 0, "hoursRemoved": 0, "applied": false}""", JsonNode.Parse(state.EmptyNoHeartbeatHunts(apply: false).Single()));
     }
