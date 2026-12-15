@@ -10,12 +10,20 @@ public sealed record OffsiteMarker(string Key, long Length, string Md5, DateTime
 
     static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
 
-    /// <summary>Written to a temp name and renamed, so a marker is whole or absent.</summary>
+    /// <summary>Written to a temp name and renamed, so a marker is whole or absent; a write that fails removes its temp file.</summary>
     public void Write(string copy)
     {
         var temp = copy + Suffix + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
-        File.Move(temp, copy + Suffix, overwrite: true);
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
+            File.Move(temp, copy + Suffix, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+            throw;
+        }
     }
 
     /// <summary>Null when there is none or it cannot be read as a marker.</summary>

@@ -270,6 +270,33 @@ public class BackupOffsiteTests : IDisposable
     }
 
     [Fact]
+    public void AMarkerThatCannotBeWrittenIsAFailureAndLeavesTheCopyAndNoMarkerFile()
+    {
+        var copy = Daily("20200101", "one");
+        var (md5, time) = (Md5(copy), File.GetLastWriteTimeUtc(copy));
+        Directory.CreateDirectory(copy + ".offsite");  // the rename onto the marker fails as a disk error would
+        Assert.Equal(2, Upload(bucket));
+        Assert.Equal((md5, time), (Md5(copy), File.GetLastWriteTimeUtc(copy)));
+        Assert.False(File.Exists(copy + ".offsite"));
+        Assert.False(File.Exists(copy + ".offsite.tmp"));
+        Assert.StartsWith("backup upload failed: state-20200101.db: ", Assert.Single(Lines(error)));
+        Assert.StartsWith("\U0001F4BE **Backup upload failed**\nfile: state-20200101.db\n", Assert.Single(hook.Texts));
+
+        Directory.Delete(copy + ".offsite");
+        Assert.Equal(0, Upload(bucket));  // the object is there: the next run only writes the marker
+        Assert.True(OffsiteMarker.Verified(bucket, copy));
+    }
+
+    [Fact]
+    public void AMarkedCopyIsNotVerifiedWhenTheStatFails()
+    {
+        var copy = Daily("20200101", "one");
+        Assert.Equal(0, Upload(bucket));
+        bucket.Fault = (method, _) => method == "Stat" ? new R2Exception("R2 HeadObject: HTTP 503") : null;
+        Assert.False(OffsiteMarker.Verified(bucket, copy));
+    }
+
+    [Fact]
     public void UnderABucketLockAPutWhoseReplyWasLostIsVerifiedByTheRetry()
     {
         var copy = Daily("20200101", "one");

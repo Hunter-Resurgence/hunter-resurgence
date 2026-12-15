@@ -63,6 +63,7 @@ public static class DbBackup
             foreach (var old in Dailies(folder, name).Skip(keep))
             {
                 File.Delete(old + OffsiteMarker.Suffix);  // first: a copy left without its marker is only checked again
+                File.Delete(old + OffsiteMarker.Suffix + ".tmp");  // what a killed marker write left
                 File.Delete(old);
             }
             output.WriteLine($"backup: {copy}");
@@ -109,6 +110,7 @@ public static class DbBackup
             var (text, n) = (alerts[0], 1);
             for (; n < alerts.Count && text.Length + alerts[n].Length < 1900; n++) text += "\n\n" + alerts[n];  // a webhook message holds 2000 characters
             if (n < alerts.Count) text += $"\n\nand {alerts.Count - n} more in the log";
+            // Task.Run: Post awaits without ConfigureAwait(false), so a blocking wait on a caller's synchronization context (a test runner's) could deadlock; the console process has none
             if (Task.Run(() => Alerts.Post(cfg, "review_webhook", new { content = text }, http)).GetAwaiter().GetResult() is { } notSent) error.WriteLine($"backup alert not sent: {notSent}");
         }
         return failed ? 2 : 0;
@@ -124,8 +126,9 @@ public static class DbBackup
         var key = $"backups/{Path.GetFileNameWithoutExtension(copy)}-{info.LastWriteTimeUtc.ToString("HHmmss", CultureInfo.InvariantCulture)}.db";
         var put = store.Put(key, copy, md5);  // false: the key exists (a copy of the same second, or our own try that landed): the Stat decides
         var got = store.Stat(key);
-        if (got is null || got.Length != info.Length || got.Md5 != md5)
-            return !put ? "the key exists with other bytes" : got is null ? "the bucket has no object after the upload" : $"the bucket answers {got.Length} bytes, md5 {(got.Md5 == md5 ? "equal" : "different")}, after the upload";
+        if (got is null) return put ? "the bucket has no object after the upload" : "the bucket refused the key but has no object under it";
+        if (got.Length != info.Length || got.Md5 != md5)
+            return put ? $"the bucket answers {got.Length} bytes, md5 {(got.Md5 == md5 ? "equal" : "different")}, after the upload" : "the key exists with other bytes";
         new OffsiteMarker(key, info.Length, md5, info.LastWriteTimeUtc, DateTime.UtcNow).Write(copy);
         output.WriteLine($"backup upload: {key} {info.Length} bytes md5 ok");
         return null;
