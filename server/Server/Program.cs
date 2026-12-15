@@ -107,6 +107,7 @@ const string AdminUsage = """
     Without --delete the account is back to the starting profile (items, trophies, lodges, achievements, restored gallery, friend edges; skills and kit as a new account's, the wallet too when a backup zip was restored: a claim never replaced it), its restored user ids and the archived profile are free again (the claim row becomes `revoked` with the reason, which the player gets in the inbox), and the archived name it took is replaced by user-<id>; hunts, kills and photos taken here stay.
     With --delete the account is deleted as the website's delete does (its Steam id waits 24 hours before it can claim; a held or banned account's evidence archive is written first, as for the website's delete). An account that played since its earliest restore, or restored a backup of its own as well as a claim, is refused unless --force; a restored backup zip that gave the account its user id can only be deleted. The reason is at most 500 characters.
     admin evidence list|delete <file> works on the evidence archives (`<data_dir>/evidence/<account id>-<UTC time>.zip`) that the delete of a held or banned account keeps: `list` prints one line per file (name, size, time), `delete` removes one file by its bare name (a path is refused). Nothing deletes an archive but this command.
+    admin photos-check tries the `photo_store` block of settings.json against the bucket: it puts a probe object photos/0/check-<random>.jpg, reads, lists and writes it again (which must be refused as it exists) and deletes it, printing the time of each step and whether the ETag is the object's MD5. It removes the probe even after a failure and exits 1 on a failure, naming the step and the HTTP status and S3 error code. Without the block it says so and exits 0. The server reads the block at its start only: a change needs a restart.
     """;
 
 const string ImportUsage = """
@@ -244,6 +245,12 @@ void Admin(string[] a)
     {
         var code = Evidence.Run(a[1..], settings.DataDir, Console.Out, Console.Error);
         if (code != 0) CliHooks.Exit(code);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "photos-check")
+    {
+        if (a.Length != 1) { Die(AdminUsage); return; }
+        if (PhotoCheck.Run(R2Config.Parse(settings.Cfg["photo_store"]), Console.Out, Console.Error) != 0) CliHooks.Exit(1);
         return;
     }
     if (a.Length > 0 && a[0] == "traffic")
