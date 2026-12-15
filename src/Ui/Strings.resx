@@ -1598,9 +1598,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Why it is kept</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>To run the game server and the website, and to keep them safe. Nothing is sold or used for advertising.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Who helps us</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, storage and error-tracking providers, in the EU. They handle the data only for us.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. They handle the data only for us.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>How long it is kept</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. Connection, security and error data go automatically after a few weeks, at most three months.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. Connection, security and error data go automatically after a few weeks, at most three months, unless kept for security (for example a ban).</value></data>
   <data name="Data.Keep.Holds" xml:space="preserve"><value>The operator can keep a security record on a Steam id: a ban, or a hold used to watch an account for abuse without banning it. A hold record is the Steam id, the time and the operator's reason; it is kept until the operator lifts it and stays when the account is deleted. For an account on hold, the operator's private alert channel receives a line for each sign-in, game start and profile lookup with the account, the time and the IP address; those messages are not cleared after 14 or 30 days: they stay until the operator deletes them.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>If one of your bug reports was rewarded, we keep a scrambled mark of that report, so it cannot be rewarded twice. The mark holds no account, name or amount, and cannot be turned back into the report without the server's secret key.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Data needed to handle a breach of the Terms of use may be kept after a deletion, for the operator only.</value></data>

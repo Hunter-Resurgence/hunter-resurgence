@@ -1598,9 +1598,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Proč se údaje uchovávají</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>K provozu herního serveru a webu a k jejich zabezpečení. Nic se neprodává ani nepoužívá k reklamě.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Kdo nám pomáhá</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši poskytovatelé hostingu, úložiště a sledování chyb v EU. Data zpracovávají jen pro nás.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši poskytovatelé hostingu, sítě, úložiště a sledování chyb. Data zpracovávají jen pro nás.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Jak dlouho se uchovávají</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokud je nesmažete. Údaje o připojení, zabezpečení a chybách se automaticky mažou po několika týdnech, nejpozději po třech měsících.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokud je nesmažete. Údaje o připojení, zabezpečení a chybách se automaticky mažou po několika týdnech, nejpozději po třech měsících, pokud se neuchovávají z bezpečnostních důvodů (například zákaz).</value></data>
   <data name="Data.Keep.Holds" xml:space="preserve"><value>Provozovatel může vést bezpečnostní záznam o Steam ID: zablokování, nebo sledování (hold), kterým hlídá účet kvůli zneužití, aniž by ho zablokoval. Záznam o sledování tvoří Steam ID, čas a důvod provozovatele; zůstane, dokud ho provozovatel nezruší, a zůstane i po smazání účtu. U sledovaného účtu dostává soukromý kanál upozornění provozovatele řádek za každé přihlášení, spuštění hry a vyhledání profilu s účtem, časem a IP adresou; tyto zprávy se nemažou po 14 ani 30 dnech, zůstanou, dokud je provozovatel nesmaže.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Pokud bylo některé vaše hlášení chyby odměněno, uchováme si jeho zakódovanou značku, aby se nemohlo odměnit dvakrát. Značka neobsahuje účet, jméno ani částku a bez tajného klíče serveru se nedá převést zpět na hlášení.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Údaje potřebné k řešení porušení Podmínek použití mohou být po smazání uchovány, a to výhradně pro provozovatele.</value></data>

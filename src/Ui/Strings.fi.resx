@@ -1580,7 +1580,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Tietosi</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Mitä tämä palvelin säilyttää sinusta ja miten pääset niistä eroon.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mitä tallennetaan</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Tilisi ja pelitietosi (metsästykset, pisteet, viestit), kuvasi, lähettämäsi varmuuskopio-zipit ja ongelmaraportit, Discord-tunnuksesi jos yhdistät sen, sekä yhteystiedot. Muut metsästäjät näkevät nimimerkkisi, metsästyksesi, pisteesi ja kuvasi.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Tilisi ja pelitietosi (metsästykset, pisteet, viestit), kuvasi, lähettämäsi varmuuskopio-zipit ja ongelmaraportit, Discord-tunnuksesi jos yhdistät sen, sekä verkkoyhteyden tiedot. Muut metsästäjät näkevät nimimerkkisi, metsästyksesi, pisteesi ja kuvasi.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Tietojesi poistaminen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Kirjaudu sisään, avaa Palauta varmuuskopiosi ja käytä Poista tietoni. Se poistaa tilisi, pelitietosi, kuvasi ja zipit, ja kirjaa sinut ulos. Muutama tietue säilyy lyhyen aikaa tai turvallisuussyistä (esimerkiksi porttikielto), ja tietosi poistuvat varmuuskopioistamme, kun vanhat poistetaan.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Käyttöehdot</value></data>
@@ -1598,9 +1598,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Miksi tiedot säilytetään</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Pelipalvelimen ja sivuston ylläpitoon ja niiden turvallisuuden varmistamiseen. Mitään ei myydä eikä käytetä mainontaan.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Ketkä auttavat meitä</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>Isännöinti-, tallennus- ja virheenseurantapalveluidemme tarjoajat, EU:ssa. He käsittelevät tietoja vain meitä varten.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Isännöinti-, verkko-, tallennus- ja virheenseurantapalveluidemme tarjoajat. Ne käsittelevät tietoja vain meitä varten.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kuinka kauan tiedot säilytetään</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Kunnes poistat ne. Yhteys-, turvallisuus- ja virhetiedot poistuvat automaattisesti muutaman viikon kuluttua, viimeistään kolmessa kuukaudessa.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Kunnes poistat ne. Verkkoyhteyden, turvallisuus- ja virhetiedot poistuvat automaattisesti muutaman viikon kuluttua, viimeistään kolmessa kuukaudessa, ellei niitä säilytetä turvallisuussyistä (esimerkiksi porttikielto).</value></data>
   <data name="Data.Keep.Holds" xml:space="preserve"><value>Ylläpitäjä voi pitää Steam-tunnuksesta turvallisuustallennetta: esto tai seuranta (hold), jolla tiliä tarkkaillaan väärinkäytön varalta estämättä sitä. Seurantatallenne on Steam-tunnus, ajankohta ja ylläpitäjän syy; se säilyy, kunnes ylläpitäjä poistaa seurannan, ja säilyy myös tilin poistamisen jälkeen. Seurattavan tilin osalta ylläpitäjän yksityiseen hälytyskanavaan tulee rivi jokaisesta kirjautumisesta, pelin käynnistyksestä ja profiilihausta tilin, ajan ja IP-osoitteen kanssa; näitä viestejä ei tyhjennetä 14 tai 30 päivän jälkeen, vaan ne säilyvät, kunnes ylläpitäjä poistaa ne.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Jos yksi virheilmoituksistasi palkittiin, säilytämme siitä sekoitetun merkin, jotta sitä ei voi palkita kahdesti. Merkki ei sisällä tiliä, nimeä eikä summaa, eikä sitä voi muuttaa takaisin ilmoitukseksi ilman palvelimen salaista avainta.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Käyttöehtojen rikkomuksen käsittelyyn tarvittavia tietoja voidaan säilyttää poistamisen jälkeen, vain ylläpitäjän käyttöön.</value></data>

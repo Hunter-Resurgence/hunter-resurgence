@@ -1598,9 +1598,9 @@
   <data name="Data.Why.Title" xml:space="preserve"><value>Neden saklanır</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Oyun sunucusunu ve siteyi çalıştırmak ve güvende tutmak için. Hiçbir şey satılmaz veya reklam için kullanılmaz.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Bize kim yardım ediyor</value></data>
-  <data name="Data.Helpers.Text" xml:space="preserve"><value>AB’deki barındırma, depolama ve hata izleme sağlayıcılarımız. Verileri yalnızca bizim için işlerler.</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Barındırma, ağ, depolama ve hata izleme sağlayıcılarımız. Verileri yalnızca bizim için işlerler.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Ne kadar süre saklanır</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Siz silene kadar. Bağlantı, güvenlik ve hata verileri birkaç hafta sonra, en geç üç ay içinde otomatik silinir.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Siz silene kadar. Bağlantı, güvenlik ve hata verileri birkaç hafta sonra, en geç üç ay içinde otomatik silinir, güvenlik nedeniyle saklanmadıkça (örneğin bir yasak).</value></data>
   <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatör bir Steam id hakkında güvenlik kaydı tutabilir: bir yasak ya da bir hesabı yasaklamadan kötüye kullanım için izlemeye yarayan bir izleme (hold). İzleme kaydı Steam id, zaman ve operatörün gerekçesidir; operatör kaldırana kadar saklanır ve hesap silinse de kalır. İzlenen bir hesap için operatörün özel uyarı kanalına her giriş, oyun başlatma ve profil aramasında hesap, zaman ve IP adresiyle bir satır gelir; bu mesajlar 14 ya da 30 gün sonra temizlenmez, operatör silene kadar kalır.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Hata raporlarınızdan biri ödüllendirildiyse, o raporun karıştırılmış bir işaretini saklarız; böylece rapor iki kez ödüllendirilemez. İşaret hesap, ad veya tutar içermez ve sunucunun gizli anahtarı olmadan tekrar rapora dönüştürülemez.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Kullanım Koşulları’nın ihlalini ele almak için gereken veriler, silme işleminden sonra yalnızca operatör için saklanabilir.</value></data>
