@@ -725,53 +725,81 @@ public sealed partial class State
         return new JsonObject { ["duration"] = duration, ["distance"] = distance, ["data"] = data };
     }
 
-    /// <summary>Store an upload as &lt;photos_dir&gt;/<see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
-    /// A part stored already with these very bytes (the game's retry of an upload whose reply it lost) returns its name, without writing or asking `admit`; a main picture the row was never linked to (the file was written, the link was not)
-    /// is linked then and there. `admit(thumbnailFirst)` is asked for a part that would be stored, in the transaction that holds the database's write lock, which makes the volume's check and the write one step for every writer
-    /// (<see cref="PhotoAdmit"/>, <see cref="Keep"/>); it charges the upload and returns how to give the charge back, null to refuse; `thumbnailFirst` is a thumbnail whose picture is not linked yet. The charge goes back whenever nothing was committed
-    /// and written (a failure included), whatever becomes of the cleanup of the temporary file.</summary>
-    public string? SavePhoto(Db con, string photosDir, long photoId, byte[] data, Func<bool, Action?> admit, string part = "")
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, object> photoLocks = new();
+
+    /// <summary>The lock of one account's pictures: every write and delete of them (<see cref="SavePhoto"/>, <see cref="DeletePhoto"/>, the avatar writes and deletes, <see cref="Attach"/>, and the account's deletion, which takes it around its picture passes)
+    /// runs its check, store call and link (or its delete) under it, as the database's write lock made them one step before the store calls left it. So two uploads of one part, a picture and its thumbnail, two avatar adoptions
+    /// and an upload and a delete never overlap in this process, and a writer that gets the lock after an account's deletion finds the account gone and writes nothing.
+    /// An account's delete (<see cref="Uploads.Delete"/>) and a restore's unpack and move (<see cref="RestoredPictures"/>) take it too, so a writer that waited on it finds no account, or the rows of the restore, afterwards.
+    /// Order of locks: the delete's `decide` -> <see cref="ShotLock"/> -> this -> a SQLite write transaction -> <see cref="DiskRoom"/> -> the caps' lock (<see cref="PhotoAdmit"/>). Never wait for this lock while holding a write transaction (it is held over store calls,
+    /// and a writer waiting for the database behind it would wait for a lock held by one that waits for the database); holding it and then beginning a transaction is the order (reads never wait: WAL).
+    /// It is held over store calls, so a slow store delays that account's own pictures only. The account is the owner of the folder written, also for a trophy shot another member's game took of his kill.</summary>
+    // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
+    internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
+
+    /// <summary>Store an upload in <see cref="Photos"/> as <see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
+    /// All under <see cref="PhotoLock"/> of the photo's owner: the row is read, a part stored already with these very bytes (the game's retry of an upload whose reply it lost, or the upload of the same part that got there first) returns its name,
+    /// without writing or asking `admit`, and a main picture the row was never linked to (the object was written, the link was not) is linked then and there. Otherwise `admit(thumbnailFirst)` charges the upload
+    /// (and, on the local disk, checks the volume's room: <see cref="PhotoAdmit"/>) and returns how to give that charge back, null to refuse; `thumbnailFirst` is a thumbnail whose picture is not linked yet, which also reserves the room of its picture.
+    /// On the local disk the check and the write are one step for every writer (<see cref="DiskRoom"/>). The part is written with `overwrite: false` (a writer of another process cannot replace it), then the exact row is read again and linked
+    /// in a short transaction of its own: no store call is made inside a transaction. A failed write throws (a server error) with nothing linked, and the charge goes back.
+    /// The row is gone after the write (the account's deletion removes rows first; a photo deleted by another process): the object is deleted again, the charge goes back, and nothing is linked, so a name that was deleted never serves other bytes.
+    /// The reservation of a thumbnail goes when its picture is linked. A main part links `file` only while it is empty. A link that fails after the write leaves an unlinked object, which the game's retry links without a second charge.</summary>
+    public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action?> admit, string part = "")
     {
-        con.Begin();
-        var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
-        if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
-            return null;
-        var name = PhotoName(con.Account!.Value, photoId, Py.Str(Py.FromSql(row[0])), part);
-        var path = Path.Combine(photosDir, name);
-        if (File.Exists(path))  // the transaction holds the write lock: two uploads of one part never both find it missing
+        var account = con.Account!.Value;
+        lock (PhotoLock(account))
         {
-            if (new FileInfo(path).Length != data.Length || !File.ReadAllBytes(path).AsSpan().SequenceEqual(data))
+            var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+            if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
                 return null;
-            if (part == "" && row[1] is DBNull)
+            var name = PhotoName(account, photoId, Py.Str(Py.FromSql(row[0])), part);
+            var stored = Photos.Read(account, name);
+            Action? undo = null;
+            var wrote = false;
+            if (stored is null)
             {
-                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
-                con.Commit();
+                lock (DiskRoom)
+                {
+                    if ((undo = admit(part != "" && row[1] is DBNull)) is null)
+                        return null;
+                    try { wrote = Photos.Write(account, name, data, overwrite: false); }
+                    catch
+                    {
+                        undo();
+                        throw;
+                    }
+                }
+                if (!wrote)  // a writer of another process stored this part in between: the bytes decide, and this upload is not charged
+                {
+                    undo();
+                    if ((stored = Photos.Read(account, name)) is null)
+                        return null;
+                }
             }
-            return name;
-        }
-        var undo = admit(part != "" && row[1] is DBNull);
-        if (undo is null)
-            return null;
-        var done = false;
-        try
-        {
-            Directory.CreateDirectory(photosDir);
-            File.WriteAllBytes(path + ".tmp", data);  // a torn write never leaves a part stored for good
-            File.Move(path + ".tmp", path, overwrite: true);
+            if (stored is not null && !stored.AsSpan().SequenceEqual(data))
+                return null;
+            var now = con.Rows("SELECT file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();  // the exact row, after the write and before the link
+            if (now is null)
+            {
+                if (wrote)
+                {
+                    undo!();
+                    Photos.Delete(account, name);  // a store that cannot delete fails the upload: nothing written for a gone photo or account stays unnoticed
+                }
+                return null;
+            }
             if (part == "")
-                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
-            con.Commit();
-            done = true;
-            return name;
-        }
-        finally
-        {
-            if (!done)
             {
-                undo();  // first: it cannot fail, and the cleanup below can
-                try { File.Delete(path + ".tmp"); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }  // the failure that got here is the one reported
+                if (now[0] is DBNull)
+                {
+                    con.Begin();
+                    con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ? AND file IS NULL", name, photoId);
+                    con.Commit();
+                }
+                PhotoRelease(photoId);  // a thumbnail admitted before, with the picture not linked yet, holds nothing for it now
             }
+            return name;
         }
     }
 
@@ -843,15 +871,12 @@ public sealed partial class State
         return placeholder.StartsWith("new_item_", StringComparison.Ordinal) && placeholder.Length <= 30 && Py.IsDigit(placeholder[9..]);
     }
 
-    readonly string photosDir, baseUrl, iconUrl, avatarBase;
+    readonly string baseUrl, iconUrl, avatarBase;
+    /// <summary>The data folder (where the database is): the local trophy shots' `shots/` and the volume whose free space gates them are there.</summary>
+    readonly string dataFolder;
     /// <summary>Where the players' pictures are stored (#1843); the local `photos` folder unless the caller sets another store.</summary>
     public IPhotoStore Photos { get; init; }
 
-    readonly System.Collections.Concurrent.ConcurrentDictionary<long, object> photoLocks = new();
-
-    /// <summary>The lock of one account's pictures: every write of a picture of the account runs under it and checks the account is still there inside it; an account's delete takes it around each of its picture passes,
-    /// so a writer that waited on it finds no account afterwards. One entry per account that touched its pictures since the start (an object each).</summary>
-    internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new object());
     readonly JsonObject application;
     readonly JsonArray avatars;  // the `avatars.json` list (Avatar/getAvatars): [{id, url, ...}]
     readonly bool offline;
@@ -981,8 +1006,8 @@ public sealed partial class State
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
-        photosDir = Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "photos");
-        Photos = new DiskPhotoStore(photosDir);
+        dataFolder = Path.GetDirectoryName(dbPath) ?? "";
+        Photos = new DiskPhotoStore(Path.Combine(dataFolder, "photos"));
         this.baseUrl = baseUrl;
         this.iconUrl = iconUrl;
         this.application = application;
@@ -3330,7 +3355,8 @@ public sealed partial class State
     /// <summary>POST of a photo to UploadUrl(): store it, reply like GCS (storage#object). A trophy shot this account took of another member's kill (`taker`, Heartbeat's event 4)
     /// is stored as that member's, in his folder. Each part (the picture or its thumbnail) is stored once and never replaced, so neither the owner nor the taker can change a picture afterwards.
     /// 404, the reply of an unknown id, also for a part already stored with other bytes (the same bytes again answer as the first upload did, whatever the volume's free space), a body that is not a JPEG of a game window's size at most (<see cref="PhotoFits"/>),
-    /// a new part when the data volume would be left with less than <see cref="ShotMinFreeBytes"/> free (with the room kept for pictures whose thumbnails came first), and past the account's daily uploads or bytes (<see cref="PhotoAdmit"/>; a refusal alerts through <see cref="Refused"/>, at most once an hour).
+    /// a new part when the pictures are on the local disk and the data volume would be left with less than <see cref="ShotMinFreeBytes"/> free (with the room kept for pictures whose thumbnails came first), and past the account's daily uploads or bytes (<see cref="PhotoAdmit"/>; a refusal alerts through <see cref="Refused"/>, at most once an hour).
+    /// A store that cannot write the part throws: the route answers a server error, nothing is linked and the upload is not counted.
     /// The thumbnail of a look-at-self picture (`photo_type` 9) becomes the account's avatar (<see cref="AdoptGamePicture"/>).</summary>
     public (int Status, byte[] Body) UploadReply(long account, string query, byte[] data)
     {
@@ -3343,12 +3369,9 @@ public sealed partial class State
         var id = 0L;
         Action? Admit(bool thumbnailFirst)
         {
-            if (!PhotoAdmit(account, id, data.Length, thumbnailFirst, out var over))
-            {
-                capped = over;
-                return null;
-            }
-            return () => PhotoGiveBack(account, id, data.Length, thumbnailFirst);
+            var undo = PhotoAdmit(account, id, data.Length, thumbnailFirst, out var over);
+            capped = over;
+            return undo;
         }
         if (Py.IsDigit(photoId) && PhotoFits(data))
         {
@@ -3359,7 +3382,7 @@ public sealed partial class State
             if (taken is not null)
                 owner = (long)taken[0];
             using (var con = Con(owner))
-                name = SavePhoto(con, AccountPhotos(owner), id, data, Admit, part);
+                name = SavePhoto(con, id, data, Admit, part);
         }
         if (part == "thumb" && !string.IsNullOrEmpty(name))
             AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)
@@ -3383,8 +3406,6 @@ public sealed partial class State
     /// <see cref="ShotJpeg.MaxHeight"/>; the thumbnail's size is not known, so it has the same). A larger picture is never stored: the gallery, the kill pages and the game show the original, and every viewer would decode all of its pixels.</summary>
     static bool PhotoFits(byte[] data) =>
         data.Length <= PhotoMaxBytes && ShotJpeg.Size(data) is { Width: > 0 and <= ShotJpeg.MaxWidth, Height: > 0 and <= ShotJpeg.MaxHeight };
-
-    string AccountPhotos(long account) => Path.Combine(photosDir, account.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>GET &lt;PHOTO_PREFIX&gt;&lt;account id&gt;/&lt;name&gt; → the (account, name) to read, or null; the store is not asked. The URL names the account: a photo
     /// is a public picture, shown by its link without a token. Null as for a removed picture for a name the store refuses (<see cref="PhotoStores.ValidName"/>: a bad name is a 404 that reaches no store), and when that account is banned or locked (<see cref="Store.Hidden"/>),
