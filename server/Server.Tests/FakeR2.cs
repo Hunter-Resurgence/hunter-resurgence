@@ -39,6 +39,8 @@ sealed class FakeR2 : HttpMessageHandler
 
     public static R2PhotoStore Store(FakeR2 fake) => new(Config, new HttpClient(fake)) { Backoff = TimeSpan.Zero };
 
+    public static R2BackupStore BackupStore(FakeR2 fake) => new(Config, new HttpClient(fake)) { Backoff = TimeSpan.Zero };
+
     /// <summary>An object put there without a request (a bucket that already held it); `etag` defaults to the MD5 of the bytes.</summary>
     public void Seed(string key, byte[] bytes, string? etag = null)
     {
@@ -87,12 +89,13 @@ sealed class FakeR2 : HttpMessageHandler
         // a header that matters must be signed, and the body's hashes must be the ones sent
         foreach (var must in new[] { "host", "x-amz-date", "x-amz-content-sha256" }.Concat(new[] { "content-md5", "content-type", "if-none-match" }.Where(n => Header(r, n) is not null)))
             if (!names.Contains(must)) return Error(HttpStatusCode.Forbidden, "SignatureDoesNotMatch");
-        if (Header(r, "x-amz-content-sha256") != SigV4.Sha256Hex(body)) return Error(HttpStatusCode.BadRequest, "XAmzContentSHA256Mismatch");
+        var sha = Header(r, "x-amz-content-sha256");
+        if (sha != "UNSIGNED-PAYLOAD" && sha != SigV4.Sha256Hex(body)) return Error(HttpStatusCode.BadRequest, "XAmzContentSHA256Mismatch");  // the streamed PUT of a backup (https) is unsigned
         if (Header(r, "Content-MD5") is { } md5 && md5 != Convert.ToBase64String(MD5.HashData(body))) return Error(HttpStatusCode.BadRequest, "BadDigest");
         var at = DateTime.ParseExact(Header(r, "x-amz-date")!, "yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
         if (Math.Abs((DateTime.UtcNow - at).TotalMinutes) > 15) return Error(HttpStatusCode.Forbidden, "RequestTimeTooSkewed");
         var signed = names.Select(n => (Name: n, Value: n == "host" ? r.RequestUri!.Authority : Header(r, n) ?? ""));
-        var expected = SigV4.Authorization(AccessKey, Secret, "auto", "s3", r.Method.Method, path, query, signed, SigV4.Sha256Hex(body), at);
+        var expected = SigV4.Authorization(AccessKey, Secret, "auto", "s3", r.Method.Method, path, query, signed, sha!, at);
         return header == expected ? null : Error(HttpStatusCode.Forbidden, "SignatureDoesNotMatch");
     }
 
