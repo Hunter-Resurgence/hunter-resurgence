@@ -170,13 +170,124 @@ public class NoHeartbeatCloseTests : StateTestBase
         Assert.Equal((before, second, third), (Dump(0), Dump(1), Dump(2)));  // a dry run changes nothing
         Assert.Equal(duration, (double)TotalStats()["duration"]!);
 
+        var undo = new StringWriter();
         now += 600;  // the clock moves on: an open hunt's stored statistics are not made again by the command
-        Eq("""{"hunts": 1, "accounts": 1, "hoursRemoved": 2, "applied": true}""", JsonNode.Parse(state.EmptyNoHeartbeatHunts(apply: true).Last()));
+        Eq("""{"hunts": 1, "accounts": 1, "hoursRemoved": 2, "applied": true}""", JsonNode.Parse(state.EmptyNoHeartbeatHunts(apply: true, undo: undo).Last()));
         var after = Hunts();
         Assert.Equal((start, (double?)0), (after[0].End, after[0].Distance));
         Assert.Equal((second, third), (Dump(1), Dump(2)));  // the hunt with heartbeats and the open one are byte-identical
         Assert.Equal(account, state.Store.AccountJson(B).ToJsonString());  // the hunterscore and the rest of the account are not written
         Assert.Equal(duration - 7200, (double)TotalStats()["duration"]!);  // the hunt time lost the hours
         Eq("""{"hunts": 0, "accounts": 0, "hoursRemoved": 0, "applied": false}""", JsonNode.Parse(state.EmptyNoHeartbeatHunts(apply: false).Single()));
+        Assert.Equal(dry[0], undo.ToString().Trim());  // the undo record holds the listed hunt, as stored
+    }
+
+    [Fact]
+    public void TestAClosedHuntWhoseStatisticsAreStillFlaggedOpenCountsZeroAtOnce()
+    {
+        var start = SilentHunt();
+        using (var con = state.Store.Open(B))
+            con.Exec("UPDATE expeditions SET end_ts = start_ts + 7200, distance = 50, stats = json_object('duration', 7200, 'distance', 50, 'open', 1, 'data', json_object('animal', json_object())) WHERE account_id = $a");  // closed, the recount not yet made
+        var duration = (double)TotalStats()["duration"]!;
+        Assert.True(duration >= 7200);
+        state.EmptyNoHeartbeatHunts(apply: true, undo: new StringWriter());
+        Assert.Equal(duration - 7200, (double)TotalStats()["duration"]!);  // before any later close or recount
+        using var check = state.Store.Open(B);
+        Eq("""[0, 0, 1, "{\"animal\":{}}"]""", T(Py.FromSql(check.Scalar("SELECT json_extract(stats, '$.duration') FROM expeditions WHERE account_id = $a")), Py.FromSql(check.Scalar("SELECT json_extract(stats, '$.distance') FROM expeditions WHERE account_id = $a")),
+            Py.FromSql(check.Scalar("SELECT json_extract(stats, '$.open') FROM expeditions WHERE account_id = $a")), Py.FromSql(check.Scalar("SELECT json_extract(stats, '$.data') FROM expeditions WHERE account_id = $a"))));
+        Assert.Equal(start, Hunts()[0].End);
+    }
+
+    /// <summary>A writer that fails on its n-th line: the process that stopped half way.</summary>
+    sealed class FailingWriter(int fails) : StringWriter
+    {
+        int lines;
+        public override void WriteLine(string? value)
+        {
+            if (++lines == fails) throw new IOException("disk full");
+            base.WriteLine(value);
+        }
+    }
+
+    [Fact]
+    public void TestARunThatStopsHalfWayLeavesTheUndoRecordOfTheAccountsItChangedAndTheRestoreGivesThemBack()
+    {
+        const long C = 9;
+        state.CreateAccount(C, "third");
+        string Row(long account) { using var con = state.Store.Open(account); return string.Join("|", con.Rows("SELECT id, start_ts, end_ts, last_seen, distance, stats FROM expeditions WHERE account_id = $a").Single()); }
+        var before = new Dictionary<long, string>();
+        foreach (var account in new[] { B, C })
+        {
+            state.ConnectReply(account);
+            using var con = state.Store.Open(account);
+            con.Exec("UPDATE expeditions SET end_ts = start_ts + 3600, distance = 20, stats = json_object('duration', 3600, 'distance', 20, 'data', json_object()) WHERE account_id = $a");
+            before[account] = Row(account);
+        }
+        var undo = new FailingWriter(2);  // the second account's lines cannot be written
+        Assert.Throws<IOException>(() => state.EmptyNoHeartbeatHunts(apply: true, undo: undo));
+        Assert.Equal(before[C], Row(C));  // its transaction never committed
+        Assert.NotEqual(before[B], Row(B));  // the first account is changed ...
+        var record = undo.ToString().Trim().Split('\n');
+        Assert.Single(record);  // ... and its before-image is on record
+        Assert.Contains("\"oldDistance\":20", record[0]);
+        Eq("""{"restored": 0, "skipped": 0, "applied": false}""", JsonNode.Parse(state.RestoreEmptyHunts([], false)));
+        Eq("""{"restored": 1, "skipped": 0, "applied": false}""", JsonNode.Parse(state.RestoreEmptyHunts(record, false)));
+        Assert.NotEqual(before[B], Row(B));  // a dry run writes nothing
+        Eq("""{"restored": 1, "skipped": 0, "applied": true}""", JsonNode.Parse(state.RestoreEmptyHunts(record, true)));
+        Assert.Equal(before[B], Row(B));  // exactly as it was
+        Eq("""{"restored": 0, "skipped": 1, "applied": true}""", JsonNode.Parse(state.RestoreEmptyHunts(record, true)));  // no longer empty: not touched twice
+        state.EmptyNoHeartbeatHunts(apply: true, undo: new StringWriter());  // a retry finishes the rest
+        Eq("""{"hunts": 0, "accounts": 0, "hoursRemoved": 0, "applied": false}""", JsonNode.Parse(state.EmptyNoHeartbeatHunts(apply: false).Single()));
+    }
+
+    [Fact]
+    public void TestARestoreSkipsAHuntThatReopenedSinceTheStep()
+    {
+        var start = SilentHunt();
+        using (var con = state.Store.Open(B))
+            con.Exec("UPDATE expeditions SET end_ts = start_ts + 7200, distance = 5 WHERE account_id = $a");
+        var undo = new StringWriter();
+        state.EmptyNoHeartbeatHunts(apply: true, undo: undo);
+        Kill(81);  // the first heartbeat arrives: the hunt reopens
+        Eq("""{"restored": 0, "skipped": 1, "applied": true}""", JsonNode.Parse(state.RestoreEmptyHunts(undo.ToString().Trim().Split('\n'), true)));
+        Assert.Null(Hunts()[0].End);
+    }
+
+    [Fact]
+    public void TestAConnectMoreThanTheTimeoutAfterTheLaunchKeepsTheHuntTheLaunchSelected()
+    {
+        foreach (var tick in new[] { false, true })
+        {
+            long id;
+            using (var last = state.Store.Open(B))
+                id = (long)last.Scalar("SELECT COALESCE(MAX(id), 0) FROM expeditions WHERE account_id = $a")!;
+            state.NoteLaunch(B, "start=300&reserve=4"u8.ToArray());  // a lodge of reserve 4
+            var launched = Hunts()[^1].Start;
+            now = launched + State.NoHeartbeatTimeout + 1;
+            if (tick)
+                state.CloseStaleHunts();
+            state.ConnectReply(B);  // the slow start's connect
+            Kill(81);
+            using var con = state.Store.Open(B);
+            var rows = con.Rows("SELECT id, reserve, location_id, end_ts FROM expeditions WHERE account_id = $a AND id > ? ORDER BY id", id);
+            Assert.Single(rows);  // no second hunt with the sample's lodge
+            Assert.Equal((4L, 300L), (Convert.ToInt64(rows[0][1]), Convert.ToInt64(rows[0][2])));
+            Assert.IsType<DBNull>(rows[0][3]);
+            state.Disconnect(B, "{}"u8.ToArray());
+            now += 10;
+        }
+    }
+
+    [Fact]
+    public void TestAConnectAfterAGameThatDiedWhileLoadingIsANewHunt()
+    {
+        var start = SilentHunt();
+        using (var con = state.Store.Open(B))
+            con.Exec("UPDATE expeditions SET connection = 'direct' WHERE account_id = $a");  // the first connect was seen
+        now = start + State.NoHeartbeatTimeout + 1;
+        state.CloseStaleHunts();
+        state.ConnectReply(B);
+        Assert.Equal(2, Hunts().Count);  // a new hunt: the empty one stays closed
+        Assert.Equal(start, Hunts()[0].End);
     }
 }
