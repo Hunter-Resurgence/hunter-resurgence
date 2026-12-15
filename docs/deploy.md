@@ -559,38 +559,40 @@ find /data/photos -type f | wc -l'
 
 The first line counts files with a refused or temporary name, the second files outside an account folder, the third links and special files; the fourth is the number of files the dry run of step 6 must report as local (a difference is what the listing hides). A `.tmp` or `.part` file is the leftover of a write that was cut off, so a few old ones are possible, and one of today is a write in progress: wait and count again. If a count is not 0, **list them** (the same `find` without `wc -l`), look at the names and the dates, and **ask before deleting or renaming anything**: a name with `%` or `:` was not made by the server and may have come from a restore or by hand, and the pictures of the other files cannot be recovered from the bucket afterwards. Go on when they are 0, or when each one is understood and accepted as left behind.
 
-**6. The first pass, with the server still on the disk.** The dry run counts what is local and what the bucket already holds; nothing is written:
+**6. A dry run, with the server still on the disk.** Counts only; nothing is written, and the server is not changed. The command reads the block you added in step 4:
 
 ```
-cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move 2>&1 | tee ~/photos-move-dry.txt
 ```
 
-It prints, in total and per account, the files and bytes that are local, already in the bucket with the same size and MD5, missing in the bucket, different in the bucket (the same name with another size or MD5: reported, never overwritten) and in the bucket with no local file, and the first 20 problems. On the first run expect about 295,000 files and 17 GB local (the figures of 2026-12-15, plus what came since), everything missing and nothing different. Try one account first (`--account <id>`, `--apply`), open one of its pictures through its link, then run the whole copy. It takes a long time, so run it in `tmux` (a dropped session otherwise stops it; the command is resumable, so running it again only does what is left), keep its output and watch the server's log while it runs:
+It prints, in total and per account, the files and bytes that are local, already in the bucket with the same size and MD5, missing in the bucket, different in the bucket (the same name with another size or MD5) and in the bucket with no local file, and the first 20 problems. Expect about 295,000 files and 17 GB local (the figures of 2026-12-15, plus what came since), everything missing and nothing different or in the bucket only. Anything else is read before going on: a bucket that is not empty holds objects that something else wrote.
 
-```
-cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply 2>&1 | tee ~/photos-move-1.txt
-journalctl CONTAINER_NAME=web-server-1 --since -1h -g 'write lock held'
-```
+**There is no copy pass before the switch.** The server still on the disk overwrites and deletes files there only, so a copy made now would be wrong as soon as a player's picture changes or is deleted, and the bucket would not hold what the disk holds. The copy comes after the switch, when every write and delete goes to the bucket.
 
-It uploads eight files at once, prints a progress line every 1,000 files (files, bytes, the rate) and the totals at the end, skips `*.tmp` and `*.part` files, never deletes anything and is safe beside the running server: a file that was written meanwhile is picked up by the next pass, and one that vanished is skipped and counted. Reading 17 GB pushes `state.db` out of the host's page cache, which `server-warm` reads back ([The database in memory](#the-database-in-memory)): `write lock held` lines during the pass mean the disk is the bottleneck, so stop it with Ctrl-C (nothing is lost) and run it again at a quiet hour. Check: the totals show no failure; the dry run again lists almost everything as already in the bucket and nothing as different; the dashboard's bucket shows the object count rise (the R2 overview's metrics lag by up to an hour). The exit code is 0 when it finished, 2 when a copy or a comparison failed.
-
-**7. The switch.** Restart the server: it then reads the bucket first, the old folder second, writes only to the bucket and deletes from both, so no picture answers 404 while the rest is copied:
+**7. The switch.** Restart the server: it then reads the bucket first, the old folder second, writes only to the bucket and deletes from both, so no picture answers 404 while the copy runs:
 
 ```
 cd ~/web && docker compose restart server
 docker compose logs --tail 50 server
 ```
 
-Check: the start has no error (a `photo_store` mistake stops it with its message and the container restarts in a loop: put `settings.json.bak-pre-r2` back and restart); a picture of an account that has not been copied yet still opens (`https://<web host>/photos/<account id>/<name>` signed in, or any display link on a profile); a new picture (a hunt with a trophy shot, or an avatar picture taken in game) opens and appears in the bucket (**Objects**, the prefix `photos/<account id>/`); and the dry run of step 6 now lists it as in the bucket with no local file.
+Check: the start has no error (a `photo_store` mistake stops it with its message and the container restarts in a loop: put `settings.json.bak-pre-r2` back and restart); a picture that is not in the bucket yet still opens (`https://<web host>/photos/<account id>/<name>` signed in, or any display link on a profile); a new picture (a hunt with a trophy shot, or an avatar picture taken in game) opens and appears in the bucket (**Objects**, the prefix `photos/<account id>/`); and the dry run of step 6, run again, now lists it as in the bucket with no local file.
 
-**8. The second pass, then the proof.** What came in between the first pass and the restart is still only on the disk:
+**8. The copy, then the proof.** Try one account first, then copy everything, then check. The copy takes a long time, so run it in `tmux` (a dropped session otherwise stops it; the command is resumable, so running it again only does what is left), keep its output and watch the server's log while it runs:
 
 ```
-cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply 2>&1 | tee ~/photos-move-2.txt
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply --account <id>
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply 2>&1 | tee ~/photos-move-copy.txt
+journalctl CONTAINER_NAME=web-server-1 --since -1h -g 'write lock held'
+```
+
+It copies every local file the bucket lacks, eight at once, prints a progress line every 1,000 files (files, bytes, the rate) and the totals at the end, skips `*.tmp` and `*.part` files, never deletes anything and is safe beside the running server. Reading 17 GB pushes `state.db` out of the host's page cache, which `server-warm` reads back ([The database in memory](#the-database-in-memory)): `write lock held` lines during the copy mean the disk is the bottleneck, so stop it with Ctrl-C (nothing is lost) and run it again at a quiet hour. A picture that was changed or deleted since the switch is not copied back over its newer object: the dry run counts a bucket object newer than its local file as **superseded in the bucket** (correct, and its local file may be deleted in step 9), and a local file newer than its object as **different**, which is not expected after the switch (nothing writes to the disk any more) and is a reason to stop and look (exit code 2). Then check:
+
+```
 cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --verify 2>&1 | tee ~/photos-verify.txt
 ```
 
-`--verify` compares every local file with the bucket: present, same size and same MD5 (the bucket's ETag; where an object has none that is an MD5, it downloads it and compares a SHA-256, and says so). It prints the counts of files that are ok, missing, different and only in the bucket (the pictures made since the switch: expected) and exits 2 unless missing and different are 0. A file that was written between the pass and the check shows as missing: run the pass and the check again. Keep the three outputs; they are the record of the move.
+`--verify` compares every local file with the bucket: present, same size and same MD5 (the bucket's ETag; where an object has none that is an MD5, it downloads it and compares a SHA-256, and says so). It prints the counts of files that are ok, superseded in the bucket, missing and different, and of objects only in the bucket (the pictures made since the switch: expected), and exits 2 unless missing and different are 0. A file the server wrote between the copy and the check shows as missing: run the copy and the check again. Keep the outputs; they are the record of the move.
 
 **9. A day of live traffic, then the deletion.** Leave the server on the bucket for **at least one day** and read its log for the bucket's errors (`journalctl CONTAINER_NAME=web-server-1 --since -1d -g 'R2 '`: a line names the operation, the HTTP status and the S3 error code, never a key or a name). A bucket that fails answers players a server error, never "not found", so a sound log is the check that the bucket is serving. Then, in one session, never without the check first:
 
@@ -601,7 +603,7 @@ cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --
 cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --delete-local --apply 2>&1 | tee ~/photos-delete.txt
 ```
 
-Without `--apply`, `--delete-local` prints what it would delete. With it, a local file goes only if, in this run and from a fresh listing, the bucket has an object of the same name with the same size and MD5 (nothing from an earlier run counts); it removes the empty account folders, stops at the first unexpected error, and prints the files and bytes deleted and what the folder still holds (what it did not delete: a file not in the bucket, or different, stays and is reported). Then remove the empty folder and measure:
+Without `--apply`, `--delete-local` prints what it would delete. With it, a local file goes only if, in this run and from a fresh listing, the bucket has an object of the same name with the same size and MD5, or a newer object that supersedes it (nothing from an earlier run counts); it removes the empty account folders, stops at the first unexpected error, and prints the files and bytes deleted and what the folder still holds (what it did not delete: a file not in the bucket, or different, stays and is reported). Then remove the empty folder and measure:
 
 ```
 cd ~/web && docker compose exec -T server sh -c 'find /data/photos -type f | wc -l; find /data/photos -mindepth 1 -type d -empty -delete; rmdir /data/photos'
@@ -625,7 +627,7 @@ cd ~/server && nano settings.json   # remove the photo_store block, or: cp setti
 cd ~/web && docker compose up -d
 ```
 
-The first `--pull` is the bulk, with the server still serving; the second runs with the server stopped, so no picture lands in the bucket between it and the restart. `--pull` copies the objects that are in the bucket and not on the disk, and nothing else. Without the block the server uses the disk alone again. The bucket keeps its objects, and the server no longer deletes from it: a picture or an account deleted from now on stays there, which is personal data the server can no longer erase. A rollback that is meant to last ends with the bucket emptied and deleted, and the token with it. To switch again later, empty the bucket first (the objects of a deleted picture or account would otherwise come back: the server reads the bucket first) and start again from step 5.
+The first `--pull` is the bulk, with the server still serving; the second runs with the server stopped, so no picture lands in the bucket between it and the restart. `--pull` copies the objects that are in the bucket and not on the disk, and nothing else: a picture that was changed since the switch has a newer object and an older file on the disk, which the dry run counts as superseded in the bucket, and the older server would serve the old file. Look at that count before the rollback and, for those few, decide by hand (the player's newer picture is in the bucket only). Without the block the server uses the disk alone again. The bucket keeps its objects, and the server no longer deletes from it: a picture or an account deleted from now on stays there, which is personal data the server can no longer erase. A rollback that is meant to last ends with the bucket emptied and deleted, and the token with it. To switch again later, empty the bucket first (the objects of a deleted picture or account would otherwise come back: the server reads the bucket first) and start again from step 6 (the dry run; the copy comes after the switch, as in the first time).
 
 **After `--delete-local`** the disk holds none of the pictures, so the same rollback needs room for all of them, and the disk will not hold them for long: they were 17 GB on 2026-12-15 and grow about 20 GB a month, so the bucket holds about 17 GB + 20 GB × the months since (37 GB after one month, 77 GB after three) and the disk is 96 GB with everything else on it. Measure instead of counting: the dry run of `admin photos-move` prints, in the line for objects in the bucket with no local file, the bytes `--pull` would write; the disk needs that much free **plus** what `upload_min_free_bytes` keeps free (10 GiB unless set, else backup zip uploads pause), plus the room of any deploy or reset that follows (`df -h /`). When it does not fit, pull one account at a time with `--account <id>`, or put a larger disk under the VPS first; do not unset the block on a disk that cannot hold what the bucket holds, because every picture that is not on the disk answers 404 from then on. The decision to go back after `--delete-local` is the operator's, once the numbers are in front of him.
 
