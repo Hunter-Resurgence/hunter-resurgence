@@ -481,7 +481,7 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
         Assert.Equal("restored", claims.Claim(player, "alpha", false, false).Kind);
         Assert.Equal(["/uploads/thumb/242x242/3001.jpg"], host.Asked);
         Assert.Equal($"{BASE}/photos/{player}/avatar.jpg", (string)state.Store.AccountJson(player)["avatar_url"]!);
-        Assert.Equal(TestZip.Jpeg("avatar3001"), File.ReadAllBytes(state.PhotoFile($"/photos/{player}/avatar.jpg")!));
+        Assert.Equal(TestZip.Jpeg("avatar3001"), state.PhotoBytes($"/photos/{player}/avatar.jpg")!);
         Assert.Empty(Directory.GetFiles(tmp, "claim-*"));  // the temporary pictures zip is gone
     }
 

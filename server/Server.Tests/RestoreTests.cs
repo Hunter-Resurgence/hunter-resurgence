@@ -120,7 +120,7 @@ public class RestoreTests : StateTestBase
         var link = $"{BASE}/photos/1001/avatar.jpg";
         var account = Connect(1001)["account"]!;
         Eq($$"""["{{link}}", 1000000]""", T(account["avatar_url"], account["face"]));  // the game's values: the picture's link, the default avatar
-        Assert.Equal(Uploaded, File.ReadAllBytes(state.PhotoFile("/photos/1001/avatar.jpg")!));
+        Assert.Equal(Uploaded, state.PhotoBytes("/photos/1001/avatar.jpg")!);
         using (var con = state.Store.Open(1001))
             Assert.Equal(link, (string)RestoredReads.Me(con)!["avatar"]!);  // the restored profile follows
         Assert.Equal("https://web.test/photos/1001/avatar.jpg", state.AvatarUrl(1001, "https://web.test"));
@@ -128,7 +128,7 @@ public class RestoreTests : StateTestBase
 
         // a restore again that holds no picture: the default avatar, and the imported picture is gone
         Restorer.Import(state, Zip(TestZip.Own(), "again.zip"), null, tmp);
-        Assert.Null(state.PhotoFile("/photos/1001/avatar.jpg"));
+        Assert.Null(state.PhotoBytes("/photos/1001/avatar.jpg"));
         Assert.Equal($"{BASE}/media/avatar/256/1000000.png", (string)Connect(1001)["account"]!["avatar_url"]!);
         Assert.Equal("https://web.test/images/avatars/256/1000000.png", state.AvatarUrl(1001, "https://web.test"));
     }
@@ -141,7 +141,7 @@ public class RestoreTests : StateTestBase
             .Media($"images/{Importer.CleanName("avatars.example/uploads/thumb/242x242/12345.jpg")}", Uploaded);
         Restorer.Import(state, Zip(zip), null, tmp);
         Assert.Equal($"{BASE}/photos/1001/avatar.jpg", (string)Connect(1001)["account"]!["avatar_url"]!);
-        Assert.Equal(Uploaded, File.ReadAllBytes(state.PhotoFile("/photos/1001/avatar.jpg")!));
+        Assert.Equal(Uploaded, state.PhotoBytes("/photos/1001/avatar.jpg")!);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public class RestoreTests : StateTestBase
         Restorer.Import(state, Zip(TestZip.Own(avatar: "https://avatars.example/256/1000042.png").Media("images/avatars.example_256_1000042.png", Uploaded)), null, tmp);
         var account = Connect(1001)["account"]!;
         Eq($$"""["{{BASE}}/media/avatar/256/1000042.png", 1000042]""", T(account["avatar_url"], account["face"]));
-        Assert.Null(state.PhotoFile("/photos/1001/avatar.jpg"));  // not the player's own picture
+        Assert.Null(state.PhotoBytes("/photos/1001/avatar.jpg"));  // not the player's own picture
         Assert.Equal("https://web.test/images/avatars/256/1000042.png", state.AvatarUrl(1001, "https://web.test"));
     }
 
@@ -194,7 +194,7 @@ public class RestoreTests : StateTestBase
         state.MigrateAvatars();
         state.MigrateAvatars();  // once is enough: a second start changes nothing
         Assert.Equal($"{BASE}/photos/15/avatar.jpg", state.Store.AvatarUrl(15));
-        Assert.Equal(Uploaded, File.ReadAllBytes(state.PhotoFile("/photos/15/avatar.jpg")!));
+        Assert.Equal(Uploaded, state.PhotoBytes("/photos/15/avatar.jpg")!);
         Assert.Equal("https://web.test/photos/15/avatar.jpg", state.AvatarUrl(15, "https://web.test"));
         Assert.Equal(Upload, state.Store.AvatarUrl(16));  // no copy: nothing to show
         Assert.Null(state.AvatarUrl(16, "https://web.test"));
@@ -479,8 +479,8 @@ public class RestoreTests : StateTestBase
         using (var con = state.Store.Open(1001))
             Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM photos WHERE account_id = $a AND ts IS NULL"));  // a restored picture is dated by the restore
         Assert.Matches(@"^/photos/1001/\d+-2-[0-9a-f]{32}\.jpg$", Link(gallery[0]!["url"]));
-        Assert.Equal(TestZip.Jpeg("b"), File.ReadAllBytes(state.PhotoFile(Link(gallery[0]!["url"]))!));
-        Assert.Equal(TestZip.Jpeg("a"), File.ReadAllBytes(state.PhotoFile(Link(gallery[1]!["url"]))!));
+        Assert.Equal(TestZip.Jpeg("b"), state.PhotoBytes(Link(gallery[0]!["url"]))!);
+        Assert.Equal(TestZip.Jpeg("a"), state.PhotoBytes(Link(gallery[1]!["url"]))!);
         Assert.Equal(gallery[0]!["url"]!.ToString(), gallery[0]!["thumbnail"]!.ToString());  // the tool saved no thumbnail
         Assert.Matches(@"^/photos/1001/display-[0-9a-f]{32}\.jpg$", Link(state.PublicGallery(1001, 1, "https://web.test", 1001)["rows"]![0]!["url"]));  // the website's link: an opaque name
         using var zip = new ZipArchive(new MemoryStream(state.GalleryZip(1001)));
@@ -518,7 +518,7 @@ public class RestoreTests : StateTestBase
         Assert.DoesNotContain("pictures from links", result.Report);
         var gallery = Gallery(1001);
         Assert.Equal(2, gallery.Count);
-        Assert.Equal(TestZip.Jpeg("c"), File.ReadAllBytes(state.PhotoFile(Link(gallery[0]!["url"]))!));  // the first of the page is the newest
+        Assert.Equal(TestZip.Jpeg("c"), state.PhotoBytes(Link(gallery[0]!["url"]))!);  // the first of the page is the newest
     }
 
     [Fact]
@@ -564,7 +564,7 @@ public class RestoreTests : StateTestBase
                    ("user_id", "1001"), ("expedition_id", "9100"));
         Restorer.Import(state, Zip(zip), null, tmp);
         var kills = JsonNode.Parse(state.ExpeditionReply(1001, "null"u8.ToArray(), "expedition_id=9100"u8.ToArray()))!["kills"]!.AsArray();
-        Assert.Equal(TestZip.Jpeg("new"), File.ReadAllBytes(state.PhotoFile(Link(kills[0]!["kill"]!["photo"]))!));  // the newest picture of kill 777
+        Assert.Equal(TestZip.Jpeg("new"), state.PhotoBytes(Link(kills[0]!["kill"]!["photo"]))!);  // the newest picture of kill 777
         Assert.Null(kills[1]!["kill"]!["photo"]);
         var hunt = state.PublicHunt(1001, 9100, own: true, viewer: 1001, site: "https://web.test")!["kills"]!.AsArray();
         // the website's keyed link of the same picture, by an opaque name
@@ -610,8 +610,8 @@ public class RestoreTests : StateTestBase
         var result = Restorer.Import(state, Zip(zip), null, tmp);
         Assert.DoesNotContain("pictures from links", result.Report);
         var gallery = Gallery(1001);
-        Assert.Equal(TestZip.Jpeg("new-b"), File.ReadAllBytes(state.PhotoFile(Link(gallery[0]!["url"]))!));
-        Assert.Equal(TestZip.Jpeg("old"), File.ReadAllBytes(state.PhotoFile(Link(gallery[1]!["url"]))!));
+        Assert.Equal(TestZip.Jpeg("new-b"), state.PhotoBytes(Link(gallery[0]!["url"]))!);
+        Assert.Equal(TestZip.Jpeg("old"), state.PhotoBytes(Link(gallery[1]!["url"]))!);
     }
 
     [Fact]
@@ -620,7 +620,7 @@ public class RestoreTests : StateTestBase
         Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
         var kills = JsonNode.Parse(state.ExpeditionReply(1001, "null"u8.ToArray(), "expedition_id=9100"u8.ToArray()))!["kills"]!.AsArray();
         Assert.Equal("/photos/1001/kills_photos.example_k_777.jpg", Link(kills[0]!["kill"]!["photo"]));
-        Assert.Equal(TestZip.Jpeg("kill"), File.ReadAllBytes(state.PhotoFile(Link(kills[0]!["kill"]!["photo"]))!));
+        Assert.Equal(TestZip.Jpeg("kill"), state.PhotoBytes(Link(kills[0]!["kill"]!["photo"]))!);
         Assert.Equal("https://photos.example/k/778.jpg", (string)kills[1]!["kill"]!["photo"]!);  // its picture is not in the zip: as saved
         var hunt = state.PublicHunt(1001, 9100)!["kills"]!.AsArray();
         Eq("[true, false]", T(hunt[0]!["sheet"], hunt[1]!["sheet"]));
@@ -648,7 +648,7 @@ public class RestoreTests : StateTestBase
         Assert.StartsWith("https://web.test/photos/1001/display-", link);
         Assert.Equal((string)state.PublicHunt(1001, 9100, false, 7, "https://web.test")!["kills"]![0]!["photo"]!, link);
         var served = state.WebPhoto(new Uri(link).AbsolutePath["/photos/".Length..], 7);  // the link opens: the picture of the zip
-        Assert.Equal(TestZip.Jpeg("kill"), File.ReadAllBytes(served.File!));
+        Assert.Equal(TestZip.Jpeg("kill"), served.Body);
         Assert.Null(state.PublicSheet(1001, 778, 7, "https://web.test"));  // no page saved for kill 778
         Assert.Null(state.PublicHunt(1001, 9100, false, 7, "https://web.test")!["kills"]![1]!["photo"]);  // its picture is not in the zip: no link on the official host
     }
@@ -677,8 +677,8 @@ public class RestoreTests : StateTestBase
         Restorer.Import(state, Zip(other, "again.zip"), null, tmp);
         var gallery = Gallery(1001);
         Assert.Equal(2, gallery.Count);  // the new picture, then the one taken here
-        Assert.Equal(TestZip.Jpeg("d"), File.ReadAllBytes(state.PhotoFile(Link(gallery[0]!["url"]))!));
-        Assert.Equal(TestZip.Jpeg("mine"), File.ReadAllBytes(state.PhotoFile("/photos/1001/900-2.jpg")!));
+        Assert.Equal(TestZip.Jpeg("d"), state.PhotoBytes(Link(gallery[0]!["url"]))!);
+        Assert.Equal(TestZip.Jpeg("mine"), state.PhotoBytes("/photos/1001/900-2.jpg")!);
         Assert.Equal(gallery.Select(g => Path.GetFileName(Link(g!["url"]))).Order(), Directory.GetFiles(dir).Select(Path.GetFileName).Order());  // no file of the first zip is left
         Assert.Null(state.SavedScorePage(1001, 777));
         using var check = state.Store.Open(1001);

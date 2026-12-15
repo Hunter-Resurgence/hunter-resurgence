@@ -37,9 +37,10 @@ public interface IPhotoStore
 
 public static class PhotoStores
 {
-    /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or one ending in `.tmp` (a store's own temporary file) is refused.</summary>
+    /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or `%` (a percent-encoded `..` reaches the store as written on the game's host, whose path is not decoded; every name the server stores is made of
+    /// digits, letters, `.`, `_`, `=` and `-`: `State.PhotoName`, the avatar names and `Importer.CleanName`), one over 255 UTF-8 bytes (a file name's limit on disk, and an object key part the bucket would refuse), or one ending in `.tmp` or `.part` (a store's own temporary files, which <see cref="DiskPhotoStore"/> never lists: a picture named so could be served and never removed or moved) is refused.</summary>
     public static bool ValidName(string name) =>
-        name.Length > 0 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':']) < 0 && !name.EndsWith(".tmp", StringComparison.Ordinal);
+        name.Length is > 0 and <= 255 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':', '%']) < 0 && !name.EndsWith(".tmp", StringComparison.Ordinal) && !name.EndsWith(".part", StringComparison.Ordinal) && System.Text.Encoding.UTF8.GetByteCount(name) <= 255;
 
     /// <summary>The name itself when <see cref="ValidName"/>, else an <see cref="ArgumentException"/>.</summary>
     public static string CheckName(string name) =>
