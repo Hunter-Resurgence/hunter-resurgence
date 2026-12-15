@@ -188,10 +188,57 @@ public class BackupRestoreTests : IDisposable
     public void ALeftoverPartOfAnEarlierPullIsReplaced()
     {
         store.Seed(Old, Bytes(1));
-        File.WriteAllText(Target(Old) + ".part", "half");
+        var name = Path.GetFileName(Target(Old));
+        string[] mine = [Target(Old) + ".part", Target(Old) + ".1a2b3c4d.part", Path.Combine(folder, $".{name}.0123456789abcdef.part"), Path.Combine(folder, $".{name}.1a2b3c4d.part.0123456789abcdef.part")];
+        string[] others = [Path.Combine(folder, "state-20261211-000000.db.part"), Path.Combine(folder, ".state-20261211-000000.db.0123456789abcdef.part"), Path.Combine(folder, "notes.part")];
+        foreach (var left in mine.Concat(others)) File.WriteAllText(left, "half");
         Assert.Equal(0, Pull("20261210"));
         Assert.Equal(Bytes(1), File.ReadAllBytes(Target(Old)));
-        Assert.Single(Directory.GetFileSystemEntries(folder));
+        Assert.Equal(others.Append(Target(Old)).Order(), Directory.GetFileSystemEntries(folder).Order());  // this file's leftovers gone, another file's kept
+    }
+
+    [Fact]
+    public void EachRunDownloadsToAPartOfItsOwn()
+    {
+        store.Seed(Old, Bytes(1));
+        var parts = new List<string>();
+        var hooked = new Hooked(store, (key, to) => { parts.Add(to); store.Get(key, to); });
+        Assert.Equal(0, Pull("20261210", with: hooked));
+        File.Delete(Target(Old));
+        Assert.Equal(0, Pull("20261210", with: hooked));
+        Assert.Equal(2, parts.Distinct().Count());
+        Assert.All(parts, p => Assert.Matches(@"state-20261210-010203\.db\.[0-9a-f]{8}\.part$", p));
+    }
+
+    [Fact]
+    public void ThePartThatAnotherRunReplacedIsNeverPublished()
+    {
+        store.Seed(Old, Bytes(1));
+        // another run's sweep deletes this run's part and puts its own, unchecked bytes under the target: this run must not publish them
+        var code = Pull("20261210", with: new Hooked(store, (key, to) =>
+        {
+            store.Get(key, to);
+            File.Delete(to);
+            File.WriteAllBytes(Target(Old), Bytes(77));
+        }));
+        Assert.Equal(2, code);
+        Assert.DoesNotContain("md5 ok", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("/backups", 1L)]
+    [InlineData("/backups/pulls", 1L)]
+    [InlineData("/backups/", 1L)]
+    [InlineData("/backupsX/pulls", 2L)]
+    [InlineData("/data", 2L)]
+    public void TheMountOfAFolderIsTheLongestParentAtAPathBoundary(string folder, long free)
+    {
+        var s = Path.DirectorySeparatorChar;
+        string Mount(string m) => Path.GetFullPath(m).TrimEnd(s, '/');
+        var root = Path.GetPathRoot(Path.GetFullPath("/"))!;
+        var mounts = new[] { (root, 2L), (Mount("/backups") + s, 1L) };
+        Assert.Equal(free, BackupRestore.FreeSpace(Path.GetFullPath(folder), mounts));
+        Assert.Equal(2L, BackupRestore.FreeSpace(Path.Combine(Mount("/backups") + "X", "pulls"), mounts));
     }
 
     [Fact]

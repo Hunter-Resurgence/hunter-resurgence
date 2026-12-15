@@ -68,15 +68,21 @@ public static partial class BackupRestore
         return day is null ? null : new BackupPull(day, key, folder ?? "/backups");
     }
 
-    /// <summary>The free bytes of the file system that holds the folder: the mount with the longest path that starts the folder's.</summary>
-    public static long FreeSpace(string folder)
+    /// <summary>The free bytes of the file system that holds the folder: the mount with the longest path that is the folder's or a parent of it (`/backups` is not a parent of `/backupsX`).</summary>
+    public static long FreeSpace(string folder) => FreeSpace(folder, DriveInfo.GetDrives().Select(d => (d.Name, d.AvailableFreeSpace)));
+
+    internal static long FreeSpace(string folder, IEnumerable<(string Mount, long Free)> mounts)
     {
-        var full = Path.GetFullPath(folder);
-        return DriveInfo.GetDrives().Where(d => full.StartsWith(d.Name, StringComparison.OrdinalIgnoreCase)).MaxBy(d => d.Name.Length)!.AvailableFreeSpace;
+        var full = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var compare = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var inside = mounts.Select(m => (Root: m.Mount.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar), m.Free))
+            .Where(m => full.Equals(m.Root, compare) || full.StartsWith(m.Root + Path.DirectorySeparatorChar, compare) || full.StartsWith(m.Root + Path.AltDirectorySeparatorChar, compare));
+        return inside.Count() > 0 ? inside.MaxBy(m => m.Root.Length).Free : throw new IOException("no file system found for the folder");
     }
 
-    /// <summary>Downloads the day's newest backup (or `--key`'s) to `<folder>/<file name>`: refused (exit 1) when the file exists or the folder has less than the object's size plus 1 GiB free; otherwise written as `<file name>.part`, checked against the object's
-    /// length and MD5 and renamed. The store streams the object to the .part, so the MD5 is computed in one streaming pass over the finished .part (not while writing). Any error or mismatch deletes the .part and exits 2.
+    /// <summary>Downloads the day's newest backup (or `--key`'s) to `<folder>/<file name>`: refused (exit 1) when the file exists or the folder has less than the object's size plus 1 GiB free; otherwise written as a part, checked against the object's
+    /// length and MD5 and renamed. The part is `<file name>.<random>.part`, so a rename only publishes bytes this run hashed; before the download the leftovers of earlier pulls of this file (that name's `.part` files and the store's hidden `.<file name>.*.part` temps)
+    /// are deleted. The store streams the object to the part, so the MD5 is computed in one streaming pass over the finished part (not while writing). Any error or mismatch deletes the part and exits 2.
     /// `freeSpace` is the check's source (tests inject it).</summary>
     public static int Pull(BackupStoreConfig? config, BackupPull pull, TextWriter output, TextWriter error, IBackupStore? store = null, Func<string, long>? freeSpace = null)
     {
@@ -115,8 +121,10 @@ public static partial class BackupRestore
                 error.WriteLine($"backups-pull: {free} bytes free in the folder, the backup needs {chosen.Length} bytes and 1 GiB more");
                 return 1;
             }
-            part = target + ".part";
-            File.Delete(part);  // what an earlier pull left
+            var name = Path.GetFileName(target);
+            foreach (var left in Directory.GetFiles(pull.Folder, "*.part").Where(f => Path.GetFileName(f) is var n && (n.StartsWith(name + ".", StringComparison.Ordinal) || n.StartsWith("." + name + ".", StringComparison.Ordinal))))
+                File.Delete(left);  // what an interrupted pull left, its store temp (about the size of the backup) too
+            part = $"{target}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4))}.part";
             store.Get(chosen.Key, part);
             using (var file = File.OpenRead(part))
             {
