@@ -7,6 +7,7 @@ using Resurgence.Server;
 namespace Resurgence.Server.Tests;
 
 /// <summary>`backup &lt;folder&gt; [keep] --offsite` (#1871): the daily copies go to the backup bucket, are checked and get a marker; a failure is logged and alerted and leaves every local file alone.
+/// Then only the copies beyond keep_local that the bucket is proven to hold are deleted (#1872).
 /// A test lowers <see cref="BackupStores.MaxSinglePut"/>, so the class shares R2BackupStoreTests' collection (it lowers the limit too).</summary>
 [Collection("BackupLimits")]
 public class BackupOffsiteTests : IDisposable
@@ -384,5 +385,137 @@ public class BackupOffsiteTests : IDisposable
         Assert.Equal(2, Upload(bucket));
         Assert.Single(hook.Texts);
         Assert.Equal("backup alert not sent: review_webhook: not set", Lines(error)[^1]);
+    }
+
+    void KeepLocal(int n) => ((JsonObject)cfg["backup_store"]!)["keep_local"] = n;
+
+    string[] Olds(int n) => [.. Enumerable.Range(1, n).Select(day => Daily($"202001{day:00}", $"copy {day}"))];
+
+    string[] Pruned(string verb) => [.. Lines(output).Where(l => l.StartsWith($"backup prune: {verb} ", StringComparison.Ordinal)).Order(StringComparer.Ordinal)];
+
+    [Fact]
+    public void FiveDailiesAllUploadedKeepTheNewestTwoAndTheOthersGoWithTheirMarkers()
+    {
+        Olds(4);
+        KeepLocal(2);
+        Assert.Equal(0, Offsite(bak, "7", "--offsite"));
+        Assert.Equal(["state-20200104.db", "state-20200104.db.offsite", $"state-{Today}.db", $"state-{Today}.db.offsite"], Files());
+        Assert.Equal(["backup prune: removed state-20200101.db", "backup prune: removed state-20200102.db", "backup prune: removed state-20200103.db"], Pruned("removed"));
+        Assert.Empty(Pruned("kept"));
+        Assert.Equal(5, bucket.Objects.Count);
+    }
+
+    public static TheoryData<string> NotVerified => ["no marker", "stale marker", "object missing", "other md5"];
+
+    [Theory, MemberData(nameof(NotVerified))]
+    public void AnOlderCopyTheBucketIsNotProvenToHoldStaysAndTheOthersArePruned(string why)
+    {
+        var olds = Olds(5);
+        var bad = olds[1];  // state-20200102.db
+        var key = KeyOf(bad);
+        if (why != "no marker") Assert.Equal(0, Upload(bucket));
+        switch (why)
+        {
+            case "no marker": bucket.Fault = (method, k) => method == "Put" && k == key ? new R2Exception("R2 PutObject: HTTP 503") : null; break;
+            case "stale marker": Daily("20200102", "copy 2, again"); break;  // other bytes, same time: the same key, which holds the old ones
+            case "object missing":
+                bucket.Delete(key);
+                bucket.Fault = (method, k) => method == "Put" && k == key ? new R2Exception("R2 PutObject: HTTP 503") : null;
+                break;
+            default: bucket.Seed(key, "copy 9"u8.ToArray()); break;  // the same length
+        }
+        KeepLocal(2);
+        Assert.Equal(2, Offsite(bak, "7", "--offsite"));
+        Assert.True(File.Exists(bad));
+        Assert.Equal(["backup prune: kept state-20200102.db: not verified in the bucket"], Pruned("kept"));
+        Assert.Equal(["backup prune: removed state-20200101.db", "backup prune: removed state-20200103.db", "backup prune: removed state-20200104.db"], Pruned("removed"));
+        Assert.Equal(["state-20200102.db", "state-20200105.db", $"state-{Today}.db"], Files().Where(f => f.EndsWith(".db", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void AStoreWhoseStatThrowsDeletesNothing()
+    {
+        Olds(5);
+        Assert.Equal(0, Upload(bucket));
+        var before = Files();
+        bucket.Fault = (method, _) => method == "Stat" ? new R2Exception("R2 HeadObject: HTTP 503") : null;
+        KeepLocal(1);
+        Assert.Equal(2, Offsite(bak, "7", "--offsite"));
+        Assert.Equal([.. before.Append($"state-{Today}.db").Order(StringComparer.Ordinal)], Files());
+        Assert.Equal(5, Pruned("kept").Length);
+        Assert.Empty(Pruned("removed"));
+    }
+
+    [Fact]
+    public void DuringAnOutageNoCopyIsDeletedNotEvenBeyondTheOldKeep()
+    {
+        Olds(9);
+        bucket.Fault = (_, _) => new R2Exception("R2: no connection");
+        Assert.Equal(2, Offsite(bak, "7", "--offsite"));  // the old rotation would leave 7
+        Assert.Equal(10, Files().Length);
+        Assert.Equal(8, Pruned("kept").Length);
+        Assert.Empty(Pruned("removed"));
+    }
+
+    [Fact]
+    public void WithKeepLocal1AndEverythingVerifiedTheDaysCopyStays()
+    {
+        Olds(3);
+        KeepLocal(1);
+        Assert.Equal(0, Offsite(bak, "7", "--offsite"));
+        Assert.Equal([$"state-{Today}.db", $"state-{Today}.db.offsite"], Files());
+        Assert.True(OffsiteMarker.Verified(bucket, Path.Combine(bak, $"state-{Today}.db")));
+    }
+
+    [Fact]
+    public void ForeignFilesPreDeployCopiesAndTheirMarkersAreNeverTouchedAndAnOrphanMarkerGoes()
+    {
+        Olds(2);
+        string[] foreign = ["notes.txt", "state-1.db", "state-1.db.offsite", "state-before-x.db", "state-2020010.db", "state-20200101.db.bak", Path.Combine("pre-abc", "state-20200101.db")];
+        Directory.CreateDirectory(Path.Combine(bak, "pre-abc"));
+        foreach (var f in foreign) File.WriteAllText(Path.Combine(bak, f), f);
+        File.WriteAllText(Path.Combine(bak, "state-20191231.db.offsite"), "{}");  // its copy was deleted by hand
+        File.WriteAllText(Path.Combine(bak, "state-20191230.db.offsite.tmp"), "");
+        KeepLocal(1);
+        Assert.Equal(0, Offsite(bak, "7", "--offsite"));
+        foreach (var f in foreign) Assert.Equal(f, File.ReadAllText(Path.Combine(bak, f)));
+        Assert.Equal([.. foreign.Where(f => !f.Contains("pre-")).Concat([$"state-{Today}.db", $"state-{Today}.db.offsite"]).Order(StringComparer.Ordinal)], Files());
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void WithoutTheFlagOrTheBlockTheDefaultRotationKeeps7(bool flag, bool block)
+    {
+        Olds(9);
+        if (!block) cfg.Remove("backup_store");
+        Assert.Equal(0, DbBackup.Command(flag ? [bak, "--offsite"] : [bak], data, cfg, output, error, _ => throw new InvalidOperationException("no store expected"), new HttpClient(hook)));
+        Assert.Equal([.. Enumerable.Range(4, 6).Select(day => $"state-202001{day:00}.db").Append($"state-{Today}.db")], Files());
+        Assert.DoesNotContain("backup prune", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("length")]
+    [InlineData("mtime")]
+    public void ACopyThatChangesWhileTheBucketIsAskedStays(string change)
+    {
+        var old = Olds(2)[0];
+        Assert.Equal(0, Upload(bucket));
+        var (key, time, stats) = (KeyOf(old), File.GetLastWriteTimeUtc(old), 0);
+        bucket.Fault = (method, k) =>
+        {
+            if (method == "Stat" && k == key && ++stats == 2)  // the prune's look, after the upload's
+            {
+                if (change == "length") File.AppendAllText(old, "x");
+                File.SetLastWriteTimeUtc(old, change == "length" ? time : time.AddSeconds(1));
+            }
+            return null;
+        };
+        KeepLocal(1);
+        Assert.Equal(0, Offsite(bak, "7", "--offsite"));
+        Assert.Equal(2, stats);
+        Assert.True(File.Exists(old));
+        Assert.Equal(["backup prune: kept state-20200101.db: not verified in the bucket"], Pruned("kept"));
+        Assert.Equal(["backup prune: removed state-20200102.db"], Pruned("removed"));
     }
 }

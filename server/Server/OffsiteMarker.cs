@@ -39,13 +39,16 @@ public sealed record OffsiteMarker(string Key, long Length, string Md5, DateTime
     }
 
     /// <summary>The bucket holds this copy: its marker is readable, the marker's length and last write time are the copy's (a copy replaced the same day has another), and a fresh Stat of the key answers that length and the marker's MD5.
-    /// A Stat that throws is not verified.</summary>
+    /// A Stat that throws is not verified. The file is looked at after the Stat, so a prune deletes it right after the look (#1872).</summary>
     public static bool Verified(IBackupStore store, string copy)
     {
         if (Read(copy) is not { } m) return false;
-        var file = new FileInfo(copy);
-        if (!file.Exists || file.Length != m.Length || file.LastWriteTimeUtc != m.MtimeUtc) return false;
-        try { return store.Stat(m.Key) is { } o && o.Length == m.Length && o.Md5 == m.Md5; }
+        try
+        {
+            if (store.Stat(m.Key) is not { } o || o.Length != m.Length || o.Md5 != m.Md5) return false;
+        }
         catch (R2Exception) { return false; }
+        var file = new FileInfo(copy);
+        return file.Exists && file.Length == m.Length && file.LastWriteTimeUtc == m.MtimeUtc;
     }
 }

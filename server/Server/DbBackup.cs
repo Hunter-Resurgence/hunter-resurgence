@@ -12,7 +12,7 @@ public static class DbBackup
     internal static readonly string[] Databases = ["state.db"];
 
     /// <summary>`backup &lt;folder&gt; [keep] [--offsite]`: 0, 1 for a wrong command line, 2 when an upload failed (Program.cs: 3 when settings.json cannot be read with --offsite, so compose's loop never takes it for an image from before --offsite).
-    /// The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs).</summary>
+    /// The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs) and its `keep_local` replaces `keep`.</summary>
     public static int Command(IEnumerable<string> args, string dataDir, JsonObject cfg, TextWriter output, TextWriter error, Func<R2Config, IBackupStore>? open = null, HttpClient? http = null)
     {
         var words = args.ToList();
@@ -22,8 +22,9 @@ public static class DbBackup
             error.WriteLine("usage: backup <folder> [keep, default 7] [--offsite]");
             return 1;
         }
-        var store = offsite && BackupStoreConfig.Parse(cfg["backup_store"]) is { } block ? (open ?? (c => new R2BackupStore(c)))(block.Store) : null;
-        return Run(dataDir, words[0], words.Count == 2 ? int.Parse(words[1], CultureInfo.InvariantCulture) : 7, store, cfg, output, error, http);
+        var block = offsite ? BackupStoreConfig.Parse(cfg["backup_store"]) : null;
+        var store = block is null ? null : (open ?? (c => new R2BackupStore(c)))(block.Store);
+        return Run(dataDir, words[0], block?.KeepLocal ?? (words.Count == 2 ? int.Parse(words[1], CultureInfo.InvariantCulture) : 7), store, cfg, output, error, http);
     }
 
     // A consistent copy of each of Databases (VACUUM INTO, not a file copy: ADR 0001) as <name>-<yyyyMMdd>.db in
@@ -31,7 +32,8 @@ public static class DbBackup
     // stop): the copy is made as <copy>.part and renamed over the finished one, so a day's copy is the whole old one or the whole
     // new one, never half (#1308). Only <name>-<8 digits>.db counts for <keep>: an operator's copy in the folder is never
     // deleted (#1316). One run at a time per folder (a lock file): a second one fails instead of renaming a half-written
-    // copy; a run that fails removes its own .part. With a store the copies then go to the bucket under the same lock (Upload).
+    // copy; a run that fails removes its own .part. With a store the copies then go to the bucket under the same lock (Upload), and <keep> is keep_local:
+    // the copies beyond it go only when the bucket is proven to hold them (Prune), never by the plain rotation, which would delete what an outage left unverified.
     public static int Run(string dataDir, string folder, int keep, IBackupStore? store = null, JsonObject? cfg = null, TextWriter? output = null, TextWriter? error = null, HttpClient? http = null)
     {
         output ??= Console.Out;
@@ -62,20 +64,44 @@ public static class DbBackup
                 foreach (var left in Directory.GetFiles(folder, Path.GetFileName(part) + "*")) File.Delete(left);  // a full disk: not left until the next run
                 throw;
             }
-            foreach (var old in Dailies(folder, name).Skip(keep))
-            {
-                File.Delete(old + OffsiteMarker.Suffix);  // first: a copy left without its marker is only checked again
-                File.Delete(old + OffsiteMarker.Suffix + ".tmp");  // what a killed marker write left
-                File.Delete(old);
-            }
+            if (store is null)
+                foreach (var old in Dailies(folder, name).Skip(keep)) Remove(old);
             output.WriteLine($"backup: {copy}");
         }
-        return store is null ? 0 : Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http);
+        if (store is null) return 0;
+        var code = Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http);
+        Prune(store, folder, keep, output);
+        return code;
     }
 
-    // The daily copies <name>-<8 digits>.db of the folder, newest first. GetFiles' ? also matches no character (state-1.db), so the tag is checked here
-    static IEnumerable<string> Dailies(string folder, string name) =>
-        Directory.GetFiles(folder, name + "-????????.db").Where(f => Path.GetFileNameWithoutExtension(f)[(name.Length + 1)..] is { Length: 8 } tag && tag.All(char.IsAsciiDigit)).OrderDescending();
+    // The daily copies <name>-<8 digits>.db<tail> of the folder, newest first. GetFiles' ? also matches no character (state-1.db), so the tag is checked here
+    static IEnumerable<string> Dailies(string folder, string name, string tail = "") =>
+        Directory.GetFiles(folder, $"{name}-????????.db{tail}").Where(f => Path.GetFileName(f)[(name.Length + 1)..^(".db".Length + tail.Length)] is { Length: 8 } tag && tag.All(char.IsAsciiDigit)).OrderDescending();
+
+    static void Remove(string copy)
+    {
+        File.Delete(copy + OffsiteMarker.Suffix);  // first: a copy left without its marker is only checked again
+        File.Delete(copy + OffsiteMarker.Suffix + ".tmp");  // what a killed marker write left
+        File.Delete(copy);
+    }
+
+    /// <summary>The newest `keepLocal` (keep_local: 1 or more, so the day's copy) daily copies stay, verified or not; an older one is deleted only when <see cref="OffsiteMarker.Verified"/> answers true now, with its own fresh Stat (#1872):
+    /// a Stat that throws keeps it. Verified compares the file with its marker after the Stat, so a copy changed meanwhile stays. Then the markers whose copy is gone go.</summary>
+    static void Prune(IBackupStore store, string folder, int keepLocal, TextWriter output)
+    {
+        foreach (var name in Databases.Select(Path.GetFileNameWithoutExtension))
+        {
+            foreach (var old in Dailies(folder, name!).Skip(keepLocal))
+            {
+                var verified = OffsiteMarker.Verified(store, old);
+                if (verified) Remove(old);
+                output.WriteLine(verified ? $"backup prune: removed {Path.GetFileName(old)}" : $"backup prune: kept {Path.GetFileName(old)}: not verified in the bucket");
+            }
+            foreach (var tail in new[] { OffsiteMarker.Suffix, OffsiteMarker.Suffix + ".tmp" })
+                foreach (var marker in Dailies(folder, name!, tail))
+                    if (!File.Exists(marker[..^tail.Length])) File.Delete(marker);
+        }
+    }
 
     /// <summary>Every daily copy of the folder the bucket is not proven to hold (<see cref="OffsiteMarker.Verified"/>), newest first, goes up as `backups/&lt;name&gt;-&lt;yyyymmdd&gt;-&lt;HHmmss of its last write, UTC&gt;.db` and is checked with a Stat;
     /// then its marker is written. A failure is logged, never stops the other copies and never changes or deletes a local file; all of them go in one alert at the end (`review_webhook`). 2 when one failed.</summary>
