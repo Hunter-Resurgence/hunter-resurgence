@@ -12,8 +12,16 @@ sealed record R2Reply(int Status, byte[] Body, string? ETag, long? Length, DateT
 
 /// <summary>A request is tried up to three times when it times out, fails to connect, or answers 5xx or 429; any 4xx is final. The calls with a small body use a client with a 30 s limit; a file PUT or GET has its own, long one
 /// (60 minutes in all), and never holds the file in memory.</summary>
-sealed class R2Client(R2Config config, HttpClient? http = null)
+sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesOnly = false)
 {
+    /// <summary>The S3 error codes the backup store repeats (`knownCodesOnly`): any other text in an error document, an access key or a signature among it, is not echoed, only the HTTP status.</summary>
+    static readonly HashSet<string> KnownCodes = new(StringComparer.Ordinal)
+    {
+        "AccessDenied", "BadDigest", "EntityTooLarge", "EntityTooSmall", "ExpiredToken", "IncompleteBody", "InternalError", "InvalidAccessKeyId", "InvalidArgument", "InvalidBucketName", "InvalidDigest",
+        "InvalidRequest", "InvalidToken", "MalformedXML", "MethodNotAllowed", "MissingContentLength", "NoSuchBucket", "NoSuchKey", "NotImplemented", "OperationAborted", "PreconditionFailed",
+        "RequestTimeTooSkewed", "RequestTimeout", "ServiceUnavailable", "SignatureDoesNotMatch", "SlowDown", "Unauthorized", "XAmzContentSHA256Mismatch",
+    };
+
     const string Region = "auto", Service = "s3", Unsigned = "UNSIGNED-PAYLOAD";
     const int Attempts = 3;
     static readonly HttpClient Shared = Make(TimeSpan.FromSeconds(30)), SharedBody = Make(TimeSpan.FromMinutes(60));  // the connections are renewed so a changed DNS answer is picked up; a redirect is an error, never followed with the signed request
@@ -111,15 +119,15 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
     public static string? Md5Of(string? etag) => etag?.Trim('"') is { Length: 32 } hex && hex.All(char.IsAsciiHexDigit) ? hex.ToLowerInvariant() : null;
 
     /// <summary>The S3 error code of an error answer, as plain letters and digits; anything else is not repeated.</summary>
-    public static string Code(string? code) => code is { Length: > 0 and <= 64 } && code.All(char.IsAsciiLetterOrDigit) ? code : "";
+    public string Code(string? code) => code is { Length: > 0 and <= 64 } && code.All(char.IsAsciiLetterOrDigit) && (!knownCodesOnly || KnownCodes.Contains(code)) ? code : "";
 
-    public static string? ErrorCode(R2Reply reply)
+    public string? ErrorCode(R2Reply reply)
     {
         try { return Code(Load(reply.Body).Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value); }
         catch (XmlException) { return null; }  // a HEAD answer or a proxy's page has no S3 error
     }
 
-    public static void Expect(R2Reply reply, string operation)
+    public void Expect(R2Reply reply, string operation)
     {
         if (reply.Status is >= 200 and < 300) return;
         throw new R2Exception($"R2 {operation}: HTTP {reply.Status} {ErrorCode(reply)}".TrimEnd());
@@ -159,21 +167,21 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
             new Payload(Unsigned, contentType, Convert.FromHexString(md5Hex), () => new StreamContent(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan), 1 << 16)),
             ifNoneMatch, (response, _) => Reply(response, ReadBody(HttpMethod.Put, response)));
 
-    /// <summary>A GET whose answer is copied to <paramref name="toFile"/> as it arrives (the file must not exist). A try that breaks halfway or takes longer than <see cref="BodyLimit"/> starts the file again; a file that was not completed is removed.
+    /// <summary>A GET whose answer is copied as it arrives to a private temporary file beside <paramref name="toFile"/> (which must not exist), and moved onto it, without overwriting, when whole. A try that breaks halfway or takes longer than
+    /// <see cref="BodyLimit"/> starts the temporary file again; only that file is ever truncated or deleted, never one that appeared at <paramref name="toFile"/> meanwhile (the move then throws IOException).
     /// The reply carries the status and, when it is no 2xx, the error document.</summary>
     public R2Reply GetFile(string operation, string path, string toFile)
     {
         if (File.Exists(toFile)) throw new IOException("the file to write exists");
-        var created = false;
-        var done = false;
+        var temp = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(toFile))!, $".{Path.GetFileName(toFile)}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8))}.part");
+        var published = false;
         try
         {
             var reply = Exchange(big, HttpCompletionOption.ResponseHeadersRead, operation, HttpMethod.Get, path, [], null, false, (response, token) =>
             {
                 if (!response.IsSuccessStatusCode) return Reply(response, response.Content.ReadAsByteArrayAsync(token).GetAwaiter().GetResult());
                 using var source = response.Content.ReadAsStream();
-                using var target = new FileStream(toFile, created ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.SequentialScan);
-                created = true;
+                using var target = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.SequentialScan);
                 var buffer = new byte[1 << 16];
                 while (true)
                 {
@@ -185,12 +193,16 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
                 }
                 return Reply(response, []);
             }, BodyLimit);
-            done = reply.Status is >= 200 and < 300;
+            if (reply.Status is >= 200 and < 300)
+            {
+                File.Move(temp, toFile, overwrite: false);
+                published = true;
+            }
             return reply;
         }
         finally
         {
-            if (created && !done) File.Delete(toFile);
+            if (!published) File.Delete(temp);
         }
     }
 
@@ -238,7 +250,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
             }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or TimeoutException or EndOfStreamException)
             {
-                if (attempt == Attempts) throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})", e);
+                if (attempt == Attempts) throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})");  // the transport exception is not kept: its text and inner exceptions can hold the request
                 Thread.Sleep(Backoff * attempt);
             }
         }

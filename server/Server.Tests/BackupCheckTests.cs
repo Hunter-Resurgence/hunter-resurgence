@@ -78,6 +78,31 @@ public class BackupCheckTests : IDisposable
         AssertNoSecretNoKey();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnErrorCodeThatIsNoKnownS3CodeIsNeverPrinted(bool accessKey)
+    {
+        var code = accessKey ? FakeR2.AccessKey : new string('a', 64);  // an access key id, or as long as a signature
+        bucket.Fault = request => request.StartsWith("PUT", StringComparison.Ordinal) ? FakeR2.Error(HttpStatusCode.Forbidden, code) : null;
+        Assert.Equal(2, Run());
+        Assert.Contains("put: FAILED: R2 PutObject: HTTP 403", error.ToString());
+        Assert.DoesNotContain(code, error.ToString() + output);
+        AssertNoSecretNoKey();
+    }
+
+    [Fact]
+    public void ALocalFileErrorInAStepIsFailedByItsTypeAndExit2AndNeverOk()
+    {
+        var store = new MemoryBackupStore { Locked = true, Fault = (method, _) => method == "Get" ? new IOException("disk full at C:\\private\\path " + FakeR2.Secret) : null };
+        Assert.Equal(2, Run(store));
+        Assert.Contains("get: FAILED: IOException", error.ToString());
+        Assert.DoesNotContain("private", error.ToString());
+        Assert.DoesNotContain(FakeR2.Secret, error.ToString());
+        Assert.DoesNotContain("backups-check: ok", output.ToString());
+        Assert.DoesNotContain("Delete", string.Join(' ', store.Calls));
+    }
+
     [Fact]
     public void AnOverwrittenProbeKeyFailsAtPut()
     {

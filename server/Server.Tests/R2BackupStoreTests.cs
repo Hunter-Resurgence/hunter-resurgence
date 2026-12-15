@@ -291,6 +291,80 @@ public class R2BackupStoreTests : IDisposable
     }
 
     [Fact]
+    public void AnErrorCodeThatIsTheAccessKeyOrASignatureIsNotEchoedAndOnlyKnownCodesAre()
+    {
+        var signature = new string('a', 64);
+        foreach (var code in new[] { FakeR2.AccessKey, signature, "SomethingElse" })
+        {
+            var handler = new Handler(_ => FakeR2.Error(HttpStatusCode.Forbidden, code));
+            var store = Store(handler);
+            var texts = new[]
+            {
+                Assert.Throws<R2Exception>(() => store.Put(Key, PatternFile(100), Pattern.Md5Of(100))).ToString(),
+                Assert.Throws<R2Exception>(() => store.Stat(Key)).ToString(),
+                Assert.Throws<R2Exception>(() => store.Get(Key, To("known"))).ToString(),
+                Assert.Throws<R2Exception>(() => store.List()).ToString(),
+            };
+            foreach (var text in texts)
+            {
+                Assert.DoesNotContain(code, text);
+                Assert.DoesNotContain(FakeR2.Secret, text);
+            }
+            Assert.Contains("R2 PutObject: HTTP 403", texts[0]);
+        }
+    }
+
+    [Fact]
+    public void ATransportExceptionIsKeptAsItsTypeNameOnly()
+    {
+        var handler = new Handler(_ => throw new HttpRequestException($"failed: Authorization: Credential={FakeR2.AccessKey} secret {FakeR2.Secret}", new InvalidOperationException(FakeR2.Secret)));
+        var error = Assert.Throws<R2Exception>(() => Store(handler).Put(Key, PatternFile(100), Pattern.Md5Of(100)));
+        Assert.Equal("R2 PutObject: no answer (HttpRequestException)", error.Message);
+        Assert.Null(error.InnerException);
+        Assert.DoesNotContain(FakeR2.Secret, error.ToString());
+        Assert.DoesNotContain(FakeR2.AccessKey, error.ToString());
+    }
+
+    [Fact]
+    public void AnEndpointThatIsNotHttpsIsRefusedAtConstructionAndNothingIsSent()
+    {
+        var handler = new Handler(_ => Ok());
+        var plain = FakeR2.Config with { Endpoint = new Uri("http://bucket.test") };
+        Assert.Throws<ArgumentException>(() => new R2BackupStore(plain, new HttpClient(handler)));
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
+    public void AFileThatReplacesTheTargetBetweenTriesSurvivesASuccessfulGet()
+    {
+        Directory.CreateDirectory(To("d"));
+        var target = Path.Combine(To("d"), "out");
+        var handler = new Handler(n =>
+        {
+            if (n == 2) File.WriteAllText(target, "someone else's");
+            return n == 1 ? Download(3L * MiB, breakAt: MiB) : Download(3L * MiB);
+        });
+        Assert.IsAssignableFrom<IOException>(Record.Exception(() => Store(handler).Get(Key, target)));
+        Assert.Equal("someone else's", File.ReadAllText(target));
+        Assert.Equal(["out"], Directory.EnumerateFileSystemEntries(To("d")).Select(Path.GetFileName));  // no temporary file is left
+    }
+
+    [Fact]
+    public void AFileThatReplacesTheTargetBetweenTriesSurvivesAFailedGet()
+    {
+        Directory.CreateDirectory(To("d"));
+        var target = Path.Combine(To("d"), "out");
+        var handler = new Handler(n =>
+        {
+            if (n == 2) File.WriteAllText(target, "someone else's");
+            return Download(3L * MiB, breakAt: MiB);
+        });
+        Assert.IsType<R2Exception>(Record.Exception(() => Store(handler).Get(Key, target)));
+        Assert.Equal("someone else's", File.ReadAllText(target));
+        Assert.Equal(["out"], Directory.EnumerateFileSystemEntries(To("d")).Select(Path.GetFileName));
+    }
+
+    [Fact]
     public void A64MiBGetWritesTheFileWithoutAWholeBodyArray()
     {
         var handler = new Handler(_ => Download(64L * MiB));

@@ -88,7 +88,12 @@ public sealed class R2BackupStore : IBackupStore
 {
     readonly R2Client client;
 
-    public R2BackupStore(R2Config config, HttpClient? http = null) => client = new R2Client(config, http);
+    /// <summary>ArgumentException for an endpoint that is not https: the body is sent unsigned and the authorization header goes with it, so the transport must be encrypted (the settings parser refuses one too; a record built by hand did not).</summary>
+    public R2BackupStore(R2Config config, HttpClient? http = null)
+    {
+        if (config.Endpoint.Scheme != Uri.UriSchemeHttps) throw new ArgumentException("the backup store needs an https endpoint", nameof(config));
+        client = new R2Client(config, http, knownCodesOnly: true);
+    }
 
     /// <summary>Tests set the clock and a zero backoff.</summary>
     internal Func<DateTime> Clock { get => client.Clock; init => client.Clock = value; }
@@ -99,7 +104,7 @@ public sealed class R2BackupStore : IBackupStore
     {
         var reply = client.Call("HeadObject", HttpMethod.Head, client.ObjectPath(BackupStores.CheckKey(key)), []);
         if (client.Missing(reply, "HeadObject", "backups/")) return null;
-        R2Client.Expect(reply, "HeadObject");
+        client.Expect(reply, "HeadObject");
         if (reply.Length is not { } length || reply.Modified is not { } modified) throw new R2Exception("R2 HeadObject: the answer has no Content-Length or Last-Modified");
         return new BackupObject(key, length, modified, R2Client.Md5Of(reply.ETag));
     }
@@ -112,7 +117,7 @@ public sealed class R2BackupStore : IBackupStore
         if (size > BackupStores.MaxSinglePut) throw new R2Exception($"R2 PutObject: {size} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
         var reply = client.PutFile("PutObject", path, file, md5Hex, "application/octet-stream", ifNoneMatch: true);
         if (reply.Status == 412) return false;
-        R2Client.Expect(reply, "PutObject");
+        client.Expect(reply, "PutObject");
         return true;
     }
 
@@ -120,14 +125,14 @@ public sealed class R2BackupStore : IBackupStore
         [.. client.Objects(BackupStores.CheckKey(prefix, prefix: true)).Select(o => new BackupObject(o.Key, o.Length, o.ModifiedUtc, o.Md5))];
 
     public void Get(string key, string toFile) =>
-        R2Client.Expect(client.GetFile("GetObject", client.ObjectPath(BackupStores.CheckKey(key)), toFile), "GetObject");
+        client.Expect(client.GetFile("GetObject", client.ObjectPath(BackupStores.CheckKey(key)), toFile), "GetObject");
 
     /// <summary>R2 answers 204 to a DELETE of a missing key; a 404 is no delete (a wrong bucket) and throws, as do a 5xx and a 429 that outlasted the tries.</summary>
     public bool Delete(string key)
     {
         var reply = client.Call("DeleteObject", HttpMethod.Delete, client.ObjectPath(BackupStores.CheckKey(key)), []);
         if (reply.Status is >= 400 and < 500 and not 404 and not 429) return false;
-        R2Client.Expect(reply, "DeleteObject");
+        client.Expect(reply, "DeleteObject");
         return true;
     }
 }

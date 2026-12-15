@@ -74,7 +74,7 @@ public sealed class R2PhotoStore : IPhotoStore
     {
         var reply = client.Call("HeadObject", HttpMethod.Head, client.ObjectPath(KeyOf(account, name)), []);
         if (client.Missing(reply, "HeadObject", "photos/")) return null;
-        R2Client.Expect(reply, "HeadObject");
+        client.Expect(reply, "HeadObject");
         if (reply.Length is not { } length || reply.Modified is not { } modified) throw new R2Exception("R2 HeadObject: the answer has no Content-Length or Last-Modified");
         return new PhotoInfo(name, length, modified, R2Client.Md5Of(reply.ETag));
     }
@@ -83,7 +83,7 @@ public sealed class R2PhotoStore : IPhotoStore
     {
         var reply = client.Call("GetObject", HttpMethod.Get, client.ObjectPath(KeyOf(account, name)), []);
         if (client.Missing(reply, "GetObject", "photos/")) return null;
-        R2Client.Expect(reply, "GetObject");
+        client.Expect(reply, "GetObject");
         return reply.Body;
     }
 
@@ -92,7 +92,7 @@ public sealed class R2PhotoStore : IPhotoStore
         var reply = client.Call("PutObject", HttpMethod.Put, client.ObjectPath(KeyOf(account, name)), [], bytes, ContentType(name), md5: true, ifNoneMatch: !overwrite);
         // a 412 after a retry may be our own first attempt that did land: the bytes are then the same ones, so "exists" is still true
         if (!overwrite && reply.Status == 412) return false;
-        R2Client.Expect(reply, "PutObject");
+        client.Expect(reply, "PutObject");
         return true;
     }
 
@@ -102,8 +102,8 @@ public sealed class R2PhotoStore : IPhotoStore
         var path = client.ObjectPath(KeyOf(account, name));
         var head = client.Call("HeadObject", HttpMethod.Head, path, []);
         if (client.Missing(head, "HeadObject", "photos/")) return false;
-        R2Client.Expect(head, "HeadObject");
-        R2Client.Expect(client.Call("DeleteObject", HttpMethod.Delete, path, []), "DeleteObject");
+        client.Expect(head, "HeadObject");
+        client.Expect(client.Call("DeleteObject", HttpMethod.Delete, path, []), "DeleteObject");
         return true;
     }
 
@@ -131,15 +131,15 @@ public sealed class R2PhotoStore : IPhotoStore
     {
         var body = new XDocument(new XElement("Delete", new XElement("Quiet", "false"), batch.Select(k => new XElement("Object", new XElement("Key", k)))));
         var reply = client.Call("DeleteObjects", HttpMethod.Post, client.BucketPath, [("delete", "")], Encoding.UTF8.GetBytes(body.ToString(SaveOptions.DisableFormatting)), "application/xml", md5: true);
-        R2Client.Expect(reply, "DeleteObjects");
+        client.Expect(reply, "DeleteObjects");
         // a 200 can still carry per-key errors, be an error document, or say nothing: every key sent must be confirmed in a <Deleted>
         var root = R2Client.Parse(reply, "DeleteObjects").Root!;
-        if (root.Name.LocalName != "DeleteResult") throw new R2Exception($"R2 DeleteObjects: the answer is not a DeleteResult ({R2Client.Code(root.Name.LocalName)})");
+        if (root.Name.LocalName != "DeleteResult") throw new R2Exception($"R2 DeleteObjects: the answer is not a DeleteResult ({client.Code(root.Name.LocalName)})");
         var failed = root.Elements().Where(e => e.Name.LocalName == "Error").ToList();
         var deleted = root.Elements().Where(e => e.Name.LocalName == "Deleted").Select(e => e.Elements().FirstOrDefault(k => k.Name.LocalName == "Key")?.Value).ToHashSet();
         var unconfirmed = batch.Count(k => !deleted.Contains(k));
         if (failed.Count > 0 || unconfirmed > 0)
-            throw new R2Exception($"R2 DeleteObjects: {Math.Max(failed.Count, unconfirmed)} of {batch.Length} not deleted, {R2Client.Code(failed.FirstOrDefault()?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value)}".TrimEnd(',', ' '));
+            throw new R2Exception($"R2 DeleteObjects: {Math.Max(failed.Count, unconfirmed)} of {batch.Length} not deleted, {client.Code(failed.FirstOrDefault()?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value)}".TrimEnd(',', ' '));
     }
 
     public IEnumerable<long> Accounts()
