@@ -22,6 +22,9 @@ The person who runs the community server and checks backups and large claims by 
 **Planned downtime**:
 A restart the operator announces once with its time, so that players out hunting are told in the game and every page shows a banner.
 
+**Picture store**:
+Where the community server keeps the players' pictures: the data volume's `photos/` folder or, when the operator has set it up, a private bucket the server alone reads and writes; players see no difference.
+
 ## Backup
 
 **Backup tool**:
