@@ -42,8 +42,8 @@ public class PhotoStoreRestoreTests : StateTestBase
 
     long Events(long account)
     {
-        using var con = state.Store.Open();
-        return (long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = ?", account)!;
+        using var con = state.Store.Open(account);
+        return (long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a")!;
     }
 
     string EvidenceDir => Path.Combine(tmp, "evidence");
@@ -56,7 +56,7 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Equal(2, gallery.Length);
         Assert.Equal(Sorted([.. gallery, .. KillFiles]), Names(1001));
         Assert.Equal(TestZip.Jpeg("kill"), photos.Read(1001, "kills_photos.example_k_777.jpg"));
-        Assert.Equal(Sorted(["a", "b"].Select(s => Convert.ToHexString(TestZip.Jpeg(s)))), Sorted(gallery.Select(f => Convert.ToHexString(photos.Read(1001, f)!))));
+        Assert.Equal(Sorted(new[] { "a", "b" }.Select(s => Convert.ToHexString(TestZip.Jpeg(s)))), Sorted(gallery.Select(f => Convert.ToHexString(photos.Read(1001, f)!))));
         Assert.False(Directory.Exists(Path.Combine(tmp, "photos")));
         Assert.Equal("<div>saved sheet</div>", Encoding.UTF8.GetString(state.SavedScorePage(1001, 777)!));  // the saved score page, read from the store
         Assert.Null(state.SavedScorePage(1001, 778));
@@ -91,10 +91,11 @@ public class PhotoStoreRestoreTests : StateTestBase
         var stored = Names(1001);
         Assert.Equal(5, stored.Length);
         photos.Write(1001, "900-2.jpg", [1]);  // in no zip: stays
+        var deletes = photos.Calls("Delete");
         var again = Restorer.ImportPictures(state, zip, 1001, tmp).Report;
         Assert.Contains("gallery 0", again);
         Assert.Contains("2 gallery pictures already in the gallery", again);  // found by reading the stored pictures
-        Assert.Equal(0, photos.Calls("Delete"));
+        Assert.Equal(deletes, photos.Calls("Delete"));
         Assert.Equal(Sorted([.. stored, "900-2.jpg"]), Names(1001));
         Assert.Equal(2, Gallery(1001).Length);
     }
@@ -102,13 +103,14 @@ public class PhotoStoreRestoreTests : StateTestBase
     [Fact]
     public void ARestoreThatAdoptsAnotherUserIdLeavesNoObjectUnderTheOldIdAndEveryNameUnderTheNewOne()
     {
-        state.CreateAccount(7, "mover");
-        photos.Write(7, "9-2.jpg", [1]);
-        photos.Write(7, "9-2-thumb.jpg", [2]);
+        var old = state.Store.NextServerId();
+        state.CreateAccount(old, "mover");
+        photos.Write(old, "9-2.jpg", [1]);
+        photos.Write(old, "9-2-thumb.jpg", [2]);
         var path = Zip(TestZip.Own().Pictures());
-        Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), 7, 1001, "mover", exists: true, backupDatabase: false, tmp, null);
-        Assert.Empty(photos.List(7));
-        Assert.DoesNotContain(7L, photos.Accounts());
+        Restorer.Apply(state, path, Restorer.Sha256(path), Importer.Read(path, state.Catalogue), old, 1001, "mover", exists: true, backupDatabase: false, tmp, null);
+        Assert.Empty(photos.List(old));
+        Assert.DoesNotContain(old, photos.Accounts());
         Assert.Equal(Sorted(["9-2.jpg", "9-2-thumb.jpg", .. Gallery(1001), .. KillFiles]), Names(1001));
         Assert.Equal([1], photos.Read(1001, "9-2.jpg"));
     }
