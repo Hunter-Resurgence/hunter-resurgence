@@ -93,15 +93,15 @@ public sealed class R2PhotoStore : IPhotoStore
         return new PhotoInfo(name, length, modified, Md5Of(reply.ETag));
     }
 
-    /// <summary>A 404 means "no such picture" only when the bucket is there: a GET names the error (`NoSuchKey`; any other code, `NoSuchBucket` above all, throws), a HEAD has no body, so the first HEAD 404 is followed by one
-    /// HeadBucket, and a wrong bucket name throws instead of reading as an empty store (which would fall back to the local folder).</summary>
+    /// <summary>A 404 means "no such picture" only when the bucket is there: a GET names the error (`NoSuchKey`; any other code, `NoSuchBucket` above all, throws); a HEAD has no body, so the first HEAD 404 is followed by a one-key listing, and a bucket that is not there throws instead of reading as an empty store (which would fall back to the local folder).</summary>
     bool Missing(Reply reply, string operation)
     {
         if (reply.Status != 404) return false;
         if (reply.Body.Length > 0) return ErrorCode(reply) == "NoSuchKey" ? true : throw new R2Exception($"R2 {operation}: HTTP 404 {ErrorCode(reply)}".TrimEnd());
         if (!bucketKnown)
         {
-            Expect(Call("HeadBucket", HttpMethod.Head, $"/{config.Bucket}", []), "HeadBucket");
+            // a one-key listing, not HeadBucket: listing is a permission the store needs anyway, a token scoped to object read and write may lack HeadBucket
+            Expect(Call("ListObjectsV2", HttpMethod.Get, $"/{config.Bucket}", [("list-type", "2"), ("max-keys", "1"), ("prefix", "photos/")]), "ListObjectsV2");
             bucketKnown = true;
         }
         return true;

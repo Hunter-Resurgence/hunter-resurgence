@@ -162,19 +162,19 @@ public class R2PhotoStoreTests
     }
 
     [Fact]
-    public void AMissingBucketIsAnExceptionForEveryOperationAndHeadBucketIsAskedOnceWhenItIsThere()
+    public void AMissingBucketIsAnExceptionForEveryOperationAndTheBucketIsListedOnceWhenItIsThere()
     {
         var wrong = new R2PhotoStore(FakeR2.Config with { Bucket = "other" }, new HttpClient(bucket)) { Backoff = TimeSpan.Zero };
         Assert.Contains("NoSuchBucket", Assert.Throws<R2Exception>(() => wrong.Read(7, "a.jpg")).Message);
-        Assert.Contains("HeadBucket: HTTP 404", Assert.Throws<R2Exception>(() => wrong.Stat(7, "a.jpg")).Message);  // a HEAD answer has no body to name the error: the bucket is asked
+        Assert.Contains("ListObjectsV2: HTTP 404 NoSuchBucket", Assert.Throws<R2Exception>(() => wrong.Stat(7, "a.jpg")).Message);  // a HEAD answer has no body to name the error: the bucket is listed
         // a HEAD 404 has no body: the bucket is asked once, and a bucket that is not there throws
-        bucket.Fault = request => request.StartsWith("HEAD", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.NotFound) : null;
-        Assert.Contains("HeadBucket: HTTP 404", Assert.Throws<R2Exception>(() => store.Stat(7, "a.jpg")).Message);
+        bucket.Fault = request => request.StartsWith("HEAD", StringComparison.Ordinal) || request.StartsWith("GET ?", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.NotFound) : null;
+        Assert.Contains("ListObjectsV2: HTTP 404", Assert.Throws<R2Exception>(() => store.Stat(7, "a.jpg")).Message);
         bucket.Fault = null;
         bucket.Requests.Clear();
         Assert.Null(store.Stat(7, "a.jpg"));
         Assert.Null(store.Stat(7, "b.jpg"));
-        Assert.Single(bucket.Requests, "HEAD ?");
+        Assert.Single(bucket.Requests, "GET ?list-type=2&max-keys=1&prefix=photos%2F");
     }
 
     [Fact]
@@ -204,7 +204,7 @@ public class R2PhotoStoreTests
     public void DeletingAMissingNameIsFalseAndSendsNoDelete()
     {
         Assert.False(store.Delete(7, "no.jpg"));
-        Assert.Equal(["HEAD photos/7/no.jpg", "HEAD ?"], bucket.Requests);  // R2 answers 204 to a DELETE of a missing key: the HEAD says it was not there, the HeadBucket that the bucket is
+        Assert.Equal(["HEAD photos/7/no.jpg", "GET ?list-type=2&max-keys=1&prefix=photos%2F"], bucket.Requests);  // R2 answers 204 to a DELETE of a missing key: the HEAD says it was not there, a one-key listing that the bucket is
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public class R2PhotoStoreTests
     {
         Assert.Null(store.Read(7, "no.jpg"));
         Assert.Null(store.Stat(7, "no.jpg"));
-        Assert.Equal(["GET photos/7/no.jpg", "HEAD photos/7/no.jpg", "HEAD ?"], bucket.Requests);  // the HEAD 404 has no body: one HeadBucket says the bucket is there
+        Assert.Equal(["GET photos/7/no.jpg", "HEAD photos/7/no.jpg", "GET ?list-type=2&max-keys=1&prefix=photos%2F"], bucket.Requests);  // the HEAD 404 has no body: one listing says the bucket is there
     }
 
     [Fact]

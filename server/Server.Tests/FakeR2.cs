@@ -71,7 +71,6 @@ sealed class FakeR2 : HttpMessageHandler
             if (Fault?.Invoke($"{r.Method} {target}") is { } fault) return fault;
             if (key is not null) return Objectwise(r, key, body);
             if (path != $"/{Bucket}") return Error(HttpStatusCode.NotFound, "NoSuchBucket");
-            if (r.Method == HttpMethod.Head) return new HttpResponseMessage(HttpStatusCode.OK);  // HeadBucket
             if (r.Method == HttpMethod.Get) return List(query);
             if (r.Method == HttpMethod.Post && query.Any(q => q.Name == "delete")) return DeleteMany(body);
             return Error(HttpStatusCode.NotImplemented, "NotImplemented");
