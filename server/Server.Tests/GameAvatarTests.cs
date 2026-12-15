@@ -123,17 +123,17 @@ public class GameAvatarTests : StateTestBase
     {
         var photo = Take(Player, 1);
         var name = $"{Player}/avatar-game-{photo}.jpg";
-        Assert.NotNull(state.PhotoFile($"/photos/{name}"));  // the game's host
+        Assert.NotNull(state.PhotoBytes($"/photos/{name}"));  // the game's host
         Assert.True(state.SetAvatar(Player, 1000002));  // the player switches to a listed avatar
-        Assert.Null(state.PhotoFile($"/photos/{name}"));
+        Assert.Null(state.PhotoBytes($"/photos/{name}"));
         Assert.Equal(401, state.WebPhoto(name, null).Status);
         Assert.Equal(404, state.WebPhoto(name, ME).Status);
         var (owned, file, kept) = state.WebPhoto(name, Player);  // the settings page of the owner
         Assert.Equal((200, false), (owned, kept));
         Assert.NotNull(file);
-        Assert.NotNull(state.PhotoFile($"/photos/{name}", Player));
+        Assert.NotNull(state.PhotoBytes($"/photos/{name}", Player));
         Assert.True(state.SetAvatar(Player, null, game: true));  // chosen again: public again
-        Assert.NotNull(state.PhotoFile($"/photos/{name}"));
+        Assert.NotNull(state.PhotoBytes($"/photos/{name}"));
         var (again, _, open) = state.WebPhoto(name, null);
         Assert.Equal((200, true), (again, open));
     }
@@ -154,10 +154,10 @@ public class GameAvatarTests : StateTestBase
     {
         var photo = Take(Player, 1);
         var name = $"{Player}/avatar-game-{photo}.jpg";
-        Assert.NotNull(state.PhotoFile($"/photos/{name}"));
+        Assert.NotNull(state.PhotoBytes($"/photos/{name}"));
         using (var con = state.Store.Open())
             con.Exec("UPDATE accounts SET banned = 1 WHERE id = ?", Player);
-        Assert.Null(state.PhotoFile($"/photos/{name}"));  // the game's host
+        Assert.Null(state.PhotoBytes($"/photos/{name}"));  // the game's host
         Assert.Equal(401, state.WebPhoto(name, null).Status);  // the website's: no longer the open link it was
         Assert.Equal(404, state.WebPhoto(name, ME).Status);
     }

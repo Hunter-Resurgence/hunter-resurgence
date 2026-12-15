@@ -342,10 +342,10 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
 
         // Gallery/delete: an own photo only, its row and files
         Eq("false", await Api(Replay.GALLERY_DELETE, tokenA, "photo_id=3"));  // another player's
-        Assert.NotNull(state.PhotoFile("/photos/8/" + cameraFile));
+        Assert.NotNull(state.PhotoBytes("/photos/8/" + cameraFile));
         Eq("true", await Api(Replay.GALLERY_DELETE, tokenB, "photo_id=1"));
-        Assert.Null(state.PhotoFile("/photos/8/" + trophyFile));
-        Assert.Null(state.PhotoFile("/photos/8/" + trophyFile[..^".jpg".Length] + "-thumb.jpg"));
+        Assert.Null(state.PhotoBytes("/photos/8/" + trophyFile));
+        Assert.Null(state.PhotoBytes("/photos/8/" + trophyFile[..^".jpg".Length] + "-thumb.jpg"));
         Eq("false", await Api(Replay.GALLERY_DELETE, tokenB, "photo_id=1"));
         Eq("false", await Api(Replay.GALLERY_DELETE, tokenB, "photo_id=nope"));
         Eq("[3]", Ids((await Api(Replay.GALLERY_LIST, tokenB, "limit=1"))["photos"]!));
@@ -384,7 +384,7 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
         Assert.Null(KillPhoto());  // a screenshot is no kill's picture
         Eq("0", (await Api(Replay.GALLERY_LIST, tokenA, "user_id=8"))["total"]);
         Eq("0", (await Site())["total"]);
-        Assert.All(screenshots, path => Assert.NotNull(state.PhotoFile(path)));  // stored, only unlinked
+        Assert.All(screenshots, path => Assert.NotNull(state.PhotoBytes(path)));  // stored, only unlinked
 
         var trophy = Upload(2);
         Eq($"\"{BASE}{trophy}\"", KillPhoto());
