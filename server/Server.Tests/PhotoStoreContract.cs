@@ -26,6 +26,17 @@ public abstract class PhotoStoreContract
         Assert.True(info.Md5 is null || info.Md5 == Convert.ToHexStringLower(MD5.HashData(A)));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANameOf255BytesWritesAndReadsBack(bool overwrite)
+    {
+        var name = new string('k', 255 - ".jpg".Length) + ".jpg";
+        Assert.True(Store.Write(7, name, A, overwrite));
+        Assert.Equal(A, Store.Read(7, name));
+        Assert.Equal([name], Store.List(7).Select(p => p.Name));
+    }
+
     [Fact]
     public void OverwriteReplacesTheBytes()
     {
@@ -135,7 +146,24 @@ public abstract class PhotoStoreContract
     [InlineData("a\\b.jpg")]
     [InlineData("c:b.jpg")]
     [InlineData("a.tmp")]
-    public void ARefusedNameThrowsAndWritesNothing(string name)
+    [InlineData("a.jpg.part")]
+    [InlineData("%2E%2E")]  // the game host's path is not decoded
+    [InlineData("a%2Fb.jpg")]
+    [InlineData("a%.jpg")]
+    public void ARefusedNameThrowsAndWritesNothing(string name) => AssertRefused(name);
+
+    [Fact]
+    public void ANameOver255BytesIsRefusedAndOneOfExactly255IsNot()
+    {
+        AssertRefused(new string('a', 256));
+        AssertRefused(new string('a', 300) + ".jpg");
+        AssertRefused(new string('é', 128));  // 128 characters, 256 UTF-8 bytes
+        Assert.False(PhotoStores.ValidName(new string('é', 128)));
+        Assert.True(PhotoStores.ValidName(new string('é', 127) + "a"));
+        Assert.True(PhotoStores.ValidName(new string('a', 255)));
+    }
+
+    void AssertRefused(string name)
     {
         Assert.Throws<ArgumentException>(() => Store.Write(7, name, A));
         Assert.Throws<ArgumentException>(() => Store.Write(7, name, A, overwrite: false));
