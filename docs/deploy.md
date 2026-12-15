@@ -644,6 +644,25 @@ rclone sync r2:<bucket>/photos <folder> --max-delete 5000 --dry-run
 
 and without `--dry-run` when its list is right. `sync` follows deletions, so an account's deletion reaches the copy too (a copy that kept deleted pictures would contradict the privacy page's promise, `/your-data`), and `--max-delete` stops a bucket that was emptied by mistake from emptying the copy with it. One run reads every object once: about 295,000 reads, far inside the free reads of [Cost of the bucket](#cost-of-the-bucket).
 
+### When a deletion leaves pictures behind
+
+An account's deletion removes its pictures first and its rows after ([server.md](server.md#what-a-delete-keeps)). Two failures are possible, and only the second needs the operator:
+
+- **The pictures cannot be deleted** (the bucket is down, the key is refused): the deletion fails, the account and its rows stay, the log says `pictures of account <id> not deleted, delete refused`, and the player (or `admin revoke --delete`) tries again later. Nothing to clean up.
+- **The rows are gone and a second delete of the pictures fails** (a picture written between the two deletes, then the bucket failing): the account no longer exists, and the log and the review alert say `account <id> deleted but its pictures remain` and `Account <id> was deleted but its pictures could not be: remove its objects under photos/<id>/ once the store is back`. A deleted player's pictures are personal data, so remove them the same day. Find the lines and the id:
+
+```
+journalctl CONTAINER_NAME=web-server-1 --since -7d -g 'but its pictures remain'
+```
+
+Then, with `<id>` from the line (check that the bucket answers first: `docker compose exec -T server dotnet server.dll admin photos-check`):
+
+1. **In the bucket**, in the Cloudflare dashboard: **R2 object storage**, `<bucket>`, **Objects**, the folder `photos/`, the folder `<id>/`: select the folder and delete it (the dashboard removes the objects under it). The server's key is limited to the VPS's address and is not for the PC, so this is done with the dashboard, not with a tool on the PC.
+2. **On the disk**, if the folder still exists (the server deleted from the bucket first and so may not have reached it): `cd ~/web && docker compose exec -T server sh -c 'ls /data/photos/<id> 2>/dev/null | wc -l; rm -rf /data/photos/<id>'`. Only this one numbered folder: never `/data/photos` itself.
+3. **Check that nothing is left.** The dashboard's folder `photos/` no longer lists `<id>/` (reload the page). On the server, `cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --account <id>` must report no local file, nothing in the bucket for that account and no problem, and `docker compose exec -T server ls /data/photos/<id>` must say that it does not exist.
+
+If `photos-check` fails at `delete-many` (the batch delete an account's deletion uses), fix that first (the token's permission or address filter) or the next deletion leaves objects behind again.
+
 ### Cost of the bucket
 
 Cloudflare's price page of 2026-12: storage $0.015 per GB-month ($0.0185 from 2027-03-15 for an existing subscription; 10 GB a month are free); Class A operations (PUT, LIST, COPY) $4.50 per million (1 million free a month); Class B operations (GET, HEAD) $0.36 per million (10 million free a month); egress is free, and so are deletions. At 17 GB now and about 20 GB more a month that is about $0.1 a month today and about $1.2 a month after three months. The move itself is about 295,000 PUTs, inside the free Class A; the reads of the sampled traffic are about 1 million a month, inside the free Class B. The dashboard's R2 overview shows storage and the two classes of operations (with a delay of up to an hour), and **Billing**, **Billable Usage** the money; the alert of step 10 is the one that tells without looking.
