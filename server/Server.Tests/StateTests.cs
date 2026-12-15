@@ -192,12 +192,12 @@ public class InventoryTests : StateTestBase
         var receipt = Reply(receiptBody);
         Eq($"""[200, "storage#object", "{picture.Length}"]""", T(status, receipt["kind"], receipt["size"]));
         var media = new Uri((string)receipt["mediaLink"]!).AbsolutePath;
-        Assert.Equal(picture, File.ReadAllBytes(state.PhotoFile(media)!));
+        Assert.Equal(picture, state.PhotoBytes(media)!);
         Assert.Equal(404, state.UploadReply(ME, "upload_id=999", PhotoJpeg()).Status);
-        Assert.Null(state.PhotoFile("/photos/../state.db"));
+        Assert.Null(state.PhotoBytes("/photos/../state.db"));
         state.UploadReply(ME, new Uri((string)u11["thumb_url"]!).Query.TrimStart('?'), thumb);
-        Assert.Equal(thumb, File.ReadAllBytes(state.PhotoFile(media[..^".jpg".Length] + "-thumb.jpg")!));
-        Assert.Equal(picture, File.ReadAllBytes(state.PhotoFile(media)!));
+        Assert.Equal(thumb, state.PhotoBytes(media[..^".jpg".Length] + "-thumb.jpg")!);
+        Assert.Equal(picture, state.PhotoBytes(media)!);
     }
 
     [Fact]
@@ -1061,7 +1061,7 @@ public class DriveRelativePhotoNameTests : StateTestBase
         {
             Environment.CurrentDirectory = tmp;
             File.WriteAllText(Path.Combine(tmp, "secret.txt"), "x");
-            Assert.Null(state.PhotoFile($"/photos/{Path.GetPathRoot(tmp)![..2]}secret.txt"));
+            Assert.Null(state.PhotoBytes($"/photos/{Path.GetPathRoot(tmp)![..2]}secret.txt"));
         }
         finally
         {

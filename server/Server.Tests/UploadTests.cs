@@ -923,8 +923,8 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         Assert.Equal(6, Directory.GetFiles(moved).Length);  // the second backup's five pictures (the first's were replaced) and the photo taken here
         using (var con = state.Store.Open(1002))
             Assert.Equal(1L, (long)con.Scalar("SELECT COUNT(*) FROM photos WHERE account_id = $a AND file = '9-2.jpg'")!);
-        Assert.NotNull(state.PhotoFile("/photos/1002/9-2.jpg"));
-        Assert.Null(state.PhotoFile("/photos/1001/9-2.jpg"));
+        Assert.NotNull(state.PhotoBytes("/photos/1002/9-2.jpg"));
+        Assert.Null(state.PhotoBytes("/photos/1001/9-2.jpg"));
         Operator.Delete(1002);
         Assert.False(Directory.Exists(moved));
         Assert.False(Directory.Exists(first));

@@ -433,11 +433,11 @@ public class AccountIsolationTests : StateTestBase
         var media = new Uri((string)Reply(body)["mediaLink"]!).AbsolutePath;
         Assert.Matches(@"\A/photos/8/1-2-[0-9a-f]{32}\.jpg\z", media);
         var name = media["/photos/8/".Length..];
-        Assert.Equal(Path.Combine(tmp, "photos", "8", name), state.PhotoFile(media));
-        Assert.Null(state.PhotoFile("/photos/7/" + name));
-        Assert.Null(state.PhotoFile("/photos/8/../7/" + name));
-        Assert.Null(state.PhotoFile("/photos/" + name));
-        Assert.Null(state.PhotoFile("/photos/8/1-2.jpg"));  // the name before the token is no file
+        Assert.Equal(File.ReadAllBytes(Path.Combine(tmp, "photos", "8", name)), state.PhotoBytes(media));
+        Assert.Null(state.PhotoBytes("/photos/7/" + name));
+        Assert.Null(state.PhotoBytes("/photos/8/../7/" + name));
+        Assert.Null(state.PhotoBytes("/photos/" + name));
+        Assert.Null(state.PhotoBytes("/photos/8/1-2.jpg"));  // the name before the token is no file
         // A's own photo gets its own folder
         var own = Assert.Single(Hb(A, O("""{"event": 4, "hash": 5, "photo_type": 2}""")))!;
         Assert.Equal(200, state.UploadReply(A, new Uri((string)own["url"]!).Query.TrimStart('?'), PhotoJpeg()).Status);

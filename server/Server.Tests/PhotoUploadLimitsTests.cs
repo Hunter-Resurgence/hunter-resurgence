@@ -299,8 +299,8 @@ public class PhotoUploadLimitsTests : StateTestBase, IAsyncLifetime
         Assert.Equal(200, Upload(u11, thumb, "thumb_url"));
         Assert.Equal(404, Upload(u11, PhotoJpeg(160, 90, 4), "thumb_url"));
         var media = new Uri((string)Reply(body)["mediaLink"]!).AbsolutePath;
-        Assert.Equal(picture, File.ReadAllBytes(state.PhotoFile(media)!));
-        Assert.Equal(thumb, File.ReadAllBytes(state.PhotoFile(media[..^".jpg".Length] + "-thumb.jpg")!));
+        Assert.Equal(picture, state.PhotoBytes(media)!);
+        Assert.Equal(thumb, state.PhotoBytes(media[..^".jpg".Length] + "-thumb.jpg")!);
     }
 
     [Fact]

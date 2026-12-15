@@ -3386,19 +3386,21 @@ public sealed partial class State
 
     string AccountPhotos(long account) => Path.Combine(photosDir, account.ToString(CultureInfo.InvariantCulture));
 
-    /// <summary>GET &lt;PHOTO_PREFIX&gt;&lt;account id&gt;/&lt;name&gt; → stored file path or null. The URL names the account: a photo
-    /// is a public picture, shown by its link without a token. Null as for a removed picture when that account is banned or locked (<see cref="Store.Hidden"/>),
+    /// <summary>GET &lt;PHOTO_PREFIX&gt;&lt;account id&gt;/&lt;name&gt; → the (account, name) to read, or null; the store is not asked. The URL names the account: a photo
+    /// is a public picture, shown by its link without a token. Null as for a removed picture for a name the store refuses (<see cref="PhotoStores.ValidName"/>: a bad name is a 404 that reaches no store), and when that account is banned or locked (<see cref="Store.Hidden"/>),
     /// and for an in-game avatar picture (#1782) that is not the account's avatar now, unless `viewer` is the account itself.</summary>
-    public string? PhotoFile(string path, long? viewer = null)
+    public (long Account, string Name)? PhotoRef(string path, long? viewer = null)
     {
         var rest = path.StartsWith(PHOTO_PREFIX, StringComparison.Ordinal) ? path[PHOTO_PREFIX.Length..] : path;
         var slash = rest.IndexOf('/');
         if (slash < 0 || !long.TryParse(rest[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out var account))
             return null;
         var name = rest[(slash + 1)..];
-        var f = Path.Combine(AccountPhotos(account), name);
-        return name.IndexOfAny(['/', '\\', ':']) < 0 && File.Exists(f) && !Store.Hidden(account) && (viewer == account || !GameAvatarName.IsMatch(name) || IsCurrentAvatar(account, name)) ? f : null;  // ':' would make it drive-relative
+        return PhotoStores.ValidName(name) && !Store.Hidden(account) && (viewer == account || !GameAvatarName.IsMatch(name) || IsCurrentAvatar(account, name)) ? (account, name) : null;
     }
+
+    /// <summary>The bytes of <see cref="PhotoRef"/>'s picture; null for a refused name, a hidden or not-current one and a picture that is not stored. A store that fails throws: a failing bucket is a server error, never a missing picture.</summary>
+    public byte[]? PhotoBytes(string path, long? viewer = null) => PhotoRef(path, viewer) is var (account, name) ? Photos.Read(account, name) : null;
 
     // ---- Python dict/str semantics on JSON values
 
