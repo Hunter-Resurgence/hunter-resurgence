@@ -54,7 +54,7 @@ public sealed class R2PhotoStore : IPhotoStore
     const string Region = "auto", Service = "s3";
     const int Attempts = 3;
     const int DeleteBatch = 1000;
-    static readonly HttpClient Shared = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(30) };  // the connections are renewed so a changed DNS answer is picked up
+    static readonly HttpClient Shared = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };  // the connections are renewed so a changed DNS answer is picked up; a redirect is an error, never followed with the signed request
 
     readonly R2Config config;
     readonly HttpClient http;
@@ -176,7 +176,7 @@ public sealed class R2PhotoStore : IPhotoStore
         string? token = null;
         do
         {
-            var page = Parse(Page("photos/", "/", token), "ListObjectsV2").Root!;
+            var page = Listing(Page("photos/", "/", token));
             foreach (var folder in page.Elements().Where(e => e.Name.LocalName == "CommonPrefixes").SelectMany(e => e.Elements()).Where(e => e.Name.LocalName == "Prefix"))
                 if (folder.Value.Split('/') is ["photos", var id, ""] && long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var account))
                     ids.Add(account);
@@ -190,7 +190,7 @@ public sealed class R2PhotoStore : IPhotoStore
         string? token = null;
         do
         {
-            var page = Parse(Page(prefix, null, token), "ListObjectsV2").Root!;
+            var page = Listing(Page(prefix, null, token));
             foreach (var item in page.Elements().Where(e => e.Name.LocalName == "Contents"))
             {
                 string? Field(string name) => item.Elements().FirstOrDefault(e => e.Name.LocalName == name)?.Value;
@@ -211,6 +211,15 @@ public sealed class R2PhotoStore : IPhotoStore
         var reply = Call("ListObjectsV2", HttpMethod.Get, $"/{config.Bucket}", [.. query]);
         Expect(reply, "ListObjectsV2");
         return reply;
+    }
+
+    /// <summary>The root of a listing answer: anything but a `ListBucketResult` that says whether it is truncated is no listing (an error document in a 200 must not read as an empty bucket).</summary>
+    static XElement Listing(Reply reply)
+    {
+        var root = Parse(reply, "ListObjectsV2").Root!;
+        if (root.Name.LocalName != "ListBucketResult" || root.Elements().FirstOrDefault(e => e.Name.LocalName == "IsTruncated")?.Value is not ("true" or "false"))
+            throw new R2Exception("R2 ListObjectsV2: the answer is not a listing");
+        return root;
     }
 
     static string? Next(XElement page) =>

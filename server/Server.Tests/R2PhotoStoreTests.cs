@@ -177,6 +177,29 @@ public class R2PhotoStoreTests
         Assert.Single(bucket.Requests, "GET ?list-type=2&max-keys=1&prefix=photos%2F");
     }
 
+    [Theory]
+    [InlineData("<Error><Code>AccessDenied</Code></Error>")]  // a 200 that is an error document
+    [InlineData("<ListBucketResult/>")]  // no IsTruncated: not a listing
+    [InlineData("<ListBucketResult><IsTruncated>maybe</IsTruncated></ListBucketResult>")]
+    public void AListingAnswerThatIsNoListingThrowsInsteadOfReadingAsEmpty(string answer)
+    {
+        bucket.Seed("photos/7/a.jpg", A);
+        bucket.Fault = request => request.StartsWith("GET ?", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(answer) } : null;
+        Assert.Contains("not a listing", Assert.Throws<R2Exception>(() => store.List(7)).Message);
+        Assert.Contains("not a listing", Assert.Throws<R2Exception>(() => store.Accounts().ToList()).Message);
+        Assert.Contains("not a listing", Assert.Throws<R2Exception>(() => store.DeleteAccount(7)).Message);
+        Assert.Single(bucket.Objects);
+    }
+
+    [Fact]
+    public void ARedirectIsAnErrorAndTheSignedRequestIsNotSentAgain()
+    {
+        bucket.Fault = request => request.StartsWith("PUT", StringComparison.Ordinal)
+            ? new HttpResponseMessage(HttpStatusCode.TemporaryRedirect) { Headers = { Location = new Uri("https://elsewhere.test/x") } } : null;
+        Assert.Contains("HTTP 307", Assert.Throws<R2Exception>(() => store.Write(7, "a.jpg", A)).Message);
+        Assert.Single(bucket.Requests);
+    }
+
     [Fact]
     public void AGetThatIs404WithAnyCodeButNoSuchKeyThrows()
     {
