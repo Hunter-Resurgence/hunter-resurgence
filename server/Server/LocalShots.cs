@@ -477,15 +477,36 @@ public sealed partial class State
     /// With no kill, a gallery picture of what the file's name says (`imported`): a photo with no `kill_id`, its `saved` holding `imported`, the animal, reserve, local date and score text, so nothing counts it and no kill shows it.
     /// No store call is made inside a transaction (`review shots` approves up to 10 000 files in a row from its own process, and a slow store would hold the database's write lock against every player): the photo's id is taken in a short transaction
     /// of its own (a burnt id is harmless, ids never come back), the object is written with none open, then the transaction that checks the kill and the record inserts the row and commits.
-    /// An object written for a transaction that does not commit, or whose write failed, is deleted again (at worst an unlinked object stays, under an id nothing uses again).</summary>
+    /// An object written for a transaction that does not commit is deleted again, under <see cref="PhotoLock"/> (the account's deletion waits for it): a refusal whose delete fails fails the approval, since an object of a deleted account must not be left unnoticed;
+    /// after a failure the one that got here is the one reported (at worst an unlinked object stays, under an id nothing uses again).</summary>
     bool Attach(Db con, long account, ShotKill? kill, ShotName? imported, byte[] clean, string sha, long at)
     {
-        var backup = kill is not null && HasBackupPicture(account, kill);  // the store's half of the check, asked before the transaction
-        con.Begin();
-        var photo = NextPhotoId(con);
-        con.Commit();
-        var file = PhotoName(account, photo, TrophyShot.ToString(CultureInfo.InvariantCulture));
-        var done = false;
+        lock (PhotoLock(account))
+        {
+            if (!Store.AccountExists(account))  // deleted: nothing is written for it
+                return false;
+            var backup = kill is not null && HasBackupPicture(account, kill);  // the store's half of the check, asked before the transaction
+            con.Begin();
+            var photo = NextPhotoId(con);
+            con.Commit();
+            var file = PhotoName(account, photo, TrophyShot.ToString(CultureInfo.InvariantCulture));
+            bool done;
+            try { done = AttachRow(con, account, kill, imported, clean, file, photo, at, backup); }
+            catch
+            {
+                try { Photos.Delete(account, file); }
+                catch (Exception) { }  // the failure that got here is the one reported
+                throw;
+            }
+            if (!done)
+                Photos.Delete(account, file);
+            return done;
+        }
+    }
+
+    /// <summary>The write and the transaction of <see cref="Attach"/>: false (the object stays written; the caller deletes it) when the account is gone, the kill has a picture or the record was decided meanwhile.</summary>
+    bool AttachRow(Db con, long account, ShotKill? kill, ShotName? imported, byte[] clean, string file, long photo, long at, bool backup)
+    {
         try
         {
             Photos.Write(account, file, clean);
@@ -509,20 +530,13 @@ public sealed partial class State
                 return false;
             }
             con.Commit();
-            done = true;
             return true;
         }
         catch
         {
-            try { con.Rollback(); }  // the object is deleted below with no transaction open
+            try { con.Rollback(); }  // the object is deleted by the caller with no transaction open
             catch (Microsoft.Data.Sqlite.SqliteException) { }  // none was open (the write failed)
             throw;
-        }
-        finally
-        {
-            if (!done)
-                try { Photos.Delete(account, file); }
-                catch (Exception) { }  // the failure that got here is the one reported; at worst an unlinked object stays
         }
     }
 

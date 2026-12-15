@@ -199,10 +199,16 @@ public sealed partial class State
 
     /// <summary>`POST /account/avatar`: the player's avatar becomes the game's avatar `id`, or for null the imported picture (`game`: the in-game one). False, and nothing changed, for an id that is not in the list, a store avatar whose item the account does not own
     /// or for no such picture. A listed avatar also sets `gender` from its list entry; a picture keeps `gender` and `face` when the face is a 3D head of that gender (the head the player chose stays), else it gets that gender's default head.
-    /// It writes what a restore does: `avatar_url`, `face` (always a 3D face), `avatar` and `avatar_id` (the head's picture for a picture) where the account has them.</summary>
+    /// It writes what a restore does: `avatar_url`, `face` (always a 3D face), `avatar` and `avatar_id` (the head's picture for a picture) where the account has them. Under <see cref="PhotoLock"/>: the picture it names is not deleted while it is made the avatar.</summary>
     public bool SetAvatar(long account, long? id, bool game = false)
     {
-        var own = game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null;
+        lock (PhotoLock(account))
+            return SetAvatarTo(account, id, game ? GameAvatar(account)?.Name : HasImportedAvatar(account) ? ImportedAvatar : null);
+    }
+
+    /// <summary>The avatar of <see cref="SetAvatar"/> with the account's own picture `own` already known (null: it has none), which a caller that wrote or found it names without asking the store again.</summary>
+    bool SetAvatarTo(long account, long? id, string? own)
+    {
         if (id is null ? own is null : !AvatarsByUnlock(account)[true].Any(e => e.Id == id.Value)) return false;
         var url = id is { } listed ? ListedAvatarUrl(listed) : PhotoUrl(account, own!);
         var current = GenderOf(account);
@@ -213,18 +219,27 @@ public sealed partial class State
 
     /// <summary>The game uploaded the 242 x 242 thumbnail of a look-at-self picture (<see cref="UploadReply"/>): it becomes the account's in-game picture and its avatar (#1782), as choosing it does (<see cref="SetAvatar"/>: `face` and `gender` stay).
     /// Nothing happens for another size, for a photo that is no look-at-self picture, for the picture the avatar is made of already (the game's retry) or an older one (a late thumbnail), and within <see cref="GameAvatarEvery"/> of the last change, counted from its file's write time (a restart keeps it).
-    /// The older picture's file is removed. Returns whether the avatar changed.</summary>
+    /// The older picture's file is removed. Returns whether the avatar changed. The check and the adoption are one step under <see cref="PhotoLock"/>: two adoptions of one account never both pass the check, and a late one for an older picture finds the newer one.</summary>
     bool AdoptGamePicture(long account, long photo, byte[] thumbnail)
     {
         if (ShotJpeg.Size(thumbnail) is not (242, 242)) return false;
-        using (var con = Con(account))
-            if (con.Scalar("SELECT photo_type FROM photos WHERE account_id = $a AND id = ?", photo) is not LookAtSelf) return false;
-        if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - last.At < GameAvatarEvery)) return false;
-        return WriteGameAvatar(account, photo, thumbnail);
+        lock (PhotoLock(account))
+        {
+            if (!IsLookAtSelf(account, photo)) return false;
+            if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - last.At < GameAvatarEvery)) return false;
+            return WriteGameAvatar(account, photo, thumbnail);
+        }
     }
 
-    /// <summary>After a write of the picture `name` for the account: false, and the picture deleted again, when the account was deleted meanwhile. The deletion removes an account's rows first and its pictures after,
-    /// so a picture written while the account exists is removed by it, and one that came after is removed here; no write of a picture checks the account before and trusts it.</summary>
+    /// <summary>Is `photo` a look-at-self picture of the account (its row is there)?</summary>
+    bool IsLookAtSelf(long account, long photo)
+    {
+        using var con = Con(account);
+        return con.Scalar("SELECT photo_type FROM photos WHERE account_id = $a AND id = ?", photo) is LookAtSelf;
+    }
+
+    /// <summary>After a write of the picture `name` for the account: false, and the picture deleted again, when the account was deleted meanwhile. The account's deletion removes its rows first and takes <see cref="PhotoLock"/> for its picture passes,
+    /// so a writer that holds the lock either finds the account gone here and removes what it wrote, or is removed by the deletion's pass after it. A store that cannot delete throws: an erasure is never swallowed.</summary>
     bool StillThere(long account, string name)
     {
         if (Store.AccountExists(account))
@@ -233,16 +248,26 @@ public sealed partial class State
         return false;
     }
 
-    /// <summary>Store `jpeg` as the account's in-game picture of this photo, remove the older ones, and make it the avatar.</summary>
+    /// <summary>Store `jpeg` as the account's in-game picture of this photo, make it the avatar, then remove the older ones (never a newer one: only picture ids below this photo's go).
+    /// Under <see cref="PhotoLock"/>. The photo's row (the look-at-self picture it is made of) is checked before the write and again after it: a reset or a deletion that removed it takes the picture back, and the avatar is not published.
+    /// The new name is published before anything is deleted, with no store call in between that could fail: a stop or a failed listing leaves the avatar on a picture that exists (and an older one besides, which `GameAvatar` ignores).</summary>
     bool WriteGameAvatar(long account, long photo, byte[] jpeg)
     {
         var name = $"{GameAvatarPrefix}{photo}.jpg";
-        Photos.Write(account, name, jpeg);  // the new picture first: a stop before the older ones are deleted leaves two, and the newest wins (GameAvatar)
-        if (!StillThere(account, name))
-            return false;
-        foreach (var old in Photos.List(account, GameAvatarPrefix).Where(p => p.Name != name && p.Name.EndsWith(".jpg", StringComparison.Ordinal)))
-            Photos.Delete(account, old.Name);
-        return SetAvatar(account, null, game: true);
+        lock (PhotoLock(account))
+        {
+            if (!IsLookAtSelf(account, photo)) return false;
+            Photos.Write(account, name, jpeg);
+            if (!IsLookAtSelf(account, photo))
+            {
+                Photos.Delete(account, name);
+                return false;
+            }
+            var published = SetAvatarTo(account, null, name);
+            foreach (var old in Photos.List(account, GameAvatarPrefix).Where(p => GameAvatarName.Match(p.Name) is { Success: true } m && long.Parse(m.Groups[1].Value) < photo))
+                Photos.Delete(account, old.Name);
+            return published;
+        }
     }
 
     /// <summary>`admin avatars --from-game [--account &lt;id&gt;] [--apply]` (#1782): an account whose avatar is one of the game's list (the default included) and that took a look-at-self picture gets its newest one as its avatar (<see cref="SetAvatar"/>); an account with its own picture (imported, in game or any other address) keeps it, a banned or locked one is left alone. An account that has an in-game picture already is skipped, so a later run never overrides a player who switched back to a listed avatar.
@@ -270,13 +295,16 @@ public sealed partial class State
             }
             if (picture is null) continue;
             took++;
-            if (GameAvatar(account) is not null) { kept++; continue; }  // it has its in-game picture already (or switched back to a listed avatar later): never override that choice
-            if (new ItemCatalogue(items, avatars).AvatarId(url) is null) kept++;
-            else if (Store.Hidden(account)) hidden++;
-            else
+            lock (PhotoLock(account))  // the check and the write are one step with this process's other writers of the account's pictures
             {
-                set++;
-                lines.Add($"{account} {Store.HandleOf(account)} {(apply && WriteGameAvatar(account, photo, picture) ? "set" : "would set")} the picture of photo {photo}");
+                if (GameAvatar(account) is not null) { kept++; continue; }  // it has its in-game picture already (or switched back to a listed avatar later): never override that choice
+                if (new ItemCatalogue(items, avatars).AvatarId(url) is null) kept++;
+                else if (Store.Hidden(account)) hidden++;
+                else
+                {
+                    set++;
+                    lines.Add($"{account} {Store.HandleOf(account)} {(apply && WriteGameAvatar(account, photo, picture) ? "set" : "would set")} the picture of photo {photo}");
+                }
             }
         }
         lines.Add($"{(apply ? "set" : "would set")}: {set} account(s) with a listed avatar; {took} took a picture, {kept} keep their own picture, {hidden} banned or locked left alone");
@@ -287,18 +315,21 @@ public sealed partial class State
     /// <see cref="BackfillGameAvatars"/> would give back. `face` and `gender` stay (the body does not change). Returns what was removed.</summary>
     public string ResetAvatar(long account)
     {
-        var removed = Photos.Delete(account, ImportedAvatar) ? 1 : 0;
-        foreach (var p in Photos.List(account, GameAvatarPrefix).Where(p => GameAvatarName.IsMatch(p.Name)))
-            removed += Photos.Delete(account, p.Name) ? 1 : 0;
-        List<object[]> photos;
-        using (var con = Con(account))
-            photos = con.Rows("SELECT id FROM photos WHERE account_id = $a AND photo_type = ?", LookAtSelf);
-        foreach (var row in photos)
-            DeletePhoto(account, (long)row[0]);
-        Store.SetAvatar(account, ListedAvatarUrl(DefaultAvatar), null);
-        Photos.Write(account, ResetMarker, []);
-        StillThere(account, ResetMarker);
-        return $"{account} {Store.HandleOf(account)}: the default avatar again; {removed} own picture(s) and {photos.Count} look-at-self photo(s) removed";
+        lock (PhotoLock(account))  // no adoption of an in-game picture is in flight while its pictures and photos go
+        {
+            var removed = Photos.Delete(account, ImportedAvatar) ? 1 : 0;
+            foreach (var p in Photos.List(account, GameAvatarPrefix).Where(p => GameAvatarName.IsMatch(p.Name)))
+                removed += Photos.Delete(account, p.Name) ? 1 : 0;
+            List<object[]> photos;
+            using (var con = Con(account))
+                photos = con.Rows("SELECT id FROM photos WHERE account_id = $a AND photo_type = ?", LookAtSelf);
+            foreach (var row in photos)
+                DeletePhoto(account, (long)row[0]);
+            Store.SetAvatar(account, ListedAvatarUrl(DefaultAvatar), null);
+            Photos.Write(account, ResetMarker, []);
+            StillThere(account, ResetMarker);
+            return $"{account} {Store.HandleOf(account)}: the default avatar again; {removed} own picture(s) and {photos.Count} look-at-self photo(s) removed";
+        }
     }
 
     long GenderOf(long account) => Store.FindAccountJson(account)?["gender"] is { } g && Py.IsNum(g) ? Py.L(g) : 0;
@@ -333,10 +364,11 @@ public sealed partial class State
             if (!IsListedAvatar(url) && OwnPictureName(account, url) is null && ImportedAvatarEnd(url) is { } end  // this server's own pictures are no original-site links: no store call for them
                 && Photos.List(account, "images_").FirstOrDefault(p => p.Name.EndsWith(Importer.CleanName(end), StringComparison.Ordinal)) is { } file
                 && Photos.Read(account, file.Name) is { } bytes)
-            {
-                Photos.Write(account, ImportedAvatar, bytes);
-                Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
-            }
+                lock (PhotoLock(account))
+                {
+                    Photos.Write(account, ImportedAvatar, bytes);
+                    Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
+                }
     }
 
     /// <summary>Once, at start: an account whose `avatar_url` is an avatar of the list under another address (the original's avatar host, which the game no longer reaches) gets this server's address
@@ -426,15 +458,20 @@ public sealed partial class State
             else if (dry) result = $"would fetch the avatar of user {uid}";
             else if (await links.Download(AvatarFetchUrl(uid)) is not { } bytes) result = "fetch failed";
             else
-            {
-                Photos.Write(account, ImportedAvatar, bytes.ToArray());
-                if (StillThere(account, ImportedAvatar))
+                lock (PhotoLock(account))  // after the download: no await under the lock
                 {
-                    Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), DefaultFace(GenderOf(account)), null);
-                    result = "set";
+                    if (Photos.Stat(account, ResetMarker) is not null) result = "reset meanwhile";  // an admin reset it while the picture was fetched: no picture back
+                    else
+                    {
+                        Photos.Write(account, ImportedAvatar, bytes.ToArray());
+                        if (StillThere(account, ImportedAvatar))
+                        {
+                            Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), DefaultFace(GenderOf(account)), null);
+                            result = "set";
+                        }
+                        else result = "account deleted meanwhile";
+                    }
                 }
-                else result = "account deleted meanwhile";
-            }
             lines.Add($"{account} {handle} {result}");
         }
         return lines;

@@ -41,7 +41,15 @@ public sealed partial class State
     // deleted meanwhile (here or by the command line) never pass to another account that takes its id again the same day
     Dictionary<long, (int Reads, int Peak, long Born)> readDays = [];
     long readDay = long.MinValue;
-    readonly Dictionary<long, List<(double At, long Bytes)>> photosSent = [];
+    readonly Dictionary<long, List<PhotoCharge>> photosSent = [];
+
+    /// <summary>One counted upload (when, how many bytes): a class, so that giving it back removes this one and never another of the same size.</summary>
+    sealed class PhotoCharge(double at, long bytes)
+    {
+        public readonly double At = at;
+        public readonly long Bytes = bytes;
+    }
+
     // the room kept for the picture of each photo whose thumbnail came first (by photo id), under readTimes' lock; a day at most
     readonly Dictionary<long, (long Account, double At)> photoRoom = [];
 
@@ -181,11 +189,12 @@ public sealed partial class State
         }
     }
 
-    /// <summary>Admit one game photo upload of `bytes` (photo `photoId`, by the account) and count it: false, nothing counted, past <see cref="PhotoDayCaps"/> (uploads or bytes) in the last day (`capped` says so, the caller
+    /// <summary>Admit one game photo upload of `bytes` (photo `photoId`, by the account) and count it: null, nothing counted, past <see cref="PhotoDayCaps"/> (uploads or bytes) in the last day (`capped` says so, the caller
     /// alerts) or, when the pictures are on the local disk, when the data volume would keep less than <see cref="ShotMinFreeBytes"/> free (an object store has no such gate). Every thumbnail stored before its picture holds a reservation of one upload and <see cref="PhotoDayCaps"/>'s `Picture` bytes (a picture is
-    /// at most that), on the caps and on the volume, until its picture is admitted (which consumes it) or a day passes: no upload, thumbnail or picture, is admitted into what another photo's reservation holds, so a thumbnail
-    /// never displaces a picture, however thumbnails and pictures interleave. The count, the check and the reservation are one step under the lock. No alert here: the caller raises it (<see cref="Refused"/>, not a refused read for rule A).</summary>
-    bool PhotoAdmit(long account, long photoId, long bytes, bool thumbnailFirst, out bool capped)
+    /// at most that), on the caps and on the volume, until its picture is linked (<see cref="PhotoRelease"/>) or a day passes: no upload, thumbnail or picture, is admitted into what another photo's reservation holds, so a thumbnail
+    /// never displaces a picture, however thumbnails and pictures interleave. The count, the check and the reservation are one step under the lock. No alert here: the caller raises it (<see cref="Refused"/>, not a refused read for rule A).
+    /// Returns how to undo this admission and only it (its own count, and the reservation only if this admission made it), null for a refusal. The callers of one account's pictures take <see cref="PhotoLock"/>, so two admissions of one photo never overlap.</summary>
+    Action? PhotoAdmit(long account, long photoId, long bytes, bool thumbnailFirst, out bool capped)
     {
         capped = false;
         lock (readTimes)
@@ -199,13 +208,23 @@ public sealed partial class State
             var held = photoRoom.Count(r => r.Value.Account == account) - (photoRoom.TryGetValue(photoId, out var mine) && mine.Account == account ? 1 : 0);  // other photos' reservations of this account
             var reserve = thumbnailFirst ? 1 : 0;
             if (sent.Count + held + reserve + 1 > PhotoDayCaps.Uploads || sent.Sum(s => s.Bytes) + (held + reserve) * PhotoDayCaps.Picture + bytes > PhotoDayCaps.Bytes)
-                return !(capped = true);
+            {
+                capped = true;
+                return null;
+            }
             if (Photos is DiskPhotoStore && !ShotDiskRoom(bytes + (photoRoom.Count - own + reserve) * PhotoDayCaps.Picture))
-                return false;
-            if (thumbnailFirst) photoRoom[photoId] = (account, now);
-            else photoRoom.Remove(photoId);
-            sent.Add((now, bytes));
-            return true;
+                return null;
+            var reserved = thumbnailFirst && photoRoom.TryAdd(photoId, (account, now));
+            var charge = new PhotoCharge(now, bytes);
+            sent.Add(charge);
+            return () =>
+            {
+                lock (readTimes)
+                {
+                    if (reserved) photoRoom.Remove(photoId);
+                    photosSent.GetValueOrDefault(account)?.Remove(charge);
+                }
+            };
         }
     }
 
@@ -214,17 +233,6 @@ public sealed partial class State
     {
         lock (readTimes)
             photoRoom.Remove(photoId);
-    }
-
-    /// <summary>Undo a <see cref="PhotoAdmit"/> of `bytes` whose file was never written (and the reservation it made, when `thumbnailFirst`).</summary>
-    void PhotoGiveBack(long account, long photoId, long bytes, bool thumbnailFirst)
-    {
-        lock (readTimes)
-        {
-            if (thumbnailFirst) photoRoom.Remove(photoId);
-            if (photosSent.TryGetValue(account, out var sent) && sent.FindLastIndex(s => s.Bytes == bytes) is >= 0 and var at)
-                sent.RemoveAt(at);
-        }
     }
 
     /// <summary>The bytes the volume keeps for the pictures of the thumbnails stored before them (<see cref="PhotoAdmit"/>), for the writes that are not game photos.</summary>

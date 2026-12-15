@@ -55,13 +55,16 @@ public sealed partial class State
                 if (OldPhotoName.Match(old) is not { Success: true } m)
                     continue;
                 var name = PhotoName(account, (long)r[0], m.Groups[1].Value);
-                foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
-                    if (Photos.Read(account, from) is { } bytes)
-                    {
-                        Photos.Write(account, to, bytes);
-                        Photos.Delete(account, from);
-                    }
-                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, (long)r[0]);
+                lock (PhotoLock(account))
+                {
+                    foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
+                        if (Photos.Read(account, from) is { } bytes)
+                        {
+                            Photos.Write(account, to, bytes);
+                            Photos.Delete(account, from);
+                        }
+                    con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, (long)r[0]);
+                }
             }
         }
     }
@@ -206,21 +209,25 @@ public sealed partial class State
         return new JsonObject { ["page"] = page, ["pages"] = pages, ["total"] = all.Count, ["rows"] = new JsonArray([.. rows.Select(r => (JsonNode?)r.Row)]) };
     }
 
-    /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos.</summary>
+    /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
+    /// and its name is never served other bytes.</summary>
     public bool DeletePhoto(long account, long photoId)
     {
-        using var con = Con(account);
-        con.Begin();
-        var row = con.Rows("SELECT file, photo_type FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
-        var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
-        con.Commit();
-        if (row is null) return found;
-        // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
-        string[] names = row[0] is string file ? [file, ThumbName(file)]
-            : row[1] is long type ? [.. Photos.List(account, $"{photoId}-{type}-").Select(p => p.Name).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n))] : [];
-        foreach (var name in names)
-            Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes
-        return found;
+        lock (PhotoLock(account))
+        {
+            using var con = Con(account);
+            con.Begin();
+            var row = con.Rows("SELECT file, photo_type FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+            var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
+            con.Commit();
+            if (row is null) return found;
+            // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
+            string[] names = row[0] is string file ? [file, ThumbName(file)]
+                : row[1] is long type ? [.. Photos.List(account, $"{photoId}-{type}-").Select(p => p.Name).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n))] : [];
+            foreach (var name in names)
+                Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes
+            return found;
+        }
     }
 
     /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.</summary>

@@ -17,9 +17,16 @@ public class PhotoStoreWritesTests : StateTestBase
     sealed class Flaky(MemoryPhotoStore inner) : IPhotoStore
     {
         public bool BreakWrites;
+        /// <summary>A write stores its object and then throws, as a store whose answer is lost does.</summary>
+        public bool ThrowAfterWrite;
         public TimeSpan Older;
         public ManualResetEventSlim Entered = new(false), Release = new(false);
         int armed;
+
+        /// <summary>The write of this name waits in the store until <see cref="WriteRelease"/> is set (<see cref="WriteEntered"/> says it is there), then throws when <see cref="FailHeldWrite"/>, else goes on.</summary>
+        public string? HoldWriteOf;
+        public bool FailHeldWrite;
+        public ManualResetEventSlim WriteEntered = new(false), WriteRelease = new(false);
 
         /// <summary>The next `Read`, whoever makes it, waits in the store until <see cref="Release"/> is set (<see cref="Entered"/> says it is there).</summary>
         public void HoldNextRead()
@@ -40,8 +47,20 @@ public class PhotoStoreWritesTests : StateTestBase
             }
             return inner.Read(account, name);
         }
-        public bool Write(long account, string name, byte[] bytes, bool overwrite = true) =>
-            BreakWrites ? throw new IOException("the store is down") : inner.Write(account, name, bytes, overwrite);
+        public bool Write(long account, string name, byte[] bytes, bool overwrite = true)
+        {
+            if (name == HoldWriteOf)
+            {
+                WriteEntered.Set();
+                WriteRelease.Wait();
+                if (FailHeldWrite)
+                    throw new IOException("the store went down late");
+            }
+            if (BreakWrites)
+                throw new IOException("the store is down");
+            var wrote = inner.Write(account, name, bytes, overwrite);
+            return ThrowAfterWrite ? throw new IOException("the answer of the store was lost") : wrote;
+        }
         public bool Delete(long account, string name) => inner.Delete(account, name);
         public IReadOnlyList<PhotoInfo> List(long account, string prefix = "") => [.. inner.List(account, prefix).Select(p => Aged(p)!)];
         public int DeleteAccount(long account) => inner.DeleteAccount(account);
@@ -71,6 +90,9 @@ public class PhotoStoreWritesTests : StateTestBase
     static long IdOf(JsonNode u11) => long.Parse(Query(u11).Split("upload_id=")[1].Split('&')[0]);
 
     (int Status, byte[] Body) Upload(long account, JsonNode u11, byte[] body, string part = "url") => state.UploadReply(account, Query(u11, part), body);
+
+    /// <summary>Give a request that is queued behind another's lock the time to get past it, if it could: a request that is not held up finishes within it.</summary>
+    static void Settle(Task task) => Task.WaitAny(task, Task.Delay(500));
 
     string?[] Files(long account)
     {
@@ -153,12 +175,31 @@ public class PhotoStoreWritesTests : StateTestBase
         var u11 = Ask(ME, 1);
         var picture = PhotoJpeg(fill: 1);
         var gate = memory.Hold("Write");
-        var uploads = Enumerable.Range(0, 2).Select(_ => Task.Run(() => Upload(ME, u11, picture).Status)).ToArray();
-        SpinWait.SpinUntil(() => memory.Calls("Write") == 2, TimeSpan.FromSeconds(30));
+        var first = Task.Run(() => Upload(ME, u11, picture).Status);
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 1, TimeSpan.FromSeconds(30));
+        var second = Task.Run(() => Upload(ME, u11, picture).Status);
+        Settle(second);
         gate.Set();
-        Assert.Equal(new[] { 200, 200 }, await Task.WhenAll(uploads));
-        Assert.Single(Names(ME));
+        Assert.Equal(new[] { 200, 200 }, await Task.WhenAll(first, second));
+        Assert.Equal(1, memory.Calls("Write"));  // the second found the first's object and wrote none
         Assert.Equal([state.PhotoName(ME, IdOf(u11), "2")], Files(ME));
+    }
+
+    [Fact]
+    public async Task TheLastSlotOfTheDayStillAnswersTheIdenticalRetryOfAnUploadInFlight()
+    {
+        state = Make(Path.Combine(tmp, "cap1.db"), 1);  // 1 upload a day
+        var u11 = Ask(ME, 1);
+        var picture = PhotoJpeg(fill: 1);
+        var gate = memory.Hold("Write");
+        var first = Task.Run(() => Upload(ME, u11, picture).Status);
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 1, TimeSpan.FromSeconds(30));
+        var retry = Task.Run(() => Upload(ME, u11, picture).Status);  // the game asks again with the same bytes while the first is still being stored
+        Settle(retry);
+        gate.Set();
+        Assert.Equal(new[] { 200, 200 }, await Task.WhenAll(first, retry));  // one count, two answers
+        Assert.Single(Names(ME));
+        Assert.Equal(404, Upload(ME, Ask(ME, 2), picture).Status);  // and the day is used up
     }
 
     [Fact]
@@ -180,18 +221,18 @@ public class PhotoStoreWritesTests : StateTestBase
     }
 
     [Fact]
-    public async Task AThumbnailThatReadTheRowUnlinkedHoldsNothingForAPictureLinkedBeforeItWasAdmitted()
+    public async Task AThumbnailHeldInItsFirstReadAsksForTheSlotsOfTheRowAsItIsWhenItsPictureWasQueuedBehindIt()
     {
-        state = Make(Path.Combine(tmp, "cap4.db"), 4);  // 4 uploads a day
-        var (p1, p2) = (Ask(ME, 1), Ask(ME, 2));
+        state = Make(Path.Combine(tmp, "cap2.db"), 2);  // 2 uploads a day: exactly a picture and its thumbnail
+        var p1 = Ask(ME, 1);
         store.HoldNextRead();
         var thumb = Task.Run(() => Upload(ME, p1, PhotoJpeg(160, 90, 2), "thumb_url").Status);  // it has read the row (unlinked) and waits in its first store call
         Assert.True(store.Entered.Wait(TimeSpan.FromSeconds(30)));
-        Assert.Equal(200, Upload(ME, p1, PhotoJpeg(fill: 1)).Status);  // the picture is stored and linked meanwhile
+        var picture = Task.Run(() => Upload(ME, p1, PhotoJpeg(fill: 1)).Status);  // the picture of the same photo comes meanwhile
+        Settle(picture);
         store.Release.Set();
-        Assert.Equal(200, await thumb);
-        Assert.Equal(200, Upload(ME, p2, PhotoJpeg(fill: 3)).Status);
-        Assert.Equal(200, Upload(ME, p2, PhotoJpeg(160, 90, 4), "thumb_url").Status);  // the fourth and last of the day: no reservation is left for the first photo
+        Assert.Equal(new[] { 200, 200 }, await Task.WhenAll(thumb, picture));  // the thumbnail's slots were its own and its picture's, whichever the row said when it was read
+        Assert.Equal(2, Names(ME).Length);
     }
 
     [Fact]
@@ -201,13 +242,62 @@ public class PhotoStoreWritesTests : StateTestBase
         var (p1, p2) = (Ask(ME, 1), Ask(ME, 2));
         var gate = memory.Hold("Write");
         var thumb = PhotoJpeg(160, 90, 2);
-        var both = Enumerable.Range(0, 2).Select(_ => Task.Run(() => Upload(ME, p1, thumb, "thumb_url").Status)).ToArray();
-        SpinWait.SpinUntil(() => memory.Calls("Write") == 2, TimeSpan.FromSeconds(30));
+        var first = Task.Run(() => Upload(ME, p1, thumb, "thumb_url").Status);
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 1, TimeSpan.FromSeconds(30));
+        var second = Task.Run(() => Upload(ME, p1, thumb, "thumb_url").Status);
+        Settle(second);
         gate.Set();
-        Assert.Equal(new[] { 200, 200 }, await Task.WhenAll(both));  // one object, one count, one reservation
+        Assert.Equal(new[] { 200, 200 }, await Task.WhenAll(first, second));  // one object, one count, one reservation
         Assert.Equal(200, Upload(ME, p2, PhotoJpeg(fill: 3)).Status);
         Assert.Equal(404, Upload(ME, p2, PhotoJpeg(160, 90, 4), "thumb_url").Status);  // 2 used and the picture of the first photo's thumbnail is held for
         Assert.Equal(200, Upload(ME, p1, PhotoJpeg(fill: 1)).Status);  // a thumbnail never displaces a picture
+    }
+
+    [Fact]
+    public async Task AThumbnailWhoseWriteFailsDoesNotTakeTheReservationOfTheOneThatStoredTheSamePart()
+    {
+        state = Make(Path.Combine(tmp, "cap3f.db"), 3);  // 3 uploads a day
+        var (p1, p2) = (Ask(ME, 1), Ask(ME, 2));
+        var gate = memory.Hold("Write");
+        memory.Fail("Write", new IOException("the store is down"), times: 1);  // the first write to arrive fails, the other goes on
+        var thumb = PhotoJpeg(160, 90, 2);
+        var both = Enumerable.Range(0, 2).Select(_ => Task.Run(() =>
+        {
+            try { return Upload(ME, p1, thumb, "thumb_url").Status; }
+            catch (IOException) { return 500; }
+        })).ToArray();
+        SpinWait.SpinUntil(() => memory.Calls("Write") >= 1, TimeSpan.FromSeconds(30));
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 2, TimeSpan.FromSeconds(1));  // a second upload that is not held up by the first joins it in the store
+        gate.Set();
+        Assert.Equal(new[] { 200, 500 }, (await Task.WhenAll(both)).Order());
+        Assert.Equal(200, Upload(ME, p2, PhotoJpeg(fill: 3)).Status);
+        Assert.Equal(404, Upload(ME, p2, PhotoJpeg(160, 90, 4), "thumb_url").Status);  // the thumbnail that stored holds its picture's slot
+        Assert.Equal(200, Upload(ME, p1, PhotoJpeg(fill: 1)).Status);
+    }
+
+    [Fact]
+    public async Task ALateFailedWriteGivesBackItsOwnChargeNotALaterUploadsOfTheSameSize()
+    {
+        state = Make(Path.Combine(tmp, "cap2t.db"), 2);  // 2 uploads a day
+        state.CreateAccount(Other, "other");
+        var start = Py.Now();
+        var now = start;
+        var (mine, c, d) = (Ask(ME, 1), Ask(ME, 2), Ask(ME, 3));
+        using (var con = state.Store.Open(Other))
+            con.Exec("INSERT INTO photos (id, account_id, photo_type, taker, ts) VALUES (900, $a, 2, ?, 1)", ME);  // a photo of Other's kill that ME's game took: stored in Other's folder, counted on ME
+        var picture = PhotoJpeg(fill: 1);
+        state.Clock = () => now;
+        store.HoldWriteOf = state.PhotoName(ME, IdOf(mine), "2");
+        store.FailHeldWrite = true;
+        var late = Task.Run(() => { try { return Upload(ME, mine, picture).Status; } catch (IOException) { return 500; } });
+        Assert.True(store.WriteEntered.Wait(TimeSpan.FromSeconds(30)));  // admitted at `now`, its write is in the store
+        now = start + 100;
+        Assert.Equal(200, state.UploadReply(ME, "uploadType=resumable&upload_id=900", picture).Status);  // another folder, so another lock: admitted at now + 100, the same size
+        store.WriteRelease.Set();
+        Assert.Equal(500, await late);
+        now = start + 86400 + 50;  // the first admission's day is over, the second's (at +100) is not
+        Assert.Equal(200, Upload(ME, c, picture).Status);
+        Assert.Equal(404, Upload(ME, d, picture).Status);  // the one that stored is still counted: it would have been admitted if the failed one's refund had taken it
     }
 
     [Fact]
@@ -221,6 +311,50 @@ public class PhotoStoreWritesTests : StateTestBase
         gate.Set();
         Assert.Equal(404, await upload);
         Assert.Empty(memory.List(Other));
+    }
+
+    /// <summary>What the account's deletion does to its pictures (#1858): its rows go, then its pictures, the pass under <see cref="State.PhotoLock"/>. Returns the pass, which waits for a writer that holds the lock.</summary>
+    Task Erase(long account)
+    {
+        state.Store.DeleteAccount(account);
+        return Task.Run(() => { lock (state.PhotoLock(account)) memory.DeleteAccount(account); });
+    }
+
+    [Fact]
+    public async Task AnUploadWhoseStoreStoresAndThenFailsLeavesNothingOfTheAccountDeletedMeanwhile()
+    {
+        var u11 = Ask(Other, 1);
+        var gate = memory.Hold("Write");
+        store.ThrowAfterWrite = true;
+        var upload = Task.Run(() => { try { return Upload(Other, u11, PhotoJpeg(fill: 1)).Status; } catch (IOException) { return 500; } });
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 1, TimeSpan.FromSeconds(30));
+        var erased = Erase(Other);  // the deletion's pass finds nothing yet: the object is not stored until the write returns
+        Settle(erased);
+        gate.Set();
+        Assert.Equal(500, await upload);
+        await erased;
+        Assert.Empty(memory.List(Other));  // the object the failing write stored is removed by the pass that waited for it
+    }
+
+    [Fact]
+    public async Task ANameOfADeletedPhotoIsNeverWrittenByAnUploadThatReadItMissingBeforeTheDelete()
+    {
+        var u11 = Ask(ME, 1);
+        var (mine, theirs) = (PhotoJpeg(fill: 1), PhotoJpeg(fill: 2));
+        store.HoldNextRead();
+        var slow = Task.Run(() => Upload(ME, u11, theirs).Status);  // it has read the row and finds no object: held in its first store call
+        Assert.True(store.Entered.Wait(TimeSpan.FromSeconds(30)));
+        var upload = Task.Run(() =>
+        {
+            var status = Upload(ME, u11, mine).Status;  // another upload of the same part, and the owner deletes the photo after it
+            Assert.True(state.DeletePhoto(ME, IdOf(u11)));
+            return status;
+        });
+        Settle(upload);
+        store.Release.Set();
+        await Task.WhenAll(slow, upload);
+        Assert.Empty(memory.List(ME));  // no object stays at the name of the deleted photo, so no link of it serves other bytes
+        Assert.Empty(Files(ME));
     }
 
     [Fact]
@@ -320,6 +454,62 @@ public class PhotoStoreWritesTests : StateTestBase
         Assert.Empty(Names(ME, $"{photo}-9-"));  // the photo and its thumbnail
         Assert.Empty(memory.Read(ME, "avatar-reset")!);
         Assert.Equal(["avatar-reset"], Names(ME));
+    }
+
+    string AvatarUrlOf(long account) => (string)state.Store.AccountJson(account)["avatar_url"]!;
+
+    [Fact]
+    public async Task TwoAdoptionsOfInGamePicturesNeverDeleteEachOtherAndTheNewerPhotoStaysWhicheverIsSlow()
+    {
+        var (a, b) = (Ask(ME, 1, 9), Ask(ME, 2, 9));  // the lower photo id, then the higher
+        Assert.Equal(200, Upload(ME, a, PhotoJpeg(256, 341, 1)).Status);
+        Assert.Equal(200, Upload(ME, b, PhotoJpeg(256, 341, 2)).Status);
+        store.Older = State.GameAvatarEvery + TimeSpan.FromMinutes(1);  // the five minutes are over for whatever is stored
+        store.HoldWriteOf = $"avatar-game-{IdOf(a)}.jpg";  // the lower one's adoption is held in writing its avatar
+        var slow = Task.Run(() => Upload(ME, a, PhotoJpeg(242, 242, 1), "thumb_url").Status);
+        Assert.True(store.WriteEntered.Wait(TimeSpan.FromSeconds(30)));
+        var fast = Task.Run(() => Upload(ME, b, PhotoJpeg(242, 242, 2), "thumb_url").Status);  // the higher one's adoption comes meanwhile
+        Settle(fast);
+        store.WriteRelease.Set();
+        Assert.Equal(new[] { 200, 200 }, await Task.WhenAll(slow, fast));
+        Assert.Equal([$"avatar-game-{IdOf(b)}.jpg"], GameAvatars());  // the delayed lower one did not delete the newer picture, nor take its place
+        Assert.Equal($"{BASE}/photos/{ME}/avatar-game-{IdOf(b)}.jpg", AvatarUrlOf(ME));
+    }
+
+    [Fact]
+    public async Task AResetThatFinishesWhileTheAvatarsWriteIsPendingIsNotUndoneByIt()
+    {
+        var u11 = Ask(ME, 1, 9);
+        Assert.Equal(200, Upload(ME, u11, PhotoJpeg(256, 341, 1)).Status);
+        store.HoldWriteOf = $"avatar-game-{IdOf(u11)}.jpg";
+        var adopt = Task.Run(() => Upload(ME, u11, PhotoJpeg(242, 242, 1), "thumb_url").Status);
+        Assert.True(store.WriteEntered.Wait(TimeSpan.FromSeconds(30)));
+        var reset = Task.Run(() => state.ResetAvatar(ME));
+        Settle(reset);
+        store.WriteRelease.Set();
+        await Task.WhenAll(adopt, reset);
+        Assert.Empty(GameAvatars());  // the reset removed it, or the adoption never published it
+        Assert.Equal($"{BASE}/media/avatar/256/1000000.png", AvatarUrlOf(ME));  // the default avatar again
+        Assert.Empty(Names(ME, $"{IdOf(u11)}-9-"));
+    }
+
+    [Fact]
+    public void AFailedListingAfterTheAvatarIsPublishedLeavesTheLinkOnAPictureThatExistsAndARetryKeepsALaterChoice()
+    {
+        Take(ME, 1);
+        store.Older = State.GameAvatarEvery + TimeSpan.FromMinutes(1);
+        var u11 = Ask(ME, 2, 9);
+        Assert.Equal(200, Upload(ME, u11, PhotoJpeg(256, 341, 2)).Status);
+        var thumb = PhotoJpeg(242, 242, 2);
+        memory.Fail("List", new IOException("the store is down"), skip: memory.Calls("List") + 1);  // the check passes, the listing after the write fails
+        Assert.Throws<IOException>(() => Upload(ME, u11, thumb, "thumb_url"));
+        memory.Heal("List");
+        var newest = $"avatar-game-{IdOf(u11)}.jpg";
+        Assert.Equal($"{BASE}/photos/{ME}/{newest}", AvatarUrlOf(ME));  // published before the older one was looked for, and the picture it names is there
+        Assert.NotNull(memory.Read(ME, newest));
+        Assert.True(state.SetAvatar(ME, 1000000));  // the player chooses a listed avatar
+        Assert.Equal(200, Upload(ME, u11, thumb, "thumb_url").Status);  // the game's retry
+        Assert.Equal($"{BASE}/media/avatar/256/1000000.png", AvatarUrlOf(ME));  // does not override the choice
     }
 
     // ---- delete, migrate

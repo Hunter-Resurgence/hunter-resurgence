@@ -280,6 +280,31 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestAnApprovalWhoseAccountIsDeletedWhileItsObjectIsWrittenFailsWhenTheObjectCannotBeDeleted()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = memory,
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        Kill(A, 1, 17, Rabbit);
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), Jpeg(fill: 7)));
+        var row = LastRow();
+        var gate = memory.Hold("Write");
+        memory.Fail("Delete", new IOException("the store cannot delete"));
+        var approval = Task.Run(() => state.AttachShot(row, 1, false));
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 1, TimeSpan.FromSeconds(30));
+        state.Store.DeleteAccount(A);  // its rows go while the object is written
+        var erased = Task.Run(() => { lock (state.PhotoLock(A)) memory.DeleteAccount(A); });  // and then the deletion's pass over its pictures (#1858), which waits for the approval
+        Task.WaitAny(erased, Task.Delay(500));
+        gate.Set();
+        await Assert.ThrowsAsync<IOException>(() => approval);  // the object of a deleted account that cannot be deleted is an error, never a refusal
+        await erased;
+        Assert.Empty(memory.List(A));  // the pass removes what the approval could not
+    }
+
+    [Fact]
     public void TestTheRoomKeptForGamePicturesIsNotTakenFromTheVolumeWhenTheyGoToAnotherStore()
     {
         state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)

@@ -725,65 +725,80 @@ public sealed partial class State
         return new JsonObject { ["duration"] = duration, ["distance"] = distance, ["data"] = data };
     }
 
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, object> photoLocks = new();
+
+    /// <summary>The lock of one account's pictures: every write and delete of them (<see cref="SavePhoto"/>, <see cref="DeletePhoto"/>, the avatar writes and deletes, <see cref="Attach"/>, and the account's deletion, which takes it around its picture passes)
+    /// runs its check, store call and link (or its delete) under it, as the database's write lock made them one step before the store calls left it. So two uploads of one part, a picture and its thumbnail, two avatar adoptions
+    /// and an upload and a delete never overlap in this process, and a writer that gets the lock after an account's deletion finds the account gone and writes nothing.
+    /// Order of locks: <see cref="ShotLock"/> -> this -> the database's write lock -> <see cref="DiskRoom"/> -> the caps' lock (<see cref="PhotoAdmit"/>); nobody takes this one while holding a later one.
+    /// It is held over store calls, so a slow store delays that account's own pictures only. The account is the owner of the folder written, also for a trophy shot another member's game took of his kill.</summary>
+    // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
+    internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
+
     /// <summary>Store an upload in <see cref="Photos"/> as <see cref="PhotoName"/>, once; return the file name, null if the id is unknown, the part (the picture or its thumbnail) is stored already with other bytes, or `admit` says no.
-    /// A part stored already with these very bytes (the game's retry of an upload whose reply it lost, or an upload of the same part that got there first) returns its name, without writing or asking `admit`; a main picture the row was never linked to
-    /// (the object was written, the link was not) is linked then and there. No store call is made inside a transaction: the row is read, then the part is written with `overwrite: false` (the store makes two uploads of one part never both write),
-    /// then the row's `file` is linked in a short transaction of its own. Neither step can leave a linked row without an object: a failure after the write leaves an unlinked object, which the game's retry links; a failed write throws (a server error) with nothing linked.
-    /// `admit(thumbnailFirst)` is asked for a part that would be stored; it charges the upload (and, on the local disk, checks the volume's room: <see cref="PhotoAdmit"/>) and returns how to give the charge back, null to refuse;
-    /// `thumbnailFirst` is a thumbnail whose picture is not linked yet, which also reserves the room of its picture. On the local disk the check and the write are one step for every writer (<see cref="DiskRoom"/>).
-    /// The charge goes back whenever the write did not store these bytes (a failure included); `undo(true)` gives back the count only: the upload that lost a race for the same part leaves the reservation to the one that won it.
-    /// The reservation of a thumbnail goes when its picture is linked (also when the link came while the thumbnail was being written, which the row says after the write).
-    /// A main part links `file` only while it is empty. A write for an account deleted meanwhile is deleted again (<see cref="StillThere"/>: the account's deletion removes its rows first and its pictures after, so a picture written while the account still exists is removed by it, and one written after is removed here).
-    /// A photo deleted while its upload is in flight leaves an unreferenced object, which the account's deletion removes; the name is never used again.</summary>
-    public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action<bool>?> admit, string part = "")
+    /// All under <see cref="PhotoLock"/> of the photo's owner: the row is read, a part stored already with these very bytes (the game's retry of an upload whose reply it lost, or the upload of the same part that got there first) returns its name,
+    /// without writing or asking `admit`, and a main picture the row was never linked to (the object was written, the link was not) is linked then and there. Otherwise `admit(thumbnailFirst)` charges the upload
+    /// (and, on the local disk, checks the volume's room: <see cref="PhotoAdmit"/>) and returns how to give that charge back, null to refuse; `thumbnailFirst` is a thumbnail whose picture is not linked yet, which also reserves the room of its picture.
+    /// On the local disk the check and the write are one step for every writer (<see cref="DiskRoom"/>). The part is written with `overwrite: false` (a writer of another process cannot replace it), then the exact row is read again and linked
+    /// in a short transaction of its own: no store call is made inside a transaction. A failed write throws (a server error) with nothing linked, and the charge goes back.
+    /// The row is gone after the write (the account's deletion removes rows first; a photo deleted by another process): the object is deleted again, the charge goes back, and nothing is linked, so a name that was deleted never serves other bytes.
+    /// The reservation of a thumbnail goes when its picture is linked. A main part links `file` only while it is empty. A link that fails after the write leaves an unlinked object, which the game's retry links without a second charge.</summary>
+    public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action?> admit, string part = "")
     {
-        var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
-        if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
-            return null;
         var account = con.Account!.Value;
-        var name = PhotoName(account, photoId, Py.Str(Py.FromSql(row[0])), part);
-        var linked = row[1] is not DBNull;
-        var stored = Photos.Read(account, name);
-        if (stored is null)
+        lock (PhotoLock(account))
         {
-            Action<bool>? undo;
-            bool wrote;
-            var first = part != "" && !linked;
-            lock (DiskRoom)
+            var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+            if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
+                return null;
+            var name = PhotoName(account, photoId, Py.Str(Py.FromSql(row[0])), part);
+            var stored = Photos.Read(account, name);
+            Action? undo = null;
+            var wrote = false;
+            if (stored is null)
             {
-                if ((undo = admit(first)) is null)
-                    return null;
-                try { wrote = Photos.Write(account, name, data, overwrite: false); }
-                catch
+                lock (DiskRoom)
                 {
-                    undo(false);
-                    throw;
+                    if ((undo = admit(part != "" && row[1] is DBNull)) is null)
+                        return null;
+                    try { wrote = Photos.Write(account, name, data, overwrite: false); }
+                    catch
+                    {
+                        undo();
+                        throw;
+                    }
+                }
+                if (!wrote)  // a writer of another process stored this part in between: the bytes decide, and this upload is not charged
+                {
+                    undo();
+                    if ((stored = Photos.Read(account, name)) is null)
+                        return null;
                 }
             }
-            if (!wrote)  // another upload of this part was stored in between: the bytes decide
+            if (stored is not null && !stored.AsSpan().SequenceEqual(data))
+                return null;
+            var now = con.Rows("SELECT file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();  // the exact row, after the write and before the link
+            if (now is null)
             {
-                undo(true);
-                if ((stored = Photos.Read(account, name)) is null)
-                    return null;
-            }
-            else if (!StillThere(account, name))  // the account was deleted while the part was written: nothing of it stays
-            {
-                undo(false);
+                if (wrote)
+                {
+                    undo!();
+                    Photos.Delete(account, name);  // a store that cannot delete fails the upload: nothing written for a gone photo or account stays unnoticed
+                }
                 return null;
             }
-            if (first && con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photoId) is string)
-                PhotoRelease(photoId);  // the picture was linked while this thumbnail was read and written: nothing is waiting for its room
+            if (part == "")
+            {
+                if (now[0] is DBNull)
+                {
+                    con.Begin();
+                    con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ? AND file IS NULL", name, photoId);
+                    con.Commit();
+                }
+                PhotoRelease(photoId);  // a thumbnail admitted before, with the picture not linked yet, holds nothing for it now
+            }
+            return name;
         }
-        if (stored is not null && !stored.AsSpan().SequenceEqual(data))
-            return null;
-        if (part == "" && !linked)
-        {
-            con.Begin();
-            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
-            con.Commit();
-            PhotoRelease(photoId);  // a thumbnail admitted meanwhile, with the picture not linked yet, holds nothing for it now
-        }
-        return name;
     }
 
     /// <summary>Apply an Inventory/move_multiple2 call in one transaction.
@@ -3347,14 +3362,11 @@ public sealed partial class State
         var owner = account;
         var capped = false;  // alerted once the transaction is done
         var id = 0L;
-        Action<bool>? Admit(bool thumbnailFirst)
+        Action? Admit(bool thumbnailFirst)
         {
-            if (!PhotoAdmit(account, id, data.Length, thumbnailFirst, out var over))
-            {
-                capped = over;
-                return null;
-            }
-            return countOnly => PhotoGiveBack(account, id, data.Length, thumbnailFirst && !countOnly);
+            var undo = PhotoAdmit(account, id, data.Length, thumbnailFirst, out var over);
+            capped = over;
+            return undo;
         }
         if (Py.IsDigit(photoId) && PhotoFits(data))
         {
