@@ -54,10 +54,11 @@ public sealed class R2PhotoStore : IPhotoStore
     const string Region = "auto", Service = "s3";
     const int Attempts = 3;
     const int DeleteBatch = 1000;
-    static readonly HttpClient Shared = new() { Timeout = TimeSpan.FromSeconds(30) };
+    static readonly HttpClient Shared = new(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(30) };  // the connections are renewed so a changed DNS answer is picked up; a redirect is an error, never followed with the signed request
 
     readonly R2Config config;
     readonly HttpClient http;
+    volatile bool bucketKnown;
 
     public R2PhotoStore(R2Config config, HttpClient? http = null)
     {
@@ -86,15 +87,30 @@ public sealed class R2PhotoStore : IPhotoStore
     public PhotoInfo? Stat(long account, string name)
     {
         var reply = Call("HeadObject", HttpMethod.Head, ObjectPath(KeyOf(account, name)), []);
-        if (reply.Status == 404) return null;
+        if (Missing(reply, "HeadObject")) return null;
         Expect(reply, "HeadObject");
-        return new PhotoInfo(name, reply.Length ?? 0, reply.Modified ?? default, Md5Of(reply.ETag));
+        if (reply.Length is not { } length || reply.Modified is not { } modified) throw new R2Exception("R2 HeadObject: the answer has no Content-Length or Last-Modified");
+        return new PhotoInfo(name, length, modified, Md5Of(reply.ETag));
+    }
+
+    /// <summary>A 404 means "no such picture" only when the bucket is there: a GET names the error (`NoSuchKey`; any other code, `NoSuchBucket` above all, throws); a HEAD has no body, so the first HEAD 404 is followed by a one-key listing, and a bucket that is not there throws instead of reading as an empty store (which would fall back to the local folder).</summary>
+    bool Missing(Reply reply, string operation)
+    {
+        if (reply.Status != 404) return false;
+        if (reply.Body.Length > 0) return ErrorCode(reply) == "NoSuchKey" ? true : throw new R2Exception($"R2 {operation}: HTTP 404 {ErrorCode(reply)}".TrimEnd());
+        if (!bucketKnown)
+        {
+            // a one-key listing, not HeadBucket: listing is a permission the store needs anyway, a token scoped to object read and write may lack HeadBucket
+            Expect(Call("ListObjectsV2", HttpMethod.Get, $"/{config.Bucket}", [("list-type", "2"), ("max-keys", "1"), ("prefix", "photos/")]), "ListObjectsV2");
+            bucketKnown = true;
+        }
+        return true;
     }
 
     public byte[]? Read(long account, string name)
     {
         var reply = Call("GetObject", HttpMethod.Get, ObjectPath(KeyOf(account, name)), []);
-        if (reply.Status == 404 && ErrorCode(reply) != "NoSuchBucket") return null;  // a wrong bucket name is a misconfiguration, not a missing picture
+        if (Missing(reply, "GetObject")) return null;
         Expect(reply, "GetObject");
         return reply.Body;
     }
@@ -113,7 +129,7 @@ public sealed class R2PhotoStore : IPhotoStore
     {
         var path = ObjectPath(KeyOf(account, name));
         var head = Call("HeadObject", HttpMethod.Head, path, []);
-        if (head.Status == 404) return false;
+        if (Missing(head, "HeadObject")) return false;
         Expect(head, "HeadObject");
         Expect(Call("DeleteObject", HttpMethod.Delete, path, []), "DeleteObject");
         return true;
@@ -144,9 +160,14 @@ public sealed class R2PhotoStore : IPhotoStore
         var body = new XDocument(new XElement("Delete", new XElement("Quiet", "false"), batch.Select(k => new XElement("Object", new XElement("Key", k)))));
         var reply = Call("DeleteObjects", HttpMethod.Post, $"/{config.Bucket}", [("delete", "")], Encoding.UTF8.GetBytes(body.ToString(SaveOptions.DisableFormatting)), "application/xml", md5: true);
         Expect(reply, "DeleteObjects");
-        var failed = Parse(reply, "DeleteObjects").Root!.Elements().Where(e => e.Name.LocalName == "Error").ToList();  // a 200 can still carry per-key errors
-        if (failed.Count > 0)
-            throw new R2Exception($"R2 DeleteObjects: {failed.Count} of {batch.Length} not deleted, {Code(failed[0].Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value)}");
+        // a 200 can still carry per-key errors, be an error document, or say nothing: every key sent must be confirmed in a <Deleted>
+        var root = Parse(reply, "DeleteObjects").Root!;
+        if (root.Name.LocalName != "DeleteResult") throw new R2Exception($"R2 DeleteObjects: the answer is not a DeleteResult ({Code(root.Name.LocalName)})");
+        var failed = root.Elements().Where(e => e.Name.LocalName == "Error").ToList();
+        var deleted = root.Elements().Where(e => e.Name.LocalName == "Deleted").Select(e => e.Elements().FirstOrDefault(k => k.Name.LocalName == "Key")?.Value).ToHashSet();
+        var unconfirmed = batch.Count(k => !deleted.Contains(k));
+        if (failed.Count > 0 || unconfirmed > 0)
+            throw new R2Exception($"R2 DeleteObjects: {Math.Max(failed.Count, unconfirmed)} of {batch.Length} not deleted, {Code(failed.FirstOrDefault()?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value)}".TrimEnd(',', ' '));
     }
 
     public IEnumerable<long> Accounts()
@@ -155,7 +176,7 @@ public sealed class R2PhotoStore : IPhotoStore
         string? token = null;
         do
         {
-            var page = Parse(Page("photos/", "/", token), "ListObjectsV2").Root!;
+            var page = Listing(Page("photos/", "/", token));
             foreach (var folder in page.Elements().Where(e => e.Name.LocalName == "CommonPrefixes").SelectMany(e => e.Elements()).Where(e => e.Name.LocalName == "Prefix"))
                 if (folder.Value.Split('/') is ["photos", var id, ""] && long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var account))
                     ids.Add(account);
@@ -169,7 +190,7 @@ public sealed class R2PhotoStore : IPhotoStore
         string? token = null;
         do
         {
-            var page = Parse(Page(prefix, null, token), "ListObjectsV2").Root!;
+            var page = Listing(Page(prefix, null, token));
             foreach (var item in page.Elements().Where(e => e.Name.LocalName == "Contents"))
             {
                 string? Field(string name) => item.Elements().FirstOrDefault(e => e.Name.LocalName == name)?.Value;
@@ -192,14 +213,31 @@ public sealed class R2PhotoStore : IPhotoStore
         return reply;
     }
 
+    /// <summary>The root of a listing answer: anything but a `ListBucketResult` that says whether it is truncated is no listing (an error document in a 200 must not read as an empty bucket).</summary>
+    static XElement Listing(Reply reply)
+    {
+        var root = Parse(reply, "ListObjectsV2").Root!;
+        if (root.Name.LocalName != "ListBucketResult" || root.Elements().FirstOrDefault(e => e.Name.LocalName == "IsTruncated")?.Value is not ("true" or "false"))
+            throw new R2Exception("R2 ListObjectsV2: the answer is not a listing");
+        return root;
+    }
+
     static string? Next(XElement page) =>
         page.Elements().FirstOrDefault(e => e.Name.LocalName == "IsTruncated")?.Value == "true"
             ? page.Elements().FirstOrDefault(e => e.Name.LocalName == "NextContinuationToken")?.Value is { Length: > 0 } token ? token : throw new R2Exception("R2 ListObjectsV2: a truncated page without a continuation token")
             : null;
 
+    static readonly XmlReaderSettings NoDtd = new() { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+
+    static XDocument Load(byte[] body)
+    {
+        using var reader = XmlReader.Create(new MemoryStream(body), NoDtd);
+        return XDocument.Load(reader);
+    }
+
     static XDocument Parse(Reply reply, string operation)
     {
-        try { return XDocument.Parse(Encoding.UTF8.GetString(reply.Body)); }
+        try { return Load(reply.Body); }
         catch (XmlException) { throw new R2Exception($"R2 {operation}: the answer is not XML"); }
     }
 
@@ -210,7 +248,7 @@ public sealed class R2PhotoStore : IPhotoStore
 
     static string? ErrorCode(Reply reply)
     {
-        try { return Code(XDocument.Parse(Encoding.UTF8.GetString(reply.Body)).Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value); }
+        try { return Code(Load(reply.Body).Root?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value); }
         catch (XmlException) { return null; }  // a HEAD answer or a proxy's page has no S3 error
     }
 
@@ -221,6 +259,22 @@ public sealed class R2PhotoStore : IPhotoStore
     }
 
     sealed record Reply(int Status, byte[] Body, string? ETag, long? Length, DateTime? Modified);
+
+    /// <summary>The body into one array of the announced length (a HEAD answer has none: its Content-Length is the object's).</summary>
+    static byte[] ReadBody(HttpMethod method, HttpResponseMessage response)
+    {
+        if (method == HttpMethod.Head) return [];
+        using var stream = response.Content.ReadAsStream();
+        if (response.Content.Headers.ContentLength is { } length and <= int.MaxValue)
+        {
+            var bytes = new byte[length];
+            stream.ReadExactly(bytes);
+            return bytes;
+        }
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        return buffer.ToArray();
+    }
 
     /// <summary>One signed request, tried up to <see cref="Attempts"/> times on a timeout, a connection error, a 5xx or a 429; the last answer is returned either way, a connection error throws.</summary>
     Reply Call(string operation, HttpMethod method, string path, (string Name, string Value)[] query, byte[]? body = null, string? contentType = null, bool md5 = false, bool ifNoneMatch = false)
@@ -256,18 +310,16 @@ public sealed class R2PhotoStore : IPhotoStore
                 request.Headers.TryAddWithoutValidation("x-amz-date", stamp);
                 request.Headers.TryAddWithoutValidation("Authorization", SigV4.Authorization(config.AccessKeyId, config.SecretAccessKey, Region, Service, method.Method, path, query, signed, sha, now));
                 using var response = http.Send(request);
-                using var stream = response.Content.ReadAsStream();
-                using var buffer = new MemoryStream();
-                stream.CopyTo(buffer);
+                var bytes = ReadBody(method, response);
                 var status = (int)response.StatusCode;
                 if (attempt < Attempts && (status >= 500 || status == 429))
                 {
                     Thread.Sleep(Backoff * attempt);
                     continue;
                 }
-                return new Reply(status, buffer.ToArray(), response.Headers.ETag?.Tag, response.Content.Headers.ContentLength, response.Content.Headers.LastModified?.UtcDateTime);
+                return new Reply(status, bytes, response.Headers.ETag?.Tag, response.Content.Headers.ContentLength, response.Content.Headers.LastModified?.UtcDateTime);
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or TimeoutException)
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or TimeoutException or EndOfStreamException)
             {
                 if (attempt == Attempts) throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})", e);
                 Thread.Sleep(Backoff * attempt);
