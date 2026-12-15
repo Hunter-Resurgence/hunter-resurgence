@@ -25,6 +25,8 @@ public sealed partial class State
     // the client often exits without disconnect: an open expedition with no heartbeat for this long has ended
     // (the client sends heartbeats about every 20 s)
     public const int HEARTBEAT_TIMEOUT = 120;
+    /// <summary>Seconds after its start a hunt that never had a heartbeat (`last_seen` null) is closed, at its start, with no distance (<see cref="CloseStale"/>): loading a reserve takes minutes on a slow PC, so this is far longer than <see cref="HEARTBEAT_TIMEOUT"/>; a first heartbeat after it reopens the hunt.</summary>
+    public const int NoHeartbeatTimeout = 1800;
     /// <summary>Seconds between the client's heartbeats, about (the comment above); `admin traffic` calls a silence of three of them a gap (<see cref="Traffic.DefaultGapSeconds"/>).</summary>
     public const int HEARTBEAT_INTERVAL = 20;
     /// <summary>The time of the stale checks and heartbeats; a test sets it.</summary>
@@ -209,9 +211,9 @@ public sealed partial class State
         if (events.OfType<JsonObject>().Any(e => Is(e["event"], 3)))
             NextKillId(con);
         con.Begin();
-        // a late heartbeat reopens the hunt a stale close ended at its last heartbeat (every other close ends elsewhere);
+        // a late heartbeat reopens the hunt a stale close ended at its last heartbeat, or at its start when it had none (every other close ends elsewhere);
         // its statistics are counted again when it closes, and its distance is the walk measured up to then, which goes on
-        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND end_ts = last_seen"
+        con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND (end_ts = last_seen OR last_seen IS NULL AND end_ts = start_ts)"
                  + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
         if (standingAt is { } at)
             Walk(con, now, at);
@@ -560,11 +562,13 @@ public sealed partial class State
                  at.X, at.Z, step <= gap * MaxSpeed ? step : 0, hunt[0]);
     }
 
-    /// <summary>End the open expedition at its last heartbeat if none came for HEARTBEAT_TIMEOUT before <paramref name="now"/>, with the walk measured as its distance
+    /// <summary>End the open expedition at its last heartbeat if none came for HEARTBEAT_TIMEOUT before <paramref name="now"/>, with the walk measured as its distance; one that never had a heartbeat, started
+    /// <see cref="NoHeartbeatTimeout"/> ago, ends at its start with distance 0 (an empty hunt, #1861)
     /// (call inside a transaction); true when it closed one (credit the hunterscore after the commit). A daily streak that started in it has it judged (<see cref="DailyHuntEnded"/>).</summary>
     public bool CloseStale(Db con, double now)
     {
         var closed = con.Exec($"UPDATE expeditions SET end_ts = last_seen, distance = COALESCE(distance, {WalkedMetres}) WHERE account_id = $a AND end_ts IS NULL AND last_seen < ?", now - HEARTBEAT_TIMEOUT) > 0;
+        closed |= con.Exec("UPDATE expeditions SET end_ts = start_ts, distance = 0 WHERE account_id = $a AND end_ts IS NULL AND last_seen IS NULL AND start_ts < ?", now - NoHeartbeatTimeout) > 0;
         if (closed)
             DailyHuntEnded(con);
         return closed;
@@ -2847,7 +2851,7 @@ public sealed partial class State
         using var con = Con(account);
         con.Begin();
         var now = Py.Now();
-        var closed = con.Exec($"UPDATE expeditions SET end_ts = COALESCE(last_seen, ?), distance = COALESCE(distance, {WalkedMetres}) WHERE account_id = $a AND end_ts IS NULL", now) > 0;
+        var closed = con.Exec($"UPDATE expeditions SET end_ts = COALESCE(last_seen, start_ts), distance = COALESCE(distance, {WalkedMetres}) WHERE account_id = $a AND end_ts IS NULL") > 0;  // no heartbeat: an empty hunt, not one that lasted until now (#1861)
         var tent = !hostTent && tentStart && Py.IsDigit(start) && long.TryParse(start, out var guid) && Py.IsDigit(reserve) && long.TryParse(reserve, out var web) && TentAt(con, guid, web) ? guid : (long?)null;
         long? location = null;
         if (tent is not null || hostTent)
@@ -3048,6 +3052,41 @@ public sealed partial class State
                 con.Commit();
         }
         lines.Add($"{total} stack(s) {(apply ? "deleted" : "to delete")}{(apply ? "" : ": dry run, nothing written; add --apply to write")}");
+        return lines;
+    }
+
+    /// <summary>`admin empty-hunts` (#1861): every closed hunt that never had a heartbeat (`last_seen` null) and does not end at its start ends there now, with distance 0 and its statistics made again (hunt time, the hunterscore),
+    /// so it counts 0 s like the ones <see cref="CloseStale"/> closes from now on. One JSON line per hunt before the change, `{account, hunt, start, oldEnd, oldDistance}`: the record that undoes the step (set `end_ts` to `oldEnd`,
+    /// `distance` to `oldDistance`, `stats` null), then a total line `{hunts, accounts, hoursRemoved, applied}`. Without `apply` nothing is written and no write lock is taken; `apply` changes each account in one
+    /// transaction that reads its hunts again, and a second run finds none. An open hunt is left to the timer.</summary>
+    public List<string> EmptyNoHeartbeatHunts(bool apply, long? only = null)
+    {
+        const string Find = "SELECT id, start_ts, end_ts, distance FROM expeditions WHERE account_id = $a AND end_ts IS NOT NULL AND last_seen IS NULL AND end_ts != start_ts ORDER BY id";
+        var (lines, hunts, accounts, removed) = (new List<string>(), 0, 0, 0.0);
+        foreach (var account in only is { } one ? [one] : Store.AccountIds())
+        {
+            using var con = Con(account);
+            var rows = con.Rows(Find);
+            if (rows.Count == 0)
+                continue;
+            if (apply)
+            {
+                con.Begin();
+                rows = con.Rows(Find);
+                con.Exec("UPDATE expeditions SET end_ts = start_ts, distance = 0, stats = NULL WHERE account_id = $a AND end_ts IS NOT NULL AND last_seen IS NULL AND end_ts != start_ts");
+                HunterscoreIn(con, account, closing: false);  // the hunt time of the statistics is read from the stored copy of each hunt
+                con.Commit();
+            }
+            foreach (var r in rows)
+            {
+                var (start, end) = (Convert.ToDouble(r[1]), Convert.ToDouble(r[2]));
+                removed += end - start;
+                lines.Add(new JsonObject { ["account"] = account, ["hunt"] = (long)r[0], ["start"] = (long)start, ["oldEnd"] = (long)end, ["oldDistance"] = Py.FromSql(r[3]) }.ToJsonString());
+            }
+            hunts += rows.Count;
+            accounts++;
+        }
+        lines.Add(new JsonObject { ["hunts"] = hunts, ["accounts"] = accounts, ["hoursRemoved"] = Math.Round(removed / 3600, 1), ["applied"] = apply }.ToJsonString());
         return lines;
     }
 
