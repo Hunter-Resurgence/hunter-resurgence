@@ -2,6 +2,7 @@
 // (<see cref="DiskPhotoStore"/>, today's layout) or in an object store.
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
@@ -37,6 +38,17 @@ public interface IPhotoStore
 
 public static class PhotoStores
 {
+    /// <summary>The store the settings ask for: the local `photos` folder of the data folder, or, with a `photo_store` block, the bucket with that folder behind it as the fallback while the pictures move (<see cref="FallbackPhotoStore"/>).
+    /// The one place it is made, so `serve` and every admin command share it (<see cref="Replay.LoadState"/>). Only the settings' own data folder gets the bucket: a command that works on a scratch copy of the
+    /// database (`boards-check`, `campaign-check`) gets a folder beside the copy, so a copy of the database never writes or deletes the real pictures.</summary>
+    public static IPhotoStore Open(JsonObject cfg, string dataDir)
+    {
+        var disk = new DiskPhotoStore(Path.Combine(dataDir, "photos"));
+        var own = cfg["data_dir"] is JsonValue d && d.TryGetValue<string>(out var configured)
+            && Path.TrimEndingDirectorySeparator(Path.GetFullPath(configured)) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDir));
+        return own && R2Config.Parse(cfg["photo_store"]) is { } r2 ? new FallbackPhotoStore(new R2PhotoStore(r2), disk) : disk;
+    }
+
     /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or one ending in `.tmp` (a store's own temporary file) is refused.</summary>
     public static bool ValidName(string name) =>
         name.Length > 0 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':']) < 0 && !name.EndsWith(".tmp", StringComparison.Ordinal);
