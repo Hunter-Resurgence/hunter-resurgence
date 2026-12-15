@@ -70,7 +70,7 @@ public static class DbBackup
         }
         if (store is null) return 0;
         var code = Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http);
-        Prune(store, folder, keep, output);
+        Prune(store, folder, keep, day, output);
         return code;
     }
 
@@ -85,13 +85,14 @@ public static class DbBackup
         File.Delete(copy);
     }
 
-    /// <summary>The newest `keepLocal` (keep_local: 1 or more, so the day's copy) daily copies stay, verified or not; an older one is deleted only when <see cref="OffsiteMarker.Verified"/> answers true now, with its own fresh Stat (#1872):
+    /// <summary>The newest `keepLocal` daily copies stay, verified or not, and so does the day's (a later-dated file, a clock that ran ahead, would otherwise push it out; the staging reset reads it);
+    /// an older one is deleted only when <see cref="OffsiteMarker.Verified"/> answers true now, with its own fresh Stat (#1872):
     /// a Stat that throws keeps it. Verified compares the file with its marker after the Stat, so a copy changed meanwhile stays. Then the markers whose copy is gone go.</summary>
-    static void Prune(IBackupStore store, string folder, int keepLocal, TextWriter output)
+    static void Prune(IBackupStore store, string folder, int keepLocal, string day, TextWriter output)
     {
         foreach (var name in Databases.Select(Path.GetFileNameWithoutExtension))
         {
-            foreach (var old in Dailies(folder, name!).Skip(keepLocal))
+            foreach (var old in Dailies(folder, name!).Skip(keepLocal).Where(f => Path.GetFileName(f) != $"{name}-{day}.db"))
             {
                 var verified = OffsiteMarker.Verified(store, old);
                 if (verified) Remove(old);

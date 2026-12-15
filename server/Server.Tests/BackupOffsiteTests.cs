@@ -468,6 +468,16 @@ public class BackupOffsiteTests : IDisposable
     }
 
     [Fact]
+    public void ALaterDatedCopyNeverPushesOutTheDaysCopy()
+    {
+        Daily("29991231", "from a clock that ran ahead");
+        KeepLocal(1);
+        Assert.Equal(0, Offsite(bak, "7", "--offsite"));
+        Assert.Equal([$"state-{Today}.db", $"state-{Today}.db.offsite", "state-29991231.db", "state-29991231.db.offsite"], Files());
+        Assert.DoesNotContain("backup prune", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ForeignFilesPreDeployCopiesAndTheirMarkersAreNeverTouchedAndAnOrphanMarkerGoes()
     {
         Olds(2);
