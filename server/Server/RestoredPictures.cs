@@ -248,7 +248,16 @@ public sealed partial class State
     /// the error reaches the operator, and `from` holds pictures no link serves. The rows hold file names only, so the links (built from the account id) follow.</summary>
     public void MovePhotos(long from, long to)
     {
-        foreach (var p in Photos.List(from))
+        IReadOnlyList<PhotoInfo> names;
+        try
+        {
+            names = Photos.List(from);
+        }
+        catch (Exception e) when (e is not ArgumentException)
+        {
+            throw new IOException($"the pictures of account {from} could not be listed to move them to {to}: {e.Message}", e);
+        }
+        foreach (var p in names)
         {
             try
             {

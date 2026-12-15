@@ -26,6 +26,17 @@ public abstract class PhotoStoreContract
         Assert.True(info.Md5 is null || info.Md5 == Convert.ToHexStringLower(MD5.HashData(A)));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ANameOf255BytesWritesAndReadsBack(bool overwrite)
+    {
+        var name = new string('k', 255 - ".jpg".Length) + ".jpg";
+        Assert.True(Store.Write(7, name, A, overwrite));
+        Assert.Equal(A, Store.Read(7, name));
+        Assert.Equal([name], Store.List(7).Select(p => p.Name));
+    }
+
     [Fact]
     public void OverwriteReplacesTheBytes()
     {

@@ -350,7 +350,14 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                     counts[table] = N($"SELECT COUNT(*) FROM {table} WHERE account_id = $a");
                 if (zipRestored || delete) counts["wallet"] = N("SELECT COUNT(*) FROM wallet WHERE account_id = $a");
                 counts["gallery"] = N("SELECT COUNT(*) FROM photos WHERE account_id = $a AND saved IS NOT NULL");
-                counts["restoredFiles"] = state.RestoredFiles(mine, account);
+                try
+                {
+                    counts["restoredFiles"] = state.RestoredFiles(mine, account);  // lists the picture store
+                }
+                catch (Exception e)
+                {
+                    return new(500, false, $"The pictures of account {account} could not be listed, so nothing was changed: {e.Message}", counts);
+                }
                 counts["friends"] = N("SELECT COUNT(*) FROM friends WHERE account_id = ?1 OR other_id = ?1", account);
                 counts["restoredIds"] = ids.Count;
                 counts["restoreAudit"] = audit.Count;
@@ -383,15 +390,17 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                       + $"the claim is set to revoked{(named != handle ? $" and the account is renamed {named}" : "")}; the gallery pictures that came with the restore or that an operator imported (trophy shots with no kill) go with its files; hunts, kills and the photos taken here stay.", counts);
             if (delete)
             {
+                bool picturesGone;
                 try
                 {
-                    uploads.Delete(account);
+                    picturesGone = uploads.Delete(account);
                 }
                 catch (DeleteRefusedException e)  // logged by Uploads: the account stays
                 {
                     return new(500, false, e.Message, counts);
                 }
-                return new(200, true, $"Deleted account {account}. Its Steam id can claim again after {CooldownHours} hours.", counts);
+                return new(200, true, $"Deleted account {account}. Its Steam id can claim again after {CooldownHours} hours."
+                                      + (picturesGone ? "" : $" WARNING: its pictures could not all be removed from the store: delete the objects under photos/{account}/ by hand."), counts);
             }
             var text = "The operator took back the old profile restored onto your account: it is back to the starting profile."
                        + (named != handle ? $" Your name is now {named}." : "") + (reason == "" ? "" : $" Reason: {reason}");
