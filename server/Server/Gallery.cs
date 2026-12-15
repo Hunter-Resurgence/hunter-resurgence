@@ -131,9 +131,10 @@ public sealed partial class State
     /// <summary>The account's own gallery pictures, newest first (`photos.ts`, then `id`; a NULL `ts` last), each with its `Ts` and `{id, type, url, thumbnail, label, animal}`: an uploaded camera photo or trophy shot (<see cref="GalleryTypes"/>), or a picture a restore unpacked;
     /// `animal` is the species of the kill the photo shows (its `kill_id`, a trophy shot another member took of the kill, else the kill with the photo's individual; "" without one), `label` that kill's score ("" without one); an imported picture
     /// (an operator put a kept trophy shot here with no kill, <see cref="AttachShot"/>) has no kill: its `animal`, `reserve` and local `date` are as saved, its `label` is "" (the number in its file's name is not its score; the saved `label` is never sent), and the row says `imported` (true); `thumbnail` is the
-    /// picture's own link when the game sent no thumbnail; with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read and each thumbnail looked up on disk per request; page it in SQL if galleries grow past a few hundred photos.</summary>
+    /// picture's own link when the game sent no thumbnail; with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read, and the account's pictures are listed once per request (not one lookup per thumbnail); page it in SQL if galleries grow past a few hundred photos.</summary>
     List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills)
     {
+        var stored = new Lazy<HashSet<string>>(() => [.. Photos.List(account).Select(p => p.Name)]);  // an account without a picture row lists nothing
         using var con = Con(account);
         return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
                             + " LEFT JOIN kills k ON k.account_id = $a AND (k.kill_id = p.kill_id OR k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + ")"
@@ -147,7 +148,7 @@ public sealed partial class State
                 var row = new JsonObject
                 {
                     ["id"] = (long)r[0], ["type"] = Py.FromSql(r[1]), ["url"] = url,
-                    ["thumbnail"] = File.Exists(Path.Combine(AccountPhotos(account), ThumbName(file))) ? PhotoUrl(account, ThumbName(file), site) : url,
+                    ["thumbnail"] = stored.Value.Contains(ThumbName(file)) ? PhotoUrl(account, ThumbName(file), site) : url,
                     ["label"] = r[4] is DBNull ? C(saved?["label"]) ?? "" : Py.Str(Py.FromSql(r[4])),
                     ["animal"] = r[3] is DBNull ? C(saved?["animal"]) ?? "" : BoardName(Py.FromSql(r[3])),
                 };
@@ -228,8 +229,11 @@ public sealed partial class State
             foreach (var (owner, row) in GalleryRows(account))
             {
                 var name = Path.GetFileName((string)row["url"]!);
-                if (PhotoFile($"{PHOTO_PREFIX}{owner}/{name}") is { } path)
-                    zip.CreateEntryFromFile(path, name, CompressionLevel.NoCompression);  // a JPEG does not compress
+                if (PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}") is { } bytes)
+                {
+                    using var entry = zip.CreateEntry(name, CompressionLevel.NoCompression).Open();  // a JPEG does not compress
+                    entry.Write(bytes);
+                }
             }
         return ms.ToArray();
     }
@@ -242,16 +246,17 @@ public sealed partial class State
     string DisplayName(long account, string file) =>
         "display-" + Convert.ToHexStringLower(HMACSHA256.HashData(Store.JwtKey, Encoding.UTF8.GetBytes($"photo-display:{account}/{file}")))[..32] + ".jpg";
 
-    /// <summary>GET of the website's `/photos/&lt;account&gt;/&lt;name&gt;` by `viewer` (the session's account, if any): the status and the file to send. `Public` says anyone may keep the answer. A gallery picture's display name (<see cref="DisplayName"/>) opens for anyone who has the link, signed in or not (#1573): 404 for a deleted picture, a wrong name
+    /// <summary>GET of the website's `/photos/&lt;account&gt;/&lt;name&gt;` by `viewer` (the session's account, if any): the status and the picture's bytes to send. `Public` says anyone may keep the answer. A gallery picture's display name (<see cref="DisplayName"/>) opens for anyone who has the link, signed in or not (#1573): 404 for a deleted picture, a wrong name
     /// or a banned owner. The stored file names need a viewer (401 without) and every read of another player's counts in <see cref="PictureAllowed"/> (429 past it); a display-link read is not counted (the gallery and hunt reads that hand the names out are limited, and a signed-out read has no account).
-    /// The imported avatar stays everyone's; the in-game one (`avatar-game-<photo id>.jpg`, #1782) is everyone's while it is the avatar, else its owner's only (<see cref="PhotoFile"/>). 404 for no such picture, and for a banned or locked owner's (<see cref="PhotoFile"/>).</summary>
-    public (int Status, string? File, bool Public) WebPhoto(string name, long? viewer)
+    /// The imported avatar stays everyone's; the in-game one (`avatar-game-<photo id>.jpg`, #1782) is everyone's while it is the avatar, else its owner's only (<see cref="PhotoRef"/>). 404 for no such picture, and for a banned or locked owner's (<see cref="PhotoRef"/>).
+    /// A store that fails throws (a 500), never a 404.</summary>
+    public (int Status, byte[]? Body, bool Public) WebPhoto(string name, long? viewer)
     {
-        var file = PhotoFile(PHOTO_PREFIX + name, viewer);
+        var picture = PhotoRef(PHOTO_PREFIX + name, viewer);
         var slash = name.IndexOf('/');
         long owner = 0;
         var parsed = slash >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out owner);
-        if (file is not null && IsOwnPicture(Path.GetFileName(file))) return (200, file, Path.GetFileName(file) == ImportedAvatar || IsCurrentAvatar(owner, Path.GetFileName(file)));
+        if (picture is var (account, file) && IsOwnPicture(file) && Photos.Read(account, file) is { } own) return (200, own, file == ImportedAvatar || IsCurrentAvatar(owner, file));
         if (parsed && name.AsSpan(slash + 1).StartsWith("display-", StringComparison.Ordinal))
         {
             return Store.Listed(owner, null) is not null && DisplayedPicture(owner, name[(slash + 1)..]) is { } original ? (200, original, true) : (404, null, false);
@@ -259,18 +264,17 @@ public sealed partial class State
         if (viewer is not { } v) return (401, null, false);
         if (!parsed) return (404, null, false);
         if (owner != v && !PictureAllowed(v)) return (429, null, false);  // a refused or missing one counts too
-        return file is not null ? (200, file, false) : (404, null, false);
+        return picture is var (a, n) && !IsOwnPicture(n) && Photos.Read(a, n) is { } bytes ? (200, bytes, false) : (404, null, false);  // an own picture was read above
     }
 
-    /// <summary>The stored file of the gallery picture, or of the restored kill photo (`kills_*`, which has no row: <see cref="LinkPhotos"/>), whose opaque name is `name`; null for none. ponytail: one HMAC per gallery picture per request; keep a name column if galleries grow past a few thousand. The lookup is open to anyone (#1573), so a signed-out walk of wrong names costs that scan each; the 128-bit name stops a guess, but nothing caps the volume today (no proxy or Cloudflare rule covers `/photos/`): add a per-IP limit at the proxy or Cloudflare if a walk of wrong names shows in the logs.</summary>
-    string? DisplayedPicture(long account, string name)
+    /// <summary>The bytes of the gallery picture, or of the restored kill photo (`kills_*`, which has no row: <see cref="LinkPhotos"/>), whose opaque name is `name`; null for none. One prefixed listing for a kill photo, none for a gallery picture. ponytail: one HMAC per gallery picture per request; keep a name column if galleries grow past a few thousand. The lookup is open to anyone (#1573), so a signed-out walk of wrong names costs that scan each; the 128-bit name stops a guess, but nothing caps the volume today (no proxy or Cloudflare rule covers `/photos/`): add a per-IP limit at the proxy or Cloudflare if a walk of wrong names shows in the logs.</summary>
+    byte[]? DisplayedPicture(long account, string name)
     {
         if (!name.StartsWith("display-", StringComparison.Ordinal)) return null;
         using var con = Con(account);
-        var files = con.Rows($"SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL)").Select(r => (string)r[0]);
-        if (Directory.Exists(AccountPhotos(account)))
-            files = files.Concat(Directory.EnumerateFiles(AccountPhotos(account), "kills_*").Where(f => Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").Select(f => Path.GetFileName(f)));
-        return files.FirstOrDefault(f => DisplayName(account, f) == name) is { } file ? PhotoFile($"{PHOTO_PREFIX}{account}/{file}") : null;
+        var file = con.Rows($"SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL)").Select(r => (string)r[0]).FirstOrDefault(f => DisplayName(account, f) == name)
+            ?? Photos.List(account, "kills_").Select(p => p.Name).Where(f => Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").FirstOrDefault(f => DisplayName(account, f) == name);
+        return file is null ? null : PhotoBytes($"{PHOTO_PREFIX}{account}/{file}");
     }
 
     /// <summary>The website link of a kill's photo (<see cref="DisplayLink"/>) for a signed-in `viewer`; null without a viewer, and for a photo that is not one of this account's stored pictures (a restored kill's picture the zip did not hold keeps its link on the official host).</summary>
