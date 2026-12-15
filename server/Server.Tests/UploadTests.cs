@@ -918,7 +918,7 @@ public class UploadTests : StateTestBase, IAsyncLifetime
             con.Exec("INSERT INTO photos (account_id, photo_type, file) VALUES ($a, 2, '9-2.jpg')");
         Assert.Equal("restored", Operator.Approve(await Keep(TestZip.Own(uid: "1002").Pictures(), "b.zip", 1001, cookie)).Kind);
         var moved = Path.Combine(tmp, "photos", "1002");
-        Assert.False(Directory.Exists(first));
+        Assert.Empty(state.Photos.List(1001));  // no picture under the old id (an empty folder may be left)
         Assert.Equal("mine", File.ReadAllText(Path.Combine(moved, "9-2.jpg")));
         Assert.Equal(6, Directory.GetFiles(moved).Length);  // the second backup's five pictures (the first's were replaced) and the photo taken here
         using (var con = state.Store.Open(1002))
@@ -927,7 +927,7 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         Assert.Null(state.PhotoBytes("/photos/1001/9-2.jpg"));
         Operator.Delete(1002);
         Assert.False(Directory.Exists(moved));
-        Assert.False(Directory.Exists(first));
+        Assert.Empty(Directory.GetFiles(first));  // the move leaves an empty folder: it removes nothing it did not copy
     }
 
     [Fact]
@@ -941,7 +941,7 @@ public class UploadTests : StateTestBase, IAsyncLifetime
         File.WriteAllText(Path.Combine(to, "1-2.jpg"), "other");
         File.WriteAllText(Path.Combine(to, "2-2.jpg"), "kept");
         state.MovePhotos(5, 6);
-        Assert.False(Directory.Exists(from));
+        Assert.Empty(Directory.GetFiles(from));
         Assert.Equal("own", File.ReadAllText(Path.Combine(to, "1-2.jpg")));
         Assert.Equal("kept", File.ReadAllText(Path.Combine(to, "2-2.jpg")));
     }

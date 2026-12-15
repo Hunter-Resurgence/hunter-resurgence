@@ -5,15 +5,18 @@ using System.Text.Json;
 
 namespace Resurgence.Server;
 
+/// <summary>The delete cannot go on and the account stays whole (the callers answer an error and the erasure is tried again): its evidence archive could not be written, or a picture could not be deleted.</summary>
+public class DeleteRefusedException(string message, Exception inner) : Exception(message, inner);
+
 /// <summary>The archive could not be written: the delete it guards does not run.</summary>
-public sealed class EvidenceException(string message, Exception inner) : Exception(message, inner);
+public sealed class EvidenceException(string message, Exception inner) : DeleteRefusedException(message, inner);
 
 public static class Evidence
 {
     public const string Folder = "evidence";
 
-    // the account's folders under data_dir, each as <folder>/<account id>
-    static readonly string[] Folders = ["photos", "reports", "restores", "refused"];
+    // the account's folders under data_dir, each as <folder>/<account id>; its pictures (`photos/<name>` entries) come from the photo store
+    static readonly string[] Folders = ["reports", "restores", "refused"];
 
     // The columns that name an account by its id, in any table (a negative id: rows a ban moved). The tables are read from the schema at run time,
     // so a new table is kept when it uses one of these names; EvidenceTests fails for a table that names an account some other way, until it is added here.
@@ -35,8 +38,9 @@ public static class Evidence
     internal static List<string> NamedBy(string table, IEnumerable<string> columns) =>
         table == "accounts" ? ["id"] : [.. columns.Where(c => AccountColumns.Contains(c) && !(table == "messages" && c == "sender"))];
 
-    /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.</summary>
-    public static string Write(Store store, string dataDir, long account, DateTimeOffset now)
+    /// <summary>Write <c>evidence/&lt;account&gt;-&lt;UTC time&gt;.zip</c> under <paramref name="dataDir"/> (whole or not at all) and return its file name.
+    /// A picture that cannot be read (or is listed but gone) fails the whole archive: the caller refuses the delete.</summary>
+    public static string Write(Store store, IPhotoStore photos, string dataDir, long account, DateTimeOffset now)
     {
         var dir = Path.Combine(dataDir, Folder);
         Directory.CreateDirectory(dir);
@@ -49,6 +53,12 @@ public static class Evidence
                 using (var entry = zip.CreateEntry("db.json", CompressionLevel.Optimal).Open())
                 using (var json = new Utf8JsonWriter(entry, new JsonWriterOptions { Indented = true }))
                     WriteDb(store, account, json);
+                foreach (var picture in photos.List(account))  // one at a time in memory
+                {
+                    var bytes = photos.Read(account, picture.Name) ?? throw new IOException($"picture {picture.Name} of account {account} is listed but cannot be read");
+                    using var file = zip.CreateEntry($"photos/{picture.Name}", CompressionLevel.Fastest).Open();
+                    file.Write(bytes);
+                }
                 foreach (var folder in Folders)
                 {
                     var root = Path.Combine(dataDir, folder, account.ToString(CultureInfo.InvariantCulture));
