@@ -539,6 +539,37 @@ public sealed class PhotoMoveTests : IDisposable
     }
 
     [Fact]
+    public void ANewerObjectMetAfterTheWriteWasRefusedIsSupersededNotAProblem()
+    {
+        Local(1, "a.jpg", "aaaa", Older);
+        var bucket = Bucket(true);
+        bucket.OnList = () => { if (memory.Stat(1, "a.jpg") is null) Remote(memory, 1, "a.jpg", "a newer version"); };  // made after the listing: the write is refused
+
+        Assert.Equal(0, Run(bucket, "--apply"));
+        var text = output.ToString();
+        Assert.Contains("superseded when the run reached them: 1", text);
+        Assert.Matches(@"superseded: 1/a\.jpg: local 4 bytes modified \S+, bucket 15 bytes modified \S+: the bucket's object is newer", text);
+        Assert.DoesNotContain("problems:", text);
+        Assert.DoesNotContain("not copied", text);
+        Assert.Contains("copied: 0 files", text);
+        Assert.Equal("a newer version", Encoding.UTF8.GetString(memory.Read(1, "a.jpg")!));  // not overwritten
+        Assert.Equal("aaaa", LocalText(1, "a.jpg"));
+    }
+
+    [Fact]
+    public void AFileWhoseTimeChangedAfterItWasComparedIsKeptEvenWithTheSameSize()
+    {
+        Local(1, "a.jpg", "aaaa"); Remote(memory, 1, "a.jpg", "aaaa");
+        var bucket = Bucket(false);  // the bytes are downloaded: a window between the compare and the delete
+        bucket.OnRead = () => File.SetLastWriteTimeUtc(Path.Combine(root, "1", "a.jpg"), DateTime.UtcNow.AddHours(3));  // same bytes and size, other time
+
+        Assert.Equal(0, Run(bucket, "--delete-local", "--apply"));
+        Assert.Equal("aaaa", LocalText(1, "a.jpg"));
+        Assert.Contains("deleted: 0 files", output.ToString());
+        Assert.Contains("changed or gone meanwhile: 1", output.ToString());
+    }
+
+    [Fact]
     public void ALocalFileThatVanishesAfterTheWriteWasRefusedIsSkipped()
     {
         Local(1, "a.jpg", "aaaa");
