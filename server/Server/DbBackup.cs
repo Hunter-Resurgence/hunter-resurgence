@@ -12,7 +12,7 @@ public static class DbBackup
     internal static readonly string[] Databases = ["state.db"];
 
     /// <summary>`backup &lt;folder&gt; [keep] [--offsite]`: 0, 1 for a wrong command line, 2 when an upload failed (Program.cs: 3 when settings.json cannot be read with --offsite, so compose's loop never takes it for an image from before --offsite).
-    /// The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs).</summary>
+    /// The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs) and its `keep_local` replaces `keep`.</summary>
     public static int Command(IEnumerable<string> args, string dataDir, JsonObject cfg, TextWriter output, TextWriter error, Func<R2Config, IBackupStore>? open = null, HttpClient? http = null)
     {
         var words = args.ToList();
@@ -22,8 +22,9 @@ public static class DbBackup
             error.WriteLine("usage: backup <folder> [keep, default 7] [--offsite]");
             return 1;
         }
-        var store = offsite && BackupStoreConfig.Parse(cfg["backup_store"]) is { } block ? (open ?? (c => new R2BackupStore(c)))(block.Store) : null;
-        return Run(dataDir, words[0], words.Count == 2 ? int.Parse(words[1], CultureInfo.InvariantCulture) : 7, store, cfg, output, error, http);
+        var block = offsite ? BackupStoreConfig.Parse(cfg["backup_store"]) : null;
+        var store = block is null ? null : (open ?? (c => new R2BackupStore(c)))(block.Store);
+        return Run(dataDir, words[0], block?.KeepLocal ?? (words.Count == 2 ? int.Parse(words[1], CultureInfo.InvariantCulture) : 7), store, cfg, output, error, http);
     }
 
     // A consistent copy of each of Databases (VACUUM INTO, not a file copy: ADR 0001) as <name>-<yyyyMMdd>.db in
@@ -31,7 +32,8 @@ public static class DbBackup
     // stop): the copy is made as <copy>.part and renamed over the finished one, so a day's copy is the whole old one or the whole
     // new one, never half (#1308). Only <name>-<8 digits>.db counts for <keep>: an operator's copy in the folder is never
     // deleted (#1316). One run at a time per folder (a lock file): a second one fails instead of renaming a half-written
-    // copy; a run that fails removes its own .part. With a store the copies then go to the bucket under the same lock (Upload).
+    // copy; a run that fails removes its own .part. With a store the copies then go to the bucket under the same lock (Upload), and <keep> is keep_local:
+    // the copies beyond it go only when the bucket is proven to hold them (Prune), never by the plain rotation, which would delete what an outage left unverified.
     public static int Run(string dataDir, string folder, int keep, IBackupStore? store = null, JsonObject? cfg = null, TextWriter? output = null, TextWriter? error = null, HttpClient? http = null)
     {
         output ??= Console.Out;
@@ -62,27 +64,55 @@ public static class DbBackup
                 foreach (var left in Directory.GetFiles(folder, Path.GetFileName(part) + "*")) File.Delete(left);  // a full disk: not left until the next run
                 throw;
             }
-            foreach (var old in Dailies(folder, name).Skip(keep))
-            {
-                File.Delete(old + OffsiteMarker.Suffix);  // first: a copy left without its marker is only checked again
-                File.Delete(old + OffsiteMarker.Suffix + ".tmp");  // what a killed marker write left
-                File.Delete(old);
-            }
+            if (store is null)
+                foreach (var old in Dailies(folder, name).Skip(keep)) Remove(old);
             output.WriteLine($"backup: {copy}");
         }
-        return store is null ? 0 : Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http);
+        if (store is null) return 0;
+        HashSet<string> failed = [];
+        var code = Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http, failed);
+        Prune(store, folder, keep, day, failed, output);
+        return code;
     }
 
-    // The daily copies <name>-<8 digits>.db of the folder, newest first. GetFiles' ? also matches no character (state-1.db), so the tag is checked here
-    static IEnumerable<string> Dailies(string folder, string name) =>
-        Directory.GetFiles(folder, name + "-????????.db").Where(f => Path.GetFileNameWithoutExtension(f)[(name.Length + 1)..] is { Length: 8 } tag && tag.All(char.IsAsciiDigit)).OrderDescending();
+    // The daily copies <name>-<8 digits>.db<tail> of the folder, newest first. GetFiles' ? also matches no character (state-1.db), so the tag is checked here
+    static IEnumerable<string> Dailies(string folder, string name, string tail = "") =>
+        Directory.GetFiles(folder, $"{name}-????????.db{tail}").Where(f => Path.GetFileName(f)[(name.Length + 1)..^(".db".Length + tail.Length)] is { Length: 8 } tag && tag.All(char.IsAsciiDigit)).OrderDescending();
+
+    static void Remove(string copy)
+    {
+        File.Delete(copy + OffsiteMarker.Suffix);  // first: a copy left without its marker is only checked again
+        File.Delete(copy + OffsiteMarker.Suffix + ".tmp");  // what a killed marker write left
+        File.Delete(copy);
+    }
+
+    /// <summary>The newest `keepLocal` daily copies stay, verified or not, and so does the day's (a later-dated file, a clock that ran ahead, would otherwise push it out; the staging reset reads it);
+    /// an older one is deleted only when <see cref="OffsiteMarker.Verified"/> answers true now, with its own fresh Stat (#1872):
+    /// a Stat that throws keeps it, and so does a copy whose upload failed in this run (`failed`: its marker may not have been invalidated, Send). Verified compares the file with its marker after the Stat, so a copy changed meanwhile stays.
+    /// Then the markers whose copy is gone go.</summary>
+    static void Prune(IBackupStore store, string folder, int keepLocal, string day, HashSet<string> failed, TextWriter output)
+    {
+        foreach (var name in Databases.Select(Path.GetFileNameWithoutExtension))
+        {
+            foreach (var old in Dailies(folder, name!).Skip(keepLocal).Where(f => Path.GetFileName(f) != $"{name}-{day}.db"))
+            {
+                var verified = !failed.Contains(old) && OffsiteMarker.Verified(store, old);
+                if (verified) Remove(old);
+                output.WriteLine(verified ? $"backup prune: removed {Path.GetFileName(old)}" : $"backup prune: kept {Path.GetFileName(old)}: not verified in the bucket");
+            }
+            foreach (var tail in new[] { OffsiteMarker.Suffix, OffsiteMarker.Suffix + ".tmp" })
+                foreach (var marker in Dailies(folder, name!, tail))
+                    if (!File.Exists(marker[..^tail.Length])) File.Delete(marker);
+        }
+    }
 
     /// <summary>Every daily copy of the folder the bucket is not proven to hold (<see cref="OffsiteMarker.Verified"/>), newest first, goes up as `backups/&lt;name&gt;-&lt;yyyymmdd&gt;-&lt;HHmmss of its last write, UTC&gt;.db` and is checked with a Stat;
-    /// then its marker is written. A failure is logged, never stops the other copies and never changes or deletes a local file; all of them go in one alert at the end (`review_webhook`). 2 when one failed.</summary>
-    internal static int Upload(IBackupStore store, string folder, JsonObject cfg, TextWriter output, TextWriter error, HttpClient? http = null)
+    /// then its marker is written. A failure is logged, never stops the other copies and never changes or deletes a copy (only a marker that does not prove its bytes); all of them go in one alert at the end (`review_webhook`).
+    /// 2 when one failed; the copies that failed are added to `failed`.</summary>
+    internal static int Upload(IBackupStore store, string folder, JsonObject cfg, TextWriter output, TextWriter error, HttpClient? http = null, HashSet<string>? failed = null)
     {
         List<string> alerts = [];
-        var failed = false;
+        failed ??= [];
         foreach (var copy in Databases.SelectMany(d => Dailies(folder, Path.GetFileNameWithoutExtension(d))))
         {
             var file = Path.GetFileName(copy);
@@ -97,7 +127,7 @@ public static class DbBackup
                 {
                     error.WriteLine($"backup upload skipped: {file}: {length} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
                     alerts.Add(Alert("Backup too big for one upload", ("file", file), ("size", length), ("limit", BackupStores.MaxSinglePut)));
-                    failed = true;
+                    failed.Add(copy);
                     continue;
                 }
                 why = Send(store, copy, info, output);
@@ -111,7 +141,7 @@ public static class DbBackup
             why = why.Length > 200 ? why[..200] : why;
             error.WriteLine($"backup upload failed: {file}: {why}");
             alerts.Add(Alert("Backup upload failed", ("file", file), ("why", why)));
-            failed = true;
+            failed.Add(copy);
         }
         if (alerts.Count > 0)
         {
@@ -121,7 +151,7 @@ public static class DbBackup
             // Task.Run: Post awaits without ConfigureAwait(false), so a blocking wait on a caller's synchronization context (a test runner's) could deadlock; the console process has none
             if (Task.Run(() => Alerts.Post(cfg, "review_webhook", new { content = text }, http)).GetAwaiter().GetResult() is { } notSent) error.WriteLine($"backup alert not sent: {notSent}");
         }
-        return failed ? 2 : 0;
+        return failed.Count > 0 ? 2 : 0;
 
         static string Alert(string title, params (string, object?)[] fields) => Alerts.Text("\U0001F4BE", title, "docker compose logs --tail 50 server-backup", fields);
     }
@@ -131,7 +161,10 @@ public static class DbBackup
     {
         string md5;
         using (var f = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan)) md5 = Convert.ToHexStringLower(MD5.HashData(f));
-        var key = $"backups/{Path.GetFileNameWithoutExtension(copy)}-{info.LastWriteTimeUtc.ToString("HHmmss", CultureInfo.InvariantCulture)}.db";
+        // a marker for other bytes (a copy replaced with its length and mtime kept) would prove the bucket's old object for this file at a later prune: gone before anything is sent, and so is one that cannot be
+        // read now (it may be readable at the prune). One that matches stays, so an outage does not cost the proof of a copy the bucket holds. A delete that fails is this copy's failure: not pruned in this run.
+        if (OffsiteMarker.Read(copy) is not { } proof || proof.Md5 != md5 || proof.Length != info.Length) File.Delete(copy + OffsiteMarker.Suffix);
+        var key = OffsiteMarker.KeyOf(copy, info.LastWriteTimeUtc);
         var put = store.Put(key, copy, md5);  // false: the key exists (a copy of the same second, or our own try that landed): the Stat decides
         var got = store.Stat(key);
         if (got is null) return put ? "the bucket has no object after the upload" : "the bucket refused the key but has no object under it";

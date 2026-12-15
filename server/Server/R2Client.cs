@@ -150,7 +150,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null, bool knownCodesO
     }
 
     static R2Reply Reply(HttpResponseMessage response, byte[] body) =>
-        new((int)response.StatusCode, body, response.Headers.ETag?.Tag, response.Content.Headers.ContentLength, response.Content.Headers.LastModified?.UtcDateTime);
+        new((int)response.StatusCode, body, response.Headers.ETag is { IsWeak: false } etag ? etag.Tag : null, response.Content.Headers.ContentLength, response.Content.Headers.LastModified?.UtcDateTime);  // a weak ETag is no digest of the bytes
 
     /// <summary>What a request sends: the content is made again for each try (a file is opened again), `Sha256` is the value of `x-amz-content-sha256`.</summary>
     sealed record Payload(string Sha256, string ContentType, byte[]? Md5, Func<HttpContent> Open);
