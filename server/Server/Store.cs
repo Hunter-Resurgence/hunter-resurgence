@@ -290,7 +290,7 @@ public sealed class Store
     const string HeldAccounts = "SELECT a.id FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64";
     const string KeptForHold = $"account_id IN ({HeldAccounts})";
     const string KeptAddresses = $"{BannedAccounts} UNION {HeldAccounts}";
-    /// <summary>The accounts whose problem and crash reports the 30-day purges leave: held, banned (the flag is 1, or an active ban of the Steam id) but not locked alone: a lock keeps addresses, never reports (`Data.Keep.Locks`).</summary>
+    /// <summary>The accounts whose problem and crash reports the 30-day purges leave: held, banned (the flag is 1, or an active ban of the Steam id) but not locked alone: a lock keeps addresses, never reports.</summary>
     internal const string KeptReports = $"SELECT id FROM accounts WHERE banned = 1 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL) UNION {HeldAccounts}";
 
     /// <summary>Are the account's reports kept past 30 days now (<see cref="KeptReports"/>).</summary>
