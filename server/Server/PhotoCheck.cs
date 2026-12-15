@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 
 namespace Resurgence.Server;
 
-/// <summary>`admin photos-check`: the keys of the `photo_store` block against the bucket itself (not the folder behind it): put, stat, read, list, a write-once write of the same name (must say it exists), delete, and
+/// <summary>`admin photos-check`: the keys of the `photo_store` block against the bucket itself (not the folder behind it): put, stat, read, list, the accounts listing, a write-once write of the same name (must say it exists), delete, and
 /// the DeleteObjects an account's deletion uses, on probe objects `photos/0/check-&lt;random&gt;.jpg` and `-b.jpg`. A probe is removed even after a failure. Exit code 0 when every step passed, or when there is no block.</summary>
 public static class PhotoCheck
 {
@@ -28,6 +28,7 @@ public static class PhotoCheck
                 && Step("stat", () => store.Stat(Account, name) is { } info ? (info.Length == bytes.Length, $"{info.Length} bytes, etag is the MD5: {(info.Md5 == Convert.ToHexStringLower(MD5.HashData(bytes)) ? "yes" : "no")}") : (false, "not found"))
                 && Step("read", () => store.Read(Account, name) is { } back ? (back.AsSpan().SequenceEqual(bytes), "") : (false, "not found"))
                 && Step("list", () => (store.List(Account, name).Any(p => p.Name == name), ""))
+                && Step("accounts", () => (store.Accounts().Contains(Account), ""))
                 && Step("write-once", () => store.Write(Account, name, bytes, overwrite: false) ? (false, "overwrote an existing object") : (true, "the second write was refused, as it must"))
                 && Step("delete", () => (store.Delete(Account, name), ""))
                 && Step("delete-many", () =>
