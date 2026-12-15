@@ -220,7 +220,10 @@ public sealed partial class State
         using (var con = Con(account))
             if (con.Scalar("SELECT photo_type FROM photos WHERE account_id = $a AND id = ?", photo) is not LookAtSelf) return false;
         if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - last.At < GameAvatarEvery)) return false;
-        return WriteGameAvatar(account, photo, thumbnail);
+        var changed = WriteGameAvatar(account, photo, thumbnail);
+        if (!Store.AccountExists(account))  // deleted while the picture was written: its pictures went with it already, this one came after
+            Photos.Delete(account, $"{GameAvatarPrefix}{photo}.jpg");
+        return changed;
     }
 
     /// <summary>Store `jpeg` as the account's in-game picture of this photo, remove the older ones, and make it the avatar.</summary>
