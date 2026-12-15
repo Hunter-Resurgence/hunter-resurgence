@@ -1,7 +1,8 @@
 // Restore layer B, pictures: the gallery pictures, kill photos, score sheet pages and avatar and background pictures of a backup zip are unpacked into the
-// account's photo folder (`photos/<account>/`, the folder of the photos taken here, served at the same links), and a restored hunt's kill is linked to its
+// account's pictures in `State.Photos` (the ones of the photos taken here, served at the same links), and a restored hunt's kill is linked to its
 // picture and its saved score sheet page. Layer A only names them (<see cref="MediaFile"/>); the bytes are read from the zip here.
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
 using Resurgence.Restore;
@@ -52,16 +53,18 @@ public sealed partial class State
     }
 
     /// <summary>The SHA-256 of what is not stored yet and of what the account has, read before the restore's transaction opens (the files can be many and large): Have, the hashes of the account's
-    /// pictures that stay (with `replace`, those of an earlier restore go); Entries, the hash of every gallery picture the backup zip or the fetched pictures hold, by entry name.</summary>
-    internal sealed record PictureHashes(HashSet<string> Have, Dictionary<string, string> Entries);
+    /// pictures that stay (with `replace`, those of an earlier restore go); Entries, the hash of every gallery picture the backup zip or the fetched pictures hold, by entry name;
+    /// Stored, the names the account's pictures have (listed here, outside the transaction, for <see cref="PreparePictures"/>' `keepFiles`).</summary>
+    internal sealed record PictureHashes(HashSet<string> Have, Dictionary<string, string> Entries, HashSet<string> Stored);
 
+    // ponytail: one Read (a GET on R2) per picture the account has, hashed here: a restore is rare and a few hundred GETs take seconds, but an account with tens of thousands
+    // would take minutes; then compare the stores' `Md5` against the zip entries' MD5 instead. The automatic shot screenshots (type 14) are not read: no backup holds one.
     internal PictureHashes HashPictures(Restored read, long account, string? zipPath, string? linksPath, bool replace)
     {
-        var dir = AccountPhotos(account);
-        HashSet<string> have;
+        List<string> names;
         using (var con = Con(account))
-            have = con.Rows("SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL" + (replace ? " AND saved IS NULL" : ""))
-                .Select(r => Path.Combine(dir, (string)r[0])).Where(File.Exists).Select(Restorer.Sha256).ToHashSet(StringComparer.Ordinal);
+            names = [.. con.Rows($"SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL AND photo_type IS NOT {SHOT_EVIDENCE}" + (replace ? " AND saved IS NULL" : "")).Select(r => (string)r[0])];
+        var have = names.Select(n => Photos.Read(account, n)).OfType<byte[]>().Select(b => Convert.ToHexStringLower(SHA256.HashData(b))).ToHashSet(StringComparer.Ordinal);
         var media = MediaByPath(read);
         using var zip = zipPath is not null && File.Exists(zipPath) ? ZipFile.OpenRead(zipPath) : null;
         using var linked = linksPath is not null && File.Exists(linksPath) ? ZipFile.OpenRead(linksPath) : null;
@@ -79,18 +82,17 @@ public sealed partial class State
             using var content = picture.Open();
             entries[picture.Name] = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content));
         }
-        return new(have, entries);
+        return new(have, entries, Photos.List(account).Select(p => p.Name).ToHashSet(StringComparer.Ordinal));
     }
 
-    /// <summary>The files <see cref="DropRestoredPictures"/> and <see cref="Unpack"/> remove: the restored gallery pictures and their thumbnails, the kill and image files and the imported avatar that exist in the account's folder.</summary>
+    /// <summary>The files <see cref="DropRestoredPictures"/> and <see cref="Unpack"/> remove: the restored gallery pictures and their thumbnails, the kill and image files and the imported avatar that exist in the account's pictures.</summary>
     internal long RestoredFiles(Db con, long account)
     {
-        var dir = AccountPhotos(account);
-        if (!Directory.Exists(dir)) return 0;
+        var have = Photos.List(account).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         var names = con.Rows("SELECT file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => (string)r[0]).SelectMany(f => new[] { f, ThumbName(f) }).ToHashSet();
-        names.UnionWith(Directory.EnumerateFiles(dir).Select(f => Path.GetFileName(f)).Where(f => StoredFolders.Any(s => f.StartsWith(s + "_", StringComparison.Ordinal))));
+        names.UnionWith(have.Where(f => StoredFolders.Any(s => f.StartsWith(s + "_", StringComparison.Ordinal))));
         names.Add(ImportedAvatar);
-        return names.Count(n => File.Exists(Path.Combine(dir, n)));
+        return names.Count(have.Contains);
     }
 
     /// <summary>Inside the caller's transaction (an operator's revoke of a restore): delete the account's restored gallery rows. What <see cref="Unpack"/> then removes from disk once the transaction has committed
@@ -105,7 +107,7 @@ public sealed partial class State
     /// <summary>Inside the restore's transaction: with `replace`, delete the account's restored gallery rows; then add one per saved gallery entry whose picture the zip holds, or the fetched pictures
     /// hold under its link (oldest first; its `type`, `label`, `animal` and `kill_id` as saved). A picture the account already has (the same file hash, from <see cref="HashPictures"/>) is not added again.
     /// The kill photos, score pages and images need no row: they are named by their zip path.
-    /// Nothing is written to disk here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's folder has already is not written again (an archive claim over a backup restore).</summary>
+    /// Nothing is stored here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's pictures have already is not written again (an archive claim over a backup restore).</summary>
     internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false)
     {
         List<string> stale = replace ? con.Rows("SELECT file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => (string)r[0]).ToList() : [];
@@ -135,7 +137,8 @@ public sealed partial class State
             files.Add((name, entry, inZip is null));
             gallery++;
         }
-        var others = media.Values.Where(m => StoredFolders.Any(f => m.Path.StartsWith(f + "/", StringComparison.Ordinal))).ToList();
+        // a zip's path can make a name the store refuses (ending `.tmp`): it is not stored (nor counted), instead of failing the restore after its commit
+        var others = media.Values.Where(m => StoredFolders.Any(f => m.Path.StartsWith(f + "/", StringComparison.Ordinal)) && PhotoStores.ValidName(Importer.CleanName(m.Path))).ToList();
         files.AddRange(others.Select(m => (Importer.CleanName(m.Path), m.Entry, false)));
         if (ImportedAvatarOf(read) is { } avatar) files.Add((ImportedAvatar, avatar.Entry, false));  // the player's own picture, again at its stable link
         else if (UploadedAvatarLink(read) is { } link && hashes.Entries.ContainsKey(PictureLinks.EntryName(link))) files.Add((ImportedAvatar, PictureLinks.EntryName(link), true));  // or the one fetched for it
@@ -143,7 +146,7 @@ public sealed partial class State
                      + $"avatar and background pictures {others.Count(m => m.Path.StartsWith("images/", StringComparison.Ordinal))}"
                      + (missing > 0 ? $"; pictures from links: {fetched} of {missing}" : "")
                      + (already > 0 ? $"; {already} gallery picture{(already == 1 ? "" : "s")} already in the gallery" : "");
-        if (keepFiles) files.RemoveAll(f => File.Exists(Path.Combine(AccountPhotos(con.Account!.Value), f.Item1)));
+        if (keepFiles) files.RemoveAll(f => hashes.Stored.Contains(f.Item1));  // listed before the transaction: no store call under the write lock
         return new(files, stale, report, replace);
     }
 
@@ -169,9 +172,11 @@ public sealed partial class State
             if (!long.TryParse(Path.GetFileName(dir), out var account) || (only is not null && only != account) || !Store.AccountExists(account)) continue;
             var zips = Directory.GetFiles(dir, "*.zip").Where(f => !f.EndsWith(".pictures.zip", StringComparison.Ordinal)).OrderByDescending(File.GetLastWriteTimeUtc).ToList();
             Dictionary<string, long> rows = [];  // the file hash of each restored picture the account has, and its row
+            List<(long Id, string File)> restored;
             using (var con = Con(account))
-                foreach (var r in con.Rows("SELECT id, file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL"))
-                    if (Path.Combine(AccountPhotos(account), (string)r[1]) is var file && File.Exists(file)) rows.TryAdd(Restorer.Sha256(file), (long)r[0]);
+                restored = [.. con.Rows("SELECT id, file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => ((long)r[0], (string)r[1]))];
+            foreach (var (id, file) in restored)
+                if (Photos.Read(account, file) is { } bytes) rows.TryAdd(Convert.ToHexStringLower(SHA256.HashData(bytes)), id);
             var total = rows.Count;
             var updates = new List<(long Id, string Saved)>();
             (string Path, JsonNode? Body)? profile = null;  // the saved v2 profile (`game_user_<uid>_profile.json`: background and ribbon) the account lacks, from the newest zip that has it
@@ -203,69 +208,107 @@ public sealed partial class State
     }
 
     /// <summary>After the restore's commit: with Replace, remove the pictures of the restore before (the stale gallery files, every kill and image file); then read each stored file from the backup zip, or from
-    /// the zip of fetched pictures beside it (<see cref="Restorer.PicturesZip"/>), into the account's folder; without Replace nothing of the account's is removed.
-    /// The zip's bytes were counted against the caps when it was read (a picture at most <see cref="Limits.EntryBytes"/>, all of it <see cref="Limits.TotalBytes"/>); they are copied from the entry as they are, never held whole.</summary>
+    /// the zip of fetched pictures beside it (<see cref="Restorer.PicturesZip"/>), into the account's pictures; without Replace nothing of the account's is removed.
+    /// One entry at a time is held in memory (the store takes whole byte arrays), read from the stream and capped at <see cref="Limits.EntryBytes"/> of real bytes: the size the entry's header
+    /// declares is the uploader's and is never used to size a buffer. An entry over the cap throws <see cref="InvalidDataException"/> (the reader refused such a zip already).</summary>
     internal void Unpack(long account, string? zipPath, string? linksPath, Unpacking u)
     {
-        var dir = AccountPhotos(account);
-        if (u.Replace && Directory.Exists(dir))
+        lock (PhotoLock(account))  // a delete of the account holds it around its picture passes (see Uploads.Delete)
         {
-            foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
-                File.Delete(Path.Combine(dir, name));
-            foreach (var f in Directory.EnumerateFiles(dir).Where(f => StoredFolders.Any(s => Path.GetFileName(f).StartsWith(s + "_", StringComparison.Ordinal))))
-                File.Delete(f);
-            File.Delete(Path.Combine(dir, ImportedAvatar));
-        }
-        if (u.Files.Count == 0)
-            return;
-        Directory.CreateDirectory(dir);
-        using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
-        using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
-        foreach (var (name, entry, link) in u.Files)
-        {
-            var target = Path.Combine(dir, name);
-            using var from = ((link ? linked! : zip!).GetEntry(entry) ?? throw new InvalidDataException($"{entry} is not in the zip")).Open();
-            using var to = File.Create(target);
-            from.CopyTo(to);
+            if (!Store.AccountExists(account)) return;  // deleted since the restore committed: nothing is written for it
+            if (u.Replace)
+            {
+                foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
+                    Photos.Delete(account, name);
+                foreach (var folder in StoredFolders)
+                    foreach (var p in Photos.List(account, folder + "_"))
+                        Photos.Delete(account, p.Name);
+                Photos.Delete(account, ImportedAvatar);
+            }
+            if (u.Files.Count == 0)
+                return;
+            using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
+            using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
+            foreach (var (name, entry, link) in u.Files)
+            {
+                var found = (link ? linked! : zip!).GetEntry(entry) ?? throw new InvalidDataException($"{entry} is not in the zip");
+                using var from = found.Open();
+                using var held = new MemoryStream();
+                var buffer = new byte[81920];
+                int n;
+                while ((n = from.Read(buffer)) > 0)
+                {
+                    if (held.Length + n > EntryCap) throw new InvalidDataException($"{entry} is over {EntryCap} bytes");
+                    held.Write(buffer, 0, n);
+                }
+                Photos.Write(account, name, held.ToArray());
+            }
         }
     }
 
-    /// <summary>A restore that adopted another user id: move the files of `photos/<from>/` into `photos/<to>/`, replacing a file of the same name there, and remove the old folder.
-    /// The rows hold file names only, so the links (built from the account id) follow.</summary>
+    /// <summary>A restore that adopted another user id: move the pictures of `from` to `to`, replacing one of the same name there. Each name is read, written under the new id and only then deleted from the old:
+    /// nothing is removed that was not copied. A picture that is gone by the time it is read is skipped. A failure throws an <see cref="IOException"/> naming both ids and the picture: the ones before it are moved,
+    /// that one may be under both ids, the rest are still under `from`. The restore's rows are committed by then and nothing moves the rest later (the account has its new id, so a later restore does not call this):
+    /// the error reaches the operator, and `from` holds pictures no link serves. The rows hold file names only, so the links (built from the account id) follow.</summary>
     public void MovePhotos(long from, long to)
     {
-        var old = AccountPhotos(from);
-        if (!Directory.Exists(old)) return;
-        var dir = AccountPhotos(to);
-        Directory.CreateDirectory(dir);
-        foreach (var file in Directory.GetFiles(old))
-            File.Move(file, Path.Combine(dir, Path.GetFileName(file)), overwrite: true);
-        Directory.Delete(old);
+        var (first, second) = from < to ? (from, to) : (to, from);
+        lock (PhotoLock(first))
+            lock (PhotoLock(second))  // lower id first: two moves in opposite directions cannot wait on each other
+                MoveUnderLock(from, to);
     }
 
-    /// <summary>The saved score sheet page of a restored kill (`kills/score_&lt;id&gt;.html` of the zip) in the account's folder; null without one.</summary>
-    string? SavedPage(long account, long killId)
+    void MoveUnderLock(long from, long to)
     {
-        var file = Path.Combine(AccountPhotos(account), Importer.CleanName($"kills/score_{killId}.html"));
-        return File.Exists(file) ? file : null;
+        IReadOnlyList<PhotoInfo> names;
+        try
+        {
+            names = Photos.List(from);
+        }
+        catch (Exception e) when (e is not ArgumentException)
+        {
+            throw new IOException($"the pictures of account {from} could not be listed to move them to {to}: {e.Message}", e);
+        }
+        foreach (var p in names)
+        {
+            try
+            {
+                if (Photos.Read(from, p.Name) is not { } bytes) continue;
+                Photos.Write(to, p.Name, bytes);
+                Photos.Delete(from, p.Name);
+            }
+            catch (Exception e) when (e is not ArgumentException)
+            {
+                throw new IOException($"the pictures of account {from} could not all be moved to {to}: {p.Name}: {e.Message}", e);
+            }
+        }
     }
+
+    /// <summary>The most real bytes of one unpacked picture (<see cref="Limits.EntryBytes"/>'s default, which the reader enforces on the zip).</summary>
+    static readonly int EntryCap = new Limits().EntryBytes;
+
+    /// <summary>The saved score sheet page of a restored kill (`kills/score_&lt;id&gt;.html` of the zip) among the account's pictures; null without one.</summary>
+    PhotoInfo? SavedPage(long account, long killId) => Photos.Stat(account, SavedPageName(killId));
+
+    static string SavedPageName(long killId) => Importer.CleanName($"kills/score_{killId}.html");
 
     /// <summary>The page the game's score sheet link of a restored kill opens: the page its backup saved, as saved; null for a kill made here (<see cref="ScorePageReply"/> renders that) or without a saved page.
     /// The page comes from a zip: the caller sends it with a sandbox policy, so no script in it runs.</summary>
     public byte[]? SavedScorePage(long account, long killId) =>
-        SavedPage(account, killId) is { } file && LoadKill(account, killId) is null ? File.ReadAllBytes(file) : null;
+        LoadKill(account, killId) is null ? Photos.Read(account, SavedPageName(killId)) : null;
 
     /// <summary>The saved hunt with each kill's `photo` (a link on the official host) replaced by the link of the stored picture, where the zip had it; else by the link of the restored trophy shot (type 2) whose saved
     /// `kill_id` is the kill's id (the newest). A kill with neither keeps its photo as saved.</summary>
     JsonNode LinkPhotos(Db con, long account, JsonNode hunt)
     {
+        HashSet<string>? stored = null;  // the account's `kills_*` names, listed once and only when a kill has a photo link
         var shots = new Dictionary<string, string>(StringComparer.Ordinal);  // kill id -> file of its newest trophy shot
         foreach (var r in con.Rows("SELECT json_extract(saved, '$.kill_id'), file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL AND photo_type = 2 ORDER BY id DESC"))
             if (r[0] is not DBNull) shots.TryAdd(Py.Str(Py.FromSql(r[0])), (string)r[1]);
         foreach (var k in ((hunt as JsonObject)?["kills"] as JsonArray ?? []).OfType<JsonObject>())
             if (k["kill"] is JsonObject info)
                 if (Py.IsStr(info["photo"]) && Importer.MediaPath("kills", (string)info["photo"]!) is { } path
-                    && File.Exists(Path.Combine(AccountPhotos(account), Importer.CleanName(path))))
+                    && (stored ??= [.. Photos.List(account, "kills_").Select(p => p.Name)]).Contains(Importer.CleanName(path)))
                     info["photo"] = PhotoUrl(account, Importer.CleanName(path));
                 else if (Py.IsNum(k["id"]) && shots.TryGetValue(Py.Str(k["id"]), out var file)) info["photo"] = PhotoUrl(account, file);
         return hunt;
