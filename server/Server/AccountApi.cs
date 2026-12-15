@@ -194,13 +194,20 @@ public static class AccountApi
                 {
                     return Refuse(500, "failed", "Your account could not be deleted right now. Nothing was changed; try again later.");
                 }
-                if (discord is null) uploads.Delete(account, kept);
-                else await discord.UnlinkAsync(account, () => uploads.Delete(account, kept));  // Discord's access is revoked first, with no push in between
+                try
+                {
+                    if (discord is null) uploads.Delete(account, kept);
+                    else await discord.UnlinkAsync(account, () => uploads.Delete(account, kept));  // Discord's access is revoked first, with no push in between
+                }
+                catch (DeleteRefusedException)  // logged by Delete; the account and its rows stay (some pictures may be gone already)
+                {
+                    return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
+                }
                 return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account and all its data were deleted." },
                             $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
             })
             .WithName("AccountDelete").WithSummary("Delete the account and all its data (form `confirm=delete`)")
-            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` (nothing deleted) when the operator's evidence archive of a held or banned account could not be written.")
+            .WithDescription("Deletes the account's rows (crash reports included), tokens, sessions, kept backup zips, problem reports and photos, its Steam id and handle. Signs the browser out. A linked Discord account first loses its two roles on the Discord server (with the role bot) and its role connection, and Discord's access is revoked (best effort: a failure is logged and the delete goes on). Kept: the Steam id and the time of the delete, for the 24-hour claim cooldown (removed by the next daily cleanup after that), and a ban record of the Steam id, if it was ever banned (Steam id, time, reason, lift time). The answer is the same for every account; `500` `failed` (the account stays) when the operator's evidence archive of a held or banned account could not be written, or when a picture of the account could not be deleted (some pictures may be gone already).")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/report", async (HttpContext ctx) =>

@@ -152,6 +152,14 @@ public static class Restorer
         var store = state.Store;
         var kept = Path.Combine(dataDir, "restores", finalId.ToString(), sha + ".zip");
         var copied = zipPath is not null && !File.Exists(kept);
+        var (madeDir, madeCompanion) = (copied && !Directory.Exists(Path.GetDirectoryName(kept)), copied && !File.Exists(PicturesZip(kept)));
+        void Undo()  // what this call created under the id the account would get: a zip that no row belongs to is stranded when the account keeps its old id
+        {
+            if (!copied) return;
+            File.Delete(kept);
+            if (madeCompanion) File.Delete(PicturesZip(kept));
+            if (madeDir && Path.GetDirectoryName(kept) is { } dir && Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+        }
         var backup = exists && backupDatabase ? store.Backup() : null;
         if (copied)
         {
@@ -166,7 +174,16 @@ public static class Restorer
             FetchMissing(state, read, pictureLinks, target);
             if (File.Exists(target)) linked = target;
         }
-        var hashes = state.HashPictures(read, current, zipPath, linked, replace: fill is null && !merge);  // before the transaction: it holds the database for writing
+        State.PictureHashes hashes;
+        try
+        {
+            hashes = state.HashPictures(read, current, zipPath, linked, replace: fill is null && !merge);  // before the transaction: it holds the database for writing; it calls the picture store, which can fail
+        }
+        catch
+        {
+            Undo();
+            throw;
+        }
         var avatarUrl = state.RestoredAvatarUrl(read, finalId, state.AvatarFetched(read, hashes));
         // a public-mode zip or an archive claim (the same public pages, which never showed a gender) has none: the original's default body, male, unless the profile's listed avatar names its own; an own backup's zip keeps its gender
         var (face, picture, gender) = state.AvatarFace(state.ListedAvatarOf(read), model.Identity.Mode == "public" ? State.MaleBody : model.Profile.Gender);  // a 3D face of the body's gender, whatever the archive's face and gender were
@@ -218,7 +235,7 @@ public static class Restorer
         }
         catch
         {
-            if (copied) File.Delete(kept);
+            Undo();
             throw;
         }
         using (var con = store.Open(finalId))  // a community server's value is computed from the restored statistics
@@ -234,11 +251,8 @@ public static class Restorer
                 File.Move(file, Path.Combine(Path.GetDirectoryName(kept)!, Path.GetFileName(file)), overwrite: true);
             Directory.Delete(before);
         }
-        if (finalId != current)  // the photos taken here follow the account (a name clash keeps the account's own photo), and so do today's read counts held in memory
-        {
-            state.MovePhotos(current, finalId);
-            state.MoveReadCounts(current, finalId);
-        }
+        if (finalId != current)
+            state.MoveReadCounts(current, finalId);  // today's read counts held in memory follow the account
         var reports = Path.Combine(dataDir, "reports", current.ToString());
         if (finalId != current && Directory.Exists(reports))  // so do its problem reports, whose references name the account
         {
@@ -248,6 +262,7 @@ public static class Restorer
                 File.Move(file, Path.Combine(target, Path.GetFileName(file).Replace($"p{current}-", $"p{finalId}-")), overwrite: true);
             Directory.Delete(reports);
         }
+        if (finalId != current) state.MovePhotos(current, finalId);  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
         state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
         state.RematchShots(finalId);  // the trophy shots kept for the operator may fit the kills the restore brought
         return new(finalId, !exists, sha, report);

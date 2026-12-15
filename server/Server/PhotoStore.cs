@@ -73,7 +73,7 @@ public sealed class DiskPhotoStore(string root) : IPhotoStore
     {
         var path = PathOf(account, name);
         Directory.CreateDirectory(Dir(account));
-        var tmp = $"{path}.{Guid.NewGuid():N}.tmp";  // its own file per writer: two writers of one name never share a temporary
+        var tmp = Path.Combine(Dir(account), $"{Guid.NewGuid():N}.tmp");  // its own file per writer: two writers of one name never share a temporary; a short name of its own, so a picture name of 255 bytes still writes
         try
         {
             File.WriteAllBytes(tmp, bytes);

@@ -846,6 +846,12 @@ public sealed partial class State
     readonly string photosDir, baseUrl, iconUrl, avatarBase;
     /// <summary>Where the players' pictures are stored (#1843); the local `photos` folder unless the caller sets another store.</summary>
     public IPhotoStore Photos { get; init; }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<long, object> photoLocks = new();
+
+    /// <summary>The lock of one account's pictures: every write of a picture of the account runs under it and checks the account is still there inside it; an account's delete takes it around each of its picture passes,
+    /// so a writer that waited on it finds no account afterwards. One entry per account that touched its pictures since the start (an object each).</summary>
+    internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new object());
     readonly JsonObject application;
     readonly JsonArray avatars;  // the `avatars.json` list (Avatar/getAvatars): [{id, url, ...}]
     readonly bool offline;
