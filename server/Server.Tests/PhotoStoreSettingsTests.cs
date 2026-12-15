@@ -124,6 +124,17 @@ public class PhotoStoreSettingsTests : IDisposable
     }
 
     [Fact]
+    public void TheStartLineNamesTheStoreInForceAndNeverTheKeys()
+    {
+        var disk = Load(Minimal());
+        Assert.Equal($"photo store: disk {Path.Combine(disk.DataDir, "photos")}", PhotoStores.StartLine(disk.Cfg, disk.DataDir));
+        var bucket = Load(Minimal(Block()));
+        var line = PhotoStores.StartLine(bucket.Cfg, bucket.DataDir);
+        Assert.Equal($"photo store: R2 bucket my-bucket.v1 at acct.eu.r2.test, local folder {Path.Combine(bucket.DataDir, "photos")} as the fallback", line);
+        Assert.DoesNotContain(Secret, line);
+    }
+
+    [Fact]
     public void TheStateOfEveryCommandGetsTheSettingsStore()
     {
         using var host = new ProgramHost();
@@ -141,6 +152,7 @@ public class PhotoStoreSettingsTests : IDisposable
         seen.Add(settings.Cfg["photo_store"]!.ToJsonString());
         seen.Add(settings.Cfg["photo_store"]!.ToString());
         seen.Add(R2Config.Parse(settings.Cfg["photo_store"])!.ToString());
+        seen.Add(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
         foreach (var (_, block) in Wrong())
         {
             block["secret_access_key"] ??= Secret;  // the secret is in the file whatever else is wrong
@@ -153,7 +165,7 @@ public class PhotoStoreSettingsTests : IDisposable
             seen.Add(await server.Http.GetStringAsync("http://localhost/openapi/game.json"));
             seen.Add(await server.Http.GetStringAsync("http://localhost/openapi/admin.json"));
         }
-        Assert.True(seen.Count >= 44);  // five dumps, the refusal of each of the 37 blocks that stay wrong with the secret put in, two documents
+        Assert.True(seen.Count >= 45);  // six dumps and lines, the refusal of each of the 37 blocks that stay wrong with the secret put in, two documents
         Assert.All(seen, text => Assert.DoesNotContain(Secret, text));
     }
 }

@@ -1401,6 +1401,7 @@ async Task Serve()
     Console.WriteLine($"archives: {ArcList.ArchiveIndex((string)settings.Cfg["install_dir"]!).Count} entries");
     var state = Replay.LoadState(settings.Cfg, settings.DataDir, Console.Out, recount: false);  // the recount is one of the start passes (StartPasses)
     Console.WriteLine("player state: " + (state != null ? Path.Combine(settings.DataDir, "state.db") : "off (no connect sample in the install)"));
+    if (state != null) Console.WriteLine(PhotoStores.StartLine(settings.Cfg, settings.DataDir));
     if (state is { Online: true })
     {
         var (places, message) = Places.Open((string?)settings.Cfg["geoip_file"], clock: () => state.Clock());

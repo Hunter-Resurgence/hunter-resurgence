@@ -49,6 +49,13 @@ public static class PhotoStores
         return own && R2Config.Parse(cfg["photo_store"]) is { } r2 ? new FallbackPhotoStore(new R2PhotoStore(r2), disk) : disk;
     }
 
+    /// <summary>The line `serve` prints at start: which store is in force. Never the keys.</summary>
+    public static string StartLine(JsonObject cfg, string dataDir)
+    {
+        var folder = Path.Combine(dataDir, "photos");
+        return R2Config.Parse(cfg["photo_store"]) is { } r2 ? $"photo store: R2 bucket {r2.Bucket} at {r2.Endpoint.Host}, local folder {folder} as the fallback" : $"photo store: disk {folder}";
+    }
+
     /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or one ending in `.tmp` (a store's own temporary file) is refused.</summary>
     public static bool ValidName(string name) =>
         name.Length > 0 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':']) < 0 && !name.EndsWith(".tmp", StringComparison.Ordinal);
