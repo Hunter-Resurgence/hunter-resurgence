@@ -16,6 +16,7 @@ public static class Staging
         "cloudflare_api_token", "cloudflare_zone_id", "discord_role_bot_token", "discord_client_id", "discord_client_secret",
         "review_webhook", "news_webhook", "signup_webhook", "sentry_dsn", "steam_web_api_key", "steam_app_id",
         "bug_bounty",  // the block holds the production GitHub webhook secret
+        "photo_store",  // the block holds the keys of the production bucket: a staging account deletion would delete real pictures
     ];
 
     /// <summary>Whether the guard is on: the variable is `1`. Unset or empty: off. Anything else (`true`, `yes`, `0`) is refused, so a mistyped value never turns the guard off silently.</summary>

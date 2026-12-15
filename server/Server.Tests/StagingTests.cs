@@ -70,13 +70,14 @@ public class StagingSettingsTests : IDisposable
     [InlineData("steam_web_api_key")]
     [InlineData("steam_app_id")]
     [InlineData("bug_bounty")]
+    [InlineData("photo_store")]
     public void AStagingFileThatHoldsARefusedKeyIsRefusedByNameWhetherOrNotTheVariableIsSet(string key)
     {
         foreach (var variable in new[] { true, false })
         {
             if (variable) On(); else Environment.SetEnvironmentVariable(Staging.Variable, null);
             var o = Staged();
-            o[key] = key == "bug_bounty" ? new JsonObject() : "x";
+            o[key] = key is "bug_bounty" or "photo_store" ? new JsonObject() : "x";
             var message = Assert.Throws<InvalidDataException>(() => Load(o)).Message;
             Assert.Equal($"staging: {key} is set; a staging server never holds it", message);
         }
@@ -107,6 +108,20 @@ public class StagingSettingsTests : IDisposable
         Assert.Equal("token", (string?)Load(o).Cfg["cloudflare_api_token"]);
         Environment.SetEnvironmentVariable(Staging.Variable, "");  // empty is unset
         Load(o);
+    }
+
+    [Fact]
+    public void AProductionFileWithAPhotoStoreBlockLoadsAndAStagingFileAnEmptyTextOrNoneLoadsToo()
+    {
+        Environment.SetEnvironmentVariable(Staging.Variable, null);
+        var prod = Minimal();
+        prod["photo_store"] = new JsonObject { ["bucket"] = "b" };  // refused by name in a staging file before any parsing: the content does not matter here
+        Load(prod);
+        On();
+        var staged = Staged();
+        Load(staged);
+        staged["photo_store"] = "";  // an empty text is unset
+        Load(staged);
     }
 
     [Theory]
@@ -232,6 +247,12 @@ public class StagingWatchTests : StateTestBase
         watch.Check();
         Assert.Equal(3, state.RenameCooldownDays);
         Assert.Contains("staging: bug_bounty is set", Assert.Single(log));
+
+        log.Clear();
+        Replace(new() { ["staging"] = true, ["offline_mode"] = false, ["rename_cooldown_days"] = 9, ["photo_store"] = new JsonObject { ["bucket"] = "b" } });
+        watch.Check();
+        Assert.Equal(3, state.RenameCooldownDays);
+        Assert.Contains("staging: photo_store is set", Assert.Single(log));
 
         log.Clear();
         Replace(new() { ["staging"] = true, ["offline_mode"] = false, ["rename_cooldown_days"] = 9 });  // the key taken out again: applied
