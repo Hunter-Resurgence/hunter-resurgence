@@ -69,7 +69,7 @@ public class PictureLinksTests : StateTestBase
 
     JsonArray Gallery(long account) => JsonNode.Parse(state.GalleryListReply(account, []))!["photos"]!.AsArray();
 
-    byte[] Bytes(JsonNode? photo) => File.ReadAllBytes(state.PhotoFile(new Uri((string)photo!["url"]!).AbsolutePath)!);
+    byte[] Bytes(JsonNode? photo) => state.PhotoBytes(new Uri((string)photo!["url"]!).AbsolutePath)!;
 
     long Row(long account)
     {
