@@ -545,9 +545,21 @@ All four are required, no other key is accepted, `endpoint` is an `https` addres
 cd ~/web && docker compose exec -T server dotnet server.dll admin photos-check
 ```
 
-It prints `photos-check: <account>.eu.r2.cloudflarestorage.com, bucket <bucket>`, then one line per step, each with its time: `put`, `stat` (and whether the ETag is the object's MD5: it must say `yes`, the move compares with it), `read`, `list`, `accounts`, `write-once` (the second write of the same name must be refused), `delete` and `delete-many` (the request an account's deletion sends), and ends `photos-check: ok` with exit code 0. The probe is the object `photos/0/check-<random>.jpg`, and it is removed even after a failure. A failure prints the step, the HTTP status and the S3 error code to stderr and exits 1; the usual causes are `403 AccessDenied` (the token is not scoped to this bucket, lacks Object Read & Write, or the VPS connects from an address the filter does not list), `404 NoSuchBucket` (a wrong bucket name, or an EU bucket reached through the default endpoint) and `403 SignatureDoesNotMatch` (a secret copied with a missing character). A mistake in the block itself stops the check with a message naming `photo_store.<key>`, never its value: the same mistake would stop `serve` at the restart of step 6, which is why this check comes first. Do not go on until it ends with `ok`.
+It prints `photos-check: <account>.eu.r2.cloudflarestorage.com, bucket <bucket>`, then one line per step, each with its time: `put`, `stat` (and whether the ETag is the object's MD5: it must say `yes`, the move compares with it), `read`, `list`, `accounts`, `write-once` (the second write of the same name must be refused), `delete` and `delete-many` (the request an account's deletion sends), and ends `photos-check: ok` with exit code 0. The probe is the object `photos/0/check-<random>.jpg`, and it is removed even after a failure. A failure prints the step, the HTTP status and the S3 error code to stderr and exits 1; the usual causes are `403 AccessDenied` (the token is not scoped to this bucket, lacks Object Read & Write, or the VPS connects from an address the filter does not list), `404 NoSuchBucket` (a wrong bucket name, or an EU bucket reached through the default endpoint) and `403 SignatureDoesNotMatch` (a secret copied with a missing character). A mistake in the block itself stops the check with a message naming `photo_store.<key>`, never its value: the same mistake would stop `serve` at the restart of step 7, which is why this check comes first. Do not go on until it ends with `ok`.
 
-**5. The first pass, with the server still on the disk.** The dry run counts what is local and what the bucket already holds; nothing is written:
+**5. What the move would never see** (read-only). The picture store refuses some file names (one with `%`, `:`, `/` or `\`, over 255 bytes, or ending in `.tmp` or `.part`: [server.md](server.md#where-the-pictures-are-stored)), and the disk listing hides the files that end in `.tmp` or `.part` (a store's own temporary files) and everything that is not `photos/<account id>/<name>`. A file like that is never copied, never served by the bucket and never deleted by `--delete-local`, so it must be found before the move, not after it. Every name the server stores is made of digits, letters, `.`, `_`, `=` and `-`, so on a sound volume all of these are 0:
+
+```
+cd ~/web && docker compose exec -T server sh -c '
+find /data/photos -type f \( -name "*.tmp" -o -name "*.part" -o -name "*%*" -o -name "*:*" -o -name "*\\\\*" \) | wc -l
+find /data/photos -type f | grep -v -E "^/data/photos/[0-9]+/[^/]+$" | wc -l
+find /data/photos ! -type f ! -type d | wc -l
+find /data/photos -type f | wc -l'
+```
+
+The first line counts files with a refused or temporary name, the second files outside an account folder, the third links and special files; the fourth is the number of files the dry run of step 6 must report as local (a difference is what the listing hides). A `.tmp` or `.part` file is the leftover of a write that was cut off, so a few old ones are possible, and one of today is a write in progress: wait and count again. If a count is not 0, **list them** (the same `find` without `wc -l`), look at the names and the dates, and **ask before deleting or renaming anything**: a name with `%` or `:` was not made by the server and may have come from a restore or by hand, and the pictures of the other files cannot be recovered from the bucket afterwards. Go on when they are 0, or when each one is understood and accepted as left behind.
+
+**6. The first pass, with the server still on the disk.** The dry run counts what is local and what the bucket already holds; nothing is written:
 
 ```
 cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move
@@ -562,16 +574,16 @@ journalctl CONTAINER_NAME=web-server-1 --since -1h -g 'write lock held'
 
 It uploads eight files at once, prints a progress line every 1,000 files (files, bytes, the rate) and the totals at the end, skips `*.tmp` and `*.part` files, never deletes anything and is safe beside the running server: a file that was written meanwhile is picked up by the next pass, and one that vanished is skipped and counted. Reading 17 GB pushes `state.db` out of the host's page cache, which `server-warm` reads back ([The database in memory](#the-database-in-memory)): `write lock held` lines during the pass mean the disk is the bottleneck, so stop it with Ctrl-C (nothing is lost) and run it again at a quiet hour. Check: the totals show no failure; the dry run again lists almost everything as already in the bucket and nothing as different; the dashboard's bucket shows the object count rise (the R2 overview's metrics lag by up to an hour). The exit code is 0 when it finished, 2 when a copy or a comparison failed.
 
-**6. The switch.** Restart the server: it then reads the bucket first, the old folder second, writes only to the bucket and deletes from both, so no picture answers 404 while the rest is copied:
+**7. The switch.** Restart the server: it then reads the bucket first, the old folder second, writes only to the bucket and deletes from both, so no picture answers 404 while the rest is copied:
 
 ```
 cd ~/web && docker compose restart server
 docker compose logs --tail 50 server
 ```
 
-Check: the start has no error (a `photo_store` mistake stops it with its message and the container restarts in a loop: put `settings.json.bak-pre-r2` back and restart); a picture of an account that has not been copied yet still opens (`https://<web host>/photos/<account id>/<name>` signed in, or any display link on a profile); a new picture (a hunt with a trophy shot, or an avatar picture taken in game) opens and appears in the bucket (**Objects**, the prefix `photos/<account id>/`); and the dry run of step 5 now lists it as in the bucket with no local file.
+Check: the start has no error (a `photo_store` mistake stops it with its message and the container restarts in a loop: put `settings.json.bak-pre-r2` back and restart); a picture of an account that has not been copied yet still opens (`https://<web host>/photos/<account id>/<name>` signed in, or any display link on a profile); a new picture (a hunt with a trophy shot, or an avatar picture taken in game) opens and appears in the bucket (**Objects**, the prefix `photos/<account id>/`); and the dry run of step 6 now lists it as in the bucket with no local file.
 
-**7. The second pass, then the proof.** What came in between the first pass and the restart is still only on the disk:
+**8. The second pass, then the proof.** What came in between the first pass and the restart is still only on the disk:
 
 ```
 cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply 2>&1 | tee ~/photos-move-2.txt
@@ -580,7 +592,7 @@ cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --
 
 `--verify` compares every local file with the bucket: present, same size and same MD5 (the bucket's ETag; where an object has none that is an MD5, it downloads it and compares a SHA-256, and says so). It prints the counts of files that are ok, missing, different and only in the bucket (the pictures made since the switch: expected) and exits 2 unless missing and different are 0. A file that was written between the pass and the check shows as missing: run the pass and the check again. Keep the three outputs; they are the record of the move.
 
-**8. A day of live traffic, then the deletion.** Leave the server on the bucket for **at least one day** and read its log for the bucket's errors (`journalctl CONTAINER_NAME=web-server-1 --since -1d -g 'R2 '`: a line names the operation, the HTTP status and the S3 error code, never a key or a name). A bucket that fails answers players a server error, never "not found", so a sound log is the check that the bucket is serving. Then, in one session, never without the check first:
+**9. A day of live traffic, then the deletion.** Leave the server on the bucket for **at least one day** and read its log for the bucket's errors (`journalctl CONTAINER_NAME=web-server-1 --since -1d -g 'R2 '`: a line names the operation, the HTTP status and the S3 error code, never a key or a name). A bucket that fails answers players a server error, never "not found", so a sound log is the check that the bucket is serving. Then, in one session, never without the check first:
 
 ```
 cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply
@@ -599,11 +611,11 @@ docker compose exec -T server du -sh /data
 
 The count must be 0 (else `rmdir` fails and the server keeps reading the folder as the fallback); `du` is the volume's size now. Expect about 30 GB free on the disk (16 GB before, plus the 17 GB freed, less what came since). Write the `df` lines in the closing comment of #1843. [Staging](#staging)'s first [reset](#reset-the-data) needs about 22 GB free (its scratch copies and the 10 GiB that `upload_min_free_bytes` keeps free for backup zip uploads): the [reset](#reset-the-data) can run now, and it checks the disk first and refuses, naming the bytes it needs and the free ones, when it does not fit.
 
-**9. The usage alert.** Cloudflare dashboard, **Manage Account**, **Billing**, **Billable Usage**, **Create budget alert**: an account-wide alert at a dollar threshold, by email. The figures of [Cost of the bucket](#cost-of-the-bucket) are cents to a few dollars a month, so a threshold of 5 USD is a sign that something reads or writes far more than it should. The same page shows the daily cost of R2 afterwards.
+**10. The usage alert.** Cloudflare dashboard, **Manage Account**, **Billing**, **Billable Usage**, **Create budget alert**: an account-wide alert at a dollar threshold, by email. The figures of [Cost of the bucket](#cost-of-the-bucket) are cents to a few dollars a month, so a threshold of 5 USD is a sign that something reads or writes far more than it should. The same page shows the daily cost of R2 afterwards.
 
 ### Rolling back the picture store
 
-Before step 8's `--delete-local` the folder still holds every old picture, so a rollback is the block's removal. Pictures made since the switch exist **only in the bucket**, so bring them back first:
+Before step 9's `--delete-local` the folder still holds every old picture, so a rollback is the block's removal. Pictures made since the switch exist **only in the bucket**, so bring them back first:
 
 ```
 cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --pull --apply
@@ -634,14 +646,14 @@ and without `--dry-run` when its list is right. `sync` follows deletions, so an 
 
 ### Cost of the bucket
 
-Cloudflare's price page of 2026-12: storage $0.015 per GB-month ($0.0185 from 2027-03-15 for an existing subscription; 10 GB a month are free); Class A operations (PUT, LIST, COPY) $4.50 per million (1 million free a month); Class B operations (GET, HEAD) $0.36 per million (10 million free a month); egress is free, and so are deletions. At 17 GB now and about 20 GB more a month that is about $0.1 a month today and about $1.2 a month after three months. The move itself is about 295,000 PUTs, inside the free Class A; the reads of the sampled traffic are about 1 million a month, inside the free Class B. The dashboard's R2 overview shows storage and the two classes of operations (with a delay of up to an hour), and **Billing**, **Billable Usage** the money; the alert of step 9 is the one that tells without looking.
+Cloudflare's price page of 2026-12: storage $0.015 per GB-month ($0.0185 from 2027-03-15 for an existing subscription; 10 GB a month are free); Class A operations (PUT, LIST, COPY) $4.50 per million (1 million free a month); Class B operations (GET, HEAD) $0.36 per million (10 million free a month); egress is free, and so are deletions. At 17 GB now and about 20 GB more a month that is about $0.1 a month today and about $1.2 a month after three months. The move itself is about 295,000 PUTs, inside the free Class A; the reads of the sampled traffic are about 1 million a month, inside the free Class B. The dashboard's R2 overview shows storage and the two classes of operations (with a delay of up to an hour), and **Billing**, **Billable Usage** the money; the alert of step 10 is the one that tells without looking.
 
 ### Security
 
 - The key lives in `~/server/settings.json` on the VPS and nowhere else: not in the repository, a workflow, an issue, `.env` or a log (an error of the bucket names the operation, the HTTP status and the S3 error code, never a key, a name or a signature; the block is never printed). The server's other secrets are in the same file.
 - The token's scope is the limit of a leak: Object Read & Write on one bucket, from the VPS's address. The bucket has no public address, so a picture is reachable only through the server, which applies the visibility rules per request (a banned owner's pictures answer 404 at once; a signed link would not).
 - **Never in staging.** The staging server refuses a file with a `photo_store` block, so a copy of production's data cannot delete real pictures ([The staging settings.json](#the-staging-settingsjson), [server.md](server.md#staging)). Staging has its own empty local folder.
-- **Rotate the key** (a leaked or lost one): create a **new** token as in step 2, put its keys in `settings.json` (copy the file first), run `photos-check`, restart the server (step 6 of [Switch to the bucket](#switch-to-the-bucket)), check that a picture still opens, **then** delete the old token in the dashboard. The old key keeps working until it is deleted, so the order loses no picture. The restart is needed because the keys are read at start only.
+- **Rotate the key** (a leaked or lost one): create a **new** token as in step 2, put its keys in `settings.json` (copy the file first), run `photos-check`, restart the server (step 7 of [Switch to the bucket](#switch-to-the-bucket)), check that a picture still opens, **then** delete the old token in the dashboard. The old key keeps working until it is deleted, so the order loses no picture. The restart is needed because the keys are read at start only.
 
 ## The database in memory
 
