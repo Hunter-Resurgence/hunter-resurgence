@@ -71,13 +71,14 @@ public class StagingSettingsTests : IDisposable
     [InlineData("steam_app_id")]
     [InlineData("bug_bounty")]
     [InlineData("photo_store")]
+    [InlineData("backup_store")]
     public void AStagingFileThatHoldsARefusedKeyIsRefusedByNameWhetherOrNotTheVariableIsSet(string key)
     {
         foreach (var variable in new[] { true, false })
         {
             if (variable) On(); else Environment.SetEnvironmentVariable(Staging.Variable, null);
             var o = Staged();
-            o[key] = key is "bug_bounty" or "photo_store" ? new JsonObject() : "x";
+            o[key] = key is "bug_bounty" or "photo_store" or "backup_store" ? new JsonObject() : "x";
             var message = Assert.Throws<InvalidDataException>(() => Load(o)).Message;
             Assert.Equal($"staging: {key} is set; a staging server never holds it", message);
         }
@@ -122,6 +123,20 @@ public class StagingSettingsTests : IDisposable
         Load(staged);
         staged["photo_store"] = "";  // an empty text is unset
         Assert.Null(Load(staged).Cfg["photo_store"]);
+    }
+
+    [Fact]
+    public void AProductionFileWithABackupStoreBlockLoadsAndAStagingFileAnEmptyTextOrNoneLoadsToo()
+    {
+        Environment.SetEnvironmentVariable(Staging.Variable, null);
+        var prod = Minimal();
+        prod["backup_store"] = new JsonObject { ["endpoint"] = "https://acct.eu.r2.test", ["bucket"] = "bkt", ["access_key_id"] = "k", ["secret_access_key"] = "s" };
+        Load(prod);
+        On();
+        var staged = Staged();
+        Load(staged);
+        staged["backup_store"] = "";  // an empty text is unset
+        Load(staged);
     }
 
     [Theory]
@@ -253,6 +268,12 @@ public class StagingWatchTests : StateTestBase
         watch.Check();
         Assert.Equal(3, state.RenameCooldownDays);
         Assert.Contains("staging: photo_store is set", Assert.Single(log));
+
+        log.Clear();
+        Replace(new() { ["staging"] = true, ["offline_mode"] = false, ["rename_cooldown_days"] = 9, ["backup_store"] = new JsonObject { ["bucket"] = "b" } });
+        watch.Check();
+        Assert.Equal(3, state.RenameCooldownDays);
+        Assert.Contains("staging: backup_store is set", Assert.Single(log));
 
         log.Clear();
         Replace(new() { ["staging"] = true, ["offline_mode"] = false, ["rename_cooldown_days"] = 9 });  // the key taken out again: applied

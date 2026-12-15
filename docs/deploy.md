@@ -841,11 +841,11 @@ The compose file, the scripts, the workflow and the launcher use these exactly.
 
 ### The staging settings.json
 
-The server is fail-closed ([server.md](server.md#staging)): with `SERVER_STAGING=1` it refuses a file without `"staging": true`, and a staging file that holds a key reaching the real world (Cloudflare, Discord, GitHub, Sentry, Steam: the list is in server.md) or a `bug_bounty` or `photo_store` block, or whose `offline_mode` is not `false`. So a production file copied here by mistake stops the start instead of acting.
+The server is fail-closed ([server.md](server.md#staging)): with `SERVER_STAGING=1` it refuses a file without `"staging": true`, and a staging file that holds a key reaching the real world (Cloudflare, Discord, GitHub, Sentry, Steam: the list is in server.md) or a `bug_bounty`, `photo_store` or `backup_store` block, or whose `offline_mode` is not `false`. So a production file copied here by mistake stops the start instead of acting.
 
 Start from production's `settings.json` and change these; everything else (the game's host names, `host_header`, `listeners`, `nat_host`, the bonuses, the store's sales) stays as it is:
 
-- remove every refused key and the `bug_bounty` and `photo_store` blocks;
+- remove every refused key and the `bug_bounty`, `photo_store` and `backup_store` blocks;
 - `"staging": true`, `"offline_mode": false`;
 - `web_host`: `staging.<domain>`; `game_direct_host`: `play-staging.<domain>`; **`game_direct`: `true`**: without it the server announces no direct host and every direct start of the staging launcher fails with `Launch.NoDirect`;
 - `trusted_proxies`: `["172.30.20.2", "172.30.20.3"]` (Caddy and the website); `website_peers`: `["172.30.20.3"]`; they repeat the fixed addresses of `deploy/compose.staging.yml`, change them together;
