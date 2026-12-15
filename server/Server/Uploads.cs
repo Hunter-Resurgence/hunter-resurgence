@@ -662,7 +662,7 @@ public sealed class Uploads(State state, string dataDir)
     /// (<see cref="KeepEvidence"/>), unless <paramref name="decided"/> is its answer, which a caller that revokes something first (the Discord unlink) takes before: that decision stands, so a hold placed meanwhile writes nothing after the revocation.
     /// The kept shot files and the pictures go before the rows: one that cannot be deleted (an object store that is down) throws <see cref="DeleteRefusedException"/> (the pictures one logged) and the account stays with
     /// its records, so the erasure can be tried again; what was deleted before the failure stays deleted. The pictures go once more after the rows: an upload or a shot approved in between wrote one for the account,
-    /// and with the rows gone nothing writes another. A failure of that last delete is logged, alerted and thrown: the account is gone and its pictures are not, which the operator must remove.</summary>
+    /// and with the rows gone nothing writes another. A failure of that last delete is logged and alerted, not thrown: the account is gone (the caller answers "deleted") and its pictures are not, which the operator must remove.</summary>
     public void Delete(long account, EvidenceKept? decided = null)
     {
         lock (decide)
@@ -692,7 +692,6 @@ public sealed class Uploads(State state, string dataDir)
             {
                 Log($"account {account} deleted but its pictures remain: {e.GetType().Name}: {e.Message}");
                 Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ once the store is back");
-                throw;
             }
         }
         if (decided.Value.Kind is { } kept) Alert($"\U0001F5C2 Evidence kept: account {account} deleted while {kept}");

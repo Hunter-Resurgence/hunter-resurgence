@@ -315,18 +315,22 @@ public class PhotoStoreRestoreTests : StateTestBase
     }
 
     [Fact]
-    public void AFailureOfTheLastPictureDeleteIsReportedAndTheAccountIsGone()
+    public void AFailureOfTheLastPictureDeleteIsLoggedAndAlertedNotThrownAndTheAlertForTheEvidenceStays()
     {
+        const string Steam = "76561190000000308";
         var hooked = Hook();
-        var id = Account("76561190000000308", ("a.jpg", [1]));
-        var alerts = new List<string>();
+        var id = Account(Steam, ("a.jpg", [1]));
+        state.Store.HoldAccount(Steam, "watched");
+        var (alerts, logs) = (new List<string>(), new List<string>());
         hooked.BeforeDeleteAccount = (n, _) =>
         {
             if (n == 2) throw new IOException("bucket down");
         };
-        Assert.Throws<IOException>(() => new Uploads(state, tmp) { Alert = alerts.Add, Log = _ => { } }.Delete(id));
+        new Uploads(state, tmp) { Alert = alerts.Add, Log = logs.Add }.Delete(id);  // the player is answered "deleted"
         Assert.False(state.Store.AccountExists(id));
-        Assert.Contains(alerts, a => a.Contains($"Account {id}") && a.Contains("pictures"));
+        Assert.Contains(alerts, a => a.Contains($"Account {id}") && a.Contains($"photos/{id}/"));
+        Assert.Contains(alerts, a => a.Contains("Evidence kept"));
+        Assert.Contains(logs, l => l.Contains($"account {id} deleted but its pictures remain"));
     }
 
     [Fact]
