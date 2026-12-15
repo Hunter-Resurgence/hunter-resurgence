@@ -730,7 +730,9 @@ public sealed partial class State
     /// <summary>The lock of one account's pictures: every write and delete of them (<see cref="SavePhoto"/>, <see cref="DeletePhoto"/>, the avatar writes and deletes, <see cref="Attach"/>, and the account's deletion, which takes it around its picture passes)
     /// runs its check, store call and link (or its delete) under it, as the database's write lock made them one step before the store calls left it. So two uploads of one part, a picture and its thumbnail, two avatar adoptions
     /// and an upload and a delete never overlap in this process, and a writer that gets the lock after an account's deletion finds the account gone and writes nothing.
-    /// Order of locks: <see cref="ShotLock"/> -> this -> the database's write lock -> <see cref="DiskRoom"/> -> the caps' lock (<see cref="PhotoAdmit"/>); nobody takes this one while holding a later one.
+    /// An account's delete (<see cref="Uploads.Delete"/>) and a restore's unpack and move (<see cref="RestoredPictures"/>) take it too, so a writer that waited on it finds no account, or the rows of the restore, afterwards.
+    /// Order of locks: the delete's `decide` -> <see cref="ShotLock"/> -> this -> a SQLite write transaction -> <see cref="DiskRoom"/> -> the caps' lock (<see cref="PhotoAdmit"/>). Never wait for this lock while holding a write transaction (it is held over store calls,
+    /// and a writer waiting for the database behind it would wait for a lock held by one that waits for the database); holding it and then beginning a transaction is the order (reads never wait: WAL).
     /// It is held over store calls, so a slow store delays that account's own pictures only. The account is the owner of the folder written, also for a trophy shot another member's game took of his kill.</summary>
     // ponytail: one lock object per account ever seen, never pruned; a few thousand objects
     internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new());
@@ -869,15 +871,12 @@ public sealed partial class State
         return placeholder.StartsWith("new_item_", StringComparison.Ordinal) && placeholder.Length <= 30 && Py.IsDigit(placeholder[9..]);
     }
 
-    readonly string photosDir, baseUrl, iconUrl, avatarBase;
+    readonly string baseUrl, iconUrl, avatarBase;
+    /// <summary>The data folder (where the database is): the local trophy shots' `shots/` and the volume whose free space gates them are there.</summary>
+    readonly string dataFolder;
     /// <summary>Where the players' pictures are stored (#1843); the local `photos` folder unless the caller sets another store.</summary>
     public IPhotoStore Photos { get; init; }
 
-    readonly System.Collections.Concurrent.ConcurrentDictionary<long, object> photoLocks = new();
-
-    /// <summary>The lock of one account's pictures: every write of a picture of the account runs under it and checks the account is still there inside it; an account's delete takes it around each of its picture passes,
-    /// so a writer that waited on it finds no account afterwards. One entry per account that touched its pictures since the start (an object each).</summary>
-    internal object PhotoLock(long account) => photoLocks.GetOrAdd(account, _ => new object());
     readonly JsonObject application;
     readonly JsonArray avatars;  // the `avatars.json` list (Avatar/getAvatars): [{id, url, ...}]
     readonly bool offline;
@@ -1007,8 +1006,8 @@ public sealed partial class State
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
-        photosDir = Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "photos");
-        Photos = new DiskPhotoStore(photosDir);
+        dataFolder = Path.GetDirectoryName(dbPath) ?? "";
+        Photos = new DiskPhotoStore(Path.Combine(dataFolder, "photos"));
         this.baseUrl = baseUrl;
         this.iconUrl = iconUrl;
         this.application = application;
@@ -3407,8 +3406,6 @@ public sealed partial class State
     /// <see cref="ShotJpeg.MaxHeight"/>; the thumbnail's size is not known, so it has the same). A larger picture is never stored: the gallery, the kill pages and the game show the original, and every viewer would decode all of its pixels.</summary>
     static bool PhotoFits(byte[] data) =>
         data.Length <= PhotoMaxBytes && ShotJpeg.Size(data) is { Width: > 0 and <= ShotJpeg.MaxWidth, Height: > 0 and <= ShotJpeg.MaxHeight };
-
-    string AccountPhotos(long account) => Path.Combine(photosDir, account.ToString(CultureInfo.InvariantCulture));
 
     /// <summary>GET &lt;PHOTO_PREFIX&gt;&lt;account id&gt;/&lt;name&gt; → the (account, name) to read, or null; the store is not asked. The URL names the account: a photo
     /// is a public picture, shown by its link without a token. Null as for a removed picture for a name the store refuses (<see cref="PhotoStores.ValidName"/>: a bad name is a 404 that reaches no store), and when that account is banned or locked (<see cref="Store.Hidden"/>),

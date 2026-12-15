@@ -112,7 +112,7 @@ public sealed partial class State
     /// <summary>The free bytes of the data volume; the tests replace it.</summary>
     internal Func<long>? ShotFreeBytes { get; set; }
 
-    long ShotFree() => ShotFreeBytes?.Invoke() ?? new DriveInfo(Path.GetFullPath(Path.GetDirectoryName(photosDir) is { Length: > 0 } dir ? dir : ".")).AvailableFreeSpace;
+    long ShotFree() => ShotFreeBytes?.Invoke() ?? new DriveInfo(Path.GetFullPath(dataFolder.Length > 0 ? dataFolder : ".")).AvailableFreeSpace;
 
     /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; the writes (<see cref="Keep"/>, and <see cref="SavePhoto"/> while the pictures are on this disk) ask again with the file, under <see cref="DiskRoom"/>, which makes the check and the write one step, so two writers never both fit in what is left.</summary>
     public bool ShotDiskRoom(long add) => ShotFree() - add >= ShotMinFreeBytes;
@@ -218,7 +218,7 @@ public sealed partial class State
             return shotLocks.TryGetValue(account, out var l) ? l : shotLocks[account] = new();
     }
 
-    string ShotsDir => Path.Combine(Path.GetDirectoryName(photosDir) ?? "", "shots");
+    string ShotsDir => Path.Combine(dataFolder, "shots");
 
     /// <summary>Count one file of the account: false, nothing counted, past <see cref="ShotsPerDay"/> in the last day.</summary>
     public bool ShotAllowed(long account) => Take(account, Cap.Shot, ShotsPerDay, 86400);
