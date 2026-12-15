@@ -15,7 +15,7 @@ public interface IBackupStore
     /// <summary>Null when there is no such key.</summary>
     BackupObject? Stat(string key);
 
-    /// <summary>Streams the file to the key and keeps nothing of it in memory. False: the key exists already (`If-None-Match: *`), nothing changed; throws R2Exception for any other refusal, a file over <see cref="BackupStores.MaxSinglePut"/> (no request)
+    /// <summary>Streams the file to the key and keeps nothing of it in memory. False: the key exists already (`If-None-Match: *`, or a bucket lock rule that holds it), nothing changed; throws R2Exception for any other refusal, a file over <see cref="BackupStores.MaxSinglePut"/> (no request)
     /// and an MD5 that is not the file's (the bucket refuses the body).</summary>
     bool Put(string key, string file, string md5Hex);
 
@@ -34,8 +34,8 @@ public static class BackupStores
     /// <summary>The most one PUT carries on R2 (5 GiB); multipart upload is not built. A field so a test can lower it.</summary>
     internal static long MaxSinglePut = 5L << 30;
 
-    /// <summary>A file of this size or more gets an alert before it no longer fits (4 GiB).</summary>
-    public const long WarnSize = 4L << 30;
+    /// <summary>A file of this size or more gets an alert before it no longer fits (4 GiB). A field so a test can lower it.</summary>
+    internal static long WarnSize = 4L << 30;
 
     const string Root = "backups/";
 
@@ -83,7 +83,7 @@ sealed class BackupStoreConfigRedacted : JsonConverter<BackupStoreConfig>
     public override void Write(Utf8JsonWriter writer, BackupStoreConfig value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
 }
 
-/// <summary>The backup bucket over <see cref="R2Client"/>. A PUT is tried up to three times (timeout, no connection, 5xx, 429) and a 412 after a retry may be our own first try that did land, so the caller (the upload) checks the key with Stat afterwards.</summary>
+/// <summary>The backup bucket over <see cref="R2Client"/>. A PUT is tried up to three times (timeout, no connection, 5xx, 429) and a 412 (or the lock's 409) after a retry may be our own first try that did land, so the caller (the upload) checks the key with Stat afterwards.</summary>
 public sealed class R2BackupStore : IBackupStore
 {
     readonly R2Client client;
@@ -116,7 +116,8 @@ public sealed class R2BackupStore : IBackupStore
         var size = new FileInfo(file).Length;
         if (size > BackupStores.MaxSinglePut) throw new R2Exception($"R2 PutObject: {size} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
         var reply = client.PutFile("PutObject", path, file, md5Hex, "application/octet-stream", ifNoneMatch: true);
-        if (reply.Status == 412) return false;
+        // R2 checks a bucket lock rule before If-None-Match: a locked key that exists answers 409 ObjectLockedByBucketPolicy, not 412 (a lock never refuses a new key)
+        if (reply.Status == 412 || reply.Status == 409 && client.ErrorCode(reply) == "ObjectLockedByBucketPolicy") return false;
         client.Expect(reply, "PutObject");
         return true;
     }

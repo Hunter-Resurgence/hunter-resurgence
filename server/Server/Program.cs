@@ -193,7 +193,12 @@ if (words.IndexOf("--settings") is var at and >= 0)
 settingsFile ??= Environment.GetEnvironmentVariable("SERVER_SETTINGS") ?? "settings.json";
 Settings settings = null!;
 try { settings = Settings.Load(settingsFile); }
-catch (Exception e) when (e is InvalidDataException or IOException) { Die(e.Message); }
+catch (Exception e) when (e is InvalidDataException or IOException)
+{
+    // `backup --offsite` (compose's loop) exits 3, never 1: the loop takes exit 1 for an image from before --offsite and makes a plain copy, without the upload (#1871)
+    Console.Error.WriteLine(e.Message);
+    CliHooks.Exit(words is ["backup", ..] && words.Contains("--offsite") ? 3 : 1);
+}
 Scoring.Load(settings.Cfg, settings.VariantsFile);
 
 var cmd = words.Count > 0 ? words[0] : "serve";
@@ -205,9 +210,8 @@ switch (cmd)
     case "review": Review([.. words.Skip(1)]); break;
     case "claim": ClaimCommand([.. words.Skip(1)]); break;
     case "coverage": Coverage(words.Contains("--rules")); break;
-    case "backup":
-        if (words.Count is not (2 or 3)) Die("usage: backup <folder> [keep, default 7]");
-        DbBackup.Run(settings.DataDir, words[1], words.Count == 3 ? int.Parse(words[2], CultureInfo.InvariantCulture) : 7);
+    case "backup":  // `--offsite` with a backup_store block also uploads the copies (#1871); exit 2 when one failed
+        if (DbBackup.Command(words.Skip(1), settings.DataDir, settings.Cfg, Console.Out, Console.Error) is var backupCode and not 0) CliHooks.Exit(backupCode);
         break;
     case "check-hosts":  // docs/server.md#the-game-without-the-player-kit
     {

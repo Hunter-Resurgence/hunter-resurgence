@@ -26,6 +26,9 @@ sealed class FakeR2 : HttpMessageHandler
 
     public int PageSize { get; set; } = 1000;
 
+    /// <summary>A bucket lock rule over every key: a PUT or DELETE of an existing object answers 409 ObjectLockedByBucketPolicy, checked before If-None-Match as R2 does; a new key is still written.</summary>
+    public bool Locked { get; set; }
+
     /// <summary>"METHOD key-or-query" of every request, in order (the key as stored, decoded).</summary>
     public List<string> Requests { get; } = [];
 
@@ -105,6 +108,7 @@ sealed class FakeR2 : HttpMessageHandler
         var found = objects.GetValueOrDefault(key);
         if (r.Method == HttpMethod.Put)
         {
+            if (Locked && found is not null) return Error(HttpStatusCode.Conflict, "ObjectLockedByBucketPolicy");
             if (Header(r, "If-None-Match") == "*" && found is not null) return Error(HttpStatusCode.PreconditionFailed, "PreconditionFailed");
             var etag = Convert.ToHexStringLower(MD5.HashData(body));
             objects[key] = new Obj(body, DateTime.UtcNow, etag, Header(r, "Content-Type"));
@@ -112,6 +116,7 @@ sealed class FakeR2 : HttpMessageHandler
         }
         if (r.Method == HttpMethod.Delete)
         {
+            if (Locked && found is not null) return Error(HttpStatusCode.Conflict, "ObjectLockedByBucketPolicy");
             objects.Remove(key);
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         }

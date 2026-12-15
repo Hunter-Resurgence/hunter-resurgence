@@ -173,7 +173,7 @@ public class ProgramCommandTests : IDisposable
     public void AnUnknownCommandAndMissingWordsStopWithExit1AndTheirUsage()
     {
         Assert.Equal("unknown command bogus: serve | admin | import | review | claim | coverage | backup | check-hosts | mission-texts", Fails("bogus"));
-        Assert.Equal("usage: backup <folder> [keep, default 7]", Fails("backup"));
+        Assert.Equal("usage: backup <folder> [keep, default 7] [--offsite]", Fails("backup"));
         Assert.Equal("usage: check-hosts [--allow <host name or source>]...", Fails("check-hosts", "--bogus"));
         Assert.StartsWith("Server-side admin: give the player items or currency", Fails("admin", "nonsense"));
         Assert.StartsWith("Restore a backup zip into an account of state.db", Fails("import"));
@@ -191,6 +191,15 @@ public class ProgramCommandTests : IDisposable
         var (code, _, err) = host.RunBare("--settings", Path.Combine(host.Root, "none.json"), "backup", Path.Combine(host.Root, "bk"));
         Assert.Equal(1, code);
         Assert.Contains("none.json", err);
+        File.WriteAllText(Path.Combine(host.Root, "half.json"), "{\"data_dir\": ");  // a settings file caught while it is written
+        foreach (var file in new[] { "none.json", "half.json" })
+        {
+            var (offsite, _, why) = host.RunBare("--settings", Path.Combine(host.Root, file), "backup", Path.Combine(host.Root, "bk"), "7", "--offsite");
+            Assert.Equal(3, offsite);  // never 1: compose's loop would take it for an image from before --offsite and make a copy without the upload
+            Assert.NotEmpty(why);
+            Assert.Equal(1, host.RunBare("--settings", Path.Combine(host.Root, file), "backup", Path.Combine(host.Root, "bk"), "7").Code);
+        }
+        Assert.False(Directory.Exists(Path.Combine(host.Root, "bk")));
         File.WriteAllText(host.SettingsFile, host.Config.ToJsonString());
         var old = Environment.GetEnvironmentVariable("SERVER_SETTINGS");
         Environment.SetEnvironmentVariable("SERVER_SETTINGS", host.SettingsFile);

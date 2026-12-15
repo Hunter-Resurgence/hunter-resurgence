@@ -120,6 +120,17 @@ public abstract class BackupStoreContract : IDisposable
     }
 
     [Fact]
+    public void APutOfAnExistingKeyIsFalseAndKeepsTheObjectWithOrWithoutTheLock()
+    {
+        Store.Put(Key, File(A), Md5(A));
+        Assert.False(Store.Put(Key, File(B), Md5(B)));
+        Lock();
+        Assert.False(Store.Put(Key, File(B), Md5(B)));
+        Assert.Equal(Md5(A), Store.Stat(Key)!.Md5);
+        Assert.True(Store.Put(Key + ".new", File(B), Md5(B)));  // a lock never refuses a new key
+    }
+
+    [Fact]
     public void DeleteRemovesTheObjectWhenTheBucketAllowsIt()
     {
         Store.Put(Key, File(A), Md5(A));
@@ -190,5 +201,5 @@ public sealed class R2BackupStoreContract : BackupStoreContract
 
     protected override IBackupStore Create() => FakeR2.BackupStore(bucket);
 
-    protected override void Lock() => bucket.Fault = request => request.StartsWith("DELETE", StringComparison.Ordinal) ? FakeR2.Error(System.Net.HttpStatusCode.Forbidden, "AccessDenied") : null;
+    protected override void Lock() => bucket.Locked = true;
 }

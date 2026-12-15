@@ -45,17 +45,19 @@ services:
       interval: 30s
       start_period: 300s # it loads the data files and the state first (the recount and the missions check run after it listens): about 10 s on the live data, more after a schema change; rollout.sh waits as long
       start_interval: 5s # the checks during start_period: a fast start is healthy within 5 s
-  server-backup: # a consistent copy of every database once a day, seven kept (docs/deploy.md, "Backups")
+  server-backup: # a consistent copy of every database once a day, seven kept, sent to the backup bucket when settings.json has backup_store (docs/deploy.md, "Backups")
     logging: *logging
     image: ${SERVER_IMAGE}:${SERVER_TAG:-latest}
     restart: unless-stopped
     init: true # PID 1 is then docker's init, which passes SIGTERM on: the shell loop alone ignores it as PID 1 and the stop waited 10 s (#1308). A backup in progress is cut off; DbBackup writes a .part file and renames it, so no half copy stays
-    entrypoint: ["sh", "-c", "while true; do dotnet server.dll backup /backups 7 || echo backup failed; sleep 86400; done"]
+    # exit 1 is only a refused command line: an image from before --offsite (#1871, the deploy's automatic rollback keeps this file) then makes the plain copy;
+    # exit 2 (the copy is made, an upload failed), 3 (settings.json unreadable) and any other failure only say so, never a second copy
+    entrypoint: ["sh", "-c", "while true; do dotnet server.dll backup /backups 7 --offsite; case $$? in 0) ;; 1) dotnet server.dll backup /backups 7 || echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"]
     volumes:
       - serverdata:/data # read-write only because a database in WAL mode is opened through its -shm file
       - serverbackups:/backups
       - ${SERVER_DIR}:/srv:ro
-    network_mode: none
+    networks: [egress] # an outbound bridge with no destination allowlist (the backup bucket, the alert webhook), apart from the stack's network: it reaches neither web nor server (#1871)
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     depends_on:
@@ -110,6 +112,7 @@ volumes:
 networks:
   internal:
     ipam: { config: [{ subnet: 172.30.10.0/24 }] }
+  egress: {} # server-backup's way out to the backup bucket: a plain bridge (not internal), default address pool
   edge: # shared with other projects; created once: docker network create edge
     external: true
     name: edge
