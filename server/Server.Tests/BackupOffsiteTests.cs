@@ -36,8 +36,10 @@ public class BackupOffsiteTests : IDisposable
     sealed class Capture : HttpMessageHandler
     {
         public readonly List<string> Texts = [];
+        public Action? OnPost;
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
+            OnPost?.Invoke();
             Texts.Add((string)JsonNode.Parse(await request.Content!.ReadAsStringAsync(ct))!["content"]!);
             return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
@@ -503,6 +505,46 @@ public class BackupOffsiteTests : IDisposable
         error.GetStringBuilder().Clear();
         Assert.Equal(2, Offsite(bak, "7", "--offsite"));  // the next run: the conflict again, and still no proof
         Assert.Equal(["backup upload failed: state-20200101.db: the key exists with other bytes"], Lines(error).Where(l => l.StartsWith("backup upload failed: ", StringComparison.Ordinal)));
+        Assert.Equal("two", File.ReadAllText(copy));
+        Assert.False(File.Exists(copy + ".offsite"));
+        Assert.Equal(["backup prune: kept state-20200101.db: not verified in the bucket"], Pruned("kept"));
+    }
+
+    // the old marker of `one` beside `two` (other bytes, the same length and time), held open so it cannot be read by the upload; readable again after the uploads (the alert), before the prune
+    string HeldStaleMarker(FileShare share)
+    {
+        var copy = Daily("20200101", "one");
+        Assert.Equal(0, Upload(bucket));
+        Daily("20200101", "two");
+        var held = new FileStream(copy + ".offsite", FileMode.Open, FileAccess.Read, share);
+        hook.OnPost = held.Dispose;
+        KeepLocal(1);
+        try { Assert.Equal(2, Offsite(bak, "7", "--offsite")); }
+        finally { held.Dispose(); }
+        hook.OnPost = null;
+        Assert.Equal("two", File.ReadAllText(copy));
+        Assert.Equal(["backup prune: kept state-20200101.db: not verified in the bucket"], Pruned("kept"));
+        return copy;
+    }
+
+    [Fact]
+    public void AMarkerThatCannotBeReadNorDeletedKeepsItsCopyInTheRun()
+    {
+        HeldStaleMarker(FileShare.None);  // Windows refuses the delete (the copy's failure, so not pruned); Linux deletes it
+        Assert.StartsWith("backup upload failed: state-20200101.db: ", Assert.Single(Lines(error)));
+    }
+
+    [Fact]
+    public void AMarkerThatCannotBeReadIsDeletedBeforeTheUploadAndItsCopyIsNeverPruned()
+    {
+        var copy = HeldStaleMarker(FileShare.Delete);  // what FileShare.None is on Linux, where the server runs: unreadable, deletable
+        Assert.Equal(["backup upload failed: state-20200101.db: the key exists with other bytes"], Lines(error));
+        Assert.False(File.Exists(copy + ".offsite"));
+
+        output.GetStringBuilder().Clear();
+        error.GetStringBuilder().Clear();
+        Assert.Equal(2, Offsite(bak, "7", "--offsite"));
+        Assert.Equal(["backup upload failed: state-20200101.db: the key exists with other bytes"], Lines(error));
         Assert.Equal("two", File.ReadAllText(copy));
         Assert.False(File.Exists(copy + ".offsite"));
         Assert.Equal(["backup prune: kept state-20200101.db: not verified in the bucket"], Pruned("kept"));
