@@ -292,6 +292,10 @@ public sealed partial class State
 
     static string SavedPageName(long killId) => Importer.CleanName($"kills/score_{killId}.html");
 
+    /// <summary>The names of the account's saved score sheet pages (<see cref="SavedPageName"/>), from one listing of their prefix: a page that shows many restored kills asks the store once, not once per kill
+    /// (a bucket answers each lookup in about 120 ms, so a gallery of 64 restored pictures took 8 s). Test a kill with <c>.Contains(SavedPageName(killId))</c>.</summary>
+    HashSet<string> SavedPages(long account) => [.. Photos.List(account, Importer.CleanName("kills/score_")).Select(p => p.Name)];
+
     /// <summary>The page the game's score sheet link of a restored kill opens: the page its backup saved, as saved; null for a kill made here (<see cref="ScorePageReply"/> renders that) or without a saved page.
     /// The page comes from a zip: the caller sends it with a sandbox policy, so no script in it runs.</summary>
     public byte[]? SavedScorePage(long account, long killId) =>
