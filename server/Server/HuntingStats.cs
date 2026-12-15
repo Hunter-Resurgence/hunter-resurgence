@@ -27,7 +27,7 @@ public sealed partial class State
     sealed record ServerHunt(long Id, long? Reserve, double Seconds, bool NoHeartbeat);
 
     /// <summary>The account's hunts made here since <see cref="PlaytimeSince"/>. A hunt's seconds: a closed one from its start to its end, an open one from its start to its last heartbeat (so far: the stale close
-    /// ends a hunt that stopped beating, and one that never got a heartbeat is never closed by it, so "until now" would grow for ever); a hunt with no heartbeat after its start counts 0 rather than a guess.</summary>
+    /// ends a hunt that stopped beating, and one that never got a heartbeat is closed at its start after <see cref="State.NoHeartbeatTimeout"/>, so "until now" would grow until then); a hunt with no heartbeat after its start counts 0 rather than a guess.</summary>
     List<ServerHunt> ServerHunts(Db con) =>
         [.. con.Rows("SELECT id, reserve, start_ts, end_ts, last_seen FROM expeditions WHERE account_id = $a AND start_ts >= ?", PlaytimeSince).Select(r =>
         {

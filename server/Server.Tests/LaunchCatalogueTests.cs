@@ -499,6 +499,29 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.Equal(400, (await Launch("tutorial=99")).Status);
     }
 
+    /// <summary>A hunt of a launch whose game never sent a heartbeat and that is past State.NoHeartbeatTimeout stays closed at its start when a tutorial connects: it is not taken back (#1861), with or without the timer's sweep before.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATutorialConnectLeavesATimedOutHuntClosedAtItsStart(bool sweep)
+    {
+        var reply = await Launch("tutorial=2", prepare: () =>
+        {
+            state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
+            using (var con = state.Store.Open(ME))
+                con.Exec("UPDATE expeditions SET start_ts = start_ts - ? WHERE account_id = $a", State.NoHeartbeatTimeout + 60);
+            if (sweep)
+                state.CloseStaleHunts();
+        });
+        var session = System.Text.RegularExpressions.Regex.Match((string)JsonNode.Parse(reply.Body)!["url"]!, @"://game_web\.test/([0-9a-f]{40})/").Groups[1].Value;
+        state.ConnectReply(ME, session);
+        Assert.Equal("", Open());
+        using var check = state.Store.Open(ME);
+        var hunt = check.Rows("SELECT start_ts, end_ts, distance, stats FROM expeditions WHERE account_id = $a").Single();
+        Assert.Equal((Convert.ToDouble(hunt[0]), 0.0), (Convert.ToDouble(hunt[1]), Convert.ToDouble(hunt[2])));
+        Assert.True(hunt[3] is DBNull || Convert.ToDouble(check.Scalar("SELECT json_extract(stats, '$.duration') FROM expeditions WHERE account_id = $a")) == 0);  // never a recount of the time since the start
+    }
+
     /// <summary>Two hunts from different lodges, one with no start and one from a place the catalogue does not list: the game's list carries each one's location id, the website's history and hunt page its name
     /// (the catalogue's `name`, else the game's `locations_descr` text of the connect, else the kind and its number); no start is no lodge, an unlisted place is no lodge too but `lodgeUnknown`.</summary>
     [Fact]
