@@ -241,6 +241,30 @@ public class NoHeartbeatCloseTests : StateTestBase
     }
 
     [Fact]
+    public void TestARestoreOfAHuntWhoseStatisticsWereNullGivesItsTimeBackAfterTheNextRecount()
+    {
+        SilentHunt();
+        using (var con = state.Store.Open(B))
+        {
+            con.Exec("UPDATE expeditions SET end_ts = start_ts + 7200, distance = 5, stats = NULL WHERE account_id = $a");
+            state.UpdateHunterscore(con, B);
+        }
+        var expected = (double)TotalStats()["duration"]!;
+        Assert.True(expected >= 7200);
+        using (var con = state.Store.Open(B))
+            con.Exec("UPDATE expeditions SET stats = NULL WHERE account_id = $a");  // not counted yet when the step runs
+        var undo = new StringWriter();
+        state.EmptyNoHeartbeatHunts(apply: true, undo: undo);
+        using (var con = state.Store.Open(B))
+            state.UpdateHunterscore(con, B);  // a recount in between: the hunt now counts 0
+        Assert.Equal(expected - 7200, (double)TotalStats()["duration"]!);
+        state.RestoreEmptyHunts(undo.ToString().Trim().Split('\n'), true);
+        using (var con = state.Store.Open(B))
+            state.UpdateHunterscore(con, B);
+        Assert.Equal(expected, (double)TotalStats()["duration"]!);
+    }
+
+    [Fact]
     public void TestARestoreSkipsAHuntThatReopenedSinceTheStep()
     {
         var start = SilentHunt();

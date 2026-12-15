@@ -1859,8 +1859,9 @@ public sealed partial class State
             var closed = CloseStale(con, Clock());
             // the hunt the launch selected, closed at its start because the game's connect came more than NoHeartbeatTimeout after it (a slow start; the timer may have done it): this connect is its own, so it is taken
             // back as the open hunt it was before #1861, with its reserve and start. One that had connected before (`connection` set) was a game that died while loading: the connect is a new start
-            con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND last_seen IS NULL AND end_ts = start_ts AND connection IS NULL"
-                     + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
+            if (tutorial is null)  // a tutorial opens no hunt: the timed-out one stays closed at its start
+                con.Exec("UPDATE expeditions SET end_ts = NULL, stats = NULL, distance = NULL WHERE account_id = $a AND last_seen IS NULL AND end_ts = start_ts AND connection IS NULL"
+                         + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
             // bought or granted between hunts: this reply carries the items; the balance (update 15) still comes
             // with the first heartbeat
             con.Exec("DELETE FROM pending WHERE account_id = $a AND json_extract(body, '$.update') = 10");
@@ -3127,7 +3128,7 @@ public sealed partial class State
                 restored++;
                 if (apply)
                 {
-                    con.Exec("UPDATE expeditions SET end_ts = ?1, distance = ?2, stats = CASE WHEN stats IS NULL OR ?3 IS NULL THEN stats ELSE json_set(stats, '$.duration', ?3, '$.distance', ?4) END WHERE account_id = $a AND id = ?5",
+                    con.Exec("UPDATE expeditions SET end_ts = ?1, distance = ?2, stats = CASE WHEN stats IS NULL OR ?3 IS NULL THEN NULL ELSE json_set(stats, '$.duration', ?3, '$.distance', ?4) END WHERE account_id = $a AND id = ?5",
                              Number(o["oldEnd"]), Number(o["oldDistance"]), Number(o["oldStatsDuration"]), Number(o["oldStatsDistance"]), hunt);
                 }
             }
