@@ -101,7 +101,7 @@ Only the host patch's refusal stops a start. Every other fix that does not apply
 
 ## The payload
 
-An optional signed payload: code the server may hand a launch, which `init` runs once the fixes are applied, and only when it is signed with the key the DLL was built with (`native/hr_core/src/payload.rs`). hr_core only hosts it; what it does is not part of this repository. The checks, the mapping, the wipe, the call and the report line are `payload::run`; `init` calls it. What a player is told about it is the "Signed code at game start" section of the Your data page (`Data.Payload.*`).
+An optional signed payload: code the server may hand a launch, which `init` runs once the fixes are applied, and only when it is signed with the key the DLL was built with (`native/hr_core/src/payload.rs`). hr_core only hosts it; what it does is not part of this repository. The checks, the mapping, the wipe, the call and the report line are `payload::run`; `init` calls it.
 
 **The blob**, little-endian:
 
