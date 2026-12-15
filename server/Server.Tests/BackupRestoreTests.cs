@@ -255,6 +255,17 @@ public class BackupRestoreTests : IDisposable
     }
 
     [Fact]
+    public void ALeftoverThatTheSweepFreesDoesNotCauseARefusal()
+    {
+        store.Seed(Old, Bytes(1));
+        var leftover = Path.Combine(folder, $".{Path.GetFileName(Target(Old))}.0123456789abcdef.part");
+        File.WriteAllText(leftover, "half");
+        room = _ => File.Exists(leftover) ? 0 : 5000 + (1L << 30);  // enough only once the leftover is gone
+        Assert.Equal(0, Pull("20261210"));
+        Assert.False(File.Exists(leftover));
+    }
+
+    [Fact]
     public void TheRealFreeSpaceOfAFolderIsPositive() => Assert.True(BackupRestore.FreeSpace(folder) > 0);
 
     [Fact]

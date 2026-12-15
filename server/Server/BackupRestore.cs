@@ -115,15 +115,15 @@ public static partial class BackupRestore
                 error.WriteLine($"backups-pull: {target} exists: nothing is overwritten");
                 return 1;
             }
+            var name = Path.GetFileName(target);
+            foreach (var left in Directory.GetFiles(pull.Folder, "*.part").Where(f => Path.GetFileName(f) is var n && (n.StartsWith(name + ".", StringComparison.Ordinal) || n.StartsWith("." + name + ".", StringComparison.Ordinal))))
+                File.Delete(left);  // what an interrupted pull left, its store temp (about the size of the backup) too; before the space check, so it never causes a refusal
             var free = (freeSpace ?? FreeSpace)(pull.Folder);
             if (free < chosen.Length + Spare)
             {
                 error.WriteLine($"backups-pull: {free} bytes free in the folder, the backup needs {chosen.Length} bytes and 1 GiB more");
                 return 1;
             }
-            var name = Path.GetFileName(target);
-            foreach (var left in Directory.GetFiles(pull.Folder, "*.part").Where(f => Path.GetFileName(f) is var n && (n.StartsWith(name + ".", StringComparison.Ordinal) || n.StartsWith("." + name + ".", StringComparison.Ordinal))))
-                File.Delete(left);  // what an interrupted pull left, its store temp (about the size of the backup) too
             part = $"{target}.{Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(4))}.part";
             store.Get(chosen.Key, part);
             using (var file = File.OpenRead(part))
