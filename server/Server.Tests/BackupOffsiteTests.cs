@@ -277,7 +277,7 @@ public class BackupOffsiteTests : IDisposable
     {
         var copy = Daily("20200101", "one");
         var (md5, time) = (Md5(copy), File.GetLastWriteTimeUtc(copy));
-        Directory.CreateDirectory(copy + ".offsite");  // the rename onto the marker fails as a disk error would
+        Directory.CreateDirectory(copy + ".offsite.tmp");  // the marker's write fails, after a good upload, as a disk error would
         Assert.Equal(2, Upload(bucket));
         Assert.Equal((md5, time), (Md5(copy), File.GetLastWriteTimeUtc(copy)));
         Assert.False(File.Exists(copy + ".offsite"));
@@ -285,7 +285,8 @@ public class BackupOffsiteTests : IDisposable
         Assert.StartsWith("backup upload failed: state-20200101.db: ", Assert.Single(Lines(error)));
         Assert.StartsWith("\U0001F4BE **Backup upload failed**\nfile: state-20200101.db\n", Assert.Single(hook.Texts));
 
-        Directory.Delete(copy + ".offsite");
+        Assert.Equal(File.ReadAllBytes(copy), bucket.Objects[KeyOf(copy)]);
+        Directory.Delete(copy + ".offsite.tmp");
         Assert.Equal(0, Upload(bucket));  // the object is there: the next run only writes the marker
         Assert.True(OffsiteMarker.Verified(bucket, copy));
     }
@@ -537,7 +538,7 @@ public class BackupOffsiteTests : IDisposable
     [Fact]
     public void AMarkerThatCannotBeReadIsDeletedBeforeTheUploadAndItsCopyIsNeverPruned()
     {
-        var copy = HeldStaleMarker(FileShare.Delete);  // what FileShare.None is on Linux, where the server runs: unreadable, deletable
+        var copy = HeldStaleMarker(OperatingSystem.IsWindows() ? FileShare.Delete : FileShare.None);  // unreadable, deletable: what FileShare.None is on Linux, where the server runs
         Assert.Equal(["backup upload failed: state-20200101.db: the key exists with other bytes"], Lines(error));
         Assert.False(File.Exists(copy + ".offsite"));
 
