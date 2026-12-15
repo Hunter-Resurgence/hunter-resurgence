@@ -49,8 +49,9 @@ public abstract class PhotoStoreContract
         for (var round = 0; round < 20; round++)
         {
             var name = $"r{round}.jpg";
+            var store = Store;  // made here: the first touch inside the tasks would give each its own store
             using var go = new ManualResetEventSlim();
-            var tasks = new[] { A, B }.Select(b => Task.Run(() => { go.Wait(); return Store.Write(7, name, b, overwrite: false); })).ToArray();
+            var tasks = new[] { A, B }.Select(b => Task.Run(() => { go.Wait(); return store.Write(7, name, b, overwrite: false); })).ToArray();
             go.Set();
             Task.WaitAll(tasks);
             var winners = tasks.Where(t => t.Result).ToList();

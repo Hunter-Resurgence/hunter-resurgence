@@ -1,8 +1,7 @@
 // Where the players' pictures live: one folder of files per account. Every picture access goes through <see cref="IPhotoStore"/> so the bytes can sit on the local disk
 // (<see cref="DiskPhotoStore"/>, today's layout) or in an object store.
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text.Json.Nodes;
+using System.Runtime.InteropServices;
 
 namespace Resurgence.Server;
 
@@ -14,7 +13,7 @@ public sealed record PhotoInfo(string Name, long Length, DateTime ModifiedUtc, s
 /// An account or a name that is not there is "nothing" (null, false, empty, 0), never an error.</summary>
 public interface IPhotoStore
 {
-    /// <summary>Size, modification time and MD5 of a picture; null when it is not there.</summary>
+    /// <summary>Size, modification time and, where the backend knows it, the MD5 of a picture; null when it is not there.</summary>
     PhotoInfo? Stat(long account, string name);
 
     /// <summary>The bytes of a picture; null when it is not there.</summary>
@@ -26,7 +25,7 @@ public interface IPhotoStore
     /// <summary>False: it was not there.</summary>
     bool Delete(long account, string name);
 
-    /// <summary>The account's pictures whose name starts with `prefix` (ordinal), sorted by name (ordinal). Without temporary files. `Md5` may be null here (cheaper than <see cref="Stat"/>).</summary>
+    /// <summary>The account's pictures whose name starts with `prefix` (ordinal), sorted by name (ordinal). Without temporary files. `Md5` may be null here.</summary>
     IReadOnlyList<PhotoInfo> List(long account, string prefix = "");
 
     /// <summary>Remove every picture of the account; how many were removed.</summary>
@@ -38,17 +37,6 @@ public interface IPhotoStore
 
 public static class PhotoStores
 {
-    /// <summary>The store the settings ask for: the local `photos` folder of the data folder, or, with a `photo_store` block, the bucket with that folder behind it as the fallback while the pictures move (<see cref="FallbackPhotoStore"/>).
-    /// The one place it is made, so `serve` and every admin command share it (<see cref="Replay.LoadState"/>). Only the settings' own data folder gets the bucket: a command that works on a scratch copy of the
-    /// database (`boards-check`, `campaign-check`) gets a folder beside the copy, so a copy of the database never writes or deletes the real pictures.</summary>
-    public static IPhotoStore Open(JsonObject cfg, string dataDir)
-    {
-        var disk = new DiskPhotoStore(Path.Combine(dataDir, "photos"));
-        var own = cfg["data_dir"] is JsonValue d && d.TryGetValue<string>(out var configured)
-            && Path.TrimEndingDirectorySeparator(Path.GetFullPath(configured)) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDir));
-        return own && R2Config.Parse(cfg["photo_store"]) is { } r2 ? new FallbackPhotoStore(new R2PhotoStore(r2), disk) : disk;
-    }
-
     /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or one ending in `.tmp` (a store's own temporary file) is refused.</summary>
     public static bool ValidName(string name) =>
         name.Length > 0 && name is not ("." or "..") && name.IndexOfAny(['/', '\\', ':']) < 0 && !name.EndsWith(".tmp", StringComparison.Ordinal);
@@ -59,7 +47,7 @@ public static class PhotoStores
 }
 
 /// <summary>`&lt;root&gt;/&lt;account id&gt;/&lt;name&gt;` on the local disk. A write goes to a temporary file in the folder and is renamed; `overwrite: false` is an atomic create.
-/// `Stat` computes the MD5 (it reads the file); `List` leaves it null (it would read every file).</summary>
+/// `Stat` and `List` leave `Md5` null (computing it reads the file; the avatar's 5-minute rule only wants the time).</summary>
 public sealed class DiskPhotoStore(string root) : IPhotoStore
 {
     string Dir(long account) => Path.Combine(root, account.ToString(CultureInfo.InvariantCulture));
@@ -71,10 +59,7 @@ public sealed class DiskPhotoStore(string root) : IPhotoStore
     public PhotoInfo? Stat(long account, string name)
     {
         var info = new FileInfo(PathOf(account, name));
-        if (!info.Exists)
-            return null;
-        try { return new PhotoInfo(name, info.Length, info.LastWriteTimeUtc, Convert.ToHexStringLower(MD5.HashData(File.ReadAllBytes(info.FullName)))); }
-        catch (FileNotFoundException) { return null; }  // deleted between the two calls
+        return info.Exists ? new PhotoInfo(name, info.Length, info.LastWriteTimeUtc, null) : null;
     }
 
     public byte[]? Read(long account, string name)
@@ -91,19 +76,45 @@ public sealed class DiskPhotoStore(string root) : IPhotoStore
         try
         {
             File.WriteAllBytes(tmp, bytes);
-            File.Move(tmp, path, overwrite);  // without overwrite the rename fails when the name exists: one writer wins
-            return true;
-        }
-        catch (IOException) when (!overwrite && File.Exists(path))
-        {
-            return false;
+            if (overwrite)
+            {
+                File.Move(tmp, path, overwrite: true);
+                return true;
+            }
+            return CreateOnce(tmp, path);
         }
         finally
         {
-            try { File.Delete(tmp); }  // gone after a successful move
+            try { File.Delete(tmp); }  // gone after a move
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }  // the failure that got here is the one reported
         }
     }
+
+    /// <summary>Give `tmp`'s bytes the name `path` unless it exists: atomic, one of two racing writers wins. `File.Move` is not enough on Unix (.NET checks, then rename(2) replaces), so there it is link(2), which fails with EEXIST.</summary>
+    static bool CreateOnce(string tmp, string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                File.Move(tmp, path, overwrite: false);
+                return true;
+            }
+            catch (IOException) when (File.Exists(path))
+            {
+                return false;
+            }
+        }
+        if (link(tmp, path) == 0)
+            return true;  // the temporary name is removed by the caller
+        var errno = Marshal.GetLastPInvokeError();
+        return errno == EEXIST ? false : throw new IOException($"link failed, errno {errno}: {path}");
+    }
+
+    const int EEXIST = 17;
+
+    [DllImport("libc", SetLastError = true)]
+    static extern int link(string oldpath, string newpath);
 
     public bool Delete(long account, string name)
     {
