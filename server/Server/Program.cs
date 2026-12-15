@@ -106,6 +106,7 @@ const string AdminUsage = """
     admin revoke <account> [--delete] [--force] [--apply] [reason] undoes a wrong restore (an archive claim or a restored backup zip) of one account (user id or handle). Without --apply it writes nothing and prints what would go: one `name: count` line per row kind (every table it clears, the restored files, the restore records, friend edges), then what the account did since its earliest restore (hunts, events, wallet changes).
     Without --delete the account is back to the starting profile (items, trophies, lodges, achievements, restored gallery, friend edges; skills and kit as a new account's, the wallet too when a backup zip was restored: a claim never replaced it), its restored user ids and the archived profile are free again (the claim row becomes `revoked` with the reason, which the player gets in the inbox), and the archived name it took is replaced by user-<id>; hunts, kills and photos taken here stay.
     With --delete the account is deleted as the website's delete does (its Steam id waits 24 hours before it can claim; a held or banned account's evidence archive is written first, as for the website's delete). An account that played since its earliest restore, or restored a backup of its own as well as a claim, is refused unless --force; a restored backup zip that gave the account its user id can only be deleted. The reason is at most 500 characters.
+    admin photos-move [--apply] [--account <id>] [--verify] [--delete-local] [--pull] (#1851) moves the players' pictures from the local folder `<data_dir>/photos/` to the bucket of the `photo_store` block (without the block it says so and exits 1). It reads the folder and the bucket directly, never through the fallback store. Without --apply it only reports, per account and in total: files and bytes local, in the bucket with the same size and MD5, missing in the bucket, different in the bucket (same name, other size or MD5: reported, never overwritten) and only in the bucket, and the first 20 problems. --apply copies what is missing (write-once, 8 uploads at a time, a progress line every 1000 files); a second run does only what is left, and it is safe beside a running server. --verify (read only) compares every local file with the bucket and exits 2 unless none is missing or different; where the bucket's ETag is not an MD5 the objects are downloaded and compared byte by byte, and the output says so. --delete-local --apply deletes a local file only when this run's own fresh listing of the bucket has an object of that name with the same size and MD5 (or bytes), stops at the first error, removes the empty account folders and prints what remains; without --apply it prints what it would delete. --pull --apply copies objects missing on the disk back (rollback aid). --account limits any mode to one account. Exit 0 done, 1 usage or settings, 2 a copy, verification or listing problem. Run --verify in the same session before --delete-local.
     admin evidence list|delete <file> works on the evidence archives (`<data_dir>/evidence/<account id>-<UTC time>.zip`) that the delete of a held or banned account keeps: `list` prints one line per file (name, size, time), `delete` removes one file by its bare name (a path is refused). Nothing deletes an archive but this command.
     """;
 
@@ -224,6 +225,14 @@ static void Die(string message)
 
 void Admin(string[] a)
 {
+    if (a.Length > 0 && a[0] == "photos-move")
+    {
+        if (PhotoMove.Parse(a[1..]) is not { } move) { Die(AdminUsage); return; }
+        if (R2Config.Parse(settings.Cfg["photo_store"]) is not { } r2) { Die("photos-move: settings.json has no photo_store block: the pictures are on the local disk, there is no bucket to move them to"); return; }
+        var code = PhotoMove.Run(move, Path.Combine(settings.DataDir, "photos"), new R2PhotoStore(r2), Console.Out, Console.Error);
+        if (code != 0) CliHooks.Exit(code);
+        return;
+    }
     if (a.Length > 0 && a[0] == "news")
     {
         var path = Path.Combine(settings.DataDir, "state.db");
