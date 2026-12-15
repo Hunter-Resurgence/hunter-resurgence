@@ -17,7 +17,14 @@ public sealed class PhotoMoveTests : IDisposable
 
     static byte[] B(string text) => Encoding.UTF8.GetBytes(text);
 
-    void Local(long account, string name, string content) => disk.Write(account, name, B(content));
+    /// <summary>A local file; its time is an hour ahead unless given, so the bucket's object (written just now) is the older one: a different object is then "different", not "superseded".</summary>
+    void Local(long account, string name, string content, DateTime? at = null)
+    {
+        disk.Write(account, name, B(content));
+        File.SetLastWriteTimeUtc(Path.Combine(root, account.ToString(), name), at ?? DateTime.UtcNow.AddHours(1));
+    }
+
+    static DateTime Older => DateTime.UtcNow.AddHours(-1);
 
     void Remote(IPhotoStore bucket, long account, string name, string content) => bucket.Write(account, name, B(content));
 
@@ -34,16 +41,21 @@ public sealed class PhotoMoveTests : IDisposable
     sealed class TestBucket(IPhotoStore inner, bool etag) : IPhotoStore
     {
         public int WritesAllowed = int.MaxValue;
-        public Action? OnList, OnRead;
+        public Action? OnList, OnRead, OnStat;
+        public Func<byte[], byte[]>? ReadAs;
         int writes;
 
-        public PhotoInfo? Stat(long account, string name) => inner.Stat(account, name);
+        public PhotoInfo? Stat(long account, string name)
+        {
+            OnStat?.Invoke();
+            return inner.Stat(account, name);
+        }
 
         public byte[]? Read(long account, string name)
         {
             var bytes = inner.Read(account, name);
             OnRead?.Invoke();
-            return bytes;
+            return bytes is not null && ReadAs is { } change ? change(bytes) : bytes;
         }
 
         public bool Write(long account, string name, byte[] bytes, bool overwrite = true) =>
@@ -83,16 +95,16 @@ public sealed class PhotoMoveTests : IDisposable
 
         var text = output.ToString();
         Assert.Contains("dry run", text);
-        Assert.Contains("account 1: local 4 files 16 bytes, in the bucket as is 1, missing 1, different 2, only in the bucket 1", text);
-        Assert.Contains("account 2: local 0 files 0 bytes, in the bucket as is 0, missing 0, different 0, only in the bucket 1", text);
+        Assert.Contains("account 1: local 4 files 16 bytes, in the bucket as is 1, superseded in the bucket 0, missing 1, different 2, only in the bucket 1", text);
+        Assert.Contains("account 2: local 0 files 0 bytes, in the bucket as is 0, superseded in the bucket 0, missing 0, different 0, only in the bucket 1", text);
         Assert.Contains("total: local 4 files 16 bytes", text);
         Assert.Contains("in the bucket with the same size and MD5: 1 files 4 bytes", text);
         Assert.Contains("missing in the bucket: 1 files 4 bytes", text);
         Assert.Contains("different in the bucket (never overwritten): 2", text);
         Assert.Contains("only in the bucket: 2 files 5 bytes", text);
         Assert.Contains("would copy: 1 files 4 bytes", text);
-        Assert.Contains("different: 1/c.jpg: local 4 bytes, bucket 2 bytes", text);
-        Assert.Contains("different: 1/d.jpg: local 4 bytes, bucket 4 bytes (same size, other bytes)", text);
+        Assert.Matches(@"different: 1/c\.jpg: local 4 bytes modified \d{4}-\d\d-\d\dT[\d:]{8}Z, bucket 2 bytes modified \d{4}-\d\d-\d\dT[\d:]{8}Z: left alone", text);
+        Assert.Matches(@"different: 1/d\.jpg: local 4 bytes modified \S+, bucket 4 bytes modified \S+ \(same size, other bytes\): left alone", text);
         Assert.Equal(etag, !text.Contains("compared by downloading"));
         Assert.Equal(writes, memory.Calls("Write"));
         Assert.Null(memory.Stat(1, "b.jpg"));
@@ -177,7 +189,7 @@ public sealed class PhotoMoveTests : IDisposable
 
         output.GetStringBuilder().Clear();
         Assert.Equal(2, Run(Bucket(etag), "--verify"));
-        Assert.Contains("verify: ok 1, missing 0, different 1, only in the bucket 0", output.ToString());
+        Assert.Contains("verify: ok 1, superseded 0, missing 0, different 1, only in the bucket 0", output.ToString());
         Assert.Equal("aaaa", LocalText(1, "a.jpg"));
     }
 
@@ -191,7 +203,7 @@ public sealed class PhotoMoveTests : IDisposable
         var writes = memory.Calls("Write");
 
         Assert.Equal(0, Run(Bucket(etag), "--verify"));
-        Assert.Contains("verify: ok 1, missing 0, different 0, only in the bucket 1", output.ToString());
+        Assert.Contains("verify: ok 1, superseded 0, missing 0, different 0, only in the bucket 1", output.ToString());
         Assert.Equal(writes, memory.Calls("Write"));
         Assert.Equal(0, memory.Calls("Delete"));
     }
@@ -201,7 +213,7 @@ public sealed class PhotoMoveTests : IDisposable
     {
         Local(1, "a.jpg", "aaaa");
         Assert.Equal(2, Run(Bucket(true), "--verify"));
-        Assert.Contains("verify: ok 0, missing 1, different 0, only in the bucket 0", output.ToString());
+        Assert.Contains("verify: ok 0, superseded 0, missing 1, different 0, only in the bucket 0", output.ToString());
         Assert.Contains("missing in the bucket: 1/a.jpg", output.ToString());
     }
 
@@ -225,7 +237,7 @@ public sealed class PhotoMoveTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(root, "2")));  // emptied, so removed
         Assert.True(Directory.Exists(Path.Combine(root, "1")));
         var text = output.ToString();
-        Assert.Contains("deleted: 2 files 7 bytes", text);
+        Assert.Contains("deleted: 2 files 7 bytes (of them superseded: 0)", text);
         Assert.Contains("kept, not verified: 3", text);
         Assert.Contains("empty folders removed: 1", text);
         Assert.Contains("the local folder still holds 3 files 12 bytes", text);
@@ -279,7 +291,7 @@ public sealed class PhotoMoveTests : IDisposable
         Local(1, "b.jpg", "bbbb");
 
         Assert.Equal(2, Run(Bucket(true), "--delete-local"));  // b is not in the bucket
-        Assert.Contains("would delete: 1 files 4 bytes; kept, not verified: 1", output.ToString());
+        Assert.Contains("would delete: 1 files 4 bytes (of them superseded: 0); kept, not verified: 1", output.ToString());
         Assert.Equal(2, disk.List(1).Count);
     }
 
@@ -372,7 +384,171 @@ public sealed class PhotoMoveTests : IDisposable
         var code = Run(racing, "--apply");
         Assert.Equal(what == "same" ? 0 : 2, code);
         Assert.Equal(what == "same" ? "aaaa" : "AAAA", Encoding.UTF8.GetString(memory.Read(1, "a.jpg")!));
-        Assert.Contains(what == "same" ? "already there: 1" : "the bucket has another object under this name", output.ToString());
+        Assert.Contains(what == "same" ? "already there: 1" : "different: 1/a.jpg: local 4 bytes", output.ToString());
+    }
+
+    [Fact]
+    public void AnObjectRemovedBetweenTheListingAndTheDownloadKeepsTheLocalFile()
+    {
+        Local(1, "a.jpg", "aaaa"); Remote(memory, 1, "a.jpg", "aaaa");
+        var bucket = Bucket(false);  // no MD5 in the listing: the object is downloaded
+        bucket.OnList = () => memory.Delete(1, "a.jpg");  // after the listing, before the download
+
+        Assert.Equal(2, Run(bucket, "--delete-local", "--apply"));
+        Assert.Equal("aaaa", LocalText(1, "a.jpg"));
+        Assert.Contains("deleted: 0 files", output.ToString());
+        Assert.Contains("missing in the bucket: 1/a.jpg", output.ToString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASupersededObjectIsNoProblemAndItsLocalFileMayBeDeleted(bool etag)
+    {
+        Local(1, "size.jpg", "old", Older); Remote(memory, 1, "size.jpg", "the bucket has a longer, newer picture");
+        Local(1, "bytes.jpg", "aaaa", Older); Remote(memory, 1, "bytes.jpg", "AAAA");
+        Local(1, "same.jpg", "ssss", Older); Remote(memory, 1, "same.jpg", "ssss");
+
+        Assert.Equal(0, Run(Bucket(etag)));
+        var text = output.ToString();
+        Assert.Contains("superseded in the bucket 2, missing 0, different 0", text);
+        Assert.Matches(@"superseded: 1/size\.jpg: local 3 bytes modified \d{4}-\d\d-\d\dT[\d:]{8}Z, bucket 38 bytes modified \d{4}-\d\d-\d\dT[\d:]{8}Z: the bucket's object is newer", text);
+        Assert.Matches(@"superseded: 1/bytes\.jpg: local 4 bytes modified \S+, bucket 4 bytes modified \S+ \(same size, other bytes\)", text);
+        Assert.DoesNotContain("problems:", text);
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(0, Run(Bucket(etag), "--verify"));
+        Assert.Contains("verify: ok 1, superseded 2, missing 0, different 0", output.ToString());
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(0, Run(Bucket(etag), "--delete-local"));
+        Assert.Contains("would delete: 3 files", output.ToString());
+        Assert.Equal(3, disk.List(1).Count);
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(0, Run(Bucket(etag), "--delete-local", "--apply"));
+        Assert.Contains("deleted: 3 files 11 bytes (of them superseded: 2)", output.ToString());
+        Assert.Empty(disk.List(1));
+        Assert.Equal(0, memory.Calls("Delete"));
+        Assert.Equal("AAAA", Encoding.UTF8.GetString(memory.Read(1, "bytes.jpg")!));  // the bucket's objects are what stays
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ALocalFileNewerThanTheBucketsOtherObjectIsDifferentAndNeverTouched(bool etag)
+    {
+        Local(1, "a.jpg", "aaaa", DateTime.UtcNow.AddHours(2)); Remote(memory, 1, "a.jpg", "AAAA");
+        Local(1, "b.jpg", "bbbbbb", DateTime.UtcNow.AddHours(2)); Remote(memory, 1, "b.jpg", "bb");
+
+        Assert.Equal(2, Run(Bucket(etag), "--delete-local", "--apply"));
+        Assert.Equal("aaaa", LocalText(1, "a.jpg"));
+        Assert.Equal("bbbbbb", LocalText(1, "b.jpg"));
+        Assert.Contains("different: 1/a.jpg: local 4 bytes modified", output.ToString());
+        Assert.Contains("deleted: 0 files", output.ToString());
+
+        output.GetStringBuilder().Clear();
+        Assert.Equal(2, Run(Bucket(etag), "--verify"));
+        Assert.Contains("superseded 0, missing 0, different 2", output.ToString());
+        Assert.Equal("AAAA", Encoding.UTF8.GetString(memory.Read(1, "a.jpg")!));
+    }
+
+    [Fact]
+    public void ASupersededObjectThatIsGoneByTheTimeItIsDownloadedKeepsTheFile()
+    {
+        Local(1, "a.jpg", "aaaa", Older); Remote(memory, 1, "a.jpg", "AAAA");  // same size: only the bytes tell, so the object is downloaded
+        var bucket = Bucket(false);
+        bucket.OnList = () => memory.Delete(1, "a.jpg");
+
+        Assert.Equal(2, Run(bucket, "--delete-local", "--apply"));
+        Assert.Equal("aaaa", LocalText(1, "a.jpg"));
+    }
+
+    [Fact]
+    public void ANameTheStoreRefusesIsNeverCopiedOrDeleted()
+    {
+        Local(1, "ok.jpg", "okok");
+        File.WriteAllText(Path.Combine(root, "1", "a%b.jpg"), "refused");
+
+        Assert.Equal(0, Run(Bucket(true), "--apply"));
+        Assert.Contains("local names the store refuses (not touched): 1", output.ToString());
+        Assert.Equal(["ok.jpg"], memory.List(1).Select(p => p.Name));
+
+        Assert.Equal(0, Run(Bucket(true), "--delete-local", "--apply"));
+        Assert.Null(disk.Stat(1, "ok.jpg"));
+        Assert.Equal("refused", File.ReadAllText(Path.Combine(root, "1", "a%b.jpg")));
+        Assert.Equal(0, memory.Calls("Delete"));
+    }
+
+    [Fact]
+    public void TheDeletedProgressLineComesOncePerThousandFiles()
+    {
+        for (var i = 0; i < 1000; i++) Local(1, $"p{i:0000}.jpg", "x");
+        Local(1, "zzz.jpg", "x");
+        for (var i = 0; i < 1001; i++) Remote(memory, 1, i < 1000 ? $"p{i:0000}.jpg" : "zzz.jpg", "x");
+        var bucket = Bucket(false);  // the objects are downloaded, one at a time
+        var reads = 0;
+        bucket.OnRead = () => { if (++reads == 1001) disk.Delete(1, "zzz.jpg"); };  // the last file goes after it was compared: the delete loop skips it
+
+        Assert.Equal(0, Run(bucket, 1, "--delete-local", "--apply"));
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(output.ToString(), "progress: deleted"));
+        Assert.Contains("deleted: 1000 files", output.ToString());
+        Assert.Contains("changed or gone meanwhile: 1", output.ToString());
+    }
+
+    [Theory]
+    [InlineData("other")]
+    [InlineData("short")]
+    public void PullKeepsNothingThatDisagreesWithTheListing(string what)
+    {
+        Remote(memory, 1, "p.jpg", "from the bucket");
+        var bucket = Bucket(true);
+        bucket.ReadAs = b => what == "other" ? [.. b.Select(x => (byte)(x ^ 1))] : b[..4];
+
+        Assert.Equal(2, Run(bucket, "--pull", "--apply"));
+        Assert.Null(disk.Stat(1, "p.jpg"));
+        Assert.Contains("not pulled: 1/p.jpg", output.ToString());
+        Assert.Contains("pulled: 0 files", output.ToString());
+    }
+
+    [Fact]
+    public void PullNeverOverwritesALocalFileThatAppearedMeanwhile()
+    {
+        Remote(memory, 1, "p.jpg", "from the bucket");
+        var bucket = Bucket(true);
+        bucket.OnRead = () => Local(1, "p.jpg", "made here meanwhile");  // after the listing, before the local write
+
+        Assert.Equal(0, Run(bucket, "--pull", "--apply"));
+        Assert.Equal("made here meanwhile", LocalText(1, "p.jpg"));
+        Assert.Contains("pulled: 0 files", output.ToString());
+    }
+
+    [Fact]
+    public void AnObjectThatAppearsAndVanishesIsNotReportedAsAnotherObject()
+    {
+        Local(1, "a.jpg", "aaaa");
+        var bucket = Bucket(true);
+        bucket.OnList = () => { if (memory.Stat(1, "a.jpg") is null) Remote(memory, 1, "a.jpg", "aaaa"); };  // the write meets it
+        bucket.OnStat = () => memory.Delete(1, "a.jpg");  // and it is gone when it is looked at
+
+        Assert.Equal(2, Run(bucket, "--apply"));
+        var text = output.ToString();
+        Assert.Contains("not copied: 1/a.jpg", text);
+        Assert.DoesNotContain("different:", text);
+        Assert.DoesNotContain("another object", text);
+    }
+
+    [Fact]
+    public void ALocalFileThatVanishesAfterTheWriteWasRefusedIsSkipped()
+    {
+        Local(1, "a.jpg", "aaaa");
+        var bucket = Bucket(true);
+        bucket.OnList = () => { if (memory.Stat(1, "a.jpg") is null) Remote(memory, 1, "a.jpg", "aaaa"); };
+        bucket.OnStat = () => disk.Delete(1, "a.jpg");
+
+        Assert.Equal(0, Run(bucket, "--apply"));
+        Assert.Contains("taken away meanwhile: 1", output.ToString());
+        Assert.DoesNotContain("different:", output.ToString());
     }
 
     [Fact]

@@ -35,15 +35,15 @@ public static class PhotoMove
     public static int Run(PhotoMoveOptions options, string localRoot, IPhotoStore bucket, TextWriter output, TextWriter error, int parallelism = 8) =>
         new Mover(options, new DiskPhotoStore(localRoot), localRoot, bucket, output, error, parallelism).Run();
 
-    enum Verdict { Same, Missing, Different, Gone }
+    enum Verdict { Same, Superseded, Missing, Different, Gone }
 
     sealed class Counts
     {
-        public long Files, Bytes, Same, SameBytes, Missing, MissingBytes, Different, Extra, ExtraBytes, Gone, Refused;
+        public long Files, Bytes, Same, SameBytes, Superseded, SupersededBytes, Missing, MissingBytes, Different, Extra, ExtraBytes, Gone, Refused;
 
         public void Add(Counts c)
         {
-            Files += c.Files; Bytes += c.Bytes; Same += c.Same; SameBytes += c.SameBytes; Missing += c.Missing; MissingBytes += c.MissingBytes;
+            Files += c.Files; Bytes += c.Bytes; Same += c.Same; SameBytes += c.SameBytes; Superseded += c.Superseded; SupersededBytes += c.SupersededBytes; Missing += c.Missing; MissingBytes += c.MissingBytes;
             Different += c.Different; Extra += c.Extra; ExtraBytes += c.ExtraBytes; Gone += c.Gone; Refused += c.Refused;
         }
     }
@@ -52,8 +52,8 @@ public static class PhotoMove
     {
         const int ProblemsShown = 20, ProgressEvery = 1000;
         readonly Counts total = new();
-        readonly List<string> problems = [];
-        long problemCount, downloads, copied, copiedBytes, alreadyThere, vanished, lateDifferent, deleted, deletedBytes, changed, kept, folders, pulled, pulledBytes;
+        readonly Sample problems = new(), notes = new();
+        long downloads, copied, copiedBytes, alreadyThere, vanished, lateProblems, lateSuperseded, deleted, deletedBytes, supersededDeleted, changed, folders, pulled, pulledBytes;
         readonly Stopwatch clock = Stopwatch.StartNew();
 
         public int Run()
@@ -66,13 +66,13 @@ public static class PhotoMove
             }
             catch (Exception e)
             {
-                Summary();
                 error.WriteLine($"photos-move: stopped at the first error, nothing more was done: {e.GetType().Name}: {e.Message}");
+                Summary();
                 return 2;
             }
             Summary();
             // a copy that finished leaves no "missing"; a dry run, a pull or a verify of a bucket that lacks pictures is not a failure unless it is the question (verify, delete) being asked
-            var bad = total.Different + lateDifferent > 0 || ((o.Verify || o.DeleteLocal) && total.Missing > 0);
+            var bad = total.Different + lateProblems > 0 || ((o.Verify || o.DeleteLocal) && total.Missing > 0);
             if (bad) error.WriteLine("photos-move: problems found (see above); exit 2");
             return bad ? 2 : 0;
         }
@@ -83,14 +83,29 @@ public static class PhotoMove
 
         void Line(string text) { lock (output) output.WriteLine(text); }
 
-        void Problem(string text)
+        void Problem(string text) => problems.Add(text);
+
+        /// <summary>The first <see cref="ProblemsShown"/> lines of a kind, and how many there were.</summary>
+        sealed class Sample
         {
-            lock (problems)
+            readonly List<string> lines = [];
+            public long Count { get; private set; }
+            public IReadOnlyList<string> Lines => lines;
+
+            public void Add(string text)
             {
-                if (problems.Count < ProblemsShown) problems.Add(text);
-                problemCount++;
+                lock (lines)
+                {
+                    if (lines.Count < ProblemsShown) lines.Add(text);
+                    Count++;
+                }
             }
         }
+
+        static string Stamp(DateTime t) => t.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+        static string Versions(PhotoInfo l, PhotoInfo b) =>
+            $"local {l.Length} bytes modified {Stamp(l.ModifiedUtc)}, bucket {b.Length} bytes modified {Stamp(b.ModifiedUtc)}{(l.Length == b.Length ? " (same size, other bytes)" : "")}";
 
         static string Hex(byte[] bytes) => Convert.ToHexStringLower(MD5.HashData(bytes));
 
@@ -100,17 +115,20 @@ public static class PhotoMove
             catch (AggregateException e) { ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw(); }
         }
 
-        /// <summary>The local file `l` against the bucket's `b` (null: not listed). Same only when the size and the bytes agree; a size that differs is decided without reading anything.</summary>
+        /// <summary>The local file `l` against the bucket's `b` (null: not listed). Same only when the size and the bytes agree; a size that differs is decided without reading anything.
+        /// Other content is Superseded when the bucket's object is newer than the local file (once the server writes to the bucket it never touches the folder, so the object is the current version) and Different when it is not.</summary>
         Verdict Compare(long account, PhotoInfo l, PhotoInfo? b)
         {
             if (b is null) return Verdict.Missing;
-            if (b.Length != l.Length) return Verdict.Different;
+            if (b.Length != l.Length) return Differs(l, b);
             if (local.Read(account, l.Name) is not { } mine) return Verdict.Gone;
-            if (mine.Length != b.Length) return Verdict.Different;
-            if (b.Md5 is { } md5) return string.Equals(Hex(mine), md5, StringComparison.OrdinalIgnoreCase) ? Verdict.Same : Verdict.Different;
+            if (mine.Length != b.Length) return Differs(l, b);
+            if (b.Md5 is { } md5) return string.Equals(Hex(mine), md5, StringComparison.OrdinalIgnoreCase) ? Verdict.Same : Differs(l, b);
             Interlocked.Increment(ref downloads);  // the listing has no MD5 (the ETag is not one): compare the bytes themselves
-            return bucket.Read(account, l.Name) is { } theirs ? (mine.AsSpan().SequenceEqual(theirs) ? Verdict.Same : Verdict.Different) : Verdict.Missing;
+            return bucket.Read(account, l.Name) is { } theirs ? (mine.AsSpan().SequenceEqual(theirs) ? Verdict.Same : Differs(l, b)) : Verdict.Missing;
         }
+
+        static Verdict Differs(PhotoInfo l, PhotoInfo b) => b.ModifiedUtc > l.ModifiedUtc ? Verdict.Superseded : Verdict.Different;
 
         void DoAccount(long id)
         {
@@ -124,19 +142,23 @@ public static class PhotoMove
             Each(Enumerable.Range(0, names.Count).ToList(), i => verdicts[i] = Compare(id, names[i], listed.GetValueOrDefault(names[i].Name)));
 
             var missing = new List<PhotoInfo>();
-            var same = new List<PhotoInfo>();
+            var deletable = new List<(PhotoInfo File, bool Superseded)>();
             for (var i = 0; i < names.Count; i++)
             {
                 var p = names[i];
                 mine.Files++; mine.Bytes += p.Length;
                 switch (verdicts[i])
                 {
-                    case Verdict.Same: mine.Same++; mine.SameBytes += p.Length; same.Add(p); break;
+                    case Verdict.Same: mine.Same++; mine.SameBytes += p.Length; deletable.Add((p, false)); break;
+                    case Verdict.Superseded:
+                        mine.Superseded++; mine.SupersededBytes += p.Length; deletable.Add((p, true));
+                        notes.Add($"superseded: {id}/{p.Name}: {Versions(p, listed[p.Name])}: the bucket's object is newer");
+                        break;
                     case Verdict.Missing: mine.Missing++; mine.MissingBytes += p.Length; missing.Add(p); break;
                     case Verdict.Gone: mine.Gone++; break;
                     default:
                         mine.Different++;
-                        Problem($"different: {id}/{p.Name}: local {p.Length} bytes, bucket {listed[p.Name].Length} bytes{(p.Length == listed[p.Name].Length ? " (same size, other bytes)" : "")}: left alone");
+                        Problem($"different: {id}/{p.Name}: {Versions(p, listed[p.Name])}: left alone");
                         break;
                 }
             }
@@ -146,11 +168,11 @@ public static class PhotoMove
             if (o.Verify || o.DeleteLocal) foreach (var p in missing) Problem($"missing in the bucket: {id}/{p.Name}");
 
             if (o.Account is not null || (!o.Apply && !o.Verify))
-                Line($"account {id}: local {mine.Files} files {mine.Bytes} bytes, in the bucket as is {mine.Same}, missing {mine.Missing}, different {mine.Different}, only in the bucket {mine.Extra}");
+                Line($"account {id}: local {mine.Files} files {mine.Bytes} bytes, in the bucket as is {mine.Same}, superseded in the bucket {mine.Superseded}, missing {mine.Missing}, different {mine.Different}, only in the bucket {mine.Extra}");
 
             if (o.Apply)
             {
-                if (o.DeleteLocal) Delete(id, same);
+                if (o.DeleteLocal) Delete(id, deletable);
                 else if (o.Pull) Pull(id, extra);
                 else Copy(id, missing);
             }
@@ -167,20 +189,38 @@ public static class PhotoMove
                 return;
             }
             // the name appeared since the listing (the server, or another run): it is never overwritten, only compared
-            if (Compare(id, l, bucket.Stat(id, l.Name)) == Verdict.Same) Interlocked.Increment(ref alreadyThere);
-            else { Interlocked.Increment(ref lateDifferent); Problem($"different: {id}/{l.Name}: the bucket has another object under this name: left alone"); }
+            var there = bucket.Stat(id, l.Name);
+            switch (Compare(id, l, there))
+            {
+                case Verdict.Same: Interlocked.Increment(ref alreadyThere); break;
+                case Verdict.Gone: Interlocked.Increment(ref vanished); break;  // the local file went meanwhile
+                case Verdict.Missing:  // it was there when the write was refused and is not now: nothing was overwritten, the next run copies it
+                    Interlocked.Increment(ref lateProblems);
+                    Problem($"not copied: {id}/{l.Name}: the bucket's object appeared and was gone again: run again");
+                    break;
+                case Verdict.Superseded:
+                    Interlocked.Increment(ref lateSuperseded);
+                    notes.Add($"superseded: {id}/{l.Name}: {Versions(l, there!)}: the bucket's object is newer");
+                    break;
+                default:
+                    Interlocked.Increment(ref lateProblems);
+                    Problem($"different: {id}/{l.Name}: {Versions(l, there!)}: left alone");
+                    break;
+            }
         });
 
-        /// <summary>Removes a local file only when this run's listing of the bucket, taken just before, has an object of the same name with the same size and MD5 (or bytes), and the file is still the one that was compared.
+        /// <summary>Removes a local file only when this run's listing of the bucket, taken just before, has an object of the same name with the same size and MD5 (or bytes), or a newer object with other content (superseded), and the file is still the one that was compared.
         /// Stops at the first error. ponytail: a file replaced between the compare and the delete with the same size and modification time would go; the server does not write the local folder once the bucket is on.</summary>
-        void Delete(long id, List<PhotoInfo> verified)
+        void Delete(long id, List<(PhotoInfo File, bool Superseded)> verified)
         {
-            foreach (var l in verified)
+            foreach (var (l, superseded) in verified)
             {
                 if (local.Stat(id, l.Name) is not { } now) { vanished++; continue; }
                 if (now.Length != l.Length || now.ModifiedUtc != l.ModifiedUtc) { changed++; continue; }
-                if (local.Delete(id, l.Name)) { deleted++; deletedBytes += l.Length; }
-                if (deleted % ProgressEvery == 0 && deleted > 0) Progress("deleted", deleted);
+                if (!local.Delete(id, l.Name)) { vanished++; continue; }
+                deleted++; deletedBytes += l.Length;
+                if (superseded) supersededDeleted++;
+                if (deleted % ProgressEvery == 0) Progress("deleted", deleted);
             }
             // only an empty folder goes: a file that came meanwhile (or a temporary one) keeps it
             try { Directory.Delete(Path.Combine(localRoot, id.ToString(CultureInfo.InvariantCulture)), recursive: false); folders++; }
@@ -192,7 +232,7 @@ public static class PhotoMove
         {
             if (bucket.Read(id, b.Name) is not { } bytes || bytes.Length != b.Length || (b.Md5 is { } md5 && !string.Equals(Hex(bytes), md5, StringComparison.OrdinalIgnoreCase)))
             {
-                Interlocked.Increment(ref lateDifferent);
+                Interlocked.Increment(ref lateProblems);
                 Problem($"not pulled: {id}/{b.Name}: the object is gone or does not match its listing");
                 return;
             }
@@ -214,6 +254,7 @@ public static class PhotoMove
             var t = total;
             Line($"total: local {t.Files} files {t.Bytes} bytes");
             Line($"  in the bucket with the same size and MD5: {t.Same} files {t.SameBytes} bytes");
+            Line($"  superseded in the bucket (other content, the bucket's object is newer): {t.Superseded} files {t.SupersededBytes} bytes");
             Line($"  missing in the bucket: {t.Missing} files {t.MissingBytes} bytes");
             Line($"  different in the bucket (never overwritten): {t.Different}");
             Line($"  only in the bucket: {t.Extra} files {t.ExtraBytes} bytes");
@@ -222,14 +263,21 @@ public static class PhotoMove
             if (downloads > 0) Line($"the bucket's listing has no MD5 (its ETag is not one): {downloads} files were compared by downloading the object");
             var seconds = clock.Elapsed.TotalSeconds;
             if (o.Verify)
-                Line($"verify: ok {t.Same}, missing {t.Missing}, different {t.Different}, only in the bucket {t.Extra}");
+                Line($"verify: ok {t.Same}, superseded {t.Superseded}, missing {t.Missing}, different {t.Different}, only in the bucket {t.Extra}");
             else if (o.DeleteLocal && !o.Apply)
-                Line($"would delete: {t.Same} files {t.SameBytes} bytes; kept, not verified: {t.Files - t.Same - t.Gone}");
+                Line($"would delete: {t.Same + t.Superseded} files {t.SameBytes + t.SupersededBytes} bytes (of them superseded: {t.Superseded}); kept, not verified: {t.Files - t.Same - t.Superseded - t.Gone}");
             else if (o.DeleteLocal)
             {
-                Line($"deleted: {deleted} files {deletedBytes} bytes in {seconds:F1} s; kept, not verified: {t.Files - t.Same - t.Gone}; changed or gone meanwhile: {changed + vanished}; empty folders removed: {folders}");
-                var (files, bytes) = Remaining();
-                Line($"the local folder still holds {files} files {bytes} bytes");
+                Line($"deleted: {deleted} files {deletedBytes} bytes (of them superseded: {supersededDeleted}) in {seconds:F1} s; kept, not verified: {t.Files - t.Same - t.Superseded - t.Gone}; changed or gone meanwhile: {changed + vanished}; empty folders removed: {folders}");
+                try
+                {
+                    var (files, bytes) = Remaining();
+                    Line($"the local folder still holds {files} files {bytes} bytes");
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Line($"the local folder could not be measured: {e.Message}");
+                }
             }
             else if (o.Pull && !o.Apply)
                 Line($"would pull: {t.Extra} files {t.ExtraBytes} bytes");
@@ -239,12 +287,17 @@ public static class PhotoMove
                 Line($"would copy: {t.Missing} files {t.MissingBytes} bytes");
             else
                 Line($"copied: {copied} files {copiedBytes} bytes in {seconds:F1} s ({copied / Math.Max(seconds, 0.001):F0} files/s, {copiedBytes / Math.Max(seconds, 0.001) / 1e6:F1} MB/s); already there: {alreadyThere}; taken away meanwhile: {vanished}");
-            if (lateDifferent > 0) Line($"  different or unreadable when the run reached them: {lateDifferent}");
-            if (problemCount > 0)
-            {
-                Line($"problems: {problemCount} (first {Math.Min(problemCount, ProblemsShown)}):");
-                foreach (var p in problems) Line($"  {p}");
-            }
+            if (lateProblems > 0) Line($"  different or unreadable when the run reached them: {lateProblems}");
+            if (lateSuperseded > 0) Line($"  superseded when the run reached them: {lateSuperseded}");
+            Show("superseded", notes);
+            Show("problems", problems);
+        }
+
+        void Show(string what, Sample sample)
+        {
+            if (sample.Count == 0) return;
+            Line($"{what}: {sample.Count} (first {sample.Lines.Count}):");
+            foreach (var p in sample.Lines) Line($"  {p}");
         }
 
         (long Files, long Bytes) Remaining()
