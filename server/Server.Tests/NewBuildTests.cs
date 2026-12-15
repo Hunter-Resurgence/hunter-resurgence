@@ -106,7 +106,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         var url = new Uri((string)Body(beat)["updates"]![0]!["url"]!);
         var upload = await server.SendAsync("POST", Host, url.PathAndQuery, [.. client, Bearer(access), ("Content-Type", "application/json")], PhotoJpeg());
         Assert.Equal(("state", 200), (upload.Source, upload.Status));
-        Assert.NotNull(state.PhotoFile(new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath));
+        Assert.NotNull(state.PhotoBytes(new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath));
         // the refresh JWT lasts as long as the session (7 days), not 30
         Assert.InRange((long)Claims((string)Body(refresh)["refresh_token"]!)["exp"]! - DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 604700, 604800);
         // its tokens carry the launch of the game session it sends, never a launch of their own; presenting its refresh JWT later keeps that
