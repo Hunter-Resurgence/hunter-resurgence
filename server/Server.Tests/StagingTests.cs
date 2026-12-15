@@ -115,13 +115,13 @@ public class StagingSettingsTests : IDisposable
     {
         Environment.SetEnvironmentVariable(Staging.Variable, null);
         var prod = Minimal();
-        prod["photo_store"] = new JsonObject { ["bucket"] = "b" };  // refused by name in a staging file before any parsing: the content does not matter here
-        Load(prod);
+        prod["photo_store"] = new JsonObject { ["endpoint"] = "https://acct.eu.r2.test", ["bucket"] = "bkt", ["access_key_id"] = "k", ["secret_access_key"] = "s" };
+        Assert.NotNull(Load(prod).Cfg["photo_store"]);
         On();
         var staged = Staged();
         Load(staged);
         staged["photo_store"] = "";  // an empty text is unset
-        Load(staged);
+        Assert.Null(Load(staged).Cfg["photo_store"]);
     }
 
     [Theory]

@@ -166,6 +166,8 @@ public sealed class Settings
         cfg["upload_min_free_bytes"] = Whole(root, "upload_min_free_bytes", Uploads.MinFreeBytesDefault, 0);
         cfg["picture_link_hosts"] = PictureHosts(root["picture_link_hosts"]);  // the hosts a backup's gallery links are fetched from (PictureLinks.cs); none: nothing is fetched
         cfg["avatar_uploads"] = AvatarUploads(root);  // where a player's uploaded avatar is fetched from by user id (State.AvatarFetchUrl); unset: the avatar list's own base
+        // the players' pictures in a private R2 bucket (R2PhotoStore.cs): endpoint, bucket and the bucket's access key; the secret is the operator's, never committed. Read at the start only: a change needs a restart. Unset: the pictures stay on the local disk
+        cfg["photo_store"] = R2Config.Parse(root["photo_store"]) is { } photoStore ? JsonValue.Create(photoStore) : null;  // as a value that writes no key: a dump of the cfg never holds the secret
 
         if (root["listeners"] is not JsonArray { Count: > 0 } rows)
             throw new InvalidDataException("listeners: needs at least one {address, port}");

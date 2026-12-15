@@ -2,6 +2,7 @@
 // (<see cref="DiskPhotoStore"/>, today's layout) or in an object store.
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
 
@@ -37,6 +38,24 @@ public interface IPhotoStore
 
 public static class PhotoStores
 {
+    /// <summary>The store the settings ask for: the local `photos` folder of the data folder, or, with a `photo_store` block, the bucket with that folder behind it as the fallback while the pictures move (<see cref="FallbackPhotoStore"/>).
+    /// The one place it is made, so `serve` and every admin command share it (<see cref="Replay.LoadState"/>). Only the settings' own data folder gets the bucket: a command that works on a scratch copy of the
+    /// database (`boards-check`, `campaign-check`) gets a folder beside the copy, so a copy of the database never writes or deletes the real pictures.</summary>
+    public static IPhotoStore Open(JsonObject cfg, string dataDir)
+    {
+        var disk = new DiskPhotoStore(Path.Combine(dataDir, "photos"));
+        var own = cfg["data_dir"] is JsonValue d && d.TryGetValue<string>(out var configured)
+            && Path.TrimEndingDirectorySeparator(Path.GetFullPath(configured)) == Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDir));
+        return own && R2Config.Parse(cfg["photo_store"]) is { } r2 ? new FallbackPhotoStore(new R2PhotoStore(r2), disk) : disk;
+    }
+
+    /// <summary>The line `serve` prints at start: which store is in force. Never the keys.</summary>
+    public static string StartLine(JsonObject cfg, string dataDir)
+    {
+        var folder = Path.Combine(dataDir, "photos");
+        return R2Config.Parse(cfg["photo_store"]) is { } r2 ? $"photo store: R2 bucket {r2.Bucket} at {r2.Endpoint.Host}, local folder {folder} as the fallback" : $"photo store: disk {folder}";
+    }
+
     /// <summary>The one choke point for file names: empty, `.`, `..`, a name with `/`, `\` or `:` (drive-relative on Windows), or `%` (a percent-encoded `..` reaches the store as written on the game's host, whose path is not decoded; every name the server stores is made of
     /// digits, letters, `.`, `_`, `=` and `-`: `State.PhotoName`, the avatar names and `Importer.CleanName`), one over 255 UTF-8 bytes (a file name's limit on disk, and an object key part the bucket would refuse), or one ending in `.tmp` or `.part` (a store's own temporary files, which <see cref="DiskPhotoStore"/> never lists: a picture named so could be served and never removed or moved) is refused.</summary>
     public static bool ValidName(string name) =>

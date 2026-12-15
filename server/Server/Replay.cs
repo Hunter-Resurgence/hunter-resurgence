@@ -251,7 +251,7 @@ public static class Replay
             seasonal: SeasonalEvent.Parse(cfg["event"]), missionRules: File.Exists(missionRules) ? State.ReadMissionRules(missionRules) : null,
             spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate)
         {
-            CatalogueFile = catalogue, AvatarsFile = avatarsFile, ChallengesFile = challengesFile,
+            CatalogueFile = catalogue, AvatarsFile = avatarsFile, ChallengesFile = challengesFile, Photos = PhotoStores.Open(cfg, workDir),
             Texts = cfg["mission_texts_dir"] is JsonValue texts ? MissionTexts.Load((string)texts!, log) : MissionTexts.None,
             ItemTexts = cfg["item_texts_dir"] is JsonValue items ? ItemTexts.Load((string)items!, log) : ItemTexts.None,
             LocaleSpecies = cfg["mirror_dir"] is JsonValue mirror ? SpeciesNames.Load((string)mirror!, S(cfg, "game_web_host"), log) : SpeciesNames.None,
