@@ -23,14 +23,13 @@ public sealed partial class State
     /// <summary>The least time between two avatar changes by in-game pictures of one account; a picture taken sooner is stored as any other and does not change the avatar.</summary>
     public static readonly TimeSpan GameAvatarEvery = TimeSpan.FromMinutes(5);
 
-    /// <summary>The account's in-game picture: its file name and the id of the photo it was made from (the newest when a crash left two); null without one.</summary>
-    (string Name, long Photo)? GameAvatar(long account)
+    /// <summary>The account's in-game picture: its file name, the id of the photo it was made from (the newest when a crash left two) and when it was stored; null without one.</summary>
+    (string Name, long Photo, DateTime At)? GameAvatar(long account)
     {
-        (string Name, long Photo)? best = null;
-        if (Directory.Exists(AccountPhotos(account)))
-            foreach (var file in Directory.EnumerateFiles(AccountPhotos(account), GameAvatarPrefix + "*.jpg"))
-                if (GameAvatarName.Match(Path.GetFileName(file)) is { Success: true } m && long.Parse(m.Groups[1].Value) is var photo && photo > (best?.Photo ?? -1))
-                    best = (m.Value, photo);
+        (string Name, long Photo, DateTime At)? best = null;
+        foreach (var file in Photos.List(account, GameAvatarPrefix))
+            if (GameAvatarName.Match(file.Name) is { Success: true } m && long.Parse(m.Groups[1].Value) is var photo && photo > (best?.Photo ?? -1))
+                best = (m.Value, photo, file.ModifiedUtc);
         return best;
     }
 
@@ -87,7 +86,7 @@ public sealed partial class State
 
     string ListedAvatarUrl(long id) => MediaUrl($"256/{id}.png");
 
-    bool HasImportedAvatar(long account) => File.Exists(Path.Combine(AccountPhotos(account), ImportedAvatar));
+    bool HasImportedAvatar(long account) => Photos.Stat(account, ImportedAvatar) is not null;
 
     /// <summary>How the name of the backup's copy of the player's own picture ends (<see cref="Importer.MediaPath"/>). An uploaded picture has two addresses on different hosts
     /// (the profile's and the friends lists'), and the backup tool saved it under one of them: for such an address only its path from `/uploads/` on counts.</summary>
@@ -137,7 +136,7 @@ public sealed partial class State
     {
         if (Store.AvatarUrl(account) is not { Length: > 0 } url) return null;
         if (OwnPictureName(account, url) is { } own)
-            return File.Exists(Path.Combine(AccountPhotos(account), own)) ? PhotoUrl(account, own, site) : null;
+            return Photos.Stat(account, own) is not null ? PhotoUrl(account, own, site) : null;
         return new ItemCatalogue(items, avatars).AvatarId(url) is { } id ? game ? ListedAvatarUrl(id) : $"{site}/images/avatars/256/{id}.png" : null;
     }
 
@@ -200,20 +199,17 @@ public sealed partial class State
         if (ShotJpeg.Size(thumbnail) is not (242, 242)) return false;
         using (var con = Con(account))
             if (con.Scalar("SELECT photo_type FROM photos WHERE account_id = $a AND id = ?", photo) is not LookAtSelf) return false;
-        if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - File.GetLastWriteTimeUtc(Path.Combine(AccountPhotos(account), last.Name)) < GameAvatarEvery)) return false;
+        if (GameAvatar(account) is { } last && (photo <= last.Photo || DateTime.UtcNow - last.At < GameAvatarEvery)) return false;
         return WriteGameAvatar(account, photo, thumbnail);
     }
 
     /// <summary>Store `jpeg` as the account's in-game picture of this photo, remove the older ones, and make it the avatar.</summary>
     bool WriteGameAvatar(long account, long photo, byte[] jpeg)
     {
-        var dir = AccountPhotos(account);
         var name = $"{GameAvatarPrefix}{photo}.jpg";
-        Directory.CreateDirectory(dir);
-        File.WriteAllBytes(Path.Combine(dir, name) + ".tmp", jpeg);  // a torn write never leaves a picture for good
-        File.Move(Path.Combine(dir, name) + ".tmp", Path.Combine(dir, name), overwrite: true);
-        foreach (var old in Directory.EnumerateFiles(dir, GameAvatarPrefix + "*.jpg").Where(f => Path.GetFileName(f) != name))
-            File.Delete(old);
+        Photos.Write(account, name, jpeg);  // the new picture first: a stop before the older ones are deleted leaves two, and the newest wins (GameAvatar)
+        foreach (var old in Photos.List(account, GameAvatarPrefix).Where(p => p.Name != name && p.Name.EndsWith(".jpg", StringComparison.Ordinal)))
+            Photos.Delete(account, old.Name);
         return SetAvatar(account, null, game: true);
     }
 
@@ -233,8 +229,8 @@ public sealed partial class State
             foreach (var row in photos)
             {
                 photo = (long)row[0];
-                var path = Path.Combine(AccountPhotos(account), PhotoName(account, photo, LookAtSelf.ToString(CultureInfo.InvariantCulture), "thumb"));
-                if (File.Exists(path) && new FileInfo(path).Length <= PhotoMaxBytes && File.ReadAllBytes(path) is var bytes && ShotJpeg.Size(bytes) is (242, 242))
+                var thumb = PhotoName(account, photo, LookAtSelf.ToString(CultureInfo.InvariantCulture), "thumb");
+                if (Photos.Stat(account, thumb) is { Length: <= PhotoMaxBytes } && Photos.Read(account, thumb) is { } bytes && ShotJpeg.Size(bytes) is (242, 242))
                 {
                     picture = bytes;
                     break;
@@ -259,22 +255,16 @@ public sealed partial class State
     /// <see cref="BackfillGameAvatars"/> would give back. `face` and `gender` stay (the body does not change). Returns what was removed.</summary>
     public string ResetAvatar(long account)
     {
-        var removed = 0;
-        var dir = AccountPhotos(account);
-        if (Directory.Exists(dir))
-            foreach (var f in Directory.EnumerateFiles(dir).Where(f => IsOwnPicture(Path.GetFileName(f))))
-            {
-                File.Delete(f);
-                removed++;
-            }
+        var removed = Photos.Delete(account, ImportedAvatar) ? 1 : 0;
+        foreach (var p in Photos.List(account, GameAvatarPrefix).Where(p => GameAvatarName.IsMatch(p.Name)))
+            removed += Photos.Delete(account, p.Name) ? 1 : 0;
         List<object[]> photos;
         using (var con = Con(account))
             photos = con.Rows("SELECT id FROM photos WHERE account_id = $a AND photo_type = ?", LookAtSelf);
         foreach (var row in photos)
             DeletePhoto(account, (long)row[0]);
         Store.SetAvatar(account, ListedAvatarUrl(DefaultAvatar), null);
-        Directory.CreateDirectory(dir);
-        File.WriteAllBytes(Path.Combine(dir, ResetMarker), []);
+        Photos.Write(account, ResetMarker, []);
         return $"{account} {Store.HandleOf(account)}: the default avatar again; {removed} own picture(s) and {photos.Count} look-at-self photo(s) removed";
     }
 
@@ -307,10 +297,11 @@ public sealed partial class State
     public void MigrateAvatars()
     {
         foreach (var (account, url) in Store.AvatarUrls())
-            if (!IsListedAvatar(url) && ImportedAvatarEnd(url) is { } end && Directory.Exists(AccountPhotos(account))
-                && Directory.EnumerateFiles(AccountPhotos(account), "images_*").FirstOrDefault(f => Path.GetFileName(f).EndsWith(Importer.CleanName(end), StringComparison.Ordinal)) is { } file)
+            if (!IsListedAvatar(url) && ImportedAvatarEnd(url) is { } end
+                && Photos.List(account, "images_").FirstOrDefault(p => p.Name.EndsWith(Importer.CleanName(end), StringComparison.Ordinal)) is { } file
+                && Photos.Read(account, file.Name) is { } bytes)
             {
-                File.Copy(file, Path.Combine(AccountPhotos(account), ImportedAvatar), overwrite: true);
+                Photos.Write(account, ImportedAvatar, bytes);
                 Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), null);
             }
     }
@@ -388,7 +379,7 @@ public sealed partial class State
         foreach (var (account, url) in Store.AvatarUrls().Where(a => only is null || a.Id == only))
         {
             if (new ItemCatalogue(items, avatars).AvatarId(url) is { } stock ? stock != DefaultAvatar : !url.Contains("/uploads/", StringComparison.Ordinal)) continue;
-            if (File.Exists(Path.Combine(AccountPhotos(account), ResetMarker))) continue;  // an admin reset it: no picture back
+            if (Photos.Stat(account, ResetMarker) is not null) continue;  // an admin reset it: no picture back
             var saved = SavedAvatarLinks(account);
             if (UploadUid(url) is not null) saved.Add(url);
             saved.RemoveAll(u => new ItemCatalogue(items, avatars).AvatarId(u) == DefaultAvatar);  // the stock avatar every account starts with (and a restore writes) is no choice
@@ -403,8 +394,7 @@ public sealed partial class State
             else if (await links.Download(AvatarFetchUrl(uid)) is not { } bytes) result = "fetch failed";
             else
             {
-                Directory.CreateDirectory(AccountPhotos(account));
-                File.WriteAllBytes(Path.Combine(AccountPhotos(account), ImportedAvatar), bytes.ToArray());
+                Photos.Write(account, ImportedAvatar, bytes.ToArray());
                 Store.SetAvatar(account, PhotoUrl(account, ImportedAvatar), DefaultFace(GenderOf(account)), null);
                 result = "set";
             }

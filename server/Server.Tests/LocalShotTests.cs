@@ -217,6 +217,51 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
     string? Approve(long? kill = null) => state.AttachShot(LastRow(), kill, false);
 
     [Fact]
+    public void TestAnApprovedFileIsWrittenToThePhotoStoreWhileTheReviewQueueStaysOnTheLocalDisk()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = memory,
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        Kill(A, 1, 17, Rabbit);
+        var data = Jpeg(fill: 7);
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), data));
+        var kept = Assert.Single(state.ListShots(null)).Path!;
+        Assert.Equal(data, File.ReadAllBytes(kept));  // the queue is a file of the data folder
+        Assert.Empty(memory.List(A));
+
+        memory.Fail("Write", new IOException("the store is down"));
+        Assert.Throws<IOException>(() => Approve());
+        Assert.Single(state.ListShots(null));  // still waiting: the record did not change, no picture row
+        using (var con = state.Store.Open(A))
+            Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM photos WHERE account_id = $a"));
+    }
+
+    [Fact]
+    public void TestAnApprovedFileIsAnObjectOfThePhotoStoreAndItsKeptFileGoes()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = memory,
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        Kill(A, 1, 17, Rabbit);
+        var data = Jpeg(fill: 7);
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), data));
+        var kept = Assert.Single(state.ListShots(null)).Path!;
+        Assert.Null(Approve());
+        string file;
+        using (var con = state.Store.Open(A))
+            file = (string)con.Scalar("SELECT file FROM photos WHERE account_id = $a")!;
+        Assert.Equal(data, memory.Read(A, file));
+        Assert.False(File.Exists(kept));
+        Assert.Empty(Stored(A));  // nothing in the local photos folder
+    }
+
+    [Fact]
     public void TestAFileWaitsForAnApprovalWithItsKillProposedAndShowsOnlyOnceAnOperatorApprovedIt()
     {
         Kill(A, 1, 17, Rabbit);
