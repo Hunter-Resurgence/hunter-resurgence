@@ -53,6 +53,7 @@ public static class DbBackup
                     cmd.Parameters.AddWithValue("$to", part);
                     cmd.ExecuteNonQuery();
                 }
+                File.Delete(copy + OffsiteMarker.Suffix);  // before the new bytes take the name: the old copy's proof never covers them, even with the same length and mtime
                 File.Move(part, copy, overwrite: true);
             }
             catch
@@ -83,21 +84,27 @@ public static class DbBackup
         var failed = false;
         foreach (var copy in Databases.SelectMany(d => Dailies(folder, Path.GetFileNameWithoutExtension(d))))
         {
-            if (OffsiteMarker.Verified(store, copy)) continue;
-            var (file, info) = (Path.GetFileName(copy), new FileInfo(copy));
-            if (info.Length > BackupStores.MaxSinglePut)
-            {
-                error.WriteLine($"backup upload skipped: {file}: {info.Length} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
-                alerts.Add(Alert("Backup too big for one upload", ("file", file), ("size", info.Length), ("limit", BackupStores.MaxSinglePut)));
-                failed = true;
-                continue;
-            }
+            var file = Path.GetFileName(copy);
+            long length = 0;
             string? why;
-            try { why = Send(store, copy, info, output); }
+            try  // everything about one copy, its file's metadata too: a copy that vanished or cannot be read is that copy's failure
+            {
+                if (OffsiteMarker.Verified(store, copy)) continue;
+                var info = new FileInfo(copy);
+                length = info.Length;
+                if (length > BackupStores.MaxSinglePut)
+                {
+                    error.WriteLine($"backup upload skipped: {file}: {length} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
+                    alerts.Add(Alert("Backup too big for one upload", ("file", file), ("size", length), ("limit", BackupStores.MaxSinglePut)));
+                    failed = true;
+                    continue;
+                }
+                why = Send(store, copy, info, output);
+            }
             catch (Exception e) { why = $"{e.GetType().Name}: {e.Message}"; }  // R2Exception never holds a key, the secret or a signature; any other is a local one
             if (why is null)
             {
-                if (info.Length >= BackupStores.WarnSize) alerts.Add(Alert("Backup near the upload limit", ("file", file), ("size", info.Length), ("limit", BackupStores.MaxSinglePut)));
+                if (length >= BackupStores.WarnSize) alerts.Add(Alert("Backup near the upload limit", ("file", file), ("size", length), ("limit", BackupStores.MaxSinglePut)));
                 continue;
             }
             why = why.Length > 200 ? why[..200] : why;

@@ -288,6 +288,43 @@ public class BackupOffsiteTests : IDisposable
     }
 
     [Fact]
+    public void AReplacedCopyNeverKeepsTheOldMarkerEvenWithTheSameMtime()
+    {
+        Assert.Equal(0, Offsite(bak, "7", "--offsite"));
+        var copy = Path.Combine(bak, $"state-{Today}.db");
+        var proof = OffsiteMarker.Read(copy)!;
+        new Store(Path.Combine(data, "state.db")).CreateAccount(2, "two", new JsonObject { ["user_id"] = 2, ["handle"] = "two" });
+        DbBackup.Run(data, bak, 7);  // a local-only run replaces the day's copy
+        Assert.False(File.Exists(copy + ".offsite"));
+        File.SetLastWriteTimeUtc(copy, proof.MtimeUtc);  // the same filesystem time, so the same key
+        Assert.Equal(proof.Key, KeyOf(copy));
+        Assert.NotEqual(proof.Md5, Md5(copy));
+        bucket.Locked = true;
+        Assert.Equal(2, Upload(bucket));
+        Assert.Equal([$"backup upload failed: state-{Today}.db: the key exists with other bytes"], Lines(error));
+        Assert.False(OffsiteMarker.Verified(bucket, copy));
+    }
+
+    [Fact]
+    public void ACopyThatVanishesDuringTheRunIsItsOwnFailureAndTheOthersStillGoUp()
+    {
+        var newest = Daily("20200103", "three");
+        var gone = Daily("20200102", "two");
+        var oldest = Daily("20200101", "one");
+        var first = KeyOf(newest);
+        bucket.Fault = (method, key) =>
+        {
+            if (method == "Put" && key == first) File.Delete(gone);
+            return null;
+        };
+        Assert.Equal(2, Upload(bucket));
+        Assert.True(OffsiteMarker.Verified(bucket, newest));
+        Assert.True(OffsiteMarker.Verified(bucket, oldest));
+        Assert.StartsWith("backup upload failed: state-20200102.db: FileNotFoundException", Assert.Single(Lines(error)));
+        Assert.Contains("\nfile: state-20200102.db\n", Assert.Single(hook.Texts));
+    }
+
+    [Fact]
     public void AMarkedCopyIsNotVerifiedWhenTheStatFails()
     {
         var copy = Daily("20200101", "one");
