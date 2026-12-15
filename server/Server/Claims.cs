@@ -387,7 +387,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                 {
                     uploads.Delete(account);
                 }
-                catch (EvidenceException e)  // logged by Uploads: the account stays
+                catch (DeleteRefusedException e)  // logged by Uploads: the account stays
                 {
                     return new(500, false, e.Message, counts);
                 }

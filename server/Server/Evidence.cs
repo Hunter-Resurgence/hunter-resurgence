@@ -5,8 +5,11 @@ using System.Text.Json;
 
 namespace Resurgence.Server;
 
+/// <summary>The delete cannot go on and the account stays whole (the callers answer an error and the erasure is tried again): its evidence archive could not be written, or a picture could not be deleted.</summary>
+public class DeleteRefusedException(string message, Exception inner) : Exception(message, inner);
+
 /// <summary>The archive could not be written: the delete it guards does not run.</summary>
-public sealed class EvidenceException(string message, Exception inner) : Exception(message, inner);
+public sealed class EvidenceException(string message, Exception inner) : DeleteRefusedException(message, inner);
 
 public static class Evidence
 {

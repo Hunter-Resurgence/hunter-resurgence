@@ -160,7 +160,7 @@ public class PhotoStoreRestoreTests : StateTestBase
         var id = Account("76561190000000303", ("a.jpg", [1]));
         Directory.CreateDirectory(Path.Combine(tmp, "reports", id.ToString()));
         photos.Fail("DeleteAccount", new IOException("bucket down"));
-        Assert.Throws<IOException>(() => new Uploads(state, tmp).Delete(id));
+        Assert.Throws<DeleteRefusedException>(() => new Uploads(state, tmp) { Log = _ => { } }.Delete(id));
         Assert.True(state.Store.AccountExists(id));
         Assert.Equal(1, Events(id));
         Assert.Equal(["a.jpg"], Names(id));
@@ -207,5 +207,162 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Equal(["a.jpg", "b.jpg"], Names(id));
         Assert.Equal(0, photos.Calls("DeleteAccount"));
         Assert.Empty(Directory.GetFiles(EvidenceDir));  // no archive and no `.part` left
+    }
+
+    /// <summary>The memory store with hooks: code that runs before or after a call of `DeleteAccount` (the call's number from 1), and a `Read` that can answer for itself.</summary>
+    sealed class Hooked(MemoryPhotoStore inner) : IPhotoStore
+    {
+        int deletes;
+        public Action<int, long>? BeforeDeleteAccount { get; set; }
+        public Action<int, long>? AfterDeleteAccount { get; set; }
+        public Func<long, string, byte[]?>? ReadAs { get; set; }
+        public PhotoInfo? Stat(long account, string name) => inner.Stat(account, name);
+        public byte[]? Read(long account, string name) => ReadAs is null ? inner.Read(account, name) : ReadAs(account, name);
+        public bool Write(long account, string name, byte[] bytes, bool overwrite = true) => inner.Write(account, name, bytes, overwrite);
+        public bool Delete(long account, string name) => inner.Delete(account, name);
+        public IReadOnlyList<PhotoInfo> List(long account, string prefix = "") => inner.List(account, prefix);
+        public IEnumerable<long> Accounts() => inner.Accounts();
+
+        public int DeleteAccount(long account)
+        {
+            var n = ++deletes;
+            BeforeDeleteAccount?.Invoke(n, account);
+            var removed = inner.DeleteAccount(account);
+            AfterDeleteAccount?.Invoke(n, account);
+            return removed;
+        }
+    }
+
+    Hooked Hook()
+    {
+        var hooked = new Hooked(photos);
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { Photos = hooked };
+        return hooked;
+    }
+
+    /// <summary>A zip with one stored entry `pic.jpg` of `bytes` whose headers declare `declared` bytes.</summary>
+    string LyingZip(byte[] bytes, uint declared)
+    {
+        var ms = new MemoryStream();
+        using (var z = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        using (var e = z.CreateEntry("pic.jpg", CompressionLevel.Fastest).Open())
+            e.Write(bytes);
+        var zip = ms.ToArray();
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(zip.AsSpan(22), declared);  // the local header
+        var central = zip.AsSpan().LastIndexOf(new byte[] { 80, 75, 1, 2 });
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(zip.AsSpan(central + 24), declared);
+        var path = Path.Combine(tmp, "lying.zip");
+        File.WriteAllBytes(path, zip);
+        return path;
+    }
+
+    static State.Unpacking Unpacking(string name) => new([(name, "pic.jpg", false)], [], "", false);
+
+    [Fact]
+    public void AnEntryWhoseHeaderDeclaresMoreThanItHoldsIsStoredWithItsRealBytes()
+    {
+        var real = new byte[1000];
+        new Random(1).NextBytes(real);
+        state.Unpack(1001, LyingZip(real, 1_800_000_000), null, Unpacking("kills_lie.jpg"));  // a buffer of the declared size would be 1.8 GB
+        Assert.Equal(real, photos.Read(1001, "kills_lie.jpg"));
+    }
+
+    [Fact]
+    public void AnEntryOverTheCapIsRefused()
+    {
+        var path = LyingZip(new byte[new Limits().EntryBytes + 1], (uint)new Limits().EntryBytes + 1);
+        Assert.Throws<InvalidDataException>(() => state.Unpack(1001, path, null, Unpacking("kills_big.jpg")));
+        Assert.Empty(photos.List(1001));
+    }
+
+    [Fact]
+    public void ADeleteThatStopsHalfWayKeepsTheAccountAndItsRowsAndATryAgainFinishes()
+    {
+        var hooked = Hook();
+        var logs = new List<string>();
+        var id = Account("76561190000000306", ("a.jpg", [1]), ("b.jpg", [2]));
+        var fail = true;
+        hooked.BeforeDeleteAccount = (_, account) =>
+        {
+            if (!fail) return;
+            photos.Delete(account, "a.jpg");  // half of them go, then the store fails
+            throw new IOException("bucket down");
+        };
+        var error = Assert.Throws<DeleteRefusedException>(() => new Uploads(state, tmp) { Log = logs.Add }.Delete(id));
+        Assert.Contains("bucket down", error.Message);
+        Assert.Contains(logs, l => l.Contains($"account {id}"));
+        Assert.True(state.Store.AccountExists(id));
+        Assert.Equal(1, Events(id));
+        Assert.Equal(["b.jpg"], Names(id));
+        fail = false;
+        new Uploads(state, tmp).Delete(id);
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Empty(photos.List(id));
+    }
+
+    [Fact]
+    public void APictureWrittenBetweenThePictureDeleteAndTheRowDeleteIsRemovedToo()
+    {
+        var hooked = Hook();
+        var id = Account("76561190000000307", ("a.jpg", [1]));
+        hooked.AfterDeleteAccount = (n, account) =>
+        {
+            if (n == 1) photos.Write(account, "late.jpg", [2]);  // an approval lands after the first delete, its row still there
+        };
+        new Uploads(state, tmp).Delete(id);
+        Assert.Empty(photos.List(id));
+        Assert.False(state.Store.AccountExists(id));
+    }
+
+    [Fact]
+    public void AFailureOfTheLastPictureDeleteIsReportedAndTheAccountIsGone()
+    {
+        var hooked = Hook();
+        var id = Account("76561190000000308", ("a.jpg", [1]));
+        var alerts = new List<string>();
+        hooked.BeforeDeleteAccount = (n, _) =>
+        {
+            if (n == 2) throw new IOException("bucket down");
+        };
+        Assert.Throws<IOException>(() => new Uploads(state, tmp) { Alert = alerts.Add, Log = _ => { } }.Delete(id));
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Contains(alerts, a => a.Contains($"Account {id}") && a.Contains("pictures"));
+    }
+
+    [Fact]
+    public void APictureThatIsListedButGoneRefusesTheDeleteAndWritesNoArchive()
+    {
+        const string Steam = "76561190000000309";
+        var hooked = Hook();
+        var id = Account(Steam, ("a.jpg", [1]), ("b.jpg", [2]));
+        state.Store.HoldAccount(Steam, "watched");
+        hooked.ReadAs = (account, name) => name == "b.jpg" ? null : photos.Read(account, name);
+        var error = Assert.Throws<EvidenceException>(() => new Uploads(state, tmp) { Log = _ => { } }.Delete(id));
+        Assert.Contains("b.jpg", error.Message);
+        Assert.True(state.Store.AccountExists(id));
+        Assert.Equal(["a.jpg", "b.jpg"], Names(id));
+        Assert.Empty(Directory.GetFiles(EvidenceDir));
+    }
+
+    [Fact]
+    public void ANameTheStoreRefusesIsNotStoredAndNotCountedInTheReport()
+    {
+        var zip = TestZip.Own().Pictures().Media("kills/bad.tmp", [1]).Media("images/bad.tmp", [2]);
+        var report = Restorer.Import(state, Zip(zip), null, tmp).Report;
+        Assert.Contains("kill photos and score pages 2, avatar and background pictures 1", report);  // Pictures() has a kill photo, a score page and an image
+        Assert.DoesNotContain(Names(1001), n => n.EndsWith(".tmp", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheAutomaticShotScreenshotsOfTheAccountAreNotReadToFindWhatItAlreadyHas()
+    {
+        var path = Zip(TestZip.Own().Pictures());
+        Restorer.Import(state, path, null, tmp);
+        using (var con = state.Store.Open(1001))
+            con.Exec($"INSERT INTO photos (id, account_id, photo_type, file) VALUES (900, $a, {State.SHOT_EVIDENCE}, '900-14.jpg')");
+        photos.Write(1001, "900-14.jpg", [1]);
+        var reads = photos.Calls("Read");
+        state.HashPictures(Importer.Read(path, state.Catalogue), 1001, path, null, replace: true);
+        Assert.Equal(reads, photos.Calls("Read"));
     }
 }

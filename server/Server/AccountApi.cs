@@ -194,8 +194,15 @@ public static class AccountApi
                 {
                     return Refuse(500, "failed", "Your account could not be deleted right now. Nothing was changed; try again later.");
                 }
-                if (discord is null) uploads.Delete(account, kept);
-                else await discord.UnlinkAsync(account, () => uploads.Delete(account, kept));  // Discord's access is revoked first, with no push in between
+                try
+                {
+                    if (discord is null) uploads.Delete(account, kept);
+                    else await discord.UnlinkAsync(account, () => uploads.Delete(account, kept));  // Discord's access is revoked first, with no push in between
+                }
+                catch (DeleteRefusedException)  // logged by Delete; the account and its rows stay (some pictures may be gone already)
+                {
+                    return Refuse(500, "failed", "Your account could not be deleted right now. It is still there; try again later.");
+                }
                 return Json(200, new JsonObject { ["status"] = "deleted", ["message"] = "Your account and all its data were deleted." },
                             $"{SignIn.SessionCookie}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax");
             })

@@ -660,20 +660,39 @@ public sealed class Uploads(State state, string dataDir)
 
     /// <summary>Delete the account and everything of it: its rows, tokens and sessions (the foreign keys), the kept zips and the photos. A held or banned account's evidence is kept first
     /// (<see cref="KeepEvidence"/>), unless <paramref name="decided"/> is its answer, which a caller that revokes something first (the Discord unlink) takes before: that decision stands, so a hold placed meanwhile writes nothing after the revocation.
-    /// The kept shot files and the pictures go before the rows: one that cannot be deleted (an object store that is down) throws and the account stays with its records, so the erasure can be tried again;
-    /// what was deleted before the failure stays deleted.</summary>
+    /// The kept shot files and the pictures go before the rows: one that cannot be deleted (an object store that is down) throws <see cref="DeleteRefusedException"/> (the pictures one logged) and the account stays with
+    /// its records, so the erasure can be tried again; what was deleted before the failure stays deleted. The pictures go once more after the rows: an upload or a shot approved in between wrote one for the account,
+    /// and with the rows gone nothing writes another. A failure of that last delete is logged, alerted and thrown: the account is gone and its pictures are not, which the operator must remove.</summary>
     public void Delete(long account, EvidenceKept? decided = null)
     {
         lock (decide)
         {
             decided ??= KeepEvidence(account);
             state.DropShotFiles(account);
-            state.Photos.DeleteAccount(account);
+            try
+            {
+                state.Photos.DeleteAccount(account);
+            }
+            catch (Exception e)
+            {
+                Log($"pictures of account {account} not deleted, delete refused: {e.GetType().Name}: {e.Message}");
+                throw new DeleteRefusedException($"the pictures of account {account} could not be deleted, so the account is not deleted: {e.Message}", e);
+            }
             Store.DeleteAccount(account, (long)state.Clock());
             foreach (var dir in new[] { "restores", "refused", "reports" })
             {
                 var path = Path.Combine(dataDir, dir, account.ToString());
                 if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+            }
+            try
+            {
+                state.Photos.DeleteAccount(account);
+            }
+            catch (Exception e)
+            {
+                Log($"account {account} deleted but its pictures remain: {e.GetType().Name}: {e.Message}");
+                Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ once the store is back");
+                throw;
             }
         }
         if (decided.Value.Kind is { } kept) Alert($"\U0001F5C2 Evidence kept: account {account} deleted while {kept}");
