@@ -150,6 +150,22 @@ public class R2BackupStoreTests : IDisposable
 
     static R2BackupStore Store(Handler handler) => new(FakeR2.Config, new HttpClient(handler)) { Backoff = TimeSpan.Zero };
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AWeakETagIsNoMd5(bool weak)
+    {
+        var md5 = new string('a', 32);
+        var store = Store(new Handler(_ =>
+        {
+            var reply = new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]), Headers = { ETag = new EntityTagHeaderValue($"\"{md5}\"", weak) } };
+            reply.Content.Headers.ContentLength = 3;
+            reply.Content.Headers.LastModified = DateTimeOffset.UnixEpoch;
+            return reply;
+        }));
+        Assert.Equal(weak ? null : md5, store.Stat(Key)!.Md5);
+    }
+
     string PatternFile(long length)
     {
         var path = Path.Combine(tmp, $"src{length}");
