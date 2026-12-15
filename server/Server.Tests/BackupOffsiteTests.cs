@@ -484,7 +484,7 @@ public class BackupOffsiteTests : IDisposable
     }
 
     [Fact]
-    public void ACopyWhoseUploadFailedInTheRunIsNotPrunedOnItsOldMarker()
+    public void ACopyWhoseBytesContradictItsMarkerLosesTheMarkerAndIsNeverPruned()
     {
         var copy = Daily("20200101", "one");
         Assert.Equal(0, Upload(bucket));
@@ -495,6 +495,16 @@ public class BackupOffsiteTests : IDisposable
         Assert.Equal(2, Offsite(bak, "7", "--offsite"));
         Assert.Equal(["backup upload failed: state-20200101.db: the key exists with other bytes"], Lines(error).Where(l => l.StartsWith("backup upload failed: ", StringComparison.Ordinal)));
         Assert.Equal("two", File.ReadAllText(copy));
+        Assert.False(File.Exists(copy + ".offsite"));
+        Assert.Equal(["backup prune: kept state-20200101.db: not verified in the bucket"], Pruned("kept"));
+
+        bucket.Fault = null;
+        output.GetStringBuilder().Clear();
+        error.GetStringBuilder().Clear();
+        Assert.Equal(2, Offsite(bak, "7", "--offsite"));  // the next run: the conflict again, and still no proof
+        Assert.Equal(["backup upload failed: state-20200101.db: the key exists with other bytes"], Lines(error).Where(l => l.StartsWith("backup upload failed: ", StringComparison.Ordinal)));
+        Assert.Equal("two", File.ReadAllText(copy));
+        Assert.False(File.Exists(copy + ".offsite"));
         Assert.Equal(["backup prune: kept state-20200101.db: not verified in the bucket"], Pruned("kept"));
     }
 

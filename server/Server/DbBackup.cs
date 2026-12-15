@@ -69,9 +69,8 @@ public static class DbBackup
             output.WriteLine($"backup: {copy}");
         }
         if (store is null) return 0;
-        HashSet<string> failed = [];
-        var code = Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http, failed);
-        Prune(store, folder, keep, day, failed, output);
+        var code = Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http);
+        Prune(store, folder, keep, day, output);
         return code;
     }
 
@@ -88,15 +87,15 @@ public static class DbBackup
 
     /// <summary>The newest `keepLocal` daily copies stay, verified or not, and so does the day's (a later-dated file, a clock that ran ahead, would otherwise push it out; the staging reset reads it);
     /// an older one is deleted only when <see cref="OffsiteMarker.Verified"/> answers true now, with its own fresh Stat (#1872):
-    /// a Stat that throws keeps it, and so does a copy whose upload failed in this run (`failed`: the bucket may hold other bytes under its key). Verified compares the file with its marker after the Stat, so a copy changed meanwhile stays.
+    /// a Stat that throws keeps it. A marker that contradicts its copy's bytes is gone already (Send). Verified compares the file with its marker after the Stat, so a copy changed meanwhile stays.
     /// Then the markers whose copy is gone go.</summary>
-    static void Prune(IBackupStore store, string folder, int keepLocal, string day, HashSet<string> failed, TextWriter output)
+    static void Prune(IBackupStore store, string folder, int keepLocal, string day, TextWriter output)
     {
         foreach (var name in Databases.Select(Path.GetFileNameWithoutExtension))
         {
             foreach (var old in Dailies(folder, name!).Skip(keepLocal).Where(f => Path.GetFileName(f) != $"{name}-{day}.db"))
             {
-                var verified = !failed.Contains(old) && OffsiteMarker.Verified(store, old);
+                var verified = OffsiteMarker.Verified(store, old);
                 if (verified) Remove(old);
                 output.WriteLine(verified ? $"backup prune: removed {Path.GetFileName(old)}" : $"backup prune: kept {Path.GetFileName(old)}: not verified in the bucket");
             }
@@ -107,11 +106,11 @@ public static class DbBackup
     }
 
     /// <summary>Every daily copy of the folder the bucket is not proven to hold (<see cref="OffsiteMarker.Verified"/>), newest first, goes up as `backups/&lt;name&gt;-&lt;yyyymmdd&gt;-&lt;HHmmss of its last write, UTC&gt;.db` and is checked with a Stat;
-    /// then its marker is written. A failure is logged, never stops the other copies and never changes or deletes a local file; all of them go in one alert at the end (`review_webhook`). 2 when one failed; the copies that failed are added to `failed`.</summary>
-    internal static int Upload(IBackupStore store, string folder, JsonObject cfg, TextWriter output, TextWriter error, HttpClient? http = null, HashSet<string>? failed = null)
+    /// then its marker is written. A failure is logged, never stops the other copies and never changes or deletes a copy (only a marker its bytes contradict); all of them go in one alert at the end (`review_webhook`). 2 when one failed.</summary>
+    internal static int Upload(IBackupStore store, string folder, JsonObject cfg, TextWriter output, TextWriter error, HttpClient? http = null)
     {
         List<string> alerts = [];
-        failed ??= [];
+        var failed = false;
         foreach (var copy in Databases.SelectMany(d => Dailies(folder, Path.GetFileNameWithoutExtension(d))))
         {
             var file = Path.GetFileName(copy);
@@ -126,7 +125,7 @@ public static class DbBackup
                 {
                     error.WriteLine($"backup upload skipped: {file}: {length} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
                     alerts.Add(Alert("Backup too big for one upload", ("file", file), ("size", length), ("limit", BackupStores.MaxSinglePut)));
-                    failed.Add(copy);
+                    failed = true;
                     continue;
                 }
                 why = Send(store, copy, info, output);
@@ -140,7 +139,7 @@ public static class DbBackup
             why = why.Length > 200 ? why[..200] : why;
             error.WriteLine($"backup upload failed: {file}: {why}");
             alerts.Add(Alert("Backup upload failed", ("file", file), ("why", why)));
-            failed.Add(copy);
+            failed = true;
         }
         if (alerts.Count > 0)
         {
@@ -150,7 +149,7 @@ public static class DbBackup
             // Task.Run: Post awaits without ConfigureAwait(false), so a blocking wait on a caller's synchronization context (a test runner's) could deadlock; the console process has none
             if (Task.Run(() => Alerts.Post(cfg, "review_webhook", new { content = text }, http)).GetAwaiter().GetResult() is { } notSent) error.WriteLine($"backup alert not sent: {notSent}");
         }
-        return failed.Count > 0 ? 2 : 0;
+        return failed ? 2 : 0;
 
         static string Alert(string title, params (string, object?)[] fields) => Alerts.Text("\U0001F4BE", title, "docker compose logs --tail 50 server-backup", fields);
     }
@@ -160,6 +159,9 @@ public static class DbBackup
     {
         string md5;
         using (var f = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan)) md5 = Convert.ToHexStringLower(MD5.HashData(f));
+        // a marker for other bytes (a copy replaced with its length and mtime kept) would prove the bucket's old object for this file at a later prune: gone before anything is sent.
+        // One that matches stays, so an outage does not cost the proof of a copy the bucket holds.
+        if (OffsiteMarker.Read(copy) is { } stale && (stale.Md5 != md5 || stale.Length != info.Length)) File.Delete(copy + OffsiteMarker.Suffix);
         var key = OffsiteMarker.KeyOf(copy, info.LastWriteTimeUtc);
         var put = store.Put(key, copy, md5);  // false: the key exists (a copy of the same second, or our own try that landed): the Stat decides
         var got = store.Stat(key);
