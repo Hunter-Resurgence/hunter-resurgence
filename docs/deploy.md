@@ -604,12 +604,12 @@ cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --
 Without `--apply`, `--delete-local` prints what it would delete. With it, a local file goes only if, in this run and from a fresh listing, the bucket has an object of the same name with the same size and MD5 (nothing from an earlier run counts); it removes the empty account folders, stops at the first unexpected error, and prints the files and bytes deleted and what the folder still holds (what it did not delete: a file not in the bucket, or different, stays and is reported). Then remove the empty folder and measure:
 
 ```
-cd ~/web && docker compose exec -T server sh -c 'find /data/photos -type f | wc -l; rmdir /data/photos'
+cd ~/web && docker compose exec -T server sh -c 'find /data/photos -type f | wc -l; find /data/photos -mindepth 1 -type d -empty -delete; rmdir /data/photos'
 df -h /
 docker compose exec -T server du -sh /data
 ```
 
-The count must be 0 (else `rmdir` fails and the server keeps reading the folder as the fallback); `du` is the volume's size now. Expect about 30 GB free on the disk (16 GB before, plus the 17 GB freed, less what came since). Write the `df` lines in the closing comment of #1843. [Staging](#staging)'s first [reset](#reset-the-data) needs about 22 GB free (its scratch copies and the 10 GiB that `upload_min_free_bytes` keeps free for backup zip uploads): the [reset](#reset-the-data) can run now, and it checks the disk first and refuses, naming the bytes it needs and the free ones, when it does not fit.
+The count must be 0 (else `rmdir` fails and the server keeps reading the folder as the fallback). The `find ... -empty -delete` removes only empty account folders: a restore that adopted another user id leaves its old `photos/<old id>/` folder empty on the disk, which is harmless (ids are never reused) and is no leftover, but it would stop the `rmdir`; `du` is the volume's size now. Expect about 30 GB free on the disk (16 GB before, plus the 17 GB freed, less what came since). Write the `df` lines in the closing comment of #1843. [Staging](#staging)'s first [reset](#reset-the-data) needs about 22 GB free (its scratch copies and the 10 GiB that `upload_min_free_bytes` keeps free for backup zip uploads): the [reset](#reset-the-data) can run now, and it checks the disk first and refuses, naming the bytes it needs and the free ones, when it does not fit.
 
 **10. The usage alert.** Cloudflare dashboard, **Manage Account**, **Billing**, **Billable Usage**, **Create budget alert**: an account-wide alert at a dollar threshold, by email. The figures of [Cost of the bucket](#cost-of-the-bucket) are cents to a few dollars a month, so a threshold of 5 USD is a sign that something reads or writes far more than it should. The same page shows the daily cost of R2 afterwards.
 
@@ -654,7 +654,7 @@ and without `--dry-run` when its list is right. `sync` follows deletions, so an 
 An account's deletion removes its pictures first and its rows after ([server.md](server.md#what-a-delete-keeps)). Two failures are possible, and only the second needs the operator:
 
 - **The pictures cannot be deleted** (the bucket is down, the key is refused): the deletion fails, the account and its rows stay, the log says `pictures of account <id> not deleted, delete refused`, and the player (or `admin revoke --delete`) tries again later. Nothing to clean up.
-- **The rows are gone and a second delete of the pictures fails** (a picture written between the two deletes, then the bucket failing): the account no longer exists, and the log and the review alert say `account <id> deleted but its pictures remain` and `Account <id> was deleted but its pictures could not be: remove its objects under photos/<id>/ once the store is back`. A deleted player's pictures are personal data, so remove them the same day. Find the lines and the id:
+- **The rows are gone and a second delete of the pictures fails** (a picture written between the two deletes, then the bucket failing): the account no longer exists, and `admin revoke --delete` ends its output with `WARNING: its pictures could not all be removed from the store: delete the objects under photos/<id>/ by hand.`; the log and the review alert say `account <id> deleted but its pictures remain` and `Account <id> was deleted but its pictures could not be: remove its objects under photos/<id>/ once the store is back`. A deleted player's pictures are personal data, so remove them the same day. Find the lines and the id:
 
 ```
 journalctl CONTAINER_NAME=web-server-1 --since -7d -g 'but its pictures remain'
