@@ -217,6 +217,131 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
     string? Approve(long? kill = null) => state.AttachShot(LastRow(), kill, false);
 
     [Fact]
+    public void TestAnApprovedFileIsWrittenToThePhotoStoreWhileTheReviewQueueStaysOnTheLocalDisk()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = memory,
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        Kill(A, 1, 17, Rabbit);
+        var data = Jpeg(fill: 7);
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), data));
+        var kept = Assert.Single(state.ListShots(null)).Path!;
+        Assert.Equal(data, File.ReadAllBytes(kept));  // the queue is a file of the data folder
+        Assert.Empty(memory.List(A));
+
+        memory.Fail("Write", new IOException("the store is down"));
+        Assert.Throws<IOException>(() => Approve());
+        Assert.Single(state.ListShots(null));  // still waiting: the record did not change, no picture row
+        using (var con = state.Store.Open(A))
+            Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM photos WHERE account_id = $a"));
+    }
+
+    [Fact]
+    public async Task TestWhileAnApprovalsObjectIsBeingWrittenAnotherAccountsHeartbeatIsNotBlocked()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = memory,
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        state.CreateAccount(B, "bravo", "76561190000000002");
+        Kill(A, 1, 17, Rabbit);
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), Jpeg(fill: 7)));
+        var gate = memory.Hold("Write");
+        var approval = Task.Run(() => Approve());
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 1, TimeSpan.FromSeconds(30));
+        var heartbeat = Task.Run(() => state.HeartbeatReply(B, Events(O("""{"event": 4, "hash": 5, "photo_type": 2, "individual": 97}"""))));
+        Assert.True(heartbeat.Wait(TimeSpan.FromSeconds(30)), "the heartbeat waited for the write lock held by the approval");
+        gate.Set();
+        Assert.Null(await approval);
+        Assert.Single(Gallery(A));
+    }
+
+    [Fact]
+    public void TestAnApprovalThatFindsTheKillPicturedMeanwhileDeletesItsObjectAndAFailedWriteLeavesNothing()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = memory,
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        Kill(A, 1, 17, Rabbit);
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), Jpeg(fill: 7)));
+        // the kill gets a picture (a restored one) between the operator's look and the approval
+        using (var con = state.Store.Open(A))
+            con.Exec("INSERT INTO photos (id, account_id, photo_type, kill_id, file, ts) VALUES (900, $a, 2, 1, 'x.jpg', 1)");
+        Assert.Contains("has a picture already", state.AttachShot(LastRow(), 1, false));
+        Assert.Empty(memory.List(A));  // the object written for it was deleted again
+    }
+
+    [Fact]
+    public async Task TestAnApprovalWhoseAccountIsDeletedWhileItsObjectIsWrittenFailsWhenTheObjectCannotBeDeleted()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = memory,
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        Kill(A, 1, 17, Rabbit);
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), Jpeg(fill: 7)));
+        var row = LastRow();
+        var gate = memory.Hold("Write");
+        memory.Fail("Delete", new IOException("the store cannot delete"));
+        var approval = Task.Run(() => state.AttachShot(row, 1, false));
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 1, TimeSpan.FromSeconds(30));
+        state.Store.DeleteAccount(A);  // its rows go while the object is written
+        var erased = Task.Run(() => { lock (state.PhotoLock(A)) memory.DeleteAccount(A); });  // and then the deletion's pass over its pictures (#1858), which waits for the approval
+        Task.WaitAny(erased, Task.Delay(500));
+        gate.Set();
+        await Assert.ThrowsAsync<IOException>(() => approval);  // the object of a deleted account that cannot be deleted is an error, never a refusal
+        await erased;
+        Assert.Empty(memory.List(A));  // the pass removes what the approval could not
+    }
+
+    [Fact]
+    public void TestTheRoomKeptForGamePicturesIsNotTakenFromTheVolumeWhenTheyGoToAnotherStore()
+    {
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = new MemoryPhotoStore(),
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        var update = JsonNode.Parse(state.HeartbeatReply(A, Events(O("""{"event": 4, "hash": 1, "photo_type": 2, "individual": 97}"""))))!["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!;
+        Assert.Equal(200, state.UploadReply(A, new Uri((string)update["thumb_url"]!).Query.TrimStart('?'), PhotoJpeg(160, 90, 2)).Status);  // a thumbnail first: its picture's room is reserved
+        var picture = Jpeg(fill: 5);
+        free = State.ShotMinFreeBytes + picture.Length;  // room for this file and not for a game picture on top
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), picture));
+    }
+
+    [Fact]
+    public void TestAnApprovedFileIsAnObjectOfThePhotoStoreAndItsKeptFileGoes()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "store.db"), Py.DumpBytes(Fixtures.CONNECT), BASE, ICON, WithDeer(APP), LOCALE, TEXTURES, offline: false)
+        {
+            Clock = () => new DateTimeOffset(Dog.AddHours(2)).ToUnixTimeSeconds(), ShotFreeBytes = () => free, LocaleSpecies = Names, Photos = memory,
+        };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        Kill(A, 1, 17, Rabbit);
+        var data = Jpeg(fill: 7);
+        Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit"), data));
+        var kept = Assert.Single(state.ListShots(null)).Path!;
+        Assert.Null(Approve());
+        string file;
+        using (var con = state.Store.Open(A))
+            file = (string)con.Scalar("SELECT file FROM photos WHERE account_id = $a")!;
+        Assert.Equal(data, memory.Read(A, file));
+        Assert.False(File.Exists(kept));
+        Assert.Empty(Stored(A));  // nothing in the local photos folder
+    }
+
+    [Fact]
     public void TestAFileWaitsForAnApprovalWithItsKillProposedAndShowsOnlyOnceAnOperatorApprovedIt()
     {
         Kill(A, 1, 17, Rabbit);

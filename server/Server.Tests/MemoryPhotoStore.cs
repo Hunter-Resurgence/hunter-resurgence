@@ -5,29 +5,32 @@ using System.Security.Cryptography;
 namespace Resurgence.Server.Tests;
 
 /// <summary>An <see cref="IPhotoStore"/> in a dictionary. It counts the calls per method (<see cref="Calls"/>: assert "one List, no Stat per picture"),
-/// can hold a method until a test lets it go (<see cref="Hold"/>) and can make a method throw (<see cref="Fail"/>). A call is counted before it is held or failed.</summary>
+/// can hold a method until a test lets it go (<see cref="Hold"/>) and can make a method throw (<see cref="Fail"/>). A call is counted before it is held or failed, and which calls fail is decided by that count (the order they arrive in, not the order they leave the gate).</summary>
 public sealed class MemoryPhotoStore : IPhotoStore
 {
     readonly Dictionary<(long, string), (byte[] Bytes, DateTime At)> files = [];
     readonly ConcurrentDictionary<string, int> calls = new();
     readonly ConcurrentDictionary<string, ManualResetEventSlim> holds = new();
-    readonly ConcurrentDictionary<string, Exception> failures = new();
+    readonly ConcurrentDictionary<string, (Exception Error, int Skip, int Times)> failures = new();
 
     public int Calls(string method) => calls.GetValueOrDefault(method);
 
     /// <summary>Calls of `method` block until the returned event is set.</summary>
     public ManualResetEventSlim Hold(string method) => holds[method] = new ManualResetEventSlim(false);
 
-    /// <summary>Calls of `method` throw `error` from now on.</summary>
-    public void Fail(string method, Exception error) => failures[method] = error;
+    /// <summary>Calls of `method` throw `error` from now on; with `skip` the first calls of the method (counted from the start) pass, with `times` only that many calls throw.</summary>
+    public void Fail(string method, Exception error, int skip = 0, int times = int.MaxValue) => failures[method] = (error, skip, times);
+
+    /// <summary>Calls of `method` no longer throw.</summary>
+    public void Heal(string method) => failures.TryRemove(method, out _);
 
     void Enter(string method)
     {
-        calls.AddOrUpdate(method, 1, (_, n) => n + 1);
+        var nth = calls.AddOrUpdate(method, 1, (_, n) => n + 1);
         if (holds.TryGetValue(method, out var gate))
             gate.Wait();
-        if (failures.TryGetValue(method, out var error))
-            throw error;
+        if (failures.TryGetValue(method, out var f) && nth > f.Skip && nth - f.Skip <= f.Times)
+            throw f.Error;
     }
 
     static string Md5(byte[] b) => Convert.ToHexStringLower(MD5.HashData(b));
