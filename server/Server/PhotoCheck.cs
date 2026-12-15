@@ -3,8 +3,8 @@ using System.Security.Cryptography;
 
 namespace Resurgence.Server;
 
-/// <summary>`admin photos-check`: the keys of the `photo_store` block against the bucket itself (not the folder behind it): put, stat, read, list, a write-once write of the same name (must say it exists) and delete of a probe object `photos/0/check-&lt;random&gt;.jpg`.
-/// The probe is removed even after a failure. Exit code 0 when every step passed, or when there is no block.</summary>
+/// <summary>`admin photos-check`: the keys of the `photo_store` block against the bucket itself (not the folder behind it): put, stat, read, list, a write-once write of the same name (must say it exists), delete, and
+/// the DeleteObjects an account's deletion uses, on probe objects `photos/0/check-&lt;random&gt;.jpg` and `-b.jpg`. A probe is removed even after a failure. Exit code 0 when every step passed, or when there is no block.</summary>
 public static class PhotoCheck
 {
     public static int Run(R2Config? config, TextWriter output, TextWriter error, R2PhotoStore? store = null)
@@ -18,6 +18,7 @@ public static class PhotoCheck
         output.WriteLine($"photos-check: {config.Endpoint.Host}, bucket {config.Bucket}");
         const long Account = 0;
         var name = $"check-{Guid.NewGuid():N}.jpg";
+        var second = name.Replace(".jpg", "-b.jpg", StringComparison.Ordinal);
         var bytes = RandomNumberGenerator.GetBytes(256);
         var step = "";
         var ok = false;
@@ -28,7 +29,13 @@ public static class PhotoCheck
                 && Step("read", () => store.Read(Account, name) is { } back ? (back.AsSpan().SequenceEqual(bytes), "") : (false, "not found"))
                 && Step("list", () => (store.List(Account, name).Any(p => p.Name == name), ""))
                 && Step("write-once", () => store.Write(Account, name, bytes, overwrite: false) ? (false, "overwrote an existing object") : (true, "the second write was refused, as it must"))
-                && Step("delete", () => (store.Delete(Account, name), ""));
+                && Step("delete", () => (store.Delete(Account, name), ""))
+                && Step("delete-many", () =>
+                {
+                    store.Write(Account, second, bytes);
+                    store.DeleteKeys([R2PhotoStore.KeyOf(Account, second)]);  // the request an account's deletion sends
+                    return store.Stat(Account, second) is null ? (true, "") : (false, "still there");
+                });
         }
         catch (R2Exception e)
         {
@@ -36,8 +43,9 @@ public static class PhotoCheck
         }
         if (!ok)
         {
-            try { if (store.Delete(Account, name)) output.WriteLine("the probe object was removed"); }
-            catch (R2Exception e) { error.WriteLine($"photos-check: the probe object could not be removed ({e.Message}): remove photos/0/{name} by hand"); }
+            foreach (var probe in new[] { name, second })
+                try { if (store.Delete(Account, probe)) output.WriteLine("the probe object was removed"); }
+                catch (R2Exception e) { error.WriteLine($"photos-check: the probe object could not be removed ({e.Message}): remove photos/0/{probe} by hand"); }
         }
         else output.WriteLine("photos-check: ok");
         return ok ? 0 : 1;

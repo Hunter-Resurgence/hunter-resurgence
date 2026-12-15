@@ -21,7 +21,7 @@ public class PhotoCheckTests : IDisposable
         Assert.Equal(0, Run());
         var text = output.ToString();
         Assert.StartsWith($"photos-check: {FakeR2.Host}, bucket {FakeR2.Bucket}", text);
-        foreach (var step in new[] { "put", "stat", "read", "list", "write-once", "delete" })
+        foreach (var step in new[] { "put", "stat", "read", "list", "write-once", "delete", "delete-many" })
             Assert.Matches($@"(?m)^{step}: ok, \d+ ms", text);
         Assert.Contains("etag is the MD5: yes", text);
         Assert.EndsWith("photos-check: ok" + Environment.NewLine, text);
@@ -53,6 +53,15 @@ public class PhotoCheckTests : IDisposable
         Assert.Equal(1, Run());
         Assert.Matches(@"the probe object could not be removed \(R2 DeleteObject: HTTP 403 AccessDenied\): remove photos/0/check-[0-9a-f]{32}\.jpg by hand", error.ToString());
         Assert.Single(bucket.Objects);
+    }
+
+    [Fact]
+    public void ABatchDeleteThatFailsIsReportedAndItsProbeIsRemovedOneByOne()
+    {
+        bucket.Fault = request => request.StartsWith("POST", StringComparison.Ordinal) ? FakeR2.Error(HttpStatusCode.Forbidden, "AccessDenied") : null;
+        Assert.Equal(1, Run());
+        Assert.Contains("delete-many failed: R2 DeleteObjects: HTTP 403 AccessDenied", error.ToString());
+        Assert.Empty(bucket.Objects);
     }
 
     [Fact]

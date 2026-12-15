@@ -69,7 +69,7 @@ public sealed class R2PhotoStore : IPhotoStore
     internal Func<DateTime> Clock { get; init; } = () => DateTime.UtcNow;
     internal TimeSpan Backoff { get; init; } = TimeSpan.FromMilliseconds(250);
 
-    string Key(long account, string name) => $"{Prefix(account)}{PhotoStores.CheckName(name)}";
+    internal static string KeyOf(long account, string name) => $"{Prefix(account)}{PhotoStores.CheckName(name)}";
 
     static string Prefix(long account) => $"photos/{account.ToString(CultureInfo.InvariantCulture)}/";
 
@@ -85,7 +85,7 @@ public sealed class R2PhotoStore : IPhotoStore
 
     public PhotoInfo? Stat(long account, string name)
     {
-        var reply = Call("HeadObject", HttpMethod.Head, ObjectPath(Key(account, name)), []);
+        var reply = Call("HeadObject", HttpMethod.Head, ObjectPath(KeyOf(account, name)), []);
         if (reply.Status == 404) return null;
         Expect(reply, "HeadObject");
         return new PhotoInfo(name, reply.Length ?? 0, reply.Modified ?? default, Md5Of(reply.ETag));
@@ -93,7 +93,7 @@ public sealed class R2PhotoStore : IPhotoStore
 
     public byte[]? Read(long account, string name)
     {
-        var reply = Call("GetObject", HttpMethod.Get, ObjectPath(Key(account, name)), []);
+        var reply = Call("GetObject", HttpMethod.Get, ObjectPath(KeyOf(account, name)), []);
         if (reply.Status == 404 && ErrorCode(reply) != "NoSuchBucket") return null;  // a wrong bucket name is a misconfiguration, not a missing picture
         Expect(reply, "GetObject");
         return reply.Body;
@@ -101,7 +101,7 @@ public sealed class R2PhotoStore : IPhotoStore
 
     public bool Write(long account, string name, byte[] bytes, bool overwrite = true)
     {
-        var reply = Call("PutObject", HttpMethod.Put, ObjectPath(Key(account, name)), [], bytes, ContentType(name), md5: true, ifNoneMatch: !overwrite);
+        var reply = Call("PutObject", HttpMethod.Put, ObjectPath(KeyOf(account, name)), [], bytes, ContentType(name), md5: true, ifNoneMatch: !overwrite);
         // a 412 after a retry may be our own first attempt that did land: the bytes are then the same ones, so "exists" is still true
         if (!overwrite && reply.Status == 412) return false;
         Expect(reply, "PutObject");
@@ -111,7 +111,7 @@ public sealed class R2PhotoStore : IPhotoStore
     /// <summary>R2 answers 204 to a DeleteObject of a missing key, so "it was not there" is read with a HeadObject first.</summary>
     public bool Delete(long account, string name)
     {
-        var path = ObjectPath(Key(account, name));
+        var path = ObjectPath(KeyOf(account, name));
         var head = Call("HeadObject", HttpMethod.Head, path, []);
         if (head.Status == 404) return false;
         Expect(head, "HeadObject");
@@ -134,15 +134,19 @@ public sealed class R2PhotoStore : IPhotoStore
     {
         var keys = Objects(Prefix(account)).Select(o => o.Key).ToList();  // every key under the folder, whatever its name
         foreach (var batch in keys.Chunk(DeleteBatch))
-        {
-            var body = new XDocument(new XElement("Delete", new XElement("Quiet", "false"), batch.Select(k => new XElement("Object", new XElement("Key", k)))));
-            var reply = Call("DeleteObjects", HttpMethod.Post, $"/{config.Bucket}", [("delete", "")], Encoding.UTF8.GetBytes(body.ToString(SaveOptions.DisableFormatting)), "application/xml", md5: true);
-            Expect(reply, "DeleteObjects");
-            var failed = Parse(reply, "DeleteObjects").Root!.Elements().Where(e => e.Name.LocalName == "Error").ToList();  // a 200 can still carry per-key errors
-            if (failed.Count > 0)
-                throw new R2Exception($"R2 DeleteObjects: {failed.Count} of {batch.Length} not deleted, {Code(failed[0].Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value)}");
-        }
+            DeleteKeys(batch);
         return keys.Count;
+    }
+
+    /// <summary>One DeleteObjects request for at most 1000 keys; throws when it fails or reports a key it did not delete.</summary>
+    internal void DeleteKeys(string[] batch)
+    {
+        var body = new XDocument(new XElement("Delete", new XElement("Quiet", "false"), batch.Select(k => new XElement("Object", new XElement("Key", k)))));
+        var reply = Call("DeleteObjects", HttpMethod.Post, $"/{config.Bucket}", [("delete", "")], Encoding.UTF8.GetBytes(body.ToString(SaveOptions.DisableFormatting)), "application/xml", md5: true);
+        Expect(reply, "DeleteObjects");
+        var failed = Parse(reply, "DeleteObjects").Root!.Elements().Where(e => e.Name.LocalName == "Error").ToList();  // a 200 can still carry per-key errors
+        if (failed.Count > 0)
+            throw new R2Exception($"R2 DeleteObjects: {failed.Count} of {batch.Length} not deleted, {Code(failed[0].Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value)}");
     }
 
     public IEnumerable<long> Accounts()
