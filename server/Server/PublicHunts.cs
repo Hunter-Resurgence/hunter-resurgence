@@ -182,6 +182,7 @@ public sealed partial class State
         var view = reply["stats"] is JsonObject stats && stats["data"] is JsonObject ? StatisticsView(stats, true) : null;
         string ItemOf(JsonObject? hit, string key) => ItemName(hit?[key]);
         var offers = own ? TaxidermyOffers(account) : new();
+        var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a kill not made here
         JsonNode? Kill(JsonNode? node)
         {
             var k = node as JsonObject ?? [];
@@ -197,7 +198,7 @@ public sealed partial class State
                 ["distanceM"] = Real(hit?["distance"]) / 1000, ["score"] = Real(info?["score"]), ["harvestValue"] = Real(info?["harvest_value"]), ["weightKg"] = Real(k["weight"]) / 1000, ["when"] = Integer(info?["confirmTs"]),
                 ["shots"] = hits.Count, ["speciesId"] = TryKey(k["species"], out var speciesId) && speciesId is > 0 and < 10000 ? speciesId : 0,
                 ["organs"] = new JsonArray([.. hits.SelectMany(h => ScorePage.OrganIds(Integer(h["organ"]))).Distinct().Order().Select(o => (JsonNode?)o)]), ["weaponsUsed"] = new JsonArray([.. hits.Select(h => ItemOf(h, "weapon_id")).Where(n => n != "").Distinct().Select(n => (JsonNode?)n)]),
-                ["sheet"] = sheets.Contains(killId) || SavedPage(account, killId) is not null, ["photo"] = KillPhotoLink(info?["photo"], account, viewer, site),
+                ["sheet"] = sheets.Contains(killId) || pages.Value.Contains(SavedPageName(killId)), ["photo"] = KillPhotoLink(info?["photo"], account, viewer, site),
             };
             if (offers.TryGetValue(killId, out var offer))
                 kill["taxidermy"] = offer;

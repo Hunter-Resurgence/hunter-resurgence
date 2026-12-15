@@ -87,6 +87,23 @@ public class GalleryTimeTests : StateTestBase
         Assert.Equal(0, memory.Calls(nameof(IPhotoStore.List)));
     }
 
+    /// <summary>A restored picture's `kill` is its saved kill when the backup saved that kill's score sheet page: the gallery tab finds the pages with one listing of their prefix, not one lookup per picture (64 lookups in the bucket took 8 s).</summary>
+    [Fact]
+    public void TheGalleryTabFindsTheSavedScorePagesWithOneListingAndNoLookupPerPicture()
+    {
+        var memory = new MemoryPhotoStore();
+        state = new State(Path.Combine(tmp, "pages.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES) { Photos = memory };
+        state.CreateAccount(A, "alpha", "76561190000000001");
+        for (var i = 1; i <= 10; i++)
+            Photo(A, 100 + i, $$"""{"kill_id": "{{700 + i}}", "animal": "Test Deer", "label": "1"}""");  // restored pictures whose kills are not here
+        memory.Write(A, "kills_score_703.html", [1]);  // the backup saved one of their pages
+
+        var rows = state.PublicGallery(A, 1, "https://web.test", A)["rows"]!.AsArray();
+        Assert.Equal([703L], rows.Select(r => (long?)r!["kill"]).OfType<long>());
+        Assert.Equal(0, memory.Calls(nameof(IPhotoStore.Stat)));
+        Assert.Equal(1, memory.Calls(nameof(IPhotoStore.List)));
+    }
+
     /// <summary>The start step on a database that has the pictures but no time yet: a new server starts on it, a second start changes nothing.</summary>
     [Fact]
     public void TheStartStepSetsTheTimeOfImportedMatchedAndUnmatchedPicturesAndASecondStartChangesNothing()

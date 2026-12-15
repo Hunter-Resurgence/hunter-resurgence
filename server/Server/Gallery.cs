@@ -143,6 +143,7 @@ public sealed partial class State
     List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool thumbnails)
     {
         var stored = new Lazy<HashSet<string>>(() => thumbnails ? [.. Photos.List(account).Select(p => p.Name)] : []);  // an account without a picture row lists nothing
+        var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a restored picture whose kill is not here
         using var con = Con(account);
         return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
                             + " LEFT JOIN kills k ON k.account_id = $a AND (k.kill_id = p.kill_id OR k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + ")"
@@ -169,7 +170,7 @@ public sealed partial class State
                     row["date"] = C(saved?["date"]) ?? "";
                 }
                 if (kills)
-                    row["kill"] = r[6] is not DBNull ? (long?)(long)r[6] : long.TryParse((string?)saved?["kill_id"], out var kill) && SavedPage(account, kill) is not null ? kill : (long?)null;
+                    row["kill"] = r[6] is not DBNull ? (long?)(long)r[6] : long.TryParse((string?)saved?["kill_id"], out var kill) && pages.Value.Contains(SavedPageName(kill)) ? kill : (long?)null;
                 return (r[7] is double ts ? ts : (double?)null, row);
             })];
     }
