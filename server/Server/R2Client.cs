@@ -27,6 +27,9 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
     public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
     public TimeSpan Backoff { get; set; } = TimeSpan.FromMilliseconds(250);
 
+    /// <summary>How long one try of a file download may take in all, headers and body: the HttpClient's own limit ends at the headers when the body is streamed, so a stalled body would wait for ever.</summary>
+    public TimeSpan BodyLimit { get; set; } = TimeSpan.FromMinutes(60);
+
     public string BucketPath => $"/{config.Bucket}";
 
     public string ObjectPath(string key) => $"/{config.Bucket}/{key}";
@@ -148,15 +151,15 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
     public R2Reply Call(string operation, HttpMethod method, string path, (string Name, string Value)[] query, byte[]? body = null, string? contentType = null, bool md5 = false, bool ifNoneMatch = false) =>
         Exchange(small, HttpCompletionOption.ResponseContentRead, operation, method, path, query,
             body is null ? null : new Payload(SigV4.Sha256Hex(body), contentType!, md5 ? MD5.HashData(body) : null, () => new ByteArrayContent(body)),
-            ifNoneMatch, response => Reply(response, ReadBody(method, response)));
+            ifNoneMatch, (response, _) => Reply(response, ReadBody(method, response)));
 
     /// <summary>A PUT whose body is the file, opened again for each try and sent as it is read (Content-Length, Content-MD5 from <paramref name="md5Hex"/>, an unsigned payload: https only, which the endpoint always is). Memory use does not depend on the file's size.</summary>
     public R2Reply PutFile(string operation, string path, string file, string md5Hex, string contentType, bool ifNoneMatch) =>
         Exchange(big, HttpCompletionOption.ResponseContentRead, operation, HttpMethod.Put, path, [],
             new Payload(Unsigned, contentType, Convert.FromHexString(md5Hex), () => new StreamContent(new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan), 1 << 16)),
-            ifNoneMatch, response => Reply(response, ReadBody(HttpMethod.Put, response)));
+            ifNoneMatch, (response, _) => Reply(response, ReadBody(HttpMethod.Put, response)));
 
-    /// <summary>A GET whose answer is copied to <paramref name="toFile"/> as it arrives (the file must not exist). A try that breaks halfway starts the file again; a file that was not completed is removed.
+    /// <summary>A GET whose answer is copied to <paramref name="toFile"/> as it arrives (the file must not exist). A try that breaks halfway or takes longer than <see cref="BodyLimit"/> starts the file again; a file that was not completed is removed.
     /// The reply carries the status and, when it is no 2xx, the error document.</summary>
     public R2Reply GetFile(string operation, string path, string toFile)
     {
@@ -165,9 +168,9 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
         var done = false;
         try
         {
-            var reply = Exchange(big, HttpCompletionOption.ResponseHeadersRead, operation, HttpMethod.Get, path, [], null, false, response =>
+            var reply = Exchange(big, HttpCompletionOption.ResponseHeadersRead, operation, HttpMethod.Get, path, [], null, false, (response, token) =>
             {
-                if (!response.IsSuccessStatusCode) return Reply(response, ReadBody(HttpMethod.Get, response));
+                if (!response.IsSuccessStatusCode) return Reply(response, response.Content.ReadAsByteArrayAsync(token).GetAwaiter().GetResult());
                 using var source = response.Content.ReadAsStream();
                 using var target = new FileStream(toFile, created ? FileMode.Create : FileMode.CreateNew, FileAccess.Write, FileShare.None, 1 << 16, FileOptions.SequentialScan);
                 created = true;
@@ -175,13 +178,13 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
                 while (true)
                 {
                     int read;
-                    try { read = source.Read(buffer); }
+                    try { read = source.ReadAsync(buffer, token).AsTask().GetAwaiter().GetResult(); }
                     catch (IOException e) { throw new HttpRequestException("the answer broke off", e); }  // a try that is made again; a write to the file that fails is not
                     if (read == 0) break;
                     target.Write(buffer, 0, read);
                 }
                 return Reply(response, []);
-            });
+            }, BodyLimit);
             done = reply.Status is >= 200 and < 300;
             return reply;
         }
@@ -191,12 +194,14 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
         }
     }
 
-    R2Reply Exchange(HttpClient client, HttpCompletionOption completion, string operation, HttpMethod method, string path, (string Name, string Value)[] query, Payload? payload, bool ifNoneMatch, Func<HttpResponseMessage, R2Reply> receive)
+    R2Reply Exchange(HttpClient client, HttpCompletionOption completion, string operation, HttpMethod method, string path, (string Name, string Value)[] query, Payload? payload, bool ifNoneMatch, Func<HttpResponseMessage, CancellationToken, R2Reply> receive, TimeSpan? limit = null)
     {
         for (var attempt = 1; ; attempt++)
         {
             try
             {
+                using var timeout = limit is { } span ? new CancellationTokenSource(span) : null;
+                var token = timeout?.Token ?? CancellationToken.None;
                 var now = Clock();
                 var sha = payload?.Sha256 ?? SigV4.Sha256Hex([]);
                 var stamp = SigV4.Stamp(now);
@@ -222,8 +227,8 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
                 request.Headers.TryAddWithoutValidation("x-amz-content-sha256", sha);
                 request.Headers.TryAddWithoutValidation("x-amz-date", stamp);
                 request.Headers.TryAddWithoutValidation("Authorization", SigV4.Authorization(config.AccessKeyId, config.SecretAccessKey, Region, Service, method.Method, path, query, signed, sha, now));
-                using var response = client.Send(request, completion);
-                var reply = receive(response);
+                using var response = client.Send(request, completion, token);
+                var reply = receive(response, token);
                 if (attempt < Attempts && (reply.Status >= 500 || reply.Status == 429))
                 {
                     Thread.Sleep(Backoff * attempt);
@@ -231,7 +236,7 @@ sealed class R2Client(R2Config config, HttpClient? http = null)
                 }
                 return reply;
             }
-            catch (Exception e) when (e is HttpRequestException or TaskCanceledException or TimeoutException or EndOfStreamException)
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException or TimeoutException or EndOfStreamException)
             {
                 if (attempt == Attempts) throw new R2Exception($"R2 {operation}: no answer ({e.GetType().Name})", e);
                 Thread.Sleep(Backoff * attempt);

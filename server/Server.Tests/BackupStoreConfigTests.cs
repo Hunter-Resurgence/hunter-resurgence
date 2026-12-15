@@ -57,6 +57,7 @@ public class BackupStoreConfigTests : IDisposable
     [InlineData("\"2\"")]
     [InlineData("true")]
     [InlineData("[]")]
+    [InlineData("null")]
     public void AnotherKeepLocalIsRefusedByItsKey(string value)
     {
         var block = Block();

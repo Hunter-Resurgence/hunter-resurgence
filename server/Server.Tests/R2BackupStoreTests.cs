@@ -113,6 +113,35 @@ public class R2BackupStoreTests : IDisposable
         }
     }
 
+    /// <summary>Sends `sent` bytes and then stalls until the read is cancelled.</summary>
+    sealed class Stalling(int sent) : Stream
+    {
+        int at;
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => at; set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count) => throw new InvalidOperationException("the copy must read with a token");
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (at >= sent)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return 0;
+            }
+            var n = Math.Min(buffer.Length, sent - at);
+            buffer.Span[..n].Clear();
+            at += n;
+            return n;
+        }
+    }
+
     static HttpResponseMessage Ok() => new(HttpStatusCode.OK) { Headers = { ETag = new EntityTagHeaderValue("\"0123456789abcdef0123456789abcdef\"") } };
 
     static HttpResponseMessage Download(long length, long breakAt = -1) =>
@@ -280,6 +309,32 @@ public class R2BackupStoreTests : IDisposable
     {
         var handler = new Handler(n => n == 1 ? Download(3L * MiB, breakAt: MiB) : Download(3L * MiB));
         Store(handler).Get(Key, To());
+        Assert.Equal(2, handler.Requests.Count);
+        using var written = File.OpenRead(To());
+        Assert.Equal(Pattern.Md5Of(3L * MiB), Convert.ToHexStringLower(MD5.HashData(written)));
+    }
+
+    [Fact]
+    public void AGetWhoseBodyStallsIsEndedByTheLimitTriedAgainAndThenThrowsWithNoFileLeft()
+    {
+        var handler = new Handler(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Stalling(MiB)) { Headers = { ContentLength = 3L * MiB } } });
+        var store = new R2BackupStore(FakeR2.Config, new HttpClient(handler)) { Backoff = TimeSpan.Zero, BodyLimit = TimeSpan.FromMilliseconds(300) };
+        var started = DateTime.UtcNow;
+        var error = Assert.Throws<R2Exception>(() => store.Get(Key, To()));
+        Assert.StartsWith("R2 GetObject: no answer (", error.Message);
+        Assert.Equal(3, handler.Requests.Count);
+        Assert.InRange(DateTime.UtcNow - started, TimeSpan.FromMilliseconds(800), TimeSpan.FromSeconds(30));
+        Assert.False(File.Exists(To()));
+    }
+
+    [Fact]
+    public void AGetWhoseBodyStallsOnceIsTriedAgainAndCompletes()
+    {
+        var handler = new Handler(n => n == 1
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new Stalling(MiB)) { Headers = { ContentLength = 3L * MiB } } }
+            : Download(3L * MiB));
+        var store = new R2BackupStore(FakeR2.Config, new HttpClient(handler)) { Backoff = TimeSpan.Zero, BodyLimit = TimeSpan.FromMilliseconds(300) };
+        store.Get(Key, To());
         Assert.Equal(2, handler.Requests.Count);
         using var written = File.OpenRead(To());
         Assert.Equal(Pattern.Md5Of(3L * MiB), Convert.ToHexStringLower(MD5.HashData(written)));

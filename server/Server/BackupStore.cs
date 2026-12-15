@@ -39,6 +39,10 @@ public static class BackupStores
 
     const string Root = "backups/";
 
+    /// <summary>32 hex digits, either case.</summary>
+    public static string CheckMd5(string md5Hex) =>
+        md5Hex.Length == 32 && md5Hex.All(char.IsAsciiHexDigit) ? md5Hex : throw new ArgumentException("not an MD5: 32 hex digits", nameof(md5Hex));
+
     /// <summary>A key starts with `backups/`, is longer than that, has at most 200 characters and holds no `..`, `\` or `:` (a prefix may be just `backups/`).</summary>
     public static string CheckKey(string key, bool prefix = false)
     {
@@ -63,12 +67,9 @@ public sealed record BackupStoreConfig(R2Config Store, int KeepLocal)
         if (node is null || node is JsonValue empty && empty.TryGetValue<string>(out var text) && text.Length == 0) return null;
         if (node is JsonValue kept && kept.TryGetValue<BackupStoreConfig>(out var again)) return again;  // read from Settings.Cfg
         if (node is not JsonObject block) throw new InvalidDataException("backup_store: an object with endpoint, bucket, access_key_id and secret_access_key (and keep_local)");
-        var keep = block["keep_local"] switch
-        {
-            null => KeepLocalDefault,
-            JsonValue n when n.TryGetValue<int>(out var v) && v is >= 1 and <= KeepLocalMax => v,
-            _ => throw new InvalidDataException($"backup_store.keep_local: a whole number, 1 to {KeepLocalMax}"),
-        };
+        var keep = !block.ContainsKey("keep_local") ? KeepLocalDefault  // absent is the default; a null is a wrong value
+            : block["keep_local"] is JsonValue n && n.TryGetValue<int>(out var v) && v is >= 1 and <= KeepLocalMax ? v
+            : throw new InvalidDataException($"backup_store.keep_local: a whole number, 1 to {KeepLocalMax}");
         var rest = new JsonObject();
         foreach (var (key, value) in block)
             if (key != "keep_local") rest[key] = value?.DeepClone();
@@ -92,6 +93,7 @@ public sealed class R2BackupStore : IBackupStore
     /// <summary>Tests set the clock and a zero backoff.</summary>
     internal Func<DateTime> Clock { get => client.Clock; init => client.Clock = value; }
     internal TimeSpan Backoff { get => client.Backoff; init => client.Backoff = value; }
+    internal TimeSpan BodyLimit { get => client.BodyLimit; init => client.BodyLimit = value; }
 
     public BackupObject? Stat(string key)
     {
@@ -105,7 +107,7 @@ public sealed class R2BackupStore : IBackupStore
     public bool Put(string key, string file, string md5Hex)
     {
         var path = client.ObjectPath(BackupStores.CheckKey(key));
-        if (md5Hex.Length != 32 || !md5Hex.All(char.IsAsciiHexDigit)) throw new ArgumentException("not an MD5: 32 hex digits", nameof(md5Hex));
+        BackupStores.CheckMd5(md5Hex);
         var size = new FileInfo(file).Length;
         if (size > BackupStores.MaxSinglePut) throw new R2Exception($"R2 PutObject: {size} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
         var reply = client.PutFile("PutObject", path, file, md5Hex, "application/octet-stream", ifNoneMatch: true);

@@ -146,6 +146,17 @@ public abstract class BackupStoreContract : IDisposable
         Assert.Empty(Store.List());
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("0123456789abcdef0123456789abcdez")]
+    [InlineData("0123456789abcdef0123456789abcdef0")]
+    public void AnMd5ThatIsNot32HexDigitsIsRefusedAndStoresNothing(string md5)
+    {
+        Assert.Throws<ArgumentException>(() => Store.Put(Key, File(A), md5));
+        Assert.Null(Store.Stat(Key));
+    }
+
     [Fact]
     public void AKeyOf200CharactersIsAccepted()
     {

@@ -43,6 +43,8 @@ sealed class MemoryBackupStore : IBackupStore
 
     public bool Put(string key, string file, string md5Hex)
     {
+        BackupStores.CheckKey(key);
+        BackupStores.CheckMd5(md5Hex);
         Enter("Put", key);
         var length = new FileInfo(file).Length;
         if (length > BackupStores.MaxSinglePut) throw new R2Exception($"R2 PutObject: {length} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
@@ -64,6 +66,8 @@ sealed class MemoryBackupStore : IBackupStore
 
     public void Get(string key, string toFile)
     {
+        BackupStores.CheckKey(key);
+        if (File.Exists(toFile)) throw new IOException("the file to write exists");  // as R2BackupStore: no request, so no call
         Enter("Get", key);
         byte[] bytes;
         lock (gate) bytes = objects.TryGetValue(key, out var o) ? o.Bytes : throw new R2Exception("R2 GetObject: HTTP 404 NoSuchKey");
