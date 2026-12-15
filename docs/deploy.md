@@ -274,6 +274,8 @@ The daily copies in `/backups` made while the newer server ran still hold addres
 
 **Rolling back to an image from before the IP bans (#1758):** the older server ignores the tables `account_ips` and `banned_ips` (the schema number is unchanged), but it never purges `account_ips`, deletes an account's rows, enforces a ban or removes a Cloudflare rule. While it runs, the addresses of every account pile up past 14 days, and the bans are not enforced in the server; the Cloudflare rules stay live. A deploy that rolls itself back ([Deploys](#deploys)) does the same: after it, run the clean-up below (the older server is running; stop it first). Before a rollback that is meant to last, clear the addresses (`docker compose stop server server-backup`, then `DELETE FROM account_ips` in `/data/state.db` with the one-line `docker run` above, `account_ips` in place of the `expeditions` update; the bans in `banned_ips` stay for the roll forward) and decide about the rules: `admin ban-ip --list` (run on the newer image) says which bans have one, the Cloudflare dashboard's IP Access Rules (notes `server ban`) lists them, and an unwanted rule is deleted there or by `admin unban-ip` while the newer server still runs (it removes the rule within seconds; `admin ban-ip --list` shows when it is gone) before the rollback. After rolling forward again, `admin ban-ip --sync` makes the running server reconcile the rules with the bans at its next pass (the first pass after a start does it anyway): it makes a rule again that was deleted by hand (the row's stored id is not trusted, the rules are read from Cloudflare by their range) and deletes the rules of ours that no ban names. A backup copy or a restored database holds the rows it had when it was made, the addresses of every deleted account kept for a ban among them: the first purge of the newer server clears what is over 14 days. **Before a server starts on a restored database, do the check of [Restore for real](#restore-ip-bans)**: read the restored bans, compare them with the dashboard's IP Access Rules, ban again the ones made since the copy and lift again the ones lifted since, with the server stopped, or start with the Cloudflare settings taken out; the first pass after a start and every `admin ban-ip --sync` delete the rules the database does not name.
 
+**Rolling back to an image from before the picture store (#1843):** the older server ignores the `photo_store` block and reads the local folder only, so a picture made since the switch to the bucket, and every picture after `--delete-local`, answers 404 on it, and an account deleted on it leaves its objects in the bucket. Pull them back before the rollback, with the newer image, which is the only one that has `admin photos-move --pull`: [Rolling back the picture store](#rolling-back-the-picture-store) has the order and the disk room it needs. A deploy that rolls itself back to such an image ([Deploys](#deploys)) is the same case: pull afterwards, with the newer image running again.
+
 A deploy whose containers are not healthy rolls itself back, unless the new server already migrated the database (below; [Deploys](#deploys)). For a rollback that cannot wait for a run, the running versions are the `WEB_TAG`, `SERVER_TAG` and `NATPT_TAG` lines of `~/web/.env`, and the newest 20 pushed shas of each package stay in GHCR ([below](#rollback), `ghcr-retention`); find an older one in the list of `deploy` runs on GitHub, on the package page, or with `docker images` on the VPS. Then:
 
 ```
@@ -366,6 +368,7 @@ PY
 - `website_peers`: `["172.30.10.3"]`, the website's address alone (not Caddy's): the peers a website session may be shown from on the data routes, the TCP peer address compared, never a header ([server.md](server.md#session-guard)). Without it the website-session rule is off and a rebuilt host has no such protection, so a new host sets it; it repeats the website's fixed address in `deploy/compose.yml` like `trusted_proxies`, change them together. Read again within 5 s of a change of the file, like the session rules (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`, `session_rule_e`: `alert` for the first live week, then removed; `session_bind`: unset, `off` only to stop the device key) and `read_refuse_per_day` (unset until the daily `read counts` log lines confirm the largest real day): no restart.
 - `game_direct_host`: `play.<domain>`, once its DNS record is in place; `game_direct`: `false` until the checks of [The game's direct host](#the-games-direct-host) pass.
 - `natpt_clients_file`: optional, `/natpt/clients`: the punch-through server's list of connected clients, so that a host whose game reaches the server over IPv6 is joinable, and a host that never registered with the punch-through server (its network id is not in a current list that has clients) is not (`punch`) ([Punch-through server](#punch-through-server), [server.md](server.md#multiplayer)); the server reads it again whenever the file changes (the setting itself at start).
+- `photo_store`: optional, the players' pictures in a private R2 bucket instead of the volume: `{"endpoint": "https://<account>.eu.r2.cloudflarestorage.com", "bucket": "<bucket>", "access_key_id": "…", "secret_access_key": "…"}`. Unset: the pictures stay in `<data_dir>/photos/`. The secret belongs in this file on the VPS and nowhere else, like the client secret. Read at start only (a restart applies it), and refused in a staging file. The whole switch, with the checks and the rollback: [Picture storage (R2)](#picture-storage-r2); the key: [server.md](server.md#run-it).
 - `geoip_file`: optional, `geoip.mmdb`: the offline city-level IP database behind the multiplayer list's distance dots ([server.md](server.md#how-far-a-host-is)). The operator's step, each month: download the free **IP to City Lite** file in MMDB format from DB-IP (`https://download.db-ip.com/free/dbip-city-lite-<yyyy>-<mm>.mmdb.gz`, page `https://db-ip.com/db/download/ip-to-city-lite`; about 60 MB packed, 120 MB unpacked; CC BY 4.0, whose credit the Servers page shows), unpack it, copy it into `SERVER_DIR` (`~/server/`, which the server already reads at `/srv`) under a new name and `mv` it over `geoip.mmdb`, then `cd ~/web && docker compose restart server` (or wait for the next deploy: the server reads the file at its start, the old one keeps working until then; replace the file with `mv`, never by writing into it while the server runs). Check that the server picked it up: `cd ~/web && docker compose logs server | grep "distance dots"` prints `distance dots: from geoip.mmdb (built <date>)` when the file is in use (the date is the file's own build date: after the monthly update it is the new month's), or `distance dots: off (<reason>)` when it is not (no `geoip_file`, a missing or wrong file); a file that turns out damaged later prints the same `off` line once and the dots go off until the next restart. The file is not in the repository and the deploy does not fetch it. Without the setting or the file every game simply has no dot; nothing else depends on it.
 - `mission_texts_dir`: optional, default `<data_dir>/mission-texts`, so `/data/mission-texts` on the volume: the missions' texts per language ([server.md](server.md#mission-texts)), game text that is not in the repository. The operator's step, whenever the texts change: `tar -C <folder> -cf - . | ssh deploy@<vps> "cd ~/web && docker compose exec -T server sh -c 'mkdir -p /data/mission-texts && tar -C /data/mission-texts -xf -'"`, then `docker compose restart server` (the server reads the folder at its start). Without the folder the missions stay English. Only the `<lang>.original.json` and `<lang>.mt.json` files are read; `en.json`, `todo/` and `names/` are for the tool and can stay on the operator's PC.
 - `item_texts_dir`: optional, default `<data_dir>/item-texts`, so `/data/item-texts` on the volume: the items' and bundles' names, variants and descriptions per language ([server.md](server.md#item-texts)), game text that is not in the repository. Uploaded and read like the mission texts (the same `tar` command with `/data/item-texts`, then `docker compose restart server`); without the folder the items stay English. Only the `<lang>.original.json` and `<lang>.mt.json` files are read.
@@ -462,7 +465,7 @@ The `natpt` service of `deploy/compose.yml` is the multiplayer feature's punch-t
 
 A copy holds what the database held when it was made, among it the hunts' IP addresses, which the server clears after 14 days ([server.md](server.md#network-logs)): so an address stays on disk up to about 21 days in the daily copies (an address a ban, a lock or a hold keeps stays in every new copy while it is kept; after the lift the next purge deletes it from the database and the last copy holding it goes up to seven daily rotations later, when 7 newer copies are kept), an account's deletion does not reach the copies, and the pre-deploy copies below stay until the operator deletes them (the privacy page, `/your-data`, says so).
 
-Nothing else in `/data` is copied, the folders `reports/`, `photos/`, `restores/`, `refused/` and `evidence/` ([server.md](server.md#what-a-delete-keeps), the archives of deleted held or banned accounts: the volume holds the only copy; list and remove them with `admin evidence`) included: an operator's safety copy made before a manual step (`state-before-<step>.db`) belongs in `~/` or the backup volume's own folder, not in `/data`: it takes space beside the live data, and opening it there leaves `-shm`/`-wal` files. The claims archive is large and made on the operator's PC, so keep it in a folder below: `/data/archive/archive.db`, with `"archive_db": "/data/archive/archive.db"` in the server's `settings.json` ([server.md](server.md#archive-claims)); the operator's PC keeps the copy that counts.
+Nothing else in `/data` is copied, the folders `reports/`, `photos/` (with the `photo_store` block the pictures are in the bucket instead, and R2 is their copy: [Picture storage (R2)](#picture-storage-r2)), `restores/`, `refused/` and `evidence/` ([server.md](server.md#what-a-delete-keeps), the archives of deleted held or banned accounts: the volume holds the only copy; list and remove them with `admin evidence`) included: an operator's safety copy made before a manual step (`state-before-<step>.db`) belongs in `~/` or the backup volume's own folder, not in `/data`: it takes space beside the live data, and opening it there leaves `-shm`/`-wal` files. The claims archive is large and made on the operator's PC, so keep it in a folder below: `/data/archive/archive.db`, with `"archive_db": "/data/archive/archive.db"` in the server's `settings.json` ([server.md](server.md#archive-claims)); the operator's PC keeps the copy that counts.
 
 **The copy before a deploy** (a deploy that changes the schema, [Deploys](#deploys)): the daily backup writes `state-<today>.db` as soon as the new server is healthy, with the database already migrated, so a copy taken into the same folder is replaced within minutes, and the older server refuses a migrated copy. The pre-deploy copy goes to its own folder, `/backups/pre-<sha>` (`<sha>` is the `SERVER_TAG` now running), which the daily backup never writes and the seven kept never count:
 
@@ -499,9 +502,150 @@ docker compose up -d
 
 `passes.stamp` goes too: it says the start passes ran on the database that was there, and the copy has not had them ([server.md](server.md#the-start-passes)). Repeat the `cp` for every other database of `/data` that was lost (`ls /backups` shows the names). The players' progress is what the copy held: the hours since it was made are gone.
 
+## Picture storage (R2)
+
+The players' pictures (trophy shots, camera photos, avatars, restored gallery pictures, saved score pages: `photos/<account id>/<name>`, [server.md](server.md#where-the-pictures-are-stored)) can live in one private Cloudflare R2 bucket instead of the data volume. Without the `photo_store` block of `settings.json` they stay on the volume, as before (and in development, tests, the emulator and [staging](#staging), which never get the block). The server still answers every picture request itself: it reads the bytes from the bucket and sends them with the headers it sent before, so the links, the visibility rules and the pages do not change for players. The bucket is never public and has no address of its own.
+
+Why: pictures were 17 GB of the VPS's 96 GB disk on 2026-12-15 (295,000 files, 1,190 accounts; 41 % of the bytes are automatic shot screenshots, 50 % trophy shots), growing about 20 GB a month (0.7 GB a day over the last week), and no backup holds them. At that rate the free space was gone in about three weeks, and [staging](#staging)'s first [reset](#reset-the-data) needs about 22 GB free. The move frees about 17 GB at once.
+
+Everything here is the operator's, by hand, on the live server, and the only step that deletes player files from the VPS is `--delete-local`. The commands run in `~/web` on the VPS as `deploy`; every `admin` command is a dry run until it has `--apply` ([server.md](server.md#picture-admin-commands)).
+
+### Switch to the bucket
+
+**1. The bucket** (Cloudflare dashboard, **R2 object storage**, **Create bucket**): the name `<bucket>` (3 to 63 lower-case letters, digits and `-`), **Location**: specify the jurisdiction **European Union (EU)**. Leave **Public access** off: do not enable the `r2.dev` address and do not connect a custom domain. A bucket made with a jurisdiction is reached only through its own endpoint, `https://<account>.eu.r2.cloudflarestorage.com`, where `<account>` is the Cloudflare account id (the dashboard shows it on the R2 overview and in the address of any dashboard page). The bucket's settings page must show no public development URL and no custom domain.
+
+**2. The API token** (R2 overview, **Account Details**, **API Tokens**, **Manage**, **Create Account API token**; an account token does not stop working when a person leaves the account): permission **Object Read & Write**, **Specify bucket(s)**: `<bucket>` alone, **Client IP Address Filtering**: the VPS's address (`curl -4 -s https://cloudflare.com/cdn-cgi/trace` on the VPS prints it as `ip=`; add its IPv6 address too when the VPS connects over IPv6), and no end date (**TTL**: forever; the server has no way to renew a key by itself, so a token that ended would stop every picture). Copy the **Access Key ID** and the **Secret Access Key** at once: the dashboard shows the secret only on this page. Nothing else is needed: not the token's own value, not the "Admin" permissions (they would let a leaked key create and delete buckets).
+
+**3. Deploy the server with the block unset.** The release that carries the picture store ([Deploys](#deploys)) with `settings.json` unchanged: the server still uses the disk. Check that it started as before (`docker compose logs --tail 50 server`) and that the tool knows nothing of a bucket yet:
+
+```
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-check
+```
+
+It prints that `settings.json` has no `photo_store` block, that the pictures are on the local disk, and exits 0.
+
+**4. The block, and the check of the keys.** Keep the file as it was, then add the block (JSON: a comma after the entry before it):
+
+```
+cd ~/server && cp settings.json settings.json.bak-pre-r2 && nano settings.json
+```
+
+```
+"photo_store": {
+  "endpoint": "https://<account>.eu.r2.cloudflarestorage.com",
+  "bucket": "<bucket>",
+  "access_key_id": "<key id>",
+  "secret_access_key": "<secret>"
+}
+```
+
+All four are required, no other key is accepted, `endpoint` is an `https` address with a host and nothing after it, and an empty text counts as unset. The running server **ignores the block until it restarts** (it reads it at start only), so adding it changes nothing yet. Check the keys against the bucket from the running container, which is where the server will use them (and from the address the filter lists):
+
+```
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-check
+```
+
+It prints `photos-check: <account>.eu.r2.cloudflarestorage.com, bucket <bucket>`, then one line per step, each with its time: `put`, `stat` (and whether the ETag is the object's MD5: it must say `yes`, the move compares with it), `read`, `list`, `accounts`, `write-once` (the second write of the same name must be refused), `delete` and `delete-many` (the request an account's deletion sends), and ends `photos-check: ok` with exit code 0. The probe is the object `photos/0/check-<random>.jpg`, and it is removed even after a failure. A failure prints the step, the HTTP status and the S3 error code to stderr and exits 1; the usual causes are `403 AccessDenied` (the token is not scoped to this bucket, lacks Object Read & Write, or the VPS connects from an address the filter does not list), `404 NoSuchBucket` (a wrong bucket name, or an EU bucket reached through the default endpoint) and `403 SignatureDoesNotMatch` (a secret copied with a missing character). A mistake in the block itself stops the check with a message naming `photo_store.<key>`, never its value: the same mistake would stop `serve` at the restart of step 6, which is why this check comes first. Do not go on until it ends with `ok`.
+
+**5. The first pass, with the server still on the disk.** The dry run counts what is local and what the bucket already holds; nothing is written:
+
+```
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move
+```
+
+It prints, in total and per account, the files and bytes that are local, already in the bucket with the same size and MD5, missing in the bucket, different in the bucket (the same name with another size or MD5: reported, never overwritten) and in the bucket with no local file, and the first 20 problems. On the first run expect about 295,000 files and 17 GB local (the figures of 2026-12-15, plus what came since), everything missing and nothing different. Try one account first (`--account <id>`, `--apply`), open one of its pictures through its link, then run the whole copy. It takes a long time, so run it in `tmux` (a dropped session otherwise stops it; the command is resumable, so running it again only does what is left), keep its output and watch the server's log while it runs:
+
+```
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply 2>&1 | tee ~/photos-move-1.txt
+journalctl CONTAINER_NAME=web-server-1 --since -1h -g 'write lock held'
+```
+
+It uploads eight files at once, prints a progress line every 1,000 files (files, bytes, the rate) and the totals at the end, skips `*.tmp` and `*.part` files, never deletes anything and is safe beside the running server: a file that was written meanwhile is picked up by the next pass, and one that vanished is skipped and counted. Reading 17 GB pushes `state.db` out of the host's page cache, which `server-warm` reads back ([The database in memory](#the-database-in-memory)): `write lock held` lines during the pass mean the disk is the bottleneck, so stop it with Ctrl-C (nothing is lost) and run it again at a quiet hour. Check: the totals show no failure; the dry run again lists almost everything as already in the bucket and nothing as different; the dashboard's bucket shows the object count rise (the R2 overview's metrics lag by up to an hour). The exit code is 0 when it finished, 2 when a copy or a comparison failed.
+
+**6. The switch.** Restart the server: it then reads the bucket first, the old folder second, writes only to the bucket and deletes from both, so no picture answers 404 while the rest is copied:
+
+```
+cd ~/web && docker compose restart server
+docker compose logs --tail 50 server
+```
+
+Check: the start has no error (a `photo_store` mistake stops it with its message and the container restarts in a loop: put `settings.json.bak-pre-r2` back and restart); a picture of an account that has not been copied yet still opens (`https://<web host>/photos/<account id>/<name>` signed in, or any display link on a profile); a new picture (a hunt with a trophy shot, or an avatar picture taken in game) opens and appears in the bucket (**Objects**, the prefix `photos/<account id>/`); and the dry run of step 5 now lists it as in the bucket with no local file.
+
+**7. The second pass, then the proof.** What came in between the first pass and the restart is still only on the disk:
+
+```
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply 2>&1 | tee ~/photos-move-2.txt
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --verify 2>&1 | tee ~/photos-verify.txt
+```
+
+`--verify` compares every local file with the bucket: present, same size and same MD5 (the bucket's ETag; where an object has none that is an MD5, it downloads it and compares a SHA-256, and says so). It prints the counts of files that are ok, missing, different and only in the bucket (the pictures made since the switch: expected) and exits 2 unless missing and different are 0. A file that was written between the pass and the check shows as missing: run the pass and the check again. Keep the three outputs; they are the record of the move.
+
+**8. A day of live traffic, then the deletion.** Leave the server on the bucket for **at least one day** and read its log for the bucket's errors (`journalctl CONTAINER_NAME=web-server-1 --since -1d -g 'R2 '`: a line names the operation, the HTTP status and the S3 error code, never a key or a name). A bucket that fails answers players a server error, never "not found", so a sound log is the check that the bucket is serving. Then, in one session, never without the check first:
+
+```
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --apply
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --verify
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --delete-local
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --delete-local --apply 2>&1 | tee ~/photos-delete.txt
+```
+
+Without `--apply`, `--delete-local` prints what it would delete. With it, a local file goes only if, in this run and from a fresh listing, the bucket has an object of the same name with the same size and MD5 (nothing from an earlier run counts); it removes the empty account folders, stops at the first unexpected error, and prints the files and bytes deleted and what the folder still holds (what it did not delete: a file not in the bucket, or different, stays and is reported). Then remove the empty folder and measure:
+
+```
+cd ~/web && docker compose exec -T server sh -c 'find /data/photos -type f | wc -l; rmdir /data/photos'
+df -h /
+docker compose exec -T server du -sh /data
+```
+
+The count must be 0 (else `rmdir` fails and the server keeps reading the folder as the fallback); `du` is the volume's size now. Expect about 30 GB free on the disk (16 GB before, plus the 17 GB freed, less what came since). Write the `df` lines in the closing comment of #1843. [Staging](#staging)'s first [reset](#reset-the-data) needs about 22 GB free (its scratch copies and the 10 GiB that `upload_min_free_bytes` keeps free for backup zip uploads): the [reset](#reset-the-data) can run now, and it checks the disk first and refuses, naming the bytes it needs and the free ones, when it does not fit.
+
+**9. The usage alert.** Cloudflare dashboard, **Manage Account**, **Billing**, **Billable Usage**, **Create budget alert**: an account-wide alert at a dollar threshold, by email. The figures of [Cost of the bucket](#cost-of-the-bucket) are cents to a few dollars a month, so a threshold of 5 USD is a sign that something reads or writes far more than it should. The same page shows the daily cost of R2 afterwards.
+
+### Rolling back the picture store
+
+Before step 8's `--delete-local` the folder still holds every old picture, so a rollback is the block's removal. Pictures made since the switch exist **only in the bucket**, so bring them back first:
+
+```
+cd ~/web && docker compose exec -T server dotnet server.dll admin photos-move --pull --apply
+docker compose stop server
+docker compose run --rm --no-deps server admin photos-move --pull --apply
+cd ~/server && nano settings.json   # remove the photo_store block, or: cp settings.json.bak-pre-r2 settings.json when nothing else changed since
+cd ~/web && docker compose up -d
+```
+
+The first `--pull` is the bulk, with the server still serving; the second runs with the server stopped, so no picture lands in the bucket between it and the restart. `--pull` copies the objects that are in the bucket and not on the disk, and nothing else. Without the block the server uses the disk alone again. The bucket keeps its objects, and the server no longer deletes from it: a picture or an account deleted from now on stays there, which is personal data the server can no longer erase. A rollback that is meant to last ends with the bucket emptied and deleted, and the token with it. To switch again later, empty the bucket first (the objects of a deleted picture or account would otherwise come back: the server reads the bucket first) and start again from step 5.
+
+**After `--delete-local`** the disk holds none of the pictures, so the same rollback needs room for all of them, and the disk will not hold them for long: they were 17 GB on 2026-12-15 and grow about 20 GB a month, so the bucket holds about 17 GB + 20 GB × the months since (37 GB after one month, 77 GB after three) and the disk is 96 GB with everything else on it. Measure instead of counting: the dry run of `admin photos-move` prints, in the line for objects in the bucket with no local file, the bytes `--pull` would write; the disk needs that much free **plus** what `upload_min_free_bytes` keeps free (10 GiB unless set, else backup zip uploads pause), plus the room of any deploy or reset that follows (`df -h /`). When it does not fit, pull one account at a time with `--account <id>`, or put a larger disk under the VPS first; do not unset the block on a disk that cannot hold what the bucket holds, because every picture that is not on the disk answers 404 from then on. The decision to go back after `--delete-local` is the operator's, once the numbers are in front of him.
+
+**Rolling back to an image from before the picture store** (a rollback of the code, [Rollback](#rollback)): the older server ignores the `photo_store` block (and the folder logic) and reads the local folder only. Before `--delete-local` that works for every picture copied from the disk, but a picture made since the switch exists only in the bucket until it is pulled, and the older server deletes an account's folder on the disk alone: pull first (the newer image has `--pull`; the older has not) and expect the objects of an account deleted meanwhile to stay in the bucket. After `--delete-local` the older server has no pictures at all: pull everything back first (room as above) or do not roll back past it.
+
+### The pictures and the backups
+
+The daily backup ([Backups](#backups)) copies the databases only: pictures were never in it, and now they are not on the volume either. The bucket is the copy: R2 stores each object redundantly, so it survives a disk failure of the VPS, which a folder on the VPS did not. What it does **not** protect against is deletion: R2 has no object versioning and no object lock here, so a deleted object is gone, whether a bug of the server or a leaked key did it. Two limits cut that risk: the token reaches one bucket and only from the VPS's address, and the server deletes objects only where it deleted files before (a player deleting a picture, an account's deletion, a restore that replaces pictures, an adoption of another user id). The local folder, while it still holds files, is a second copy of what was copied.
+
+A second copy of the bucket (a monthly `rclone sync` to the operator's own PC) is **not** part of this move; it is an optional step, and the maintainer decided it comes later. If it is wanted: create a second token with **Object Read only** on the one bucket, filtered to the PC's address, and keep its keys on the PC only. Then, once:
+
+```
+rclone config create r2 s3 provider Cloudflare access_key_id <key id> secret_access_key <secret> endpoint https://<account>.eu.r2.cloudflarestorage.com
+rclone sync r2:<bucket>/photos <folder> --max-delete 5000 --dry-run
+```
+
+and without `--dry-run` when its list is right. `sync` follows deletions, so an account's deletion reaches the copy too (a copy that kept deleted pictures would contradict the privacy page's promise, `/your-data`), and `--max-delete` stops a bucket that was emptied by mistake from emptying the copy with it. One run reads every object once: about 295,000 reads, far inside the free reads of [Cost of the bucket](#cost-of-the-bucket).
+
+### Cost of the bucket
+
+Cloudflare's price page of 2026-12: storage $0.015 per GB-month ($0.0185 from 2027-03-15 for an existing subscription; 10 GB a month are free); Class A operations (PUT, LIST, COPY) $4.50 per million (1 million free a month); Class B operations (GET, HEAD) $0.36 per million (10 million free a month); egress is free, and so are deletions. At 17 GB now and about 20 GB more a month that is about $0.1 a month today and about $1.2 a month after three months. The move itself is about 295,000 PUTs, inside the free Class A; the reads of the sampled traffic are about 1 million a month, inside the free Class B. The dashboard's R2 overview shows storage and the two classes of operations (with a delay of up to an hour), and **Billing**, **Billable Usage** the money; the alert of step 9 is the one that tells without looking.
+
+### Security
+
+- The key lives in `~/server/settings.json` on the VPS and nowhere else: not in the repository, a workflow, an issue, `.env` or a log (an error of the bucket names the operation, the HTTP status and the S3 error code, never a key, a name or a signature; the block is never printed). The server's other secrets are in the same file.
+- The token's scope is the limit of a leak: Object Read & Write on one bucket, from the VPS's address. The bucket has no public address, so a picture is reachable only through the server, which applies the visibility rules per request (a banned owner's pictures answer 404 at once; a signed link would not).
+- **Never in staging.** The staging server refuses a file with a `photo_store` block, so a copy of production's data cannot delete real pictures ([The staging settings.json](#the-staging-settingsjson), [server.md](server.md#staging)). Staging has its own empty local folder.
+- **Rotate the key** (a leaked or lost one): create a **new** token as in step 2, put its keys in `settings.json` (copy the file first), run `photos-check`, restart the server (step 6 of [Switch to the bucket](#switch-to-the-bucket)), check that a picture still opens, **then** delete the old token in the dashboard. The old key keeps working until it is deleted, so the order loses no picture. The restart is needed because the keys are read at start only.
+
 ## The database in memory
 
-A write transaction that reads a page of `state.db` the host no longer holds in memory waits for the disk while it holds the write lock, and every heartbeat waits behind it (`write lock held` in the log, [server.md](server.md#accounts)). Anything that reads gigabytes on the VPS pushes the database out of the host's page cache: a copy of `/data` taken from outside (the photos and restores folders are tens of GB), the daily backup, a search through weeks of the journal. In December 2026, after the disk's latency rose from under 1 ms to 2 to 12 ms per request, a database a third in memory held the lock 0.5 to 6 s several times an hour, and one fully in memory held it at most once in half an hour, under 1 s, at the same load (#1785).
+A write transaction that reads a page of `state.db` the host no longer holds in memory waits for the disk while it holds the write lock, and every heartbeat waits behind it (`write lock held` in the log, [server.md](server.md#accounts)). Anything that reads gigabytes on the VPS pushes the database out of the host's page cache: a copy of `/data` taken from outside (the restores folder, and the photos folder until [the pictures are in the bucket](#picture-storage-r2), are tens of GB), the daily backup, a search through weeks of the journal. In December 2026, after the disk's latency rose from under 1 ms to 2 to 12 ms per request, a database a third in memory held the lock 0.5 to 6 s several times an hour, and one fully in memory held it at most once in half an hour, under 1 s, at the same load (#1785).
 
 `server-warm` reads `state.db` once a minute (read-only, no network), which keeps it in memory: a pass over the 2 GB file takes about 1.4 s, 0.7 s of it CPU, when it is there, and reads back what was pushed out when it is not. Check: no `write lock held` line during and after a large copy. `docker stats` may show about 2 GB of memory for `server-warm`: the page cache it reads is counted against its container. Never give it a memory limit below the size of the database, or the cache it keeps is dropped.
 
