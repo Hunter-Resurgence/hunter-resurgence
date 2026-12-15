@@ -96,11 +96,13 @@ public class PhotoStoreSettingsTests : IDisposable
     }
 
     [Fact]
-    public void NoBlockOrANullBlockIsTheDiskStore()
+    public void NoBlockANullOrAnEmptyBlockIsTheDiskStore()
     {
         var withNull = Minimal();
         withNull["photo_store"] = null;
-        foreach (var o in new[] { Minimal(), withNull })
+        var withEmpty = Minimal();
+        withEmpty["photo_store"] = "";  // an empty text is unset
+        foreach (var o in new[] { Minimal(), withNull, withEmpty })
         {
             var settings = Load(o);
             Assert.Null(settings.Cfg["photo_store"]);

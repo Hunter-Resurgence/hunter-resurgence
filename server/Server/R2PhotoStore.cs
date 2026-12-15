@@ -22,7 +22,7 @@ public sealed record R2Config(Uri Endpoint, string Bucket, string AccessKeyId, s
     /// <summary>Null when the block is absent. InvalidDataException names the key that is wrong, `photo_store.<key>`, and never quotes a value.</summary>
     public static R2Config? Parse(JsonNode? node)
     {
-        if (node is null) return null;
+        if (node is null || node is JsonValue empty && empty.TryGetValue<string>(out var text) && text.Length == 0) return null;  // an empty text is unset, as for the other settings (and the staging guard)
         if (node is JsonValue kept && kept.TryGetValue<R2Config>(out var again)) return again;  // read from Settings.Cfg
         if (node is not JsonObject block) throw new InvalidDataException("photo_store: an object with endpoint, bucket, access_key_id and secret_access_key");
         foreach (var (key, _) in block)
