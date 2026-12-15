@@ -4,7 +4,7 @@ namespace Resurgence.Server.Tests;
 
 /// <summary>An <see cref="IBackupStore"/> in a dictionary, for the tests of everything that uses a backup store. It keeps the contract of <see cref="R2BackupStore"/>: bad keys are an ArgumentException, `Put` of an existing key is false and changes nothing,
 /// a file over <see cref="BackupStores.MaxSinglePut"/> or an MD5 that is not the file's is an <see cref="R2Exception"/>, `Get` writes a new file.
-/// <see cref="Locked"/> makes `Delete` answer false, as a bucket with a lock rule does; <see cref="Fault"/> makes a call throw (asked first with the method name and the key); <see cref="Calls"/> lists every call as `Method key`.</summary>
+/// <see cref="Locked"/> makes `Delete` answer false, as a bucket with a lock rule does (a `Put` of an existing key is false either way, as R2BackupStore answers R2's 412 and the lock's 409); <see cref="Fault"/> makes a call throw (asked first with the method name and the key); <see cref="Calls"/> lists every call as `Method key`.</summary>
 sealed class MemoryBackupStore : IBackupStore
 {
     readonly object gate = new();
