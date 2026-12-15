@@ -63,6 +63,8 @@ public class SigV4Tests
             [("lifecycle", "")], [("host", "examplebucket.s3.amazonaws.com"), ("x-amz-content-sha256", EmptySha), ("x-amz-date", "20130524T000000Z")], EmptySha, S3Time));
 
     [Theory]
+    [InlineData("photos/7/100%.jpg", "photos/7/100%25.jpg")]  // a literal % is %25, so a name is never decoded twice
+    [InlineData("photos/7/a%41.jpg", "photos/7/a%2541.jpg")]
     [InlineData("photos/7/a b.jpg", "photos/7/a%20b.jpg")]  // a space is %20, never +
     [InlineData("photos/7/é-ሴ.jpg", "photos/7/%C3%A9-%E1%88%B4.jpg")]
     [InlineData("A-z_0.9~", "A-z_0.9~")]  // the unreserved characters stay

@@ -27,6 +27,15 @@ public class R2PhotoStoreTests
         Assert.Equal(["PUT photos/7/a b-é.jpg", "GET photos/7/a b-é.jpg"], bucket.Requests);
     }
 
+    [Fact]
+    public void APercentSignInANameIsSentAsPercent25SoItIsNeverDecodedTwice()
+    {
+        store.Write(7, "a%41-%2F.jpg", A);
+        Assert.Equal(["photos/7/a%41-%2F.jpg"], bucket.Objects.Keys);  // the fake decodes the path once: a client that sent a%41 would have written aA-/.jpg
+        Assert.Equal(A, store.Read(7, "a%41-%2F.jpg"));
+        Assert.Equal(["a%41-%2F.jpg"], store.List(7).Select(p => p.Name));
+    }
+
     [Theory]
     [InlineData("a.jpg", "image/jpeg")]
     [InlineData("a.JPEG", "image/jpeg")]
