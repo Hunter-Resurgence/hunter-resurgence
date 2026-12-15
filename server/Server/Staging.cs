@@ -17,6 +17,7 @@ public static class Staging
         "review_webhook", "news_webhook", "signup_webhook", "sentry_dsn", "steam_web_api_key", "steam_app_id",
         "bug_bounty",  // the block holds the production GitHub webhook secret
         "photo_store",  // the block holds the keys of the production bucket: a staging account deletion would delete real pictures
+        "backup_store",  // the block holds the key of the production backup bucket: staging could read every player's data from it
     ];
 
     /// <summary>Whether the guard is on: the variable is `1`. Unset or empty: off. Anything else (`true`, `yes`, `0`) is refused, so a mistyped value never turns the guard off silently.</summary>
