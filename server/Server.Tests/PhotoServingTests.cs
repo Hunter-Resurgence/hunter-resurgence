@@ -28,10 +28,10 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
     protected override async ValueTask StopServersAsync() => await server.DisposeAsync();
 
     /// <summary>A photo row of `account` with its picture (and its thumbnail) in the store; the stored name.</summary>
-    string Photo(long account, int type = 2, bool thumb = false, byte[]? bytes = null)
+    string Photo(long account, int type = 2, bool thumb = false, byte[]? bytes = null, long ts = 1)
     {
         using var con = state.Store.Open(account);
-        var id = con.Insert("INSERT INTO photos (account_id, hash, photo_type, ts) VALUES ($a, 1, ?, 1)", type);
+        var id = con.Insert("INSERT INTO photos (account_id, hash, photo_type, ts) VALUES ($a, 1, ?, ?)", type, ts);
         var file = state.PhotoName(account, id, type.ToString());
         con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", file, id);
         store.Inner.Write(account, file, bytes ?? Jpeg);
@@ -195,7 +195,7 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
     [Fact]
     public void TheGalleryZipHoldsEveryStoredPictureByItsName()
     {
-        var (a, b) = (Photo(Owner, bytes: [1]), Photo(Owner, type: 1, bytes: [2, 2]));
+        var (a, b) = (Photo(Owner, bytes: [1], ts: 1_700_000_000), Photo(Owner, type: 1, bytes: [2, 2]));
         var missing = Photo(Owner);
         store.Inner.Delete(Owner, missing);  // a row whose picture never arrived
         using var zip = new ZipArchive(new MemoryStream(state.GalleryZip(Owner)));
@@ -207,6 +207,8 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
             s.CopyTo(ms);
             return ms.ToArray();
         }
+        Assert.Equal(1_700_000_000, zip.GetEntry(a)!.LastWriteTime.ToUnixTimeSeconds());  // the picture's own time, not the download's
+        Assert.True(zip.GetEntry(b)!.LastWriteTime.Year >= 1980);  // a picture dated before a zip can hold keeps the download's time
         Assert.Equal([1], Bytes(a));
         Assert.Equal([2, 2], Bytes(b));
     }
@@ -258,5 +260,50 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
         public int DeleteAccount(long account) => Inner.DeleteAccount(account);
 
         public IEnumerable<long> Accounts() => Inner.Accounts();
+    }
+}
+
+/// <summary>On the real disk store: a name no file can have is the answer of a picture that is not there, on both hosts, never a server error.</summary>
+public class PhotoNameRouteTests : StateTestBase, IAsyncLifetime
+{
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+    Loopback server = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
+        state.CreateAccount(8, "second");
+        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+    }
+
+    protected override async ValueTask StopServersAsync() => await server.DisposeAsync();
+
+    [Theory]
+    [InlineData(300)]
+    [InlineData(256)]
+    public async Task ATooLongNameAnswersAsAMissingPictureDoes(int length)
+    {
+        var missing = await server.SendAsync("GET", "gameserver.test", "/photos/8/missing.jpg");
+        var game = await server.SendAsync("GET", "gameserver.test", "/photos/8/" + new string('a', length) + ".jpg");
+        Assert.Equal((missing.Status, "miss"), (game.Status, game.Source));
+        Assert.Equal(missing.Body, game.Body);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(8, TimeSpan.FromHours(1))}");
+        Assert.Equal(404, (await server.SendAsync("GET", "web.test", "/photos/8/" + new string('a', length) + ".jpg", [cookie])).Status);
+        Assert.Equal(404, (await server.SendAsync("GET", "web.test", "/photos/8/missing.jpg", [cookie])).Status);
+    }
+
+    [Theory]
+    [InlineData("%2E%2E")]
+    [InlineData("%2E%2E%2F9%2Fx.jpg")]
+    [InlineData("a%2Fb.jpg")]
+    public async Task APercentEncodedNameIsNotDecodedIntoAnotherFile(string name)
+    {
+        var game = await server.SendAsync("GET", "gameserver.test", "/photos/8/" + name);
+        Assert.Equal("miss", game.Source);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(8, TimeSpan.FromHours(1))}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "http://web.test/photos/8/" + name);
+        request.Headers.Add(cookie.Item1, cookie.Item2);
+        using var response = await server.Http.SendAsync(request);
+        Assert.Contains((int)response.StatusCode, new[] { 400, 404 });  // Kestrel refuses an encoded dot-segment or slash itself; the rest is the 404 of any missing picture
     }
 }

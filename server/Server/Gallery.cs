@@ -108,7 +108,7 @@ public sealed partial class State
 
     /// <summary>The account's gallery pictures, newest first (by `photos.ts`, then `id`; a NULL `ts` last), each `{id, type, url, thumbnail, label, animal}` with the account whose picture it is (`Owner`): its own (<see cref="OwnRows"/>), and the trophy shots
     /// its game took of other members' kills (`taker`), which are theirs, but not those of a banned member (hidden like everywhere else, <see cref="Store.Listed"/>); with `kills` such a row also has `hunter`, the handle of the member whose kill it shows.</summary>
-    List<(long Owner, JsonObject Row)> GalleryRows(long account, string? site = null, bool kills = false)
+    List<(long Owner, JsonObject Row, double? Ts)> GalleryRows(long account, string? site = null, bool kills = false)
     {
         var rows = OwnRows(account, site, kills).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
         List<object[]> taken;
@@ -125,7 +125,7 @@ public sealed partial class State
                 rows.Add((owner.Key, row.Ts, row.Row));
             }
         }
-        return [.. rows.OrderByDescending(r => r.Ts ?? double.MinValue).ThenByDescending(r => (long)r.Row["id"]!).Select(r => (r.Owner, r.Row))];
+        return [.. rows.OrderByDescending(r => r.Ts ?? double.MinValue).ThenByDescending(r => (long)r.Row["id"]!).Select(r => (r.Owner, r.Row, r.Ts))];
     }
 
     /// <summary>The account's own gallery pictures, newest first (`photos.ts`, then `id`; a NULL `ts` last), each with its `Ts` and `{id, type, url, thumbnail, label, animal}`: an uploaded camera photo or trophy shot (<see cref="GalleryTypes"/>), or a picture a restore unpacked;
@@ -192,7 +192,7 @@ public sealed partial class State
         var pages = Math.Max(1, (all.Count + GalleryPageSize - 1) / GalleryPageSize);
         page = Math.Clamp(page, 1, pages);
         var rows = all.Skip((page - 1) * GalleryPageSize).Take(GalleryPageSize).ToList();
-        foreach (var (owner, r) in rows)  // the game's square crop is not the tile: the page scales the picture, as for a restored one
+        foreach (var (owner, r, _) in rows)  // the game's square crop is not the tile: the page scales the picture, as for a restored one
         {
             var file = Path.GetFileName((string)r["url"]!);
             var link = DisplayLink(owner, file, site);
@@ -226,13 +226,17 @@ public sealed partial class State
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
-            foreach (var (owner, row) in GalleryRows(account))
+            foreach (var (owner, row, ts) in GalleryRows(account))
             {
                 var name = Path.GetFileName((string)row["url"]!);
                 if (PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}") is { } bytes)
                 {
-                    using var entry = zip.CreateEntry(name, CompressionLevel.NoCompression).Open();  // a JPEG does not compress
-                    entry.Write(bytes);
+                    var entry = zip.CreateEntry(name, CompressionLevel.NoCompression);  // a JPEG does not compress
+                    // dated by the picture's own time (`photos.ts`), as the file's date was before the store: the store's modification time is a copy's once the pictures moved. A zip holds 1980 to 2107 only; a picture without a time keeps the download's
+                    if (ts is { } at && DateTimeOffset.FromUnixTimeSeconds((long)at).ToLocalTime() is { Year: >= 1980 and <= 2107 } taken)
+                        entry.LastWriteTime = taken;
+                    using var stream = entry.Open();
+                    stream.Write(bytes);
                 }
             }
         return ms.ToArray();
