@@ -648,7 +648,7 @@ public sealed class Uploads(State state, string dataDir)
         if (Evidence.Kind(Store, account) is not { } kind) return new(null);
         try
         {
-            Log($"evidence kept: account {account} deleted while {kind}: {Evidence.Write(Store, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()))}");
+            Log($"evidence kept: account {account} deleted while {kind}: {Evidence.Write(Store, state.Photos, dataDir, account, DateTimeOffset.FromUnixTimeSeconds((long)state.Clock()))}");
         }
         catch (Exception e)
         {
@@ -659,15 +659,18 @@ public sealed class Uploads(State state, string dataDir)
     }
 
     /// <summary>Delete the account and everything of it: its rows, tokens and sessions (the foreign keys), the kept zips and the photos. A held or banned account's evidence is kept first
-    /// (<see cref="KeepEvidence"/>), unless <paramref name="decided"/> is its answer, which a caller that revokes something first (the Discord unlink) takes before: that decision stands, so a hold placed meanwhile writes nothing after the revocation.</summary>
+    /// (<see cref="KeepEvidence"/>), unless <paramref name="decided"/> is its answer, which a caller that revokes something first (the Discord unlink) takes before: that decision stands, so a hold placed meanwhile writes nothing after the revocation.
+    /// The kept shot files and the pictures go before the rows: one that cannot be deleted (an object store that is down) throws and the account stays with its records, so the erasure can be tried again;
+    /// what was deleted before the failure stays deleted.</summary>
     public void Delete(long account, EvidenceKept? decided = null)
     {
         lock (decide)
         {
             decided ??= KeepEvidence(account);
             state.DropShotFiles(account);
+            state.Photos.DeleteAccount(account);
             Store.DeleteAccount(account, (long)state.Clock());
-            foreach (var dir in new[] { "restores", "photos", "refused", "reports" })
+            foreach (var dir in new[] { "restores", "refused", "reports" })
             {
                 var path = Path.Combine(dataDir, dir, account.ToString());
                 if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
