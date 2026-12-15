@@ -7,6 +7,7 @@ namespace Resurgence.Server.Tests;
 /// <summary>The streaming of <see cref="R2BackupStore"/>: a file goes up and comes down in small pieces, a try is made again from the file, and nothing is sent for a file the bucket cannot take. No network:
 /// the handler reads the request body in pieces and counts them, or answers with a stream. These tests lower <see cref="BackupStores.MaxSinglePut"/> for a moment, so they share one class (tests of a class run one after the other)
 /// and the lowered value stays above every file the other tests of the suite upload.</summary>
+[Collection("BackupLimits")]  // BackupOffsiteTests lowers the limits too
 public class R2BackupStoreTests : IDisposable
 {
     const string Key = "backups/state-20261215-031500.db";

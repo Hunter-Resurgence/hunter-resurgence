@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using Microsoft.Data.Sqlite;
 
 namespace Resurgence.Server;
@@ -9,14 +11,29 @@ public static class DbBackup
     // operator's safety copy or the claims archive (archive_db), is not copied (#1125, docs/deploy.md).
     internal static readonly string[] Databases = ["state.db"];
 
+    /// <summary>`backup &lt;folder&gt; [keep] [--offsite]`: 0, 1 for a wrong command line, 2 when an upload failed. The bucket is used only with --offsite and a `backup_store` block; `open` makes its store (tests pass theirs).</summary>
+    public static int Command(IEnumerable<string> args, string dataDir, JsonObject cfg, TextWriter output, TextWriter error, Func<R2Config, IBackupStore>? open = null, HttpClient? http = null)
+    {
+        var words = args.ToList();
+        var offsite = words.Remove("--offsite");
+        if (words.Count is not (1 or 2))
+        {
+            error.WriteLine("usage: backup <folder> [keep, default 7] [--offsite]");
+            return 1;
+        }
+        var store = offsite && BackupStoreConfig.Parse(cfg["backup_store"]) is { } block ? (open ?? (c => new R2BackupStore(c)))(block.Store) : null;
+        return Run(dataDir, words[0], words.Count == 2 ? int.Parse(words[1], CultureInfo.InvariantCulture) : 7, store, cfg, output, error, http);
+    }
+
     // A consistent copy of each of Databases (VACUUM INTO, not a file copy: ADR 0001) as <name>-<yyyyMMdd>.db in
     // <folder>; only the newest <keep> copies of each database stay. Safe while the server runs, and safe to kill (a container
     // stop): the copy is made as <copy>.part and renamed over the finished one, so a day's copy is the whole old one or the whole
     // new one, never half (#1308). Only <name>-<8 digits>.db counts for <keep>: an operator's copy in the folder is never
     // deleted (#1316). One run at a time per folder (a lock file): a second one fails instead of renaming a half-written
-    // copy; a run that fails removes its own .part.
-    public static void Run(string dataDir, string folder, int keep)
+    // copy; a run that fails removes its own .part. With a store the copies then go to the bucket under the same lock (Upload).
+    public static int Run(string dataDir, string folder, int keep, IBackupStore? store = null, JsonObject? cfg = null, TextWriter? output = null, TextWriter? error = null, HttpClient? http = null)
     {
+        output ??= Console.Out;
         Directory.CreateDirectory(folder);
         using var _ = new FileStream(Path.Combine(folder, "backup.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
         var day = DateTime.UtcNow.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
@@ -43,9 +60,74 @@ public static class DbBackup
                 foreach (var left in Directory.GetFiles(folder, Path.GetFileName(part) + "*")) File.Delete(left);  // a full disk: not left until the next run
                 throw;
             }
-            // GetFiles' ? also matches no character (state-1.db), so the tag is checked here
-            foreach (var old in Directory.GetFiles(folder, name + "-????????.db").Where(f => Path.GetFileNameWithoutExtension(f)[(name.Length + 1)..] is { Length: 8 } tag && tag.All(char.IsAsciiDigit)).OrderDescending().Skip(keep)) File.Delete(old);
-            Console.WriteLine($"backup: {copy}");
+            foreach (var old in Dailies(folder, name).Skip(keep))
+            {
+                File.Delete(old + OffsiteMarker.Suffix);  // first: a copy left without its marker is only checked again
+                File.Delete(old);
+            }
+            output.WriteLine($"backup: {copy}");
         }
+        return store is null ? 0 : Upload(store, folder, cfg ?? [], output, error ?? Console.Error, http);
+    }
+
+    // The daily copies <name>-<8 digits>.db of the folder, newest first. GetFiles' ? also matches no character (state-1.db), so the tag is checked here
+    static IEnumerable<string> Dailies(string folder, string name) =>
+        Directory.GetFiles(folder, name + "-????????.db").Where(f => Path.GetFileNameWithoutExtension(f)[(name.Length + 1)..] is { Length: 8 } tag && tag.All(char.IsAsciiDigit)).OrderDescending();
+
+    /// <summary>Every daily copy of the folder the bucket is not proven to hold (<see cref="OffsiteMarker.Verified"/>), newest first, goes up as `backups/&lt;name&gt;-&lt;yyyymmdd&gt;-&lt;HHmmss of its last write, UTC&gt;.db` and is checked with a Stat;
+    /// then its marker is written. A failure is logged, never stops the other copies and never changes or deletes a local file; all of them go in one alert at the end (`review_webhook`). 2 when one failed.</summary>
+    internal static int Upload(IBackupStore store, string folder, JsonObject cfg, TextWriter output, TextWriter error, HttpClient? http = null)
+    {
+        List<string> alerts = [];
+        var failed = false;
+        foreach (var copy in Databases.SelectMany(d => Dailies(folder, Path.GetFileNameWithoutExtension(d))))
+        {
+            if (OffsiteMarker.Verified(store, copy)) continue;
+            var (file, info) = (Path.GetFileName(copy), new FileInfo(copy));
+            if (info.Length > BackupStores.MaxSinglePut)
+            {
+                error.WriteLine($"backup upload skipped: {file}: {info.Length} bytes is over the single-PUT limit ({BackupStores.MaxSinglePut} bytes)");
+                alerts.Add(Alert("Backup too big for one upload", ("file", file), ("size", info.Length), ("limit", BackupStores.MaxSinglePut)));
+                failed = true;
+                continue;
+            }
+            string? why;
+            try { why = Send(store, copy, info, output); }
+            catch (Exception e) { why = $"{e.GetType().Name}: {e.Message}"; }  // R2Exception never holds a key, the secret or a signature; any other is a local one
+            if (why is null)
+            {
+                if (info.Length >= BackupStores.WarnSize) alerts.Add(Alert("Backup near the upload limit", ("file", file), ("size", info.Length), ("limit", BackupStores.MaxSinglePut)));
+                continue;
+            }
+            why = why.Length > 200 ? why[..200] : why;
+            error.WriteLine($"backup upload failed: {file}: {why}");
+            alerts.Add(Alert("Backup upload failed", ("file", file), ("why", why)));
+            failed = true;
+        }
+        if (alerts.Count > 0)
+        {
+            var (text, n) = (alerts[0], 1);
+            for (; n < alerts.Count && text.Length + alerts[n].Length < 1900; n++) text += "\n\n" + alerts[n];  // a webhook message holds 2000 characters
+            if (n < alerts.Count) text += $"\n\nand {alerts.Count - n} more in the log";
+            if (Task.Run(() => Alerts.Post(cfg, "review_webhook", new { content = text }, http)).GetAwaiter().GetResult() is { } notSent) error.WriteLine($"backup alert not sent: {notSent}");
+        }
+        return failed ? 2 : 0;
+
+        static string Alert(string title, params (string, object?)[] fields) => Alerts.Text("\U0001F4BE", title, "docker compose logs --tail 50 server-backup", fields);
+    }
+
+    // one copy up and checked; null when the bucket holds it, else why not
+    static string? Send(IBackupStore store, string copy, FileInfo info, TextWriter output)
+    {
+        string md5;
+        using (var f = new FileStream(copy, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan)) md5 = Convert.ToHexStringLower(MD5.HashData(f));
+        var key = $"backups/{Path.GetFileNameWithoutExtension(copy)}-{info.LastWriteTimeUtc.ToString("HHmmss", CultureInfo.InvariantCulture)}.db";
+        var put = store.Put(key, copy, md5);  // false: the key exists (a copy of the same second, or our own try that landed): the Stat decides
+        var got = store.Stat(key);
+        if (got is null || got.Length != info.Length || got.Md5 != md5)
+            return !put ? "the key exists with other bytes" : got is null ? "the bucket has no object after the upload" : $"the bucket answers {got.Length} bytes, md5 {(got.Md5 == md5 ? "equal" : "different")}, after the upload";
+        new OffsiteMarker(key, info.Length, md5, info.LastWriteTimeUtc, DateTime.UtcNow).Write(copy);
+        output.WriteLine($"backup upload: {key} {info.Length} bytes md5 ok");
+        return null;
     }
 }
