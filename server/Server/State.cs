@@ -844,6 +844,7 @@ public sealed partial class State
     }
 
     readonly string photosDir, baseUrl, iconUrl, avatarBase;
+    public IPhotoStore Photos { get; init; }
     readonly JsonObject application;
     readonly JsonArray avatars;  // the `avatars.json` list (Avatar/getAvatars): [{id, url, ...}]
     readonly bool offline;
@@ -974,6 +975,7 @@ public sealed partial class State
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
         photosDir = Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "photos");
+        Photos = new DiskPhotoStore(photosDir);
         this.baseUrl = baseUrl;
         this.iconUrl = iconUrl;
         this.application = application;
