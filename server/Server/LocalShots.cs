@@ -275,12 +275,16 @@ public sealed partial class State
     }
 
     /// <summary>Whether the kill shows a picture now: a trophy shot of this account (made here, or restored with the kill's id), or a kill photo the backup brought. Read at each decision, never cached.</summary>
-    bool HasShotPicture(Db con, long account, ShotKill k)
-    {
-        if (k.Played) return KillPhoto(con, account, k.Individual, k.Harvest, k.Id) is not null;
-        return con.Scalar($"SELECT 1 FROM photos WHERE account_id = $a AND file IS NOT NULL AND photo_type = {TrophyShot} AND CAST(json_extract(saved, '$.kill_id') AS TEXT) = ?", k.Id.ToString(CultureInfo.InvariantCulture)) is not null
-               || (k.Photo is not null && Importer.MediaPath("kills", k.Photo) is { } path && Importer.CleanName(path) is var stored && PhotoStores.ValidName(stored) && Photos.Stat(account, stored) is not null);
-    }
+    bool HasShotPicture(Db con, long account, ShotKill k) => HasShotRow(con, account, k) || HasBackupPicture(account, k);
+
+    /// <summary>The database's half of <see cref="HasShotPicture"/>: no store call, so a transaction may ask it.</summary>
+    bool HasShotRow(Db con, long account, ShotKill k) =>
+        k.Played ? KillPhoto(con, account, k.Individual, k.Harvest, k.Id) is not null
+        : con.Scalar($"SELECT 1 FROM photos WHERE account_id = $a AND file IS NOT NULL AND photo_type = {TrophyShot} AND CAST(json_extract(saved, '$.kill_id') AS TEXT) = ?", k.Id.ToString(CultureInfo.InvariantCulture)) is not null;
+
+    /// <summary>The store's half: a saved kill whose photo the backup brought is a picture in the store (one Stat, never inside a transaction).</summary>
+    bool HasBackupPicture(long account, ShotKill k) =>
+        !k.Played && k.Photo is not null && Importer.MediaPath("kills", k.Photo) is { } path && Importer.CleanName(path) is var stored && PhotoStores.ValidName(stored) && Photos.Stat(account, stored) is not null;
 
     /// <summary>The photo a record `attached` names, when it is still that picture: the row exists and its file is the very bytes the record holds (the SHA-256). A photo id is reused once the newest photo is deleted, so the id alone
     /// proves nothing; the bytes do. Null for a photo that is gone, replaced by a restore, or another picture under the same id.</summary>
@@ -469,41 +473,51 @@ public sealed partial class State
         return lines;
     }
 
-    /// <summary>Make `clean` the trophy shot of the kill, in one transaction that sees the kill has none yet; the row `at` (a kept file) becomes the record of it. False: the kill has one.
+    /// <summary>Make `clean` the trophy shot of the kill, in one transaction that sees the kill has none yet; the row `at` (a kept file) becomes the record of it. False: the kill has one, or the file was approved or rejected meanwhile.
     /// With no kill, a gallery picture of what the file's name says (`imported`): a photo with no `kill_id`, its `saved` holding `imported`, the animal, reserve, local date and score text, so nothing counts it and no kill shows it.
-    /// A file written for a transaction that does not commit is deleted again.</summary>
+    /// No store call is made inside a transaction (`review shots` approves up to 10 000 files in a row from its own process, and a slow store would hold the database's write lock against every player): the photo's id is taken in a short transaction
+    /// of its own (a burnt id is harmless, ids never come back), the object is written with none open, then the transaction that checks the kill and the record inserts the row and commits.
+    /// An object written for a transaction that does not commit, or whose write failed, is deleted again (at worst an unlinked object stays, under an id nothing uses again).</summary>
     bool Attach(Db con, long account, ShotKill? kill, ShotName? imported, byte[] clean, string sha, long at)
     {
+        var backup = kill is not null && HasBackupPicture(account, kill);  // the store's half of the check, asked before the transaction
         con.Begin();
-        string? written = null;
+        var photo = NextPhotoId(con);
+        con.Commit();
+        var file = PhotoName(account, photo, TrophyShot.ToString(CultureInfo.InvariantCulture));
+        var done = false;
         try
         {
-            if (kill is not null && HasShotPicture(con, account, kill))
+            Photos.Write(account, file, clean);
+            con.Begin();
+            if (kill is not null && (backup || HasShotRow(con, account, kill)))
             {
                 con.Rollback();
                 return false;
             }
             var saved = kill is null ? Py.Dumps(ImportedSaved(imported!))
                       : kill.Played ? null : Py.Dumps(new JsonObject { ["label"] = kill.Label, ["animal"] = kill.Name, ["kill_id"] = kill.Id.ToString(CultureInfo.InvariantCulture) });
-            var photo = con.Insert($"INSERT INTO photos (id, account_id, photo_type, kill_id, saved, ts) VALUES ({NextPhotoId(con)}, $a, ?, ?, ?, ?)", TrophyShot, kill is { Played: true } ? (long?)kill.Id : null, saved, kill is null ? ShotUnix(imported!.Local) : Clock());
-            var file = PhotoName(account, photo, TrophyShot.ToString(CultureInfo.InvariantCulture));
-            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", file, photo);
+            con.Exec("INSERT INTO photos (id, account_id, photo_type, kill_id, saved, ts, file) VALUES (?, $a, ?, ?, ?, ?, ?)", photo, TrophyShot, kill is { Played: true } ? (long?)kill.Id : null, saved, kill is null ? ShotUnix(imported!.Local) : Clock(), file);
             if (con.Exec("UPDATE local_shots SET state = 'attached', photo_id = ?, proposed = NULL WHERE id = ? AND state = 'review'", photo, at) == 0)
             {
                 con.Rollback();  // approved or rejected meanwhile: this approval adds no second picture
                 return false;
             }
-            Photos.Write(account, file, clean);  // the one store call under the write lock: the operator's approval, one picture; the commit follows at once
-            written = file;
             con.Commit();
+            done = true;
             return true;
         }
         catch
         {
-            if (written is not null)
-                try { Photos.Delete(account, written); }
+            try { con.Rollback(); }  // the object is deleted below with no transaction open
+            catch (Microsoft.Data.Sqlite.SqliteException) { }  // none was open (the write failed)
+            throw;
+        }
+        finally
+        {
+            if (!done)
+                try { Photos.Delete(account, file); }
                 catch (Exception) { }  // the failure that got here is the one reported; at worst an unlinked object stays
-            throw;  // the connection's dispose rolls the transaction back
         }
     }
 
@@ -519,7 +533,7 @@ public sealed partial class State
         {
             lock (diskRoom)  // the room check and the file are one step with every other writer into the volume (see ShotDiskRoom)
             {
-                if (!ShotDiskRoom(clean.Length + PhotoReservedBytes()))
+                if (!ShotDiskRoom(clean.Length + (Photos is DiskPhotoStore ? PhotoReservedBytes() : 0)))  // the room kept for game pictures is the volume's only when they are written to it
                 {
                     con.Rollback();
                     return ShotPaused;

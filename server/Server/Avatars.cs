@@ -131,14 +131,34 @@ public sealed partial class State
         : fetched || ImportedAvatarOf(read) is not null ? PhotoUrl(account, ImportedAvatar) : ListedAvatarUrl(DefaultAvatar);
 
     /// <summary>The avatar of an account as a page draws it: a URL on `site` (the website's) for the imported picture, the website's copy `<site>/images/avatars/256/<id>.png` for an avatar of the list
-    /// (the game host is the game's: a `game` reply, the in-game board pages, keeps it); null for anything else (an address that is none of the list, an imported picture that is gone), where the page shows its default.</summary>
+    /// (the game host is the game's: a `game` reply, the in-game board pages, keeps it); null for anything else (an address that is none of the list), where the page shows its default. An own picture that is gone shows none.</summary>
     public string? AvatarUrl(long account, string site, bool game = false)
     {
         if (Store.AvatarUrl(account) is not { Length: > 0 } url) return null;
         if (OwnPictureName(account, url) is { } own)
-            return Photos.Stat(account, own) is not null ? PhotoUrl(account, own, site) : null;
+            return PictureThere(account, own) ? PhotoUrl(account, own, site) : null;
         return new ItemCatalogue(items, avatars).AvatarId(url) is { } id ? game ? ListedAvatarUrl(id) : $"{site}/images/avatars/256/{id}.png" : null;
     }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(long Account, string Name), long> picturesSeen = new();
+
+    /// <summary>Whether the own picture `name` is in the store. A page draws one avatar per row, and a store call each would be a round trip each on an object store: a picture found is remembered for <see cref="PictureSeenFor"/>
+    /// (a reset and a replacement delete one and change the address, so a stale yes is for a picture lost some other way, shown as broken for that long); a missing one is asked again every time.</summary>
+    bool PictureThere(long account, string name)
+    {
+        var now = Environment.TickCount64;
+        if (picturesSeen.TryGetValue((account, name), out var at) && now - at < PictureSeenFor.TotalMilliseconds)
+            return true;
+        if (Photos.Stat(account, name) is null)
+        {
+            picturesSeen.TryRemove((account, name), out _);
+            return false;
+        }
+        picturesSeen[(account, name)] = now;
+        return true;
+    }
+
+    static readonly TimeSpan PictureSeenFor = TimeSpan.FromMinutes(10);
 
     /// <summary>The list's avatars the account can choose (key true: the free ones and those whose item it owns) and the others (key false: locked).</summary>
     ILookup<bool, (long Id, long? Item, string? Name)> AvatarsByUnlock(long account)
@@ -297,7 +317,7 @@ public sealed partial class State
     public void MigrateAvatars()
     {
         foreach (var (account, url) in Store.AvatarUrls())
-            if (!IsListedAvatar(url) && ImportedAvatarEnd(url) is { } end
+            if (!IsListedAvatar(url) && OwnPictureName(account, url) is null && ImportedAvatarEnd(url) is { } end  // this server's own pictures are no original-site links: no store call for them
                 && Photos.List(account, "images_").FirstOrDefault(p => p.Name.EndsWith(Importer.CleanName(end), StringComparison.Ordinal)) is { } file
                 && Photos.Read(account, file.Name) is { } bytes)
             {

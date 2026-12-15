@@ -18,11 +18,28 @@ public class PhotoStoreWritesTests : StateTestBase
     {
         public bool BreakWrites;
         public TimeSpan Older;
+        public ManualResetEventSlim Entered = new(false), Release = new(false);
+        int armed;
+
+        /// <summary>The next `Read`, whoever makes it, waits in the store until <see cref="Release"/> is set (<see cref="Entered"/> says it is there).</summary>
+        public void HoldNextRead()
+        {
+            (Entered, Release) = (new(false), new(false));
+            armed = 1;
+        }
 
         PhotoInfo? Aged(PhotoInfo? p) => p is null ? null : p with { ModifiedUtc = p.ModifiedUtc - Older };
 
         public PhotoInfo? Stat(long account, string name) => Aged(inner.Stat(account, name));
-        public byte[]? Read(long account, string name) => inner.Read(account, name);
+        public byte[]? Read(long account, string name)
+        {
+            if (Interlocked.CompareExchange(ref armed, 0, 1) == 1)
+            {
+                Entered.Set();
+                Release.Wait();
+            }
+            return inner.Read(account, name);
+        }
         public bool Write(long account, string name, byte[] bytes, bool overwrite = true) =>
             BreakWrites ? throw new IOException("the store is down") : inner.Write(account, name, bytes, overwrite);
         public bool Delete(long account, string name) => inner.Delete(account, name);
@@ -160,6 +177,62 @@ public class PhotoStoreWritesTests : StateTestBase
         Assert.Equal(200, Upload(ME, broken, PhotoJpeg(fill: 1)).Status);  // the third and last of the day: the charge of the failures went back
         Assert.NotNull(Files(ME)[2]);
         Assert.Equal(404, Upload(ME, Ask(ME, 4), PhotoJpeg(fill: 1)).Status);
+    }
+
+    [Fact]
+    public async Task AThumbnailThatReadTheRowUnlinkedHoldsNothingForAPictureLinkedBeforeItWasAdmitted()
+    {
+        state = Make(Path.Combine(tmp, "cap4.db"), 4);  // 4 uploads a day
+        var (p1, p2) = (Ask(ME, 1), Ask(ME, 2));
+        store.HoldNextRead();
+        var thumb = Task.Run(() => Upload(ME, p1, PhotoJpeg(160, 90, 2), "thumb_url").Status);  // it has read the row (unlinked) and waits in its first store call
+        Assert.True(store.Entered.Wait(TimeSpan.FromSeconds(30)));
+        Assert.Equal(200, Upload(ME, p1, PhotoJpeg(fill: 1)).Status);  // the picture is stored and linked meanwhile
+        store.Release.Set();
+        Assert.Equal(200, await thumb);
+        Assert.Equal(200, Upload(ME, p2, PhotoJpeg(fill: 3)).Status);
+        Assert.Equal(200, Upload(ME, p2, PhotoJpeg(160, 90, 4), "thumb_url").Status);  // the fourth and last of the day: no reservation is left for the first photo
+    }
+
+    [Fact]
+    public async Task TwoThumbnailsOfOnePhotoAtTheSameTimeLeaveItsPictureItsReservation()
+    {
+        state = Make(Path.Combine(tmp, "cap3.db"), 3);  // 3 uploads a day
+        var (p1, p2) = (Ask(ME, 1), Ask(ME, 2));
+        var gate = memory.Hold("Write");
+        var thumb = PhotoJpeg(160, 90, 2);
+        var both = Enumerable.Range(0, 2).Select(_ => Task.Run(() => Upload(ME, p1, thumb, "thumb_url").Status)).ToArray();
+        SpinWait.SpinUntil(() => memory.Calls("Write") == 2, TimeSpan.FromSeconds(30));
+        gate.Set();
+        Assert.Equal(new[] { 200, 200 }, await Task.WhenAll(both));  // one object, one count, one reservation
+        Assert.Equal(200, Upload(ME, p2, PhotoJpeg(fill: 3)).Status);
+        Assert.Equal(404, Upload(ME, p2, PhotoJpeg(160, 90, 4), "thumb_url").Status);  // 2 used and the picture of the first photo's thumbnail is held for
+        Assert.Equal(200, Upload(ME, p1, PhotoJpeg(fill: 1)).Status);  // a thumbnail never displaces a picture
+    }
+
+    [Fact]
+    public void AtStartNoStoreCallIsMadeForAccountsWhoseAvatarIsNotAnOriginalSiteLink()
+    {
+        state.Store.SetAvatar(ME, $"{BASE}/photos/{ME}/avatar.jpg", null);  // this server's own picture: no original-site address to look for
+        state.Store.SetAvatar(Other, $"{BASE}/photos/{Other}/avatar-game-5.jpg", null);
+        state.MigrateAvatars();
+        state.MigrateListedAvatarUrls();
+        foreach (var method in new[] { "Stat", "Read", "Write", "Delete", "List" })
+            Assert.Equal(0, memory.Calls(method));
+        state.Store.SetAvatar(Other, "https://original.test/uploads/avatar/1.jpg", null);
+        state.MigrateAvatars();
+        Assert.Equal(1, memory.Calls("List"));  // only the original-site address is looked for
+    }
+
+    [Fact]
+    public void ThePagesAskTheStoreOnceForAnOwnAvatarHoweverManyRowsDrawItAndAGoneOneShowsNone()
+    {
+        state.Store.SetAvatar(ME, $"{BASE}/photos/{ME}/avatar.jpg", null);
+        Assert.Null(state.AvatarUrl(ME, "https://site.test"));  // not stored: none
+        memory.Write(ME, State.ImportedAvatar, new byte[] { 1 });
+        for (var row = 0; row < 20; row++)
+            Assert.Equal($"https://site.test/photos/{ME}/avatar.jpg", state.AvatarUrl(ME, "https://site.test"));
+        Assert.Equal(2, memory.Calls("Stat"));  // the miss, then the one that found it
     }
 
     [Fact]

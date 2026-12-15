@@ -209,7 +209,14 @@ public sealed partial class State
         }
     }
 
-    /// <summary>Undo a <see cref="PhotoAdmit"/> of `bytes` whose file was never written (and the reservation it made).</summary>
+    /// <summary>The room kept for the picture of photo `photoId` goes (its picture is linked); the uploads and bytes counted stay.</summary>
+    void PhotoRelease(long photoId)
+    {
+        lock (readTimes)
+            photoRoom.Remove(photoId);
+    }
+
+    /// <summary>Undo a <see cref="PhotoAdmit"/> of `bytes` whose file was never written (and the reservation it made, when `thumbnailFirst`).</summary>
     void PhotoGiveBack(long account, long photoId, long bytes, bool thumbnailFirst)
     {
         lock (readTimes)

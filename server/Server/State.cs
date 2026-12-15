@@ -730,8 +730,11 @@ public sealed partial class State
     /// (the object was written, the link was not) is linked then and there. No store call is made inside a transaction: the row is read, then the part is written with `overwrite: false` (the store makes two uploads of one part never both write),
     /// then the row's `file` is linked in a short transaction of its own. Neither step can leave a linked row without an object: a failure after the write leaves an unlinked object, which the game's retry links; a failed write throws (a server error) with nothing linked.
     /// `admit(thumbnailFirst)` is asked for a part that would be stored; it charges the upload (and, on the local disk, checks the volume's room: <see cref="PhotoAdmit"/>) and returns how to give the charge back, null to refuse;
-    /// `thumbnailFirst` is a thumbnail whose picture is not linked yet. On the local disk the check and the write are one step for every writer (<see cref="DiskRoom"/>). The charge goes back whenever the write did not store these bytes (a failure included).</summary>
-    public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action?> admit, string part = "")
+    /// `thumbnailFirst` is a thumbnail whose picture is not linked yet, which also reserves the room of its picture. On the local disk the check and the write are one step for every writer (<see cref="DiskRoom"/>).
+    /// The charge goes back whenever the write did not store these bytes (a failure included); `undo(true)` gives back the count only: the upload that lost a race for the same part leaves the reservation to the one that won it.
+    /// The reservation of a thumbnail goes when its picture is linked (also when the link came while the thumbnail was being written, which the row says after the write).
+    /// A main part links `file` only while it is empty; a photo deleted while its upload is in flight leaves an unreferenced object (the account's deletion removes it; the name is never used again).</summary>
+    public string? SavePhoto(Db con, long photoId, byte[] data, Func<bool, Action<bool>?> admit, string part = "")
     {
         var row = con.Rows("SELECT photo_type, file FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
         if (row is null || row[0] is string)  // photo_type comes from the heartbeat: a string could carry a path
@@ -742,25 +745,28 @@ public sealed partial class State
         var stored = Photos.Read(account, name);
         if (stored is null)
         {
-            Action? undo;
+            Action<bool>? undo;
             bool wrote;
+            var first = part != "" && !linked;
             lock (DiskRoom)
             {
-                if ((undo = admit(part != "" && !linked)) is null)
+                if ((undo = admit(first)) is null)
                     return null;
                 try { wrote = Photos.Write(account, name, data, overwrite: false); }
                 catch
                 {
-                    undo();
+                    undo(false);
                     throw;
                 }
             }
             if (!wrote)  // another upload of this part was stored in between: the bytes decide
             {
-                undo();
+                undo(true);
                 if ((stored = Photos.Read(account, name)) is null)
                     return null;
             }
+            else if (first && con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photoId) is string)
+                PhotoRelease(photoId);  // the picture was linked while this thumbnail was read and written: nothing is waiting for its room
         }
         if (stored is not null && !stored.AsSpan().SequenceEqual(data))
             return null;
@@ -769,6 +775,7 @@ public sealed partial class State
             con.Begin();
             con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, photoId);
             con.Commit();
+            PhotoRelease(photoId);  // a thumbnail admitted meanwhile, with the picture not linked yet, holds nothing for it now
         }
         return name;
     }
@@ -3334,14 +3341,14 @@ public sealed partial class State
         var owner = account;
         var capped = false;  // alerted once the transaction is done
         var id = 0L;
-        Action? Admit(bool thumbnailFirst)
+        Action<bool>? Admit(bool thumbnailFirst)
         {
             if (!PhotoAdmit(account, id, data.Length, thumbnailFirst, out var over))
             {
                 capped = over;
                 return null;
             }
-            return () => PhotoGiveBack(account, id, data.Length, thumbnailFirst);
+            return countOnly => PhotoGiveBack(account, id, data.Length, thumbnailFirst && !countOnly);
         }
         if (Py.IsDigit(photoId) && PhotoFits(data))
         {
