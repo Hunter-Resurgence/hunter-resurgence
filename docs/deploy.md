@@ -8,7 +8,7 @@ The [website](website.md) (`src/Web/`) and the community server ([server.md](ser
 |---|---|
 | `src/Web/Dockerfile` | the image (build context: the repository root). It listens on port 8080 as a non-root user. Its SDK tag is the version of `global.json` and its `aspnet` tag the runtime that SDK ships: a new SDK means `global.json`, both tags and every `packages.lock.json` (`dotnet restore hunter-resurgence.slnx --force-evaluate` with that SDK) in one change, or the locked restore fails with NU1004 |
 | `deploy/compose.yml` | production stack: `caddy` (ports 80 and 443) in front of `web` and `server`, plus `server-backup` ([Backups](#backups)), `server-warm` ([The database in memory](#the-database-in-memory)) and `natpt` (UDP 10000 straight on the host, [Punch-through server](#punch-through-server)). `web` and `server` are on `internal` only, `server-backup` is alone on its own plain network `egress` (an outbound bridge with no destination allowlist: the backup bucket and the alert webhook, apart from the stack's network, so it reaches neither `web` nor `server`; [Backups in R2](#backups-in-r2)), `server-warm` is on no network. The named volume `dataprotection` keeps the website's cookie-signing keys (`/home/app/.aspnet/DataProtection-Keys`) across deploys, so cookies stay valid; the Dockerfile gives that folder to the app user, and a new named volume takes its owner. `serverdata` holds the server's databases at `/data`, `serverbackups` the copies. The Caddy image is pinned to a minor tag (`caddy:2.11`); Dependabot's `docker-compose` entry for `/deploy` updates it weekly |
-| `deploy/Caddyfile` | Cloudflare's ranges, the only peers whose `CF-Connecting-IP` names the client ([Cloudflare](#cloudflare), [Firewall](#firewall)); the site `{$SITE_DOMAIN}` with the Cloudflare origin certificate: game requests and the server's own paths (`/auth/*`, `/account/*`, `/discord/*`, `/hooks/github`, `/hunters`, `/hunters/*`, `/catalog/*`, `/photos/*`, `/stats/*`, `/news`, `/news/*`, `/maintenance`, the minigame boards under `/leaderboards/*`) to `server`, the rest to `web` ([routing](#the-community-server)); the game's direct host `play.{$SITE_DOMAIN}`, all of it to `server` ([The game's direct host](#the-games-direct-host)); then `import sites/*.caddy` |
+| `deploy/Caddyfile` | Cloudflare's ranges, the only peers whose `CF-Connecting-IP` names the client ([Cloudflare](#cloudflare), [Firewall](#firewall)); the site `{$SITE_DOMAIN}` with the Cloudflare origin certificate: game requests and the server's own paths (`/auth/*`, `/account/*`, `/discord/*`, `/hooks/github`, `/hunters`, `/hunters/*`, `/catalog/*`, `/photos/*`, `/stats/*`, `/news`, `/news/*`, `/content/*`, `/maintenance`, the minigame boards under `/leaderboards/*`) to `server`, the rest to `web` ([routing](#the-community-server)); the game's direct host `play.{$SITE_DOMAIN}`, all of it to `server` ([The game's direct host](#the-games-direct-host)); then `import sites/*.caddy` |
 | `deploy/.env.example` | the values of `.env` |
 | `server/Server/Dockerfile` | the community server's image, like the website's (same SDK and runtime tags, bumped together; build context: the repository root): non-root, listens on plain HTTP on port 8080 (the proxy's side), `SERVER_SETTINGS=/srv/settings.json`, and creates `/data` and `/backups` owned by the app user, because an empty named volume takes the owner of the folder it is mounted over |
 | `server/natpt/` | the punch-through server's image: `ptserver.cpp` (RakNet's NAT plugin and the clients file, about 70 lines) and a Dockerfile that clones RakNet at commit `44ec8ec`, changes one line of its message numbers and builds only what the server needs ([Punch-through server](#punch-through-server)). Build context: `server/natpt` |
@@ -311,7 +311,7 @@ Going back to the previous images instead means putting the previous tags back i
 | Request | Goes to |
 |---|---|
 | carries the header `X-Game-Host` (every request of a player's local forwarder, for every game host name, the signup host included) | `server:8080`, header kept |
-| path `/auth/*`, `/account/*`, `/discord/*`, `/hooks/github`, `/hunters`, `/hunters/*`, `/catalog/*`, `/photos/*`, `/stats/*`, `/news`, `/news/*` or `/maintenance` (the `@server_paths` matcher, the one place to change the production site's website-facing paths: the staging site has a copy of it, of `@server_boards` and of `@game` in `deploy/sites/staging.caddy.example`, which `ci` compares line by line, so a change goes into both files, [Staging](#staging)): sign-in, the two addresses of [Discord Linked Roles](#discord-linked-roles), the repository's `issues` webhook of the [bug bounty](server.md#bug-bounty) (`/hooks/github`, signed), the player's own data (cookie and `X-Requested-With` or a same-origin `Origin` on every write), the public profiles and board, the store's catalogue, the gallery's pictures, the online counts, the news feed and its pictures, the announced downtime. The website's server reaches them over `SERVER_URL`, the launcher and the backup tool on the public domain | `server:8080`, `X-Game-Host` removed |
+| path `/auth/*`, `/account/*`, `/discord/*`, `/hooks/github`, `/hunters`, `/hunters/*`, `/catalog/*`, `/photos/*`, `/stats/*`, `/news`, `/news/*`, `/content/*` or `/maintenance` (the `@server_paths` matcher, the one place to change the production site's website-facing paths: the staging site has a copy of it, of `@server_boards` and of `@game` in `deploy/sites/staging.caddy.example`, which `ci` compares line by line, so a change goes into both files, [Staging](#staging)): sign-in, the two addresses of [Discord Linked Roles](#discord-linked-roles), the repository's `issues` webhook of the [bug bounty](server.md#bug-bounty) (`/hooks/github`, signed), the player's own data (cookie and `X-Requested-With` or a same-origin `Origin` on every write), the public profiles and board, the store's catalogue, the gallery's pictures, the online counts, the news feed and its pictures, the announced downtime. The website's server reaches them over `SERVER_URL`, the launcher and the backup tool on the public domain | `server:8080`, `X-Game-Host` removed |
 | path `/leaderboards/*` whose `Accept` does not name `text/html` (the `@server_boards` matcher): the minigame boards and the species boards by season, which the launcher reads. A browser's page load of the same path (`/leaderboards/lanebandit` is also a page of the website) carries `Accept: text/html` and stays the website's, as does `/leaderboards` itself | `server:8080`, `X-Game-Host` removed |
 | anything else | `web:8080`, `X-Game-Host` removed |
 
@@ -1342,6 +1342,37 @@ The release builds into `hr_core.dll` which signed payload it accepts ([hr-core.
 | `HR_CORE_MIN_PAYLOAD` | the lowest payload version accepted, a whole number from 0 to 4294967295; unset or empty: 0 |
 
 Without `HR_CORE_PAYLOAD_KEY` (a fork, `ci`, a local build) the DLL accepts no payload and the game starts with the fixes alone: it exports no `payload_keyed`, so the launcher never fetches a payload, starts the game with the seed and launch id only and logs `The server named a payload, but hr_core.dll accepts none: the game starts without it` when the server names one. A value that does not parse fails the release's build. Raising `HR_CORE_MIN_PAYLOAD` makes the next release refuse the payloads below it. The release never needs the private key: it stays out of the repository, its workflows and its secrets.
+
+## The content packages
+
+The launcher keeps a folder of archive pairs equal to a list the operator signs on his own PC ([launcher.md](launcher.md#content-packages), [server.md](server.md#content-packages)). The private key never leaves that PC: not the VPS, not the repository, not its workflows.
+
+**Once: the key.** Make the key pair and put the public half into the repository variable `CONTENT_KEY` (Settings, Secrets and variables, Actions, Variables); the next launcher release writes it into `settings.json` as `content_key`. A launcher built without it (a fork, `ci`, an older release) downloads no content. A key that is not base64 fails the release.
+
+```
+openssl ecparam -genkey -name prime256v1 -noout -out content-key.pem
+openssl ec -in content-key.pem -pubout -outform DER | base64 -w0     # the value of CONTENT_KEY
+openssl ec -in content-key.pem -pubout -out content-key.pub          # for the check below
+```
+
+**Each update.** Put the package files (`<name>_v<N>.arc` and `.tab`, a new `v` for a changed package) in a folder with a `list.json` and sign it:
+
+```
+{"packages": [{"name": "pack", "version": 1, "files": [
+  {"name": "pack_v1.arc", "size": 25000000, "sha256": "<64 hex digits>"},
+  {"name": "pack_v1.tab", "size": 4000,     "sha256": "<64 hex digits>"}]}]}
+```
+```
+openssl dgst -sha256 -sign content-key.pem -out list.sig list.json
+```
+
+`size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). At most 32 packages; a package that is not in the list is deleted from every launcher at its next start, an old version of a package too, so list only the version that is wanted. Then copy the files into the volume, the archives first and the list last:
+
+```
+docker run --rm -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'mkdir -p /data/content && cp /in/*.arc /in/*.tab /data/content/ && cp /in/list.json /in/list.sig /data/content/'
+```
+
+No restart: the server reads the folder per request. Check what players get: `curl -s https://<site-domain>/content/list | openssl dgst -sha256 -verify content-key.pub -signature <(curl -s https://<site-domain>/content/list.sig)` prints `Verified OK`. An empty list (`{"packages": []}`, signed) empties the folder on every PC; removing `list.json` instead only stops the launchers from changing anything. The `content/` folder is in the data volume, which the `backup` does not copy: keep the source folder.
 
 ## The pinned Setup
 

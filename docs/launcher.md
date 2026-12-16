@@ -97,11 +97,26 @@ The same states work on the website with `?mock=<state>`; see [website.md](websi
 | `options_file` | Name of the game's options file, relative to `%APPDATA%`. |
 | `server_url` | The community server's `https://` address (its website shares it). At each start the launcher reads the list of the operator's pictures from its `/images.json` and shows them from its `/images/` ([images.md](images.md)). Only the scheme, host and port are used. Also switches the launcher's services to the community server's (see [What is real](#what-is-real-and-what-is-mock)), and is where the launcher reads the name a game start points the game at (`GET /stats/game`, [Direct connection](#direct-connection)). Not set: every picture is a labelled box and every service is a mock. `http://` is accepted only for a website on this PC (`localhost`, `dotnet run`). |
 | `game_web_host` | The name the game has built in for everything it sends, which every start replaces by the name the server announces ([Direct connection](#direct-connection)); without it the game does not start. Never `web_host`: that is the community server's own website. |
+| `content_key` | The public key the [content packages](#content-packages)' list is signed with: the base64 of a SubjectPublicKeyInfo (ECDSA P-256). Without it, or with `server_url` unset, the launcher downloads no content. The release takes it from the repository variable `CONTENT_KEY` ([deploy.md](deploy.md#the-content-packages)). |
 | `profile` | `staging` makes a [staging launcher](#the-staging-profile); any other value, or none, is the real launcher. |
 | other `*_host` keys | Ignored by the launcher (older launchers put them into the hosts block and the certificate of their player kit). |
 | `link_*` | External links of the footer, the help pages and the menus; the key is `link_` plus `support`, `support_connections`, `support_request`, `wiki`, `wiki_de`, `wiki_fr`, `wiki_es`, `steam_store`, `discord`, `trailer` (the "Watch the trailer" button of the news), `backup` (nothing uses it any more: the backup tool is no longer offered), `source` (the project's repository: the news, and the download page's launcher button and player guide link), or a numbered one: `link_guide_1` ..., `link_video_v1` ... (the launcher's help page only) and `link_community_1` .... A link that is not set is not shown. The footer's "Developed by" links the maintainer's GitHub profile, fixed like the credit line. |
 
 Absolute paths and paths with `..` in the file names are rejected.
+
+## Content packages
+
+Community content comes as archive pairs (`<name>.arc` with its `<name>.tab`) from the community server, kept in `%LOCALAPPDATA%\hunter-resurgence\content` (the staging profile's `hunter-resurgence-staging` beside it; never the roaming profile, and never the game's folder). `ContentPackages` (`src/Launcher/ContentPackages.cs`) keeps it equal to the server's signed list ([server.md](server.md#content-packages)).
+
+Before each start, once no game runs (the game keeps its archives open for its whole session; with one running nothing is touched), and only with `server_url` and a valid `content_key` ([settings.json](#settingsjson)):
+
+1. It reads `GET /content/list` and `GET /content/list.sig`. A 404 for the list means the server publishes nothing: the folder is left as it is. The signature must verify against `content_key` (ECDSA P-256, SHA-256, DER), else the list is refused.
+2. The list is refused unless it has at most 32 packages (and 64 files), every package name and version is valid, every file is `<letters, digits, _ or -, at most 64>.arc` or `.tab` with a size from 1 byte to 512 MiB and a SHA-256, and no name repeats.
+3. Each listed file that is missing, or whose size or SHA-256 differs, is downloaded to `<name>.part` (at most as long as the list says; its SHA-256 is checked as it arrives). The game ignores `.part` files.
+4. Only when every download matched are they renamed into place, and every other file of the folder (an older version of a package, a `.part` left by a crash) is deleted. An empty list (`"packages": []`) therefore empties the folder.
+5. Any failure (no answer, bad signature, a file that does not match, a full disk, more than 5 minutes) deletes the `.part` files, keeps the old files and is logged in `launcher.log` (`The content packages were not updated, the old files stay and the game starts: <why>`); the start goes on. A start that downloads holds the Play button until it is done: the first download is one archive pair of some tens of MB.
+
+A missing or empty folder is not an error: the game starts as it always did, with nothing added and no message. The launcher does not tell the game to read the folder; that is the in-game fixes' job ([hr-core.md](hr-core.md)).
 
 ## What is real and what is mock
 

@@ -62,6 +62,10 @@ public sealed class LauncherEnv
     Dxvk? dxvk;
     /// <summary>The Vulkan renderer of this PC (docs/launcher.md#vulkan-renderer-dxvk): the DLL it installs is the <c>dxvk</c> folder next to the launcher's exe, its own log and cache go to the data folder.</summary>
     public Dxvk Dxvk => dxvk ??= new(Prefs, Save, Path.Combine(AppContext.BaseDirectory, "dxvk"), Path.GetDirectoryName(PrefsPath)!, log: launcherLog.CreateLogger(typeof(Dxvk).FullName!));
+    ContentPackages? content;
+    /// <summary>The content packages of this PC (docs/launcher.md#content-packages); null without <c>server_url</c> and a valid <c>content_key</c>: such a launcher downloads nothing and leaves its content folder alone.</summary>
+    public ContentPackages? Content => content ??= Settings is { ServerUrl: { } server, ContentKey: { } text } && ContentPackages.ParseKey(text) is { } key
+        ? new(ContentPackages.DefaultFolder, key, LauncherServices.ServerClient(server, TimeSpan.FromSeconds(30)), launcherLog.CreateLogger(typeof(ContentPackages).FullName!)) : null;
     LegacyCleanup? legacy;
     /// <summary>The launcher's window over the others, restored when minimized (it is minimized while a game runs); asynchronously, as the caller may hold a lock the window's thread waits for.</summary>
     static void BringToFront() => Application.Current?.Dispatcher.BeginInvoke((Action)(() =>
