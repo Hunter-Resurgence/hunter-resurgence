@@ -391,4 +391,38 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("own_game", state.JoinGame(ACC, Encoding.UTF8.GetBytes($"{Camp}&network_id={game}&loadout_id=0")).Error);  // the host's own game
         Assert.Equal("launcher_too_old", Join(game, Camp));
     }
+
+    /// <summary>The joiner's launch (`launch`, report `ok` or none) joins a game whose host's game got the content, declaring it.</summary>
+    (string Session, string Launch) Joined(bool? ok)
+    {
+        var token = Session(L2, MATE);
+        if (ok is { } o) state.SetSpeciesContent(MATE, token, o);
+        var join = state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{Camp}&network_id={Host(Camp, reported: true)}&loadout_id=0&species_content=1"), null, new Store.Credential(false, Store.Hash(token)));
+        Assert.Null(join.Error);
+        state.Store.SetLaunch(join.Session!, L2);  // as `/auth/launch` does after the join: the session belongs to the launch
+        return (join.Session!, L2);
+    }
+
+    [Fact]
+    public void AJoinerWhoDeclaredTheContentIsKeptOnlyWhileItsLauncherReportsItAtTheConnect()
+    {
+        var (reported, _) = Joined(true);
+        Assert.False(state.RefuseUnreportedJoin(MATE, reported));  // declared and reported: its connect goes on
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        var (failed, _) = Joined(false);
+        Assert.True(state.RefuseUnreportedJoin(MATE, failed));  // its fixes failed
+        Assert.Null(state.Store.ResolveToken(failed));  // the session token ended, and the player left the game
+        state.LeaveGame(ACC);
+        var (silent, _) = Joined(null);
+        Assert.True(state.RefuseUnreportedJoin(MATE, silent));  // no report at all (an older launcher that declares and never reports)
+    }
+
+    [Fact]
+    public void AConnectOfAPlayerWhoDeclaredNothingIsNeverRefusedForTheReport()
+    {
+        Assert.Null(Join(Host(Camp, reported: false), Camp));  // the host's game has no content: no declaration is kept
+        Assert.False(state.RefuseUnreportedJoin(MATE, Session(L2, MATE)));
+        Assert.False(state.RefuseUnreportedJoin(MATE, Session(L1, MATE)));  // nor a session that is in no game
+    }
 }

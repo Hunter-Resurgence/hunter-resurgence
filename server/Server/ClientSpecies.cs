@@ -34,6 +34,18 @@ public sealed partial class State
     [System.Text.RegularExpressions.GeneratedRegex(@"\A(/content/animal_organs/)(\d{1,4})(/.*)\z")]
     private static partial System.Text.RegularExpressions.Regex OrganFolder { get; }
 
+    /// <summary>Whether the connect of <paramref name="session"/> is refused: its player joined a game whose host's game got the event's content and declared at join that its own game has it (`species_content` 1), but its launcher's
+    /// report of that launch is `ok` 0 or has not come (<see cref="HasSpeciesContent"/>). The game would be handed species and coats it cannot load, so the player leaves the game and the session ends: the game's later requests
+    /// are refused as an expired token, as the launcher's too-old refusal of a join is. The launcher reports before its game resumes, so a report is there by the connect.</summary>
+    public bool RefuseUnreportedJoin(long account, string? session)
+    {
+        if (!Online || session is null || !games.DeclaredContent(Clock(), session) || HasSpeciesContent(account, Store.LaunchOf(session)))
+            return false;
+        LeaveGame(account);
+        Store.DeleteToken(session);
+        return true;
+    }
+
     /// <summary>Whether the game of <paramref name="host"/> on the game's reserve number <paramref name="reserve"/> was sent the content of the running event (<see cref="Facts.NeedsContent"/>): its hunt sent the event, the event covers the
     /// reserve, and the host's launcher reported the game of the launch of <paramref name="hostSession"/> (its session's hash, <see cref="Games.Member.Session"/>): a host who started again without it is not reported. The players of such a
     /// game get its species and coats from the host by replication, so a joiner whose game does not have the content must not join (<see cref="JoinGame"/>).</summary>

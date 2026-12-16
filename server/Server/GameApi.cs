@@ -68,6 +68,7 @@ public static class GameApi
                 {
                     s.Ips.Seen(a, r.Ip);
                     log.Seen(r, a);
+                    if (s.RefuseUnreportedJoin(a, r.Header("X-Hun-Session"))) return Denied(game, r);  // a joiner that declared the content and did not report it
                     return new(200, Json(), s.ConnectReply(a, r.Header("X-Hun-Session"), r.Ip, r.DirectHost is null ? "kit" : "direct", r.Country, r.Asn), "state");
                 }))
               .WithName("Connect").WithSummary("Start a hunt session")

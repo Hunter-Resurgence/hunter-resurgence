@@ -26,6 +26,7 @@ public sealed class Games
         public bool Positioned;  // the host's heartbeat has given X, Y and Z
         public double? Seen;  // the last heartbeat
         public long? HostTent;  // a joiner who starts at a tent of the host: its guid (in the host's items)
+        public bool ContentDeclared;  // a joiner whose launcher declared at join (`species_content` 1) that its game has the content of the event the host's game got: its connect needs the report (<see cref="State.RefuseUnreportedJoin"/>); not kept by <see cref="Games.Keep"/>
         public bool LodgeJoin;  // a joiner whose launcher reported, after starting his game, that all its lodge patches are applied (`POST /auth/lodge_join`, #1311), so the door page offers him other players' lodges
         public Member Copy() => (Member)MemberwiseClone();
     }
@@ -363,7 +364,7 @@ public sealed class Games
     /// `session` makes the player's session token once it is let in; null (the credential it is made under ended, <see cref="State.SignedOut"/>): the player is not added. It is a database write, so it runs with the lock free
     /// (a heartbeat holding the write lock asks for this lock: a join waiting for the write lock under it stalled both until its command timed out, #1785); the rule is checked again after it, and the token of a join refused then goes to `drop`.</summary>
     public (Game? Game, string? Error, string? Session) Join(double now, long id, long account, string password, long score, Func<long, bool> friendOf, Func<long, bool> bannedBy, Func<string?> session,
-                                                             Action<string> drop, long? hostTent = null, bool startOk = true, bool contentMissing = false)
+                                                             Action<string> drop, long? hostTent = null, bool startOk = true, bool contentMissing = false, bool contentDeclared = false)
     {
         string? Refused(out Game g)
         {
@@ -381,7 +382,7 @@ public sealed class Games
             if ((error = Refused(out var g)) is null)
             {
                 LeaveLocked(now, account);
-                g.Members.Add(new(account, Store.Hash(token), now) { HostTent = hostTent });
+                g.Members.Add(new(account, Store.Hash(token), now) { HostTent = hostTent, ContentDeclared = contentDeclared });
                 Save();
                 return (g.Copy(), null, token);
             }
@@ -390,6 +391,17 @@ public sealed class Games
     }
 
     /// <summary>The player of this session token connects from `ip`: the session and the player (copies), or null when the token belongs to none.</summary>
+    /// <summary>Whether the member whose session token is <paramref name="session"/> declared at join that its game has the host's event content (<see cref="Member.ContentDeclared"/>).</summary>
+    public bool DeclaredContent(double now, string session)
+    {
+        lock (gate)
+        {
+            Prune(now);
+            var hash = Store.Hash(session);
+            return games.Values.Any(g => g.Members.Any(m => m.Session == hash && m.ContentDeclared));
+        }
+    }
+
     public (Game Game, Member Me)? Connect(double now, string session, string? ip)
     {
         lock (gate)
@@ -495,9 +507,11 @@ public sealed partial class State
         }
         // a joiner whose launcher does not report the event's content (`species_content` 1) would be handed, by the host's game, species and coats it cannot load: refused as a launcher that is too old,
         // after the refusals of `Games.Why` (its own game, a ban, the password ...), which keep their own reasons
-        var contentMissing = Form1(form, "species_content") != "1" && games.Find(Clock(), id) is { } hosted && SendsEventContent(hosted.Host, hosted.Members[0].Session, (int)hosted.Reserve - 1);
+        var contentHost = games.Find(Clock(), id) is { } hosted && SendsEventContent(hosted.Host, hosted.Members[0].Session, (int)hosted.Reserve - 1);
+        var declared = Form1(form, "species_content") == "1";
+        var contentMissing = contentHost && !declared;
         var (joined, error, session) = games.Join(Clock(), id, account, Form1(form, "password"), score,
-            friends.Contains, bannedBy.Contains, () => Store.CreateTokenUnder(under, account, Lifetimes.Session), Store.DeleteToken, hostTent, startOk, contentMissing);
+            friends.Contains, bannedBy.Contains, () => Store.CreateTokenUnder(under, account, Lifetimes.Session), Store.DeleteToken, hostTent, startOk, contentMissing, contentHost && declared);
         if (joined is null) return (error, null);
         form["reserve"] = [joined.Reserve.ToString()];
         if (Form1(form, "time") == "") form["time"] = [joined.Time];
