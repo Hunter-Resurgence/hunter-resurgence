@@ -1,6 +1,7 @@
 use crate::game::{Game, Outcome, check_all, h};
 use std::ffi::{OsStr, OsString};
-use std::path::Path;
+use std::fs::Metadata;
+use std::path::{Path, PathBuf};
 
 /// At its start the game mounts the archives of its own folder for downloaded content (after its other archive folders, so what they hold wins). That folder's path is built from the game's folder, which
 /// no start can change from outside. One instruction of the function that mounts them, the one that picks the folder to walk, is replaced by one that picks a path in a page of the game's memory
@@ -23,8 +24,10 @@ pub fn folder(staging: bool) -> String {
         if staging { "-staging" } else { "" }
     )
 }
-/// Every call the game makes with a path of the folder has room for 260 bytes: the folder, a subfolder and a file's name.
+/// The folder's own path is kept under this, so that there is always room below it.
 const MAX_PATH_BYTES: usize = 200;
+/// Every call the game makes with a path of the folder (`_findfirst64i32`, `fopen_s`, `CreateFileA`) takes at most 260 bytes with the ending NUL: the longest path is 259.
+const LONGEST: usize = 259;
 
 impl ContentFolder {
     pub const KNOWN: Self = Self {
@@ -68,10 +71,16 @@ impl ContentFolder {
         if page == 0 {
             return Err("no memory could be allocated in the game".into());
         }
-        if !game.write(page, &text) {
+        // each write is read back: a path that did not land leaves the game's own folder in use, an instruction that did not land is reported
+        if !game.write(page, &text)
+            || game.read(page, text.len()).as_deref() != Some(text.as_slice())
+        {
             return Err("the folder's path could not be written".into());
         }
-        if game.write(image.wrapping_add(self.site), &self.code(page)) {
+        let (site, code) = (image.wrapping_add(self.site), self.code(page));
+        if game.write(site, &code)
+            && game.read(site, code.len()).as_deref() == Some(code.as_slice())
+        {
             Ok(())
         } else {
             Err("the new instruction could not be written".into())
@@ -82,38 +91,110 @@ impl ContentFolder {
 /// What the start does with the folder: `Ok(None)` when there is none worth mounting (no local application data, no folder, no archive in it), the path for `apply`, or why it cannot be used.
 pub type Folder = Result<Option<Vec<u8>>, String>;
 
-/// The content folder below `local_app_data` (`%LOCALAPPDATA%`) of the launcher's profile, as the game's calls need it.
+/// The local application data folder of the Windows user, as the launcher finds it (the known folder, not the environment the game inherits, which a start can change).
+#[cfg(windows)]
+pub fn local_app_data() -> Option<OsString> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows_sys::Win32::System::Com::CoTaskMemFree;
+    use windows_sys::Win32::UI::Shell::{FOLDERID_LocalAppData, SHGetKnownFolderPath};
+    let mut path: *mut u16 = core::ptr::null_mut();
+    // SAFETY: the call fills `path` with a NUL-ended text it allocates, which is read before it is freed; the folder id is a constant.
+    unsafe {
+        let ok =
+            SHGetKnownFolderPath(&FOLDERID_LocalAppData, 0, core::ptr::null_mut(), &mut path) >= 0;
+        let folder = (ok && !path.is_null()).then(|| {
+            let len = (0..).take_while(|&i| *path.add(i) != 0).count();
+            OsString::from_wide(core::slice::from_raw_parts(path, len))
+        });
+        CoTaskMemFree(path.cast());
+        folder
+    }
+}
+
+/// The content folder below `local_app_data` of the launcher's profile, as the game's calls need it.
+/// Refused, with the reason, when the base is not absolute, when the profile's folder or `content` is a link, when any link is anywhere below `content` (the game walks the whole tree on its own),
+/// when a name there has characters the game cannot read, or when a folder or an archive of the tree has a path the game's calls have no room for.
 pub fn resolve(local_app_data: Option<OsString>, staging: bool) -> Folder {
     let Some(base) = local_app_data.filter(|b| !b.is_empty()) else {
         return Ok(None);
     };
-    let dir = Path::new(&base).join(folder(staging));
-    if !holds_archive(&dir) {
-        return Ok(None);
+    let base = PathBuf::from(base);
+    if !base.is_absolute() {
+        return Err("the local application data folder is not an absolute path".into());
     }
-    ansi(&dir).map(Some)
+    let dir = base.join(folder(staging));
+    let profile = dir.parent().unwrap_or(&base);
+    for place in [profile, dir.as_path()] {
+        match std::fs::symlink_metadata(place) {
+            Err(_) => return Ok(None),
+            Ok(m) if is_link(&m) => {
+                return Err("the content folder or the one above it is a link".into());
+            }
+            Ok(_) => {}
+        }
+    }
+    let text = ansi(&dir)?;
+    Ok(scan(&dir, text.len())?.then_some(text))
 }
 
-/// Whether the game's walk of `dir` would find an archive: as it does, every level is looked into, a name that starts with `.` is skipped, and an `.arc` (lower case) counts only with its `.tab` beside it
-/// (the game skips an archive without its table silently). A link to a folder is not followed.
-fn holds_archive(dir: &Path) -> bool {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return false;
-    };
-    entries.flatten().any(|e| {
-        let name = e.file_name();
-        if name.as_encoded_bytes().first() == Some(&b'.') {
-            return false;
+/// Whether the entry is a link of any kind: a symbolic link, a junction or any other reparse point.
+fn is_link(meta: &Metadata) -> bool {
+    #[cfg(windows)]
+    let reparse = std::os::windows::fs::MetadataExt::file_attributes(meta) & 0x400 != 0;
+    #[cfg(not(windows))]
+    let reparse = false;
+    meta.file_type().is_symlink() || reparse
+}
+
+/// Walks `dir` as the game does and tells whether it holds an archive: every level is looked into, a name that starts with `.` is skipped, and an `.arc` (lower case) counts only with its `.tab` beside it
+/// (the game skips an archive without its table silently). Unlike the game, it looks at every entry, the skipped ones too, and refuses the whole tree for a link anywhere, a name the game's ANSI calls cannot
+/// spell, and a path too long for the game's calls. `text_len` is the length of `dir` in the spelling the game is given.
+/// For each folder the game walks it builds `<folder>\*.*`, and for each archive it opens the `.arc` and its `.tab`: all must be at most `LONGEST` bytes.
+fn scan(dir: &Path, text_len: usize) -> Result<bool, String> {
+    if text_len + 4 > LONGEST {
+        return Err("a folder of the content is too deep for the game's calls".into());
+    }
+    let entries =
+        std::fs::read_dir(dir).map_err(|e| format!("the content folder could not be read: {e}"))?;
+    let mut found = false;
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("the content folder could not be read: {e}"))?;
+        let meta = entry
+            .metadata()
+            .map_err(|e| format!("the content folder could not be read: {e}"))?;
+        let name = entry.file_name();
+        if is_link(&meta) {
+            return Err(format!(
+                "{} in the content is a link",
+                name.to_string_lossy()
+            ));
         }
-        let path = e.path();
-        match e.file_type() {
-            Ok(t) if t.is_dir() => holds_archive(&path),
-            Ok(t) if t.is_file() => {
-                path.extension() == Some(OsStr::new("arc")) && path.with_extension("tab").is_file()
+        let Some(name) = name.to_str().filter(|n| n.is_ascii()) else {
+            return Err(format!(
+                "{} in the content has characters the game cannot read",
+                name.to_string_lossy()
+            ));
+        };
+        if name.starts_with('.') {
+            continue;
+        }
+        let path = entry.path();
+        let child = text_len + 1 + name.len();
+        if meta.is_dir() {
+            found |= scan(&path, child)?;
+        } else if meta.is_file()
+            && path.extension() == Some(OsStr::new("arc"))
+            && path.with_extension("tab").is_file()
+        {
+            if child > LONGEST {
+                return Err(format!(
+                    "{name} in the content has a path too long for the game's calls"
+                ));
             }
-            _ => false,
+            found = true;
         }
-    })
+    }
+    Ok(found)
 }
 
 /// The path in the ANSI code page, which for the game's calls is its text when it is plain ASCII, else the 8.3 name of the folder (ASCII too), as long as the game's calls have room for.
@@ -315,8 +396,32 @@ mod tests {
         );
     }
 
-    /// An empty directory below the system's, removed at the end.
-    struct Dir(std::path::PathBuf);
+    #[test]
+    fn a_write_that_did_not_land_is_noticed_by_reading_it_back() {
+        let site = IMAGE + KNOWN.site;
+        // the path is lost: nothing is activated, the instruction is not written
+        let mut path_lost = game(IMAGE);
+        path_lost.lost = Some(0);
+        let before = path_lost.at(site, 7);
+        assert_eq!(
+            Err("the folder's path could not be written".into()),
+            KNOWN.apply(&mut path_lost, FOLDER_BYTES)
+        );
+        assert_eq!(before, path_lost.at(site, 7));
+        assert_eq!(1, path_lost.writes.len());
+        // the instruction is lost: not reported as applied, the game's own instruction stays
+        let mut code_lost = game(IMAGE);
+        code_lost.lost = Some(1);
+        let before = code_lost.at(site, 7);
+        assert_eq!(
+            Err("the new instruction could not be written".into()),
+            KNOWN.apply(&mut code_lost, FOLDER_BYTES)
+        );
+        assert_eq!(before, code_lost.at(site, 7));
+    }
+
+    /// A base folder below the system's temp folder, removed at the end, holding the profile's empty content folder.
+    struct Dir(PathBuf);
 
     impl Dir {
         fn new(name: &str) -> Self {
@@ -329,6 +434,10 @@ mod tests {
 
         fn local_app_data(&self) -> Option<OsString> {
             Some(self.0.clone().into_os_string())
+        }
+
+        fn content(&self) -> PathBuf {
+            self.0.join(folder(false))
         }
 
         fn file(&self, relative: &str) {
@@ -347,7 +456,7 @@ mod tests {
 
         /// A file with no table beside it.
         fn alone(&self, relative: &str) {
-            let path = self.0.join(folder(false)).join(relative);
+            let path = self.content().join(relative);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, b"x").unwrap();
         }
@@ -357,6 +466,21 @@ mod tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    /// Whether `got` (the path given to the game: the long name, or the short one when the temp folder is not ASCII) is the folder `want`.
+    fn is_folder(got: &[u8], want: &Path) -> bool {
+        let got = PathBuf::from(String::from_utf8(got.to_vec()).unwrap());
+        got.is_absolute()
+            && got
+                .to_str()
+                .is_some_and(|t| t.is_ascii() && !t.ends_with('\\'))
+            && std::fs::canonicalize(&got).unwrap() == std::fs::canonicalize(want).unwrap()
+    }
+
+    fn found(result: Folder, want: &Path) {
+        let path = result.unwrap().expect("no folder to mount");
+        assert!(is_folder(&path, want), "{}", String::from_utf8_lossy(&path));
     }
 
     #[test]
@@ -382,14 +506,14 @@ mod tests {
         dir.file("sub/.pack.arc");
         assert_eq!(Ok(None), resolve(dir.local_app_data(), false));
         dir.file("sub/pack.arc");
-        assert!(matches!(resolve(dir.local_app_data(), false), Ok(Some(_))));
+        found(resolve(dir.local_app_data(), false), &dir.content());
     }
 
     #[test]
     fn an_archive_deeper_than_any_fixed_depth_is_found() {
         let dir = Dir::new("deeper");
         dir.file("a/b/c/d/e/f/g/h/i/j/k/pack.arc");
-        assert!(matches!(resolve(dir.local_app_data(), false), Ok(Some(_))));
+        found(resolve(dir.local_app_data(), false), &dir.content());
     }
 
     #[test]
@@ -399,10 +523,7 @@ mod tests {
         let deep = Dir::new("deep");
         deep.file("a/b/c/pack.arc");
         for dir in [&top, &deep] {
-            let want = dir.0.join(folder(false)).to_string_lossy().into_owned();
-            let got = resolve(dir.local_app_data(), false).unwrap().unwrap();
-            assert_eq!(want.as_bytes(), got);
-            assert!(got.is_ascii() && !got.ends_with(b"\\"));
+            found(resolve(dir.local_app_data(), false), &dir.content());
         }
         // a base that ends with a backslash does not double it
         let mut with_slash = top.0.clone().into_os_string();
@@ -418,17 +539,53 @@ mod tests {
         let dir = Dir::new("profiles");
         dir.file_in(true, "pack.arc");
         assert_eq!(Ok(None), resolve(dir.local_app_data(), false));
-        let want = dir.0.join(r"hunter-resurgence-staging\content");
-        assert_eq!(
-            Ok(Some(want.to_string_lossy().into_owned().into_bytes())),
-            resolve(dir.local_app_data(), true)
+        found(
+            resolve(dir.local_app_data(), true),
+            &dir.0.join(folder(true)),
         );
         dir.file("pack.arc");
+        found(resolve(dir.local_app_data(), false), &dir.content());
         assert_ne!(
             resolve(dir.local_app_data(), false),
             resolve(dir.local_app_data(), true)
         );
-        assert!(matches!(resolve(dir.local_app_data(), false), Ok(Some(_))));
+    }
+
+    #[test]
+    fn a_base_that_is_not_absolute_is_refused_before_anything_is_looked_at() {
+        for base in [r"relative\path", ".", r"\no-drive", "C:drive-relative"] {
+            let why = Err("the local application data folder is not an absolute path".into());
+            assert_eq!(why, resolve(Some(OsString::from(base)), false), "{base}");
+            assert_eq!(why, resolve(Some(OsString::from(base)), true), "{base}");
+        }
+    }
+
+    /// The base is the Windows known folder, whatever the environment says, for both profiles.
+    #[cfg(windows)]
+    #[test]
+    fn the_base_is_the_known_folder_and_not_the_environment() {
+        let known = local_app_data().expect("no known folder");
+        assert!(Path::new(&known).is_absolute());
+        let saved = std::env::var_os("LOCALAPPDATA");
+        // SAFETY: no other test of this crate reads or writes the variable.
+        unsafe { std::env::set_var("LOCALAPPDATA", r"C:\somewhere\else") };
+        let (after, live, staging) = (
+            local_app_data(),
+            resolve(local_app_data(), false),
+            resolve(local_app_data(), true),
+        );
+        match saved {
+            // SAFETY: as above.
+            Some(v) => unsafe { std::env::set_var("LOCALAPPDATA", v) },
+            None => unsafe { std::env::remove_var("LOCALAPPDATA") },
+        }
+        assert_eq!(Some(known.clone()), after);
+        // whatever the player's own folders hold, a result is one of the known folder's, never one under the environment's value
+        for (result, staging) in [(live, false), (staging, true)] {
+            if let Ok(Some(path)) = result {
+                assert!(is_folder(&path, &Path::new(&known).join(folder(staging))));
+            }
+        }
     }
 
     /// A non-ASCII folder that exists: its path is the 8.3 name of the same folder, plain ASCII; on a volume with 8.3 names off the refusal is reported instead and the test says it was skipped.
@@ -442,35 +599,30 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("pack.arc"), b"x").unwrap();
         std::fs::write(dir.join("pack.tab"), b"x").unwrap();
-        let got = resolve(Some(base.clone().into_os_string()), false);
-        match got {
+        match resolve(Some(base.clone().into_os_string()), false) {
             Ok(Some(path)) => {
-                assert!(path.is_ascii() && !path.ends_with(b"\\"));
-                let short = std::path::PathBuf::from(String::from_utf8(path).unwrap());
-                assert_ne!(short, dir);
+                assert!(is_folder(&path, &dir));
+                assert_ne!(PathBuf::from(String::from_utf8(path).unwrap()), dir);
+            }
+            Err(why) => {
+                eprintln!("skipped: this volume has no 8.3 names ({why})");
                 assert_eq!(
-                    std::fs::canonicalize(&dir).unwrap(),
-                    std::fs::canonicalize(&short).unwrap()
+                    "the folder's path has characters the game cannot read and no short name",
+                    why
                 );
             }
-            Err(why) => eprintln!("skipped: this volume has no 8.3 names ({why})"),
             other => panic!("{other:?}"),
-        }
-        if let Err(why) = resolve(Some(base.clone().into_os_string()), false) {
-            assert_eq!(
-                "the folder's path has characters the game cannot read and no short name",
-                why
-            );
         }
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
-    fn a_path_the_games_calls_have_no_room_for_or_cannot_read_is_refused_with_its_reason() {
-        let long = Dir::new(&"x".repeat(150));
-        long.file("pack.arc");
-        let Err(why) = resolve(long.local_app_data(), false) else {
-            panic!("a path of 200 bytes or more was accepted")
+    fn the_folders_own_path_must_stay_under_the_limit_whatever_the_temp_folder_is() {
+        let ok = format!(r"C:\{}", "x".repeat(MAX_PATH_BYTES - 4));
+        let long = format!(r"C:\{}", "x".repeat(MAX_PATH_BYTES - 3));
+        assert_eq!(Ok(ok.clone().into_bytes()), ansi(Path::new(&ok)));
+        let Err(why) = ansi(Path::new(&long)) else {
+            panic!("a path of 200 bytes was accepted")
         };
         assert!(why.contains("fewer than 200"), "{why}");
         // a name outside ASCII with no 8.3 name to turn to (the folder does not exist)
@@ -480,5 +632,134 @@ mod tests {
                 r"C:\Üser\no such folder\hunter-resurgence\content"
             ))
         );
+    }
+
+    /// The text length the game would be given for the folder is passed in, so the limits are tested on exact numbers.
+    #[test]
+    fn a_path_the_games_calls_have_no_room_for_refuses_the_whole_tree() {
+        let dir = Dir::new("limits");
+        // `<folder>\*.*` of the folder itself: 4 more bytes than the folder
+        assert_eq!(Ok(false), scan(&dir.content(), LONGEST - 4));
+        assert!(scan(&dir.content(), LONGEST - 3).is_err());
+        // an archive: the folder, a backslash and the name; its table has the same length
+        dir.file("pack.arc");
+        assert_eq!(Ok(true), scan(&dir.content(), LONGEST - 9));
+        let Err(why) = scan(&dir.content(), LONGEST - 8) else {
+            panic!("an archive of 260 bytes was accepted")
+        };
+        assert!(
+            why.contains("pack.arc") && why.contains("too long"),
+            "{why}"
+        );
+        // a mixed set: one pair fits, another in a deeper folder does not, and nothing is mounted
+        let mixed = Dir::new("mixed");
+        mixed.file("fits.arc");
+        mixed.file(&format!("{}/{}.arc", "d".repeat(30), "f".repeat(30)));
+        // the deep pair is 30 + 1 + 34 bytes below the folder
+        assert_eq!(Ok(true), scan(&mixed.content(), LONGEST - 66));
+        assert!(scan(&mixed.content(), LONGEST - 65).is_err());
+        // a folder of the walk whose search pattern does not fit, with no archive in it, refuses too
+        let empty = Dir::new("deepempty");
+        std::fs::create_dir_all(empty.content().join("sub")).unwrap();
+        assert_eq!(Ok(false), scan(&empty.content(), LONGEST - 8));
+        assert!(scan(&empty.content(), LONGEST - 7).is_err());
+        // names the game skips need no room
+        let dots = Dir::new("dots");
+        dots.file(&format!(".{}.arc", "h".repeat(100)));
+        dots.alone("lonely-with-a-very-long-name-without-a-table.arc");
+        assert_eq!(Ok(false), scan(&dots.content(), LONGEST - 4));
+    }
+
+    #[test]
+    fn a_name_the_games_ansi_calls_cannot_spell_refuses_the_tree() {
+        let dir = Dir::new("names");
+        dir.file("pack.arc");
+        dir.file("sub/\u{fc}ber.arc");
+        let Err(why) = resolve(dir.local_app_data(), false) else {
+            panic!("a non-ASCII name was accepted")
+        };
+        assert!(why.contains("characters the game cannot read"), "{why}");
+    }
+
+    /// A junction (`mklink /J`, no rights needed) from `link` to `target`.
+    #[cfg(windows)]
+    fn junction(link: &Path, target: &Path) {
+        let done = std::process::Command::new("cmd")
+            .args(["/C", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .output()
+            .unwrap();
+        assert!(done.status.success(), "{done:?}");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_link_for_the_profile_folder_or_the_content_folder_refuses_the_mount() {
+        let linked = "the content folder or the one above it is a link";
+        // the staging profile's content is a junction to the real one, which holds an archive
+        let real = Dir::new("link-real");
+        real.file("pack.arc");
+        let base = Dir::new("link-profile");
+        std::fs::remove_dir_all(base.content()).unwrap();
+        junction(&base.content(), &real.content());
+        assert_eq!(Err(linked.into()), resolve(base.local_app_data(), false));
+        // the profile's folder itself is the junction
+        let other = Dir::new("link-profile-dir");
+        std::fs::remove_dir_all(&other.0).unwrap();
+        std::fs::create_dir_all(&other.0).unwrap();
+        junction(
+            &other.0.join("hunter-resurgence"),
+            &real.0.join("hunter-resurgence"),
+        );
+        assert_eq!(Err(linked.into()), resolve(other.local_app_data(), false));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_link_anywhere_below_the_content_refuses_the_whole_mount_even_beside_a_good_pair() {
+        let outside = Dir::new("link-outside");
+        outside.file("evil.arc");
+        for place in ["sub", "a/b/c", ".dot"] {
+            let dir = Dir::new("link-below");
+            dir.file("good.arc");
+            let link = dir.content().join(place.replace('/', "\\"));
+            std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+            junction(&link, &outside.content());
+            let Err(why) = resolve(dir.local_app_data(), false) else {
+                panic!("a junction at {place} was accepted")
+            };
+            assert!(why.contains("is a link"), "{why}");
+        }
+        // many pairs first and the link last: the scan does not stop at a good pair
+        let last = Dir::new("link-last");
+        for n in 0..20 {
+            last.file(&format!("pack{n}.arc"));
+        }
+        junction(&last.content().join("zzz"), &outside.content());
+        assert!(resolve(last.local_app_data(), false).is_err());
+    }
+
+    /// A linked `.tab` or `.arc` does not count; a file link needs a right some PCs do not give, and the test says it was skipped then.
+    #[cfg(windows)]
+    #[test]
+    fn a_linked_table_or_archive_does_not_count() {
+        let real = Dir::new("flink-real");
+        real.file("pack.arc");
+        for (linked, other) in [("pack.tab", "pack.arc"), ("pack.arc", "pack.tab")] {
+            let dir = Dir::new("flink");
+            std::fs::write(dir.content().join(other), b"x").unwrap();
+            if let Err(e) = std::os::windows::fs::symlink_file(
+                real.content().join(linked),
+                dir.content().join(linked),
+            ) {
+                eprintln!("skipped: no right to make file links ({e})");
+                return;
+            }
+            let Err(why) = resolve(dir.local_app_data(), false) else {
+                panic!("a linked {linked} was accepted")
+            };
+            assert!(why.contains("is a link"), "{why}");
+        }
     }
 }
