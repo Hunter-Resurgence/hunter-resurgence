@@ -159,14 +159,19 @@ public static class Replay
         return isPage || IsPicture(data) ? data : null;
     }
 
-    /// <summary>Whether the bytes start as a PNG, JPEG, GIF, WebP or ICO file, or as an SVG (after a byte-order mark and white space, a tag whose `&lt;svg` follows within the first 1 KB).</summary>
+    /// <summary>Whether the bytes start as a PNG, JPEG, GIF, WebP or ICO file, or as an SVG (its first tag, after a byte-order mark, white space and an `&lt;?xml?>`, comment or doctype prolog, is `&lt;svg`).</summary>
     internal static bool IsPicture(ReadOnlySpan<byte> b)
     {
         if (b is [0x89, 0x50, 0x4E, 0x47, ..] or [0x47, 0x49, 0x46, 0x38, ..] or [0xFF, 0xD8, 0xFF, ..] or [0, 0, 1, 0, ..]  // PNG, GIF, JPEG, ICO
             or [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..]) return true;  // WebP
         if (b is [0xEF, 0xBB, 0xBF, ..]) b = b[3..];
-        while (b.Length > 0 && b[0] is (byte)'\t' or (byte)'\n' or (byte)'\r' or (byte)' ') b = b[1..];
-        return b is [(byte)'<', ..] && b[..Math.Min(b.Length, 1024)].IndexOf("<svg"u8) >= 0;
+        while (true)
+        {
+            while (b.Length > 0 && b[0] is (byte)'\t' or (byte)'\n' or (byte)'\r' or (byte)' ') b = b[1..];
+            var end = b.StartsWith("<?"u8) ? "?>"u8 : b.StartsWith("<!--"u8) ? "-->"u8 : b.StartsWith("<!"u8) ? ">"u8 : default;
+            if (end.IsEmpty || b[..Math.Min(b.Length, 4096)].IndexOf(end) is not (>= 0 and var at)) return b.StartsWith("<svg"u8);
+            b = b[(at + end.Length)..];  // the prolog: `<?xml?>`, a comment, a doctype
+        }
     }
 
     public const string NoticeSubject = "UNOFFICIAL SERVER";

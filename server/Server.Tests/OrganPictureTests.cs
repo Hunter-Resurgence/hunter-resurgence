@@ -11,15 +11,18 @@ public class OrganPictureTests : StateTestBase, IAsyncLifetime
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
     Loopback server = null!;
 
+    /// <summary>What an archived picture begins with (a PNG header), then the text.</summary>
+    static byte[] Pic(string text) => [0x89, 0x50, 0x4E, 0x47, .. Encoding.ASCII.GetBytes(text)];
+
     public async ValueTask InitializeAsync()
     {
         var archives = Path.Combine(tmp, "game", "archives");
         Directory.CreateDirectory(archives);
         (uint Hash, byte[] Data, uint Flags)[] records =
         [
-            (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\animal_organs\24\5.png")), "<svg>organ"u8.ToArray(), 0),
+            (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\animal_organs\24\5.png")), Pic("organ"), 0),
             (ArcList.NameHash("5.png"), [], 1),  // the name is in several folders: only the species' own one is the overlay
-            (ArcList.NameHash("0.png"), "other 0"u8.ToArray(), 0),  // an unrelated archived 0.png
+            (ArcList.NameHash("0.png"), Pic("other 0"), 0),  // an unrelated archived 0.png
         ];
         var arc = new MemoryStream();
         using (var tab = new BinaryWriter(File.Create(Path.Combine(archives, "pc0.tab"))))
@@ -50,7 +53,7 @@ public class OrganPictureTests : StateTestBase, IAsyncLifetime
     public async Task TestTheWebsiteServesAnOrganOverlayFromTheArchiveAndAnOutlineFromTheMirrorToAnyone()
     {
         var overlay = await server.SendAsync("GET", "web.test", "/hunters/_organs/24/5.png");
-        Assert.Equal((200, "<svg>organ", "image/png"), (overlay.Status, Encoding.ASCII.GetString(overlay.Body), overlay.Headers.Single(h => h.Name == "Content-Type").Value));
+        Assert.Equal((200, "organ", "image/png"), (overlay.Status, Encoding.ASCII.GetString(overlay.Body[4..]), overlay.Headers.Single(h => h.Name == "Content-Type").Value));
         var outline = await server.SendAsync("GET", "web.test", "/hunters/_organs/26/female.png");
         Assert.Equal((200, "outline"), (outline.Status, Encoding.ASCII.GetString(outline.Body)));
     }

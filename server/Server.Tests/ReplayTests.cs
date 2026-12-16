@@ -872,7 +872,7 @@ public class ReplayTests : IAsyncLifetime
             (ArcList.NameHash("e.png"), [], 1), (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\x\e.png")), Pic("e"), 0),  // pinned to the folder
             (ArcList.NameHash("f.png"), [], 1), (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\x\f.png")), json, 0),
             (ArcList.NameHash("g.png"), [], 1), (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\x\g.png")), exe, 0),
-            (ArcList.NameHash("s.svg"), " \n<?xml version=\"1.0\"?><svg></svg>"u8.ToArray(), 0), (ArcList.NameHash("h.svg"), "<html></html>"u8.ToArray(), 0),
+            (ArcList.NameHash("s.svg"), " \n<?xml version=\"1.0\"?><svg></svg>"u8.ToArray(), 0), (ArcList.NameHash("h.svg"), "<html><body><svg></svg></body></html>"u8.ToArray(), 0),
             (ArcList.NameHash("w.webp"), [0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], 0),
             (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\map\v7\tiles\1\0\0.jpg")), json, 0),  // a map address, but not a picture
         ];
@@ -913,7 +913,7 @@ public class ReplayTests : IAsyncLifetime
             (ArcList.NameHash("x.png"), Pic("item"), 0),  // only x.png in the archives, any directory
             (ArcList.NameHash("0.jpg"), "other dir"u8.ToArray(), 1),  // basename in several dirs
             (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\map\v7\tiles\1\0\0.jpg")), Pic("tile"), 0),
-            (ArcList.NameHash("0.png"), "other 0"u8.ToArray(), 0),  // an unrelated archived 0.png (a heart hit asks for <species>/0.png)
+            (ArcList.NameHash("0.png"), Pic("other 0"), 0),  // an unrelated archived 0.png (a heart hit asks for <species>/0.png)
             (ArcList.NameHash("5.png"), Array.Empty<byte>(), 1),  // an organ overlay name shared by species folders
             (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\animal_organs\24\5.png")), Pic("organ"), 0),
             (ArcList.NameHash("classy.png"), Array.Empty<byte>(), 1),  // a picture name shared by folders (the lodge's layout has one too)
