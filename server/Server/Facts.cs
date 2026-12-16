@@ -67,6 +67,14 @@ public sealed class Facts
             foreach (var (coat, model) in coats as JsonObject ?? throw new InvalidDataException($"facts: coat_mounts.{sp}: an object of {{coat id: species id}}"))
                 CoatMounts[(long.Parse(sp, CultureInfo.InvariantCulture), long.Parse(coat, CultureInfo.InvariantCulture))] = WholeId(model) ? Py.L(model)
                     : throw new InvalidDataException($"facts: coat_mounts.{sp}.{coat}: a whole species id");
+        foreach (var (sp, def) in Obj("content_coats"))
+        {
+            var at = $"facts: content_coats.{sp}";
+            if (!long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || def is not JsonObject d || !Py.IsStr(d["base_texture"]) || d["coats"] is not JsonArray coats || coats.Any(c => !WholeId(c)))
+                throw new InvalidDataException($"{at}: {{base_texture: a texture name, coats: [coat id, ...]}}");
+            foreach (var coat in coats)
+                ContentCoats[(species, Py.L(coat))] = (string)d["base_texture"]!;
+        }
         foreach (var (id, def) in Obj("client_species"))
         {
             var at = $"facts: client_species.{id}";
@@ -103,10 +111,27 @@ public sealed class Facts
     /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
     readonly Dictionary<(long Species, long Coat), long> CoatMounts = [];
 
-    /// <summary>The species id a lodge reply sends for a trophy of <paramref name="species"/> in <paramref name="coat"/>: the mount's own, or null for the species itself. A <see cref="ClientSpecies"/> id is sent only to a viewer
-    /// whose launcher reported its game has the species (<paramref name="content"/>, <see cref="State.HasSpeciesContent"/>): any other client has no mount for it.</summary>
-    public long? MountSpecies(JsonNode? species, JsonNode? coat, bool content) =>
-        Py.IsNum(species) && Py.IsNum(coat) && CoatMounts.TryGetValue((Py.L(species), Py.L(coat)), out var model) && (content || !ClientSpecies.ContainsKey(model)) ? model : null;
+    /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"base_texture": the plain coat's texture name, "coats": [coat id, ...]}}`.</summary>
+    readonly Dictionary<(long Species, long Coat), string> ContentCoats = [];
+
+    /// <summary>A trophy's `trophy_details` (or a placing-list row) as the viewer's game can show it, changed in place. A viewer whose game has the content (<paramref name="content"/>, <see cref="State.HasSpeciesContent"/>) gets the
+    /// mount model of its coat (`coat_mounts`: the species id of the model, a <see cref="ClientSpecies"/> id included); any other viewer gets a coat that needs the content as the plain one (coat 0, the species' own texture, no
+    /// hat texture) and no model of its own, since its game has neither: it would draw the missing-texture colour or find no model. <paramref name="mount"/> false leaves the species as it is (the placing list: the editor previews the animal as its own species). Only the reply changes: the stored kill and row keep the real coat.</summary>
+    public void ForViewer(JsonObject details, bool content, bool mount = true)
+    {
+        if (!Py.IsNum(details["species"]) || !Py.IsNum(details["texture_id"])) return;
+        var key = (Py.L(details["species"]), Py.L(details["texture_id"]));
+        if (content)
+        {
+            if (mount && CoatMounts.TryGetValue(key, out var model)) details["species"] = model;
+        }
+        else if (ContentCoats.TryGetValue(key, out var plain))
+        {
+            details["texture_id"] = 0;
+            details["base_texture"] = plain;
+            if (details["fur_texture"] is not null) details["fur_texture"] = "";
+        }
+    }
 
     /// <summary>The ammunition rule's data of the event <paramref name="name"/> (#582) is refused at load, naming the entry, rather than misjudging kills: `ethical` with a non-empty `ammo` and `species` of
     /// whole ids, every species id one of `animals` (when the file has them); `creatures` and the species of `coats` among `ethical.species`, a creature with no coats; each `coats` entry with `possessed` and

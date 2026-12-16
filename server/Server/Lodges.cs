@@ -653,7 +653,7 @@ public sealed partial class State
     }
 
     /// <summary>Fill each mounted slot's `trophy_details` from the account's trophy row of that id (a hidden one too: the owner mounted it),
-    /// unless the slot came with some; last, every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply). `content`: the viewer's launcher reported the species of <see cref="Facts.ClientSpecies"/> (<see cref="Facts.MountSpecies"/>).</summary>
+    /// unless the slot came with some; last, every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply). `content`: the viewer's launcher reported the content of the event (<see cref="Facts.ForViewer"/>).</summary>
     List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null, bool content = false)
     {
         Dictionary<string, JsonNode?>? trophies = null;
@@ -670,8 +670,8 @@ public sealed partial class State
                 slot["trophy_details"] = trophies.GetValueOrDefault(Py.Str(id))?.DeepClone();
             }
             // the reply only (the stored row keeps its species, so scores, pages and boards are unchanged), for details the slot came with as for those filled in: the game builds a mount from this reply alone
-            if (slot["trophy_details"] is JsonObject d && facts.MountSpecies(d["species"], d["texture_id"], content) is { } mount)
-                d["species"] = mount;
+            if (slot["trophy_details"] is JsonObject d)
+                facts.ForViewer(d, content);
         }
         for (var i = 0; i < lodges.Count; i++)
             if (lodges[i] is JsonObject lodge) Sendable(account, lodge, i, requested);

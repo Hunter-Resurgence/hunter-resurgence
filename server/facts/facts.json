@@ -1803,6 +1803,7 @@
   "66": "wendigo"
  },
  "coat_mounts": {"14": {"87": 1014, "88": 1014, "89": 1014}, "18": {"83": 62, "84": 62, "85": 62, "86": 62}},
+ "content_coats": {"14": {"base_texture": "red_fox_DIF.dds", "coats": [87, 88, 89]}, "18": {"base_texture": "reindeer_01_DIF.dds", "coats": [83, 84, 85, 86]}},
  "client_species": {"62": {"base": 18, "type": "xmas_reindeer", "event": "christmas"}},
  "events": {
   "halloween_2026": {"title": "Halloween 2026", "missions": [1201], "items": [960, 967, 1143, 962, 963, 1142], "community": [], "mission_trophy": "Halloween 2026 Mission", "mission_items": {"Face Paint": 366},

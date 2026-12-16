@@ -138,9 +138,9 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     public void ACoatOfTheBaseSpeciesIsMountedAsTheClientSideSpeciesOnlyForAGameThatHasIt()
     {
         MountLodge();
-        Assert.Equal([18L, 18, 18, 1014], Shown(state.LodgesReply(ACC)));  // another species coat mount is its own rule
+        Assert.Equal([18L, 18, 18, 14], Shown(state.LodgesReply(ACC)));  // another species coat mount is its own rule
         Assert.Equal([62L, 18, 62, 1014], Shown(state.LodgesReply(ACC, content: true)));  // the coats 83 to 86 on the base species: 1 and 3
-        Assert.Equal([18L, 18, 18, 1014], Shown(state.LodgesReply(ACC, shared: true)));
+        Assert.Equal([18L, 18, 18, 14], Shown(state.LodgesReply(ACC, shared: true)));
         Assert.Equal(18L, Py.L(Reply(state.HarvestReply(ACC, 1)!)["species"]));  // nothing stored changes
     }
 
@@ -159,23 +159,23 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         MountLodge();
         var session = Session(L1);
-        Assert.Equal([18L, 18, 18, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));  // no report yet
+        Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));  // no report yet
         Assert.Equal(400, (int)Report($"session={session}&ok=1", own: false)["status"]!);  // not from a page of this server
         Assert.Equal(401, (int)Report($"session={session}&ok=1", signedIn: false)["status"]!);
         Assert.Contains("false", (string)Report("ok=1")["body"]!);  // no session named
         Assert.Contains("false", (string)Report("session=" + new string('a', 40) + "&ok=1")["body"]!);  // not a token
         Assert.Contains("false", (string)Report($"session={Session(L2, MATE)}&ok=1")["body"]!);  // another player's
         Assert.Contains("false", (string)Report($"session={state.Store.CreateToken(ACC)}&ok=1")["body"]!);  // a token with no launch
-        Assert.Equal([18L, 18, 18, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
+        Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
 
         var told = Report($"session={session}&ok=1");
         Assert.Equal(200, (int)told["status"]!);
         Assert.Contains("true", (string)told["body"]!);
         Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
-        Assert.Equal([18L, 18, 18, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(state.Store.CreateToken(ACC, launch: L2)).ToJsonString())));  // the next launch's game has not been reported
+        Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(state.Store.CreateToken(ACC, launch: L2)).ToJsonString())));  // the next launch's game has not been reported
 
         Report($"session={session}&ok=0");  // the same launch, reported again
-        Assert.Equal([18L, 18, 18, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
+        Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
     }
 
     /// <summary>The reply as text, the hunt's own number (each connect is of a new hunt) aside.</summary>
@@ -271,7 +271,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.False(state.HasSpeciesContent(ACC, L2));
         Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));  // the reported launch
         Assert.Equal("59 59 59 59", Lists(Connect(Session(L2))));
-        Assert.Equal([18L, 18, 18, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(state.Store.CreateToken(ACC, launch: L2)).ToJsonString())));
+        Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(state.Store.CreateToken(ACC, launch: L2)).ToJsonString())));
     }
 
     [Fact]
@@ -291,9 +291,9 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     public void ADetailsASlotCameWithIsRewrittenLikeThoseFilledInInTheListAndInTheSingleLodge()
     {
         var slots = """
-            [{"slot_id": 1, "trophy_id": 91, "pose_id": 1, "trophy_details": {"id": 91, "species": 18, "texture_id": 84}},
+            [{"slot_id": 1, "trophy_id": 91, "pose_id": 1, "trophy_details": {"id": 91, "species": 18, "texture_id": 84, "base_texture": "xmas_coat_nordic_dif.dds", "fur_texture": ""}},
              {"slot_id": 2, "trophy_id": 92, "pose_id": 1, "trophy_details": {"id": 92, "species": 18, "texture_id": 1}},
-             {"slot_id": 3, "trophy_id": 93, "pose_id": 1, "trophy_details": {"id": 93, "species": 14, "texture_id": 88}}]
+             {"slot_id": 3, "trophy_id": 93, "pose_id": 1, "trophy_details": {"id": 93, "species": 14, "texture_id": 88, "base_texture": "xmas_fox_v4_evergreen_fur_dif.dds", "fur_texture": "xmas_hat_dif.dds"}}]
             """;
         using (var con = state.Store.Open(ACC))
         {
@@ -302,10 +302,17 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
             PlayerRows.AddLodge(con, "/game/user/lodge", "7", lodge.DeepClone());
         }
         static long[] Species(JsonNode lodge) => [.. lodge["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!)];
-        Assert.Equal([18L, 18, 1014], Species(Reply(state.LodgesReply(ACC))[0]!));
+        Assert.Equal([18L, 18, 14], Species(Reply(state.LodgesReply(ACC))[0]!));
         Assert.Equal([62L, 18, 1014], Species(Reply(state.LodgesReply(ACC, content: true))[0]!));
-        Assert.Equal([18L, 18, 1014], Species(Reply(state.LodgeReply(ACC, 7, false, out _)!)));
+        Assert.Equal([18L, 18, 14], Species(Reply(state.LodgeReply(ACC, 7, false, out _)!)));
         Assert.Equal([62L, 18, 1014], Species(Reply(state.LodgeReply(ACC, 7, false, out _, content: true)!)));
+        static string[] Coats(JsonNode lodge) => [.. lodge["animal_slots"]!.AsArray().Select(s => $"{s!["trophy_details"]!["texture_id"]} {s["trophy_details"]!["base_texture"]} {s["trophy_details"]!["fur_texture"]}")];
+        string[] plain = ["0 reindeer_01_DIF.dds ", "1  ", "0 red_fox_DIF.dds "];
+        string[] event_ = ["84 xmas_coat_nordic_dif.dds ", "1  ", "88 xmas_fox_v4_evergreen_fur_dif.dds xmas_hat_dif.dds"];
+        Assert.Equal(plain, Coats(Reply(state.LodgesReply(ACC))[0]!));  // a game without the content: the plain coat, in the list
+        Assert.Equal(plain, Coats(Reply(state.LodgeReply(ACC, 7, false, out _)!)));  // and in the single lodge
+        Assert.Equal(event_, Coats(Reply(state.LodgesReply(ACC, content: true))[0]!));  // a game with it: the coat
+        Assert.Equal(event_, Coats(Reply(state.LodgeReply(ACC, 7, false, out _, content: true)!)));
     }
 
     [Fact]
@@ -315,5 +322,21 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("/content/animal_organs/18/7.png", state.FoldOrganPath("/content/animal_organs/62/7.png"));
         Assert.Equal("/content/animal_organs/14/male.png", state.FoldOrganPath("/content/animal_organs/14/male.png"));
         Assert.Equal("/content/trophies/62.png", state.FoldOrganPath("/content/trophies/62.png"));
+    }
+
+    [Fact]
+    public void ACoatThatNeedsTheContentIsThePlainCoatInTheLodgeRepliesAndThePlacingListOfAGameWithout()
+    {
+        MountLodge();
+        static string[] Coats(byte[] lodges) => [.. Reply(lodges)[0]!["animal_slots"]!.AsArray().Select(s => $"{s!["trophy_details"]!["texture_id"]} {s["trophy_details"]!["base_texture"]}")];
+        Assert.Equal(["0 reindeer_01_DIF.dds", "0 ", "0 reindeer_01_DIF.dds", "0 red_fox_DIF.dds"], Coats(state.LodgesReply(ACC)));
+        Assert.Equal(["83 ", "0 ", "86 ", "87 "], Coats(state.LodgesReply(ACC, content: true)));
+        Assert.Equal([83L, 0, 86, 87], Enumerable.Range(1, 4).Select(k => Py.L(Reply(state.HarvestReply(ACC, k)!)["texture_id"])));  // nothing stored changes
+        using (var con = state.Store.Open(ACC))  // the placing list holds the restored rows too
+            foreach (var (id, species, coat) in new[] { (31, 18, 83), (32, 18, 0), (33, 18, 86), (34, 14, 87) })
+                PlayerRows.AddTrophy(con, "/game/user/trophies", id.ToString(), O($$"""{"id": {{id}}, "species": {{species}}, "texture_id": {{coat}}, "hidden": false}"""));
+        string[] Placing(byte[] list) => [.. Reply(list).AsArray().OrderBy(t => Py.L(t!["id"])).Where(t => Py.L(t!["id"]) > 30).Select(t => $"{Py.L(t!["species"])}:{Py.L(t["texture_id"])}")];
+        Assert.Equal(["18:0", "18:0", "18:0", "14:0"], Placing(state.TrophiesReply(ACC)));
+        Assert.Equal(["18:83", "18:0", "18:86", "14:87"], Placing(state.TrophiesReply(ACC, content: true)));
     }
 }

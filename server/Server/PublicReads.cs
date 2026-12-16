@@ -511,8 +511,14 @@ public sealed partial class State
         return rows;
     }
 
-    /// <summary>`/game/user/trophies`: the restored rows, the animals mounted in the restored lodges and the harvests made here.</summary>
-    public byte[] TrophiesReply(long account) => Py.DumpBytes(new JsonArray(TrophyRows(account).ToArray()));
+    /// <summary>`/game/user/trophies`: the restored rows, the animals mounted in the restored lodges and the harvests made here, each as the viewer's game can show it (<see cref="Facts.ForViewer"/>, <paramref name="content"/>).</summary>
+    public byte[] TrophiesReply(long account, bool content = false)
+    {
+        var rows = TrophyRows(account);
+        foreach (var row in rows.OfType<JsonObject>())
+            facts.ForViewer(row, content, mount: false);
+        return Py.DumpBytes(new JsonArray(rows.ToArray()));
+    }
 
     /// <summary>Trophy/list for the form's user_id: one page (`offset`, `limit`) of the restored trophies (rows of their own kind) of the player's own
     /// account or, on a community server, of another account the player may see without its hidden ones (<see cref="SeenAccount"/>);

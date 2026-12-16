@@ -550,11 +550,11 @@ public static class GameApi
                     return null;
                 if (s.AuthenticateUnder(r.Tokens(), r.Ip) is not var (a, under))
                     return Denied(game, r);
-                var content = s.HasSpeciesContent(a, s.Store.LaunchOf(under));  // the viewer's game has the client-side species: his lodge replies may name them
+                var content = s.HasSpeciesContent(a, s.Store.LaunchOf(under));  // the viewer's game has the event's content: his lodge replies and trophy list may name its coats and species
                 long? owner = own ? a : !lodges.Success ? null : s.IsUser(a, lodges.Groups[1].Value) ? a
                     : long.TryParse(lodges.Groups[1].Value, out var userId) ? s.LodgeOwner(a, userId) : null;  // the player's own lodges, else those of a friend or a player he is in a game with
                 var hidden = false;  // another player's locked lodge
-                var (body, type) = trophies ? (s.TrophiesReply(a), "application/json")  // ponytail: the trophy list's own media type is not known
+                var (body, type) = trophies ? (s.TrophiesReply(a, content), "application/json")  // ponytail: the trophy list's own media type is not known
                     : owner is not { } o ? (null, "")
                     : own || !lodges.Groups[2].Success ? (s.LodgesReply(o, o != a, content), "application/vnd.game.user.trophy_lodge.lodge+json; type=collection")
                     : (long.TryParse(lodges.Groups[2].Value, out var lodge) ? s.LodgeReply(o, lodge, o != a, out hidden, content) : null, "application/vnd.game.user.trophy_lodge.lodge+json");

@@ -134,8 +134,9 @@ public class HarvestScoreTests : StateTestBase
             var slots = string.Join(",", Enumerable.Range(1, 4).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
             PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}"""));
         }
-        var shown = Reply(state.LodgesReply(ME))[0]!["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!).ToArray();
-        Assert.Equal([1014L, 14, 18, 1014], shown);
+        long[] Shown(bool content) => Reply(state.LodgesReply(ME, content: content))[0]!["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!).ToArray();
+        Assert.Equal([1014L, 14, 18, 1014], Shown(true));
+        Assert.Equal([14L, 14, 18, 14], Shown(false));  // a game without the content has no such model
         Assert.Equal([14L, 14, 18, 14], Enumerable.Range(1, 4).Select(k => Py.L(Reply(state.HarvestReply(ME, k)!)["species"])));
         Assert.Equal(200, state.Taxidermize(ME, 1, State.TAXIDERMY, "em").Status);  // in the editor's list (the placing list)
         Assert.Equal(200, state.Taxidermize(ME, 4, State.TAXIDERMY, "em").Status);
