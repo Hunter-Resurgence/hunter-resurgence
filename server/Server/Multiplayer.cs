@@ -360,23 +360,33 @@ public sealed class Games
 
     /// <summary>Add the player to session `id`, or say why not: `gone` (no such session), `own_game`, `banned`, `not_allowed` (`friends` or `hunterscore` of <see cref="Why"/>), `host_not_ready` (`starting` or `punch`), `host_network` (`network`), `password`, `full`, `bad_start`
     /// (`startOk` is false: the start tent is not the host's, checked by the caller before the lock and only reported here, once the rule lets the player in). `hostTent` is the host's tent the player starts at, kept with the player for its connect (the lodge flag starts false: <see cref="SetLodgeJoin"/>).
-    /// `session` makes the player's session token once it is let in; null (the credential it is made under ended, <see cref="State.SignedOut"/>): the player is not added.</summary>
+    /// `session` makes the player's session token once it is let in; null (the credential it is made under ended, <see cref="State.SignedOut"/>): the player is not added. It is a database write, so it runs with the lock free
+    /// (a heartbeat holding the write lock asks for this lock: a join waiting for the write lock under it stalled both until its command timed out, #1785); the rule is checked again after it, and the token of a join refused then goes to `drop`.</summary>
     public (Game? Game, string? Error, string? Session) Join(double now, long id, long account, string password, long score, Func<long, bool> friendOf, Func<long, bool> bannedBy, Func<string?> session,
-                                                             long? hostTent = null, bool startOk = true)
+                                                             Action<string> drop, long? hostTent = null, bool startOk = true)
     {
-        lock (gate)
+        string? Refused(out Game g)
         {
             Prune(now);
-            if (!games.TryGetValue(id, out var g) || Silent(g, now)) return (null, "gone", null);
+            if (!games.TryGetValue(id, out g!) || Silent(g, now)) return "gone";
             if (Why(g, account, score, friendOf, bannedBy, password, Unpunched(g)) is { } why)
-                return (null, why switch { "own" => "own_game", "friends" or "hunterscore" => "not_allowed", "starting" or "punch" => "host_not_ready", "network" => "host_network", _ => why }, null);
-            if (!startOk) return (null, "bad_start", null);
-            if (session() is not { } token) return (null, State.SignedOut, null);
-            LeaveLocked(now, account);
-            g.Members.Add(new(account, Store.Hash(token), now) { HostTent = hostTent });
-            Save();
-            return (g.Copy(), null, token);
+                return why switch { "own" => "own_game", "friends" or "hunterscore" => "not_allowed", "starting" or "punch" => "host_not_ready", "network" => "host_network", _ => why };
+            return startOk ? null : "bad_start";
         }
+        string? error;
+        lock (gate) error = Refused(out _);
+        if (error is not null) return (null, error, null);
+        if (session() is not { } token) return (null, State.SignedOut, null);
+        lock (gate)
+            if ((error = Refused(out var g)) is null)
+            {
+                LeaveLocked(now, account);
+                g.Members.Add(new(account, Store.Hash(token), now) { HostTent = hostTent });
+                Save();
+                return (g.Copy(), null, token);
+            }
+        drop(token);
+        return (null, error, null);
     }
 
     /// <summary>The player of this session token connects from `ip`: the session and the player (copies), or null when the token belongs to none.</summary>
@@ -484,7 +494,7 @@ public sealed partial class State
             startOk = TentAt(con, guid, peek.Reserve);
         }
         var (joined, error, session) = games.Join(Clock(), id, account, Form1(form, "password"), score,
-            friends.Contains, bannedBy.Contains, () => Store.CreateTokenUnder(under, account, Lifetimes.Session), hostTent, startOk);  // ponytail: the token is written under the lock; make it after the checks if joins ever queue
+            friends.Contains, bannedBy.Contains, () => Store.CreateTokenUnder(under, account, Lifetimes.Session), Store.DeleteToken, hostTent, startOk);
         if (joined is null) return (error, null);
         form["reserve"] = [joined.Reserve.ToString()];
         if (Form1(form, "time") == "") form["time"] = [joined.Time];
