@@ -185,7 +185,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
         if (s is null) return Outcome.Pass;
         var cfg = config;  // one snapshot for the whole decision
         var website = InAny(p.Peer, cfg.Peers);
-        var evidence = new Evidence(p.Method + " " + p.Path, p.Ip, p.Country, p.Asn);
+        var evidence = new Evidence(p.Method + " " + p.Path, p.Ip, p.Country, p.Asn, Launcher: StatsApi.LauncherOf(p.Agent));
         // a session made before the kinds that the website serves is a website's: its browser is recorded (the list shows it) and the device key is never bound to it (#1784, DeviceKeys.Bindable); no rule else looks at it
         if (s.Kind is null && s.Browser is null && website && p.Web is { Agent: not null } served)
         {
@@ -228,7 +228,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
                 var parts = s.Browser.Split('|');
                 var (oldFamily, oldOs, mobile) = (parts[0], parts.Length > 1 ? parts[1] : "", s.Browser.EndsWith("|m", StringComparison.Ordinal));
                 var tabletMode = oldFamily == b.Family && oldOs != b.Os && oldOs is "Android" or "Linux" && b.Os is "Android" or "Linux";
-                var seen = new Evidence(evidence.Route, evidence.Ip, evidence.Country, evidence.Asn, $"{s.Label} \u2192 {b.Label}");
+                var seen = new Evidence(evidence.Route, evidence.Ip, evidence.Country, evidence.Asn, $"{s.Label} \u2192 {b.Label}", evidence.Launcher);
                 if (mobile == b.Mobile && !tabletMode) return Fire(cfg, Rule.BrowserChange, s, seen, "\U0001F9ED", "One session, two browsers", once: "browser " + s.Hash, onceSeconds: 86400);
                 if (Once("browser " + s.Hash, 86400))
                 {
@@ -249,12 +249,12 @@ public sealed class SessionGuard(Store store, Func<long> now)
     /// had a live proof, the first time within <see cref="BackSeconds"/> a use without one came right after a live one, and when the key last signed a fresh proof for it (<see cref="Proved"/>).</summary>
     readonly record struct KeyState(long? Valid, long? Bare, long? Since, long Last, bool LastValid, long? Back, long Exp = 0, long? Fresh = null);
 
-    /// <summary>A launcher that starts sends its first requests before its first proof is fetched, and a request can reach the server after one that already carries the proof (#1783): a request without a live proof this many
-    /// seconds before or after the key signed a fresh proof for the session is that start, never a step back or a lack of proof. A copier cannot make the key sign, so it cannot open this window.</summary>
+    /// <summary>A launcher that starts sends its first requests with `pending` before its first proof is fetched, and one can reach the server after a request that already carries the proof (#1783): a `pending` request this many
+    /// seconds before or after the key signed a proof for the session is that start, never a step back or a lack of proof. A copier cannot make the key sign, so it cannot open this window.</summary>
     public const int RestartSeconds = 60;
 
-    /// <summary>The key just signed a fresh proof for the session <paramref name="hash"/> (`/auth/device/refresh` or `/auth/device/bind` answered with it): the launcher's start. A step back or a use without a live proof remembered from the
-    /// last <see cref="RestartSeconds"/> was this start's own first requests, and those that follow are its stragglers.</summary>
+    /// <summary>The key just signed a proof for the session <paramref name="hash"/> (`/auth/device/refresh` or `/auth/device/bind` answered with it: a launcher's start, and also its refresh every 10 minutes). A step back or a use
+    /// without a live proof remembered from the last <see cref="RestartSeconds"/> was this start's own first requests, and the `pending` requests that follow are its stragglers.</summary>
     public void Proved(string hash)
     {
         var at = now();
@@ -281,7 +281,6 @@ public sealed class SessionGuard(Store store, Func<long> now)
     /// a run-out proof or `pending` when it has no live one, and those are neither side), else the 🔑 alert once the session has gone <see cref="KeyBothSeconds"/> without a live proof, at most once a day for the session.</summary>
     Outcome KeyUse(GuardConfig cfg, Store.WebSession s, DeviceKeys.Proof proof, Evidence evidence, string? bound)
     {
-        if (proof == DeviceKeys.Proof.Old) return Outcome.Pass;  // an older launcher on the session of a newer one (#1783): it can send no proof, so it says nothing about the key
         var at = now();
         bool both, lone, back;
         lock (gate)
@@ -292,13 +291,13 @@ public sealed class SessionGuard(Store store, Func<long> now)
                 foreach (var (k, used) in keyUses) if (at - used.Last >= AlertSeconds) keyUses.Remove(k);  // a session unused for an hour starts again from nothing
             }
             var k0 = keyUses.GetValueOrDefault(s.Hash);
-            var restart = k0.Fresh is { } fresh && at - fresh <= RestartSeconds;
+            var restart = bound == "pending" && k0.Fresh is { } fresh && at - fresh <= RestartSeconds;  // the launcher's own word for "no proof yet"
             var stepBack = proof == DeviceKeys.Proof.Stale && !restart && k0.LastValid && k0.Valid is { } was && at - was < KeyBothSeconds;
             back = stepBack && k0.Back is { } first && at - first >= 120 && at - first <= BackSeconds;
             var window = stepBack && (k0.Back is not { } f || at - f > BackSeconds) ? at : k0.Back;  // the first step back of the last 10 minutes
             var exp = proof == DeviceKeys.Proof.Valid ? DeviceKeys.Expiry(bound) : 0;
             var k1 = proof == DeviceKeys.Proof.Valid ? k0 with { Valid = at, Since = null, Last = at, LastValid = true, Exp = Math.Max(k0.Exp, exp), Back = exp > k0.Exp ? null : k0.Back }
-                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? (proof == DeviceKeys.Proof.Stale && restart ? null : at), Last = at, LastValid = false, Back = window };
+                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? (restart ? null : at), Last = at, LastValid = false, Back = window };
             both = k1.Valid is { } v && k1.Bare is { } b && Math.Abs(v - b) < KeyBothSeconds;
             lone = !both && k1.Since is { } since && at - since >= KeyBothSeconds;
             if (both) keyUses.Remove(s.Hash);
@@ -378,7 +377,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
     }
 
     /// <summary>What an alert says about the request: its route, the address (with the country and network a trusted proxy named) and, for a change of browser, both browsers.</summary>
-    public sealed record Evidence(string? Route, string? Ip, string? Country, string? Asn, string? Browsers = null);
+    public sealed record Evidence(string? Route, string? Ip, string? Country, string? Asn, string? Browsers = null, string? Launcher = null);
 
     /// <param name="reject">The guard answers the request itself (401) instead of letting the route run: <see cref="Outcome.Rejected"/> after a revoke, <see cref="Outcome.Refused"/> for a refuse.</param>
     Outcome Fire(GuardConfig cfg, Rule rule, Store.WebSession s, Evidence evidence, string emoji, string what, (string, object?)[]? extra = null, string? once = null, int onceSeconds = 0, bool reject = false)
@@ -507,6 +506,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
         {
             rows.Add(("route", e.Route is null ? null : $"`{Plain(e.Route)}`"));
             rows.Add(("browsers", e.Browsers));
+            rows.Add(("launcher", e.Launcher));  // the version the request's User-Agent names, so a 🔑 alert shows whether an older launcher is on the session
             rows.Add(("address", e.Ip is null ? null : $"{e.Ip}{(e.Country is null ? "" : " " + e.Country)}{(e.Asn is null ? "" : " AS" + e.Asn)}"));
         }
         if (created is { } c) rows.Add(("session age", TimeSpan.FromSeconds(Math.Max(0, now() - c)) is var age ? $"{(int)age.TotalDays} d {age.Hours} h" : null));

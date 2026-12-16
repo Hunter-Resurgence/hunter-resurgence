@@ -859,19 +859,14 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void AnOlderLauncherNextToTheNewOneOrAloneOnABoundSessionNeverRaisesAKeyAlert()
+    public void ACopyNamingAnOlderLauncherAndSendingNoProofStillAlertsAloneAndNextToTheLauncher()
     {
-        var cookie = Bound(Account());  // converted by the new launcher (#1821), or bound by its first fetch right after an older one signed in
+        var cookie = Bound(Account());
         var proof = Proof(cookie);
-        for (var i = 0; i < 80; i++, now += 30)  // 40 minutes: the new launcher polls and fetches a proof every 10 minutes, an older one on the same session.dat sends no `hr_bound` every 3 minutes
-        {
-            if (i % 20 == 0) proof = Proof(cookie);
-            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: proof));
-            if (i % 6 == 0) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: OldLauncher));
-        }
-        for (var i = 0; i < 80; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: OldLauncher));  // the new one closed: an hour of the older one alone
-        Assert.Empty(alerts);
-        Assert.True(Alive(cookie));
+        for (var i = 0; i < 10; i++, now += 30) Before(cookie, "/auth/me", agent: Launcher, bound: proof);
+        for (var i = 0; i < 20; i++, now += 30) Before(cookie, "/auth/me", agent: OldLauncher);  // the launcher closed, the copy goes on: 10 minutes without a key
+        Assert.Contains("Session used without its key", Assert.Single(alerts));
+        Assert.Contains("0.67.0", alerts[0]);  // the alert names the launcher version of the request
     }
 
     [Fact]
@@ -890,6 +885,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
                 Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: agent, bound: i % 2 == 0 ? Proof(cookie, ago: 1000) : "pending"));
             }
             Assert.Contains("Session sends a proof that is not live after a live one", Assert.Single(alerts));
+            Assert.Contains(agent == Launcher ? "0.68.0" : "0.67.0", alerts[0]);
             Assert.True(Alive(cookie));  // alert only
         }
     }

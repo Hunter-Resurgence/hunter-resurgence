@@ -1722,7 +1722,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
     [Theory]
     [InlineData(true)]   // signed in by 0.64.1, bound 13 s later by the 0.68.0 it updated to
     [InlineData(false)]  // made before the kinds, bound by the launcher's first proof fetch (#1821)
-    public async Task TestTheOlderLauncherAndTheNewOnesRestartsOnOneBoundSessionRaiseNoKeyAlert(bool signedInByTheOldOne)
+    public async Task TestRestartsOfTheNewLauncherOnASessionItBoundAfterAnOlderOneRaiseNoKeyAlert(bool signedInByTheOldOne)
     {
         var now = state.Clock();
         state.Clock = () => now;
@@ -1744,14 +1744,10 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
             Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);
             now += 1;
             var proof = ProofOf((await Prove(cookie, key, agent: Launcher068)).Reply);
-            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);  // reaches the server after the proof
-            for (var i = 0; i < minutes * 2 + 2; i++, now += 30)
-            {
-                Assert.Equal(200, (await Use(cookie, proof)).Status);
-                if (i % 3 == 0) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);  // the older launcher still on this session.dat
-            }
+            Assert.Equal(200, (await Use(cookie, proof)).Status);
+            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);  // sent before the proof, reaches the server after a request that carries it
+            for (var i = 0; i < minutes * 2 + 2; i++, now += 30) Assert.Equal(200, (await Use(cookie, proof)).Status);
         }
-        for (var i = 0; i < 30; i++, now += 30) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);  // the older one alone for 15 minutes
         Assert.NotNull(state.Store.FindWebSession(cookie)!.KeyJkt);
         Assert.Empty(alerts);
     }
