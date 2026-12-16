@@ -839,6 +839,17 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         return Json(200, new JsonObject { ["lodge_join"] = F("session") != "" && state.SetLodgeJoin(account, F("session"), F("ok") == "1") });
     }
 
+    /// <summary>POST /auth/species_content: the launcher says its game, started for the launch of `session` (a token of the launch URL), has the client-side species (<see cref="State.SetSpeciesContent"/>): a form with `session` and `ok` (1 records it,
+    /// anything else forgets it). `{species_content}`: true when the report was taken (the session is the account's and has a launch).</summary>
+    public Reply SpeciesContent(Req r)
+    {
+        if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
+        if (Account(r) is not { } account) return Json(401, new JsonObject { ["error"] = "signed out" });
+        var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
+        string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
+        return Json(200, new JsonObject { ["species_content"] = F("session") != "" && state.SetSpeciesContent(account, F("session"), F("ok") == "1") });
+    }
+
     /// <summary>GET / on the signup host and /launcher on the game's web host: the launcher's start page. Its Play sends the language of the browser (<see cref="GameTokens.FromAcceptLanguage"/>) as `lang`: the page has no setting of its own.</summary>
     public Reply StartPage(Req r) =>
         Html(200, AuthPages.Start(Account(r) is { } account ? Store.HandleOf(account) : null, discord, GameTokens.FromAcceptLanguage(r.Header("Accept-Language"))));

@@ -606,7 +606,7 @@ public sealed partial class State
     /// <summary>`/game/user/<id>/lodges` of an account: its lodges, each animal slot with its `trophy_details`. <paramref name="shared"/>: another player reads them, so a lodge that is locked is left out (the selection page hides it too).
     /// A lodge is locked when either of its two rows (the list's and the contents') says so, since a restore or <see cref="BackfillLodgeContents"/> can leave them apart. Both rows are read by one statement, so the lodges returned and the locks
     /// decided on are one snapshot: a lodge locked while the reply is made is either in it as it was before the lock or not in it.</summary>
-    public byte[] LodgesReply(long account, bool shared = false)
+    public byte[] LodgesReply(long account, bool shared = false, bool content = false)
     {
         List<JsonNode?> list;
         HashSet<long> locked;
@@ -617,14 +617,14 @@ public sealed partial class State
             list = [.. rows.Where(r => r.Source == LodgeList).Select(r => r.Node)];
             locked = shared ? [.. rows.Where(r => Py.Truthy(r.Node?["locked"])).Select(r => r.Id)] : [];
         }
-        return Py.DumpBytes(new JsonArray(WithTrophies(account, list).Where(l => !(shared && (Py.Truthy(l?["locked"]) || TryKey(l?["id"], out var id) && locked.Contains(id)))).ToArray()));
+        return Py.DumpBytes(new JsonArray(WithTrophies(account, list, content: content).Where(l => !(shared && (Py.Truthy(l?["locked"]) || TryKey(l?["id"], out var id) && locked.Contains(id)))).ToArray()));
     }
 
     /// <summary>One lodge as `/game/user/<id>/lodges/<lodge>` sends it; null when the account has none with this id. The game draws the lodge's `weapon_slots` only when `weapon_slots_unlocked` is true. Every recorded original lodge
     /// that holds weapons has it true, and every flagged lodge on this server belongs to an account owning the gun rack item of its layout (the layout's `weapon_slots_item_define`), so the flag is taken to be that ownership (inferred)
     /// and set from the inventory here: a rack bought later, or a restored lodge that lacked the flag, shows its weapons, and a sold rack hides them. A lodge whose layout or rack item is unknown keeps what is stored.
     /// <paramref name="shared"/>: another player reads it; <paramref name="hidden"/> is then true, and the reply null, when either row of the lodge is locked (as <see cref="LodgesReply"/>), whether or not it has contents. The lock is read with the contents returned, in one statement, and the rows are matched by the id's number, as the list does (a restored `"03"` and `"3"` are one lodge).</summary>
-    public byte[]? LodgeReply(long account, long id, bool shared, out bool hidden)
+    public byte[]? LodgeReply(long account, long id, bool shared, out bool hidden, bool content = false)
     {
         hidden = false;
         List<(string Source, JsonNode? Node)> rows;
@@ -636,7 +636,7 @@ public sealed partial class State
             return null;
         }
         if (rows.Find(r => r.Source == LodgeOne).Node is not { } contents) return null;
-        if (WithTrophies(account, [contents], id).FirstOrDefault() is not { } node) return null;
+        if (WithTrophies(account, [contents], id, content).FirstOrDefault() is not { } node) return null;
         if (node is JsonObject lodge && RackOwned(account, lodge["lodge_engine_id"]) is { } unlocked) lodge["weapon_slots_unlocked"] = unlocked;
         return Py.DumpBytes(node);
     }
@@ -653,8 +653,8 @@ public sealed partial class State
     }
 
     /// <summary>Fill each mounted slot's `trophy_details` from the account's trophy row of that id (a hidden one too: the owner mounted it),
-    /// unless the slot came with some; last, every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply).</summary>
-    List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null)
+    /// unless the slot came with some; last, every lodge goes through <see cref="Sendable(long, JsonObject, int, long?)"/> (`requested`: the id of a single-lodge reply). `content`: the viewer's launcher reported the species of <see cref="Facts.ClientSpecies"/> (<see cref="Facts.MountSpecies"/>).</summary>
+    List<JsonNode?> WithTrophies(long account, List<JsonNode?> lodges, long? requested = null, bool content = false)
     {
         Dictionary<string, JsonNode?>? trophies = null;
         foreach (var slot in lodges.SelectMany(l => l?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
@@ -665,7 +665,7 @@ public sealed partial class State
                     trophies = [];
                     foreach (var row in TrophyRows(account, all: true))
                     {
-                        if (row is JsonObject o && facts.MountSpecies(o["species"], o["texture_id"]) is { } mount)
+                        if (row is JsonObject o && facts.MountSpecies(o["species"], o["texture_id"], content) is { } mount)
                             o["species"] = mount;  // the reply only: the stored row keeps its species, so scores, pages and boards are unchanged
                         trophies.TryAdd(Py.Str(row?["id"]), row);
                     }

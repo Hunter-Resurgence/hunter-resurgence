@@ -1990,11 +1990,13 @@ public sealed partial class State
         // The decision's `Event` is the hunt's event, the fallback of its kills whose coat proves nothing (KindOf, HuntEvent): this reply's `ethical` carries that event's list (silver) for the species it names, its possessed
         // versions and its creatures, until a tutorial ends the hunt's judging by it; a species the event does not name (a roe deer) keeps its normal list, and without the event no species but the creatures
         // (`species_rules`) gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
+        var sent = "";  // the event the hunt sent
         if (tutorial is null)
         {
             using var con = Con(account);
             var decision = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault())
                            ?? (mpSession is { } game && game.Game.Host != account ? HostDecision(game.Game.Host, clientReserve) : Decide(Store.PlaysEvents(account), clientReserve));
+            sent = decision.Sent;
             if (decision.Sent != "" && Seasonal is { } seasonal && seasonal.Name == decision.Sent)
                 AddSeasonal(reply, seasonal, clientReserve);
             con.Exec("UPDATE expeditions SET event = ?, event_sent = ? WHERE account_id = $a AND id = ? AND event IS NULL", decision.Event, decision.Sent, expeditionId);
@@ -2013,6 +2015,8 @@ public sealed partial class State
         if (tutorial is null)
             AddNamedAnimals(account, clientReserve + 1L, reply);
         Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null);
+        if (sent != "" && HasSpeciesContent(account, session is null ? null : Store.LaunchOf(session)))  // only a game whose launcher reported the species (the connect of any other is the one without them)
+            AddClientSpecies(reply, sent, clientReserve);
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 
@@ -2805,6 +2809,7 @@ public sealed partial class State
         {
             events = new JsonArray();
         }
+        facts.FoldEvents(events);  // a client-side species is stored as its base species: nothing below, nor any copy of an event for a game's other members, ever holds one
         NoteNetwork(account, events, positions);
         using var con = Con(account);
         var harvesting = events.OfType<JsonObject>().Any(e => Is(e["event"], 3));

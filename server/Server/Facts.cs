@@ -67,14 +67,46 @@ public sealed class Facts
             foreach (var (coat, model) in coats as JsonObject ?? throw new InvalidDataException($"facts: coat_mounts.{sp}: an object of {{coat id: species id}}"))
                 CoatMounts[(long.Parse(sp, CultureInfo.InvariantCulture), long.Parse(coat, CultureInfo.InvariantCulture))] = WholeId(model) ? Py.L(model)
                     : throw new InvalidDataException($"facts: coat_mounts.{sp}.{coat}: a whole species id");
+        foreach (var (id, def) in Obj("client_species"))
+        {
+            var at = $"facts: client_species.{id}";
+            if (!long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || species is < 1 or > 99 || Animals.Length > 0 && species < Animals.Length)
+                throw new InvalidDataException($"{at}: a species id from 1 to 99 that `animals` does not list");
+            if (def is not JsonObject d || !WholeId(d["base"]) || Animals.Length > 0 && Py.L(d["base"]) >= Animals.Length || !Py.IsStr(d["type"]) || !Py.IsStr(d["event"]))
+                throw new InvalidDataException($"{at}: `base` (a species of `animals`), `type` (an animal_types name) and `event` (an event name) are needed");
+            ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]));
+        }
+    }
+
+    /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
+    /// swap to it) and the connect sends its per-species data (a copy of the base's) only while the event <paramref name="Event"/> runs.</summary>
+    public sealed record Variant(long Id, long Base, string Type, string Event);
+
+    /// <summary>`client_species`: the species ids a patched client uses for variants of a base species. Nothing the server stores or judges carries one: <see cref="Folded"/> turns it into its base at every client request.</summary>
+    public readonly Dictionary<long, Variant> ClientSpecies = [];
+
+    /// <summary>The species id with a client-side variant turned into its base species, a non-typical rack's 100 and up kept (162 is 118); every other id as it is.</summary>
+    public long Folded(long species) => species >= 0 && ClientSpecies.TryGetValue(species % 100, out var v) ? species - species % 100 + v.Base : species;
+
+    /// <summary>The event kinds' species fields of a heartbeat's events (1 `species`, the catalogue id + 1; 3 `extended_species`; 7 `species`) folded in place (<see cref="Folded"/>): what is stored is the base species.</summary>
+    public void FoldEvents(JsonArray events)
+    {
+        if (ClientSpecies.Count == 0) return;
+        foreach (var e in events.OfType<JsonObject>())
+        {
+            var (key, plus) = Py.IsNum(e["event"]) ? Py.L(e["event"]) switch { 1 => ("species", 1L), 3 => ("extended_species", 0L), 7 => ("species", 0L), _ => (null, 0L) } : (null, 0L);
+            if (key is not null && Py.IsNum(e[key]))
+                e[key] = Folded(Py.L(e[key]) - plus) + plus;
+        }
     }
 
     /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
     readonly Dictionary<(long Species, long Coat), long> CoatMounts = [];
 
-    /// <summary>The species id a lodge reply sends for a trophy of <paramref name="species"/> in <paramref name="coat"/>: the mount's own, or null for the species itself.</summary>
-    public long? MountSpecies(JsonNode? species, JsonNode? coat) =>
-        Py.IsNum(species) && Py.IsNum(coat) && CoatMounts.TryGetValue((Py.L(species), Py.L(coat)), out var model) ? model : null;
+    /// <summary>The species id a lodge reply sends for a trophy of <paramref name="species"/> in <paramref name="coat"/>: the mount's own, or null for the species itself. A <see cref="ClientSpecies"/> id is sent only to a viewer
+    /// whose launcher reported its game has the species (<paramref name="content"/>, <see cref="State.HasSpeciesContent"/>): any other client has no mount for it.</summary>
+    public long? MountSpecies(JsonNode? species, JsonNode? coat, bool content) =>
+        Py.IsNum(species) && Py.IsNum(coat) && CoatMounts.TryGetValue((Py.L(species), Py.L(coat)), out var model) && (content || !ClientSpecies.ContainsKey(model)) ? model : null;
 
     /// <summary>The ammunition rule's data of the event <paramref name="name"/> (#582) is refused at load, naming the entry, rather than misjudging kills: `ethical` with a non-empty `ammo` and `species` of
     /// whole ids, every species id one of `animals` (when the file has them); `creatures` and the species of `coats` among `ethical.species`, a creature with no coats; each `coats` entry with `possessed` and

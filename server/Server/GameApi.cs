@@ -548,15 +548,16 @@ public static class GameApi
                 var (lodges, own, trophies) = (Lodges.Match(r.Path), OwnLodges.IsMatch(r.Path), TrophyList.IsMatch(r.Path));
                 if (!s.Online || r.Method != "GET" || !(trophies || lodges.Success || own))
                     return null;
-                if (s.Authenticate(r.Tokens(), r.Ip) is not { } a)
+                if (s.AuthenticateUnder(r.Tokens(), r.Ip) is not var (a, under))
                     return Denied(game, r);
+                var content = s.HasSpeciesContent(a, s.Store.LaunchOf(under));  // the viewer's game has the client-side species: his lodge replies may name them
                 long? owner = own ? a : !lodges.Success ? null : s.IsUser(a, lodges.Groups[1].Value) ? a
                     : long.TryParse(lodges.Groups[1].Value, out var userId) ? s.LodgeOwner(a, userId) : null;  // the player's own lodges, else those of a friend or a player he is in a game with
                 var hidden = false;  // another player's locked lodge
                 var (body, type) = trophies ? (s.TrophiesReply(a), "application/json")  // ponytail: the trophy list's own media type is not known
                     : owner is not { } o ? (null, "")
-                    : own || !lodges.Groups[2].Success ? (s.LodgesReply(o, o != a), "application/vnd.game.user.trophy_lodge.lodge+json; type=collection")
-                    : (long.TryParse(lodges.Groups[2].Value, out var lodge) ? s.LodgeReply(o, lodge, o != a, out hidden) : null, "application/vnd.game.user.trophy_lodge.lodge+json");
+                    : own || !lodges.Groups[2].Success ? (s.LodgesReply(o, o != a, content), "application/vnd.game.user.trophy_lodge.lodge+json; type=collection")
+                    : (long.TryParse(lodges.Groups[2].Value, out var lodge) ? s.LodgeReply(o, lodge, o != a, out hidden, content) : null, "application/vnd.game.user.trophy_lodge.lodge+json");
                 if (hidden)  // not found, on both routes (the fallback's reply to a null is a 200 `null` under /v1)
                     return new(404, [("Content-Type", "application/vnd.goa.error"), .. Cors(r.Header)], Encoding.UTF8.GetBytes(EmptyReplies.Missing), "state");
                 return Has(body) ? new(200, [("Content-Type", type), .. Cors(r.Header)], body!, "state") : null;
