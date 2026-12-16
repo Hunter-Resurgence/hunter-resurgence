@@ -6,6 +6,7 @@
 use crate::block::Line;
 use crate::game::Game;
 
+pub mod antler_location;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
@@ -294,7 +295,12 @@ mod tests {
                 .collect(),
             apply: |g| species_kin::SpeciesKin::KNOWN.apply(g, true),
         });
-        assert_eq!(fixes.len(), 23);
+        fixes.push(fix(
+            "antler_location",
+            antler_location::AntlerLocation::KNOWN.checks,
+            |g| antler_location::AntlerLocation::KNOWN.apply(g),
+        ));
+        assert_eq!(fixes.len(), 24);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
