@@ -183,6 +183,38 @@ public class HrCoreTests
         game.Poke(block + HrCore.StatusAt, BitConverter.GetBytes(status));
     };
 
+    [Fact]
+    public void TheContentFolderCountsOnlyWhenTheGamesWalkWouldFindAnArchiveInTheProfilesFolder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hr-content-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            string In(bool staging, string relative) => Path.Combine(root, staging ? "hunter-resurgence-staging" : "hunter-resurgence", "content", relative);
+            void Touch(bool staging, string relative) { Directory.CreateDirectory(Path.GetDirectoryName(In(staging, relative))!); File.WriteAllText(In(staging, relative), ""); }
+            bool Has(bool staging) => HrCore.HasContent(root, new LauncherProfile(staging));
+
+            Assert.False(Has(false));  // no folder
+            Touch(false, "pack.tab");
+            Touch(false, "pack.ARC");
+            Touch(false, "lone.arc");
+            Touch(false, ".hidden/deep.arc");
+            Touch(false, ".hidden/deep.tab");
+            Touch(false, "readme.txt");
+            Assert.False(Has(false));  // a table alone, an upper-case extension, an archive without its table, a dot folder
+            Touch(false, "a/b/c/pack.arc");
+            Assert.False(Has(false));
+            Touch(false, "a/b/c/pack.tab");
+            Assert.True(Has(false));  // any depth, with its table
+            Assert.False(Has(true));  // the other profile's folder is another one
+            Touch(true, "x.arc");
+            Touch(true, "x.tab");
+            Assert.True(Has(true));
+            Assert.False(HrCore.HasContent(null, new LauncherProfile(false)));
+            Assert.False(HrCore.HasContent("", new LauncherProfile(false)));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
     static int ReportAt(string dll) => (HrCore.PathAt + Encoding.Unicode.GetByteCount(dll + "\0") + 15) & ~15;
 
     [Fact]
@@ -453,7 +485,7 @@ public class HrCoreTests
             "The game's frameless start patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's log lock is applied",
             "The game's payload is started"], applied);
         Assert.All(levels, l => Assert.Equal(LogLevel.Information, l));
-        Assert.Equal(new HrCore.Outcome(true, null, true, true, false, true), outcome);
+        Assert.Equal(new HrCore.Outcome(true, null, true, true), outcome);
 
         var (refused, refusedLevels, refusedOutcome) = Logged(string.Concat(Fixes.Select(id => $"{id}\tn\tno {id}\n")));
         const string Without = ", the game starts without it: ";
@@ -479,19 +511,28 @@ public class HrCoreTests
         Assert.Equal(new HrCore.Outcome(true), offOutcome);
     }
 
-    // the content folder's species need the three species fixes and the mounted folder: any of the four missing, or off, and the start does not say so to the server
+    // a game with a content folder to mount says whether it has the three species fixes and the mounted folder, once, after the report and before `go`: any of the four missing and it says no; without a content folder it says nothing
     [Theory]
     [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\ta\t\n", true)]
-    [InlineData("species_slots\tn\tx\nspecies_kin\tn\ty\nantler_location\ta\t\ncontent_folder\tn\tz\n", false)]
-    [InlineData("species_slots\ta\t\nspecies_kin\tn\ty\nantler_location\ta\t\ncontent_folder\ta\t\n", false)]
-    [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\tn\ty\ncontent_folder\ta\t\n", false)]
+    [InlineData("species_slots\tn\tx\nspecies_kin\tn\ty\nantler_location\tn\ty\ncontent_folder\tn\tz\n", false)]
+    [InlineData("species_slots\ta\t\nspecies_kin\tn\ty\nantler_location\tn\ty\ncontent_folder\tn\tz\n", false)]
+    [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\tn\ty\ncontent_folder\tn\tz\n", false)]
     [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\tn\tz\n", false)]
-    [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\n", false)]
-    [InlineData("content_folder\ta\t\n", false)]
-    public void TheStartHasTheContentsSpeciesOnlyWhenTheThreeFixesAndTheFolderApplied(string report, bool species)
+    [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\tn\tno short name\n", false)]
+    [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\n", null)]
+    [InlineData("lodge_join\ta\t\n", null)]
+    public void AGameWithAContentFolderSaysWhetherItHasTheSpeciesFixesBeforeGo(string report, bool? said)
     {
-        var (_, _, outcome) = Logged(report);
-        Assert.Equal(species, outcome.SpeciesContent);
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = Answer(HrCore.Status.Done, report);
+        var calls = new List<(bool Ok, uint Go)>();
+        var launch = new GameLaunch("game://x", SpeciesReport: ok => calls.Add((ok, game.U32(game.Block + HrCore.GoAt))));
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
+        Assert.True(outcome.Resumed);
+        Assert.Equal(1u, game.U32(game.Block + HrCore.GoAt));
+        // asked once with the answer, while `go` was still 0: the game had not run its own code
+        Assert.Equal(said is { } ok ? [(ok, 0u)] : [], calls);
     }
 
     // a payload that finds the game changed ends the start with the text of a copy the launcher does not know, logged and recorded without blame and without a report; the start hands its launch and the server's time down

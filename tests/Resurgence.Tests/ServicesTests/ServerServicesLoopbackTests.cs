@@ -69,7 +69,7 @@ public class ServerServicesLoopbackTests
         Assert.Equal(Result.Fail(key), await servers.JoinAsync(7, 101, "guess", 1));
 
         Assert.Empty(bridge.Started);
-        Assert.StartsWith("mp=join&network_id=7&lodge=101&loadout=1&species_content=1&password=guess&lang=", server.Requests[0].Body);
+        Assert.StartsWith("mp=join&network_id=7&lodge=101&loadout=1&password=guess&lang=", server.Requests[0].Body);
     }
 
     [Fact]

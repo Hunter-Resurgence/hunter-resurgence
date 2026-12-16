@@ -162,8 +162,8 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     {
         List<(string, string)> form = [("mp", "join"), ("network_id", $"{server}"), Start(marker), ("loadout", $"{loadout}")];
         if (marker < 0) form.Add(("host_tent", "1"));
-        // this launcher has the species fixes and mounts the content folder with them (hr_core, docs/hr-core.md): a host whose game has the content's species lets only such a launcher join
-        form.Add(("species_content", "1"));
+        // this PC has a content folder with an archive, which this launcher mounts with the species fixes where they apply (hr_core, docs/hr-core.md): a host whose game has the content's species lets only such a launcher join; the report after the start says whether they applied
+        if (bridge.HasContentFolder) form.Add(("species_content", "1"));
         if (password is { Length: > 0 }) form.Add(("password", password));
         joinSession = null;
         var started = await LaunchAsync([.. form], url => joinSession = SessionOf(url));
@@ -174,19 +174,23 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     string? joinSession;
 
+    /// <summary>How long a report may hold a start: the game waits for it (<see cref="GameLaunch.SpeciesReport"/>).</summary>
+    static readonly TimeSpan ReportWithin = TimeSpan.FromSeconds(5);
+
     static readonly System.Text.RegularExpressions.Regex SessionInUrl = new("/([0-9a-f]{40})/lang/");
 
     static string? SessionOf(string url) => SessionInUrl.Match(url) is { Success: true } m ? m.Groups[1].Value : null;
 
-    /// <summary>Tells the server, on <paramref name="path"/> (<see cref="ServerLaunchApi.LodgeJoin"/>: the game started for the join of <paramref name="session"/> has every lodge patch applied; <see cref="ServerLaunchApi.SpeciesContent"/>: the game of the start has the content folder mounted with the species fixes); a failure only leaves the server without the answer, which it takes as a no.</summary>
-    async Task ReportStartAsync(string path, string session)
+    /// <summary>Tells the server, on <paramref name="path"/> (<see cref="ServerLaunchApi.LodgeJoin"/>: the game started for the join of <paramref name="session"/> has every lodge patch applied; <see cref="ServerLaunchApi.SpeciesContent"/>: the game of the start has the content folder mounted with the species fixes, or <paramref name="ok"/> false: it does not); a failure or no answer within <see cref="ReportWithin"/> only leaves the server without the answer, which it takes as a no.</summary>
+    async Task ReportStartAsync(string path, string session, bool ok = true)
     {
         try
         {
+            using var timeout = new CancellationTokenSource(ReportWithin);
             using var request = cookie.Request(HttpMethod.Post, path);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
-            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("session", session), KeyValuePair.Create("ok", "1")]);
-            using var response = await http.SendAsync(request);
+            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("session", session), KeyValuePair.Create("ok", ok ? "1" : "0")]);
+            using var response = await http.SendAsync(request, timeout.Token);
             if (!response.IsSuccessStatusCode) log.LogWarning("The server refused {Path} ({Status})", path, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
@@ -226,10 +230,9 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 if (await GameLaunchOf(launch) is not { } game) return Result.Fail(Failed);
                 urlKnown?.Invoke(launch.Url);
                 // off the UI thread: the launcher may wait for Steam to sign in
-                var started = await Task.Run(() => bridge.StartGame(game));
-                // the game is patched at its start, so only now is known whether it has the content folder with the species fixes: the server sends the content's species to this start only then
-                if (started.Ok && bridge.SpeciesContent && SessionOf(launch.Url) is { } session) await ReportStartAsync(ServerLaunchApi.SpeciesContent, session);
-                return started;
+                // a game with a content folder to mount tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
+                if (SessionOf(launch.Url) is { } session) game = game with { SpeciesReport = ok => ReportStartAsync(ServerLaunchApi.SpeciesContent, session, ok).GetAwaiter().GetResult() };
+                return await Task.Run(() => bridge.StartGame(game));
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: "locked" })

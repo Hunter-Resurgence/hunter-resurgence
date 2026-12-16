@@ -368,7 +368,7 @@ mod tests {
     }
 
     #[test]
-    fn the_checks_and_the_writes_are_the_generators_at_several_images_and_pages() {
+    fn the_checks_and_the_writes_are_the_recorded_ones_at_several_images_and_pages() {
         let file = file();
         assert_eq!(
             file.checks
@@ -379,7 +379,7 @@ mod tests {
         );
         assert_eq!(4, file.slots.len());
         for case in &file.slots {
-            // the generator's names: the placeholder, then the new ones
+            // the recorded names: the placeholder, then the new ones
             let names: &'static [&'static str] = match case.names.len() {
                 2 => KNOWN.names,
                 9 => &NINE,

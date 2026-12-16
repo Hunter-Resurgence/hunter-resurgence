@@ -21,7 +21,7 @@ public class LauncherBridgeContractTests
         ILauncherBridge bridge = new BareBridge();
 
         Assert.False(bridge.JoinsLodges);
-        Assert.False(bridge.SpeciesContent);
+        Assert.False(bridge.HasContentFolder);
         Assert.False(bridge.AcceptsPayload);
         Assert.True(bridge.SteamInstalled);
         Assert.Null(bridge.ClosingGame);

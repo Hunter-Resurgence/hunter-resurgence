@@ -37,8 +37,28 @@ public static class HrCore
         public const uint DllsClean = 16;
         /// <summary>The staging profile: hr_core reads its content folder (<c>hunter-resurgence-staging\content</c>, <see cref="LauncherProfile.Folder"/>).</summary>
         public const uint Staging = 32;
-        /// <summary>Leaves out the antler colour place of the species fix for the content folder's species built on another: their antlers get the generic colours. No setting of the launcher sets it yet.</summary>
-        public const uint NoAntlerColour = 64;
+    }
+
+    /// <summary>Whether the profile's content folder (<c>%LOCALAPPDATA%\hunter-resurgence[-staging]\content</c>, the one hr_core mounts) holds an archive the game would find: the rule of hr_core's <c>content_folder</c> module, which this mirrors. Every level is looked into, a name that starts with a dot is skipped, a folder link is not followed, and an <c>.arc</c> (lower case) counts only with its <c>.tab</c> beside it. The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
+    internal static bool HasContent(string? localAppData, LauncherProfile profile)
+    {
+        if (string.IsNullOrEmpty(localAppData)) return false;
+        return Holds(Path.Combine(localAppData, profile.Folder, "content"));
+
+        static bool Holds(string dir)
+        {
+            try
+            {
+                foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
+                {
+                    if (e.Name.StartsWith('.')) continue;
+                    if (e is DirectoryInfo d) { if (!d.Attributes.HasFlag(FileAttributes.ReparsePoint) && Holds(d.FullName)) return true; }
+                    else if (e.Extension == ".arc" && File.Exists(Path.ChangeExtension(e.FullName, ".tab"))) return true;
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return false;
+        }
     }
 
     /// <summary>The block's <c>status</c>: the launcher waits for anything but <see cref="Pending"/> and <see cref="Running"/>.</summary>
@@ -76,9 +96,8 @@ public static class HrCore
     /// <summary>
     /// How a start went. <paramref name="Resumed"/>: the game runs (every other game was ended). <paramref name="Refused"/>: why the game was ended on purpose (the host patch's reason, or why hr_core could not run).
     /// <paramref name="CrashRedirected"/>: whether the crash reporter's call was retargeted, null when not tried. <paramref name="LodgePatches"/>: the three lodge patches all applied. <paramref name="Tampered"/>: the payload ended the start.
-    /// <paramref name="SpeciesContent"/>: the content folder is mounted with the three species fixes (the slots, the species built on another and the antler location) applied: hr_core mounts it only after them.
     /// </summary>
-    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false, bool SpeciesContent = false);
+    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false);
 
     /// <summary>
     /// Starts <paramref name="game"/> (created suspended) through hr_core (<paramref name="dll"/>, default <see cref="DllPath"/>), logs the report as each fix logged it before, and lets the game run. Every game that does not run
@@ -135,11 +154,11 @@ public static class HrCore
         if (!WriteBack(game, entry, [.. H("E9"), .. D(unchecked(code + StubAt - (entry + 5)))])) return Refuse("the jump to hr_core could not be written");
         var waited = Stopwatch.StartNew();
         if (!game.Resume()) return new(false);
-        return Answer(game, data, request.Host, log, within, waited);
+        return Answer(game, data, request, log, within, waited);
     }
 
     /// <summary>Waits for hr_core's status (<paramref name="waited"/> since the resume); on <see cref="Status.Done"/> logs the report and writes <c>go</c>.</summary>
-    static Outcome Answer(ISuspendedGame game, uint block, string? host, ILogger? log, TimeSpan within, Stopwatch waited)
+    static Outcome Answer(ISuspendedGame game, uint block, Request request, ILogger? log, TimeSpan within, Stopwatch waited)
     {
         uint status;
         for (; ; Thread.Sleep(Every))
@@ -151,7 +170,7 @@ public static class HrCore
         }
         return status switch
         {
-            Status.Done => Done(game, block, host, log, waited),
+            Status.Done => Done(game, block, request, log, waited),
             Status.Refused => Refuse(Report(game, block)?.FirstOrDefault(l => l is { Id: "host_patch", Kind: 'n' }).Why ?? "hr_core refused the start"),
             Status.LoadFailed => Refuse("hr_core.dll could not be loaded"),
             Status.Tampered => new Outcome(false, Tampered: true),
@@ -160,15 +179,17 @@ public static class HrCore
     }
 
     /// <summary>Logs the report, then lets hr_core return into the game (<c>go</c>).</summary>
-    static Outcome Done(ISuspendedGame game, uint block, string? host, ILogger? log, Stopwatch waited)
+    static Outcome Done(ISuspendedGame game, uint block, Request request, ILogger? log, Stopwatch waited)
     {
         if (Report(game, block) is not { } lines) return Refuse("hr_core's report could not be read");
-        foreach (var (id, kind, why) in lines) Tell(log, id, kind, why, host);
+        foreach (var (id, kind, why) in lines) Tell(log, id, kind, why, request.Host);
         log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
-        var species = Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder");
-        return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far"), SpeciesContent: species) : new(false);
+        // a game with a content folder to mount (the report has the folder patch applied or not, it is off without one) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
+        if (request.Launch?.SpeciesReport is { } report && lines.Any(l => l.Id == "content_folder" && l.Kind != 'o'))
+            report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder"));
+        return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far")) : new(false);
     }
 
     static Outcome Refuse(string why) => new(false, why);

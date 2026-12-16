@@ -32,7 +32,7 @@ public class ServerServersServiceTests
     {
         public List<string> Started { get; } = [];
         public bool JoinsLodges { get; set; }
-        public bool SpeciesContent { get; set; }
+        public bool HasContentFolder { get; set; }
         public bool AcceptsPayload { get; set; } = true;
         public bool WaitingForSteam => false;
         public void StartWithoutSteam() { }
@@ -220,27 +220,31 @@ public class ServerServersServiceTests
     }
 
     [Fact]
-    public async Task AnyStartReportsItsSessionWhenTheGameHasTheContentFoldersSpeciesAndOnlyThen()
+    public async Task EveryStartHandsTheGameTheReportOfItsSpeciesContentAndAJoinDeclaresItOnlyWithAContentFolder()
     {
+        // the launch the game gets can report, with the session of the launch URL and the answer; the report holds the start until the server answered
         var fake = new Fake(Answer);
-        var service = Make(fake, new Bridge { SpeciesContent = true });
-        Assert.True((await service.StartSingleAsync(2, 101, 540, 0)).Ok);
-        Assert.Equal([ServerLaunchApi.Launch, ServerLaunchApi.SpeciesContent], fake.Seen.Select(s => s.Path));
-        Assert.Equal((HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=1"), (fake.Seen[1].Method, fake.Seen[1].Cookie, fake.Seen[1].Body));
-        // a join says it once for each fact, the lodge patches and the species
-        var join = new Fake(Answer);
-        Assert.True((await Make(join, new Bridge { SpeciesContent = true, JoinsLodges = true }).JoinAsync(4000000002, 101, null, 4)).Ok);
-        Assert.Equal([ServerLaunchApi.Launch, ServerLaunchApi.SpeciesContent, ServerLaunchApi.LodgeJoin], join.Seen.Select(s => s.Path));
-
-        // a game without them, a start that failed and a report nobody answers: nothing is reported, and the start is not failed by it
-        var without = new Fake(Answer);
-        Assert.True((await Make(without, new Bridge()).StartSingleAsync(2, 101, 540, 0)).Ok);
-        Assert.Equal([ServerLaunchApi.Launch], without.Seen.Select(s => s.Path));
-        var failed = new Fake(Answer);
-        Assert.False((await Make(failed, new Bridge { SpeciesContent = true, Next = Result.Fail("Launch.Failed") }).StartSingleAsync(2, 101, 540, 0)).Ok);
-        Assert.DoesNotContain(failed.Seen, s => s.Path == ServerLaunchApi.SpeciesContent);
+        var bridge = new Bridge();
+        Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 540, 0)).Ok);
+        Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));  // nothing reported by the service itself
+        bridge.Launches[0].SpeciesReport!(true);
+        bridge.Launches[0].SpeciesReport!(false);
+        Assert.Equal([ServerLaunchApi.Launch, ServerLaunchApi.SpeciesContent, ServerLaunchApi.SpeciesContent], fake.Seen.Select(s => s.Path));
+        Assert.Equal([(HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=1"), (HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=0")],
+            fake.Seen.Skip(1).Select(s => (s.Method, s.Cookie, s.Body)));
+        // a start that does not call it (no content folder, another exe) reports nothing; a report nobody answers does not throw
         var silent = new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? throw new HttpRequestException("down") : Answer(r));
-        Assert.True((await Make(silent, new Bridge { SpeciesContent = true }).StartSingleAsync(2, 101, 540, 0)).Ok);
+        var quiet = new Bridge();
+        Assert.True((await Make(silent, quiet).StartSingleAsync(2, 101, 540, 0)).Ok);
+        quiet.Launches[0].SpeciesReport!(true);
+
+        // a join declares species content only when this PC has a content folder with an archive: the most it knows before the start
+        var join = new Fake(Answer);
+        Assert.True((await Make(join, new Bridge { HasContentFolder = true }).JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&lang=en_US", join.Seen[0].Body);
+        var without = new Fake(Answer);
+        Assert.True((await Make(without, new Bridge()).JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&lang=en_US", without.Seen[0].Body);
     }
 
     [Theory]
@@ -545,7 +549,7 @@ public class ServerServersServiceTests
         var service = Make(fake, bridge);
         Assert.True((await service.JoinAsync(4000000002, 101, "letmein", 4)).Ok);
         Assert.True((await service.JoinAsync(4000000001, -501, null, 0)).Ok);
-        Assert.Equal(["mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&password=letmein&lang=en_US", "mp=join&network_id=4000000001&tent=501&loadout=0&host_tent=1&species_content=1&lang=en_US"], fake.Seen.Select(s => s.Body));
+        Assert.Equal(["mp=join&network_id=4000000002&lodge=101&loadout=4&password=letmein&lang=en_US", "mp=join&network_id=4000000001&tent=501&loadout=0&host_tent=1&lang=en_US"], fake.Seen.Select(s => s.Body));
         Assert.Equal(2, bridge.Started.Count);
     }
 

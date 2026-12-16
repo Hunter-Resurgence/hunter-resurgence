@@ -237,20 +237,6 @@ public class DirectStartTests
         Assert.False(b.JoinsLodges);
     }
 
-    // the species report follows the same rule as the lodge one: what the process of THIS start has
-    [Fact]
-    public void AStartThatIsNotPatchedNeverInheritsTheLastStartsSpeciesContent()
-    {
-        using var pc = new Pc();
-        pc.Direct = () => { GameProcess.SpeciesContent = true; return pc.Session(200); };
-        var b = pc.Bridge();
-        Assert.True(b.StartGame("srv://x").Ok);
-        Assert.True(b.SpeciesContent);
-        pc.Direct = () => pc.Session(200);
-        Assert.True(b.StartGame("srv://x").Ok);
-        Assert.False(b.SpeciesContent);
-    }
-
     [Fact]
     public async Task ADirectGameThatNeverOpensAWindowIsEndedAndNotStartedAgain()
     {

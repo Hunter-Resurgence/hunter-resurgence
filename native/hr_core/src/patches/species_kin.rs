@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn the_places_and_the_writes_are_the_generators_at_several_images_pages_and_ids() {
+    fn the_places_and_the_writes_are_the_recorded_ones_at_several_images_pages_and_ids() {
         let file: File = serde_json::from_str(include_str!(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/tests_data/vectors/species.json"

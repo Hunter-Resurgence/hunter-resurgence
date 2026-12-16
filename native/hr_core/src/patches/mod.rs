@@ -211,7 +211,12 @@ pub fn apply_all(
             } else {
                 Err("the species slots are not applied".into())
             };
-            let location = antler_location::AntlerLocation::KNOWN.apply(game);
+            // the location is loaded only when the folder will be mounted: no species write without the rest
+            let location = if slots.is_ok() && kin.is_ok() {
+                antler_location::AntlerLocation::KNOWN.apply(game)
+            } else {
+                Err("the species slots and kin are not both applied".into())
+            };
             let missing = [&slots, &kin, &location]
                 .into_iter()
                 .find_map(|o| o.as_ref().err().cloned());
@@ -519,8 +524,8 @@ mod tests {
         let kin = species_kin::SpeciesKin::KNOWN.sites[0].at as usize;
         let bound = antler_location::AntlerLocation::KNOWN.checks[1].0 as usize;
         for (broken, expected) in [
-            (slots, ['n', 'n', 'a']),
-            (kin, ['a', 'n', 'a']),
+            (slots, ['n', 'n', 'n']),
+            (kin, ['a', 'n', 'n']),
             (bound, ['a', 'a', 'n']),
         ] {
             let mut g = content_game();
@@ -539,6 +544,11 @@ mod tests {
             // the game's folder site is untouched: the game starts without the content
             let site = IMAGE + content_folder::ContentFolder::KNOWN.site;
             assert!(g.writes.iter().all(|(a, _)| *a != site));
+            // nor is the antler location loaded when the fixes before it are not applied
+            if broken != bound {
+                let at = IMAGE + antler_location::AntlerLocation::KNOWN.bound;
+                assert!(g.writes.iter().all(|(a, _)| *a != at));
+            }
         }
         // the kin fix does not even try without the slots
         let mut g = content_game();
@@ -547,6 +557,17 @@ mod tests {
         assert_eq!("the species slots are not applied", report[1].2);
         let kin_site = IMAGE + species_kin::SpeciesKin::KNOWN.sites[0].at;
         assert!(g.writes.iter().all(|(a, _)| *a != kin_site));
+    }
+
+    #[test]
+    fn the_kin_species_are_in_the_room_the_slots_make() {
+        let count = species_slots::SpeciesSlots::KNOWN.count();
+        // the placeholder child is the first of the new ids; a kin species is one after it
+        let placeholder = count - species_slots::SpeciesSlots::KNOWN.names.len();
+        for kin in species_kin::SpeciesKin::KNOWN.kin {
+            let kin = usize::from(*kin);
+            assert!(kin > placeholder && kin < count, "{kin}");
+        }
     }
 
     #[test]
