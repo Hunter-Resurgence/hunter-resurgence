@@ -37,6 +37,8 @@ public static class HrCore
         public const uint DllsClean = 16;
         /// <summary>The staging profile: hr_core reads its content folder (<c>hunter-resurgence-staging\content</c>, <see cref="LauncherProfile.Folder"/>).</summary>
         public const uint Staging = 32;
+        /// <summary>No content folder is looked at (<see cref="LauncherProfile.Root"/> is set: the tests' sandbox, which never reads the Windows user's folders): the content folder patch reports off.</summary>
+        public const uint NoContent = 64;
     }
 
     /// <summary>What hr_core finds in the profile's content folder (<c>hunter-resurgence[-staging]\content</c> below the Windows user's local application data folder): <see cref="Found"/> an archive it will mount, <see cref="Nothing"/>, or <see cref="Refused"/> (a link anywhere, a name or path the game's calls cannot take).</summary>
@@ -49,7 +51,8 @@ public static class HrCore
     internal static Content ContentIn(string? localAppData, LauncherProfile profile)
     {
         const int MaxPathBytes = 200, Longest = 259;
-        if (string.IsNullOrEmpty(localAppData)) return Content.Nothing;
+        // a profile with a root is the tests' sandbox: hr_core is told not to look (Flag.NoContent), so there is no content
+        if (string.IsNullOrEmpty(localAppData) || profile.Root is not null) return Content.Nothing;
         if (!Path.IsPathFullyQualified(localAppData)) return Content.Refused;
         var profileDir = Path.Combine(localAppData, profile.Folder);
         var dir = Path.Combine(profileDir, "content");

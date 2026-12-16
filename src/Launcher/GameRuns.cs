@@ -117,10 +117,10 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>Whether the last <see cref="Patch"/> on this thread was ended by the payload because it found the game's memory changed (<see cref="HrCore.Status.Tampered"/>); cleared by each <see cref="Patch"/>.</summary>
     [ThreadStatic] internal static bool Tampered;
 
-    /// <summary>The launch block's flags for a start: the choices, and <see cref="HrCore.Flag.Staging"/> for the staging profile only.</summary>
+    /// <summary>The launch block's flags for a start: the choices, <see cref="HrCore.Flag.Staging"/> for the staging profile only and <see cref="HrCore.Flag.NoContent"/> for a profile with a <see cref="LauncherProfile.Root"/> (the tests' sandbox, which never reads the Windows user's folders).</summary>
     internal static uint Flags(bool direct, bool frameless, bool compression, bool reporterOff, bool dllsClean, LauncherProfile profile) =>
         (direct ? HrCore.Flag.Direct : 0) | (frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0) | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0)
-        | (profile.Staging ? HrCore.Flag.Staging : 0);
+        | (profile.Staging ? HrCore.Flag.Staging : 0) | (profile.Root is not null ? HrCore.Flag.NoContent : 0);
 
     /// <summary>
     /// Patches the known exe started suspended and resumes it: hr_core applies the patches in the game's own process (<see cref="HrCore"/>, <paramref name="dll"/>: its DLL, default <see cref="HrCore.DllPath"/>), with the server's
