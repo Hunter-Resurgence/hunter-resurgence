@@ -383,6 +383,29 @@ public class PhotoStoreWritesTests : StateTestBase
     }
 
     [Fact]
+    public void AnOwnAvatarIsLookedForOnceEvery4HoursAndAMissingOneEveryTime()
+    {
+        var now = 1_000_000.0;
+        state.Clock = () => now;
+        state.Store.SetAvatar(ME, $"{BASE}/photos/{ME}/avatar.jpg", null);
+        memory.Write(ME, State.ImportedAvatar, new byte[] { 1 });
+        for (var shown = 0; shown < 100; shown++)
+        {
+            Assert.NotNull(state.AvatarUrl(ME, "https://site.test"));
+            now += 108;  // 100 pages in 3 hours
+        }
+        Assert.Equal(1, memory.Calls("Stat"));
+        now += 3600;  // 4 hours after the first look
+        Assert.NotNull(state.AvatarUrl(ME, "https://site.test"));
+        Assert.Equal(2, memory.Calls("Stat"));
+        memory.Delete(ME, State.ImportedAvatar);
+        now += 4 * 3600;
+        Assert.Null(state.AvatarUrl(ME, "https://site.test"));
+        Assert.Null(state.AvatarUrl(ME, "https://site.test"));
+        Assert.Equal(4, memory.Calls("Stat"));
+    }
+
+    [Fact]
     [Trait("Category", "Integration")]
     public async Task AFailedStoreWriteIsAServerErrorOnTheRouteNotANotFound()
     {

@@ -117,8 +117,8 @@ public class PhotoStoreSettingsTests : IDisposable
     public void ABlockIsTheBucketWithTheFolderBehindItAndOnlyForTheSettingsOwnDataFolder()
     {
         var settings = Load(Minimal(Block()));
-        Assert.IsType<FallbackPhotoStore>(PhotoStores.Open(settings.Cfg, settings.DataDir));
-        Assert.IsType<FallbackPhotoStore>(PhotoStores.Open(settings.Cfg, settings.DataDir + Path.DirectorySeparatorChar));
+        Assert.IsType<FallbackPhotoStore>(Assert.IsType<KnownNamesPhotoStore>(PhotoStores.Open(settings.Cfg, settings.DataDir)).Inner);
+        Assert.IsType<FallbackPhotoStore>(Assert.IsType<KnownNamesPhotoStore>(PhotoStores.Open(settings.Cfg, settings.DataDir + Path.DirectorySeparatorChar)).Inner);
         // a command that works on a scratch copy of the database (boards-check, campaign-check) never reaches the real pictures
         Assert.IsType<DiskPhotoStore>(PhotoStores.Open(settings.Cfg, Path.Combine(tmp, "scratch")));
     }
@@ -140,7 +140,7 @@ public class PhotoStoreSettingsTests : IDisposable
         using var host = new ProgramHost();
         Assert.IsType<DiskPhotoStore>(host.Open().Photos);
         host.Config["photo_store"] = Block();
-        Assert.IsType<FallbackPhotoStore>(host.Open().Photos);
+        Assert.IsType<FallbackPhotoStore>(Assert.IsType<KnownNamesPhotoStore>(host.Open().Photos).Inner);
     }
 
     [Fact]

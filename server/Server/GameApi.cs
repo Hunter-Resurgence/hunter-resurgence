@@ -92,7 +92,7 @@ public static class GameApi
               .Body<byte[]>("image/jpeg").Produces(200, contentType: "application/json").Produces(404, contentType: "application/json").Produces(413, contentType: "application/json");
             var photo = Handle(game, r =>
                 r.Method is "GET" or "HEAD" && r.Path.StartsWith(State.PHOTO_PREFIX, StringComparison.Ordinal)
-                && s.PhotoBytes(r.Path) is { } bytes
+                && s.PhotoBytes(r.Path, knownOnly: true) is { } bytes
                     ? new(200, [("Content-Type", "image/jpeg"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox")], bytes, "state")  // a restored file is whatever its zip held: never run as a page
                     : null);
             gs.MapGet(State.PHOTO_PREFIX + "{**name}", photo)

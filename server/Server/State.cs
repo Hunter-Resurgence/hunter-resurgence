@@ -879,7 +879,17 @@ public sealed partial class State
     /// <summary>The data folder (where the database is): the local trophy shots' `shots/` and the volume whose free space gates them are there.</summary>
     readonly string dataFolder;
     /// <summary>Where the players' pictures are stored (#1843); the local `photos` folder unless the caller sets another store.</summary>
-    public IPhotoStore Photos { get; init; }
+    public IPhotoStore Photos
+    {
+        get => photos;
+        init
+        {
+            photos = value;
+            (value as KnownNamesPhotoStore)?.Bind(Store);  // its changes are counted in this database, where the other processes' are looked for
+        }
+    }
+
+    IPhotoStore photos = null!;
 
     readonly JsonObject application;
     readonly JsonArray avatars;  // the `avatars.json` list (Avatar/getAvatars): [{id, url, ...}]
@@ -3507,8 +3517,10 @@ public sealed partial class State
         return PhotoStores.ValidName(name) && !Store.Hidden(account) && (viewer == account || !GameAvatarName.IsMatch(name) || IsCurrentAvatar(account, name)) ? (account, name) : null;
     }
 
-    /// <summary>The bytes of <see cref="PhotoRef"/>'s picture; null for a refused name, a hidden or not-current one and a picture that is not stored. A store that fails throws: a failing bucket is a server error, never a missing picture.</summary>
-    public byte[]? PhotoBytes(string path, long? viewer = null) => PhotoRef(path, viewer) is var (account, name) ? Photos.Read(account, name) : null;
+    /// <summary>The bytes of <see cref="PhotoRef"/>'s picture; null for a refused name, a hidden or not-current one and a picture that is not stored. A store that fails throws: a failing bucket is a server error, never a missing picture.
+    /// `knownOnly` (the game's host, open to anyone): a name the account has none of (<see cref="PhotoKnown"/>) is null with no read, which a bucket would bill.</summary>
+    public byte[]? PhotoBytes(string path, long? viewer = null, bool knownOnly = false) =>
+        PhotoRef(path, viewer) is var (account, name) && (!knownOnly || PhotoKnown(account, name)) ? Photos.Read(account, name) : null;
 
     // ---- Python dict/str semantics on JSON values
 
