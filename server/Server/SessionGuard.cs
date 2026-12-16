@@ -297,7 +297,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
             var window = stepBack && (k0.Back is not { } f || at - f > BackSeconds) ? at : k0.Back;  // the first step back of the last 10 minutes
             var exp = proof == DeviceKeys.Proof.Valid ? DeviceKeys.Expiry(bound) : 0;
             var k1 = proof == DeviceKeys.Proof.Valid ? k0 with { Valid = at, Since = null, Last = at, LastValid = true, Exp = Math.Max(k0.Exp, exp), Back = exp > k0.Exp ? null : k0.Back }
-                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? (restart ? null : at), Last = at, LastValid = false, Back = window };
+                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? (restart ? null : at), Last = at, LastValid = restart && k0.LastValid, Back = window };  // an ignored straggler leaves the last request's state as it was
             both = k1.Valid is { } v && k1.Bare is { } b && Math.Abs(v - b) < KeyBothSeconds;
             lone = !both && k1.Since is { } since && at - since >= KeyBothSeconds;
             if (both) keyUses.Remove(s.Hash);

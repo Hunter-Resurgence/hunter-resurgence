@@ -156,7 +156,7 @@ public static class DeviceKeys
             {
                 state.Guard.Log($"session guard: account {s.Account}, session {s.Hash[..8]}, a launcher asks to bind a session without a kind that the website served, not bound");
                 if (state.Guard.Once("key website " + s.Hash, 86400))
-                    state.Guard.Raise(s.Account, "\U0001F511", "Launcher asks to bind a session the website served", s.Created, new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn), [("browser", s.Label), ("now", "not bound: a copied launcher cookie used on the website, or a website session")]);
+                    state.Guard.Raise(s.Account, "\U0001F511", "Launcher asks to bind a session the website served", s.Created, new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn, Launcher: StatsApi.LauncherOf(r.Header("User-Agent"))), [("browser", s.Label), ("now", "not bound: a copied launcher cookie used on the website, or a website session")]);
             }
             return Json(404, new() { ["status"] = "off" });
         }
@@ -169,7 +169,7 @@ public static class DeviceKeys
         if (!bind && s.KeyJkt is not null && s.KeyJkt != key.Jkt) return Json(409, new() { ["status"] = "bind" });  // an unbound session binds here, as at /auth/device/bind: the launcher's first fetch of a session made without a key is one request, not a 409 and a bind
         if (!state.Guard.Once("nonce " + nonce, NonceSeconds)) return Json(400, new() { ["status"] = "invalid" });  // a nonce signs once
         var kind = Kind(F("kind"));
-        var evidence = new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn);
+        var evidence = new SessionGuard.Evidence(r.Method + " " + r.Path, r.Ip, r.Country, r.Asn, Launcher: StatsApi.LauncherOf(r.Header("User-Agent")));
         var rebind = s.KeyJkt != key.Jkt;
         if (rebind && s.KeyJkt is not null && s.Rekeyed is { } at && now - at < RekeyDays * 86400L)
         {
