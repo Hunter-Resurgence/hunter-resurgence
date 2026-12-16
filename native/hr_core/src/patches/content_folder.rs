@@ -25,8 +25,6 @@ pub fn folder(staging: bool) -> String {
 }
 /// Every call the game makes with a path of the folder has room for 260 bytes: the folder, a subfolder and a file's name.
 const MAX_PATH_BYTES: usize = 200;
-/// The deepest subfolder looked into for an archive (the game walks all of them).
-const DEPTH: u32 = 8;
 
 impl ContentFolder {
     pub const KNOWN: Self = Self {
@@ -90,23 +88,30 @@ pub fn resolve(local_app_data: Option<OsString>, staging: bool) -> Folder {
         return Ok(None);
     };
     let dir = Path::new(&base).join(folder(staging));
-    if !holds_archive(&dir, DEPTH) {
+    if !holds_archive(&dir) {
         return Ok(None);
     }
     ansi(&dir).map(Some)
 }
 
-/// Whether a file with the extension the game mounts (`arc`, in lower case) is in `dir` or below it.
-fn holds_archive(dir: &Path, depth: u32) -> bool {
+/// Whether the game's walk of `dir` would find an archive: as it does, every level is looked into, a name that starts with `.` is skipped, and an `.arc` (lower case) counts only with its `.tab` beside it
+/// (the game skips an archive without its table silently). A link to a folder is not followed.
+fn holds_archive(dir: &Path) -> bool {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return false;
     };
     entries.flatten().any(|e| {
+        let name = e.file_name();
+        if name.as_encoded_bytes().first() == Some(&b'.') {
+            return false;
+        }
         let path = e.path();
-        if path.is_dir() {
-            depth > 0 && holds_archive(&path, depth - 1)
-        } else {
-            path.extension() == Some(OsStr::new("arc"))
+        match e.file_type() {
+            Ok(t) if t.is_dir() => holds_archive(&path),
+            Ok(t) if t.is_file() => {
+                path.extension() == Some(OsStr::new("arc")) && path.with_extension("tab").is_file()
+            }
+            _ => false,
         }
     })
 }
@@ -333,6 +338,17 @@ mod tests {
         fn file_in(&self, staging: bool, relative: &str) {
             let path = self.0.join(folder(staging)).join(relative);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, b"x").unwrap();
+            // an archive comes with its table
+            if path.extension() == Some(OsStr::new("arc")) {
+                std::fs::write(path.with_extension("tab"), b"x").unwrap();
+            }
+        }
+
+        /// A file with no table beside it.
+        fn alone(&self, relative: &str) {
+            let path = self.0.join(folder(false)).join(relative);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, b"x").unwrap();
         }
     }
@@ -359,6 +375,21 @@ mod tests {
         dir.file("UPPER.ARC");
         dir.file("sub/archive.arc.bak");
         assert_eq!(Ok(None), resolve(dir.local_app_data(), false));
+        // the game's own walk: an archive without its table is skipped, and so is a name that starts with a dot, or anything below one
+        dir.alone("lonely.arc");
+        dir.file(".hidden.arc");
+        dir.file(".hidden/pack.arc");
+        dir.file("sub/.pack.arc");
+        assert_eq!(Ok(None), resolve(dir.local_app_data(), false));
+        dir.file("sub/pack.arc");
+        assert!(matches!(resolve(dir.local_app_data(), false), Ok(Some(_))));
+    }
+
+    #[test]
+    fn an_archive_deeper_than_any_fixed_depth_is_found() {
+        let dir = Dir::new("deeper");
+        dir.file("a/b/c/d/e/f/g/h/i/j/k/pack.arc");
+        assert!(matches!(resolve(dir.local_app_data(), false), Ok(Some(_))));
     }
 
     #[test]
@@ -398,6 +429,40 @@ mod tests {
             resolve(dir.local_app_data(), true)
         );
         assert!(matches!(resolve(dir.local_app_data(), false), Ok(Some(_))));
+    }
+
+    /// A non-ASCII folder that exists: its path is the 8.3 name of the same folder, plain ASCII; on a volume with 8.3 names off the refusal is reported instead and the test says it was skipped.
+    #[cfg(windows)]
+    #[test]
+    fn a_non_ascii_folder_is_given_by_its_short_name() {
+        let base =
+            std::env::temp_dir().join(format!("hr-content-{}-\u{fc}ser", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let dir = base.join(folder(false));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("pack.arc"), b"x").unwrap();
+        std::fs::write(dir.join("pack.tab"), b"x").unwrap();
+        let got = resolve(Some(base.clone().into_os_string()), false);
+        match got {
+            Ok(Some(path)) => {
+                assert!(path.is_ascii() && !path.ends_with(b"\\"));
+                let short = std::path::PathBuf::from(String::from_utf8(path).unwrap());
+                assert_ne!(short, dir);
+                assert_eq!(
+                    std::fs::canonicalize(&dir).unwrap(),
+                    std::fs::canonicalize(&short).unwrap()
+                );
+            }
+            Err(why) => eprintln!("skipped: this volume has no 8.3 names ({why})"),
+            other => panic!("{other:?}"),
+        }
+        if let Err(why) = resolve(Some(base.clone().into_os_string()), false) {
+            assert_eq!(
+                "the folder's path has characters the game cannot read and no short name",
+                why
+            );
+        }
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]

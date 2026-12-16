@@ -117,12 +117,17 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>Whether the last <see cref="Patch"/> on this thread was ended by the payload because it found the game's memory changed (<see cref="HrCore.Status.Tampered"/>); cleared by each <see cref="Patch"/>.</summary>
     [ThreadStatic] internal static bool Tampered;
 
+    /// <summary>The launch block's flags for a start: the choices, and <see cref="HrCore.Flag.Staging"/> for the staging profile only.</summary>
+    internal static uint Flags(bool direct, bool frameless, bool compression, bool reporterOff, bool dllsClean, LauncherProfile profile) =>
+        (direct ? HrCore.Flag.Direct : 0) | (frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0) | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0)
+        | (profile.Staging ? HrCore.Flag.Staging : 0);
+
     /// <summary>
     /// Patches the known exe started suspended and resumes it: hr_core applies the patches in the game's own process (<see cref="HrCore"/>, <paramref name="dll"/>: its DLL, default <see cref="HrCore.DllPath"/>), with the server's
     /// <paramref name="launch"/> (its seed, launch id and payload) and time (<paramref name="now"/>), and the launcher logs each outcome as before. In a direct start (<paramref name="direct"/>: the name the game has built in and the one to use) the host patch comes first and must hold: when it refuses,
     /// the game is ended, never resumed, and the reason returned. Then the other fixes hr_core applies (docs/hr-core.md): the frameless start patch in a Borderless start only (<see cref="Frameless"/>), in a direct start only the key binding patch and the decompression patch
     /// (<paramref name="compression"/>: its remote switch; when off the log says so and its places are not even read) and, when the start's arguments turn the crash reporter off (<paramref name="reporterOff"/>), its redirect
-    /// (<paramref name="dllsClean"/>: the reporter's two DLLs are the clean files, <see cref="HrCore.ReporterDlls"/>), each on its own: one that does not apply is logged and the game starts without it.
+    /// (<paramref name="dllsClean"/>: the reporter's two DLLs are the clean files, <see cref="HrCore.ReporterDlls"/>), and, whatever the start, the content folder patch only when the profile's content folder (<see cref="LauncherProfile.Folder"/>, hr_core is told the profile with <see cref="HrCore.Flag.Staging"/>) holds an archive (otherwise it reports off and the game starts as it is), each on its own: one that does not apply is logged and the game starts without it.
     /// Only the host patch's refusal, hr_core missing or silent, and a payload that finds the game's memory changed end the game on purpose; every other patch that does not apply is logged and the game starts as it is, or with a harmless part of it (the joint guard's remove jump alone changes nothing that works today).
     /// A game that is not resumed, whatever the reason (a refusal, a failed resume, an exception), is ended: it is never left suspended. Redirected: whether the crash reporter's call was retargeted (written and read back); null when the redirect was not tried.
     /// </summary>
@@ -130,9 +135,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         GameLaunch? launch = null, long now = 0, string? dll = null)
     {
         LodgePatches = Tampered = false;
-        var flags = (direct is null ? 0 : HrCore.Flag.Direct) | (Frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0)
-            | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0)
-            | (LauncherProfile.Current.Staging ? HrCore.Flag.Staging : 0);
+        var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, LauncherProfile.Current);
         var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now), log, dll);
         (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
         return (outcome.Resumed, outcome.Refused, outcome.CrashRedirected);

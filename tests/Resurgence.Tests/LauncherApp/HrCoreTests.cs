@@ -412,6 +412,17 @@ public class HrCoreTests
         Assert.False(game.Killed);
     }
 
+    // the content folder of the staging profile is told to hr_core with a flag, and only for that profile
+    [Fact]
+    public void TheStagingFlagIsSetForTheStagingProfileOnly()
+    {
+        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(false)));
+        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression | HrCore.Flag.Staging, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(true)));
+        Assert.Equal(HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true)));
+        Assert.Equal(0u, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false)));
+        Assert.Equal(32u, HrCore.Flag.Staging);
+    }
+
     static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
         "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "frameless_start", "key_bindings", "decompression", "crash_redirect", "content_folder", "log_lock", "payload"];
 
@@ -504,7 +515,8 @@ public class HrCoreTests
         var (probe, dll) = (Path.Combine(release, "hr_core_probe.exe"), Path.Combine(release, "hr_core.dll"));
         using var dir = new TempDir("hr-core-probe-");
         var marker = Path.Combine(dir.Path, "ran");
-        ProcessStartInfo Info() => new(probe, $"\"{marker}\"") { WorkingDirectory = dir.Path };
+        // hr_core reads %LOCALAPPDATA% for the content folder: the probe gets the temporary folder's, never the player's (#1833)
+        ProcessStartInfo Info() => new(probe, $"\"{marker}\"") { WorkingDirectory = dir.Path, Environment = { ["LOCALAPPDATA"] = dir.Path } };
         Assert.NotNull(HrCore.ExportRva(dll, "init"));
 
         var log = new LogLines();
