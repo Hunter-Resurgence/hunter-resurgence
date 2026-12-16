@@ -1719,6 +1719,39 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Empty(alerts);
     }
 
+    [Theory]
+    [InlineData(true)]   // signed in by 0.64.1, bound 13 s later by the 0.68.0 it updated to
+    [InlineData(false)]  // made before the kinds, bound by the launcher's first proof fetch (#1821)
+    public async Task TestRestartsOfTheNewLauncherOnASessionItBoundAfterAnOlderOneRaiseNoKeyAlert(bool signedInByTheOldOne)
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        string cookie;
+        if (signedInByTheOldOne) cookie = await SignInWith(null, agent: Launcher064);
+        else
+        {
+            var account = state.Store.NextServerId();
+            state.CreateAccount(account, "Old", null);
+            cookie = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));
+        }
+        for (var i = 0; i < 3; i++, now += 30) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);
+        now += 13;
+        foreach (var minutes in new[] { 0, 3, 4 })  // the first start of the new launcher after the update, two restarts a few minutes later
+        {
+            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);
+            now += 1;
+            var proof = ProofOf((await Prove(cookie, key, agent: Launcher068)).Reply);
+            Assert.Equal(200, (await Use(cookie, proof)).Status);
+            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);  // sent before the proof, reaches the server after a request that carries it
+            for (var i = 0; i < minutes * 2 + 2; i++, now += 30) Assert.Equal(200, (await Use(cookie, proof)).Status);
+        }
+        Assert.NotNull(state.Store.FindWebSession(cookie)!.KeyJkt);
+        Assert.Empty(alerts);
+    }
+
     [Fact]
     public async Task TestAFreshSignInWithItsKeyGetsItsProofInBackgroundWithoutA409OrAnAlert()
     {
@@ -1791,6 +1824,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         for (var i = 0; i < 3; i++, now += 3700) Assert.Equal(404, (await DevicePost(stolen, "/auth/device/refresh", agent: Launcher068)).Status);  // the owner's launcher, every hour
         var alert = Assert.Single(alerts);
         Assert.Contains("Launcher asks to bind a session the website served", alert);
+        Assert.Contains("0.68.0", alert);  // every alert that names a route names the launcher version
         now += 86400;
         Assert.Equal(404, (await DevicePost(stolen, "/auth/device/refresh", agent: Launcher068)).Status);
         Assert.Equal(2, alerts.Count);
@@ -1808,16 +1842,16 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         using var third = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var cookie = await SignInWith(first);
 
-        Assert.Equal(200, (await Prove(cookie, second, "/auth/device/bind")).Reply.Status);  // the key was lost (a new PC, a reset TPM): taken once
-        Assert.Contains(alerts, a => a.Contains("\U0001F511") && a.Contains("Session bound from two devices \u2014 new key taken (once in 30 days)"));
+        Assert.Equal(200, (await Prove(cookie, second, "/auth/device/bind", Launcher068)).Reply.Status);  // the key was lost (a new PC, a reset TPM): taken once
+        Assert.Contains(alerts, a => a.Contains("\U0001F511") && a.Contains("Session bound from two devices \u2014 new key taken (once in 30 days)") && a.Contains("0.68.0"));
         now += 3700;  // the account's alert of the hour is over
         for (var i = 0; i < 3; i++)  // a launcher asking again with its refused key: one alert a day
         {
-            var refused = (await Prove(cookie, third, "/auth/device/bind")).Reply;
+            var refused = (await Prove(cookie, third, "/auth/device/bind", Launcher068)).Reply;
             Assert.Equal((409, "refused"), (refused.Status, Status(refused)));
             now += 3700;
         }
-        Assert.Single(alerts, a => a.Contains("new key refused"));
+        Assert.Single(alerts, a => a.Contains("new key refused") && a.Contains("0.68.0"));
         Assert.Equal(200, (await Prove(cookie, second)).Reply.Status);  // the session keeps the key it took
         Assert.Equal(409, (await Prove(cookie, first)).Reply.Status);
 

@@ -824,6 +824,109 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void LauncherStartsMinutesApartRaiseNoAlertEvenWhenARequestWithoutTheNewProofReachesTheServerAfterIt()
+    {
+        var cookie = Bound(Account());
+        var proof = Proof(cookie);
+        for (var i = 0; i < 4; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: proof));
+        foreach (var minutes in new[] { 4.0, 5, 6 })  // an update's restart, the player's own 4 minutes later, another 5 and 6 minutes after
+        {
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: "pending"));  // the new process's first request, before its first proof
+            now += 1;
+            proof = Proof(cookie);
+            Guard.Proved(Store.Hash(cookie));  // the key signed it
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: proof));
+            Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: "pending"));  // a request sent before the proof that reached the server after it
+            for (var i = 0; i < minutes * 2; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: proof));
+        }
+        Assert.Empty(alerts);
+        Assert.True(Alive(cookie));
+    }
+
+    [Fact]
+    public void ALauncherThatEndsWithinSecondsOfItsStartLeavesNoLackOfProofForTheNextStartToAlertOn()
+    {
+        var cookie = Bound(Account());
+        var proof = Proof(cookie);
+        for (var i = 0; i < 4; i++, now += 30) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: proof));
+        for (var start = 0; start < 3; start++, now += 400)  // a start, closed before its first poll: only `pending` requests, then the proof
+        {
+            for (var i = 0; i < 6; i++) Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: "pending"));
+            now += 1;
+            Guard.Proved(Store.Hash(cookie));
+        }
+        Assert.Empty(alerts);
+    }
+
+    [Fact]
+    public void ACopyNamingAnOlderLauncherAndSendingNoProofStillAlertsAloneAndNextToTheLauncher()
+    {
+        var cookie = Bound(Account());
+        var proof = Proof(cookie);
+        for (var i = 0; i < 10; i++, now += 30) Before(cookie, "/auth/me", agent: Launcher, bound: proof);
+        for (var i = 0; i < 20; i++, now += 30) Before(cookie, "/auth/me", agent: OldLauncher);  // the launcher closed, the copy goes on: 10 minutes without a key
+        Assert.Contains("Session used without its key", Assert.Single(alerts));
+        Assert.Contains("0.67.0", alerts[0]);  // the alert names the launcher version of the request
+
+        alerts.Clear();
+        now += 86400;
+        cookie = Bound(Account());
+        proof = Proof(cookie);
+        for (var i = 0; i < 18; i++, now += 30)  // the launcher polls with its live proof, the copy sends no cookie between
+        {
+            Before(cookie, "/auth/me", agent: Launcher, bound: proof);
+            Before(cookie, "/auth/me", agent: OldLauncher);
+        }
+        Assert.Contains("not live after a live one", Assert.Single(alerts));
+        Assert.Contains("0.67.0", alerts[0]);
+    }
+
+    [Fact]
+    public void APendingIgnoredInsideTheWindowLeavesTheNextStepBackOutsideItCounted()
+    {
+        foreach (var straggler in new[] { false, true })
+        {
+            alerts.Clear();
+            now += 86400;
+            var cookie = Bound(Account());
+            Guard.Proved(Store.Hash(cookie));
+            var live = Proof(cookie);
+            now += 1;
+            Before(cookie, "/auth/me", agent: Launcher, bound: live);
+            now += 1;
+            if (straggler) Before(cookie, "/auth/me", agent: Launcher, bound: "pending");  // inside the minute: ignored, and it must change nothing for the next request
+            now += 63;  // the window is over
+            Before(cookie, "/auth/me", agent: Launcher, bound: Proof(cookie, ago: 1000));  // a step back
+            now += 30;
+            Before(cookie, "/auth/me", agent: Launcher, bound: live);
+            now += 95;
+            Before(cookie, "/auth/me", agent: Launcher, bound: Proof(cookie, ago: 1000));  // and a second one, 125 s after the first
+            Assert.Contains("not live after a live one", Assert.Single(alerts));  // with and without the straggler
+        }
+    }
+
+    [Fact]
+    public void ACopiedCookieWithAnOldProofOrPendingStillAlertsWhateverLauncherItNames()
+    {
+        foreach (var agent in new[] { Launcher, OldLauncher })
+        {
+            alerts.Clear();
+            var cookie = Bound(Account());
+            Guard.Proved(Store.Hash(cookie));  // the launcher's start, long before the copy
+            now += 120;
+            var live = Proof(cookie);
+            for (var i = 0; i < 10; i++, now += 30)  // the copy sends an old proof (or `pending`) between the launcher's requests, which carry the live one
+            {
+                Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: Launcher, bound: live));
+                Assert.Equal(SessionGuard.Outcome.Pass, Before(cookie, "/auth/me", agent: agent, bound: i % 2 == 0 ? Proof(cookie, ago: 1000) : "pending"));
+            }
+            Assert.Contains("Session sends a proof that is not live after a live one", Assert.Single(alerts));
+            Assert.Contains(agent == Launcher ? "0.68.0" : "0.67.0", alerts[0]);
+            Assert.True(Alive(cookie));  // alert only
+        }
+    }
+
+    [Fact]
     public void ASessionMadeBeforeTheKindsIsMarkedAWebsitesOnlyWhenTheWebsiteServesIt()
     {
         var launchers = Session(Account(), kind: null);
