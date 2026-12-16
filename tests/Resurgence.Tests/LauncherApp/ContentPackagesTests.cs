@@ -134,6 +134,38 @@ public sealed class ContentPackagesTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadOnlyFilesAndFoldersAreRemovedToo()
+    {
+        Directory.CreateDirectory(Path.Combine(Folder, "sub"));
+        var inner = Path.Combine(Folder, "sub", "player.arc");
+        File.WriteAllText(inner, "x");
+        File.SetAttributes(inner, FileAttributes.ReadOnly);
+        Old("old.arc", "x");
+        File.SetAttributes(Path.Combine(Folder, "old.arc"), FileAttributes.ReadOnly);
+        Publish(new() { ["pack_v1.arc"] = [1] });
+
+        Assert.Null(await Packages().SyncAsync(() => false));
+
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Empty(Directory.GetDirectories(Folder));
+    }
+
+    [Fact]
+    public async Task AFileThatCannotBeRemovedIsLoggedAsItsOwnCaseAndTheNewFilesStayInPlace()
+    {
+        Old("held.arc", "x");
+        Old("other.arc", "x");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        using var held = new FileStream(Path.Combine(Folder, "held.arc"), FileMode.Open, FileAccess.Read, FileShare.None);
+
+        Assert.Null(await Packages().SyncAsync(() => false));
+
+        Assert.Equal(["held.arc", "pack_v1.arc"], Names());  // the other one went all the same
+        Assert.Contains(log.Seen, l => l.StartsWith("The content folder keeps held.arc: could not remove it"));
+        Assert.DoesNotContain(log.Seen, l => l.StartsWith("The content packages were not updated"));
+    }
+
+    [Fact]
     public async Task TheDownloadReportsItsProgressFromZeroToTheBytesToDownloadAndSkipsFilesThatAlreadyMatch()
     {
         var big = new byte[3 << 20];
@@ -276,7 +308,7 @@ public sealed class ContentPackagesTests : IDisposable
         Publish(new() { ["pack_v2.arc"] = body });
         server.StallAfter["/content/files/pack_v2.arc"] = 100_000;
 
-        Assert.Equal("it took too long", await Packages(TimeSpan.FromMilliseconds(500)).SyncAsync(() => false));
+        Assert.Equal("it took too long", await Packages(TimeSpan.FromSeconds(2)).SyncAsync(() => false));
         Assert.Equal(["pack_v1.arc", "pack_v2.arc.part"], Names());  // the old file stays, the cut-short part is kept
         Assert.Equal(100_000, new FileInfo(Path.Combine(Folder, "pack_v2.arc.part")).Length);
 

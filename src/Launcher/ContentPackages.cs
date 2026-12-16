@@ -89,11 +89,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             // every file has been checked: now they take their places
             foreach (var f in missing) File.Move(Part(f), Path.Combine(folder, f.Name!), overwrite: true);
             var wanted = files.Select(f => f.Name!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos().Where(e => !wanted.Contains(e.Name)).ToList())
-            {
-                if (entry is DirectoryInfo dir) dir.Delete(true); else entry.Delete();
-                log?.LogInformation("Removed from the content folder: {File}", entry.Name);
-            }
+            foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos().Where(e => !wanted.Contains(e.Name)).ToList()) Remove(entry);
             if (missing.Count > 0) log?.LogInformation("The content packages are up to date: {Count} file(s) downloaded, {Total} in the list", missing.Count, files.Count);
             return null;
         }
@@ -104,6 +100,25 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             log?.LogWarning("The content packages were not updated, the old files stay and the game starts: {Why}", why);
             return why;
         }
+    }
+
+    /// <summary>Deletes a file or a folder with everything in it, read-only ones too. The new files are in place by now, so a failure (a file another program holds open) is only logged and the rest goes on.</summary>
+    void Remove(FileSystemInfo entry)
+    {
+        try
+        {
+            if (entry is DirectoryInfo dir)
+            {
+                foreach (var inside in dir.EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 })) Writable(inside);
+                Writable(dir);
+                dir.Delete(true);
+            }
+            else { Writable(entry); entry.Delete(); }
+            log?.LogInformation("Removed from the content folder: {File}", entry.Name);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The content folder keeps {File}: could not remove it: {Why}", entry.Name, e.Message); }
+
+        static void Writable(FileSystemInfo i) { if (i.Attributes.HasFlag(FileAttributes.ReadOnly)) i.Attributes &= ~FileAttributes.ReadOnly; }
     }
 
     string Part(ListedFile f) => Path.Combine(folder, f.Name + ".part");
