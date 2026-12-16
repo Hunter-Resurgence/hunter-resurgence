@@ -649,6 +649,8 @@ To build one, write a `settings.json` with the keys of the release's "Write sett
 
 Tests: `LauncherProfileTests` (every staging name differs and the real launcher's are unchanged; only `staging` selects the profile; a staging build without `graphics_file` names no graphics file; the clean-up leaves the other profile's launcher alone; `null` values in `settings.json` read as missing; `profile-check.ps1` on a tab after the colon, the value on the next line, an escaped key, UTF-16, another value, no key and an unreadable file).
 
+**The tests never touch a player's data** (#1833): `tests/Resurgence.Tests/Sandbox.cs` makes `LauncherProfile.Current` a profile with a temporary `Root` before the first test, so the data folder, log, session, report folder and browser folder of every test are under it (removed at the end of the run) and no device key is made or opened (a test's request goes unbound). `LauncherProfileTests` fails the run when `Prefs.DefaultPath`, the launcher log or the report folder resolve outside it.
+
 ## Install, update and the link
 
 - **Velopack** (`Program.cs`) runs first in `Main`: it handles the install, update and uninstall steps of the Setup and applies an update that was downloaded earlier when the launcher starts. A launcher that was not installed by the Setup (`dotnet run`, an unpacked build) never updates itself and shows no update.
