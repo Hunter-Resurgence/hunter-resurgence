@@ -815,6 +815,16 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.EndsWith(" payload none", log[^1]);
     }
 
+    [Fact]
+    public async Task AFileThatIsNoPayloadIsNeitherNamedNorServed()
+    {
+        byte[] notABlob = "just some other file"u8.ToArray();  // a wrong path, such as a settings file, must not be published
+        var reply = await Launch(null, prepare: () => state.LaunchPayload = new(PayloadFileOf(notABlob), 1));
+        Assert.Equal(200, reply.Status);
+        Assert.Null(Body(reply)["payload"]);
+        Assert.Equal(404, (await Fetch(Convert.ToHexStringLower(SHA256.HashData(notABlob)), file: notABlob)).Status);
+    }
+
     async Task<Reply> Fetch(string sha256, bool signedIn = true, byte[]? file = null)
     {
         await using var server = await Start();

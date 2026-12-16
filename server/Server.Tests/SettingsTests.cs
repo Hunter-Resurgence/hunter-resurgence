@@ -524,11 +524,11 @@ public class SettingsTests : IDisposable
     {
         Assert.Null(Load(Minimal()).Cfg["launch_payload"]);
         var o = Minimal();
-        o["launch_payload"] = new JsonObject { ["file"] = "payload.bin", ["version"] = 4294967295 };
+        o["launch_payload"] = new JsonObject { ["file"] = "payload.bin", ["version"] = int.MaxValue };
         var set = Load(o).Cfg["launch_payload"]!;
-        Assert.Equal((Path.Combine(tmp, "payload.bin"), 4294967295), ((string)set["file"]!, (long)set["version"]!));
+        Assert.Equal((Path.Combine(tmp, "payload.bin"), (long)int.MaxValue), ((string)set["file"]!, (long)set["version"]!));
         foreach (var bad in new JsonNode[] { "payload.bin", new JsonObject { ["file"] = "p.bin" }, new JsonObject { ["version"] = 1 }, new JsonObject { ["file"] = "", ["version"] = 1 },
-                     new JsonObject { ["file"] = "p.bin", ["version"] = -1 }, new JsonObject { ["file"] = "p.bin", ["version"] = 4294967296 }, new JsonObject { ["file"] = "p.bin", ["version"] = "1" },
+                     new JsonObject { ["file"] = "p.bin", ["version"] = -1 }, new JsonObject { ["file"] = "p.bin", ["version"] = 2147483648 }, new JsonObject { ["file"] = "p.bin", ["version"] = "1" },
                      new JsonObject { ["file"] = "p.bin", ["version"] = 1, ["key"] = "x" } })
         {
             o["launch_payload"] = bad.DeepClone();
