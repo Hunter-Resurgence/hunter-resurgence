@@ -256,6 +256,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>A játék rendszergazdai jogokkal fut. Zárd be a Feladatkezelőből, vagy indítsd a launchert rendszergazdaként.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>A játék bezárása…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Az előző játék bezárása…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Játéktartalom letöltése… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>A játék nem található. Ellenőrizd a mappáját a beállításokban.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>A játékot nem sikerült elindítani.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát a "Program futtatása rendszergazdaként" mellől (a "Beállítások módosítása minden felhasználóhoz" alatt is), majd indítsd újra.</value></data>

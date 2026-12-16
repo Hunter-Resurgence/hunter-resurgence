@@ -422,7 +422,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         lastStartMode = null;
         StartStateChanged?.Invoke();
         // the content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages); a failure is logged and the start goes on with the files there are; ponytail: a first download holds this start (5 minutes at most)
-        if (content is not null) Task.Run(() => content.SyncAsync(() => isRunning(g.ClientExe))).GetAwaiter().GetResult();
+        if (content is not null) Task.Run(() => SyncContent(content, g.ClientExe)).GetAwaiter().GetResult();
         // #1637: the game folder gets DXVK's files, or loses them, for this start; the decision holds for the whole start (the retry without Steam too). Before the graphics file is written: it holds at most 4x MSAA when the start runs on DXVK (#1679)
         dxvkPlan = dxvk?.Prepare(Path.GetDirectoryName(g.ClientExe)!);
         // a DLL of the launcher's that nobody checked and that cannot be removed: the game does not start on it, the player tries again
@@ -607,6 +607,16 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         }
         log?.LogWarning("Close the game: the client still runs ({Why})", denied ? "access denied" : "not ended");
         return Result.Fail(denied ? "Launch.CloseDenied" : "Launch.CloseFailed");
+    }
+
+    /// <summary>The content download of this start for the status line; null when none runs.</summary>
+    public ContentDownload? ContentDownload => download?.Value;
+    volatile System.Runtime.CompilerServices.StrongBox<ContentDownload>? download;
+
+    async Task SyncContent(ContentPackages packages, string exe)
+    {
+        try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }); }
+        finally { if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke(); }
     }
 
     /// <summary>A text key while a start waits for the previous game or "Close the game" works; null otherwise.</summary>

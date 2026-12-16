@@ -256,6 +256,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Gra działa z uprawnieniami administratora. Zamknij ją w Menedżerze zadań lub uruchom launcher jako administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zamykanie gry…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zamykanie poprzedniej gry…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Pobieranie zawartości gry… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Nie znaleziono gry. Sprawdź jej folder w ustawieniach.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Nie udało się uruchomić gry.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Nie udało się uruchomić gry: Windows wymaga dla niej uprawnień administratora. Otwórz Właściwości pliku programu gry, kartę Zgodność, odznacz "Uruchom ten program jako administrator" (także w "Zmień ustawienia dla wszystkich użytkowników") i uruchom grę ponownie.</value></data>

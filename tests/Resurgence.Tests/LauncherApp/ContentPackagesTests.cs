@@ -71,6 +71,31 @@ public sealed class ContentPackagesTests : IDisposable
     }
 
     [Fact]
+    public async Task TheDownloadReportsItsProgressFromZeroToTheBytesToDownloadAndSkipsFilesThatAlreadyMatch()
+    {
+        var big = new byte[3 << 20];
+        Old("same.arc", "kept");
+        Publish(new() { ["pack_v2.arc"] = big, ["same.arc"] = Encoding.UTF8.GetBytes("kept") });
+        var seen = new List<(long Done, long Total)>();
+
+        Assert.Null(await Packages().SyncAsync(() => false, (done, total) => seen.Add((done, total))));
+
+        Assert.Equal((0, big.Length), seen[0]);
+        Assert.Equal((big.Length, big.Length), seen[^1]);
+        Assert.All(seen, s => Assert.Equal(big.Length, s.Total));  // the file that matched is not in the total
+        Assert.Equal(seen.OrderBy(s => s.Done), seen);
+    }
+
+    [Fact]
+    public async Task NothingIsReportedWhenNothingHasToBeDownloaded()
+    {
+        PublishList("""{"packages":[]}"""u8.ToArray());
+        var seen = 0;
+        Assert.Null(await Packages().SyncAsync(() => false, (_, _) => seen++));
+        Assert.Equal(0, seen);
+    }
+
+    [Fact]
     public async Task AListSignedWithAnotherKeyIsRefusedAndNothingChanges()
     {
         Old("pack_v1.arc", "old");

@@ -60,8 +60,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         return files.Count > MaxFiles ? throw new InvalidDataException($"the list has {files.Count} files, at most {MaxFiles} are allowed") : files;
     }
 
-    /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was.</summary>
-    public async Task<string?> SyncAsync(Func<bool> gameRunning)
+    /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was. <paramref name="progress"/> gets the bytes done and the bytes to download when a download starts and then about once per MiB.</summary>
+    public async Task<string?> SyncAsync(Func<bool> gameRunning, Action<long, long>? progress = null)
     {
         // the game keeps its archives open for the whole session
         if (gameRunning()) { log?.LogInformation("The content packages are not checked: a game runs"); return "a game runs"; }
@@ -75,10 +75,13 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             if (!key.VerifyData(list, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)) throw new CryptographicException("the list's signature is not valid");
             var files = Parse(list);
             Directory.CreateDirectory(folder);
-            foreach (var f in files.Where(f => !Matches(Path.Combine(folder, f.Name!), f)))
+            var missing = files.Where(f => !Matches(Path.Combine(folder, f.Name!), f)).ToList();
+            var (done, total) = (0L, missing.Sum(f => f.Size));
+            if (total > 0) progress?.Invoke(0, total);
+            foreach (var f in missing)
             {
                 parts.Add(Path.Combine(folder, f.Name + ".part"));
-                await Download(f, parts[^1], ct);
+                await Download(f, parts[^1], ct, n => { done += n; if (done == total || (done - n) >> 20 != done >> 20) progress?.Invoke(done, total); });
             }
             // every file has been checked: now they take their places
             foreach (var part in parts) File.Move(part, part[..^".part".Length], overwrite: true);
@@ -122,7 +125,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    async Task Download(ListedFile f, string part, CancellationToken ct)
+    async Task Download(ListedFile f, string part, CancellationToken ct, Action<int> read)
     {
         using var answer = await http.GetAsync("/content/files/" + f.Name, HttpCompletionOption.ResponseHeadersRead, ct);
         answer.EnsureSuccessStatusCode();
@@ -135,6 +138,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             for (int n; (n = await body.ReadAsync(buffer, ct)) > 0;)
             {
                 total += n;
+                read(n);
                 if (total > f.Size) throw new InvalidDataException($"{f.Name} is longer than the list says");
                 hash.AppendData(buffer, 0, n);
                 await output.WriteAsync(buffer.AsMemory(0, n), ct);

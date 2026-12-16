@@ -8,12 +8,13 @@ namespace Resurgence.Services.Mocks;
 /// Steam states of a start (docs/website.md#starting-without-steam): "steam:none" (Steam is not installed: the start goes on without it at once) and "steam:wait" (Steam is not signed in: the start waits for it 20 seconds or until "Start without Steam"); "check:steam" is the first one.
 /// "launch:nodirect", "launch:unknown" and "launch:refused": the starts the direct connection refuses (no name announced, a copy of the game the launcher does not know, the host patch refused).
 /// States of a game that is closing (docs/website.md#the-game-check): "leftover:wait" (a start waits 10 seconds for the previous game, "Closing the previous game…", then goes on, without Steam as "steam:none"; Close the game works as slowly), and with the game running "close:slow" (Close the game
-/// works 10 seconds, then the game is closed), "close:denied" (then it says the game runs with administrator rights), and "close:stuck" (then it says Windows could not end it).</param>
+/// works 10 seconds, then the game is closed), "close:denied" (then it says the game runs with administrator rights), and "close:stuck" (then it says Windows could not end it).
+/// "content:download": a start shows "Downloading game content… (12 / 85 MB)" for 10 seconds (<see cref="Pause"/>), then goes on, without Steam as "steam:none".</param>
 public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? mock = null) : ILauncherBridge
 {
     const string Steam = @"C:\Program Files (x86)\Steam\steamapps\common\Hunter", Chosen = @"D:\Games\Hunter";
 
-    string? check = mock switch { { } m when m.StartsWith("check:") => m[6..], "close:slow" or "close:denied" or "close:stuck" => "running", "leftover:wait" => "steam-none", "steam:wait" => "steam", "steam:none" => "steam-none", _ => null };
+    string? check = mock switch { { } m when m.StartsWith("check:") => m[6..], "close:slow" or "close:denied" or "close:stuck" => "running", "leftover:wait" or "content:download" => "steam-none", "steam:wait" => "steam", "steam:none" => "steam-none", _ => null };
     readonly ManualResetEventSlim skipWait = new();
 
     public Task<IReadOnlyList<InstallCheck>> CheckInstallAsync() => Task.FromResult(Checks());
@@ -90,6 +91,13 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
         // the starts the direct connection refuses: no name announced, a copy of the game the launcher does not know, the host patch refused
         if (mock switch { "launch:nodirect" => "Launch.NoDirect", "launch:unknown" => "Launch.UnknownGame", "launch:refused" => "Launch.Unsupported", _ => null } is { } refused) return Result.Fail(refused);
         if (mock == "leftover:wait") Closing("Launch.ClosingPrevious").GetAwaiter().GetResult(); // off the UI thread, like the real wait
+        if (mock == "content:download")
+        {
+            ContentDownload = new(12 << 20, 85 << 20);
+            StartStateChanged?.Invoke();
+            Thread.Sleep(Pause);
+            ContentDownload = null;
+        }
         LastStartMode = null; // as the launcher: this start has no mode yet
         StartStateChanged?.Invoke();
         if (mock == "steam:wait" && check == "steam")
@@ -114,6 +122,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
         return Result.Success;
     }
     public string? ClosingGame { get; private set; }
+    public ContentDownload? ContentDownload { get; private set; }
     /// <summary>The game "closes" for <see cref="Pause"/>, then the state is gone again.</summary>
     async Task Closing(string text)
     {

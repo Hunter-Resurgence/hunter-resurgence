@@ -256,6 +256,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Het spel draait met beheerdersrechten. Sluit het af via Taakbeheer of start de launcher als beheerder.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Het spel wordt gesloten…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Het vorige spel wordt gesloten…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Spelinhoud downloaden… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Het spel is niet gevonden. Controleer de map in de instellingen.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Het spel kon niet worden gestart.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Het spel kon niet worden gestart: Windows vereist er beheerdersrechten voor. Open de Eigenschappen van het programmabestand van het spel, tabblad Compatibiliteit, schakel "Dit programma als beheerder uitvoeren" uit (ook onder "Instellingen voor alle gebruikers wijzigen") en start opnieuw.</value></data>

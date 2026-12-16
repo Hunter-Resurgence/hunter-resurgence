@@ -256,6 +256,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>O jogo está a ser executado com direitos de administrador. Feche-o através do Gestor de Tarefas ou inicie o launcher como administrador.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>A fechar o jogo…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>A fechar o jogo anterior…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>A transferir o conteúdo do jogo… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Jogo não encontrado. Verifique a pasta dele nas definições.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Não foi possível iniciar o jogo.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Não foi possível iniciar o jogo: o Windows exige direitos de administrador para o mesmo. Abra as Propriedades do ficheiro de programa do jogo, separador Compatibilidade, desmarque "Executar este programa como administrador" (também em "Alterar definições para todos os utilizadores") e inicie de novo.</value></data>

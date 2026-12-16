@@ -65,10 +65,12 @@ public interface ILauncherBridge
     bool WaitingForSteam { get; }
     /// <summary>Ends the wait at once: this start goes on without Steam.</summary>
     void StartWithoutSteam();
-    /// <summary>Raised when <see cref="WaitingForSteam"/>, <see cref="ClosingGame"/>, or <see cref="LastStartMode"/> changes (any thread).</summary>
+    /// <summary>Raised when <see cref="WaitingForSteam"/>, <see cref="ClosingGame"/>, <see cref="ContentDownload"/>, or <see cref="LastStartMode"/> changes (any thread).</summary>
     event Action? StartStateChanged;
     /// <summary>The text key of what the launcher is closing now: <c>Launch.ClosingPrevious</c> while a start waits for a game without a window to exit, <c>Launch.Closing</c> while <see cref="CloseGameAsync"/> works; null otherwise. Raises <see cref="StartStateChanged"/>.</summary>
     string? ClosingGame => null;
+    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs. Raises <see cref="StartStateChanged"/> when it changes.</summary>
+    ContentDownload? ContentDownload => null;
     /// <summary>"steam" or "nosteam" for the last start, null before any. A start that quit with 16010 (Steam missing) and was tried again reads "nosteam".</summary>
     string? LastStartMode { get; }
     /// <summary>Builds the problem report zip (never throws; a missing file is listed as missing).</summary>
@@ -84,3 +86,6 @@ public interface ILauncherBridge
     /// <summary>The fix of the <c>display</c> check (<c>fix-display</c>): writes the display's current mode into the graphics file that is full screen at a mode the display does not offer. A failure is a <see cref="Result"/> whose Error is a text key (<c>GameSettings.*</c>).</summary>
     Result FixDisplay();
 }
+
+/// <summary>The content download of a start: the bytes done of the bytes to download.</summary>
+public readonly record struct ContentDownload(long Done, long Total);
