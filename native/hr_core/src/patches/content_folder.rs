@@ -560,32 +560,24 @@ mod tests {
         }
     }
 
-    /// The base is the Windows known folder, whatever the environment says, for both profiles.
+    /// The base is the Windows known folder, whatever the environment says. Only the base is asked for: the user's own content folder is never looked at by a test.
     #[cfg(windows)]
     #[test]
     fn the_base_is_the_known_folder_and_not_the_environment() {
         let known = local_app_data().expect("no known folder");
         assert!(Path::new(&known).is_absolute());
         let saved = std::env::var_os("LOCALAPPDATA");
+        let elsewhere = OsString::from(r"C:\somewhere\else");
         // SAFETY: no other test of this crate reads or writes the variable.
-        unsafe { std::env::set_var("LOCALAPPDATA", r"C:\somewhere\else") };
-        let (after, live, staging) = (
-            local_app_data(),
-            resolve(local_app_data(), false),
-            resolve(local_app_data(), true),
-        );
+        unsafe { std::env::set_var("LOCALAPPDATA", &elsewhere) };
+        let after = local_app_data();
         match saved {
             // SAFETY: as above.
             Some(v) => unsafe { std::env::set_var("LOCALAPPDATA", v) },
             None => unsafe { std::env::remove_var("LOCALAPPDATA") },
         }
         assert_eq!(Some(known.clone()), after);
-        // whatever the player's own folders hold, a result is one of the known folder's, never one under the environment's value
-        for (result, staging) in [(live, false), (staging, true)] {
-            if let Ok(Some(path)) = result {
-                assert!(is_folder(&path, &Path::new(&known).join(folder(staging))));
-            }
-        }
+        assert_ne!(elsewhere, known);
     }
 
     /// A non-ASCII folder that exists: its path is the 8.3 name of the same folder, plain ASCII; on a volume with 8.3 names off the refusal is reported instead and the test says it was skipped.
@@ -740,7 +732,7 @@ mod tests {
         assert!(resolve(last.local_app_data(), false).is_err());
     }
 
-    /// A linked `.tab` or `.arc` does not count; a file link needs a right some PCs do not give, and the test says it was skipped then.
+    /// A linked `.tab` or `.arc` does not count: whenever the link was made the mount is refused. A file link needs a right some PCs do not give (error 1314), and only that error skips the test.
     #[cfg(windows)]
     #[test]
     fn a_linked_table_or_archive_does_not_count() {
@@ -749,12 +741,16 @@ mod tests {
         for (linked, other) in [("pack.tab", "pack.arc"), ("pack.arc", "pack.tab")] {
             let dir = Dir::new("flink");
             std::fs::write(dir.content().join(other), b"x").unwrap();
-            if let Err(e) = std::os::windows::fs::symlink_file(
+            match std::os::windows::fs::symlink_file(
                 real.content().join(linked),
                 dir.content().join(linked),
             ) {
-                eprintln!("skipped: no right to make file links ({e})");
-                return;
+                Ok(()) => {}
+                Err(e) if e.raw_os_error() == Some(1314) => {
+                    eprintln!("skipped: no right to make file links ({e})");
+                    return;
+                }
+                Err(e) => panic!("the link could not be made: {e}"),
             }
             let Err(why) = resolve(dir.local_app_data(), false) else {
                 panic!("a linked {linked} was accepted")

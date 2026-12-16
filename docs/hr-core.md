@@ -85,6 +85,7 @@ A seed that is not 16 bytes stays zeros; a text that is not ASCII or longer than
 | 8 reporter off | the start's arguments turn the crash reporter off (`-nosentry`) |
 | 16 DLLs clean | the crash reporter's two DLLs are the clean files |
 | 32 staging | the launcher's staging profile: the content folder is `hunter-resurgence-staging\content` (the data folder's name of the profile) |
+| 64 no content | no content folder is looked at: the content folder fix reports `o` (set by the launcher's tests, whose sandbox must not read the Windows user's folders; the launcher itself never sets it) |
 
 ## The report
 

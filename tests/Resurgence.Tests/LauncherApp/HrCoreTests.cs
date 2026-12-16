@@ -420,7 +420,10 @@ public class HrCoreTests
         Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression | HrCore.Flag.Staging, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(true)));
         Assert.Equal(HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true)));
         Assert.Equal(0u, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false)));
-        Assert.Equal(32u, HrCore.Flag.Staging);
+        // a profile with a Root (the tests' sandbox) never lets hr_core read the Windows user's folders; the real launcher has none
+        Assert.Equal(HrCore.Flag.NoContent, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false, "sandbox")));
+        Assert.Equal(HrCore.Flag.NoContent | HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true, "sandbox")));
+        Assert.Equal((32u, 64u), (HrCore.Flag.Staging, HrCore.Flag.NoContent));
     }
 
     static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
@@ -515,7 +518,7 @@ public class HrCoreTests
         var (probe, dll) = (Path.Combine(release, "hr_core_probe.exe"), Path.Combine(release, "hr_core.dll"));
         using var dir = new TempDir("hr-core-probe-");
         var marker = Path.Combine(dir.Path, "ran");
-        // hr_core looks at the Windows user's content folder (the known local app data folder, as the launcher does; read only, nothing is written there): the sandbox's Root cannot move it
+        // the sandbox profile (Root set) tells hr_core not to look at the Windows user's content folder (#1833)
         ProcessStartInfo Info() => new(probe, $"\"{marker}\"") { WorkingDirectory = dir.Path };
         Assert.NotNull(HrCore.ExportRva(dll, "init"));
 

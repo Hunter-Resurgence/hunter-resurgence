@@ -37,6 +37,8 @@ public static class HrCore
         public const uint DllsClean = 16;
         /// <summary>The staging profile: hr_core reads its content folder (<c>hunter-resurgence-staging\content</c>, <see cref="LauncherProfile.Folder"/>).</summary>
         public const uint Staging = 32;
+        /// <summary>No content folder is looked at (<see cref="LauncherProfile.Root"/> is set: the tests' sandbox, which never reads the Windows user's folders): the content folder patch reports off.</summary>
+        public const uint NoContent = 64;
     }
 
     /// <summary>The block's <c>status</c>: the launcher waits for anything but <see cref="Pending"/> and <see cref="Running"/>.</summary>
