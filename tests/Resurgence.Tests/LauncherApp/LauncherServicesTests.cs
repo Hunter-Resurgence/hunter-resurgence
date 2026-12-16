@@ -5,7 +5,7 @@ namespace Resurgence.Tests.LauncherApp;
 /// <summary>The launcher's service provider builds with scope validation, each page's language switcher reloads through that page's NavigationManager, and each page has its own dialog slot.</summary>
 public class LauncherServicesTests
 {
-    // Set is never called: it writes the real launcher.json and changes the culture of the process
+    // Set is never called: it changes the culture of the process
     [Fact]
     public void TheLanguageSwitcherReloadsThroughItsOwnPagesNavigationManager()
     {
