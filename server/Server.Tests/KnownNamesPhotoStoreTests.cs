@@ -41,7 +41,7 @@ public class KnownNamesPhotoStoreTests
         Assert.False(known.Has(1, "a.jpg"));
         Assert.Equal(1, known.DeleteAccount(1));
         Assert.Empty(known.Names(1, ""));
-        Assert.Equal(1, memory.Calls("List"));
+        Assert.Equal(3, memory.Calls("List"));  // the first, and one after each delete, which drops the list instead of editing it
     }
 
     [Fact]
@@ -96,6 +96,29 @@ public class KnownNamesPhotoStoreTests
     }
 
     [Fact]
+    public async Task AListingThatFailsFailsTheRequestsWaitingForItWithoutListingAgain()
+    {
+        var slow = new SlowList(memory) { Fail = true };
+        var known = new KnownNamesPhotoStore(slow, () => clock);
+        var started = 0;
+        var asks = Enumerable.Range(0, 10).Select(i => Task.Factory.StartNew(() =>
+        {
+            Interlocked.Increment(ref started);
+            return known.Has(1, $"x{i}.jpg");
+        }, TaskCreationOptions.LongRunning)).ToArray();  // own threads: a busy pool must not make one arrive after the failure
+        slow.Listed.Wait();
+        while (Volatile.Read(ref started) < 10) await Task.Delay(10);
+        await Task.Delay(300);
+        slow.Release.Set();
+        foreach (var ask in asks)
+            await Assert.ThrowsAsync<IOException>(() => ask);
+        Assert.Equal(1, memory.Calls("List"));  // not one timeout per request in turn
+        slow.Fail = false;
+        Assert.False(known.Has(1, "x.jpg"));  // a later request tries again
+        Assert.Equal(2, memory.Calls("List"));
+    }
+
+    [Fact]
     public void ANameOnTheListThatReadsBackEmptyDropsTheList()
     {
         memory.Write(1, "a.jpg", Bytes);
@@ -112,13 +135,14 @@ public class KnownNamesPhotoStoreTests
     sealed class SlowList(MemoryPhotoStore inner) : IPhotoStore
     {
         public readonly ManualResetEventSlim Listed = new(false), Release = new(false);
+        public volatile bool Fail;
 
         public IReadOnlyList<PhotoInfo> List(long account, string prefix = "")
         {
             var seen = inner.List(account, prefix);
             Listed.Set();
             Release.Wait();
-            return seen;
+            return Fail ? throw new IOException("bucket unreachable") : seen;
         }
 
         public PhotoInfo? Stat(long account, string name) => inner.Stat(account, name);
@@ -254,6 +278,7 @@ public class UnknownPictureNamesTests : StateTestBase, IAsyncLifetime
         slow.Release.Set();
         await delete;  // counted second, and takes the name off the list it finds
         Assert.True(running.Has(Owner, "kills_x.jpg"));
+        Assert.Equal(["kills_x.jpg"], running.Names(Owner, "kills_"));
     }
 
     /// <summary>A delete that has run in the store but has not answered yet.</summary>
