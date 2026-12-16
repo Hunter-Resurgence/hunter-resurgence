@@ -47,7 +47,7 @@ public static class HrCore
     /// <summary>Whether this PC has content the game will mount: hr_core's rules (<c>content_folder::resolve</c>), which this mirrors and the cases in <c>native/hr_core/tests_data/vectors/content_walk.json</c> pin on both sides (hr_core is 32-bit and runs inside the game, so the launcher cannot call it). The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
     internal static bool HasContent(string? localAppData, LauncherProfile profile) => ContentIn(localAppData, profile) == Content.Found;
 
-    /// <summary>The walk of <c>content_folder::resolve</c>: nothing without a base or a folder; refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), its path is too long or has no ASCII spelling (its short name), or anywhere below <c>content</c> a link, a name with other than ASCII characters (dot names too), a folder with a path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive whose path is. Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth, names that start with a dot skipped.</summary>
+    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link, a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder with no ASCII spelling (its short name, under 200 bytes). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
     internal static Content ContentIn(string? localAppData, LauncherProfile profile)
     {
         const int MaxPathBytes = 200, Longest = 259;
@@ -62,44 +62,54 @@ public static class HrCore
             if (!info.Exists) return Content.Nothing;
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return Content.Refused;
         }
+        var walk = new Walk();
+        if (!Scan(dir, 0, walk)) return Content.Refused;
+        if (!walk.Pair) return Content.Nothing;
+        if (walk.Unspellable) return Content.Refused;
         var text = IsAscii(dir) ? dir : ShortName(dir);
         if (text is null) return Content.Refused;
         text = text.TrimEnd('\\', '/');
-        if (text.Length >= MaxPathBytes) return Content.Refused;
-        return Scan(dir, text.Length);
+        return text.Length >= MaxPathBytes || text.Length + walk.Longest > Longest ? Content.Refused : Content.Found;
 
         static bool IsAscii(string t) => t.All(c => c < 128);
 
-        static Content Scan(string dir, int textLength)
+        // false: refused
+        static bool Scan(string dir, int below, Walk walk)
         {
-            if (textLength + 4 > Longest) return Content.Refused;
-            var found = false;
             try
             {
                 foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
                 {
-                    if (e.Attributes.HasFlag(FileAttributes.ReparsePoint) || !IsAscii(e.Name)) return Content.Refused;
+                    if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
                     if (e.Name.StartsWith('.')) continue;
-                    var child = textLength + 1 + e.Name.Length;
+                    var at = below + 1 + e.Name.Length;
                     if (e is DirectoryInfo d)
                     {
-                        switch (Scan(d.FullName, child))
-                        {
-                            case Content.Refused: return Content.Refused;
-                            case Content.Found: found = true; break;
-                        }
+                        walk.Longest = Math.Max(walk.Longest, at + 4);
+                        walk.Unspellable |= !IsAscii(e.Name);
+                        if (!Scan(d.FullName, at, walk)) return false;
                     }
-                    else if (e.Extension == ".arc" && File.Exists(Path.ChangeExtension(e.FullName, ".tab")))
+                    else if (e.Extension == ".arc")
                     {
-                        if (child > Longest) return Content.Refused;
-                        found = true;
+                        // the table is looked at without following a link
+                        FileAttributes table;
+                        try { table = File.GetAttributes(Path.ChangeExtension(e.FullName, ".tab")); }
+                        catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
+                        if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
+                        if (table.HasFlag(FileAttributes.Directory)) continue;
+                        walk.Pair = true;
+                        walk.Longest = Math.Max(walk.Longest, at);
+                        walk.Unspellable |= !IsAscii(e.Name);
                     }
                 }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Content.Refused; }
-            return found ? Content.Found : Content.Nothing;
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+            return true;
         }
     }
+
+    /// <summary>What a walk of the content found: an archive with its table, the longest path below the folder's own the game's calls are given (the <c>\*.*</c> pattern of each folder, each archive's name) and a folder or archive the walk reaches whose name is not ASCII.</summary>
+    sealed class Walk { public bool Pair, Unspellable; public int Longest = 4; }
 
     /// <summary>The 8.3 name of a folder whose path has other than ASCII characters, null when it has none or it is not ASCII (the game's calls take ANSI text).</summary>
     static string? ShortName(string path)

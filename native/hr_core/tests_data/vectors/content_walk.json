@@ -105,26 +105,6 @@
    "expect": "refused"
   },
   {
-   "name": "a name that is not ASCII",
-   "files": [
-    "pack.arc",
-    "é.txt"
-   ],
-   "alone": [],
-   "links": [],
-   "expect": "refused"
-  },
-  {
-   "name": "a dot name that is not ASCII",
-   "files": [
-    "pack.arc",
-    ".é"
-   ],
-   "alone": [],
-   "links": [],
-   "expect": "refused"
-  },
-  {
    "name": "an archive whose path is too long",
    "files": [
     "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.arc"
@@ -140,6 +120,89 @@
    ],
    "alone": [],
    "links": [],
+   "expect": "refused"
+  },
+  {
+   "name": "a file that is not ASCII and not an archive",
+   "files": [
+    "pack.arc",
+    "é.txt"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "found"
+  },
+  {
+   "name": "a dot name that is not ASCII is never reached",
+   "files": [
+    "pack.arc",
+    ".é"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "found"
+  },
+  {
+   "name": "a folder that is not ASCII beside a pair",
+   "files": [
+    "pack.arc",
+    "é/other.txt"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "refused"
+  },
+  {
+   "name": "an archive that is not ASCII",
+   "files": [
+    "é.arc"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "refused"
+  },
+  {
+   "name": "a name that is not ASCII with no pair",
+   "files": [
+    "é/readme.txt"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "a long archive without its table",
+   "files": [],
+   "alone": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.arc"
+   ],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "a table that is a link",
+   "files": [],
+   "alone": [
+    "pack.arc"
+   ],
+   "links": [
+    [
+     "pack.tab",
+     "elsewhere"
+    ]
+   ],
+   "expect": "refused"
+  },
+  {
+   "name": "a link and no pair",
+   "files": [],
+   "alone": [],
+   "links": [
+    [
+     "linked",
+     "elsewhere"
+    ]
+   ],
    "expect": "refused"
   }
  ]
