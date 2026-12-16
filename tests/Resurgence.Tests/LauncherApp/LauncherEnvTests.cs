@@ -26,6 +26,35 @@ public sealed class LauncherEnvTests : IDisposable
     }
 
     [Fact]
+    public void AContentKeyThatDoesNotParseIsLoggedOnceAndNoContentIsDownloaded()
+    {
+        var env = new LauncherEnv(Path.Combine(tmp.Path, "launcher.json"), new LauncherLog(Path.Combine(tmp.Path, "env.log")))
+        {
+            Settings = new Settings("4711", "client.exe", ServerUrl: new Uri("http://127.0.0.1:1"), ContentKey: "not a key"),
+        };
+
+        Assert.Null(env.Content);
+        Assert.Null(env.Content);
+
+        Assert.Single(File.ReadAllLines(Path.Combine(tmp.Path, "env.log")), l => l.Contains("content_key in settings.json is not a base64 public key"));
+    }
+
+    [Fact]
+    public void AValidContentKeyGivesOneContentFolderUnderTheProfilesRoot()
+    {
+        using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+        var env = new LauncherEnv(Path.Combine(tmp.Path, "launcher.json"), new LauncherLog(Path.Combine(tmp.Path, "env.log")))
+        {
+            Settings = new Settings("4711", "client.exe", ServerUrl: new Uri("http://127.0.0.1:1"), ContentKey: Convert.ToBase64String(key.ExportSubjectPublicKeyInfo())),
+        };
+
+        Assert.NotNull(env.Content);
+        Assert.Same(env.Content, env.Content);
+        Assert.StartsWith(LauncherProfile.Current.Root + Path.DirectorySeparatorChar, ContentPackages.DefaultFolder, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(Path.Combine(LauncherProfile.Current.Root!, "hunter-resurgence", "content"), ContentPackages.DefaultFolder);
+    }
+
+    [Fact]
     public void TheEnvironmentHasOneInstallCheckAndOneDirectMode()
     {
         var env = Env(out _);

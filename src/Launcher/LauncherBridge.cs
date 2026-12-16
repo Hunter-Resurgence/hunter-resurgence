@@ -421,7 +421,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         // this start has no mode yet: the last one's must not show while it waits for Steam or if it fails
         lastStartMode = null;
         StartStateChanged?.Invoke();
-        // the content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages); a failure is logged and the start goes on with the files there are; ponytail: a first download holds this start (5 minutes at most)
+        // the content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages); a failure is logged and the start goes on with the files there are; ponytail: a first download holds this start (5 minutes at most), after POST /auth/launch (the start flow asks the server for the launch first, whose access token lives 15 minutes)
         if (content is not null) Task.Run(() => SyncContent(content, g.ClientExe)).GetAwaiter().GetResult();
         // #1637: the game folder gets DXVK's files, or loses them, for this start; the decision holds for the whole start (the retry without Steam too). Before the graphics file is written: it holds at most 4x MSAA when the start runs on DXVK (#1679)
         dxvkPlan = dxvk?.Prepare(Path.GetDirectoryName(g.ClientExe)!);
@@ -616,6 +616,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     async Task SyncContent(ContentPackages packages, string exe)
     {
         try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }); }
+        // the content step never fails a start, whatever it throws
+        catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }
         finally { if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke(); }
     }
 

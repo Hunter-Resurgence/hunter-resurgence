@@ -23,6 +23,8 @@ public sealed record LauncherProfile(bool Staging, string? Root = null)
     public string DeviceKeyName => Staging ? DeviceKey.DefaultName + ".Staging" : DeviceKey.DefaultName;
     /// <summary>The browser's user data folder; null: the default one, which the real launcher keeps. BlazorWebView derives the default from the assembly name, which both builds share.</summary>
     public string? WebViewFolder => Staging ? Path.Combine(Root ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Folder, "WebView2") : null;
+    /// <summary>The content packages' folder (<see cref="ContentPackages"/>, docs/launcher.md#content-packages): per user and outside the roaming profile, in <c>%LOCALAPPDATA%</c>.</summary>
+    public string ContentDir => Path.Combine(Root ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Folder, "content");
     /// <summary>Where the problem report's zip is built; the next report deletes the older zips there.</summary>
     public string ReportFolder => Path.Combine(Root ?? Path.GetTempPath(), Folder);
 }

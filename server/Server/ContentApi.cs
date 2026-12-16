@@ -15,7 +15,7 @@ public static partial class ContentApi
     public const string ListFile = "list.json", SignatureFile = "list.sig";
 
     /// <summary>A package file: a name the game reads (letters, digits, <c>_</c> and <c>-</c>) and the extension of an archive or its table. It cannot be one of the two list files or name a path.</summary>
-    [GeneratedRegex(@"^[A-Za-z0-9_-]{1,64}\.(arc|tab)$")]
+    [GeneratedRegex(@"\A[A-Za-z0-9_-]{1,64}\.(arc|tab)\z")]
     public static partial Regex PackageFile();
 
     public static void MapContent(this WebApplication app, Game game)

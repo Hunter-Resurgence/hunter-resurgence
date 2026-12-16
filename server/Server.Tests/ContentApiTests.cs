@@ -45,7 +45,7 @@ public class ContentApiTests : IAsyncLifetime
         Assert.Equal(signature, await (await Get("/content/list.sig")).Content.ReadAsByteArrayAsync());
         Assert.Equal(archive, await (await Get("/content/files/pack_v1.arc")).Content.ReadAsByteArrayAsync());
 
-        foreach (var path in new[] { "/content/files/list.json", "/content/files/list.sig", "/content/files/missing.arc", "/content/files/..%2Fsecret.arc", "/content/files/pack_v1.exe", "/content/files/pack_v1.ARC" })
+        foreach (var path in new[] { "/content/files/list.json", "/content/files/list.sig", "/content/files/missing.arc", "/content/files/..%2Fsecret.arc", "/content/files/pack_v1.exe", "/content/files/pack_v1.arc%0A", "/content/files/pack_v1.ARC" })
             Assert.Equal(HttpStatusCode.NotFound, (await Get(path)).StatusCode);
     }
 

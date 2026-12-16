@@ -64,8 +64,16 @@ public sealed class LauncherEnv
     public Dxvk Dxvk => dxvk ??= new(Prefs, Save, Path.Combine(AppContext.BaseDirectory, "dxvk"), Path.GetDirectoryName(PrefsPath)!, log: launcherLog.CreateLogger(typeof(Dxvk).FullName!));
     ContentPackages? content;
     /// <summary>The content packages of this PC (docs/launcher.md#content-packages); null without <c>server_url</c> and a valid <c>content_key</c>: such a launcher downloads nothing and leaves its content folder alone.</summary>
-    public ContentPackages? Content => content ??= Settings is { ServerUrl: { } server, ContentKey: { } text } && ContentPackages.ParseKey(text) is { } key
-        ? new(ContentPackages.DefaultFolder, key, LauncherServices.ServerClient(server, TimeSpan.FromSeconds(30)), launcherLog.CreateLogger(typeof(ContentPackages).FullName!)) : null;
+    public ContentPackages? Content => contentRead ? content : ReadContent();
+    bool contentRead;
+
+    ContentPackages? ReadContent()
+    {
+        contentRead = true;
+        if (Settings is not { ServerUrl: { } server, ContentKey: { } text }) return null;
+        if (ContentPackages.ParseKey(text) is not { } key) { Log.LogWarning("content_key in settings.json is not a base64 public key: no content packages are downloaded"); return null; }
+        return content = new(ContentPackages.DefaultFolder, key, LauncherServices.ServerClient(server, TimeSpan.FromSeconds(30)), launcherLog.CreateLogger(typeof(ContentPackages).FullName!));
+    }
     LegacyCleanup? legacy;
     /// <summary>The launcher's window over the others, restored when minimized (it is minimized while a game runs); asynchronously, as the caller may hold a lock the window's thread waits for.</summary>
     static void BringToFront() => Application.Current?.Dispatcher.BeginInvoke((Action)(() =>

@@ -1355,7 +1355,7 @@ openssl ec -in content-key.pem -pubout -outform DER | base64 -w0     # the value
 openssl ec -in content-key.pem -pubout -out content-key.pub          # for the check below
 ```
 
-**Each update.** Put the package files (`<name>_v<N>.arc` and `.tab`, a new `v` for a changed package) in a folder with a `list.json` and sign it:
+**Each update.** A content package holds only content the community made itself: never the game's own files or assets, nor anything extracted from them. Put the package files (`<name>_v<N>.arc` and `.tab`, a new `v` for a changed package) in a folder with a `list.json` and sign it (`list.json` is plain UTF-8, a byte order mark in front is accepted):
 
 ```
 {"packages": [{"name": "pack", "version": 1, "files": [
@@ -1366,11 +1366,19 @@ openssl ec -in content-key.pem -pubout -out content-key.pub          # for the c
 openssl dgst -sha256 -sign content-key.pem -out list.sig list.json
 ```
 
-`size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). At most 32 packages; a package that is not in the list is deleted from every launcher at its next start, an old version of a package too, so list only the version that is wanted. Then copy the files into the volume, the archives first and the list last:
+`size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). At most 32 packages; a package that is not in the list is deleted from every launcher at its next start (with anything else in its content folder, subfolders included), an old version of a package too, so list only the version that is wanted. Every launcher hashes the listed files in full at every start. Then copy the files into the volume, the archives first and the list last (with an empty list there are no archives, so each file is copied only when it exists):
 
 ```
-docker run --rm -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'mkdir -p /data/content && cp /in/*.arc /in/*.tab /data/content/ && cp /in/list.json /in/list.sig /data/content/'
+docker run --rm -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'mkdir -p /data/content && for f in /in/*.arc /in/*.tab; do [ -e "$f" ] && cp "$f" /data/content/; done; cp /in/list.json /in/list.sig /data/content/'
 ```
+
+The server folder keeps what was copied: the old versions stay there, unused (only listed files are asked for) until the operator removes them, once no launcher can still want them (a launcher fetches the list at each start, so after the new list has been out for a while):
+
+```
+docker run --rm -v web_serverdata:/data alpine rm /data/content/pack_v1.arc /data/content/pack_v1.tab
+```
+
+A **staging** server serves `/content/*` only when its Caddy site has the path: after this change copy the example again as step 7 of [the staging setup](#staging) says (`scp` of `staging.caddy` and the reload), because no deploy writes that file.
 
 No restart: the server reads the folder per request. Check what players get: `curl -s https://<site-domain>/content/list | openssl dgst -sha256 -verify content-key.pub -signature <(curl -s https://<site-domain>/content/list.sig)` prints `Verified OK`. An empty list (`{"packages": []}`, signed) empties the folder on every PC; removing `list.json` instead only stops the launchers from changing anything. The `content/` folder is in the data volume, which the `backup` does not copy: keep the source folder.
 

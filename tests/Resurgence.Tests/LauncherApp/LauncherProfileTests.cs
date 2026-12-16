@@ -28,7 +28,7 @@ public sealed class LauncherProfileTests : IDisposable
     public void TheTestsRunOnTheSandboxProfileNeverOnTheWindowsUsersFolders()
     {
         Assert.Equal(Sandbox.Root, LauncherProfile.Current.Root);
-        var inside = new[] { Prefs.DefaultPath, LauncherLog.Default.FilePath, LauncherProfile.Current.DataDir, LauncherProfile.Current.ReportFolder, LauncherProfile.Current.WebViewFolder }
+        var inside = new[] { Prefs.DefaultPath, LauncherLog.Default.FilePath, LauncherProfile.Current.DataDir, LauncherProfile.Current.ReportFolder, LauncherProfile.Current.WebViewFolder, LauncherProfile.Current.ContentDir }
             .Where(p => p is not null && !Path.GetFullPath(p).StartsWith(Sandbox.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
         Assert.Empty(inside);
     }
@@ -42,6 +42,7 @@ public sealed class LauncherProfileTests : IDisposable
         Assert.NotEqual(Real.DeviceKeyName, Staging.DeviceKeyName);
         Assert.NotNull(Staging.WebViewFolder);
         Assert.NotEqual(Real.ReportFolder, Staging.ReportFolder);
+        Assert.NotEqual(Real.ContentDir, Staging.ContentDir);
     }
 
     [Fact]
