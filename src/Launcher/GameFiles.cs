@@ -139,19 +139,51 @@ public static class GameFiles
         return await StopAsync([p], grace, log);
     }
 
-    /// <summary>Ends the leftover <paramref name="copies"/> of a game this launcher started (its browser helpers, which stay when the game quit or crashed): each only while it is still the process that was read (the start time), then as <see cref="StopGameAsync"/>. True when Windows refused to end one.</summary>
+    /// <summary>
+    /// Ends the leftover <paramref name="copies"/> of a game this launcher started (its browser helpers, which stay when the game quit or crashed), each one alone (#1829): the process is opened first and its handle's creation time must equal the one read, to the microsecond
+    /// (<see cref="ClientCopies.SameCreation"/>; no time read, no match: not ours), and that same handle is waited on for <paramref name="grace"/> and then terminated. Never <c>Kill(true)</c>: a helper's own children were not verified and stay. True when Windows refused to end one.
+    /// </summary>
     public static async Task<bool> StopCopiesAsync(IReadOnlyList<ClientCopy> copies, TimeSpan grace, ILogger? log = null)
     {
-        var processes = new List<Process>();
-        foreach (var c in copies)
-            try
+        var held = new List<(int Id, nint Handle)>();
+        var denied = false;
+        try
+        {
+            foreach (var c in copies)
             {
-                var p = Process.GetProcessById(c.Id);
-                if (ClientCopies.SameProcess(c.Started, StartTime(p))) processes.Add(p); else p.Dispose(); // an id that went to another process meanwhile is not ours
+                var handle = GameProcess.OpenProcess(GameProcess.Synchronize | GameProcess.QueryLimited | Terminate, false, (uint)c.Id);
+                if (handle == 0)
+                {
+                    denied |= System.Runtime.InteropServices.Marshal.GetLastWin32Error() == AccessDenied; // gone already, or not ours to end
+                    continue;
+                }
+                if (!ClientCopies.SameCreation(c.Started, GameProcess.TimesOf(handle)?.Created))
+                {
+                    log?.LogInformation("Close the game: {Id} is not the process that was read (another creation time, or none), left alone", c.Id);
+                    GameProcess.CloseHandle(handle);
+                    continue;
+                }
+                held.Add((c.Id, handle));
             }
-            catch (ArgumentException) { } // gone already
-        return await StopAsync([.. processes], grace, log);
+            var waited = Stopwatch.StartNew();
+            while (waited.Elapsed < grace && held.Any(h => GameProcess.WaitForSingleObject(h.Handle, 0) != 0)) await Task.Delay(50);
+            foreach (var (id, handle) in held)
+            {
+                if (GameProcess.WaitForSingleObject(handle, 0) == 0) { log?.LogInformation("Close the game: {Id} exited after {Seconds:0.0} s", id, waited.Elapsed.TotalSeconds); continue; }
+                log?.LogInformation("Close the game: {Id} still runs after {Seconds:0.0} s, ending it alone", id, waited.Elapsed.TotalSeconds);
+                if (GameProcess.TerminateProcess(handle, 1)) continue;
+                var error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+                denied |= error == AccessDenied;
+                log?.LogWarning("Close the game: the end of {Id} failed: Windows error {Code}", id, error);
+            }
+            foreach (var (id, handle) in held)
+                if (await Task.Run(() => GameProcess.WaitForSingleObject(handle, 5000)) != 0) log?.LogWarning("Close the game: {Id} still runs after the end", id);
+            return denied;
+        }
+        finally { foreach (var (_, handle) in held) GameProcess.CloseHandle(handle); }
     }
+
+    const uint Terminate = 1; // PROCESS_TERMINATE
 
     /// <summary>The <c>WerFault.exe</c> processes whose command line names one of <paramref name="clients"/> as <c>-p &lt;id&gt;</c>: the client's id and the error-reporting window's.</summary>
     internal static IEnumerable<(int Client, int Reporter)> ErrorReportingOf(IReadOnlyCollection<int> clients, IEnumerable<(int Id, string? CommandLine)> werFaults) =>

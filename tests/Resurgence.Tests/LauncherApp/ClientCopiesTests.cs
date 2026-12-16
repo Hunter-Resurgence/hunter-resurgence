@@ -213,6 +213,52 @@ public sealed class ClientCopiesTests : IDisposable
         Assert.True(ClientCopies.SameProcess(Process.GetProcessById(p.Id).StartTime.ToUniversalTime(), GameFiles.StartTime(p))); // the real read
     }
 
+    static ClientCopy Leftover(Process p, DateTime? started) => new(p.Id, 0, "client.exe --type=gpu-process", started, 1, false, ClientCopies.StillActive, false);
+
+    // #1829: a leftover is ended only when its handle's creation time is the one that was read, to the microsecond: no tolerance, no missing time
+    [Fact]
+    public async Task ALeftOverIsEndedOnlyWhenItsCreationTimeIsExactlyTheOneRead()
+    {
+        using var p = Probe().Start("--type=gpu-process");
+        var created = p.StartTime.ToUniversalTime();
+        foreach (var wrong in new DateTime?[] { null, created.AddSeconds(1), created.AddMilliseconds(-1), created.AddMilliseconds(1), created.AddSeconds(-30) })
+        {
+            Assert.False(await GameFiles.StopCopiesAsync([Leftover(p, wrong)], TimeSpan.FromMilliseconds(50)));
+            Assert.False(p.HasExited, $"ended with the time read as {wrong:O}");
+        }
+        Assert.False(await GameFiles.StopCopiesAsync([Leftover(p, created)], TimeSpan.FromMilliseconds(50)));
+        Assert.True(p.WaitForExit(10000));
+    }
+
+    // #1829: the leftover is ended alone: a helper that survives the grace period loses no child of its own (a child it started after the game quit is no verified leftover)
+    [Fact]
+    public async Task EndingASurvivingLeftOverNeverEndsItsChildren()
+    {
+        var probe = Probe();
+        using var parent = Process.Start(new ProcessStartInfo(probe.Exe, "/c ping -n 100 127.0.0.1 >nul") { UseShellExecute = false, CreateNoWindow = true })!;
+        Process? child = null;
+        try
+        {
+            for (var tries = 0; tries < 100 && child is null; tries++)
+            {
+                using var search = new System.Management.ManagementObjectSearcher($"SELECT ProcessId FROM Win32_Process WHERE ParentProcessId = {parent.Id}");
+                foreach (System.Management.ManagementObject o in search.Get()) using (o) child = Process.GetProcessById(Convert.ToInt32(o["ProcessId"]));
+                if (child is null) await Task.Delay(100);
+            }
+            Assert.NotNull(child);
+
+            await GameFiles.StopCopiesAsync([Leftover(parent, parent.StartTime.ToUniversalTime())], TimeSpan.FromMilliseconds(100));
+
+            Assert.True(parent.WaitForExit(10000));
+            Assert.False(child!.HasExited);
+        }
+        finally
+        {
+            try { child?.Kill(); } catch (InvalidOperationException) { }
+            child?.Dispose();
+        }
+    }
+
     [Fact]
     public void AMainProcessWindowsWillNotLetTheLauncherEndStillBlocks()
     {

@@ -14,7 +14,8 @@ public sealed class GameOwnerTests
         Assert.Empty(owner.Ids);
 
         var exited = false;
-        owner.Set(new GameProcess(() => false, () => exited ? 0 : null) { Id = 41 });
+        var created = DateTime.UtcNow.AddHours(-1);
+        owner.Set(new GameProcess(() => false, () => exited ? 0 : null) { Id = 41, Times = () => (created, exited ? created.AddMinutes(5) : null) });
         Assert.True(owner.Running);
         Assert.True(owner.Owns(41));
         Assert.False(owner.Owns(42)); // another process of the same exe is not
@@ -26,7 +27,7 @@ public sealed class GameOwnerTests
         Assert.Empty(owner.Ids);
         Assert.Null(owner.Game);
 
-        owner.Set(new GameProcess(() => false, () => null) { Id = 43 });
+        owner.Set(new GameProcess(() => false, () => null) { Id = 43, Times = () => (created.AddMinutes(10), null) });
         Assert.True(owner.Owns(43));
         Assert.False(owner.Owns(41));
         Assert.Equal([41, 43], owner.Past.Select(p => p.Pid)); // the games it started, the first one with the end it was seen to have
@@ -52,6 +53,20 @@ public sealed class GameOwnerTests
         var running = new GameProcess(() => false, () => null) { Id = 42, Times = () => (created.AddMinutes(1), null) };
         owner.Set(running);
         Assert.Null(owner.Past[1].End);
+    }
+
+    // #1829: no wall clock stands in for what the process does not tell: no creation time or a gone process without an exit time names no game
+    [Fact]
+    public void AGameWithoutItsOwnCreationOrExitTimeIsNotAPastGame()
+    {
+        var owner = new GameOwner();
+        owner.Set(new GameProcess(() => false, () => null) { Id = 41 }); // runs, creation unknown
+        owner.Set(new GameProcess(() => false, () => 0) { Id = 42, Times = () => (DateTime.UtcNow.AddHours(-1), null) }); // gone, exit unknown
+        Assert.Empty(owner.Past);
+        var game = new GameProcess(() => false, () => null) { Id = 43, Times = () => (DateTime.UtcNow.AddHours(-1), null) };
+        owner.Set(game);
+        game.Dispose(); // disposed while it ran: its exit is never read
+        Assert.Empty(owner.Past);
     }
 
     [Fact]

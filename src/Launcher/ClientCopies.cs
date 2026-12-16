@@ -76,6 +76,9 @@ public static class ClientCopies
     /// <summary>The WMI row belongs to the process: both started at the same time (Windows reuses ids: a helper that went between the two lists could hand its row, with its <c>--type=</c>, to a new game). A process start that cannot be read (#1552: Windows refuses the process) is no proof against the row, which was read milliseconds before: it is kept by id. A start the row lacks: the row is dropped.</summary>
     internal static bool SameProcess(DateTime? wmiStart, DateTime? processStart) => wmiStart is { } a && (processStart is not { } b || (a - b).Duration() < TimeSpan.FromSeconds(2));
 
+    /// <summary>Whether a process created at <paramref name="process"/> (its handle's creation time) is the one a WMI row says started at <paramref name="row"/>: both known and equal at the row's precision (a microsecond). No missing time, no tolerance (#1829): an id that went to another process is never taken for the one read.</summary>
+    internal static bool SameCreation(DateTime? row, DateTime? process) => row is { } a && process is { } b && (a - b).Duration() < TimeSpan.FromTicks(10);
+
     /// <summary>Why the WMI row of <paramref name="id"/> is not used for it (null: it is).</summary>
     static string? WhyNoRow(IReadOnlyDictionary<int, (int Parent, string? CommandLine, DateTime? Started, int? Session)> details, int id, DateTime? processStart) =>
         !details.TryGetValue(id, out var row) ? "WMI lists no row for it"

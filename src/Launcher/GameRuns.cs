@@ -185,7 +185,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         finally { CloseHandle(handle); }
     }
 
-    const uint Synchronize = 1048576; // SYNCHRONIZE
+    internal const uint Synchronize = 1048576; // SYNCHRONIZE
     const int InvalidParameter = 87;
 
     internal const uint QueryLimited = 4096, StillActive = 259; // PROCESS_QUERY_LIMITED_INFORMATION; the "has no exit code yet" value
@@ -202,7 +202,8 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     [DllImport("kernel32.dll")] internal static extern bool GetExitCodeProcess(nint process, out uint code);
     [DllImport("kernel32.dll")] static extern bool GetProcessTimes(nint process, out long created, out long exited, out long kernel, out long user);
     [DllImport("kernel32.dll")] internal static extern bool CloseHandle(nint handle);
-    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(nint handle, uint milliseconds);
+    [DllImport("kernel32.dll")] internal static extern uint WaitForSingleObject(nint handle, uint milliseconds);
+    [DllImport("kernel32.dll", SetLastError = true)] internal static extern bool TerminateProcess(nint process, uint exitCode);
 }
 
 /// <summary>A direct start: the game, null when it did not start; <paramref name="Refused"/> is why the host patch refused (that game was ended, never resumed); <paramref name="CrashRedirected"/> whether the crash reporter's call was retargeted, null when not tried;

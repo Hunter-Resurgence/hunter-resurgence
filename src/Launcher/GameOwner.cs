@@ -13,15 +13,13 @@ public sealed class GameOwner
     readonly List<Entry> entries = [];
     readonly object gate = new();
 
-    sealed class Entry(GameProcess process, DateTime start)
+    sealed class Entry(GameProcess process)
     {
         public readonly GameProcess Process = process;
         public readonly int Pid = process.Id;
-        public readonly DateTime Start = start;
-        public DateTime? End;
     }
 
-    /// <summary>One game this launcher started: its process id and when it ran (UTC, from the process's own creation and exit times; <paramref name="End"/> null while it runs). The copies of the exe whose parent is that process and that started in that time are its leftover children (its browser helpers), the only other processes the launcher may end: a child cannot start before its parent exists nor after it has exited, so a process that gets the same id later is outside the time.</summary>
+    /// <summary>One game this launcher started: its process id and when it ran (UTC, from the process's own creation and exit times; <paramref name="End"/> null only while the launcher still holds it running). The copies of the exe whose parent is that process and that started in that time are its leftover children (its browser helpers), the only other processes the launcher may end: a child cannot start before its parent exists nor after it has exited, so a process that gets the same id later is outside the time.</summary>
     public sealed record PastGame(int Pid, DateTime Start, DateTime? End);
 
     /// <summary>The latest start's game becomes the launcher's own (the one before it has ended, or was disposed by the Steam retry).</summary>
@@ -31,21 +29,26 @@ public sealed class GameOwner
         if (started.Id == 0) return;
         lock (gate)
         {
-            entries.Add(new(started, started.Created ?? DateTime.UtcNow));
+            entries.Add(new(started));
             if (entries.Count > 5) entries.RemoveAt(0);
         }
     }
 
-    /// <summary>The games this launcher started since it opened, oldest first. A game that has ended has its exit time as the process itself says it (read from its handle before the handle was closed); a process that cannot tell has the time it was first seen gone.</summary>
+    /// <summary>The games this launcher started since it opened, oldest first, each with the creation and exit times the process itself says (read from its handle before the handle was closed). A game whose creation time is unknown, or that has ended without a readable exit time, is not listed (#1829): no wall-clock time stands in for the process's own, so nothing is taken for its leftover.</summary>
     public IReadOnlyList<PastGame> Past
     {
         get
         {
             lock (gate)
             {
+                var past = new List<PastGame>();
                 foreach (var e in entries)
-                    if (e.End is null && e.Process.Gone) e.End = e.Process.Exited ?? DateTime.UtcNow;
-                return [.. entries.Select(e => new PastGame(e.Pid, e.Start, e.End))];
+                {
+                    if (e.Process.Created is not { } created) continue;
+                    if (!e.Process.Gone) past.Add(new(e.Pid, created, null));
+                    else if (e.Process.Exited is { } exited) past.Add(new(e.Pid, created, exited));
+                }
+                return past;
             }
         }
     }

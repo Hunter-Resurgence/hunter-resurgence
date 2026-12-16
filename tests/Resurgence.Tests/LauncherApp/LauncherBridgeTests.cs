@@ -88,7 +88,7 @@ public class LauncherBridgeTests
     }
 
     /// <summary>A bridge for a game that runs under the exe's name. <paramref name="own"/>: this launcher started it (process 41); false: another launcher's or the player's, which the launcher must never touch. Stopped: the ids of the games it was asked to end.</summary>
-    static (LauncherBridge Bridge, List<ProcessStartInfo> Started, List<nint> Shown, List<int> Stopped, Action<bool> Running, Action<IReadOnlyList<ClientProcess>> Processes, string Dir) Running(bool stopWorks = true, bool denied = false, LogLines? log = null, TimeSpan? leftOver = null, bool held = false, List<string>? asked = null, bool own = true, Func<IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, Task<bool>>? stopCopies = null, RunHistory? history = null)
+    static (LauncherBridge Bridge, List<ProcessStartInfo> Started, List<nint> Shown, List<int> Stopped, Action<bool> Running, Action<IReadOnlyList<ClientProcess>> Processes, string Dir) Running(bool stopWorks = true, bool denied = false, LogLines? log = null, TimeSpan? leftOver = null, bool held = false, List<string>? asked = null, bool own = true, Func<IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, Task<bool>>? stopCopies = null, RunHistory? history = null, bool exitUnknown = false)
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
         var exe = Path.Combine(dir, "client.exe");
@@ -101,7 +101,7 @@ public class LauncherBridgeTests
         var owner = new GameOwner();
         // the own game lived from an hour ago and, once it has exited, ended ten minutes ago: its children started in between
         var now = DateTime.UtcNow;
-        if (own) owner.Set(new GameProcess(() => false, () => exited ? 0 : null) { Id = 41, Times = () => (now.AddMinutes(-60), exited ? now.AddMinutes(-10) : null) });
+        if (own) owner.Set(new GameProcess(() => false, () => exited ? 0 : null) { Id = 41, Times = () => (now.AddMinutes(-60), exited && !exitUnknown ? now.AddMinutes(-10) : null) });
         IReadOnlyList<ClientProcess> processes = [];
         Func<string, bool>? heldGame = held ? e => { asked?.Add(e); if (stopWorks) End(); return running; } : null; // GameFiles.ClientBlocks: ends a held client, then says whether one still runs
         var b = new LauncherBridge(() => new(dir, exe), Rest, e => running && e == exe, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null,
@@ -468,27 +468,122 @@ public class LauncherBridgeTests
         var exe = Path.Combine(dir, "client.exe");
         File.WriteAllText(exe, "");
         var name = "hunter-resurgence-test-" + Guid.NewGuid().ToString("N");
+        var (inside, release, taken, free) = (new ManualResetEventSlim(), new ManualResetEventSlim(), new ManualResetEventSlim(), new ManualResetEventSlim());
+        var wait = TimeSpan.FromSeconds(10);
+        Thread? other = null;
+        Task<Resurgence.Services.Result>? first = null;
         try
         {
-            var (inside, release) = (new ManualResetEventSlim(), new ManualResetEventSlim());
-            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, _ => { inside.Set(); release.Wait(); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false, startLock: () => GameStartLock.TryTake(name));
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, _ => { inside.Set(); release.Wait(wait); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false, startLock: () => GameStartLock.TryTake(name));
             Assert.Null(b.RefuseStart());
 
-            var (taken, free) = (new ManualResetEventSlim(), new ManualResetEventSlim());
-            var other = new Thread(() => { using var _ = GameStartLock.TryTake(name); taken.Set(); free.Wait(); });
+            other = new Thread(() => { using var _ = GameStartLock.TryTake(name); taken.Set(); free.Wait(wait); });
             other.Start();
-            taken.Wait();
+            Assert.True(taken.Wait(wait));
             Assert.Equal("Launch.OtherGame", b.RefuseStart()?.Error);
             free.Set();
-            other.Join();
+            Assert.True(other.Join(wait));
             Assert.Null(b.RefuseStart()); // the probe let the lock go again
 
-            var first = Task.Run(() => b.StartGame("srv://x"));
-            inside.Wait();
+            first = Task.Run(() => b.StartGame("srv://x"));
+            Assert.True(inside.Wait(wait));
             Assert.Equal("Launch.AlreadyStarting", b.RefuseStart()?.Error);
             release.Set();
-            Assert.True(first.Result.Ok);
+            Assert.True(first.Wait(wait) && first.Result.Ok);
             Assert.Null(b.RefuseStart());
+        }
+        finally
+        {
+            free.Set();
+            release.Set();
+            other?.Join(wait);
+            first?.Wait(wait);
+            Directory.Delete(dir, true);
+        }
+    }
+
+    // #1832: the probe ends nothing and starts nothing: the clean-up of a game that the error-reporting window holds stays in the locked real start
+    [Fact]
+    public void RefuseStartCleansUpNothingAndTheRealStartStillDoes()
+    {
+        var asked = new List<string>();
+        var (b, started, _, _, _, processes, dir) = Running(held: true, asked: asked);
+        try
+        {
+            processes([new(41, 0)]); // the own game, windowless, held
+            Assert.Null(b.RefuseStart());
+            Assert.Empty(asked);
+            Assert.Empty(started);
+
+            Assert.True(b.StartGame("srv://x").Ok);
+            Assert.Equal([Path.Combine(dir, "client.exe")], asked);
+            Assert.Single(started);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // a stranger's windowless game that runs beside the own game that is closing is refused before the server is asked
+    [Fact]
+    public void RefuseStartRefusesAForeignWindowlessGameBesideTheOwnGameThatIsClosing()
+    {
+        var (b, started, _, _, _, processes, dir) = Running(leftOver: TimeSpan.FromSeconds(30), copies: () => [Copy(77, 41), Copy(88, 5, helper: false)]);
+        try
+        {
+            processes([new(77, 0), new(88, 0)]);
+            var waited = Stopwatch.StartNew();
+            Assert.Equal("Launch.OtherGame", b.RefuseStart()?.Error);
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10));
+            Assert.Equal("Launch.OtherGame", b.StartGame("srv://x").Error);
+            Assert.Empty(started);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // #1829: historical ownership needs both of the process's own times; no wall clock stands in for an exit that is not known
+    [Theory]
+    [InlineData(false)] // runs.json: created, no exited
+    [InlineData(true)] // this session: the game's process ended and cannot say when
+    public async Task AGameWhoseExitIsNotKnownNamesNoFinishedRunAndNothingIsTakenForItsLeftOver(bool inSession)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var history = new RunHistory(Path.Combine(temp.Path, "runs.json"));
+        var began = DateTimeOffset.UtcNow.AddMinutes(-20);
+        if (!inSession) history.Add(new(began, TimeSpan.FromMinutes(2), 1, true, Pid: 41, Created: began));
+        var ended = new List<int>();
+        var (b, started, _, _, running, processes, dir) = Running(own: inSession, exitUnknown: true, leftOver: TimeSpan.FromMilliseconds(100), history: history,
+            copies: () => [Copy(77, 41, DateTime.UtcNow.AddMinutes(-15))], stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
+        try
+        {
+            if (inSession) { running(false); running(true); }
+            processes([new(77, 0)]);
+            Assert.Equal("Launch.OtherGame", b.StartGame("srv://x").Error);
+            Assert.Equal("Launch.OtherGame", (await b.CloseGameAsync()).Error);
+            Assert.Empty(started);
+            Assert.Empty(ended);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // #1829: another game that now holds the recorded game's id (whatever the clock says) takes the attribution away: its helpers are not told from ours
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ALiveProcessThatHoldsTheRecordedGamesIdButIsNotItTakesTheAttributionAway(bool inSession)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var history = new RunHistory(Path.Combine(temp.Path, "runs.json"));
+        var created = DateTimeOffset.UtcNow.AddMinutes(-60);
+        if (!inSession) history.Add(new(created, TimeSpan.FromMinutes(50), 1, true, Pid: 41, Created: created, Exited: created.AddMinutes(50)));
+        var ended = new List<int>();
+        // 41: another game with the recorded id, created 20 minutes ago; 77: its helper, whose time lies inside the recorded run (a clock that went back)
+        var (b, started, _, _, running, processes, dir) = Running(own: inSession, leftOver: TimeSpan.FromMilliseconds(100), history: history,
+            copies: () => [Copy(41, 5, DateTime.UtcNow.AddMinutes(-20), helper: false), Copy(77, 41, created.UtcDateTime.AddMinutes(30))], stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
+        try
+        {
+            if (inSession) { running(false); running(true); }
+            processes([new(41, 0), new(77, 0)]);
+            Assert.Equal("Launch.OtherGame", (await b.CloseGameAsync()).Error);
+            Assert.Empty(ended);
         }
         finally { Directory.Delete(dir, true); }
     }

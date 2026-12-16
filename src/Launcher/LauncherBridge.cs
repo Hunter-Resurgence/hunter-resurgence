@@ -40,6 +40,7 @@ namespace Resurgence.Launcher;
 /// <param name="dpiAware">Whether Windows treats the exe as DPI-aware (<see cref="DpiCompat.Aware"/>); false: a Borderless start does not use the frameless start patch hr_core applies (docs/hr-core.md). Null: it does.</param>
 /// <param name="legacyDue">After a session of a game this launcher started (its connection, how long it ran): whether the removal of the old connection setup runs now (<see cref="LegacyCleanup.Due"/>, <see cref="GameExit.LegacyCleanup"/>); null: never.</param>
 /// <param name="dxvk">The Vulkan renderer (docs/launcher.md#vulkan-renderer-dxvk, <see cref="Launcher.Dxvk"/>): decided and put in the game folder before each start; a game that closes while it starts on DXVK turns it off for this PC (<see cref="GameExit.DxvkOff"/>). Null: never.</param>
+/// <param name="blocksReadOnly">The same question for <see cref="RefuseStart"/>, which ends nothing (#1832): no error-reporting window or held game is cleaned up before the server has answered. Null: <paramref name="isRunning"/>.</param>
 /// <param name="owner">The game this launcher started (<see cref="GameOwner"/>): the only one it closes, ends, watches or brings forward; a game it did not start only blocks a start (<c>Launch.OtherGame</c>). Null: a bridge of its own.</param>
 /// <param name="copies">Every process of the exe with its parent and start (<see cref="ClientCopies.Read"/>): what tells the leftover children of a game this launcher started (its browser helpers, after the game quit or crashed) from another launcher's game. Null: none is known to be the launcher's.</param>
 /// <param name="stopCopies">Ends those leftover copies, true when Windows refused (<see cref="GameFiles.StopCopiesAsync"/>). Null: none is ended.</param>
@@ -50,7 +51,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     Settings? settings = null, ILogger? log = null, TimeSpan? earlyWithin = null, Func<string, string, Task>? runInstaller = null, ServerClock? clock = null,
     Func<string, IReadOnlyList<ClientProcess>>? processes = null, Action<nint>? bringToFront = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, Func<bool, (bool Borderless, string? Error)>? display = null, Func<bool>? startWithSteam = null, TimeSpan? memoryEvery = null, Action? detectGame = null,
     DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
-    string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
+    string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Func<string, bool>? blocksReadOnly = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
     GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null) : ILauncherBridge
 {
     readonly GameOwner owner = owner ?? new();
@@ -64,7 +65,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         processes: GameFiles.ClientProcesses, bringToFront: GameProcess.BringToFront, stopClient: (game, grace) => GameFiles.StopGameAsync(game, grace, bridgeLog),
         display: new GameSettingsService(env.Settings, env.Prefs, GameFiles.AppData, env.Save, clientExe: () => env.Install?.ClientExe, compat: Microsoft.Win32.Registry.CurrentUser, machineCompat: Microsoft.Win32.Registry.LocalMachine, log: bridgeLog, dxvkOn: () => env.Dxvk.Last is { RunsOnDxvk: true }).PrepareStart, startWithSteam: () => env.Prefs.StartWithSteam, detectGame: env.Detect,
         direct: env.Direct, startDirect: (info, host, launch, now) => GameProcess.StartDirect(info, env.Settings.GameWebHost!, host, env.Prefs.Compression, launch, now, bridgeLog), winHttp: WinHttpSetup.Describe, availableMemory: GameMemory.AvailablePhysical,
-        movedFiles: GameFolderMods.RootNextTo(env.PrefsPath), blocks: exe => GameFiles.ClientBlocks(exe, bridgeLog, own: GameOwner.Launcher.Ids), prefs: env.Prefs, savePrefs: env.Save, legacyDue: env.Legacy.Due, dxvk: env.Dxvk,
+        movedFiles: GameFolderMods.RootNextTo(env.PrefsPath), blocks: exe => GameFiles.ClientBlocks(exe, bridgeLog, own: GameOwner.Launcher.Ids), blocksReadOnly: exe => GameFiles.ClientBlocks(exe, bridgeLog), prefs: env.Prefs, savePrefs: env.Save, legacyDue: env.Legacy.Due, dxvk: env.Dxvk,
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
         copies: exe => ClientCopies.Read(exe), stopCopies: (left, grace) => GameFiles.StopCopiesAsync(left, grace, bridgeLog))
     { }
@@ -362,7 +363,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     /// <summary>
     /// The refusals of <see cref="StartGame"/> that need no server answer (#1832), decided without waiting and without taking the start lock for good: this launcher is already starting, another launcher holds the start lock, a game that is not this launcher's runs,
-    /// or this launcher's own game runs. Null: no refusal now (<see cref="StartGame"/> decides again, and still waits for a game of ours that is closing).
+    /// or this launcher's own game runs. Read-only: it ends nothing and starts nothing (the clean-up of a game that an error-reporting window holds stays in the locked start). Null: no refusal now (<see cref="StartGame"/> decides again, and still waits for a game of ours that is closing).
     /// </summary>
     public Result? RefuseStart()
     {
@@ -506,20 +507,18 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                     return null;
                 }
                 var limited = waited.Elapsed >= limit;
-                if ((first || changed || limited) && !Blocks(exe))
+                if ((first || changed || limited) && !Blocks(exe, peek))
                 {
                     log?.LogInformation("The client without a window no longer blocks the start (after {Seconds:0.0} s): the start goes on", waited.Elapsed.TotalSeconds);
                     return null;
                 }
                 // a copy winding down after a game of this launcher's (its browser helpers, children of that game's process) is waited for as before; any other blocking copy is another's
-                if (!owner.Running)
+                // also beside this launcher's own game that is closing (#1829): a stranger's windowless game is another's whatever else runs
+                if (first || changed) foreign = ForeignBlocks(exe);
+                if (foreign)
                 {
-                    if (first || changed) foreign = ForeignBlocks(exe);
-                    if (foreign)
-                    {
-                        log?.LogInformation("The client without a window blocks the start, and it is not left over from a game this launcher started: left alone, the start is refused ({Processes})", Describe(seen));
-                        return Result.Fail("Launch.OtherGame");
-                    }
+                    log?.LogInformation("The client without a window blocks the start, and it is not left over from a game this launcher started: left alone, the start is refused ({Processes})", Describe(seen));
+                    return Result.Fail("Launch.OtherGame");
                 }
                 if (peek) return null; // a game of ours that is closing: the start itself waits for it
                 if (limited)
@@ -534,14 +533,14 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         finally { if (!peek) SetClosing(null); }
     }
 
-    bool Blocks(string exe) => (blocks ?? isRunning)(exe);
+    bool Blocks(string exe, bool peek = false) => (peek ? blocksReadOnly ?? isRunning : blocks ?? isRunning)(exe);
 
-    /// <summary>The games this launcher started since it opened; after a restart the last run of runs.json with the process's own creation and exit times (#1829), so that a reopened launcher knows its own leftovers too. A record without those times (an older launcher's) names no game.</summary>
+    /// <summary>The games this launcher started since it opened; after a restart the last run of runs.json with the process's own creation and exit times (#1829), so that a reopened launcher knows its own leftovers too. A record without both times (an older launcher's, or a run whose exit the process could not tell) names no finished run: nothing is taken for its leftover.</summary>
     IReadOnlyList<GameOwner.PastGame> PastGames()
     {
         var past = owner.Past;
         if (past.Count > 0 || history is null) return past;
-        return history.Load() is { Count: > 0 } runs && runs[^1] is { Pid: { } pid, Created: { } created } run ? [new(pid, created.UtcDateTime, run.Exited?.UtcDateTime)] : [];
+        return history.Load() is { Count: > 0 } runs && runs[^1] is { Pid: { } pid, Created: { } created, Exited: { } exited } ? [new(pid, created.UtcDateTime, exited.UtcDateTime)] : [];
     }
 
     /// <summary>
@@ -551,7 +550,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// </summary>
     IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all)
     {
-        var past = PastGames();
+        // a finished game's id that a process that is not the recorded one holds now (another game that was given it, however the clock stands) voids the attribution: nothing is left to tell its helpers from that game's
+        var past = PastGames().Where(p => p.End is null || !all.Any(c => c.Id == p.Pid && !c.Exiting && !ClientCopies.SameCreation(c.Started, p.Start))).ToList();
         if (past.Count == 0) return [];
         var now = DateTime.UtcNow;
         var found = new List<(ClientCopy Copy, GameOwner.PastGame Run)>();
@@ -572,13 +572,13 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return [.. found.Select(f => f.Copy)];
     }
 
-    /// <summary>Whether a copy blocks that is not a leftover of this launcher's own game; true too when the copies cannot be listed (nothing is then known to be the launcher's).</summary>
+    /// <summary>Whether a copy blocks that is not a leftover of this launcher's own game; true too when the copies cannot be listed and this launcher's own game does not run (nothing is then known to be the launcher's). The own game that runs, and the helpers verified as its leftovers, never count.</summary>
     bool ForeignBlocks(string exe)
     {
-        if (copies is null) return true;
+        if (copies is null) return !owner.Running;
         var all = copies(exe);
         var own = OwnLeftovers(all).Select(c => c.Id).ToHashSet();
-        return all.Any(c => !c.Stuck && !own.Contains(c.Id));
+        return all.Any(c => !c.Stuck && !own.Contains(c.Id) && !owner.Owns(c.Id));
     }
 
     /// <summary>"pid 41 (no window), pid 42 (window 777)"</summary>
@@ -718,7 +718,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             var verdict = held.Connection == "direct" && !skipVerdict ? DirectMode.Verdict(dir is null ? null : GameLog.Connect(dir, at), code, elapsed, read, dir is not null && GameLog.ReplyCut(dir, at)) : null;
             // what decides between the usual causes, once, for a direct session that did not connect: never a proxy's name
             var setup = verdict?.Connected == false ? winHttp?.Invoke() : null;
-            var run = LastRun = new GameRun(at, elapsed, code, window, mode, quit, held.Connection, held.Patch, verdict?.Text, verdict?.Evidence, held.Preflight, read?.Status, read?.ErrorText, setup, held.CrashRedirected, held.Renderer?.Text, game.Id is 0 ? null : game.Id, game.Created, game.Created is null ? null : game.Exited ?? DateTime.UtcNow);
+            var run = LastRun = new GameRun(at, elapsed, code, window, mode, quit, held.Connection, held.Patch, verdict?.Text, verdict?.Evidence, held.Preflight, read?.Status, read?.ErrorText, setup, held.CrashRedirected, held.Renderer?.Text, game.Id is 0 ? null : game.Id, game.Created, game.Exited);
             history?.Add(run);
             log?.LogInformation("Game exited: code {Code}, {Seconds} s, window seen {Window}", code?.ToString() ?? "unknown", (int)elapsed.TotalSeconds, window);
             if (verdict is not null) log?.LogInformation("The direct session connected: {Connected} ({Evidence})", verdict.Text, verdict.Evidence);
