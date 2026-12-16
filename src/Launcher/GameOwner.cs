@@ -10,18 +10,12 @@ public sealed class GameOwner
     public static GameOwner Launcher { get; } = new();
 
     GameProcess? game;
-    readonly List<Entry> entries = [];
+    readonly List<GameProcess> entries = [];
+    readonly List<(int Id, DateTime Started)> verified = [];
     readonly object gate = new();
 
-    sealed class Entry(GameProcess process, DateTime start)
-    {
-        public readonly GameProcess Process = process;
-        public readonly int Pid = process.Id;
-        public readonly DateTime Start = start;
-        public DateTime? End;
-    }
-
-    /// <summary>One game this launcher started: its process id and when it ran (UTC, from the process's own creation and exit times; <paramref name="End"/> null while it runs). The copies of the exe whose parent is that process and that started in that time are its leftover children (its browser helpers), the only other processes the launcher may end: a child cannot start before its parent exists nor after it has exited, so a process that gets the same id later is outside the time.</summary>
+    /// <summary>One game this launcher holds a handle to: its process id and when it ran (UTC, from the process's own creation and exit times; <paramref name="End"/> null while it runs). While the handle is open the id cannot go to another process, so the copies of the exe
+    /// whose parent is that process and that started in that time are its leftover children (its browser helpers), the only other processes the launcher may end: a child cannot start before its parent exists nor after it has exited.</summary>
     public sealed record PastGame(int Pid, DateTime Start, DateTime? End);
 
     /// <summary>The latest start's game becomes the launcher's own (the one before it has ended, or was disposed by the Steam retry).</summary>
@@ -31,23 +25,70 @@ public sealed class GameOwner
         if (started.Id == 0) return;
         lock (gate)
         {
-            entries.Add(new(started, started.Created ?? DateTime.UtcNow));
+            entries.Add(started);
             if (entries.Count > 5) entries.RemoveAt(0);
         }
     }
 
-    /// <summary>The games this launcher started since it opened, oldest first. A game that has ended has its exit time as the process itself says it (read from its handle before the handle was closed); a process that cannot tell has the time it was first seen gone.</summary>
+    /// <summary>
+    /// The games this launcher started since it opened whose handle it still holds, oldest first, each with the creation and exit times the process itself says (read from its handle). Only these name a process: once the handle is closed the id may go to another program
+    /// (and a clock that was set back cannot be told from that by times), so a disposed game, one whose creation time is unknown and one that ended without a readable exit time are not listed (#1829): no wall-clock time stands in for the process's own.
+    /// </summary>
     public IReadOnlyList<PastGame> Past
     {
         get
         {
             lock (gate)
             {
-                foreach (var e in entries)
-                    if (e.End is null && e.Process.Gone) e.End = e.Process.Exited ?? DateTime.UtcNow;
-                return [.. entries.Select(e => new PastGame(e.Pid, e.Start, e.End))];
+                var past = new List<PastGame>();
+                foreach (var p in entries)
+                {
+                    if (p.Disposed.IsCancellationRequested || p.Created is not { } created) continue;
+                    if (!p.Gone) past.Add(new(p.Id, created, null));
+                    else if (p.Exited is { } exited) past.Add(new(p.Id, created, exited));
+                }
+                return past;
             }
         }
+    }
+
+    /// <summary>
+    /// Records the leftover helpers of <paramref name="game"/> among <paramref name="all"/> as this launcher's own, while its handle is still open (call it before disposing): they stay own after the handle is closed, each by its id and exact creation time. Nothing that
+    /// was not seen this way (a game of an earlier launcher run known only from runs.json, a process that got the id later) is ever ended.
+    /// </summary>
+    public void Verify(GameProcess game, IReadOnlyList<ClientCopy> all)
+    {
+        if (game.Disposed.IsCancellationRequested || game.Created is not { } created || game.Gone && game.Exited is null) return;
+        var found = Leftovers([new(game.Id, created, game.Gone ? game.Exited : null)], all);
+        lock (gate)
+        {
+            foreach (var c in found)
+                if (!IsVerified(c)) verified.Add((c.Id, c.Started!.Value));
+            if (verified.Count > 50) verified.RemoveRange(0, verified.Count - 50);
+        }
+    }
+
+    bool IsVerified(ClientCopy c)
+    {
+        lock (gate) return verified.Any(v => v.Id == c.Id && ClientCopies.SameCreation(c.Started, v.Started));
+    }
+
+    /// <summary>
+    /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812, #1829): the helpers (<c>--type=</c>, no window) of a game whose handle is held (<see cref="Past"/>) by parent and time, and the ones <see cref="Verify"/> recorded. A copy whose WMI row was taken by id alone (<see cref="ClientCopy.ByIdOnly"/>) is never one.
+    /// </summary>
+    public IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all)
+    {
+        var held = Leftovers(Past, all);
+        return [.. held.Concat(all.Where(c => Usable(c) && !held.Contains(c) && IsVerified(c)))];
+    }
+
+    static bool Usable(ClientCopy c) => c.Type is not null && !c.HasWindow && c.Started is not null && !c.ByIdOnly;
+
+    /// <summary>The direct children among <paramref name="all"/> of the games in <paramref name="past"/>: parent id the game's, started in the game's time. Never a grandchild: a helper's own id is no more than a process id and a time, and a stale parent id on another process cannot be told from it (#1829).</summary>
+    static IReadOnlyList<ClientCopy> Leftovers(IReadOnlyList<PastGame> past, IReadOnlyList<ClientCopy> all)
+    {
+        var now = DateTime.UtcNow;
+        return [.. all.Where(c => Usable(c) && past.Any(p => c.Parent == p.Pid && c.Started!.Value >= p.Start && c.Started.Value <= (p.End ?? now)))];
     }
 
     /// <summary>The own game while it runs; null when none was started or it has ended.</summary>

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Launcher;
 using Resurgence.Services;
@@ -198,19 +199,89 @@ public sealed class ClientCopiesTests : IDisposable
         finally { stuck.Kill(true); }
     }
 
-    // the main process of the game is never ignored, even when Windows refuses to let the launcher end it (it runs with administrator rights)
-    // Windows reuses ids: a WMI row belongs to a process only when both started at the same time
+    static ClientCopy Leftover(Process p, DateTime? started) => new(p.Id, 0, "client.exe --type=gpu-process", started, 1, false, ClientCopies.StillActive, false);
+
+    // #1829: a leftover is ended only when its handle's creation time is the one that was read, to the microsecond: no tolerance, no missing time
     [Fact]
-    public void AWmiRowIsTheProcessesOnlyWhenBothStartedAtTheSameTime()
+    public async Task ALeftOverIsEndedOnlyWhenItsCreationTimeIsExactlyTheOneRead()
+    {
+        using var p = Probe().Start("--type=gpu-process");
+        var created = p.StartTime.ToUniversalTime();
+        foreach (var wrong in new DateTime?[] { null, created.AddSeconds(1), created.AddMilliseconds(-1), created.AddMilliseconds(1), created.AddSeconds(-30) })
+        {
+            Assert.False(await GameFiles.StopCopiesAsync([Leftover(p, wrong)], TimeSpan.FromMilliseconds(50)));
+            Assert.False(p.HasExited, $"ended with the time read as {wrong:O}");
+        }
+        Assert.False(await GameFiles.StopCopiesAsync([Leftover(p, created)], TimeSpan.FromMilliseconds(50)));
+        Assert.True(p.WaitForExit(10000));
+    }
+
+    // #1829: the leftover is ended alone: a helper that survives the grace period loses no child of its own. The child is a probe of the test's own, found by its exact exe through a held handle; only it is ever ended by the test
+    [Fact]
+    public async Task EndingASurvivingLeftOverNeverEndsItsChildren()
+    {
+        var parentProbe = Probe();
+        var childProbe = Probe();
+        using var parent = Process.Start(new ProcessStartInfo(parentProbe.Exe, $"/c \"\"{childProbe.Exe}\" /c set /p x=\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        Process? child = null;
+        try
+        {
+            for (var tries = 0; tries < 100 && child is null; tries++)
+            {
+                foreach (var candidate in Process.GetProcessesByName(childProbe.Name))
+                {
+                    // the handle first: it keeps the id from going to another process while the path is checked and until the test ends the child through it
+                    SafeHandle? held = null;
+                    string? exe = null;
+                    try { held = candidate.SafeHandle; exe = candidate.MainModule?.FileName; }
+                    catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+                    if (child is null && held is not null && string.Equals(exe, childProbe.Exe, StringComparison.OrdinalIgnoreCase)) child = candidate; else candidate.Dispose();
+                }
+                if (child is null) await Task.Delay(100);
+            }
+            Assert.NotNull(child);
+
+            await GameFiles.StopCopiesAsync([Leftover(parent, parent.StartTime.ToUniversalTime())], TimeSpan.FromMilliseconds(100));
+
+            Assert.True(parent.WaitForExit(10000));
+            await Task.Delay(300);
+            Assert.False(child!.HasExited);
+        }
+        finally
+        {
+            try { child?.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { } // the test's own probe, ended through the handle held since it was found
+            child?.Dispose();
+        }
+    }
+
+    // #1829: the row of a WMI query is the process's only when both started in the same microsecond, the row's precision: the last tick of the previous microsecond is another time, and no distance counts
+    [Fact]
+    public void AWmiRowIsTheProcessesOnlyWhenBothStartedInTheSameMicrosecond()
     {
         var at = new DateTime(2026, 12, 9, 10, 0, 0, DateTimeKind.Utc);
-        Assert.True(ClientCopies.SameProcess(at, at.AddMilliseconds(300)));
-        Assert.False(ClientCopies.SameProcess(at, at.AddSeconds(30))); // a new process with the id of the helper that went
-        Assert.False(ClientCopies.SameProcess(null, at));
-        Assert.True(ClientCopies.SameProcess(at, null)); // the process refuses its start (#1552): the row read milliseconds before is kept by id
-        Assert.False(ClientCopies.SameProcess(null, null));
-        using var p = Probe().Start("--type=gpu-process");
-        Assert.True(ClientCopies.SameProcess(Process.GetProcessById(p.Id).StartTime.ToUniversalTime(), GameFiles.StartTime(p))); // the real read
+        Assert.True(ClientCopies.SameCreation(at, at));
+        Assert.True(ClientCopies.SameCreation(at, at.AddTicks(9))); // the last tick of the row's microsecond
+        Assert.False(ClientCopies.SameCreation(at, at.AddTicks(-1))); // the previous microsecond's last tick
+        Assert.False(ClientCopies.SameCreation(at, at.AddTicks(10)));
+        Assert.False(ClientCopies.SameCreation(at, at.AddMilliseconds(300)));
+        Assert.False(ClientCopies.SameCreation(null, at));
+        Assert.False(ClientCopies.SameCreation(at, null));
+    }
+
+    // the real read: Windows' own creation time of a process and its WMI row are the same microsecond, so a row of a running process is kept, with its kind; a row is never taken by id alone for a process that tells its start
+    [Fact]
+    public void TheWmiRowOfARealProcessIsTheSameMicrosecondAsItsHandlesCreationTime()
+    {
+        for (var i = 0; i < 6; i++)
+        {
+            var probe = Probe();
+            using var p = probe.Start("--type=gpu-process");
+            var copy = Assert.Single(ClientCopies.Read(probe.Exe));
+            Assert.Null(copy.NoRow);
+            Assert.False(copy.ByIdOnly);
+            Assert.True(ClientCopies.SameCreation(copy.Started, p.StartTime.ToUniversalTime()), $"{copy.Started:O} against {p.StartTime.ToUniversalTime():O}");
+            Assert.Equal("gpu-process", copy.Type);
+        }
     }
 
     [Fact]

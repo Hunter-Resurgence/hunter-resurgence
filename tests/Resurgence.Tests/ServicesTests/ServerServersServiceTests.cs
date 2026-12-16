@@ -48,8 +48,11 @@ public class ServerServersServiceTests
         public Result ClearCache(string kind) => Result.Success;
         public void OpenExternal(string url) { }
         public Result Next = Result.Success;
+        public Result? Refusal;
+        public List<string> Order { get; } = [];
+        public Result? RefuseStart() { Order.Add("refuse"); return Refusal; }
         public List<GameLaunch> Launches { get; } = [];
-        public Result StartGame(GameLaunch launch) { Started.Add(launch.Url); Launches.Add(launch); return Next; }
+        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); return Next; }
         public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null));
         public Result RunGameRuntimes() => Result.Success;
         public void ToggleDevTools() { }
@@ -279,6 +282,27 @@ public class ServerServersServiceTests
         Assert.Equal([$"game://play.test/{Session}/lang/en_US/access_token/a/refresh_token/b"], bridge.Started);
         var post = Assert.Single(fake.Seen);
         Assert.Equal((HttpMethod.Post, ServerLaunchApi.Launch, "hr_session=secret", "reserve=2&lodge=101&time=480&loadout=4&lang=en_US"), (post.Method, post.Path, post.Cookie, post.Body));
+    }
+
+    // #1832: a Play the launcher refuses (another game runs, the start lock is held, already starting) leaves no trace on the server; the launcher is asked before the launch endpoint
+    [Theory]
+    [InlineData("Launch.OtherGame")]
+    [InlineData("Launch.AlreadyStarting")]
+    [InlineData("Launch.AlreadyRunning")]
+    public async Task ARefusedPlayCallsNoLaunchEndpointAndStartsNothing(string error)
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge { Refusal = Result.Fail(error) };
+        var service = Make(fake, bridge);
+        foreach (var result in new[] { await service.StartSingleAsync(2, 101, 480, 4), await service.StartTutorialAsync(1), await service.JoinAsync(5, 101, null, 4), await service.CreateAsync(new("Test game", "", false, null, 4, null, null), 2, 101, 480, 4) })
+            Assert.Equal((false, error), (result.Ok, result.Error));
+        Assert.Empty(fake.Seen);
+        Assert.Empty(bridge.Started);
+
+        bridge.Refusal = null;
+        Assert.True((await service.StartSingleAsync(2, 101, 480, 4)).Ok);
+        Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));
+        Assert.Equal(["refuse", "refuse", "refuse", "refuse", "refuse", "start"], bridge.Order);
     }
 
     [Fact]
