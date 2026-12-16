@@ -1719,6 +1719,43 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Empty(alerts);
     }
 
+    [Theory]
+    [InlineData(true)]   // signed in by 0.64.1, bound 13 s later by the 0.68.0 it updated to
+    [InlineData(false)]  // made before the kinds, bound by the launcher's first proof fetch (#1821)
+    public async Task TestTheOlderLauncherAndTheNewOnesRestartsOnOneBoundSessionRaiseNoKeyAlert(bool signedInByTheOldOne)
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        string cookie;
+        if (signedInByTheOldOne) cookie = await SignInWith(null, agent: Launcher064);
+        else
+        {
+            var account = state.Store.NextServerId();
+            state.CreateAccount(account, "Old", null);
+            cookie = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));
+        }
+        for (var i = 0; i < 3; i++, now += 30) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);
+        now += 13;
+        foreach (var minutes in new[] { 0, 3, 4 })  // the first start of the new launcher after the update, two restarts a few minutes later
+        {
+            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);
+            now += 1;
+            var proof = ProofOf((await Prove(cookie, key, agent: Launcher068)).Reply);
+            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);  // reaches the server after the proof
+            for (var i = 0; i < minutes * 2 + 2; i++, now += 30)
+            {
+                Assert.Equal(200, (await Use(cookie, proof)).Status);
+                if (i % 3 == 0) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);  // the older launcher still on this session.dat
+            }
+        }
+        for (var i = 0; i < 30; i++, now += 30) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);  // the older one alone for 15 minutes
+        Assert.NotNull(state.Store.FindWebSession(cookie)!.KeyJkt);
+        Assert.Empty(alerts);
+    }
+
     [Fact]
     public async Task TestAFreshSignInWithItsKeyGetsItsProofInBackgroundWithoutA409OrAnAlert()
     {

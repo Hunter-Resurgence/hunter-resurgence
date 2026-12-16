@@ -246,8 +246,30 @@ public sealed class SessionGuard(Store store, Func<long> now)
     }
 
     /// <summary>What rule E knows of a bound session: its last use with a live proof, its last use without the `hr_bound` cookie, the first use without a live proof since the last live one, its last use (the sweep), whether that one
-    /// had a live proof, and the first time within <see cref="BackSeconds"/> a use without one came right after a live one.</summary>
-    readonly record struct KeyState(long? Valid, long? Bare, long? Since, long Last, bool LastValid, long? Back, long Exp = 0);
+    /// had a live proof, the first time within <see cref="BackSeconds"/> a use without one came right after a live one, and when the key last signed a fresh proof for it (<see cref="Proved"/>).</summary>
+    readonly record struct KeyState(long? Valid, long? Bare, long? Since, long Last, bool LastValid, long? Back, long Exp = 0, long? Fresh = null);
+
+    /// <summary>A launcher that starts sends its first requests before its first proof is fetched, and a request can reach the server after one that already carries the proof (#1783): a request without a live proof this many
+    /// seconds before or after the key signed a fresh proof for the session is that start, never a step back or a lack of proof. A copier cannot make the key sign, so it cannot open this window.</summary>
+    public const int RestartSeconds = 60;
+
+    /// <summary>The key just signed a fresh proof for the session <paramref name="hash"/> (`/auth/device/refresh` or `/auth/device/bind` answered with it): the launcher's start. A step back or a use without a live proof remembered from the
+    /// last <see cref="RestartSeconds"/> was this start's own first requests, and those that follow are its stragglers.</summary>
+    public void Proved(string hash)
+    {
+        var at = now();
+        lock (gate)
+        {
+            var k = keyUses.GetValueOrDefault(hash);
+            keyUses[hash] = k with
+            {
+                Fresh = at,
+                Last = Math.Max(k.Last, at),
+                Back = k.Back is { } b && at - b <= RestartSeconds ? null : k.Back,
+                Since = k.Since is { } s && at - s <= RestartSeconds ? null : k.Since,
+            };
+        }
+    }
 
     /// <summary>A session whose `hr_bound` goes from a live proof back to one that is not (an old proof, `pending`) within <see cref="KeyBothSeconds"/> twice, at least 2 minutes and at most this many seconds apart, raises 🔑: a copier
     /// that sends a made-up `hr_bound` next to the real launcher. One launcher run never goes back (it only ever replaces `pending` or a run-out proof by a live one), and a restart goes back once but is followed by a live proof newer
@@ -259,6 +281,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
     /// a run-out proof or `pending` when it has no live one, and those are neither side), else the 🔑 alert once the session has gone <see cref="KeyBothSeconds"/> without a live proof, at most once a day for the session.</summary>
     Outcome KeyUse(GuardConfig cfg, Store.WebSession s, DeviceKeys.Proof proof, Evidence evidence, string? bound)
     {
+        if (proof == DeviceKeys.Proof.Old) return Outcome.Pass;  // an older launcher on the session of a newer one (#1783): it can send no proof, so it says nothing about the key
         var at = now();
         bool both, lone, back;
         lock (gate)
@@ -269,12 +292,13 @@ public sealed class SessionGuard(Store store, Func<long> now)
                 foreach (var (k, used) in keyUses) if (at - used.Last >= AlertSeconds) keyUses.Remove(k);  // a session unused for an hour starts again from nothing
             }
             var k0 = keyUses.GetValueOrDefault(s.Hash);
-            var stepBack = proof == DeviceKeys.Proof.Stale && k0.LastValid && k0.Valid is { } was && at - was < KeyBothSeconds;
+            var restart = k0.Fresh is { } fresh && at - fresh <= RestartSeconds;
+            var stepBack = proof == DeviceKeys.Proof.Stale && !restart && k0.LastValid && k0.Valid is { } was && at - was < KeyBothSeconds;
             back = stepBack && k0.Back is { } first && at - first >= 120 && at - first <= BackSeconds;
             var window = stepBack && (k0.Back is not { } f || at - f > BackSeconds) ? at : k0.Back;  // the first step back of the last 10 minutes
             var exp = proof == DeviceKeys.Proof.Valid ? DeviceKeys.Expiry(bound) : 0;
             var k1 = proof == DeviceKeys.Proof.Valid ? k0 with { Valid = at, Since = null, Last = at, LastValid = true, Exp = Math.Max(k0.Exp, exp), Back = exp > k0.Exp ? null : k0.Back }
-                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? at, Last = at, LastValid = false, Back = window };
+                : k0 with { Bare = proof == DeviceKeys.Proof.None ? at : k0.Bare, Since = k0.Since ?? (proof == DeviceKeys.Proof.Stale && restart ? null : at), Last = at, LastValid = false, Back = window };
             both = k1.Valid is { } v && k1.Bare is { } b && Math.Abs(v - b) < KeyBothSeconds;
             lone = !both && k1.Since is { } since && at - since >= KeyBothSeconds;
             if (both) keyUses.Remove(s.Hash);

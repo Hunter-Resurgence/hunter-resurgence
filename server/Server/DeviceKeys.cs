@@ -21,8 +21,9 @@ public static class DeviceKeys
     public const int RekeyDays = 30;
 
     /// <summary>What a request of a bound session carries: no `hr_bound` cookie at all; one that is not a live proof of this session and key (run out after a sleep, the launcher's `pending` before its first proof of a run,
-    /// anything else); a live proof. Only None and Valid are the two sides of rule E: a launcher sends the cookie on every request, so a real one is never None.</summary>
-    public enum Proof { None, Stale, Valid }
+    /// anything else); a live proof; no cookie from a launcher older than <see cref="FirstLauncher"/>, which cannot send one. Only None and Valid are the two sides of rule E: a launcher sends the cookie on every request, so a real
+    /// one is never None. Old is nothing to judge at all (#1783): it is neither side of E and no step back or lack of proof for the 🔑 alerts, which look at a proof that is not live.</summary>
+    public enum Proof { None, Stale, Valid, Old }
 
     /// <summary>A public key the server takes: EC P-256 (ES256) or RSA of 2048 to 4096 bits (RS256), with its RFC 7638 thumbprint.</summary>
     public sealed record Key(string Jkt, ECParameters? Ec, RSAParameters? Rsa);
@@ -111,9 +112,10 @@ public static class DeviceKeys
     /// player who switches launchers is never revoked, at the price that a copier naming an older launcher in its User-Agent is not either. Change it only with the release that ships the key.</summary>
     public static readonly Version FirstLauncher = new(0, 68, 0);
 
-    /// <summary>What a request of a bound session carries: <see cref="Proof.None"/> only without `hr_bound` from a launcher at least <see cref="FirstLauncher"/> or from no launcher at all (curl, a script).</summary>
+    /// <summary>What a request of a bound session carries: <see cref="Proof.None"/> only without `hr_bound` from a launcher at least <see cref="FirstLauncher"/> or from no launcher at all (curl, a script); without it from an older
+    /// launcher, <see cref="Proof.Old"/>. A copied cookie that sends an old or made-up `hr_bound` is <see cref="Proof.Stale"/> whatever its User-Agent says.</summary>
     public static Proof Check(Store store, string? proof, string hash, string jkt, long now, string? agent = null) =>
-        proof is null ? StatsApi.LauncherOf(agent) is null || StatsApi.LauncherAtLeast(agent, FirstLauncher) ? Proof.None : Proof.Stale
+        proof is null ? StatsApi.LauncherOf(agent) is null || StatsApi.LauncherAtLeast(agent, FirstLauncher) ? Proof.None : Proof.Old
         : Live(store, proof, $"bound|{hash}|{jkt}", now) == true ? Proof.Valid : Proof.Stale;
 
     static Reply Json(int status, JsonObject body) =>
@@ -188,6 +190,7 @@ public static class DeviceKeys
             }
             Shared(state, s.Account, key.Jkt, kind, now);
         }
+        state.Guard.Proved(s.Hash);
         return Json(200, new() { ["status"] = "ok", ["bound"] = ProofOf(store, s.Hash, key.Jkt, now), ["expires"] = ProofSeconds });
     }
 }
