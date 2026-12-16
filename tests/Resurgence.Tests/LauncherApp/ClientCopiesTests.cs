@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Launcher;
 using Resurgence.Services;
@@ -229,10 +230,12 @@ public sealed class ClientCopiesTests : IDisposable
             {
                 foreach (var candidate in Process.GetProcessesByName(childProbe.Name))
                 {
+                    // the handle first: it keeps the id from going to another process while the path is checked and until the test ends the child through it
+                    SafeHandle? held = null;
                     string? exe = null;
-                    try { exe = candidate.MainModule?.FileName; }
+                    try { held = candidate.SafeHandle; exe = candidate.MainModule?.FileName; }
                     catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-                    if (child is null && string.Equals(exe, childProbe.Exe, StringComparison.OrdinalIgnoreCase)) child = candidate; else candidate.Dispose();
+                    if (child is null && held is not null && string.Equals(exe, childProbe.Exe, StringComparison.OrdinalIgnoreCase)) child = candidate; else candidate.Dispose();
                 }
                 if (child is null) await Task.Delay(100);
             }
@@ -246,7 +249,7 @@ public sealed class ClientCopiesTests : IDisposable
         }
         finally
         {
-            try { child?.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { } // the test's own probe, held by its handle
+            try { child?.Kill(); } catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception) { } // the test's own probe, ended through the handle held since it was found
             child?.Dispose();
         }
     }

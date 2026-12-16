@@ -88,7 +88,7 @@ public class LauncherBridgeTests
     }
 
     /// <summary>A bridge for a game that runs under the exe's name. <paramref name="own"/>: this launcher started it (process 41); false: another launcher's or the player's, which the launcher must never touch. Stopped: the ids of the games it was asked to end.</summary>
-    static (LauncherBridge Bridge, List<ProcessStartInfo> Started, List<nint> Shown, List<int> Stopped, Action<bool> Running, Action<IReadOnlyList<ClientProcess>> Processes, string Dir) Running(bool stopWorks = true, bool denied = false, LogLines? log = null, TimeSpan? leftOver = null, bool held = false, List<string>? asked = null, bool own = true, Func<IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, Task<bool>>? stopCopies = null, bool exitUnknown = false, Action<GameProcess>? ownGame = null)
+    static (LauncherBridge Bridge, List<ProcessStartInfo> Started, List<nint> Shown, List<int> Stopped, Action<bool> Running, Action<IReadOnlyList<ClientProcess>> Processes, string Dir) Running(bool stopWorks = true, bool denied = false, LogLines? log = null, TimeSpan? leftOver = null, bool held = false, List<string>? asked = null, bool own = true, Func<IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, Task<bool>>? stopCopies = null, bool exitUnknown = false, Action<GameProcess>? ownGame = null, RunHistory? history = null)
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
         var exe = Path.Combine(dir, "client.exe");
@@ -112,7 +112,7 @@ public class LauncherBridgeTests
         var b = new LauncherBridge(() => new(dir, exe), Rest, e => running && e == exe, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null,
             processes: _ => processes, bringToFront: shown.Add, stopClient: (g, _) => { stopped.Add(g.Id); if (stopWorks) End(); return Task.FromResult(denied); },
             log: log, poll: TimeSpan.FromMilliseconds(1), leftOverWithin: leftOver ?? TimeSpan.FromMilliseconds(100), blocks: heldGame, owner: owner,
-            copies: copies is null ? null : _ => copies(), stopCopies: stopCopies is null ? null : (c, _) => stopCopies(c));
+            copies: copies is null ? null : _ => copies(), stopCopies: stopCopies is null ? null : (c, _) => stopCopies(c), history: history);
         return (b, started, shown, stopped, r => { running = r; exited |= !r; }, p => processes = p, dir);
     }
 
@@ -329,7 +329,7 @@ public class LauncherBridgeTests
         var live = true;
         Action<bool> set = _ => { };
         var (b, started, _, stopped, running, processes, dir) = Running(leftOver: TimeSpan.FromMilliseconds(100), stopWorks: false,
-            copies: () => [.. live ? new[] { Copy(77, 41), Copy(78, 77) } : [], Copy(88, 5, stuck: true), Copy(89, 41, DateTime.UtcNow.AddHours(-2), stuck: true)], // 78: the child's child; 88 and 89: unreadable, so no block; 89 has the game's parent id but started long before it
+            copies: () => [.. live ? new[] { Copy(77, 41) } : [], Copy(88, 5, stuck: true), Copy(89, 41, DateTime.UtcNow.AddHours(-2), stuck: true)], // 88 and 89: unreadable, so no block; 89 has the game's parent id but started long before it
             stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); live = false; set(false); return Task.FromResult(false); });
         set = running;
         try
@@ -342,7 +342,7 @@ public class LauncherBridgeTests
 
             Assert.True((await b.CloseGameAsync()).Ok);
 
-            Assert.Equal([77, 78], ended.Order());
+            Assert.Equal([77], ended);
             Assert.Empty(stopped); // no game of its own was running: nothing was stopped by the own-game path
         }
         finally { Directory.Delete(dir, true); }
@@ -365,8 +365,11 @@ public class LauncherBridgeTests
     [Fact]
     public async Task AReopenedLauncherTakesNoCopyForTheLeftOverOfAnEarlierRun()
     {
+        using var temp = new TempDir("resurgence-test-");
+        var history = new RunHistory(Path.Combine(temp.Path, "runs.json"));
+        history.Add(new(DateTimeOffset.UtcNow.AddMinutes(-20), TimeSpan.FromMinutes(10), 1, true, Pid: 41)); // what the launcher before this change wrote: the helper below fits it by parent and time
         var ended = new List<int>();
-        var (b, started, _, _, _, processes, dir) = Running(own: false, leftOver: TimeSpan.FromSeconds(30), copies: () => [Copy(77, 41, DateTime.UtcNow.AddMinutes(-15))], stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
+        var (b, started, _, _, _, processes, dir) = Running(own: false, leftOver: TimeSpan.FromSeconds(30), history: history, copies: () => [Copy(77, 41, DateTime.UtcNow.AddMinutes(-15))], stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
         try
         {
             processes([new(77, 0)]);
@@ -419,7 +422,8 @@ public class LauncherBridgeTests
         live = true;
         // the game quits and leaves two helpers: 77 started in its run, 88 is another's with the same parent id but a time before the game existed
         var helper = created.AddMinutes(5);
-        copies.AddRange([Copy(77, 41, helper), Copy(88, 41, created.AddMinutes(-5))]);
+        // 78 has our helper's id as its parent (a stale parent id of a foreign helper that ours got later looks the same): a grandchild is never verified
+        copies.AddRange([Copy(77, 41, helper), Copy(88, 41, created.AddMinutes(-5)), Copy(78, 77, helper.AddMinutes(1))]);
         code = 0;
         await b.WhenGameExitsAsync().WaitAsync(TimeSpan.FromSeconds(10)); // the game's handle is closed after this
 
@@ -428,15 +432,67 @@ public class LauncherBridgeTests
         Assert.Equal([(77, (DateTime?)helper)], ended);
     }
 
-    // #1829: a child of an own leftover is own only when it started inside the run and after that leftover; a process that got the leftover's id later, or the game's, started outside; in the session and after a restart
-    [Theory]
-    [InlineData(-5, "Launch.OtherGame")] // started before the leftover (its parent id belongs to a process that came later)
-    [InlineData(5, "Launch.LeftOver")]
-    [InlineData(1500, "Launch.OtherGame")] // started after the run ended
-    public async Task AChildOfAnOwnLeftOverIsOwnOnlyWhenItStartedInsideTheRun(int secondsAfterLeftOver, string error)
+    /// <summary>A bridge whose game (process 41, created half an hour ago) the test ends by setting Code, with a process list that is the test's.</summary>
+    sealed class Watched : IDisposable
     {
-        var now = DateTime.UtcNow;
-        var leftOver = now.AddMinutes(-30); // the helper started in a run that ended ten minutes later (the own game of Running, 60 to 10 minutes ago)
+        readonly Start start = new();
+        public int? Code;
+        public bool Live;
+        public readonly List<int> Ended = [];
+        public int Calls;
+        public readonly LauncherBridge Bridge;
+
+        public Watched(Func<int, IReadOnlyList<ClientCopy>> copies, TimeSpan? scanWithin = null, TimeSpan? earlyWithin = null)
+        {
+            var created = DateTime.UtcNow.AddMinutes(-30);
+            Bridge = new(() => new(Path.GetDirectoryName(start.Exe)!, start.Exe), Rest, _ => Live, i => new GameProcess(() => true, () => Code) { Id = 41, Times = () => (created, Code is null ? null : created.AddMinutes(20)) }, LauncherFakes.Signed, "123",
+                poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false, leftOverWithin: TimeSpan.FromMilliseconds(100), copies: _ => copies(Interlocked.Increment(ref Calls)), stopCopies: (c, _) => { Ended.AddRange(c.Select(x => x.Id)); Live = false; return Task.FromResult(false); },
+                processes: _ => Live ? [new(77, 0)] : [], scanWithin: scanWithin, earlyWithin: earlyWithin);
+            Assert.True(Bridge.StartGame("srv://x").Ok);
+            Live = true;
+        }
+
+        public void Dispose() => start.Dispose();
+    }
+
+    // #1829: the exit code and the run's time are taken before the process list is read: a game seen exiting inside the early limit is an early exit, whatever the list takes
+    [Fact]
+    public async Task ASlowProcessListAfterTheExitNeverMovesTheExitOutOfTheEarlyBranch()
+    {
+        using var w = new Watched(_ => { Thread.Sleep(700); return []; }, earlyWithin: TimeSpan.FromMilliseconds(400));
+        w.Code = 0;
+        var exit = await w.Bridge.WhenGameExitsAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.True(exit!.Early);
+        Assert.True(w.Calls >= 1);
+    }
+
+    // #1829: a process list that does not answer within its hard limit verifies nothing: the exit is reported, and Close the game ends none of the helpers
+    [Fact]
+    public async Task AProcessListThatDoesNotAnswerAfterTheExitVerifiesNothingAndCloseEndsNone()
+    {
+        var gate = new ManualResetEventSlim();
+        try
+        {
+            using var w = new Watched(call => { if (call == 1) gate.Wait(TimeSpan.FromSeconds(20)); return [Copy(77, 41, DateTime.UtcNow.AddMinutes(-25))]; }, scanWithin: TimeSpan.FromMilliseconds(100));
+            w.Code = 0;
+            var waited = Stopwatch.StartNew();
+            await w.Bridge.WhenGameExitsAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(5));
+
+            Assert.Equal("Launch.OtherGame", (await w.Bridge.CloseGameAsync()).Error);
+            Assert.Empty(w.Ended);
+        }
+        finally { gate.Set(); }
+    }
+
+    // #1829: only a direct child of the game is a leftover: a process whose parent id is a helper's, whatever its time, is another's (a foreign helper keeps a stale parent id that a helper of ours can get later, after a clock change)
+    [Theory]
+    [InlineData(-5)] // started before our helper: its parent id belonged to a process that came earlier
+    [InlineData(5)] // inside the run, after our helper
+    [InlineData(1500)] // after the run
+    public async Task AChildOfAnOwnLeftOverIsNeverOwn(int secondsAfterLeftOver)
+    {
+        var leftOver = DateTime.UtcNow.AddMinutes(-30); // the helper started in a run that ended ten minutes later (the own game of Running, 60 to 10 minutes ago)
         var ended = new List<int>();
         var (b, started, _, _, running, processes, dir) = Running(leftOver: TimeSpan.FromMilliseconds(100),
             copies: () => [Copy(77, 41, leftOver), Copy(78, 77, leftOver.AddSeconds(secondsAfterLeftOver))], stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
@@ -445,13 +501,10 @@ public class LauncherBridgeTests
             running(false); // the own game has gone, its children have not
             running(true);
             processes([new(77, 0), new(78, 0)]);
-            Assert.Equal(error, b.StartGame("srv://x").Error);
+            Assert.Equal("Launch.OtherGame", b.StartGame("srv://x").Error);
             Assert.Empty(started);
-            if (error == "Launch.OtherGame") // a copy that is not own: the leftover alone is ended, never the stranger
-            {
-                Assert.Equal("Launch.CloseFailed", (await b.CloseGameAsync()).Error);
-                Assert.Equal([77], ended);
-            }
+            Assert.Equal("Launch.CloseFailed", (await b.CloseGameAsync()).Error); // the direct child is ended, the stranger never
+            Assert.Equal([77], ended);
         }
         finally { Directory.Delete(dir, true); }
     }

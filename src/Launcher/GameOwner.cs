@@ -74,8 +74,7 @@ public sealed class GameOwner
     }
 
     /// <summary>
-    /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812, #1829): the helpers (<c>--type=</c>, no window) of a game whose handle is held (<see cref="Past"/>) by parent and time, and what such a helper started in turn
-    /// (after it), and the ones <see cref="Verify"/> recorded. A copy whose WMI row was taken by id alone (<see cref="ClientCopy.ByIdOnly"/>) is never one.
+    /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812, #1829): the helpers (<c>--type=</c>, no window) of a game whose handle is held (<see cref="Past"/>) by parent and time, and the ones <see cref="Verify"/> recorded. A copy whose WMI row was taken by id alone (<see cref="ClientCopy.ByIdOnly"/>) is never one.
     /// </summary>
     public IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all)
     {
@@ -85,27 +84,11 @@ public sealed class GameOwner
 
     static bool Usable(ClientCopy c) => c.Type is not null && !c.HasWindow && c.Started is not null && !c.ByIdOnly;
 
+    /// <summary>The direct children among <paramref name="all"/> of the games in <paramref name="past"/>: parent id the game's, started in the game's time. Never a grandchild: a helper's own id is no more than a process id and a time, and a stale parent id on another process cannot be told from it (#1829).</summary>
     static IReadOnlyList<ClientCopy> Leftovers(IReadOnlyList<PastGame> past, IReadOnlyList<ClientCopy> all)
     {
-        if (past.Count == 0) return [];
         var now = DateTime.UtcNow;
-        var found = new List<(ClientCopy Copy, PastGame Run)>();
-        for (var grew = true; grew;)
-        {
-            grew = false;
-            foreach (var c in all)
-            {
-                if (!Usable(c) || found.Any(f => f.Copy.Id == c.Id)) continue;
-                var s = c.Started!.Value;
-                bool Inside(PastGame p) => s >= p.Start && s <= (p.End ?? now);
-                var run = past.FirstOrDefault(p => c.Parent == p.Pid && Inside(p));
-                if (run is null && found.FirstOrDefault(f => f.Copy.Id == c.Parent && s >= f.Copy.Started && Inside(f.Run)) is { Copy: not null } parent) run = parent.Run;
-                if (run is null) continue;
-                found.Add((c, run));
-                grew = true;
-            }
-        }
-        return [.. found.Select(f => f.Copy)];
+        return [.. all.Where(c => Usable(c) && past.Any(p => c.Parent == p.Pid && c.Started!.Value >= p.Start && c.Started.Value <= (p.End ?? now)))];
     }
 
     /// <summary>The own game while it runs; null when none was started or it has ended.</summary>

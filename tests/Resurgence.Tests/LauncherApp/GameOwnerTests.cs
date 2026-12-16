@@ -78,14 +78,14 @@ public sealed class GameOwnerTests
         var game = new GameProcess(() => false, () => 0) { Id = 41, Times = () => (created, created.AddMinutes(10)) };
         owner.Set(game);
         var helper = Helper(77, 41, created.AddMinutes(3));
-        var child = Helper(78, 77, created.AddMinutes(4));
+        var child = Helper(78, 77, created.AddMinutes(4)); // a helper's child: never own, whatever its time
         var older = Helper(79, 41, created.AddMinutes(-3)); // a process that held the id before the game
         var byId = Helper(80, 41, created.AddMinutes(2), byIdOnly: true); // its row was taken by id alone
         owner.Verify(game, [helper, child, older, byId]);
         game.Dispose();
 
         Assert.Empty(owner.Past);
-        Assert.Equal([77, 78], owner.OwnLeftovers([helper, child, older, byId]).Select(c => c.Id).Order());
+        Assert.Equal([77], owner.OwnLeftovers([helper, child, older, byId]).Select(c => c.Id));
         // the same id with another creation time (a recycled id), even a tick off, is not it
         Assert.Empty(owner.OwnLeftovers([Helper(77, 41, helper.Started!.Value.AddTicks(10)), Helper(77, 41, helper.Started!.Value.AddTicks(-1))]));
         // and a game that was never verified before its handle closed leaves nothing
