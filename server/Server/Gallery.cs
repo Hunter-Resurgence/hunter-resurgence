@@ -298,10 +298,16 @@ public sealed partial class State
     IEnumerable<string> PhotoNames(long account, string prefix) =>
         Photos is KnownNamesPhotoStore known ? known.Names(account, prefix) : Photos.List(account, prefix).Select(p => p.Name);
 
-    /// <summary>Whether `name` may be read from the store for a request that no session limits: false for a picture the account has none of, and for an account that does not exist (its name list would cost a bucket listing a walk of ids could repeat).
+    /// <summary>Whether `name` may be read from the store for a request that no session limits. A name of a `photos` row (or its thumbnail) is: the database accounts for it, and the list is not asked, so the game's own reads cost no listing.
+    /// Any other name is looked for in the name list (<see cref="KnownNamesPhotoStore"/>): false for a picture the account has none of, and for an account that does not exist (a listing a walk of ids could repeat).
     /// True when the store keeps no name list (the disk answers a miss for free).</summary>
-    bool PhotoKnown(long account, string name) =>
-        Photos is not KnownNamesPhotoStore known || (Store.Listed(account, null) is not null && known.Has(account, name));
+    bool PhotoKnown(long account, string name)
+    {
+        if (Photos is not KnownNamesPhotoStore known) return true;
+        using (var con = Con(account))
+            if (con.Scalar("SELECT 1 FROM photos WHERE account_id = $a AND file = ?", name.EndsWith("-thumb.jpg", StringComparison.Ordinal) ? name[..^"-thumb.jpg".Length] + ".jpg" : name) is not null) return true;
+        return Store.Listed(account, null) is not null && known.Has(account, name);
+    }
 
     /// <summary>The website link of a kill's photo (<see cref="DisplayLink"/>) for a signed-in `viewer`; null without a viewer, and for a photo that is not one of this account's stored pictures (a restored kill's picture the zip did not hold keeps its link on the official host).</summary>
     string? KillPhotoLink(JsonNode? photo, long account, long viewer, string site) =>

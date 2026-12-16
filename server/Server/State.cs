@@ -879,7 +879,17 @@ public sealed partial class State
     /// <summary>The data folder (where the database is): the local trophy shots' `shots/` and the volume whose free space gates them are there.</summary>
     readonly string dataFolder;
     /// <summary>Where the players' pictures are stored (#1843); the local `photos` folder unless the caller sets another store.</summary>
-    public IPhotoStore Photos { get; init; }
+    public IPhotoStore Photos
+    {
+        get => photos;
+        init
+        {
+            photos = value;
+            (value as KnownNamesPhotoStore)?.Bind(Store);  // its changes are counted in this database, where the other processes' are looked for
+        }
+    }
+
+    IPhotoStore photos = null!;
 
     readonly JsonObject application;
     readonly JsonArray avatars;  // the `avatars.json` list (Avatar/getAvatars): [{id, url, ...}]

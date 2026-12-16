@@ -162,6 +162,55 @@ public class UnknownPictureNamesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task AGameNameOfAPhotosRowIsReadWithNoListing()
+    {
+        string file;
+        using (var con = state.Store.Open(Owner))
+        {
+            var id = con.Insert("INSERT INTO photos (account_id, hash, photo_type, ts) VALUES ($a, 1, 2, 1)");
+            file = state.PhotoName(Owner, id, "2");
+            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", file, id);
+        }
+        state.Photos.Write(Owner, file, Jpeg);
+        state.Photos.Write(Owner, file[..^".jpg".Length] + "-thumb.jpg", Jpeg);
+        foreach (var name in new[] { file, file[..^".jpg".Length] + "-thumb.jpg" })
+            Assert.Equal("state", (await server.SendAsync("GET", "gameserver.test", $"/photos/{Owner}/{name}", [])).Source);
+        Assert.Equal((0, 2), (memory.Calls("List"), memory.Calls("Read")));
+    }
+
+    [Fact]
+    public async Task APictureAnotherProcessWritesIsServedAtOnce()
+    {
+        var other = new KnownNamesPhotoStore(memory);  // the admin command's store: its own list, the server's database
+        other.Bind(state.Store);
+        var file = "kills_other.jpg";
+        Assert.Equal("miss", (await server.SendAsync("GET", "gameserver.test", $"/photos/{Owner}/{file}", [])).Source);  // the server's list is made
+        Assert.Equal(404, state.WebPhoto($"{Owner}/{DisplayName(Owner, file)}", null).Status);
+        Assert.Equal(1, memory.Calls("List"));  // one list for both routes
+        other.Write(Owner, file, Jpeg);  // not through state.Photos
+        Assert.Equal("state", (await server.SendAsync("GET", "gameserver.test", $"/photos/{Owner}/{file}", [])).Source);
+        Assert.Equal(200, state.WebPhoto($"{Owner}/{DisplayName(Owner, file)}", null).Status);
+        Assert.Equal(2, memory.Calls("List"));  // listed again on the miss that the counter explained, once for both routes
+        other.Delete(Owner, file);
+        Assert.Equal(404, state.WebPhoto($"{Owner}/{DisplayName(Owner, file)}", null).Status);
+        Assert.Equal("miss", (await server.SendAsync("GET", "gameserver.test", $"/photos/{Owner}/{file}", [])).Source);
+        Assert.Equal(3, memory.Calls("List"));
+    }
+
+    [Fact]
+    public async Task AnAccountOfAnotherProcessIsNotListedAgainWhileNothingChanged()
+    {
+        var other = new KnownNamesPhotoStore(memory);
+        other.Bind(state.Store);
+        other.Write(8, "kills_a.jpg", Jpeg);
+        other.Write(9, "kills_b.jpg", Jpeg);  // another account's counter moves, not this one's
+        state.CreateAccount(9, "third");
+        for (var i = 0; i < 20; i++)
+            Assert.Equal("miss", (await server.SendAsync("GET", "gameserver.test", $"/photos/{Owner}/1-2-{i:x32}.jpg", [])).Source);
+        Assert.Equal(1, memory.Calls("List"));
+    }
+
+    [Fact]
     public async Task AnAccountThatDoesNotExistCostsNoListing()
     {
         for (var i = 0; i < 20; i++)

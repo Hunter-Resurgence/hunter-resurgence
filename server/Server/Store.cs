@@ -440,6 +440,10 @@ public sealed class Store
             PRIMARY KEY (account_id, mission_id)) WITHOUT ROWID;
         """;
 
+    // #1876: `photo_versions` is one counter per account, bumped after every write, delete and account delete in the picture store, by whichever process makes it (<see cref="KnownNamesPhotoStore"/>): a server whose name list of the
+    // account was made at an older number lists again. Shared, not in PlayerTables; no foreign key and never deleted (the number only grows), every start and guarded by IF NOT EXISTS (`Version` unchanged: an older server ignores it).
+    const string PictureVersionsTable = "CREATE TABLE IF NOT EXISTS photo_versions (account_id INTEGER PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID";
+
     // #1729: `bundle_shares` is one row: `since`, when this server first started with the rule that a bundle's copies are tied to their share of the price in `purchases` (State.Charge). `admin backfill-bundle-shares` reads only the
     // payments before it, a later one wrote its own rows. Shared, not in PlayerTables.
     // `bundle_share_payments` is one row per payment (`wallet_log.n`) the back-fill tied, so a sale of one of its copies never reopens it. No foreign key (like `bug_bounty`): an older server after a rollback cannot know to move the rows when its restore gives an account another id, and a deferred key would fail its commit; this server deletes the rows with the account and drops the ones of an id no account has at start.
@@ -593,6 +597,20 @@ public sealed class Store
     public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign };
 
     internal ICampaignCount? Campaign { get; }
+
+    /// <summary>The picture store's change counter of the account (0: nothing changed since the table was made).</summary>
+    public long PictureVersion(long account)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT v FROM photo_versions WHERE account_id = ?", account) as long? ?? 0;
+    }
+
+    /// <summary>One more change in the account's pictures; the new number.</summary>
+    public long BumpPictureVersion(long account)
+    {
+        using var con = Open();
+        return (long)con.Scalar("INSERT INTO photo_versions (account_id, v) VALUES (?, 1) ON CONFLICT (account_id) DO UPDATE SET v = v + 1 RETURNING v", account)!;
+    }
 
     /// <summary>When the taxidermy went live (Unix seconds; 0 for a database made with it) and when the window ends for the harvests made before then.</summary>
     public (long Start, long End) TaxidermyGrace()
@@ -956,6 +974,7 @@ public sealed class Store
         con.Script(MissionRewards);  // #1356, the same
         con.Script(RestoreKeeps);  // #1473, the same
         con.Script(BundleSharesTable);  // #1729, the same
+        con.Script(PictureVersionsTable);  // #1876, the same
         con.Script($"INSERT INTO bundle_shares SELECT {Now()} WHERE NOT EXISTS (SELECT 1 FROM bundle_shares)");
         con.Exec("DELETE FROM bundle_share_payments WHERE account_id NOT IN (SELECT id FROM accounts)");  // an older server's restore moved the account under another id
         con.Script(BugBountyTable);  // #1560, the same
