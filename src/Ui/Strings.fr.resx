@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Le jeu n’a pas pu être démarré.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Le jeu n'a pas pu démarrer : Windows exige des droits d'administrateur pour lui. Ouvrez les Propriétés du fichier programme du jeu, onglet Compatibilité, décochez « Exécuter ce programme en tant qu'administrateur » (aussi sous « Modifier les paramètres pour tous les utilisateurs »), puis recommencez.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Le launcher n’a pas pu connecter cette copie du jeu au serveur communautaire : elle n’a pas démarré. Réessayez ; si cela échoue encore, un programme de sécurité bloque peut-être le launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Les correctifs du jeu pour le contenu de cette chasse n’ont pas pu être appliqués : le jeu n’a pas démarré. Réessayez.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Lancement de Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Lancer sans Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Lancé sans Steam : les succès Steam sont désactivés pour cette session.</value></data>

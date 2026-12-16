@@ -39,7 +39,7 @@ public static class HrCore
         public const uint Staging = 32;
     }
 
-    /// <summary>Whether the profile's content folder (<c>%LOCALAPPDATA%\hunter-resurgence[-staging]\content</c>, the one hr_core mounts) holds an archive the game would find: the rule of hr_core's <c>content_folder</c> module, which this mirrors. Every level is looked into, a name that starts with a dot is skipped, a folder link is not followed, and an <c>.arc</c> (lower case) counts only with its <c>.tab</c> beside it. The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
+    /// <summary>Whether the profile's content folder (<c>%LOCALAPPDATA%\hunter-resurgence[-staging]\content</c>, the one hr_core mounts) holds an archive the game would find: the rule of hr_core's <c>content_folder</c> module, which this mirrors. Every level is looked into, a name that starts with a dot is skipped, a link (symbolic or junction, to a folder or a file) is skipped, and an <c>.arc</c> (lower case) counts only with its <c>.tab</c> beside it. The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
     internal static bool HasContent(string? localAppData, LauncherProfile profile)
     {
         if (string.IsNullOrEmpty(localAppData)) return false;
@@ -51,14 +51,17 @@ public static class HrCore
             {
                 foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
                 {
-                    if (e.Name.StartsWith('.')) continue;
-                    if (e is DirectoryInfo d) { if (!d.Attributes.HasFlag(FileAttributes.ReparsePoint) && Holds(d.FullName)) return true; }
+                    if (e.Name.StartsWith('.') || IsLink(e)) continue;
+                    if (e is DirectoryInfo d) { if (Holds(d.FullName)) return true; }
                     else if (e.Extension == ".arc" && File.Exists(Path.ChangeExtension(e.FullName, ".tab"))) return true;
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             return false;
         }
+
+        // a symbolic link or a junction, to a file or a folder: hr_core's walk does not follow it and does not take it for an archive (a cloud placeholder is a reparse point too, but a file)
+        static bool IsLink(FileSystemInfo e) => e.Attributes.HasFlag(FileAttributes.ReparsePoint) && e.LinkTarget is not null;
     }
 
     /// <summary>The block's <c>status</c>: the launcher waits for anything but <see cref="Pending"/> and <see cref="Running"/>.</summary>
@@ -187,10 +190,14 @@ public static class HrCore
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
         // a game with a content folder to mount (the report has the folder patch applied or not, it is off without one) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
-        if (request.Launch?.SpeciesReport is { } report && lines.Any(l => l.Id == "content_folder" && l.Kind != 'o'))
-            report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder"));
+        if (request.Launch?.SpeciesReport is { } report && lines.Any(l => l.Id == "content_folder" && l.Kind != 'o')
+            && !report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder")))
+            return Refuse(SpeciesRefused);
         return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far")) : new(false);
     }
+
+    /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the species report said it must not run (<see cref="GameLaunch.SpeciesReport"/>): the launcher fails that start with its own text, not as an unsupported copy.</summary>
+    public const string SpeciesRefused = "the species fixes for the content are not applied";
 
     static Outcome Refuse(string why) => new(false, why);
 

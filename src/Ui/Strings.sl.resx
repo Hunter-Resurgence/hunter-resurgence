@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Igre ni bilo mogoče zagnati.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Igre ni bilo mogoče zagnati: Windows zanjo zahteva skrbniške pravice. Odprite Lastnosti programske datoteke igre, zavihek Združljivost, odkljukajte "Zaženi ta program kot skrbnik" (tudi pod "Spremeni nastavitve za vse uporabnike") in znova zaženite.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher te kopije igre ni mogel povezati s strežnikom skupnosti, zato se ni zagnala. Poskusite znova; če še vedno ne uspe, launcher morda blokira varnostni program.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Popravkov igre za vsebino tega lova ni bilo mogoče uporabiti, zato se igra ni zagnala. Poskusite znova.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Zagon Steama …</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Zaženi brez Steama</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Zagnano brez Steama: Steamovi dosežki so v tej seji izklopljeni.</value></data>

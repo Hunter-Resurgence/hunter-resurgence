@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Nie udało się uruchomić gry.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Nie udało się uruchomić gry: Windows wymaga dla niej uprawnień administratora. Otwórz Właściwości pliku programu gry, kartę Zgodność, odznacz "Uruchom ten program jako administrator" (także w "Zmień ustawienia dla wszystkich użytkowników") i uruchom grę ponownie.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher nie mógł połączyć tej kopii gry z serwerem społeczności, więc się nie uruchomiła. Spróbuj ponownie; jeśli nadal się nie udaje, launcher może być blokowany przez program zabezpieczający.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Nie udało się zastosować poprawek gry dla zawartości tego polowania, więc gra się nie uruchomiła. Spróbuj ponownie.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Uruchamianie Steama…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Uruchom bez Steama</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Uruchomiono bez Steama: osiągnięcia Steam są wyłączone w tej sesji.</value></data>

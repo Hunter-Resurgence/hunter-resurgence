@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spillet kunne ikke startes.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spillet kunne ikke startes: Windows kræver administratorrettigheder til det. Åbn Egenskaber for spillets programfil, fanen Kompatibilitet, fjern markeringen i "Kør dette program som administrator" (også under "Skift indstillinger for alle brugere"), og start igen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcheren kunne ikke forbinde denne kopi af spillet til fællesskabsserveren, så den startede ikke. Prøv igen; hvis det bliver ved, blokerer et sikkerhedsprogram måske launcheren.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Spilrettelserne til denne jagts indhold kunne ikke anvendes, så spillet startede ikke. Prøv igen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starter Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start uden Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Startet uden Steam: Steam-præstationer er slået fra i denne session.</value></data>

@@ -209,10 +209,26 @@ public class HrCoreTests
             Touch(true, "x.arc");
             Touch(true, "x.tab");
             Assert.True(Has(true));
+            // a link is not an archive and not a folder to look into: a junction to a folder with one, and a file link
+            var other = Path.Combine(root, "elsewhere");
+            Directory.CreateDirectory(other);
+            File.WriteAllText(Path.Combine(other, "y.arc"), "");
+            File.WriteAllText(Path.Combine(other, "y.tab"), "");
+            var linked = Path.Combine(root, "hunter-resurgence", "content", "linked");
+            using (var mk = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{linked}\" \"{other}\"") { CreateNoWindow = true, UseShellExecute = false })!) mk.WaitForExit();
+            Assert.True(Directory.Exists(linked));
+            Directory.Delete(In(false, "a"), true);
+            Assert.False(Has(false));  // only the junction leads to an archive now
             Assert.False(HrCore.HasContent(null, new LauncherProfile(false)));
             Assert.False(HrCore.HasContent("", new LauncherProfile(false)));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            // the junction first: a recursive delete does not remove a link on Windows
+            var junction = Path.Combine(root, "hunter-resurgence", "content", "linked");
+            if (Directory.Exists(junction) && new DirectoryInfo(junction).LinkTarget is not null) Directory.Delete(junction);
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
     }
 
     static int ReportAt(string dll) => (HrCore.PathAt + Encoding.Unicode.GetByteCount(dll + "\0") + 15) & ~15;
@@ -527,12 +543,25 @@ public class HrCoreTests
         var game = Exe();
         game.Init = Answer(HrCore.Status.Done, report);
         var calls = new List<(bool Ok, uint Go)>();
-        var launch = new GameLaunch("game://x", SpeciesReport: ok => calls.Add((ok, game.U32(game.Block + HrCore.GoAt))));
+        var launch = new GameLaunch("game://x", SpeciesReport: ok => { calls.Add((ok, game.U32(game.Block + HrCore.GoAt))); return true; });
         var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
         Assert.True(outcome.Resumed);
         Assert.Equal(1u, game.U32(game.Block + HrCore.GoAt));
         // asked once with the answer, while `go` was still 0: the game had not run its own code
         Assert.Equal(said is { } ok ? [(ok, 0u)] : [], calls);
+    }
+
+    // the report says the game must not run (a join the server would refuse at its connect): it is ended before `go`, and the refusal is the species one
+    [Fact]
+    public void AGameTheSpeciesReportRefusesIsEndedBeforeGo()
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = Answer(HrCore.Status.Done, "species_slots\tn\tx\nspecies_kin\tn\ty\nantler_location\tn\ty\ncontent_folder\tn\tz\n");
+        var launch = new GameLaunch("game://x", SpeciesReport: ok => ok);
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
+        Assert.Equal(new HrCore.Outcome(false, HrCore.SpeciesRefused), outcome);
+        Assert.DoesNotContain(game.Writes, w => w.Address == game.Block + HrCore.GoAt);
     }
 
     // a payload that finds the game changed ends the start with the text of a copy the launcher does not know, logged and recorded without blame and without a report; the start hands its launch and the server's time down

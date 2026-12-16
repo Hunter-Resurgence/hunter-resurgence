@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Hru se nepodařilo spustit.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Hru se nepodařilo spustit: Windows pro ni vyžaduje práva správce. Otevřete Vlastnosti programového souboru hry, kartu Kompatibilita, zrušte zaškrtnutí "Spustit tento program jako správce" (také v části "Změnit nastavení pro všechny uživatele") a spusťte hru znovu.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher nemohl tuto kopii hry připojit ke komunitnímu serveru, proto se nespustila. Zkuste to znovu; pokud to selhává dál, launcher může blokovat bezpečnostní program.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Úpravy hry pro obsah tohoto lovu se nepodařilo použít, proto se hra nespustila. Zkuste to znovu.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Spouští se Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Spustit bez Steamu</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Spuštěno bez Steamu: úspěchy Steamu jsou pro tuto relaci vypnuté.</value></data>

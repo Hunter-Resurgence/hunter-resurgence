@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>No se pudo iniciar el juego.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>No se pudo iniciar el juego: Windows exige derechos de administrador para él. Abre las Propiedades del archivo de programa del juego, pestaña Compatibilidad, desmarca "Ejecutar este programa como administrador" (también en "Cambiar la configuración de todos los usuarios") y vuelve a iniciar.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>El launcher no pudo conectar esta copia del juego al servidor de la comunidad, así que no se inició. Inténtalo de nuevo; si sigue fallando, puede que un programa de seguridad esté bloqueando el launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>No se pudieron aplicar las correcciones del juego para el contenido de esta cacería, así que no se inició. Inténtalo de nuevo.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Iniciando Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Iniciar sin Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Iniciado sin Steam: los logros de Steam están desactivados en esta sesión.</value></data>

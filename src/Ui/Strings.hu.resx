@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>A játékot nem sikerült elindítani.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát a "Program futtatása rendszergazdaként" mellől (a "Beállítások módosítása minden felhasználóhoz" alatt is), majd indítsd újra.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Az indító nem tudta a játék ezen példányát a közösségi szerverhez csatlakoztatni, ezért nem indult el. Próbáld újra; ha továbbra sem megy, lehet, hogy egy biztonsági program blokkolja az indítót.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>A vadászat tartalmához szükséges játékjavításokat nem sikerült alkalmazni, ezért a játék nem indult el. Próbálja újra.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>A Steam indítása…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Indítás Steam nélkül</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Steam nélkül elindítva: a Steam-teljesítmények ki vannak kapcsolva ebben a munkamenetben.</value></data>

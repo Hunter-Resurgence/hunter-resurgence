@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Не удалось запустить игру.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Игру не удалось запустить: Windows требует для неё права администратора. Откройте Свойства файла программы игры, вкладку Совместимость, снимите флажок "Выполнять эту программу от имени администратора" (также в "Изменить параметры для всех пользователей") и запустите игру снова.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Лаунчеру не удалось подключить эту копию игры к серверу сообщества, поэтому она не запустилась. Попробуйте ещё раз; если не получается, возможно, лаунчер блокирует программа безопасности.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Не удалось применить исправления игры для содержимого этой охоты, поэтому игра не запустилась. Повторите попытку.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Запуск Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Запустить без Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Запущено без Steam: достижения Steam в этом сеансе отключены.</value></data>

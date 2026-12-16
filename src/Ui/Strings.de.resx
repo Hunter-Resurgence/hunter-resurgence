@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden: Windows verlangt dafür Administratorrechte. Öffnen Sie die Eigenschaften der Programmdatei des Spiels, Registerkarte Kompatibilität, entfernen Sie das Häkchen bei "Programm als Administrator ausführen" (auch unter "Einstellungen für alle Benutzer ändern") und starten Sie erneut.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Der Launcher konnte diese Kopie des Spiels nicht mit dem Community-Server verbinden, daher wurde sie nicht gestartet. Versuche es erneut; wenn es weiter scheitert, blockiert womöglich ein Sicherheitsprogramm den Launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Die Spielkorrekturen für den Inhalt dieser Jagd konnten nicht angewendet werden, daher wurde das Spiel nicht gestartet. Versuche es erneut.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam wird gestartet…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Ohne Steam starten</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Ohne Steam gestartet: Steam-Erfolge sind in dieser Sitzung aus.</value></data>

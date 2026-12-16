@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Peliä ei voitu käynnistää.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Peliä ei voitu käynnistää: Windows vaatii siihen järjestelmänvalvojan oikeudet. Avaa pelin ohjelmatiedoston Ominaisuudet, Yhteensopivuus-välilehti, poista valinta kohdasta "Suorita tämä ohjelma järjestelmänvalvojana" (myös kohdassa "Muuta kaikkien käyttäjien asetuksia") ja käynnistä uudelleen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher ei voinut yhdistää tätä pelin kopiota yhteisöpalvelimeen, joten se ei käynnistynyt. Yritä uudelleen; jos se ei edelleenkään onnistu, tietoturvaohjelma saattaa estää launcherin.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Tämän metsästyksen sisällön vaatimia pelikorjauksia ei voitu ottaa käyttöön, joten peli ei käynnistynyt. Yritä uudelleen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Käynnistetään Steamia…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Käynnistä ilman Steamia</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Käynnistetty ilman Steamia: Steam-saavutukset ovat pois päältä tässä istunnossa.</value></data>

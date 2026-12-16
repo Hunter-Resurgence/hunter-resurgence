@@ -260,6 +260,7 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spelet kunde inte startas.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spelet kunde inte startas: Windows kräver administratörsrättigheter för det. Öppna Egenskaper för spelets programfil, fliken Kompatibilitet, avmarkera "Kör det här programmet som administratör" (även under "Ändra inställningar för alla användare") och starta igen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launchern kunde inte ansluta den här kopian av spelet till communityservern, så den startade inte. Försök igen; om det fortsätter att misslyckas kan ett säkerhetsprogram blockera launchern.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Spelkorrigeringarna för den här jaktens innehåll kunde inte tillämpas, så spelet startade inte. Försök igen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Startar Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Starta utan Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Startat utan Steam: Steam-prestationer är avstängda under den här sessionen.</value></data>
