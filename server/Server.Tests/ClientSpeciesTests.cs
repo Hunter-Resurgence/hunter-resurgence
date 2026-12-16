@@ -234,4 +234,60 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.True(state.SetSpeciesContent(ACC, session, false));  // the launcher forgets it
         Assert.Equal("59 59 59 59", Lists(Connect(session)));
     }
+
+    /// <summary>ACC hosts a game at <paramref name="start"/> (its game reported when <paramref name="reported"/>); the network id.</summary>
+    long Host(string start, bool reported)
+    {
+        var session = Session(L1);
+        if (reported) state.SetSpeciesContent(ACC, session, true);
+        state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{start}&name=Camp&max_players=3"));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        return (long)Reply(state.NetworkListReply())[0]!["id"]!;
+    }
+
+    string? Join(long network, string start, string extra = "") =>
+        state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{start}&network_id={network}&loadout_id=0{extra}")).Error;
+
+    [Fact]
+    public void AJoinerWhoseLauncherLacksTheSpeciesFixesIsRefusedByAHostWhoseGameHasThem()
+    {
+        var game = Host(Camp, reported: true);
+        Assert.Equal("launcher_too_old", Join(game, Camp));
+        Assert.Equal("launcher_too_old", Join(game, Camp, "&species_content=0"));
+        Assert.Null(Join(game, Camp, "&species_content=1"));  // a launcher that applies them
+    }
+
+    [Fact]
+    public void AnyJoinerMayJoinAHostWhoseGameHasNoSpeciesOrAHuntThatSendsNone()
+    {
+        Assert.Null(Join(Host(Camp, reported: false), Camp));  // the host's game was not reported
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        Assert.Null(Join(Host(Together, reported: true), Together));  // a reserve the event does not cover
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        at = Event.End.ToUnixTimeSeconds() + 60;  // the event is over
+        Assert.Null(Join(Host(Camp, reported: true), Camp));
+    }
+
+    [Fact]
+    public void ADetailsASlotCameWithIsRewrittenLikeThoseFilledInInTheListAndInTheSingleLodge()
+    {
+        var slots = """
+            [{"slot_id": 1, "trophy_id": 91, "pose_id": 1, "trophy_details": {"id": 91, "species": 18, "texture_id": 84}},
+             {"slot_id": 2, "trophy_id": 92, "pose_id": 1, "trophy_details": {"id": 92, "species": 18, "texture_id": 1}},
+             {"slot_id": 3, "trophy_id": 93, "pose_id": 1, "trophy_details": {"id": 93, "species": 14, "texture_id": 88}}]
+            """;
+        using (var con = state.Store.Open(ACC))
+        {
+            var lodge = O($$"""{"id": 7, "name": "seven", "animal_slots": {{slots}}, "weapon_slots": []}""");
+            PlayerRows.AddLodge(con, "/game/user/lodges", "7", lodge);
+            PlayerRows.AddLodge(con, "/game/user/lodge", "7", lodge.DeepClone());
+        }
+        static long[] Species(JsonNode lodge) => [.. lodge["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!)];
+        Assert.Equal([18L, 18, 1014], Species(Reply(state.LodgesReply(ACC))[0]!));
+        Assert.Equal([62L, 18, 1014], Species(Reply(state.LodgesReply(ACC, content: true))[0]!));
+        Assert.Equal([18L, 18, 1014], Species(Reply(state.LodgeReply(ACC, 7, false, out _)!)));
+        Assert.Equal([62L, 18, 1014], Species(Reply(state.LodgeReply(ACC, 7, false, out _, content: true)!)));
+    }
 }

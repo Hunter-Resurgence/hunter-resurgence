@@ -658,20 +658,21 @@ public sealed partial class State
     {
         Dictionary<string, JsonNode?>? trophies = null;
         foreach (var slot in lodges.SelectMany(l => l?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
+        {
             if (TrophyId(slot["trophy_id"]) is { } id && slot["trophy_details"] is null)
             {
                 if (trophies is null)
                 {
                     trophies = [];
                     foreach (var row in TrophyRows(account, all: true))
-                    {
-                        if (row is JsonObject o && facts.MountSpecies(o["species"], o["texture_id"], content) is { } mount)
-                            o["species"] = mount;  // the reply only: the stored row keeps its species, so scores, pages and boards are unchanged
                         trophies.TryAdd(Py.Str(row?["id"]), row);
-                    }
                 }
                 slot["trophy_details"] = trophies.GetValueOrDefault(Py.Str(id))?.DeepClone();
             }
+            // the reply only (the stored row keeps its species, so scores, pages and boards are unchanged), for details the slot came with as for those filled in: the game builds a mount from this reply alone
+            if (slot["trophy_details"] is JsonObject d && facts.MountSpecies(d["species"], d["texture_id"], content) is { } mount)
+                d["species"] = mount;
+        }
         for (var i = 0; i < lodges.Count; i++)
             if (lodges[i] is JsonObject lodge) Sendable(account, lodge, i, requested);
         return lodges;
