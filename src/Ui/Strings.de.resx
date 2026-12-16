@@ -1818,6 +1818,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Netzwerk des Gastgebers</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Noch nicht erreichbar</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du darfst diesem Spiel nicht beitreten: Die Verbindung des Gastgebers wird nicht unterstützt (das Spiel kann sich nicht über IPv6 verbinden). Bitte den Gastgeber, den Launcher zu aktualisieren und das Spiel neu zu starten.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Diese Jagd verwendet Inhalte, die dein Launcher noch nicht heruntergeladen hat. Starte den Launcher neu, um sie zu erhalten.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Die Karte und die Ausrüstung des Gastgebers sehen nur Spieler, die diesem Spiel beitreten dürfen.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ zum normalen Satz, Boni nicht eingerechnet.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus-Ereignisse in diesem Zeitraum:</value></data>

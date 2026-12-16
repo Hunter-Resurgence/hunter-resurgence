@@ -39,30 +39,75 @@ public static class HrCore
         public const uint Staging = 32;
     }
 
-    /// <summary>Whether the profile's content folder (<c>%LOCALAPPDATA%\hunter-resurgence[-staging]\content</c>, the one hr_core mounts) holds an archive the game would find: the rule of hr_core's <c>content_folder</c> module, which this mirrors. Every level is looked into, a name that starts with a dot is skipped, a link (symbolic or junction, to a folder or a file) is skipped, and an <c>.arc</c> (lower case) counts only with its <c>.tab</c> beside it. The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
-    internal static bool HasContent(string? localAppData, LauncherProfile profile)
-    {
-        if (string.IsNullOrEmpty(localAppData)) return false;
-        return Holds(Path.Combine(localAppData, profile.Folder, "content"));
+    /// <summary>What hr_core finds in the profile's content folder (<c>hunter-resurgence[-staging]\content</c> below the Windows user's local application data folder): <see cref="Found"/> an archive it will mount, <see cref="Nothing"/>, or <see cref="Refused"/> (a link anywhere, a name or path the game's calls cannot take).</summary>
+    internal enum Content { Nothing, Found, Refused }
 
-        static bool Holds(string dir)
+    /// <summary>Whether this PC has content the game will mount: hr_core's rules (<c>content_folder::resolve</c>), which this mirrors and the cases in <c>native/hr_core/tests_data/vectors/content_walk.json</c> pin on both sides (hr_core is 32-bit and runs inside the game, so the launcher cannot call it). The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
+    internal static bool HasContent(string? localAppData, LauncherProfile profile) => ContentIn(localAppData, profile) == Content.Found;
+
+    /// <summary>The walk of <c>content_folder::resolve</c>: nothing without a base or a folder; refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), its path is too long or has no ASCII spelling (its short name), or anywhere below <c>content</c> a link, a name with other than ASCII characters (dot names too), a folder with a path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive whose path is. Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth, names that start with a dot skipped.</summary>
+    internal static Content ContentIn(string? localAppData, LauncherProfile profile)
+    {
+        const int MaxPathBytes = 200, Longest = 259;
+        if (string.IsNullOrEmpty(localAppData)) return Content.Nothing;
+        if (!Path.IsPathFullyQualified(localAppData)) return Content.Refused;
+        var profileDir = Path.Combine(localAppData, profile.Folder);
+        var dir = Path.Combine(profileDir, "content");
+        foreach (var place in new[] { profileDir, dir })
         {
+            var info = new DirectoryInfo(place);
+            if (!info.Exists) return Content.Nothing;
+            if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return Content.Refused;
+        }
+        var text = IsAscii(dir) ? dir : ShortName(dir);
+        if (text is null) return Content.Refused;
+        text = text.TrimEnd('\\', '/');
+        if (text.Length >= MaxPathBytes) return Content.Refused;
+        return Scan(dir, text.Length);
+
+        static bool IsAscii(string t) => t.All(c => c < 128);
+
+        static Content Scan(string dir, int textLength)
+        {
+            if (textLength + 4 > Longest) return Content.Refused;
+            var found = false;
             try
             {
                 foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
                 {
-                    if (e.Name.StartsWith('.') || IsLink(e)) continue;
-                    if (e is DirectoryInfo d) { if (Holds(d.FullName)) return true; }
-                    else if (e.Extension == ".arc" && File.Exists(Path.ChangeExtension(e.FullName, ".tab"))) return true;
+                    if (e.Attributes.HasFlag(FileAttributes.ReparsePoint) || !IsAscii(e.Name)) return Content.Refused;
+                    if (e.Name.StartsWith('.')) continue;
+                    var child = textLength + 1 + e.Name.Length;
+                    if (e is DirectoryInfo d)
+                    {
+                        switch (Scan(d.FullName, child))
+                        {
+                            case Content.Refused: return Content.Refused;
+                            case Content.Found: found = true; break;
+                        }
+                    }
+                    else if (e.Extension == ".arc" && File.Exists(Path.ChangeExtension(e.FullName, ".tab")))
+                    {
+                        if (child > Longest) return Content.Refused;
+                        found = true;
+                    }
                 }
             }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-            return false;
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Content.Refused; }
+            return found ? Content.Found : Content.Nothing;
         }
-
-        // a symbolic link or a junction, to a file or a folder: hr_core's walk does not follow it and does not take it for an archive (a cloud placeholder is a reparse point too, but a file)
-        static bool IsLink(FileSystemInfo e) => e.Attributes.HasFlag(FileAttributes.ReparsePoint) && e.LinkTarget is not null;
     }
+
+    /// <summary>The 8.3 name of a folder whose path has other than ASCII characters, null when it has none or it is not ASCII (the game's calls take ANSI text).</summary>
+    static string? ShortName(string path)
+    {
+        var buffer = new char[260];
+        var n = GetShortPathName(path, buffer, (uint)buffer.Length);
+        return n == 0 || n >= buffer.Length || new string(buffer, 0, (int)n) is not { } text || text.Any(c => c >= 128) ? null : text;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "GetShortPathNameW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern uint GetShortPathName(string path, [System.Runtime.InteropServices.Out] char[] buffer, uint size);
 
     /// <summary>The block's <c>status</c>: the launcher waits for anything but <see cref="Pending"/> and <see cref="Running"/>.</summary>
     public static class Status

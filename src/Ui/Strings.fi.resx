@@ -1818,6 +1818,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Isännän verkko</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ei vielä tavoitettavissa</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Et voi liittyä tähän peliin: isännän yhteyttä ei tueta (peli ei voi yhdistää IPv6:n kautta). Pyydä isäntää päivittämään launcher ja aloittamaan peli uudelleen.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Tämä metsästys käyttää sisältöä, jota launcherisi ei ole vielä ladannut. Käynnistä launcher uudelleen saadaksesi sen.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartta ja isännän varusteet näytetään vain pelaajille, jotka saavat liittyä tähän peliin.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ perustasolla, bonukset jätetty pois.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonustapahtumat jaksolla:</value></data>

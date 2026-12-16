@@ -1818,6 +1818,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Réseau de l'hôte</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Pas encore joignable</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Vous ne pouvez pas rejoindre cette partie : la connexion de l'hôte n'est pas prise en charge (le jeu ne peut pas se connecter en IPv6). Demandez à l'hôte de mettre à jour le launcher et de relancer la partie.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Cette chasse utilise du contenu que votre launcher n’a pas encore téléchargé. Redémarrez le launcher pour l’obtenir.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>La carte et l'installation de l'hôte ne sont montrées qu'aux joueurs qui peuvent rejoindre cette partie.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ au tarif normal, bonus exclus.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Événements bonus de la période :</value></data>

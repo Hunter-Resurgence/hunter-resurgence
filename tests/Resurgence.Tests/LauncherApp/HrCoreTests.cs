@@ -183,52 +183,70 @@ public class HrCoreTests
         game.Poke(block + HrCore.StatusAt, BitConverter.GetBytes(status));
     };
 
+    // the cases hr_core's content folder module is tested on too (native/hr_core/tests_data/vectors/content_walk.json, linked into this project): the launcher's check and hr_core's cannot disagree
     [Fact]
-    public void TheContentFolderCountsOnlyWhenTheGamesWalkWouldFindAnArchiveInTheProfilesFolder()
+    public void TheContentFoldersCheckGivesWhatHrCoresWalkGivesOnTheSharedCases()
     {
-        var root = Path.Combine(Path.GetTempPath(), "hr-content-" + Guid.NewGuid().ToString("N"));
+        var cases = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content_walk.json"))).RootElement.GetProperty("cases");
+        Assert.True(cases.GetArrayLength() >= 10);
+        foreach (var c in cases.EnumerateArray())
+        {
+            var root = Path.Combine(Path.GetTempPath(), "hr-walk-" + Guid.NewGuid().ToString("N"));
+            var content = Path.Combine(root, "hunter-resurgence", "content");
+            try
+            {
+                var elsewhere = Path.Combine(root, "elsewhere");
+                Directory.CreateDirectory(elsewhere);
+                File.WriteAllText(Path.Combine(elsewhere, "y.arc"), "x");
+                File.WriteAllText(Path.Combine(elsewhere, "y.tab"), "x");
+                Directory.CreateDirectory(content);
+                void Make(string relative, bool withTable)
+                {
+                    var path = Path.Combine(content, relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllText(path, "x");
+                    if (withTable && path.EndsWith(".arc", StringComparison.Ordinal)) File.WriteAllText(Path.ChangeExtension(path, ".tab"), "x");
+                }
+                foreach (var f in c.GetProperty("files").EnumerateArray()) Make(f.GetString()!, true);
+                foreach (var f in c.GetProperty("alone").EnumerateArray()) Make(f.GetString()!, false);
+                foreach (var link in c.GetProperty("links").EnumerateArray())
+                {
+                    var at = Path.Combine(content, link[0].GetString()!.Replace('/', '\\'));
+                    Directory.CreateDirectory(Path.GetDirectoryName(at)!);
+                    using var mk = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{at}\" \"{elsewhere}\"") { CreateNoWindow = true, UseShellExecute = false })!;
+                    mk.WaitForExit();
+                    Assert.True(Directory.Exists(at), c.GetProperty("name").GetString());
+                }
+                var want = c.GetProperty("expect").GetString() switch { "found" => HrCore.Content.Found, "none" => HrCore.Content.Nothing, _ => HrCore.Content.Refused };
+                Assert.Equal(want, HrCore.ContentIn(root, new LauncherProfile(false)));
+                Assert.Equal(want == HrCore.Content.Found, HrCore.HasContent(root, new LauncherProfile(false)));
+            }
+            finally
+            {
+                // the junctions first: a recursive delete does not remove a link on Windows
+                if (Directory.Exists(content))
+                    foreach (var d in Directory.EnumerateDirectories(content, "*", SearchOption.AllDirectories).Where(d => new DirectoryInfo(d).LinkTarget is not null).ToList()) Directory.Delete(d);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void TheContentFolderIsTheProfilesAndNeedsAnAbsoluteBase()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hr-walk-" + Guid.NewGuid().ToString("N"));
         try
         {
-            string In(bool staging, string relative) => Path.Combine(root, staging ? "hunter-resurgence-staging" : "hunter-resurgence", "content", relative);
-            void Touch(bool staging, string relative) { Directory.CreateDirectory(Path.GetDirectoryName(In(staging, relative))!); File.WriteAllText(In(staging, relative), ""); }
-            bool Has(bool staging) => HrCore.HasContent(root, new LauncherProfile(staging));
-
-            Assert.False(Has(false));  // no folder
-            Touch(false, "pack.tab");
-            Touch(false, "pack.ARC");
-            Touch(false, "lone.arc");
-            Touch(false, ".hidden/deep.arc");
-            Touch(false, ".hidden/deep.tab");
-            Touch(false, "readme.txt");
-            Assert.False(Has(false));  // a table alone, an upper-case extension, an archive without its table, a dot folder
-            Touch(false, "a/b/c/pack.arc");
-            Assert.False(Has(false));
-            Touch(false, "a/b/c/pack.tab");
-            Assert.True(Has(false));  // any depth, with its table
-            Assert.False(Has(true));  // the other profile's folder is another one
-            Touch(true, "x.arc");
-            Touch(true, "x.tab");
-            Assert.True(Has(true));
-            // a link is not an archive and not a folder to look into: a junction to a folder with one, and a file link
-            var other = Path.Combine(root, "elsewhere");
-            Directory.CreateDirectory(other);
-            File.WriteAllText(Path.Combine(other, "y.arc"), "");
-            File.WriteAllText(Path.Combine(other, "y.tab"), "");
-            var linked = Path.Combine(root, "hunter-resurgence", "content", "linked");
-            using (var mk = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{linked}\" \"{other}\"") { CreateNoWindow = true, UseShellExecute = false })!) mk.WaitForExit();
-            Assert.True(Directory.Exists(linked));
-            Directory.Delete(In(false, "a"), true);
-            Assert.False(Has(false));  // only the junction leads to an archive now
-            Assert.False(HrCore.HasContent(null, new LauncherProfile(false)));
-            Assert.False(HrCore.HasContent("", new LauncherProfile(false)));
+            Directory.CreateDirectory(Path.Combine(root, "hunter-resurgence-staging", "content"));
+            File.WriteAllText(Path.Combine(root, "hunter-resurgence-staging", "content", "x.arc"), "");
+            File.WriteAllText(Path.Combine(root, "hunter-resurgence-staging", "content", "x.tab"), "");
+            Assert.Equal(HrCore.Content.Nothing, HrCore.ContentIn(root, new LauncherProfile(false)));  // the other profile's folder is another one
+            Assert.Equal(HrCore.Content.Found, HrCore.ContentIn(root, new LauncherProfile(true)));
+            Assert.Equal(HrCore.Content.Nothing, HrCore.ContentIn(null, new LauncherProfile(false)));
+            Assert.Equal(HrCore.Content.Nothing, HrCore.ContentIn("", new LauncherProfile(false)));
+            Assert.Equal(HrCore.Content.Refused, HrCore.ContentIn("relative", new LauncherProfile(false)));
         }
-        finally
-        {
-            // the junction first: a recursive delete does not remove a link on Windows
-            var junction = Path.Combine(root, "hunter-resurgence", "content", "linked");
-            if (Directory.Exists(junction) && new DirectoryInfo(junction).LinkTarget is not null) Directory.Delete(junction);
-            if (Directory.Exists(root)) Directory.Delete(root, true);
-        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
     }
 
     static int ReportAt(string dll) => (HrCore.PathAt + Encoding.Unicode.GetByteCount(dll + "\0") + 15) & ~15;

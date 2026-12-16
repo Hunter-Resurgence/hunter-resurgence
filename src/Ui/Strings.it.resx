@@ -1818,6 +1818,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Rete dell'host</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Non ancora raggiungibile</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Non puoi unirti a questa partita: la connessione dell'host non è supportata (il gioco non può connettersi tramite IPv6). Chiedi all'host di aggiornare il launcher e di riavviare la partita.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Questa caccia usa contenuti che il tuo launcher non ha ancora scaricato. Riavvia il launcher per ottenerli.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>La mappa e l'attrezzatura dell'host sono visibili solo ai giocatori che possono unirsi a questa partita.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ alla tariffa normale, bonus esclusi.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Eventi bonus del periodo:</value></data>

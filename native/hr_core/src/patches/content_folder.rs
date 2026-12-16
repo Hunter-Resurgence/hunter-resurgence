@@ -693,6 +693,54 @@ mod tests {
         assert!(done.status.success(), "{done:?}");
     }
 
+    /// The cases the launcher's own check of the same folder is run on (`HrCoreTests`): what this module finds in each, as a mount, nothing or a refusal.
+    #[cfg(windows)]
+    #[test]
+    fn the_shared_walk_cases_give_what_the_launchers_check_expects() {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            name: String,
+            files: Vec<String>,
+            alone: Vec<String>,
+            links: Vec<(String, String)>,
+            expect: String,
+        }
+        #[derive(serde::Deserialize)]
+        struct File {
+            cases: Vec<Case>,
+        }
+        let file: File = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests_data/vectors/content_walk.json"
+        )))
+        .unwrap();
+        assert!(file.cases.len() >= 10);
+        for (n, case) in file.cases.iter().enumerate() {
+            let dir = Dir::new(&format!("walk{n}"));
+            // a folder outside the content, with an archive in it: what a link points to
+            let elsewhere = dir.0.join("elsewhere");
+            std::fs::create_dir_all(&elsewhere).unwrap();
+            std::fs::write(elsewhere.join("y.arc"), b"x").unwrap();
+            std::fs::write(elsewhere.join("y.tab"), b"x").unwrap();
+            for f in &case.files {
+                dir.file(f);
+            }
+            for f in &case.alone {
+                dir.alone(f);
+            }
+            for (link, _) in &case.links {
+                junction(&dir.content().join(link.replace('/', "\\")), &elsewhere);
+            }
+            let got = resolve(dir.local_app_data(), false);
+            let kind = match &got {
+                Ok(Some(_)) => "found",
+                Ok(None) => "none",
+                Err(_) => "refused",
+            };
+            assert_eq!(case.expect, kind, "{}: {got:?}", case.name);
+        }
+    }
+
     #[cfg(windows)]
     #[test]
     fn a_link_for_the_profile_folder_or_the_content_folder_refuses_the_mount() {

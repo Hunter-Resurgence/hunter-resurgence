@@ -242,14 +242,28 @@ public class ServerServersServiceTests
         var join = new Fake(Answer);
         Assert.True((await Make(join, new Bridge { HasContentFolder = true }).JoinAsync(4000000002, 101, null, 4)).Ok);
         Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&lang=en_US", join.Seen[0].Body);
-        // a join the server would refuse at the connect does not run without the species fixes, nor when the report was not taken
-        foreach (var (ok, answers, runs) in new[] { (true, true, true), (false, true, false), (true, false, false) })
+        // a join of a host whose game got the content (or of a server that does not say) does not run without the species fixes, nor when the report was not taken; a host without content does not care
+        foreach (var (ok, answers, host, runs) in new (bool, bool, string?, bool)[]
+        {
+            (true, true, "true", true), (false, true, "true", false), (true, false, "true", false),
+            (false, true, "false", true), (true, false, "false", true), (false, true, null, false), (true, false, null, false), (true, true, null, true),
+        })
         {
             var b = new Bridge();
-            var f = new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent && !answers ? throw new HttpRequestException("down") : Answer(r));
+            var launched = host is null ? Launched : Launched.Replace("}", $$""", "host_content": {{host}}}""");
+            var f = new Fake(r => r.RequestUri!.AbsolutePath switch
+            {
+                ServerLaunchApi.SpeciesContent when !answers => throw new HttpRequestException("down"),
+                ServerLaunchApi.Launch => Json(HttpStatusCode.OK, launched),
+                _ => Answer(r),
+            });
             Assert.True((await Make(f, b).JoinAsync(4000000002, 101, null, 4)).Ok);
             Assert.Equal(runs, b.Launches[0].SpeciesReport!(ok));
         }
+        // a solo start never stops
+        var solo = new Bridge();
+        Assert.True((await Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? throw new HttpRequestException("down") : Answer(r)), solo).StartSingleAsync(2, 101, 540, 0)).Ok);
+        Assert.True(solo.Launches[0].SpeciesReport!(false));
         var without = new Fake(Answer);
         Assert.True((await Make(without, new Bridge()).JoinAsync(4000000002, 101, null, 4)).Ok);
         Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&lang=en_US", without.Seen[0].Body);
@@ -567,6 +581,7 @@ public class ServerServersServiceTests
     [InlineData("not_allowed", "Join.NotAllowed")]
     [InlineData("host_not_ready", "Join.HostNotReady")]
     [InlineData("host_network", "Join.HostNetwork")]
+    [InlineData("content_missing", "Join.ContentMissing")]
     [InlineData("banned", "Join.Banned")]
     [InlineData("gone", "Launch.Failed")]
     [InlineData("something else", "Launch.Failed")]

@@ -200,7 +200,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         return false;
     }
 
-    static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
+    static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
 
     /// <summary>A placed tent's marker id is its negated guid (<see cref="Placed"/>).</summary>
     static (string, string) Start(int marker) => marker < 0 ? ("tent", $"{-marker}") : ("lodge", $"{marker}");
@@ -234,9 +234,9 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 urlKnown?.Invoke(launch.Url);
                 // off the UI thread: the launcher may wait for Steam to sign in
                 // a game with a content folder to mount tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
-                // a join of a host whose game has the content's species is refused by the server at the connect unless this game has them: it does not run without them (Launch.SpeciesFixes)
-                var joins = form.Contains(("mp", "join"));
-                if (SessionOf(launch.Url) is { } session) game = game with { SpeciesReport = ok => ReportStartAsync(ServerLaunchApi.SpeciesContent, session, ok).GetAwaiter().GetResult() && ok || !joins };
+                // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
+                var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
+                if (SessionOf(launch.Url) is { } session) game = game with { SpeciesReport = ok => ReportStartAsync(ServerLaunchApi.SpeciesContent, session, ok).GetAwaiter().GetResult() && ok || !stops };
                 return await Task.Run(() => bridge.StartGame(game));
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
