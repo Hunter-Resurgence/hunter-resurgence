@@ -15,8 +15,32 @@ public sealed class ContentPackagesTests : IDisposable
     readonly Server server = new();
 
     string Folder => Path.Combine(dir, "content");
+    string Staging => Folder + ".new";
+    string Backup => Folder + ".old";
 
-    public void Dispose() { Directory.Delete(dir, true); key.Dispose(); }
+    readonly List<string> readOnly = [];
+
+    public void Dispose()
+    {
+        foreach (var f in readOnly.Where(File.Exists)) File.SetAttributes(f, FileAttributes.Normal);
+        DropLinks(new DirectoryInfo(dir));
+        Directory.Delete(dir, true);
+        key.Dispose();
+    }
+
+    /// <summary>A junction is removed as a link first: a recursive delete must not go through it.</summary>
+    static void DropLinks(DirectoryInfo folder)
+    {
+        foreach (var d in folder.EnumerateDirectories())
+            if (d.LinkTarget is not null) d.Delete(); else DropLinks(d);
+    }
+
+    string ReadOnly(string file)
+    {
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+        readOnly.Add(file);
+        return file;
+    }
 
     /// <summary>A server by path; a path it does not know is 404. <c>Status</c> answers a path with an error, <c>Hang</c> never answers it, <c>StallAfter</c> sends that many bytes of a file and then stops; a file is served with Range as a real server does unless <c>IgnoreRange</c>.</summary>
     sealed class Server : HttpMessageHandler
@@ -76,7 +100,7 @@ public sealed class ContentPackagesTests : IDisposable
         }
     }
 
-    ContentPackages Packages(TimeSpan? within = null) => new(Folder, ECDsa.Create(key.ExportParameters(false)), new HttpClient(server) { BaseAddress = new Uri("https://server.test") }, log, within);
+    ContentPackages Packages(TimeSpan? within = null, string? folder = null) => new(folder ?? Folder, ECDsa.Create(key.ExportParameters(false)), new HttpClient(server) { BaseAddress = new Uri("https://server.test") }, log, within);
 
     static string Sha(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
 
@@ -102,7 +126,9 @@ public sealed class ContentPackagesTests : IDisposable
         File.WriteAllBytes(Path.Combine(Folder, name), bytes);
     }
 
-    string[] Names() => Directory.Exists(Folder) ? [.. Directory.GetFiles(Folder).Select(p => Path.GetFileName(p)).Order()] : [];
+    static string[] NamesIn(string folder) => Directory.Exists(folder) ? [.. Directory.GetFiles(folder).Select(p => Path.GetFileName(p)).Order(StringComparer.Ordinal)] : [];
+    string[] Names() => NamesIn(Folder);
+    string[] Staged() => NamesIn(Staging);
     string Text(string name) => File.ReadAllText(Path.Combine(Folder, name));
 
     static byte[] Bytes(int length) { var b = new byte[length]; new Random(7).NextBytes(b); return b; }
@@ -150,19 +176,320 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Empty(Directory.GetDirectories(Folder));
     }
 
+    static bool Junction(string link, string target)
+    {
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true });
+        p!.WaitForExit();
+        return Directory.Exists(link);
+    }
+
+    // a junction or a symbolic link in the folder is removed as a link: its target, outside the folder, is not touched (not even its read-only flag)
     [Fact]
-    public async Task AFileThatCannotBeRemovedIsLoggedAsItsOwnCaseAndTheNewFilesStayInPlace()
+    public async Task LinksInTheFolderAreRemovedAsLinksAndTheirTargetsAreNeverTouched()
+    {
+        var outside = Path.Combine(dir, "outside");
+        Directory.CreateDirectory(outside);
+        var inTarget = Path.Combine(outside, "private.arc");
+        File.WriteAllText(inTarget, "private");
+        ReadOnly(inTarget);
+        var fileTarget = Path.Combine(dir, "private-file.arc");
+        File.WriteAllText(fileTarget, "private");
+        ReadOnly(fileTarget);
+        Directory.CreateDirectory(Path.Combine(Folder, "sub"));
+        Assert.SkipUnless(Junction(Path.Combine(Folder, "junction"), outside) && Junction(Path.Combine(Folder, "sub", "inner"), outside), "this PC refuses to make a junction");
+        var symlink = false;
+        try { File.CreateSymbolicLink(Path.Combine(Folder, "link.arc"), fileTarget); symlink = true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }  // no symbolic link for this user: the junctions are still proven
+        Publish(new() { ["pack_v1.arc"] = [1] });
+
+        Assert.Null(await Packages().SyncAsync(() => false));
+
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Empty(Directory.GetDirectories(Folder));
+        Assert.False(symlink && File.Exists(Path.Combine(Folder, "link.arc")));
+        Assert.Equal(FileAttributes.ReadOnly, File.GetAttributes(inTarget) & FileAttributes.ReadOnly);
+        Assert.Equal("private", File.ReadAllText(inTarget));
+        Assert.Equal(FileAttributes.ReadOnly, File.GetAttributes(fileTarget) & FileAttributes.ReadOnly);
+        Assert.Equal("private", File.ReadAllText(fileTarget));
+    }
+
+    static bool Symlink(string link, string target)
+    {
+        try { File.CreateSymbolicLink(link, target); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    /// <summary>An outside folder with one read-only file in it, which no sync may touch.</summary>
+    string Outside(out string file)
+    {
+        var outside = Path.Combine(dir, "outside");
+        Directory.CreateDirectory(outside);
+        file = Path.Combine(outside, "private.arc");
+        File.WriteAllText(file, "private");
+        ReadOnly(file);
+        return outside;
+    }
+
+    static void Untouched(string file)
+    {
+        Assert.Equal("private", File.ReadAllText(file));
+        Assert.Equal(FileAttributes.ReadOnly, File.GetAttributes(file) & FileAttributes.ReadOnly);
+    }
+
+    [Fact]
+    public async Task AFolderOrParentThatIsAJunctionIsNeverTouchedAndNothingIsAsked()
+    {
+        var outside = Outside(out var file);
+        File.WriteAllText(Path.Combine(outside, "stray.arc"), "x");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        Assert.SkipUnless(Junction(Folder, outside), "this PC refuses to make a junction");
+
+        Assert.Equal("the content folder is a link", await Packages().SyncAsync(() => false));
+        Assert.Equal(["private.arc", "stray.arc"], Directory.GetFiles(outside).Select(Path.GetFileName).Order());
+        Untouched(file);
+        Assert.Empty(server.Asked);
+
+        // the folder is a real one, but its parent (the launcher's folder) is the junction
+        var parent = Path.Combine(dir, "launcher-folder");
+        var elsewhere = Path.Combine(dir, "elsewhere");
+        Directory.CreateDirectory(Path.Combine(elsewhere, "content"));
+        File.WriteAllText(Path.Combine(elsewhere, "content", "stray.arc"), "x");
+        Assert.SkipUnless(Junction(parent, elsewhere), "this PC refuses to make a junction");
+        Assert.Equal("the content folder is a link", await Packages(folder: Path.Combine(parent, "content")).SyncAsync(() => false));
+        Assert.Equal(["stray.arc"], Directory.GetFiles(Path.Combine(elsewhere, "content")).Select(Path.GetFileName));
+        Assert.Empty(server.Asked);
+    }
+
+    [Fact]
+    public async Task APartThatIsASymbolicLinkIsRemovedAndNeverWrittenThrough()
+    {
+        Outside(out var file);
+        var part = Path.Combine(Staging, "pack_v1.arc.part");
+        foreach (var served in new[] { new byte[] { 9 }, [1] })  // a body with the wrong hash first, then the right one
+        {
+            Directory.CreateDirectory(Staging);
+            Assert.SkipUnless(Symlink(part, file), "this account may not create symbolic links");
+            Publish(new() { ["pack_v1.arc"] = [1] }, served: new() { ["pack_v1.arc"] = served });
+
+            await Packages().SyncAsync(() => false);
+
+            Untouched(file);
+            Assert.Null(new FileInfo(part).LinkTarget);
+        }
+        Assert.Equal([1], File.ReadAllBytes(Path.Combine(Folder, "pack_v1.arc")));
+    }
+
+    [Fact]
+    public async Task AListedFileThatIsASymbolicLinkIsReplacedByARealFileAndItsTargetIsUntouched()
+    {
+        Outside(out var file);
+        Directory.CreateDirectory(Folder);
+        var listed = Path.Combine(Folder, "pack_v1.arc");
+        Assert.SkipUnless(Symlink(listed, file), "this account may not create symbolic links");
+        Publish(new() { ["pack_v1.arc"] = Encoding.UTF8.GetBytes("private") });  // the target has the listed bytes: it would be trusted if the link were followed
+
+        Assert.Null(await Packages().SyncAsync(() => false));
+
+        Assert.Null(new FileInfo(listed).LinkTarget);
+        Assert.Contains("/content/files/pack_v1.arc", server.Asked);
+        Untouched(file);
+    }
+
+    // a file that anything holds open without delete sharing makes the first rename fail: nothing has changed, the staged set waits for the next start
+    [Fact]
+    public async Task AFileHeldOpenInTheFolderBlocksTheSwapAndTheOldSetStaysWhole()
     {
         Old("held.arc", "x");
         Old("other.arc", "x");
         Publish(new() { ["pack_v1.arc"] = [1] });
         using var held = new FileStream(Path.Combine(Folder, "held.arc"), FileMode.Open, FileAccess.Read, FileShare.None);
 
+        Assert.NotNull(await Packages().SyncAsync(() => false));
+
+        Assert.Equal(["held.arc", "other.arc"], Names());
+        Assert.Equal(["pack_v1.arc"], Staged());
+        Assert.False(Directory.Exists(Backup));
+        Assert.Contains(log.Seen, l => l.StartsWith("The content packages were not updated, the old files stay and the game starts"));
+    }
+
+    // the second rename fails (a staged file is held open): the first one is undone, the old folder is back whole
+    [Fact]
+    public async Task AFailingSecondRenameBringsTheOldFolderBack()
+    {
+        Old("pack_v0.arc", "old");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        Directory.CreateDirectory(Staging);
+        File.WriteAllBytes(Path.Combine(Staging, "pack_v1.arc"), [1]);  // finished by an earlier start
+        using var held = new FileStream(Path.Combine(Staging, "pack_v1.arc"), FileMode.Open, FileAccess.Read, FileShare.Read);
+
+        Assert.NotNull(await Packages().SyncAsync(() => false));
+
+        Assert.Equal(["pack_v0.arc"], Names());
+        Assert.False(Directory.Exists(Backup));
+        Assert.Equal("old", Text("pack_v0.arc"));
+    }
+
+    [Fact]
+    public async Task AGameThatStartsDuringTheSyncStopsTheSwapAndTheStagedSetStays()
+    {
+        Old("pack_v0.arc", "old");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var asked = 0;
+
+        Assert.Equal("a game started during the update", await Packages().SyncAsync(() => ++asked > 1));
+
+        Assert.Equal(["pack_v0.arc"], Names());
+        Assert.Equal(["pack_v1.arc"], Staged());
+        Assert.Equal(2, asked);
+    }
+
+    [Fact]
+    public async Task AStagedFileThatChangesBeforeTheSwapStopsIt()
+    {
+        Old("pack_v0.arc", "old");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var asked = 0;
+
+        var why = await Packages().SyncAsync(() => { if (++asked == 2) File.WriteAllBytes(Path.Combine(Staging, "pack_v1.arc"), [9]); return false; });
+
+        Assert.Contains("changed in the staging folder", why);
+        Assert.Equal(["pack_v0.arc"], Names());
+        Assert.False(Directory.Exists(Backup));
+    }
+
+    [Fact]
+    public async Task TheTimeLimitFiringWhileAFileIsHashedStopsTheSyncAndTouchesNothing()
+    {
+        Old("pack_v1.arc", "old");
+        Publish(new() { ["pack_v2.arc"] = new byte[300_000] });
+        File.WriteAllBytes(Path.Combine(Folder, "pack_v2.arc"), new byte[300_000]);  // a file the list names, already there: it is hashed
+        var packages = Packages();
+        packages.Reached = (step, limit) => { if (step == "hash") limit.Cancel(); };
+
+        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+
+        Assert.Equal(["pack_v1.arc", "pack_v2.arc"], Names());
+        Assert.False(Directory.Exists(Staging));
+    }
+
+    [Fact]
+    public async Task TheTimeLimitFiringJustBeforeTheSwapStopsItAndTheOldFolderStays()
+    {
+        Old("pack_v1.arc", "old");
+        Publish(new() { ["pack_v2.arc"] = [1] });
+        var packages = Packages();
+        packages.Reached = (step, limit) => { if (step == "swap") limit.Cancel(); };
+
+        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Equal(["pack_v2.arc"], Staged());  // finished, it is used at the next start
+        Assert.False(Directory.Exists(Backup));
+    }
+
+    // an interrupted swap leaves the old folder under its new name and no folder: it comes back at the next sync, whatever the server answers
+    [Theory]
+    [InlineData("not published")]
+    [InlineData("server error")]
+    [InlineData("published")]
+    public async Task AnInterruptedSwapIsUndoneAtTheStartOfTheNextSync(string server_)
+    {
+        Directory.CreateDirectory(Backup);
+        File.WriteAllText(Path.Combine(Backup, "pack_v1.arc"), "old");
+        if (server_ == "server error") server.Status["/content/list"] = HttpStatusCode.InternalServerError;
+        if (server_ == "published") Publish(new() { ["pack_v1.arc"] = Encoding.UTF8.GetBytes("old") });
+
+        await Packages().SyncAsync(() => false);
+
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Equal("old", Text("pack_v1.arc"));
+        Assert.False(Directory.Exists(Backup));
+    }
+
+    [Fact]
+    public async Task AnOldFolderBesideAFolderThatExistsIsTheLeftoverOfAFinishedSwapAndGoes()
+    {
+        Old("pack_v1.arc", "new");
+        Directory.CreateDirectory(Backup);
+        File.WriteAllText(Path.Combine(Backup, "pack_v0.arc"), "older");
+
+        Assert.Null(await Packages().SyncAsync(() => false));  // nothing published
+
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.False(Directory.Exists(Backup));
+    }
+
+    [Fact]
+    public async Task AFileWhoseStoredNameDiffersInCaseOnlyIsDownloadedAgainUnderTheExactName()
+    {
+        Old("Pack_V1.arc", "same");
+        Publish(new() { ["pack_v1.arc"] = Encoding.UTF8.GetBytes("same") });
+
         Assert.Null(await Packages().SyncAsync(() => false));
 
-        Assert.Equal(["held.arc", "pack_v1.arc"], Names());  // the other one went all the same
-        Assert.Contains(log.Seen, l => l.StartsWith("The content folder keeps held.arc: could not remove it"));
-        Assert.DoesNotContain(log.Seen, l => l.StartsWith("The content packages were not updated"));
+        Assert.Equal(["pack_v1.arc"], Names());  // by stored name, ordinal
+        Assert.Contains("/content/files/pack_v1.arc", server.Asked);
+    }
+
+    // a signed list that is malformed in any of these ways must never read as a valid (empty) one
+    [Theory]
+    [InlineData("""{"packages":[{"name":"p","version":1,"files":[{"name":"x.arc","size":1,"sha256":"{0}"}]}],"packages":[]}""")]  // a member twice
+    [InlineData("""{"packages":[],"packages":[]}""")]
+    [InlineData("""{"packages":[{"name":"p","files":[{"name":"x.arc","size":1,"sha256":"{0}"}]}]}""")]  // no version
+    [InlineData("""{"packages":[{"name":"p","version":1,"files":[{"name":"x.arc","sha256":"{0}"}]}]}""")]  // no size
+    [InlineData("""{"packages":[{"name":"p","version":1,"files":[{"name":"x.arc","size":1}]}]}""")]  // no hash
+    [InlineData("""{"packages":[{"version":1,"files":[{"name":"x.arc","size":1,"sha256":"{0}"}]}]}""")]  // no name
+    [InlineData("""{"Packages":[]}""")]  // another case
+    [InlineData("""{"packages":[{"name":"p","Version":1,"files":[{"name":"x.arc","size":1,"sha256":"{0}"}]}]}""")]
+    [InlineData("""{"packages":[],"extra":1}""")]  // an unknown member
+    [InlineData("""{"packages":[{"name":"p","version":1,"files":[{"name":"x.arc","size":1,"sha256":"{0}","mode":"x"}]}]}""")]
+    [InlineData("""{}""")]
+    [InlineData("""[]""")]
+    public async Task AMalformedSignedListIsRefusedWholeAndTheOldFolderStays(string json)
+    {
+        Old("pack_v1.arc", "old");
+        PublishList(Encoding.UTF8.GetBytes(json.Replace("{0}", new string('a', 64))));
+
+        Assert.NotNull(await Packages().SyncAsync(() => false));
+
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Equal("old", Text("pack_v1.arc"));
+        Assert.False(Directory.Exists(Staging));
+    }
+
+    [Fact]
+    public async Task AFolderThatIsNotAbsoluteIsNeverUsed()
+    {
+        Publish(new() { ["pack_v1.arc"] = [1] });
+
+        Assert.Equal("the content folder is not an absolute path", await Packages(folder: "content").SyncAsync(() => false));
+
+        Assert.Empty(server.Asked);
+        Assert.False(Directory.Exists("content"));
+    }
+
+    static bool HardLink(string link, string target)
+    {
+        using var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /H \"{link}\" \"{target}\"") { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true });
+        p!.WaitForExit();
+        return File.Exists(link);
+    }
+
+    // a part that has another name too is never appended to: that would change the other file
+    [Fact]
+    public async Task AHardLinkedPartIsNeverAppendedToAndTheOtherNameIsUnchanged()
+    {
+        var other = Path.Combine(dir, "other-name.bin");
+        File.WriteAllBytes(other, [7, 7, 7]);
+        Directory.CreateDirectory(Staging);
+        Assert.SkipUnless(HardLink(Path.Combine(Staging, "pack_v1.arc.part"), other), "this PC refuses to make a hard link");
+        var body = Bytes(10_000);
+        Publish(new() { ["pack_v1.arc"] = body });
+
+        Assert.Null(await Packages().SyncAsync(() => false));
+
+        Assert.Equal([7, 7, 7], File.ReadAllBytes(other));
+        Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v1.arc")));
     }
 
     [Fact]
@@ -214,11 +541,12 @@ public sealed class ContentPackagesTests : IDisposable
         var why = await Packages().SyncAsync(() => false);
 
         Assert.Contains("pack_v2.tab", why!);
-        // the first one that was good is not put in place either (a pair is never half new): it waits as a finished part, the wrong one is gone
-        Assert.Equal(["pack_v1.arc", "pack_v1.tab", "pack_v2.arc.part"], Names());
+        // the first one that was good is not put in place either (a pair is never half new): it waits in the staging folder, the wrong one is gone
+        Assert.Equal(["pack_v1.arc", "pack_v1.tab"], Names());
+        Assert.Equal(["pack_v2.arc"], Staged());
         Assert.Equal("old", Text("pack_v1.tab"));
 
-        server.Bodies["/content/files/pack_v2.tab"] = [4, 5];  // the server is mended: the finished part is used, not downloaded again
+        server.Bodies["/content/files/pack_v2.tab"] = [4, 5];  // the server is mended: the staged file is used, not downloaded again
         server.Asked.Clear();
         Assert.Null(await Packages().SyncAsync(() => false));
         Assert.Equal(["pack_v2.arc", "pack_v2.tab"], Names());
@@ -309,8 +637,9 @@ public sealed class ContentPackagesTests : IDisposable
         server.StallAfter["/content/files/pack_v2.arc"] = 100_000;
 
         Assert.Equal("it took too long", await Packages(TimeSpan.FromSeconds(2)).SyncAsync(() => false));
-        Assert.Equal(["pack_v1.arc", "pack_v2.arc.part"], Names());  // the old file stays, the cut-short part is kept
-        Assert.Equal(100_000, new FileInfo(Path.Combine(Folder, "pack_v2.arc.part")).Length);
+        Assert.Equal(["pack_v1.arc"], Names());  // the old file stays
+        Assert.Equal(["pack_v2.arc.part"], Staged());  // the cut-short part is kept
+        Assert.Equal(100_000, new FileInfo(Path.Combine(Staging, "pack_v2.arc.part")).Length);
 
         server.StallAfter.Clear();
         server.Ranges.Clear();
@@ -327,7 +656,8 @@ public sealed class ContentPackagesTests : IDisposable
         var body = Bytes(50_000);
         Publish(new() { ["pack_v2.arc"] = body });
         server.IgnoreRange = true;
-        OldBytes("pack_v2.arc.part", body[..20_000]);
+        Directory.CreateDirectory(Staging);
+        File.WriteAllBytes(Path.Combine(Staging, "pack_v2.arc.part"), body[..20_000]);
 
         Assert.Null(await Packages().SyncAsync(() => false));
         Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
@@ -335,9 +665,11 @@ public sealed class ContentPackagesTests : IDisposable
         // a part that is not the start of the file: the whole file ends with the wrong hash, the part goes, the next start downloads it clean
         File.Delete(Path.Combine(Folder, "pack_v2.arc"));
         server.IgnoreRange = false;
-        OldBytes("pack_v2.arc.part", Bytes(20_000).Select(b => (byte)~b).ToArray());
+        Directory.CreateDirectory(Staging);
+        File.WriteAllBytes(Path.Combine(Staging, "pack_v2.arc.part"), Bytes(20_000).Select(b => (byte)~b).ToArray());
         Assert.Contains("does not match", await Packages().SyncAsync(() => false));
         Assert.Empty(Names());
+        Assert.Empty(Staged());
         Assert.Null(await Packages().SyncAsync(() => false));
         Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
     }
@@ -399,5 +731,18 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Null(ContentPackages.ParseKey("not base64!"));
         Assert.Null(ContentPackages.ParseKey(Convert.ToBase64String([1, 2, 3])));
         Assert.Null(ContentPackages.ParseKey(null));
+    }
+
+    // a private key pasted by mistake, another curve, or bytes after the key are no content key
+    [Fact]
+    public void OnlyAWholeP256PublicKeyIsAContentKey()
+    {
+        var spki = key.ExportSubjectPublicKeyInfo();
+        Assert.Equal(91, spki.Length);
+        Assert.Null(ContentPackages.ParseKey(Convert.ToBase64String([.. spki, 0])));
+        Assert.Null(ContentPackages.ParseKey(Convert.ToBase64String(key.ExportPkcs8PrivateKey())));
+        Assert.Null(ContentPackages.ParseKey(Convert.ToBase64String(key.ExportECPrivateKey())));
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        Assert.Null(ContentPackages.ParseKey(Convert.ToBase64String(other.ExportSubjectPublicKeyInfo())));
     }
 }

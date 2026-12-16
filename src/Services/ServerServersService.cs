@@ -212,6 +212,8 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         if (cookie.Value is null) return Result.Fail(Failed);
         // a start the launcher refuses anyway (another game runs) leaves no trace on the server (#1832); a process list is slow, so off the UI thread
         if (await Task.Run(bridge.RefuseStart) is { } refused) return refused;
+        // the content packages first: a download holds the start, which must not age the launch below (its grace and token)
+        await Task.Run(bridge.PrepareStart);
         try
         {
             using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.Launch);

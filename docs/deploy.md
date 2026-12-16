@@ -1347,7 +1347,7 @@ Without `HR_CORE_PAYLOAD_KEY` (a fork, `ci`, a local build) the DLL accepts no p
 
 The launcher keeps a folder of archive pairs equal to a list the operator signs on his own PC ([launcher.md](launcher.md#content-packages), [server.md](server.md#content-packages)). The private key never leaves that PC: not the VPS, not the repository, not its workflows.
 
-**Once: the key.** Make the key pair and put the public half into the repository variable `CONTENT_KEY` (Settings, Secrets and variables, Actions, Variables); the next launcher release writes it into `settings.json` as `content_key`. A launcher built without it (a fork, `ci`, an older release) downloads no content. A key that is not base64 fails the release.
+**Once: the key.** Make the key pair and put the public half into the repository variable `CONTENT_KEY` (Settings, Secrets and variables, Actions, Variables); the next launcher release writes it into `settings.json` as `content_key`. A launcher built without it (a fork, `ci`, an older release) downloads no content. A value that is not the whole P-256 public key (the 91-byte SubjectPublicKeyInfo of the command below, nothing after it; a private key or another curve is refused) fails the release.
 
 ```
 openssl ecparam -genkey -name prime256v1 -noout -out content-key.pem
@@ -1366,10 +1366,10 @@ openssl ec -in content-key.pem -pubout -out content-key.pub          # for the c
 openssl dgst -sha256 -sign content-key.pem -out list.sig list.json
 ```
 
-`size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). At most 32 packages; a package that is not in the list is deleted from every launcher at its next start (with anything else in its content folder, subfolders included), an old version of a package too, so list only the version that is wanted. Every launcher hashes the listed files in full at every start. Then copy the files into the volume, the archives first and the list last (with an empty list there are no archives, so each file is copied only when it exists):
+`size` is the file's length in bytes and `sha256` the hash of its exact bytes (`sha256sum`). At most 32 packages; a package that is not in the list is gone from every launcher after its next start (with anything else in its content folder, subfolders included: the launcher swaps in a complete new folder), an old version of a package too, so list only the version that is wanted. Every launcher hashes the listed files in full at every start and keeps names exactly as listed (lower case). The list must have exactly the members shown (a member twice, in another case or unknown, or one missing, makes every launcher refuse the list). Then copy the files into the volume, the archives first and the list last. The command stops at the first failed copy (`set -e`) so the list is only copied when every archive was, and it allows an empty glob (a list with no package has no archive):
 
 ```
-docker run --rm -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'mkdir -p /data/content && for f in /in/*.arc /in/*.tab; do [ -e "$f" ] && cp "$f" /data/content/; done; cp /in/list.json /in/list.sig /data/content/'
+docker run --rm -v web_serverdata:/data -v ~/content:/in:ro alpine sh -c 'set -e; mkdir -p /data/content; for f in /in/*.arc /in/*.tab; do [ -e "$f" ] || continue; cp "$f" /data/content/; done; cp /in/list.json /data/content/list.json; cp /in/list.sig /data/content/list.sig'
 ```
 
 The server folder keeps what was copied: the old versions stay there, unused (only listed files are asked for) until the operator removes them, once no launcher can still want them (a launcher fetches the list at each start, so after the new list has been out for a while):

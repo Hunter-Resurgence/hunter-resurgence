@@ -50,6 +50,7 @@ public class LauncherBridgeTests
             var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(new Throwing()) { BaseAddress = new Uri("https://server.test") });
             var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), log: lines, content: content);
 
+            b.PrepareStart();  // before the server's launch endpoint, as the start flow does
             Assert.True(b.StartGame("srv://x").Ok);
 
             Assert.Single(started);

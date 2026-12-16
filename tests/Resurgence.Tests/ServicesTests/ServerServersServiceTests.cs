@@ -51,6 +51,8 @@ public class ServerServersServiceTests
         public Result? Refusal;
         public List<string> Order { get; } = [];
         public Result? RefuseStart() { Order.Add("refuse"); return Refusal; }
+        public Action? OnPrepare;
+        public void PrepareStart() { Order.Add("content"); OnPrepare?.Invoke(); }
         public List<GameLaunch> Launches { get; } = [];
         public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); return Next; }
         public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null));
@@ -302,7 +304,22 @@ public class ServerServersServiceTests
         bridge.Refusal = null;
         Assert.True((await service.StartSingleAsync(2, 101, 480, 4)).Ok);
         Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));
-        Assert.Equal(["refuse", "refuse", "refuse", "refuse", "refuse", "start"], bridge.Order);
+        Assert.Equal(["refuse", "refuse", "refuse", "refuse", "refuse", "content", "start"], bridge.Order);
+    }
+
+    // the content packages are brought up to date before the launch is asked for: a download must not age the launch's grace and token, and the launch sees the final folder
+    [Fact]
+    public async Task TheContentPackagesAreUpdatedBeforeTheLaunchEndpointIsAsked()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        var seenWhenPrepared = -1;
+        bridge.OnPrepare = () => seenWhenPrepared = fake.Seen.Count;
+
+        Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 480, 4)).Ok);
+
+        Assert.Equal(0, seenWhenPrepared);
+        Assert.Equal(["refuse", "content", "start"], bridge.Order);
     }
 
     [Fact]

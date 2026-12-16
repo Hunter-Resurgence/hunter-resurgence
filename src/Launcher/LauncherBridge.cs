@@ -421,8 +421,6 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         // this start has no mode yet: the last one's must not show while it waits for Steam or if it fails
         lastStartMode = null;
         StartStateChanged?.Invoke();
-        // the content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages); a failure is logged and the start goes on with the files there are; ponytail: a first download holds this start (5 minutes at most), after POST /auth/launch (the start flow asks the server for the launch first, whose access token lives 15 minutes)
-        if (content is not null) Task.Run(() => SyncContent(content, g.ClientExe)).GetAwaiter().GetResult();
         // #1637: the game folder gets DXVK's files, or loses them, for this start; the decision holds for the whole start (the retry without Steam too). Before the graphics file is written: it holds at most 4x MSAA when the start runs on DXVK (#1679)
         dxvkPlan = dxvk?.Prepare(Path.GetDirectoryName(g.ClientExe)!);
         // a DLL of the launcher's that nobody checked and that cannot be removed: the game does not start on it, the player tries again
@@ -612,6 +610,18 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>The content download of this start for the status line; null when none runs.</summary>
     public ContentDownload? ContentDownload => download?.Value;
     volatile System.Runtime.CompilerServices.StrongBox<ContentDownload>? download;
+
+    /// <summary>
+    /// The content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages). Asked before the server's launch endpoint, so that the server's grace for a multiplayer start and the launch's access token do not age while a download holds the start, and
+    /// so that everything the launch looks at (the join flag, the species report) sees the final folder. Holds the game-start lock (another start on this PC leaves the folder alone) and never fails: whatever the content step throws is logged and the start goes on with the files there are.
+    /// </summary>
+    public void PrepareStart()
+    {
+        if (content is null || install() is not { } g || !File.Exists(g.ClientExe)) return;
+        using var held = startLock?.Invoke();
+        if (startLock is not null && held is null) { log?.LogInformation("The content packages are not checked: another launcher is starting the game"); return; }
+        Task.Run(() => SyncContent(content, g.ClientExe)).GetAwaiter().GetResult();
+    }
 
     async Task SyncContent(ContentPackages packages, string exe)
     {

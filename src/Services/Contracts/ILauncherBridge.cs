@@ -28,6 +28,8 @@ public interface ILauncherBridge
     void OpenExternal(string url);
     /// <summary>Asked before the server's launch endpoint (#1832): the failure <see cref="StartGame"/> would give at once for a start that needs no server answer to be refused (another game runs, another start holds the lock, this launcher is already starting); null when none. A refused Play leaves no trace on the server.</summary>
     Result? RefuseStart() => null;
+    /// <summary>Called after <see cref="RefuseStart"/> let a start go on and before the server's launch endpoint: the launcher brings its content packages to the server's signed list (docs/launcher.md#content-packages). Never fails; nothing by default.</summary>
+    void PrepareStart() { }
     /// <summary>Starts the game client; a failure is a <see cref="Result"/> whose Error is a text key.</summary>
     Result StartGame(GameLaunch launch);
     /// <summary>Closes the game this launcher started like its window's × and stops it when it does not (also an error-reporting window that holds it); a game found running that this launcher did not start (another launcher's, Steam's) is never touched and fails with <c>Launch.OtherGame</c>. Starts nothing: the player starts again from the page. Fails when the game is still there: with <c>Launch.CloseDenied</c> when Windows refused to end it (it runs with administrator rights or for another user), else <c>Launch.CloseFailed</c>.</summary>

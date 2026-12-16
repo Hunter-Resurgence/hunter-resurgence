@@ -81,7 +81,11 @@ jobs:
             $v = "$([Environment]::GetEnvironmentVariable($m[1]))".Trim()
             if ($v) { $l.($m[0]) = $v }
           }
-          if ("$env:CONTENT_KEY".Trim() -and "$env:CONTENT_KEY".Trim() -notmatch '^[A-Za-z0-9+/]{60,}={0,2}$') { throw "repository variable CONTENT_KEY must be the base64 of a public key (SubjectPublicKeyInfo)" }
+          # the whole of a P-256 SubjectPublicKeyInfo: 91 bytes, the fixed 27-byte header (ecPublicKey, prime256v1, an uncompressed point) and the 64-byte point; a private key, another curve or bytes after the key are not this
+          if ("$env:CONTENT_KEY".Trim()) {
+            try { $der = [Convert]::FromBase64String("$env:CONTENT_KEY".Trim()) } catch { throw "repository variable CONTENT_KEY is not base64" }
+            if ($der.Length -ne 91 -or [BitConverter]::ToString($der[0..26]) -ne "30-59-30-13-06-07-2A-86-48-CE-3D-02-01-06-08-2A-86-48-CE-3D-03-01-07-03-42-00-04") { throw "repository variable CONTENT_KEY must be the base64 of a whole P-256 public key (SubjectPublicKeyInfo, 91 bytes), nothing else" }
+          }
           $l | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$env:RUNNER_TEMP\launcher-settings.json"
           # a secret that is set must have replaced its placeholder (key names only, never values)
           $w = Get-Content "$env:RUNNER_TEMP\launcher-settings.json" -Raw | ConvertFrom-Json
