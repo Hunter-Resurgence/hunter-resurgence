@@ -33,6 +33,7 @@ pub mod remote_kill;
 pub mod shot_scale;
 pub mod shot_weapon_name;
 pub mod spawn_fuel;
+pub mod species_slots;
 #[cfg(test)]
 mod vectors;
 
@@ -277,7 +278,13 @@ mod tests {
             content_folder::ContentFolder::KNOWN.checks,
             |g| content_folder::ContentFolder::KNOWN.apply(g, b"C:\\content"),
         ));
-        assert_eq!(fixes.len(), 21);
+        // the species fixes read more than their table of checks (the name tables and the names), which `places` gives
+        fixes.push(Fix {
+            name: "species_slots",
+            checks: species_slots::places(&species_slots::SpeciesSlots::KNOWN, IMAGE),
+            apply: |g| species_slots::SpeciesSlots::KNOWN.apply(g),
+        });
+        assert_eq!(fixes.len(), 22);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
@@ -343,7 +350,7 @@ mod tests {
     fn no_fix_writes_where_another_checks_or_writes() {
         let mut footprints = footprints_without_table();
         for f in fixes() {
-            let mut memory = vec![0u8; 12_000_000];
+            let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
             for (at, bytes) in &f.checks {
                 memory[*at as usize..][..bytes.len()].copy_from_slice(bytes);
             }
