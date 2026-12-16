@@ -23,7 +23,23 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     Loopback server = null!;
     string bearer = "";
 
+    /// <summary>The shipped facts with a population of the event's own on its reserve (an animal only the event's content draws), and, with <paramref name="species"/> false, no client-side species: an event of coats alone.</summary>
+    static Facts EventFacts(bool species = true)
+    {
+        var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!.AsObject();
+        root["events"]!["christmas"] = O("""{"reserves": {"5": {"ammo": [], "populations": [{"index": 599, "animal": "event_animal", "endangered": false, "license": 1, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 3, "females": 3}]}]}}}""");
+        if (!species) root["client_species"] = new JsonObject();
+        return Facts.Parse(root.ToJsonString());
+    }
+
     public async ValueTask InitializeAsync()
+    {
+        state = Build(EventFacts(), Db);
+        bearer = state.Store.CreateToken(ACC, launch: L1);
+        server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);
+    }
+
+    State Build(Facts facts, string db)
     {
         var connect = Fixtures.CONNECT;
         JsonArray Per(Func<int, JsonNode> f) => new(Enumerable.Range(0, 59).Select(i => (JsonNode?)f(i)).ToArray());
@@ -38,7 +54,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         app["locations"] = new JsonArray(O("""{"id": 500, "pos": {"y": 150, "x": 7411, "z": -5368}, "type": "LODGE", "reserve": 6}"""),
                                          O("""{"id": 100, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": 1}"""),
                                          O("""{"id": 101, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": 2}"""));
-        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Default, seasonal: Event) { Clock = () => at };
+        var state = new State(db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts, seasonal: Event) { Clock = () => at };
         state.CreateAccount(ACC, "ranger");
         state.CreateAccount(MATE, "mate");
         using (var con = state.Store.Open(ACC))
@@ -49,8 +65,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
                     con.Exec("INSERT INTO skills (account_id, kind, key, xp) VALUES ($a, ?, ?, ?)", kind, i, i * 10.0);
             con.Commit();
         }
-        bearer = state.Store.CreateToken(ACC, launch: L1);
-        server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);
+        return state;
     }
 
     protected override ValueTask StopServersAsync() => server.DisposeAsync();
@@ -213,7 +228,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var ammo = reply["species_ammo"]!.AsArray();
         Assert.Equal(["18", "1", "62"], ammo.Select(a => (string)a!["species_id"]!));
         Assert.Equal(ammo[0]!["ammo"]!.ToJsonString(), ammo[2]!["ammo"]!.ToJsonString());
-        Assert.Equal("xmas_reindeer mule_deer", string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"])));
+        Assert.Equal("xmas_reindeer mule_deer event_animal", string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"])));
         Assert.Equal("reindeer", (string?)reply["populations"]![0]!["density_map"]);  // the density stays the base's
     }
 
@@ -338,5 +353,32 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         string[] Placing(byte[] list) => [.. Reply(list).AsArray().OrderBy(t => Py.L(t!["id"])).Where(t => Py.L(t!["id"]) > 30).Select(t => $"{Py.L(t!["species"])}:{Py.L(t["texture_id"])}")];
         Assert.Equal(["18:0", "18:0", "18:0", "14:0"], Placing(state.TrophiesReply(ACC)));
         Assert.Equal(["18:83", "18:0", "18:86", "14:87"], Placing(state.TrophiesReply(ACC, content: true)));
+    }
+
+    [Fact]
+    public void TheEventsOwnPopulationsGoOnlyToAGameWithTheContent()
+    {
+        static string Animals(JsonNode reply) => string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"]));
+        var session = Session(L1);
+        Assert.Equal("reindeer mule_deer", Animals(Connect(null)));  // the reserve's own animals, none of the event's
+        Assert.Equal("reindeer mule_deer", Animals(Connect(session)));  // not reported
+        state.SetSpeciesContent(ACC, session, true);
+        Assert.Equal("reindeer mule_deer", Animals(Connect(Session(L2))));  // another launch
+        Assert.Equal("xmas_reindeer mule_deer event_animal", Animals(Connect(session)));
+        state.SetSpeciesContent(ACC, session, false);
+        Assert.Equal("reindeer mule_deer", Animals(Connect(session)));
+        Assert.NotNull(Connect(session)["ingame_event"]);  // the event itself is still sent
+    }
+
+    [Fact]
+    public void AJoinerWithoutTheContentIsRefusedByAHostWhoseGameGotCoatsAlone()
+    {
+        state = Build(EventFacts(species: false), Path.Combine(tmp, "coats.db"));
+        var game = Host(Camp, reported: true);
+        Assert.Equal("launcher_too_old", Join(game, Camp));
+        Assert.Null(Join(game, Camp, "&species_content=1"));
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        Assert.Null(Join(Host(Camp, reported: false, launch: L2), Camp));  // the host's game has none
     }
 }

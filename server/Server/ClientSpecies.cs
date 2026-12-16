@@ -34,11 +34,11 @@ public sealed partial class State
     [System.Text.RegularExpressions.GeneratedRegex(@"\A(/content/animal_organs/)(\d{1,4})(/.*)\z")]
     private static partial System.Text.RegularExpressions.Regex OrganFolder { get; }
 
-    /// <summary>Whether the game of <paramref name="host"/> on the game's reserve number <paramref name="reserve"/> was sent the client-side species of the running event: its hunt sent the event, the event has species and covers the reserve, and the
-    /// host's launcher reported the game of the launch of <paramref name="hostSession"/> (its session's hash, <see cref="Games.Member.Session"/>): a host who started again without them is not reported. The players of such a game get those
-    /// species from the host by replication, so a joiner whose game does not have them must not join (<see cref="JoinGame"/>).</summary>
-    bool SendsClientSpecies(long host, string hostSession, int reserve) =>
-        Seasonal is { } e && e.Covers(reserve) && HasSpeciesContent(host, Store.LaunchOf(new Store.Credential(false, hostSession))) && facts.ClientSpecies.Values.Any(v => v.Event == e.Name) && HostDecision(host, reserve).Sent == e.Name;
+    /// <summary>Whether the game of <paramref name="host"/> on the game's reserve number <paramref name="reserve"/> was sent the content of the running event (<see cref="Facts.NeedsContent"/>): its hunt sent the event, the event covers the
+    /// reserve, and the host's launcher reported the game of the launch of <paramref name="hostSession"/> (its session's hash, <see cref="Games.Member.Session"/>): a host who started again without it is not reported. The players of such a
+    /// game get its species and coats from the host by replication, so a joiner whose game does not have the content must not join (<see cref="JoinGame"/>).</summary>
+    bool SendsEventContent(long host, string hostSession, int reserve) =>
+        Seasonal is { } e && e.Covers(reserve) && facts.NeedsContent(e.Name) && HasSpeciesContent(host, Store.LaunchOf(new Store.Credential(false, hostSession))) && HostDecision(host, reserve).Sent == e.Name;
 
     /// <summary>What the connect of a game that has the species of the event <paramref name="sent"/> (the event the hunt sent, `EventDecision.Sent`) on the game's reserve number <paramref name="reserve"/> adds: per species of
     /// <see cref="Facts.ClientSpecies"/> of that event, the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), and the base species' populations as its own type's.

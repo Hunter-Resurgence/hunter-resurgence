@@ -1991,6 +1991,7 @@ public sealed partial class State
         // versions and its creatures, until a tutorial ends the hunt's judging by it; a species the event does not name (a roe deer) keeps its normal list, and without the event no species but the creatures
         // (`species_rules`) gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
         var sent = "";  // the event the hunt sent
+        var hasContent = HasSpeciesContent(account, session is null ? null : Store.LaunchOf(session));  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
         if (tutorial is null)
         {
             using var con = Con(account);
@@ -1998,7 +1999,7 @@ public sealed partial class State
                            ?? (mpSession is { } game && game.Game.Host != account ? HostDecision(game.Game.Host, clientReserve) : Decide(Store.PlaysEvents(account), clientReserve));
             sent = decision.Sent;
             if (decision.Sent != "" && Seasonal is { } seasonal && seasonal.Name == decision.Sent)
-                AddSeasonal(reply, seasonal, clientReserve);
+                AddSeasonal(reply, seasonal, clientReserve, hasContent);
             con.Exec("UPDATE expeditions SET event = ?, event_sent = ? WHERE account_id = $a AND id = ? AND event IS NULL", decision.Event, decision.Sent, expeditionId);
             if (con.Scalar("SELECT event FROM expeditions WHERE account_id = $a AND id = ? AND event_until IS NULL", expeditionId) is string huntEvent && facts.EventEthical(huntEvent) is { } list
                 && reply["ethical"] is JsonArray ethical)
@@ -2015,18 +2016,21 @@ public sealed partial class State
         if (tutorial is null)
             AddNamedAnimals(account, clientReserve + 1L, reply);
         Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null);
-        if (sent != "" && HasSpeciesContent(account, session is null ? null : Store.LaunchOf(session)))  // only a game whose launcher reported the species (the connect of any other is the one without them)
+        if (sent != "" && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
             AddClientSpecies(reply, sent, clientReserve);
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 
     /// <summary>The event's `ingame_event` and, on the reserves it covers, what the facts file has for it there: its populations (their window the event's) and, as the ammo
-    /// every species of the reserve lists, the event's. The game reads the event once per start, so nothing of it changes a hunt that is running.</summary>
-    void AddSeasonal(JsonObject reply, SeasonalEvent seasonal, int reserve)
+    /// every species of the reserve lists, the event's. The game reads the event once per start, so nothing of it changes a hunt that is running. <paramref name="hasContent"/>: the launcher reported the game has the event's content
+    /// (<see cref="HasSpeciesContent"/>); an event with content (<see cref="Facts.NeedsContent"/>) adds no population of its own to any other game.</summary>
+    void AddSeasonal(JsonObject reply, SeasonalEvent seasonal, int reserve, bool hasContent)
     {
         reply["ingame_event"] = seasonal.Json();
         if (ContentOf(seasonal, reserve) is not { } content)
             return;
+        if (!hasContent && facts.NeedsContent(seasonal.Name))
+            content = (content.Ammo, []);  // its animals would be drawn without their coats: the game keeps the reserve's own
         static string At(DateTimeOffset t) => t.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture);
         if (reply["populations"] is JsonArray populations)
             foreach (var row in content.Populations)
