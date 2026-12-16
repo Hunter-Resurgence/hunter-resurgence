@@ -144,6 +144,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     {
         var part = Part(f);
         var have = PartLength(part);
+        if (have == f.Size && Matches(part, f)) return;  // a whole part that an earlier start finished but did not put in place
         if (have >= f.Size) { File.Delete(part); read(-have); have = 0; }
         using var request = new HttpRequestMessage(HttpMethod.Get, "/content/files/" + f.Name);
         if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);

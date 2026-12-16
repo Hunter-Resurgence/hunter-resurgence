@@ -174,7 +174,7 @@ public sealed class ContentPackagesTests : IDisposable
     }
 
     [Fact]
-    public async Task AFileThatDoesNotMatchTheListKeepsEveryOldFileAndLeavesNoTemporaryFile()
+    public async Task AFileThatDoesNotMatchTheListKeepsEveryOldFileAndDeletesItsOwnPart()
     {
         Old("pack_v1.arc", "old"); Old("pack_v1.tab", "old");
         Publish(new() { ["pack_v2.arc"] = [1, 2, 3], ["pack_v2.tab"] = [4, 5] }, served: new() { ["pack_v2.arc"] = [1, 2, 3], ["pack_v2.tab"] = [4, 6] });  // the second file's hash is wrong
@@ -182,8 +182,15 @@ public sealed class ContentPackagesTests : IDisposable
         var why = await Packages().SyncAsync(() => false);
 
         Assert.Contains("pack_v2.tab", why!);
-        Assert.Equal(["pack_v1.arc", "pack_v1.tab"], Names());  // the first one that was good is not put in place either: a pair is never half new
+        // the first one that was good is not put in place either (a pair is never half new): it waits as a finished part, the wrong one is gone
+        Assert.Equal(["pack_v1.arc", "pack_v1.tab", "pack_v2.arc.part"], Names());
         Assert.Equal("old", Text("pack_v1.tab"));
+
+        server.Bodies["/content/files/pack_v2.tab"] = [4, 5];  // the server is mended: the finished part is used, not downloaded again
+        server.Asked.Clear();
+        Assert.Null(await Packages().SyncAsync(() => false));
+        Assert.Equal(["pack_v2.arc", "pack_v2.tab"], Names());
+        Assert.DoesNotContain("/content/files/pack_v2.arc", server.Asked);
     }
 
     [Fact]
