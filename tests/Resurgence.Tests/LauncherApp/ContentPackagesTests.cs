@@ -52,11 +52,14 @@ public sealed class ContentPackagesTests : IDisposable
         public bool IgnoreRange { get; set; }
         public List<string> Asked { get; } = [];
         public List<string?> Ranges { get; } = [];
+        /// <summary>Called with the path of each request, before it is answered.</summary>
+        public Action<string>? OnAsk { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             var path = request.RequestUri!.AbsolutePath;
             Asked.Add(path);
+            OnAsk?.Invoke(path);
             Ranges.Add(request.Headers.Range?.ToString());
             if (Hang.Contains(path)) await Task.Delay(Timeout.Infinite, ct);
             if (Status.TryGetValue(path, out var status)) return new HttpResponseMessage(status);
@@ -343,18 +346,100 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Equal(2, asked);
     }
 
+    // the commit boundary: the last hash of the staged files is the last thing that looks at them, so everything after it is looked at again, with the files held
     [Fact]
-    public async Task AStagedFileThatChangesBeforeTheSwapStopsIt()
+    public async Task AStagedFileIsHeldFromItsLastHashToTheSwapSoNoWriterCanChangeItMeanwhile()
     {
         Old("pack_v0.arc", "old");
         Publish(new() { ["pack_v1.arc"] = [1] });
-        var asked = 0;
+        var packages = Packages();
+        var (writeBlocked, deleteBlocked) = (false, false);
+        packages.Reached = (step, _) =>
+        {
+            if (step != "hash") return;
+            var staged = Path.Combine(Staging, "pack_v1.arc");
+            try { File.WriteAllBytes(staged, [9]); } catch (IOException) { writeBlocked = true; }
+            try { File.Delete(staged); } catch (IOException) { deleteBlocked = true; }
+        };
 
-        var why = await Packages().SyncAsync(() => { if (++asked == 2) File.WriteAllBytes(Path.Combine(Staging, "pack_v1.arc"), [9]); return false; });
+        Assert.Null(await packages.SyncAsync(() => false));
 
-        Assert.Contains("changed in the staging folder", why);
+        Assert.True(writeBlocked && deleteBlocked);
+        Assert.Equal([1], File.ReadAllBytes(Path.Combine(Folder, "pack_v1.arc")));
+    }
+
+    [Fact]
+    public async Task AFileThatAppearsInTheStagingFolderAfterTheLastHashStopsTheSwap()
+    {
+        Old("pack_v0.arc", "old");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var packages = Packages();
+        packages.Reached = (step, _) => { if (step == "hash") File.WriteAllBytes(Path.Combine(Staging, "extra.arc"), [2]); };
+
+        Assert.Contains("exactly the listed files", await packages.SyncAsync(() => false));
+
         Assert.Equal(["pack_v0.arc"], Names());
         Assert.False(Directory.Exists(Backup));
+    }
+
+    [Fact]
+    public async Task AGameThatStartsAfterTheLastHashStopsTheSwap()
+    {
+        Old("pack_v0.arc", "old");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var packages = Packages();
+        var running = false;
+        packages.Reached = (step, _) => { if (step == "hash") running = true; };
+
+        Assert.Equal("a game started during the update", await packages.SyncAsync(() => running));
+
+        Assert.Equal(["pack_v0.arc"], Names());
+        Assert.False(Directory.Exists(Backup));
+    }
+
+    // what the sync stands on cannot be swapped under it while the server is answering: the part is held exclusively, the staging folder and the profile's folder cannot be renamed
+    [Fact]
+    public async Task ThePartAndTheFoldersAreHeldWhileTheServerAnswers()
+    {
+        var body = Bytes(10_000);
+        Publish(new() { ["pack_v1.arc"] = body });
+        var blocked = new List<string>();
+        server.OnAsk = path =>
+        {
+            if (path != "/content/files/pack_v1.arc") return;
+            var part = Path.Combine(Staging, "pack_v1.arc.part");
+            try { File.Delete(part); } catch (IOException) { blocked.Add("delete part"); }
+            try { File.Move(part, part + "2"); } catch (IOException) { blocked.Add("rename part"); }
+            try { Directory.Move(Staging, Staging + "2"); } catch (IOException) { blocked.Add("rename staging"); }
+            try { Directory.Move(dir, dir + "2"); } catch (IOException) { blocked.Add("rename profile folder"); }
+        };
+
+        Assert.Null(await Packages().SyncAsync(() => false));
+
+        Assert.Equal(["delete part", "rename part", "rename staging", "rename profile folder"], blocked);
+        Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v1.arc")));
+    }
+
+    // a part is kept only for a file that is still to be downloaded: a part of a file that is already right (live or staged) is deleted, not kept for ever
+    [Fact]
+    public async Task APartOfAFileThatIsAlreadyRightIsDeletedAndOnlyTheDownloadsKeepTheirParts()
+    {
+        var (a, b, c) = (Bytes(1000), Bytes(300_000), Bytes(2000));
+        OldBytes("pack_a.arc", a);
+        Directory.CreateDirectory(Staging);
+        File.WriteAllBytes(Path.Combine(Staging, "pack_c.arc"), c);
+        File.WriteAllBytes(Path.Combine(Staging, "pack_a.arc.part"), [1, 2, 3]);
+        File.WriteAllBytes(Path.Combine(Staging, "pack_c.arc.part"), [1, 2, 3]);
+        Publish(new() { ["pack_a.arc"] = a, ["pack_b.arc"] = b, ["pack_c.arc"] = c });
+        server.StallAfter["/content/files/pack_b.arc"] = 100_000;
+
+        Assert.Equal("it took too long", await Packages(TimeSpan.FromSeconds(2)).SyncAsync(() => false));
+
+        Assert.Equal(["pack_a.arc", "pack_b.arc.part", "pack_c.arc"], Staged());  // no part of a or c
+        server.StallAfter.Clear();
+        Assert.Null(await Packages().SyncAsync(() => false));
+        Assert.Equal(["pack_a.arc", "pack_b.arc", "pack_c.arc"], Names());
+        Assert.False(Directory.Exists(Staging));
     }
 
     [Fact]
@@ -417,6 +502,89 @@ public sealed class ContentPackagesTests : IDisposable
 
         Assert.Equal(["pack_v1.arc"], Names());
         Assert.False(Directory.Exists(Backup));
+        Assert.False(Directory.Exists(Folder + ".trash"));
+    }
+
+    // an interrupted promotion (content.old and content.new there) whose folder was recreated empty in the gap: the old set is the only copy and must come back, never be deleted
+    [Theory]
+    [InlineData("not published")]
+    [InlineData("server error")]
+    public async Task AnOldFolderBesideARecreatedEmptyFolderAndAStagedSetComesBack(string server_)
+    {
+        Directory.CreateDirectory(Backup);
+        File.WriteAllText(Path.Combine(Backup, "pack_v1.arc"), "old");
+        Directory.CreateDirectory(Staging);
+        File.WriteAllText(Path.Combine(Staging, "pack_v2.arc"), "new");
+        Directory.CreateDirectory(Folder);
+        if (server_ == "server error") server.Status["/content/list"] = HttpStatusCode.InternalServerError;
+
+        await Packages().SyncAsync(() => false);
+
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Equal("old", Text("pack_v1.arc"));
+        Assert.Equal(["pack_v2.arc"], Staged());
+        Assert.False(Directory.Exists(Backup));
+    }
+
+    // the same with files in the folder: there is no telling which set is which, so nothing is deleted and nothing is updated
+    [Fact]
+    public async Task AnOldFolderAndAStagedSetBesideAFolderWithFilesAreLeftAloneAndTheSyncStops()
+    {
+        Directory.CreateDirectory(Backup);
+        File.WriteAllText(Path.Combine(Backup, "pack_v1.arc"), "old");
+        Directory.CreateDirectory(Staging);
+        File.WriteAllText(Path.Combine(Staging, "pack_v2.arc"), "new");
+        Old("pack_v3.arc", "other");
+        Publish(new() { ["pack_v2.arc"] = [1] });
+
+        Assert.Contains("nothing was deleted", await Packages().SyncAsync(() => false));
+
+        Assert.Equal(["pack_v3.arc"], Names());
+        Assert.Equal(["pack_v1.arc"], NamesIn(Backup));
+        Assert.Equal(["pack_v2.arc"], Staged());
+        Assert.Empty(server.Asked);
+    }
+
+    // the time limit is looked at between the entries of a cleanup: before the swap it stops the sync, after a committed swap the rest is left for the next start (the renames themselves are never cut)
+    [Fact]
+    public async Task TheTimeLimitStopsACleanupBetweenEntriesAndAfterTheSwapLeavesTheRestForTheNextStart()
+    {
+        Old("pack_v0.arc", "old");
+        Directory.CreateDirectory(Staging);
+        File.WriteAllText(Path.Combine(Staging, "junk.arc"), "junk");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var packages = Packages();
+        packages.Reached = (step, limit) => { if (step == "remove") limit.Cancel(); };
+
+        Assert.Equal("it took too long", await packages.SyncAsync(() => false));
+
+        Assert.Equal(["pack_v0.arc"], Names());
+        Assert.Equal(["junk.arc"], Staged());  // not even the first entry was removed
+
+        packages = Packages();
+        packages.Reached = (step, limit) => { if (step == "remove" && Directory.Exists(Folder + ".trash")) limit.Cancel(); };
+        Assert.Null(await packages.SyncAsync(() => false));  // the swap was committed: done, whatever the cleanup left
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Equal(["pack_v0.arc"], NamesIn(Folder + ".trash"));
+
+        Assert.Null(await Packages().SyncAsync(() => false));
+        Assert.False(Directory.Exists(Folder + ".trash"));
+        Assert.Equal(["pack_v1.arc"], Names());
+    }
+
+    // a read-only flag is cleared only on a file that has no other name: on a hard-linked one it would clear it on the outside file as well, so it stays
+    [Fact]
+    public async Task ACleanupNeverChangesTheAttributesOfAFileThatHasAnotherName()
+    {
+        Outside(out var file);
+        Old("pack_v0.arc", "old");
+        Assert.SkipUnless(HardLink(Path.Combine(Folder, "stray.arc"), file), "this PC refuses to make a hard link");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+
+        Assert.Null(await Packages().SyncAsync(() => false));
+
+        Untouched(file);
+        Assert.Equal(["pack_v1.arc"], Names());
     }
 
     [Fact]

@@ -209,14 +209,17 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null)
     {
-        if (cookie.Value is null) return Result.Fail(Failed);
+        if (cookie.Value is not { } session) return Result.Fail(Failed);
         // a start the launcher refuses anyway (another game runs) leaves no trace on the server (#1832); a process list is slow, so off the UI thread
         if (await Task.Run(bridge.RefuseStart) is { } refused) return refused;
         // the content packages first: a download holds the start, which must not age the launch below (its grace and token)
         await Task.Run(bridge.PrepareStart);
+        // what the download took long enough for: a game that started meanwhile or a lost start lock refuses again, before the server opens a hunt that the launcher would then refuse; and a player who signed out and in again is another player: this Play is the old session's
+        if (await Task.Run(bridge.RefuseStart) is { } refusedNow) return refusedNow;
+        if (cookie.Value != session) return Result.Fail(Failed);
         try
         {
-            using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.Launch);
+            using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.Launch, session);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             var sent = form.Append(("lang", await settings.LanguageAsync()));  // the game's language rides on every start
             request.Content = new FormUrlEncodedContent(sent.Select(f => KeyValuePair.Create(f.Item1, f.Item2)));

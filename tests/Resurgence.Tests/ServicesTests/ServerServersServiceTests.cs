@@ -91,8 +91,8 @@ public class ServerServersServiceTests
         _ => Json(HttpStatusCode.NotFound, "{}"),
     };
 
-    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null) =>
-        new(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, new ServerCookie { Value = session, Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
+    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null) =>
+        new(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, cookie ?? new ServerCookie { Value = session, Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
             settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
 
     [Fact]
@@ -304,7 +304,49 @@ public class ServerServersServiceTests
         bridge.Refusal = null;
         Assert.True((await service.StartSingleAsync(2, 101, 480, 4)).Ok);
         Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));
-        Assert.Equal(["refuse", "refuse", "refuse", "refuse", "refuse", "content", "start"], bridge.Order);
+        Assert.Equal(["refuse", "refuse", "refuse", "refuse", "refuse", "content", "refuse", "start"], bridge.Order);
+    }
+
+    // a game that started (or a start lock that another launcher took) while the content was updated refuses the Play before the server opens a hunt
+    [Fact]
+    public async Task ARefusalThatAppearsDuringTheContentStepStopsTheStartBeforeTheLaunchEndpoint()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        bridge.OnPrepare = () => bridge.Refusal = Result.Fail("Launch.AlreadyRunning");
+
+        var result = await Make(fake, bridge).StartSingleAsync(2, 101, 480, 4);
+
+        Assert.Equal((false, "Launch.AlreadyRunning"), (result.Ok, result.Error));
+        Assert.Empty(fake.Seen);
+        Assert.Empty(bridge.Started);
+    }
+
+    // a player who signs out and in again during a download is another player: the old Play never reaches the server as the new session
+    [Fact]
+    public async Task APlayThatOutlastsASignOutAndInNeverLaunchesForTheNewSession()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        var cookie = new ServerCookie { Value = "old", Host = "site.test" };
+        bridge.OnPrepare = () => cookie.Value = "new";
+
+        var result = await Make(fake, bridge, cookie: cookie).StartSingleAsync(2, 101, 480, 4);
+
+        Assert.False(result.Ok);
+        Assert.Empty(fake.Seen);
+        Assert.Empty(bridge.Started);
+    }
+
+    [Fact]
+    public async Task ThePlayAsksTheServerWithTheSessionItStartedWith()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+
+        Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 480, 4)).Ok);
+
+        Assert.Equal("hr_session=secret", fake.Seen.Single(s => s.Path == ServerLaunchApi.Launch).Cookie);
     }
 
     // the content packages are brought up to date before the launch is asked for: a download must not age the launch's grace and token, and the launch sees the final folder
@@ -319,7 +361,7 @@ public class ServerServersServiceTests
         Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 480, 4)).Ok);
 
         Assert.Equal(0, seenWhenPrepared);
-        Assert.Equal(["refuse", "content", "start"], bridge.Order);
+        Assert.Equal(["refuse", "content", "refuse", "start"], bridge.Order);
     }
 
     [Fact]
