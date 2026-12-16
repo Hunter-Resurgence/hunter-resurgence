@@ -337,6 +337,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("/content/animal_organs/18/7.png", state.FoldOrganPath("/content/animal_organs/62/7.png"));
         Assert.Equal("/content/animal_organs/14/male.png", state.FoldOrganPath("/content/animal_organs/14/male.png"));
         Assert.Equal("/content/trophies/62.png", state.FoldOrganPath("/content/trophies/62.png"));
+        Assert.Equal("/content/animal_organs/018/male.png", state.FoldOrganPath("/content/animal_organs/018/male.png"));  // a zero-padded id is no species folder
+        Assert.Equal("/content/animal_organs/062/male.png", state.FoldOrganPath("/content/animal_organs/062/male.png"));
     }
 
     [Fact]
@@ -380,5 +382,13 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         state.LeaveGame(ACC);
         state.LeaveGame(MATE);
         Assert.Null(Join(Host(Camp, reported: false, launch: L2), Camp));  // the host's game has none
+    }
+
+    [Fact]
+    public void AJoinersOtherRefusalsKeepTheirOwnReasonWhateverItsLauncherSends()
+    {
+        var game = Host(Camp, reported: true);
+        Assert.Equal("own_game", state.JoinGame(ACC, Encoding.UTF8.GetBytes($"{Camp}&network_id={game}&loadout_id=0")).Error);  // the host's own game
+        Assert.Equal("launcher_too_old", Join(game, Camp));
     }
 }

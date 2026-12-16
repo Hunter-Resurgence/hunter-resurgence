@@ -363,7 +363,7 @@ public sealed class Games
     /// `session` makes the player's session token once it is let in; null (the credential it is made under ended, <see cref="State.SignedOut"/>): the player is not added. It is a database write, so it runs with the lock free
     /// (a heartbeat holding the write lock asks for this lock: a join waiting for the write lock under it stalled both until its command timed out, #1785); the rule is checked again after it, and the token of a join refused then goes to `drop`.</summary>
     public (Game? Game, string? Error, string? Session) Join(double now, long id, long account, string password, long score, Func<long, bool> friendOf, Func<long, bool> bannedBy, Func<string?> session,
-                                                             Action<string> drop, long? hostTent = null, bool startOk = true)
+                                                             Action<string> drop, long? hostTent = null, bool startOk = true, bool contentMissing = false)
     {
         string? Refused(out Game g)
         {
@@ -371,7 +371,7 @@ public sealed class Games
             if (!games.TryGetValue(id, out g!) || Silent(g, now)) return "gone";
             if (Why(g, account, score, friendOf, bannedBy, password, Unpunched(g)) is { } why)
                 return why switch { "own" => "own_game", "friends" or "hunterscore" => "not_allowed", "starting" or "punch" => "host_not_ready", "network" => "host_network", _ => why };
-            return startOk ? null : "bad_start";
+            return contentMissing ? "launcher_too_old" : startOk ? null : "bad_start";
         }
         string? error;
         lock (gate) error = Refused(out _);
@@ -480,9 +480,6 @@ public sealed partial class State
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         if (Num(Form1(form, "network_id")) is not { } id) return ("gone", null);
-        // a joiner whose launcher does not report the event's content (`species_content` 1) would be handed, by the host's game, species and coats it cannot load: refused as a launcher that is too old
-        if (Form1(form, "species_content") != "1" && games.Find(Clock(), id) is { } hosted && SendsEventContent(hosted.Host, hosted.Members[0].Session, (int)hosted.Reserve - 1))
-            return ("launcher_too_old", null);
         var score = HunterScore(account);
         var friends = Store.FriendsOf(account, LocalAccount).Friends;  // read before the lock: every heartbeat waits on it
         var bannedBy = Store.BannedBy(account);
@@ -496,8 +493,11 @@ public sealed partial class State
             using var con = Con(peek.Host);
             startOk = TentAt(con, guid, peek.Reserve);
         }
+        // a joiner whose launcher does not report the event's content (`species_content` 1) would be handed, by the host's game, species and coats it cannot load: refused as a launcher that is too old,
+        // after the refusals of `Games.Why` (its own game, a ban, the password ...), which keep their own reasons
+        var contentMissing = Form1(form, "species_content") != "1" && games.Find(Clock(), id) is { } hosted && SendsEventContent(hosted.Host, hosted.Members[0].Session, (int)hosted.Reserve - 1);
         var (joined, error, session) = games.Join(Clock(), id, account, Form1(form, "password"), score,
-            friends.Contains, bannedBy.Contains, () => Store.CreateTokenUnder(under, account, Lifetimes.Session), Store.DeleteToken, hostTent, startOk);
+            friends.Contains, bannedBy.Contains, () => Store.CreateTokenUnder(under, account, Lifetimes.Session), Store.DeleteToken, hostTent, startOk, contentMissing);
         if (joined is null) return (error, null);
         form["reserve"] = [joined.Reserve.ToString()];
         if (Form1(form, "time") == "") form["time"] = [joined.Time];

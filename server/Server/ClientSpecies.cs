@@ -28,8 +28,8 @@ public sealed partial class State
 
     /// <summary>The kill screen's organ picture path (`/content/animal_organs/&lt;species&gt;/&lt;file&gt;`) of a client-side species as its base species' path, so the picture of the base is served; any other path as it is.</summary>
     public string FoldOrganPath(string path) =>
-        OrganFolder.Match(path) is { Success: true } m && facts.Folded(long.Parse(m.Groups[2].Value)) is var folded && folded.ToString() != m.Groups[2].Value
-            ? m.Groups[1].Value + folded + m.Groups[3].Value : path;
+        OrganFolder.Match(path) is { Success: true } m && long.Parse(m.Groups[2].Value) is var id && m.Groups[2].Value == id.ToString() && facts.Folded(id) is var folded && folded != id
+            ? m.Groups[1].Value + folded + m.Groups[3].Value : path;  // only the variant's own id, written as the game writes it: `018` and `062` are no species folder
 
     [System.Text.RegularExpressions.GeneratedRegex(@"\A(/content/animal_organs/)(\d{1,4})(/.*)\z")]
     private static partial System.Text.RegularExpressions.Regex OrganFolder { get; }
