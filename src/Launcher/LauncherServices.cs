@@ -136,8 +136,9 @@ static class LauncherServices
 
     static readonly ILogger KeyLog = LauncherLog.Default.CreateLogger("Resurgence.Launcher.DeviceKey");
 
-    /// <summary>The Windows user's device key (<see cref="DeviceKey"/>): the window starts it at the launcher's start, in the background (only the real launcher with a server: never a test).</summary>
-    internal static readonly DeviceKeySource Keys = new(() => DeviceKey.Open(KeyLog, LauncherProfile.Current.DeviceKeyName, misses: Path.Combine(LauncherProfile.Current.DataDir, "device-key-misses.txt")), broken => DeviceKey.Renew(KeyLog, broken, LauncherProfile.Current.DeviceKeyName));
+    /// <summary>The Windows user's device key (<see cref="DeviceKey"/>): the window starts it at the launcher's start, in the background. A sandbox profile (<see cref="LauncherProfile.Root"/>, the tests') has none: its requests go unbound.</summary>
+    internal static readonly DeviceKeySource Keys = new(() => LauncherProfile.Current.Root is null ? DeviceKey.Open(KeyLog, LauncherProfile.Current.DeviceKeyName, misses: Path.Combine(LauncherProfile.Current.DataDir, "device-key-misses.txt")) : null,
+        broken => LauncherProfile.Current.Root is null ? DeviceKey.Renew(KeyLog, broken, LauncherProfile.Current.DeviceKeyName) : null);
 
     /// <summary>The proof of the device key: one for every client of the process, as the read pause.</summary>
     static readonly DeviceProof Proof = new(Keys, KeyLog);
