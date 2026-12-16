@@ -172,7 +172,7 @@ public class ProgramCommandTests : IDisposable
     [Fact]
     public void AnUnknownCommandAndMissingWordsStopWithExit1AndTheirUsage()
     {
-        Assert.Equal("unknown command bogus: serve | admin | import | review | claim | coverage | backup | check-hosts | mission-texts", Fails("bogus"));
+        Assert.Equal("unknown command bogus: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | mission-texts", Fails("bogus"));
         Assert.Equal("usage: backup <folder> [keep, default 7] [--offsite]", Fails("backup"));
         Assert.Equal("usage: check-hosts [--allow <host name or source>]...", Fails("check-hosts", "--bogus"));
         Assert.StartsWith("Server-side admin: give the player items or currency", Fails("admin", "nonsense"));
