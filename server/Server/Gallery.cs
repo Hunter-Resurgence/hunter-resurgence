@@ -283,15 +283,25 @@ public sealed partial class State
         return picture is var (a, n) && !IsOwnPicture(n) && Photos.Read(a, n) is { } bytes ? (200, bytes, false) : (404, null, false);  // an own picture was read above
     }
 
-    /// <summary>The bytes of the gallery picture, or of the restored kill photo (`kills_*`, which has no row: <see cref="LinkPhotos"/>), whose opaque name is `name`; null for none. One prefixed listing for a kill photo, none for a gallery picture. ponytail: one HMAC per gallery picture per request; keep a name column if galleries grow past a few thousand. The lookup is open to anyone (#1573), so a signed-out walk of wrong names costs that scan each; the 128-bit name stops a guess, but nothing caps the volume today (no proxy or Cloudflare rule covers `/photos/`): add a per-IP limit at the proxy or Cloudflare if a walk of wrong names shows in the logs.</summary>
+    /// <summary>The bytes of the gallery picture, or of the restored kill photo (`kills_*`, which has no row: <see cref="LinkPhotos"/>), whose opaque name is `name`; null for none. A kill photo is found in the account's name list (<see cref="PhotoNames"/>), which a bucket lists once an hour
+    /// however many wrong names are asked, so a signed-out walk of them costs the store nothing (#1876). ponytail: one HMAC per gallery picture per request; keep a name column if galleries grow past a few thousand. The lookup is open to anyone (#1573); the 128-bit name stops a guess.</summary>
     byte[]? DisplayedPicture(long account, string name)
     {
         if (!name.StartsWith("display-", StringComparison.Ordinal)) return null;
         using var con = Con(account);
         var file = con.Rows($"SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL)").Select(r => (string)r[0]).FirstOrDefault(f => DisplayName(account, f) == name)
-            ?? Photos.List(account, "kills_").Select(p => p.Name).Where(f => Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").FirstOrDefault(f => DisplayName(account, f) == name);
+            ?? PhotoNames(account, "kills_").Where(f => Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").FirstOrDefault(f => DisplayName(account, f) == name);
         return file is null ? null : PhotoBytes($"{PHOTO_PREFIX}{account}/{file}");
     }
+
+    /// <summary>The names of the account's pictures that start with `prefix`: from the name list of <see cref="KnownNamesPhotoStore"/> (no store call once it is made), else one listing.</summary>
+    IEnumerable<string> PhotoNames(long account, string prefix) =>
+        Photos is KnownNamesPhotoStore known ? known.Names(account, prefix) : Photos.List(account, prefix).Select(p => p.Name);
+
+    /// <summary>Whether `name` may be read from the store for a request that no session limits: false for a picture the account has none of, and for an account that does not exist (its name list would cost a bucket listing a walk of ids could repeat).
+    /// True when the store keeps no name list (the disk answers a miss for free).</summary>
+    bool PhotoKnown(long account, string name) =>
+        Photos is not KnownNamesPhotoStore known || (Store.Listed(account, null) is not null && known.Has(account, name));
 
     /// <summary>The website link of a kill's photo (<see cref="DisplayLink"/>) for a signed-in `viewer`; null without a viewer, and for a photo that is not one of this account's stored pictures (a restored kill's picture the zip did not hold keeps its link on the official host).</summary>
     string? KillPhotoLink(JsonNode? photo, long account, long viewer, string site) =>

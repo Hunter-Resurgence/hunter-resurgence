@@ -3507,8 +3507,10 @@ public sealed partial class State
         return PhotoStores.ValidName(name) && !Store.Hidden(account) && (viewer == account || !GameAvatarName.IsMatch(name) || IsCurrentAvatar(account, name)) ? (account, name) : null;
     }
 
-    /// <summary>The bytes of <see cref="PhotoRef"/>'s picture; null for a refused name, a hidden or not-current one and a picture that is not stored. A store that fails throws: a failing bucket is a server error, never a missing picture.</summary>
-    public byte[]? PhotoBytes(string path, long? viewer = null) => PhotoRef(path, viewer) is var (account, name) ? Photos.Read(account, name) : null;
+    /// <summary>The bytes of <see cref="PhotoRef"/>'s picture; null for a refused name, a hidden or not-current one and a picture that is not stored. A store that fails throws: a failing bucket is a server error, never a missing picture.
+    /// `knownOnly` (the game's host, open to anyone): a name the account has none of (<see cref="PhotoKnown"/>) is null with no read, which a bucket would bill.</summary>
+    public byte[]? PhotoBytes(string path, long? viewer = null, bool knownOnly = false) =>
+        PhotoRef(path, viewer) is var (account, name) && (!knownOnly || PhotoKnown(account, name)) ? Photos.Read(account, name) : null;
 
     // ---- Python dict/str semantics on JSON values
 

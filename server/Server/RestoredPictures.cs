@@ -312,7 +312,7 @@ public sealed partial class State
         foreach (var k in ((hunt as JsonObject)?["kills"] as JsonArray ?? []).OfType<JsonObject>())
             if (k["kill"] is JsonObject info)
                 if (Py.IsStr(info["photo"]) && Importer.MediaPath("kills", (string)info["photo"]!) is { } path
-                    && (stored ??= [.. Photos.List(account, "kills_").Select(p => p.Name)]).Contains(Importer.CleanName(path)))
+                    && (stored ??= [.. PhotoNames(account, "kills_")]).Contains(Importer.CleanName(path)))
                     info["photo"] = PhotoUrl(account, Importer.CleanName(path));
                 else if (Py.IsNum(k["id"]) && shots.TryGetValue(Py.Str(k["id"]), out var file)) info["photo"] = PhotoUrl(account, file);
         return hunt;
