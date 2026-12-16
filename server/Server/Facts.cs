@@ -98,16 +98,33 @@ public sealed class Facts
     /// <summary>The species id with a client-side variant turned into its base species, a non-typical rack's 100 and up kept (162 is 118); every other id as it is.</summary>
     public long Folded(long species) => species >= 0 && ClientSpecies.TryGetValue(species % 100, out var v) ? species - species % 100 + v.Base : species;
 
-    /// <summary>The event kinds' species fields of a heartbeat's events (1 `species`, the catalogue id + 1; 3 `extended_species`; 7 `species`) folded in place (<see cref="Folded"/>): what is stored is the base species.</summary>
+    /// <summary>The event kinds' species fields of a heartbeat's events (1 `species`, the catalogue id + 1; 3 `extended_species`; 7 `species`; 36 `species_id`) folded in place (<see cref="Folded"/>): what is stored is the base species.</summary>
     public void FoldEvents(JsonArray events)
     {
         if (ClientSpecies.Count == 0) return;
         foreach (var e in events.OfType<JsonObject>())
         {
-            var (key, plus) = Py.IsNum(e["event"]) ? Py.L(e["event"]) switch { 1 => ("species", 1L), 3 => ("extended_species", 0L), 7 => ("species", 0L), _ => (null, 0L) } : (null, 0L);
+            var (key, plus) = Py.IsNum(e["event"]) ? Py.L(e["event"]) switch { 1 => ("species", 1L), 3 => ("extended_species", 0L), 7 => ("species", 0L), 36 => ("species_id", 0L), _ => (null, 0L) } : (null, 0L);
             if (key is not null && Py.IsNum(e[key]))
                 e[key] = Folded(Py.L(e[key]) - plus) + plus;
         }
+    }
+
+    /// <summary>The number the field <paramref name="key"/> of <paramref name="node"/> holds, as a number or as text of digits; null when it holds none. A text is turned into the number it says in place when <paramref name="fix"/>.</summary>
+    static long? WholeField(JsonNode? node, string key, bool fix)
+    {
+        if (node is not JsonObject o) return null;
+        if (Py.IsNum(o[key])) return Py.L(o[key]);
+        if (!Py.IsStr(o[key]) || !long.TryParse((string)o[key]!, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)) return null;
+        if (fix) o[key] = n;
+        return n;
+    }
+
+    /// <summary>The species field <paramref name="key"/> of <paramref name="node"/> (an object; a number or a text of digits, which stays text) as its base species, in place (<see cref="Folded"/>).</summary>
+    public void FoldSpecies(JsonNode? node, string key)
+    {
+        if (ClientSpecies.Count == 0 || WholeField(node, key, fix: false) is not { } id || Folded(id) is var folded && folded == id) return;
+        node![key] = Py.IsStr(node[key]) ? folded.ToString(System.Globalization.CultureInfo.InvariantCulture) : folded;
     }
 
     /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
@@ -128,8 +145,8 @@ public sealed class Facts
     /// hat texture) and no model of its own, since its game has neither: it would draw the missing-texture colour or find no model. <paramref name="mount"/> false leaves the species as it is (the placing list: the editor previews the animal as its own species). Only the reply changes: the stored kill and row keep the real coat.</summary>
     public void ForViewer(JsonObject details, bool content, bool mount = true)
     {
-        if (!Py.IsNum(details["species"]) || !Py.IsNum(details["texture_id"])) return;
-        var key = (Py.L(details["species"]), Py.L(details["texture_id"]));
+        if (WholeField(details, "species", fix: true) is not { } species || WholeField(details, "texture_id", fix: true) is not { } coat) return;  // text ids are the numbers they say before the decision
+        var key = (species, coat);
         if (content)
         {
             if (mount && CoatMounts.TryGetValue(key, out var model)) details["species"] = model;

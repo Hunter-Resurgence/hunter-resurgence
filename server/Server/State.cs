@@ -2017,7 +2017,11 @@ public sealed partial class State
             AddNamedAnimals(account, clientReserve + 1L, reply);
         Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null);
         if (sent != "" && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
+        {
             AddClientSpecies(reply, sent, clientReserve);
+            if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)
+                NoteContentSent(account, session, sent, clientReserve);  // the game's joiners need it too
+        }
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 

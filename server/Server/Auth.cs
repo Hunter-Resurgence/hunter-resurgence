@@ -757,7 +757,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>POST /auth/launch: a launch URL with fresh tokens for the signed-in player, for the start page. A form with `reserve` and `lodge` or `tent` (the guid of one of the
     /// player's placed tents in that reserve), and `time` in minutes and `loadout`, a number each, first opens the hunt there as start_single_player does; with `mp=host` it also
     /// opens a multiplayer session (<see cref="State.HostGame"/>: `name`, `description`, `language`, `public_game`, `free_players`, `hs_min`, `hs_max`, `password`, `max_players`); with `mp=join`
-    /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "launcher_too_old"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `launcher_too_old`: `species_content` is not 1 and the host's game has a client-side species, see <see cref="State.JoinGame"/>); with `host_tent` 1 the `tent` is one of the host's;
+    /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, see <see cref="State.JoinGame"/>), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
     /// a form with `tutorial` opens that tutorial's session instead; 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
     /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
     public Reply Launch(Req r, GameTokens tokens)
@@ -781,7 +781,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var under = Store.Credential.OfCookie(CookieOf(r, SessionCookie)!);
         var signedOut = Json(401, new JsonObject { ["error"] = "signed out" });
         // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued
-        Reply Url(string? session = null, Action<string>? then = null)
+        Reply Url(string? session = null, Action<string>? then = null, bool? hostContent = null)
         {
             state.NoteLanguage(account, F("lang"));  // the toasts of this launch speak it
             if (tokens.LaunchUrl(account, session, F("lang"), under) is not { } url)
@@ -790,7 +790,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
                 return signedOut;
             }
             then?.Invoke(session!);
-            return Json(200, new JsonObject { ["url"] = url });
+            return Json(200, hostContent is { } content ? new JsonObject { ["url"] = url, ["host_content"] = content } : new JsonObject { ["url"] = url });
         }
         if (F("tutorial") is { Length: > 0 } tutorial)
         {
@@ -824,7 +824,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var (error, joined) = state.JoinGame(account, body, r, under);
         if (error == State.SignedOut) return signedOut;
         if (error is not null) return Json(400, new JsonObject { ["error"] = error });
-        var reply = Url(joined);
+        var reply = Url(joined, hostContent: state.GameHasContent(joined!));  // `host_content`: the host's game has the event's content, the joiner's launcher stops a game whose report failed
         if (reply.Status != 200) state.LeaveGame(account);  // the launch lost to a Sign out everywhere: the player leaves the host's list too
         return reply;
     }

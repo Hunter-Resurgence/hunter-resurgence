@@ -334,6 +334,7 @@ public static class HuntersApi
             {
                 if (kind is not ("score" or "range")) return Json(404, new JsonObject { ["error"] = "no such board" });
                 if (SeasonOf(ctx) is not { } season) return NoSuchSeason();
+                species = state.BaseSpecies(species);  // a client-side species has the board of its base species
                 var top100 = state.Boards.Rows(kind == "range", season, species, 0, State.BoardTop);
                 var top = top100.Count;
                 var pages = Math.Max(1, (top + SpeciesPage - 1) / SpeciesPage);
@@ -356,6 +357,7 @@ public static class HuntersApi
                 if (kind is not ("score" or "range")) return Json(404, new JsonObject { ["error"] = "no such board" });
                 if (SignedIn(ctx) is not { } account) return SignedOut;
                 if (SeasonOf(ctx) is not { } season) return NoSuchSeason();
+                species = state.BaseSpecies(species);
                 return state.Boards.Place(kind == "range", season, species, account) is { } row
                     ? Json(200, RowJson(row)) : Json(404, new JsonObject { ["error"] = "not ranked" });
             })

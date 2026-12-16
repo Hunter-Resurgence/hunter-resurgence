@@ -188,6 +188,7 @@ public static class Restorer
         // a public-mode zip or an archive claim (the same public pages, which never showed a gender) has none: the original's default body, male, unless the profile's listed avatar names its own; an own backup's zip keeps its gender
         var (face, picture, gender) = state.AvatarFace(state.ListedAvatarOf(read), model.Identity.Mode == "public" ? State.MaleBody : model.Profile.Gender);  // a 3D face of the body's gender, whatever the archive's face and gender were
         model = model with { Profile = model.Profile with { Gender = (int)gender }, Account = model.Account with { Face = (int)face } };
+        state.FoldRestored(model.Trophies.Select(t => t.Node), model.Lodges.Select(l => l.Node), model.Extras.Select(e => KeyValuePair.Create(e.Key, (JsonNode?)e.Value)));  // nothing stored holds a client-side species
         double? scoreBefore = null;  // the account's hunterscore before the restore, read in its transaction: a referral entry counts what is gained after it, not what the backup brings
         var account = AccountObject(exists ? store.AccountJson(current) : state.NewAccount(current, handle), model, finalId, handle, avatarUrl, picture);
         var report = "";
