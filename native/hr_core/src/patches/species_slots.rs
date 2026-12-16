@@ -280,7 +280,7 @@ impl SpeciesSlots {
     }
 }
 
-/// The synthetic image of the recorded cases (tests_data/species.json) is this long: the checked places, the two tables and the strings of the 61 names at 32 bytes each from `STRINGS`.
+/// The synthetic image of the recorded cases (tests_data/vectors/species.json) is this long: the checked places, the two tables and the strings of the 61 names at 32 bytes each from `STRINGS`.
 #[cfg(test)]
 pub const IMAGE_SIZE: usize = 13_100_000;
 #[cfg(test)]

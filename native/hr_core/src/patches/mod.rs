@@ -33,6 +33,7 @@ pub mod remote_kill;
 pub mod shot_scale;
 pub mod shot_weapon_name;
 pub mod spawn_fuel;
+pub mod species_kin;
 pub mod species_slots;
 #[cfg(test)]
 mod vectors;
@@ -284,7 +285,16 @@ mod tests {
             checks: species_slots::places(&species_slots::SpeciesSlots::KNOWN, IMAGE),
             apply: |g| species_slots::SpeciesSlots::KNOWN.apply(g),
         });
-        assert_eq!(fixes.len(), 22);
+        fixes.push(Fix {
+            name: "species_kin",
+            checks: species_kin::SpeciesKin::KNOWN
+                .sites
+                .iter()
+                .map(|s| (s.at, expect(s.expect, IMAGE)))
+                .collect(),
+            apply: |g| species_kin::SpeciesKin::KNOWN.apply(g, true),
+        });
+        assert_eq!(fixes.len(), 23);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
