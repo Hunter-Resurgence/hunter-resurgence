@@ -128,14 +128,17 @@ public static class Replay
     /// <summary>Bytes the client would load from the install's archives for this URL, or null. The client resolves
     /// static image and map URLs through the archives. exact: only files found through the relative path (a basename
     /// that exists in several directories, flags 1), so in the URL's directory; else only the single archived file
-    /// with that basename (flags 0), which can sit in another directory and be a different picture.</summary>
+    /// with that basename (flags 0), which can sit in another directory and be a different picture. Both lookups answer only what the client loads there: an in-game page and its script, or an entry whose first bytes are a picture
+    /// (<see cref="IsPicture"/>; a map tile is one); any other entry is a miss.</summary>
     public static byte[]? ArchiveFile(JsonObject cfg, string host, string path, bool exact)
     {
         var url = host + path;
         var mapHost = S(cfg, "map_host").ToLowerInvariant();
         string name;
+        var isPage = false;
         if (AppPage.Match(path) is { Success: true } page)
         {
+            isPage = true;
             if (host != S(cfg, "game_web_host").ToLowerInvariant()) return null;
             name = page.Groups[1].Success ? "webguiv2/index.html" : "webguiv2/dist/main.js";
         }
@@ -151,7 +154,19 @@ public static class Replay
         var idx = ArcList.ArchiveIndex(S(cfg, "install_dir"));
         var baseRec = idx.GetValueOrDefault(ArcList.NameHash(name));
         var hit = baseRec != null && (baseRec.Flags == 1) == exact ? ArcList.Find(name, idx) : null;
-        return hit != null ? ArcList.ReadEntry(hit) : null;
+        if (hit == null) return null;
+        var data = ArcList.ReadEntry(hit);
+        return isPage || IsPicture(data) ? data : null;
+    }
+
+    /// <summary>Whether the bytes start as a PNG, JPEG, GIF, WebP or ICO file, or as an SVG (after a byte-order mark and white space, a tag whose `&lt;svg` follows within the first 1 KB).</summary>
+    internal static bool IsPicture(ReadOnlySpan<byte> b)
+    {
+        if (b is [0x89, 0x50, 0x4E, 0x47, ..] or [0x47, 0x49, 0x46, 0x38, ..] or [0xFF, 0xD8, 0xFF, ..] or [0, 0, 1, 0, ..]  // PNG, GIF, JPEG, ICO
+            or [0x52, 0x49, 0x46, 0x46, _, _, _, _, 0x57, 0x45, 0x42, 0x50, ..]) return true;  // WebP
+        if (b is [0xEF, 0xBB, 0xBF, ..]) b = b[3..];
+        while (b.Length > 0 && b[0] is (byte)'\t' or (byte)'\n' or (byte)'\r' or (byte)' ') b = b[1..];
+        return b is [(byte)'<', ..] && b[..Math.Min(b.Length, 1024)].IndexOf("<svg"u8) >= 0;
     }
 
     public const string NoticeSubject = "UNOFFICIAL SERVER";

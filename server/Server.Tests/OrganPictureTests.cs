@@ -17,7 +17,7 @@ public class OrganPictureTests : StateTestBase, IAsyncLifetime
         Directory.CreateDirectory(archives);
         (uint Hash, byte[] Data, uint Flags)[] records =
         [
-            (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\animal_organs\24\5.png")), "organ"u8.ToArray(), 0),
+            (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\animal_organs\24\5.png")), "<svg>organ"u8.ToArray(), 0),
             (ArcList.NameHash("5.png"), [], 1),  // the name is in several folders: only the species' own one is the overlay
             (ArcList.NameHash("0.png"), "other 0"u8.ToArray(), 0),  // an unrelated archived 0.png
         ];
@@ -50,7 +50,7 @@ public class OrganPictureTests : StateTestBase, IAsyncLifetime
     public async Task TestTheWebsiteServesAnOrganOverlayFromTheArchiveAndAnOutlineFromTheMirrorToAnyone()
     {
         var overlay = await server.SendAsync("GET", "web.test", "/hunters/_organs/24/5.png");
-        Assert.Equal((200, "organ", "image/png"), (overlay.Status, Encoding.ASCII.GetString(overlay.Body), overlay.Headers.Single(h => h.Name == "Content-Type").Value));
+        Assert.Equal((200, "<svg>organ", "image/png"), (overlay.Status, Encoding.ASCII.GetString(overlay.Body), overlay.Headers.Single(h => h.Name == "Content-Type").Value));
         var outline = await server.SendAsync("GET", "web.test", "/hunters/_organs/26/female.png");
         Assert.Equal((200, "outline"), (outline.Status, Encoding.ASCII.GetString(outline.Body)));
     }
