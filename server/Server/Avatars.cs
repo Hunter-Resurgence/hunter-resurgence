@@ -140,14 +140,14 @@ public sealed partial class State
         return new ItemCatalogue(items, avatars).AvatarId(url) is { } id ? game ? ListedAvatarUrl(id) : $"{site}/images/avatars/256/{id}.png" : null;
     }
 
-    readonly System.Collections.Concurrent.ConcurrentDictionary<(long Account, string Name), long> picturesSeen = new();
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(long Account, string Name), double> picturesSeen = new();
 
     /// <summary>Whether the own picture `name` is in the store. A page draws one avatar per row, and a store call each would be a round trip each on an object store: a picture found is remembered for <see cref="PictureSeenFor"/>
     /// (a reset and a replacement delete one and change the address, so a stale yes is for a picture lost some other way, shown as broken for that long); a missing one is asked again every time.</summary>
     bool PictureThere(long account, string name)
     {
-        var now = Environment.TickCount64;
-        if (picturesSeen.TryGetValue((account, name), out var at) && now - at < PictureSeenFor.TotalMilliseconds)
+        var now = Clock();
+        if (picturesSeen.TryGetValue((account, name), out var at) && now - at < PictureSeenFor.TotalSeconds)
             return true;
         if (Photos.Stat(account, name) is null)
         {
@@ -158,7 +158,7 @@ public sealed partial class State
         return true;
     }
 
-    static readonly TimeSpan PictureSeenFor = TimeSpan.FromMinutes(10);
+    static readonly TimeSpan PictureSeenFor = TimeSpan.FromHours(4);  // the CDN keeps the same picture that long (docs/deploy.md, Cloudflare), so a store call per 10 minutes bought nothing
 
     /// <summary>The list's avatars the account can choose (key true: the free ones and those whose item it owns) and the others (key false: locked).</summary>
     ILookup<bool, (long Id, long? Item, string? Name)> AvatarsByUnlock(long account)
