@@ -872,7 +872,7 @@ public class ReplayTests : IAsyncLifetime
             (ArcList.NameHash("e.png"), [], 1), (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\x\e.png")), Pic("e"), 0),  // pinned to the folder
             (ArcList.NameHash("f.png"), [], 1), (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\x\f.png")), json, 0),
             (ArcList.NameHash("g.png"), [], 1), (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\img\x\g.png")), exe, 0),
-            (ArcList.NameHash("s.svg"), " \n<?xml version=\"1.0\"?><svg></svg>"u8.ToArray(), 0), (ArcList.NameHash("h.svg"), "<html><body><svg></svg></body></html>"u8.ToArray(), 0),
+            (ArcList.NameHash("s.svg"), " \n<?xml version=\"1.0\"?><svg></svg>"u8.ToArray(), 0), (ArcList.NameHash("h.svg"), "<html><body><svg></svg></body></html>"u8.ToArray(), 0), (ArcList.NameHash("k.svg"), "<svgdata/>"u8.ToArray(), 0),
             (ArcList.NameHash("w.webp"), [0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], 0),
             (ArcList.HashLittle(Encoding.ASCII.GetBytes(@"webgui\static\map\v7\tiles\1\0\0.jpg")), json, 0),  // a map address, but not a picture
         ];
@@ -898,7 +898,7 @@ public class ReplayTests : IAsyncLifetime
         Same((Pic("e"), "archive"), await Get("/static/img/x/e.png"));
         Same((" \n<?xml version=\"1.0\"?><svg></svg>"u8.ToArray(), "archive"), await Get("/static/img/x/s.svg"));
         Same(([0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50], "archive"), await Get("/static/img/x/w.webp"));
-        foreach (var path in new[] { "/static/img/x/j.png", "/static/img/x/b.jpg", "/static/img/x/f.png", "/static/img/x/g.png", "/static/img/x/h.svg" })
+        foreach (var path in new[] { "/static/img/x/j.png", "/static/img/x/b.jpg", "/static/img/x/f.png", "/static/img/x/g.png", "/static/img/x/h.svg", "/static/img/x/k.svg" })
             Assert.Equal((404, "miss", 0), ((await Get(path)) is var r ? (r.Status, r.Source, r.Body.Length) : default));
         Assert.Equal("miss", (await Get("/v7/tiles/1/0/0.jpg", "map.test")).Source);
     }

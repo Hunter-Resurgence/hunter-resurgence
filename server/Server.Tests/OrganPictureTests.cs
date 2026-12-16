@@ -53,7 +53,7 @@ public class OrganPictureTests : StateTestBase, IAsyncLifetime
     public async Task TestTheWebsiteServesAnOrganOverlayFromTheArchiveAndAnOutlineFromTheMirrorToAnyone()
     {
         var overlay = await server.SendAsync("GET", "web.test", "/hunters/_organs/24/5.png");
-        Assert.Equal((200, "organ", "image/png"), (overlay.Status, Encoding.ASCII.GetString(overlay.Body[4..]), overlay.Headers.Single(h => h.Name == "Content-Type").Value));
+        Assert.Equal((200, Convert.ToHexString(Pic("organ")), "image/png"), (overlay.Status, Convert.ToHexString(overlay.Body), overlay.Headers.Single(h => h.Name == "Content-Type").Value));
         var outline = await server.SendAsync("GET", "web.test", "/hunters/_organs/26/female.png");
         Assert.Equal((200, "outline"), (outline.Status, Encoding.ASCII.GetString(outline.Body)));
     }

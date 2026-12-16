@@ -23,6 +23,16 @@ public sealed class LauncherProfileTests : IDisposable
         Assert.Equal(Path.Combine(Path.GetTempPath(), "hunter-resurgence"), Real.ReportFolder);
     }
 
+    // #1833: a test that resolved the Windows user's folders would write the player's launcher log and read the player's session
+    [Fact]
+    public void TheTestsRunOnTheSandboxProfileNeverOnTheWindowsUsersFolders()
+    {
+        Assert.Equal(Sandbox.Root, LauncherProfile.Current.Root);
+        var inside = new[] { Prefs.DefaultPath, LauncherLog.Default.FilePath, LauncherProfile.Current.DataDir, LauncherProfile.Current.ReportFolder, LauncherProfile.Current.WebViewFolder }
+            .Where(p => p is not null && !Path.GetFullPath(p).StartsWith(Sandbox.Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(inside);
+    }
+
     [Fact]
     public void EveryNameOfTheStagingProfileDiffersFromTheDefaultOne()
     {

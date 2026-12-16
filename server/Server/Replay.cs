@@ -169,7 +169,7 @@ public static class Replay
         {
             while (b.Length > 0 && b[0] is (byte)'\t' or (byte)'\n' or (byte)'\r' or (byte)' ') b = b[1..];
             var end = b.StartsWith("<?"u8) ? "?>"u8 : b.StartsWith("<!--"u8) ? "-->"u8 : b.StartsWith("<!"u8) ? ">"u8 : default;
-            if (end.IsEmpty || b[..Math.Min(b.Length, 4096)].IndexOf(end) is not (>= 0 and var at)) return b.StartsWith("<svg"u8);
+            if (end.IsEmpty || b[..Math.Min(b.Length, 4096)].IndexOf(end) is not (>= 0 and var at)) return b is [(byte)'<', (byte)'s', (byte)'v', (byte)'g', (byte)'\t' or (byte)'\n' or (byte)'\r' or (byte)' ' or (byte)'>' or (byte)'/', ..];
             b = b[(at + end.Length)..];  // the prolog: `<?xml?>`, a comment, a doctype
         }
     }
