@@ -471,7 +471,7 @@ public sealed partial class State
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         if (Num(Form1(form, "network_id")) is not { } id) return ("gone", null);
         // a joiner whose launcher does not apply the client-side species fixes (`species_content` 1) would be handed, by the host's game, a species it cannot load: refused as a launcher that is too old
-        if (Form1(form, "species_content") != "1" && games.Find(Clock(), id) is { } hosted && SendsClientSpecies(hosted.Host, (int)hosted.Reserve - 1))
+        if (Form1(form, "species_content") != "1" && games.Find(Clock(), id) is { } hosted && SendsClientSpecies(hosted.Host, hosted.Members[0].Session, (int)hosted.Reserve - 1))
             return ("launcher_too_old", null);
         var score = HunterScore(account);
         var friends = Store.FriendsOf(account, LocalAccount).Friends;  // read before the lock: every heartbeat waits on it

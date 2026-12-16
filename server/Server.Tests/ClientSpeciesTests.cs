@@ -236,9 +236,9 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     }
 
     /// <summary>ACC hosts a game at <paramref name="start"/> (its game reported when <paramref name="reported"/>); the network id.</summary>
-    long Host(string start, bool reported)
+    long Host(string start, bool reported, string? launch = null)
     {
-        var session = Session(L1);
+        var session = Session(launch ?? L1);
         if (reported) state.SetSpeciesContent(ACC, session, true);
         state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{start}&name=Camp&max_players=3"));
         state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
@@ -255,6 +255,23 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("launcher_too_old", Join(game, Camp));
         Assert.Equal("launcher_too_old", Join(game, Camp, "&species_content=0"));
         Assert.Null(Join(game, Camp, "&species_content=1"));  // a launcher that applies them
+    }
+
+    [Fact]
+    public void AHostWhoStartedAgainWithoutTheFixesIsNoHostWithTheSpeciesAndTheLaunchesNeverShareAReport()
+    {
+        Assert.Equal("launcher_too_old", Join(Host(Camp, reported: true), Camp));
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        Assert.Null(Join(Host(Camp, reported: false, launch: L2), Camp));  // the report was of the launch before
+        MountLodge();
+        var session = Session(L1);  // the viewer's game, too, is the launch it was reported for, whatever he starts after
+        Assert.True(state.SetSpeciesContent(ACC, session, true));
+        Assert.True(state.HasSpeciesContent(ACC, L1));
+        Assert.False(state.HasSpeciesContent(ACC, L2));
+        Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));  // the reported launch
+        Assert.Equal("59 59 59 59", Lists(Connect(Session(L2))));
+        Assert.Equal([18L, 18, 18, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(state.Store.CreateToken(ACC, launch: L2)).ToJsonString())));
     }
 
     [Fact]
