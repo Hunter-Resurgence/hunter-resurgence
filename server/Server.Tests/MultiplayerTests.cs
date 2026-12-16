@@ -1082,6 +1082,29 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.Null(Why(GUEST, 150, true, "pw"));
     }
 
+    [Fact]
+    public void TestAJoinMakesItsSessionTokenWithTheGamesLockFree()
+    {
+        // the token is a database write: a heartbeat holding the write lock asks the games lock (a harvest's credit), so a join holding the games lock while it waits for the write lock deadlocked both until its command timed out (35 s, #1785)
+        var games = new Games();
+        var g = new Games.Game { Host = HOST, Public = true, Max = 3 };
+        games.Create(now, g, "host");
+        (g.Members[0].Port, g.Members[0].Guid) = (32303, Guid1);
+        var free = false;
+        List<string> dropped = [];
+        var (joined, error, session) = games.Join(now, g.Id, GUEST, "", 0, _ => false, _ => false, () =>
+        {
+            free = Task.Run(() => games.SnapshotOf(HOST)).Wait(TimeSpan.FromSeconds(10));
+            return "guest";
+        }, dropped.Add);
+        Assert.True(free);
+        Assert.Equal((null, "guest", 2), (error, session, joined?.Members.Count));
+        // the host left while the token was made: the join is refused after all and its token dropped
+        var late = games.Join(now, g.Id, THIRD, "", 0, _ => false, _ => false, () => Task.Run(() => games.Leave(now, HOST)).Wait(TimeSpan.FromSeconds(10)) ? "third" : null, dropped.Add);
+        Assert.Equal((null, "gone", null), late);
+        Assert.Equal(["third"], dropped);
+    }
+
     Task<Reply> Online() => Send("GET", "web.test", "/stats/online");
 
     [Fact]
