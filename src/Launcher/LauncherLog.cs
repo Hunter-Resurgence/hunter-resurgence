@@ -87,7 +87,11 @@ public sealed class LauncherLog(string path) : ILoggerProvider
     public IDisposable WatchProcess()
     {
         UnhandledExceptionEventHandler domain = (_, e) => Write(LogLevel.Critical, $"Unhandled exception{(e.IsTerminating ? ", the launcher is closing" : "")}", e.ExceptionObject as Exception ?? new InvalidOperationException(e.ExceptionObject?.ToString()));
-        EventHandler<UnobservedTaskExceptionEventArgs> task = (_, e) => Write(LogLevel.Error, "Unobserved exception of a task", e.Exception);
+        EventHandler<UnobservedTaskExceptionEventArgs> task = (_, e) =>
+        {
+            if (e.Exception.InnerExceptions.All(FromReplacedPage)) ReplacedPageSend();
+            else Write(LogLevel.Error, "Unobserved exception of a task", e.Exception);
+        };
         AppDomain.CurrentDomain.UnhandledException += domain;
         TaskScheduler.UnobservedTaskException += task;
         return new Stop(() =>
@@ -123,6 +127,29 @@ public sealed class LauncherLog(string path) : ILoggerProvider
     /// </summary>
     internal static bool FromDisplayChange(Exception e) =>
         new StackTrace(e).GetFrames().Any(f => f.GetMethod() is { Name: "RecoverAfterDisplayChange", DeclaringType.FullName: "Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage" });
+
+    /// <summary>
+    /// A send of the replaced page to its dead browser: after the browser process ended the old page's Blazor still sends its pending messages (<c>IpcSender</c>, started inside Blazor, where the launcher cannot observe the task) and each
+    /// fails in <c>WebView2Base.VerifyBrowserNotCrashed</c> (#1837). Judged by the runtime's frames, not the stack text.
+    /// </summary>
+    internal static bool FromReplacedPage(Exception e) =>
+        e is InvalidOperationException && new StackTrace(e).GetFrames().Any(f => f.GetMethod() is { Name: "VerifyBrowserNotCrashed", DeclaringType.FullName: "Microsoft.Web.WebView2.Wpf.WebView2Base" });
+
+    long lastReplacedPage = long.MinValue;
+
+    /// <summary>One warning per browser exit: the failures of the old page come together (about 6 within seconds, once the finalizer runs), so one line within <see cref="ReplacedPageQuiet"/> of the last. ponytail: a second browser exit inside that window is not logged again.</summary>
+    void ReplacedPageSend()
+    {
+        var now = Stopwatch.GetTimestamp();
+        lock (gate)
+        {
+            if (lastReplacedPage != long.MinValue && Stopwatch.GetElapsedTime(lastReplacedPage, now) < ReplacedPageQuiet) return;
+            lastReplacedPage = now;
+        }
+        Write(LogLevel.Warning, "The replaced page still had messages for the browser that ended; they were dropped (about 6 such failures come once, #1837)");
+    }
+
+    static readonly TimeSpan ReplacedPageQuiet = TimeSpan.FromMinutes(1);
 
     sealed class Stop(Action stop) : IDisposable
     {

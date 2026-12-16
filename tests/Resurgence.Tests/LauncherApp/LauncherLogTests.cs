@@ -57,6 +57,37 @@ public class LauncherLogTests
         Assert.Equal(2, text.Split("at Resurgence.Tests.LauncherApp.LauncherLogTests.Boom").Length - 1); // each with its stack
     }
 
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void FaultSendsOfAReplacedPage(int count)
+    {
+        for (var i = 0; i < count; i++)
+            try { Microsoft.Web.WebView2.Wpf.WebView2Base.VerifyBrowserNotCrashed(); }
+            catch (Exception e) { _ = Task.FromException(e); }
+    }
+
+    [Fact]
+    public void TheFailedSendsOfAReplacedPageLogOneWarningAndOtherTaskFailuresStayErrors()
+    {
+        // the real method still exists under this name in the shipped WebView2 SDK, else the filter would silently stop matching
+        Assert.NotNull(typeof(Microsoft.Web.WebView2.Wpf.WebView2CompositionControl).Assembly.GetType("Microsoft.Web.WebView2.Wpf.WebView2Base")
+            ?.GetMethod("VerifyBrowserNotCrashed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public));
+        using var temp = new TempDir("resurgence-test-");
+        var log = new LauncherLog(Path.Combine(temp.Path, "launcher.log"));
+        using (log.WatchProcess())
+        {
+            FaultSendsOfAReplacedPage(6);
+            FaultATaskNobodyObserves();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        var text = File.ReadAllText(log.FilePath);
+        Assert.Equal(1, text.Split("Warning The replaced page still had messages").Length - 1);
+        Assert.DoesNotContain("browser process crashed", text);
+        Assert.Equal(1, text.Split("Error Unobserved exception of a task").Length - 1); // the other failure only
+        Assert.Contains("task failure", text);
+    }
+
     [Fact]
     public void AFailedRebuildAfterADisplayChangeIsHandledAndLoggedAsAWarning()
     {
