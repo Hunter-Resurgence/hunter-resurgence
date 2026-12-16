@@ -5,6 +5,8 @@ public interface ILauncherBridge
 {
     /// <summary>The game the launcher started last has every lodge patch applied (the join, the mark and the far one): after a join the launcher says so to the server (<c>POST /auth/lodge_join</c>), which then lets the door page show this player the other players' lodges (#1311). The website never does.</summary>
     bool JoinsLodges => false;
+    /// <summary>The game the launcher started last has the content folder mounted with the three species fixes applied (hr_core mounts it only after them): after any start the launcher says so to the server (<c>POST /auth/species_content</c>), which then sends the species the content brings in this start's connect. The website never does.</summary>
+    bool SpeciesContent => false;
     /// <summary>The launcher's <c>hr_core.dll</c> accepts a signed payload (it was built with a payload key: it exports <c>payload_keyed</c>). When false a launch's payload is never fetched or handed over: the game starts with the seed and launch id only. The website's stub says false.</summary>
     bool AcceptsPayload => false;
     /// <summary>Opens a folder in Explorer; a failure is a <see cref="Result"/> whose Error is a text key (<c>Settings.NoFolder</c>).</summary>

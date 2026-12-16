@@ -111,6 +111,9 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>Whether the last <see cref="Patch"/> applied all three lodge patches (the join, the mark and the far one): the game then loads a lodge another player's host allows, so a join may say so to the server (<see cref="ILauncherBridge.JoinsLodges"/>). The start that wants the answer (<see cref="LauncherBridge"/>) clears it first and reads it after, on its own thread: a start that does not call <see cref="Patch"/> (another exe) leaves it false.</summary>
     [ThreadStatic] internal static bool LodgePatches;
 
+    /// <summary>Whether the last <see cref="Patch"/> mounted the content folder with the three species fixes applied (<see cref="HrCore.Outcome.SpeciesContent"/>): the start's connect may then carry the species the content brings, so the launcher says so to the server (<see cref="ILauncherBridge.SpeciesContent"/>). Read and cleared like <see cref="LodgePatches"/>.</summary>
+    [ThreadStatic] internal static bool SpeciesContent;
+
     /// <summary>Input of <see cref="Patch"/>, set by <see cref="LauncherBridge"/> around a start (false otherwise, and after it): the start's display mode is Borderless, so the window is created without a frame (the frameless start patch hr_core applies, docs/hr-core.md). The start is synchronous, so the thread is the start's.</summary>
     [ThreadStatic] internal static bool Frameless;
 
@@ -129,12 +132,12 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     internal static (bool Resumed, string? Refused, bool? Redirected) Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true,
         GameLaunch? launch = null, long now = 0, string? dll = null)
     {
-        LodgePatches = Tampered = false;
+        LodgePatches = Tampered = SpeciesContent = false;
         var flags = (direct is null ? 0 : HrCore.Flag.Direct) | (Frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0)
             | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0)
             | (LauncherProfile.Current.Staging ? HrCore.Flag.Staging : 0);
         var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now), log, dll);
-        (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
+        (LodgePatches, Tampered, SpeciesContent) = (outcome.LodgePatches, outcome.Tampered, outcome.SpeciesContent);
         return (outcome.Resumed, outcome.Refused, outcome.CrashRedirected);
     }
 

@@ -37,6 +37,8 @@ public static class HrCore
         public const uint DllsClean = 16;
         /// <summary>The staging profile: hr_core reads its content folder (<c>hunter-resurgence-staging\content</c>, <see cref="LauncherProfile.Folder"/>).</summary>
         public const uint Staging = 32;
+        /// <summary>Leaves out the antler colour place of the species fix for the content folder's species built on another: their antlers get the generic colours. No setting of the launcher sets it yet.</summary>
+        public const uint NoAntlerColour = 64;
     }
 
     /// <summary>The block's <c>status</c>: the launcher waits for anything but <see cref="Pending"/> and <see cref="Running"/>.</summary>
@@ -74,8 +76,9 @@ public static class HrCore
     /// <summary>
     /// How a start went. <paramref name="Resumed"/>: the game runs (every other game was ended). <paramref name="Refused"/>: why the game was ended on purpose (the host patch's reason, or why hr_core could not run).
     /// <paramref name="CrashRedirected"/>: whether the crash reporter's call was retargeted, null when not tried. <paramref name="LodgePatches"/>: the three lodge patches all applied. <paramref name="Tampered"/>: the payload ended the start.
+    /// <paramref name="SpeciesContent"/>: the content folder is mounted with the three species fixes (the slots, the species built on another and the antler location) applied: hr_core mounts it only after them.
     /// </summary>
-    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false);
+    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false, bool SpeciesContent = false);
 
     /// <summary>
     /// Starts <paramref name="game"/> (created suspended) through hr_core (<paramref name="dll"/>, default <see cref="DllPath"/>), logs the report as each fix logged it before, and lets the game run. Every game that does not run
@@ -164,7 +167,8 @@ public static class HrCore
         log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
-        return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far")) : new(false);
+        var species = Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder");
+        return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far"), SpeciesContent: species) : new(false);
     }
 
     static Outcome Refuse(string why) => new(false, why);
@@ -191,6 +195,8 @@ public static class HrCore
             case ("crash_redirect", 'n'): log?.LogWarning("The game's crash reporter stays off, the game starts as it is: {Why}", why); return;
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
             case ("content_folder", 'o'): log?.LogInformation("The game's content folder patch is off (no content folder)"); return;
+            // off with the content folder: said by its own line
+            case ("species_slots" or "species_kin" or "antler_location", 'o'): return;
         }
         if (Templates.TryGetValue(id, out var t) && kind is 'a' or 'n')
         {
@@ -225,6 +231,9 @@ public static class HrCore
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),
         ["decompression"] = ("The game's decompression patch is applied", "The game's decompression patch is not applied, the game starts without it: {Why}"),
+        ["species_slots"] = ("The game's species slots patch is applied", "The game's species slots patch is not applied, the game starts without the content folder: {Why}"),
+        ["species_kin"] = ("The game's species kin patch is applied", "The game's species kin patch is not applied, the game starts without the content folder: {Why}"),
+        ["antler_location"] = ("The game's antler location patch is applied", "The game's antler location patch is not applied, the game starts without the content folder: {Why}"),
         ["content_folder"] = ("The game's content folder patch is applied", "The game's content folder patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),

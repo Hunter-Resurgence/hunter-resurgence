@@ -102,6 +102,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
+    public bool SpeciesContent => species;
+    volatile bool species;
     public bool AcceptsPayload => HrCore.AcceptsPayload();
     volatile bool lodges;
 
@@ -933,7 +935,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         refused = null;
         tampered = false;
         GameProcess.StartError = 0;
-        GameProcess.LodgePatches = false;  // a start that is not patched must not inherit the last one's answer
+        GameProcess.LodgePatches = GameProcess.SpeciesContent = false;  // a start that is not patched must not inherit the last one's answer
         var redirected = false;
         // a Borderless start creates the game's window without a frame (hr_core's frameless start patch) when Windows treats the exe as DPI-aware (a game that is not is scaled by Windows at a display scaling above 100%, so a
         // window created at the monitor's size is not guaranteed there); the flag is cleared again so no other start on this thread inherits it
@@ -960,6 +962,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         if (game is null) log?.LogWarning("The game did not start, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}", mode, connection ?? "none", why, patch ?? "none", reporter);
         else log?.LogInformation("Game process started, mode {Mode}, connection {Connection} ({Why}), host patch {Patch}, crash reporter {Reporter}", mode, connection ?? "none", why, patch ?? "none", reporter);
         lodges = game is not null && GameProcess.LodgePatches;
+        species = game is not null && GameProcess.SpeciesContent;
         if (game is not null) owner.Set(game); // from now on this launcher's own (#1812): the only game it closes, ends, watches or brings forward
         return game is null ? null : new(game, mode, DateTimeOffset.Now, Stopwatch.StartNew(), Connection: connection, Patch: patch, Url: url, Param: param, Preflight: preflight, Renderer: dxvkPlan,
             Connect: host is null ? null : ReadConnect(game), CrashRedirected: redirected);

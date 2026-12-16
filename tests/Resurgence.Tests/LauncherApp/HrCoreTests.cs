@@ -413,7 +413,7 @@ public class HrCoreTests
     }
 
     static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
-        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "frameless_start", "key_bindings", "decompression", "crash_redirect", "content_folder", "log_lock", "payload"];
+        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "frameless_start", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "log_lock", "payload"];
 
     static (List<string> Lines, List<LogLevel> Levels, HrCore.Outcome Outcome) Logged(string report)
     {
@@ -439,10 +439,10 @@ public class HrCoreTests
             "The game's empty fetch patch is applied", "The game's shot weapon name patch is applied", "The game's help hint patch is applied", "The game's confirm kill score patch is applied", "The game's own-predator patch is applied",
             "The game's antler build patch is applied", "The game's pellet organ patch is applied", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is applied",
             "The game's lodge visibility patch is applied", "The game's lodge recount patch is applied", "The game's remote kill patch is applied", "The game's spawn fuel patch is applied", "The game's screenshot size patch is applied",
-            "The game's frameless start patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's content folder patch is applied", "The game's log lock is applied",
+            "The game's frameless start patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's log lock is applied",
             "The game's payload is started"], applied);
         Assert.All(levels, l => Assert.Equal(LogLevel.Information, l));
-        Assert.Equal(new HrCore.Outcome(true, null, true, true), outcome);
+        Assert.Equal(new HrCore.Outcome(true, null, true, true, false, true), outcome);
 
         var (refused, refusedLevels, refusedOutcome) = Logged(string.Concat(Fixes.Select(id => $"{id}\tn\tno {id}\n")));
         const string Without = ", the game starts without it: ";
@@ -456,15 +456,31 @@ public class HrCoreTests
             "The game's spawn fuel patch is not applied" + Without + "no spawn_fuel", "The game's screenshot size patch is not applied" + Without + "no shot_scale",
             "The game's frameless start patch is not applied, the window is made borderless after it opens: no frameless_start",
             "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): no key_bindings",
-            "The game's decompression patch is not applied" + Without + "no decompression", "The game's crash reporter stays off, the game starts as it is: no crash_redirect", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's log lock is not applied" + Without + "no log_lock",
+            "The game's decompression patch is not applied" + Without + "no decompression", "The game's crash reporter stays off, the game starts as it is: no crash_redirect", "The game's species slots patch is not applied, the game starts without the content folder: no species_slots",
+            "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's log lock is not applied" + Without + "no log_lock",
             "The game's payload is not started" + Without + "no payload"], refused);
         Assert.All(refusedLevels, l => Assert.Equal(LogLevel.Warning, l));
         Assert.Equal(new HrCore.Outcome(true, null, false, false), refusedOutcome);
 
         // the decompression switch off; no payload; no crash reporter's redirect tried; one lodge patch missing
-        var (off, _, offOutcome) = Logged("decompression\to\t\ncontent_folder\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
+        var (off, _, offOutcome) = Logged("decompression\to\t\nspecies_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
         Assert.Equal(["The game's decompression patch is off (server)", "The game's content folder patch is off (no content folder)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values"], off);
         Assert.Equal(new HrCore.Outcome(true), offOutcome);
+    }
+
+    // the content folder's species need the three species fixes and the mounted folder: any of the four missing, or off, and the start does not say so to the server
+    [Theory]
+    [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\ta\t\n", true)]
+    [InlineData("species_slots\tn\tx\nspecies_kin\tn\ty\nantler_location\ta\t\ncontent_folder\tn\tz\n", false)]
+    [InlineData("species_slots\ta\t\nspecies_kin\tn\ty\nantler_location\ta\t\ncontent_folder\ta\t\n", false)]
+    [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\tn\ty\ncontent_folder\ta\t\n", false)]
+    [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\tn\tz\n", false)]
+    [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\n", false)]
+    [InlineData("content_folder\ta\t\n", false)]
+    public void TheStartHasTheContentsSpeciesOnlyWhenTheThreeFixesAndTheFolderApplied(string report, bool species)
+    {
+        var (_, _, outcome) = Logged(report);
+        Assert.Equal(species, outcome.SpeciesContent);
     }
 
     // a payload that finds the game changed ends the start with the text of a copy the launcher does not know, logged and recorded without blame and without a report; the start hands its launch and the server's time down
