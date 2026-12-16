@@ -2,6 +2,7 @@
 // `<data_dir>/content/`. The launcher on a player's PC reads them, so the reverse proxy routes /content here (docs/deploy.md). The server never signs and never reads the list:
 // the launcher checks the signature and every file's SHA-256. Online only.
 using System.Text.RegularExpressions;
+using static Resurgence.Server.Replay;
 
 namespace Resurgence.Server;
 

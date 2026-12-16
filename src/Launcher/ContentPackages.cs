@@ -29,6 +29,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     public sealed record ListedFile(string? Name, long Size, string? Sha256);
     public sealed record ListedPackage(string? Name, int Version, List<ListedFile>? Files);
     sealed record Listing(List<ListedPackage>? Packages);
+    static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     /// <summary>The public key of <c>content_key</c> (base64 of a SubjectPublicKeyInfo); null when it is not one.</summary>
     public static ECDsa? ParseKey(string? text)
@@ -45,7 +46,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     /// <summary>The files of a list, refused (<see cref="InvalidDataException"/>) unless every name, size and hash is well formed, no name repeats and there are at most <see cref="MaxPackages"/> packages.</summary>
     public static List<ListedFile> Parse(byte[] list)
     {
-        var packages = JsonSerializer.Deserialize<Listing>(list, JsonSerializerDefaults.Web)?.Packages ?? throw new InvalidDataException("the list has no packages");
+        var packages = JsonSerializer.Deserialize<Listing>(list, Web)?.Packages ?? throw new InvalidDataException("the list has no packages");
         if (packages.Count > MaxPackages) throw new InvalidDataException($"the list has {packages.Count} packages, at most {MaxPackages} are allowed");
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = new List<ListedFile>();
