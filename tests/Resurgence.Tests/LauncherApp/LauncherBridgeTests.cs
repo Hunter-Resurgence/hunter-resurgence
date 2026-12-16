@@ -1115,6 +1115,24 @@ public class LauncherBridgeTests
         Assert.Equal(run, b.LastRun);
     }
 
+    // #1829: the record carries the process's own creation and exit times (from its handle), what a reopened launcher takes the game's leftovers by
+    [Fact]
+    public async Task TheRunRecordHoldsTheProcessesOwnCreationAndExitTimes()
+    {
+        using var s = new Start();
+        using var temp = new TempDir("resurgence-test-");
+        var history = new RunHistory(Path.Combine(temp.Path, "runs.json"));
+        var created = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
+        var exited = created.AddMinutes(7);
+        var looks = 0;
+        var b = Watching(s, _ => new GameProcess(() => true, () => ++looks > 2 ? 0 : null) { Id = 41, Times = () => (created, looks > 2 ? exited : null) }, history, startWithSteam: () => false);
+        Assert.True(b.StartGame("srv://x").Ok);
+        await b.WhenGameExitsAsync().WaitAsync(TimeSpan.FromSeconds(10));
+
+        var run = Assert.Single(history.Load());
+        Assert.Equal((41, new DateTimeOffset(created), new DateTimeOffset(exited)), (run.Pid, run.Created, run.Exited));
+    }
+
     [Fact]
     public async Task A16010OfTheRetryTooIsTheSteamCause()
     {

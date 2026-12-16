@@ -294,7 +294,7 @@ public class ServerServersServiceTests
         var fake = new Fake(Answer);
         var bridge = new Bridge { Refusal = Result.Fail(error) };
         var service = Make(fake, bridge);
-        foreach (var result in new[] { await service.StartSingleAsync(2, 101, 480, 4), await service.StartTutorialAsync(1), await service.JoinAsync(5, 101, null, 4) })
+        foreach (var result in new[] { await service.StartSingleAsync(2, 101, 480, 4), await service.StartTutorialAsync(1), await service.JoinAsync(5, 101, null, 4), await service.CreateAsync(new("Test game", "", false, null, 4, null, null), 2, 101, 480, 4) })
             Assert.Equal((false, error), (result.Ok, result.Error));
         Assert.Empty(fake.Seen);
         Assert.Empty(bridge.Started);
@@ -302,7 +302,7 @@ public class ServerServersServiceTests
         bridge.Refusal = null;
         Assert.True((await service.StartSingleAsync(2, 101, 480, 4)).Ok);
         Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));
-        Assert.Equal(["refuse", "refuse", "refuse", "refuse", "start"], bridge.Order);
+        Assert.Equal(["refuse", "refuse", "refuse", "refuse", "refuse", "start"], bridge.Order);
     }
 
     [Fact]
