@@ -26,6 +26,14 @@ public sealed partial class State
     /// <summary>Whether the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>) is the one whose game the launcher reported to have the client-side species.</summary>
     public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.TryGetValue(account, out var reported) && reported == launch;
 
+    /// <summary>The kill screen's organ picture path (`/content/animal_organs/&lt;species&gt;/&lt;file&gt;`) of a client-side species as its base species' path, so the picture of the base is served; any other path as it is.</summary>
+    public string FoldOrganPath(string path) =>
+        OrganFolder.Match(path) is { Success: true } m && facts.Folded(long.Parse(m.Groups[2].Value)) is var folded && folded.ToString() != m.Groups[2].Value
+            ? m.Groups[1].Value + folded + m.Groups[3].Value : path;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\A(/content/animal_organs/)(\d{1,4})(/.*)\z")]
+    private static partial System.Text.RegularExpressions.Regex OrganFolder { get; }
+
     /// <summary>Whether the game of <paramref name="host"/> on the game's reserve number <paramref name="reserve"/> was sent the client-side species of the running event: its hunt sent the event, the event has species and covers the reserve, and the
     /// host's launcher reported the game of the launch of <paramref name="hostSession"/> (its session's hash, <see cref="Games.Member.Session"/>): a host who started again without them is not reported. The players of such a game get those
     /// species from the host by replication, so a joiner whose game does not have them must not join (<see cref="JoinGame"/>).</summary>

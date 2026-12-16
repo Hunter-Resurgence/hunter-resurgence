@@ -307,4 +307,13 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal([18L, 18, 1014], Species(Reply(state.LodgeReply(ACC, 7, false, out _)!)));
         Assert.Equal([62L, 18, 1014], Species(Reply(state.LodgeReply(ACC, 7, false, out _, content: true)!)));
     }
+
+    [Fact]
+    public void TheKillScreenPictureOfAClientSideSpeciesIsTheOneOfItsBase()
+    {
+        Assert.Equal("/content/animal_organs/18/male.png", state.FoldOrganPath("/content/animal_organs/62/male.png"));
+        Assert.Equal("/content/animal_organs/18/7.png", state.FoldOrganPath("/content/animal_organs/62/7.png"));
+        Assert.Equal("/content/animal_organs/14/male.png", state.FoldOrganPath("/content/animal_organs/14/male.png"));
+        Assert.Equal("/content/trophies/62.png", state.FoldOrganPath("/content/trophies/62.png"));
+    }
 }

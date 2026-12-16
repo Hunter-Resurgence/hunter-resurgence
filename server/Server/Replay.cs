@@ -769,6 +769,7 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
 
         Reply Served(Req r)
         {
+            if (State is { } state && state.FoldOrganPath(r.Path) is var folded && folded != r.Path) r = r with { Path = folded };  // a client-side species' kill screen picture is its base species'
             var get = r.Method is "GET" or "HEAD";
             var archived = SheetStatic(r) ?? r.Path;  // a moved picture is looked up in the archives as the `static/img/` address it was
             var data = get ? ArchiveFile(Cfg, r.Host, archived, exact: true) : null;
