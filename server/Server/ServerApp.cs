@@ -131,6 +131,7 @@ public static class ServerApp
         if (roleBot is null && o.Game.Cfg["bug_bounty"] is not null)  // the bug bounty reads the forum with the role bot: without it the hook is not served
             Console.Error.WriteLine("bug_bounty: pays nothing (POST /hooks/github is not served) until discord_client_id, discord_client_secret and the role bot (discord_role_bot_token, discord_guild_id, discord_role_verified, discord_role_veteran) are all set on an online server");
         if (o.Game.State is { } news && o.WorkDir is not null) builder.Services.AddSingleton(new News(news.Store, o.WorkDir));  // the posts of the feed (docs/server.md#news)
+        if (o.WorkDir is not null) builder.Services.AddSingleton(new ContentFolder(Path.Combine(o.WorkDir, "content")));  // the content packages the launcher downloads (docs/server.md#content-packages)
         // the account's own pages (/account/) keep and delete files in the work folder; offline or without one they are off
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
