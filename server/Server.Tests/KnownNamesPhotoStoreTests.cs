@@ -81,6 +81,33 @@ public class KnownNamesPhotoStoreTests
         Assert.True(known.Has(1, "a.jpg"));
     }
 
+    [Fact]
+    public async Task OverlappingMissesShareOneListing()
+    {
+        var slow = new SlowList(memory);
+        var known = new KnownNamesPhotoStore(slow, () => clock);
+        var asks = Enumerable.Range(0, 20).Select(i => Task.Run(() => i % 2 == 0 ? known.Has(1, $"x{i}.jpg") : known.Names(1, "x").Count > 0)).ToArray();
+        slow.Listed.Wait();
+        await Task.Delay(200);  // the others wait for the listing in progress
+        slow.Release.Set();
+        Assert.All(await Task.WhenAll(asks), Assert.False);
+        Assert.Equal(1, memory.Calls("List"));
+        Assert.Equal(0, memory.Calls("Read") + memory.Calls("Stat"));
+    }
+
+    [Fact]
+    public void ANameOnTheListThatReadsBackEmptyDropsTheList()
+    {
+        memory.Write(1, "a.jpg", Bytes);
+        var known = Known();
+        Assert.True(known.Has(1, "a.jpg"));
+        memory.Delete(1, "a.jpg");  // behind the object's back
+        Assert.Null(known.Read(1, "a.jpg"));
+        memory.Write(1, "b.jpg", Bytes);
+        Assert.True(known.Has(1, "b.jpg"));
+        Assert.Equal(2, memory.Calls("List"));
+    }
+
     /// <summary>The first listing is returned late: what it saw is old by then.</summary>
     sealed class SlowList(MemoryPhotoStore inner) : IPhotoStore
     {
@@ -139,7 +166,7 @@ public class UnknownPictureNamesTests : StateTestBase, IAsyncLifetime
         Assert.Equal(200, state.WebPhoto($"{Owner}/{DisplayName(Owner, "kills_new.jpg")}", null).Status);
         state.Photos.Delete(Owner, "kills_new.jpg");
         Assert.Equal(404, state.WebPhoto($"{Owner}/{DisplayName(Owner, "kills_new.jpg")}", null).Status);
-        Assert.Equal((1, 2), (memory.Calls("List"), memory.Calls("Read")));
+        Assert.Equal((2, 2), (memory.Calls("List"), memory.Calls("Read")));  // a delete does not move the list's counter: the next miss lists once more
     }
 
     [Fact]
@@ -158,7 +185,7 @@ public class UnknownPictureNamesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("state", (await server.SendAsync("GET", "gameserver.test", $"/photos/{Owner}/7-2-{new string('b', 32)}.jpg", [])).Source);
         state.Photos.Delete(Owner, "7-2-" + new string('b', 32) + ".jpg");
         Assert.Equal("miss", (await server.SendAsync("GET", "gameserver.test", $"/photos/{Owner}/7-2-{new string('b', 32)}.jpg", [])).Source);
-        Assert.Equal((1, 2), (memory.Calls("List"), memory.Calls("Read")));
+        Assert.Equal((2, 2), (memory.Calls("List"), memory.Calls("Read")));  // a delete does not move the list's counter: the next miss lists once more
     }
 
     [Fact]
@@ -208,6 +235,46 @@ public class UnknownPictureNamesTests : StateTestBase, IAsyncLifetime
         for (var i = 0; i < 20; i++)
             Assert.Equal("miss", (await server.SendAsync("GET", "gameserver.test", $"/photos/{Owner}/1-2-{i:x32}.jpg", [])).Source);
         Assert.Equal(1, memory.Calls("List"));
+    }
+
+    [Fact]
+    public async Task ADelayedDeleteDoesNotHideAPictureAnotherProcessPutBack()
+    {
+        memory.Write(Owner, "kills_x.jpg", Jpeg);
+        var slow = new SlowDelete(memory);
+        var running = new KnownNamesPhotoStore(slow);
+        running.Bind(state.Store);
+        var other = new KnownNamesPhotoStore(memory);  // an admin command
+        other.Bind(state.Store);
+        Assert.False(running.Has(Owner, "nope"));  // the list holds kills_x.jpg
+        var delete = Task.Run(() => running.Delete(Owner, "kills_x.jpg"));
+        slow.Done.Wait();  // gone from the bucket, not counted yet
+        other.Write(Owner, "kills_x.jpg", Jpeg);  // put back, counted first
+        Assert.False(running.Has(Owner, "nope too"));  // lists again and sees it
+        slow.Release.Set();
+        await delete;  // counted second, and takes the name off the list it finds
+        Assert.True(running.Has(Owner, "kills_x.jpg"));
+    }
+
+    /// <summary>A delete that has run in the store but has not answered yet.</summary>
+    sealed class SlowDelete(MemoryPhotoStore inner) : IPhotoStore
+    {
+        public readonly ManualResetEventSlim Done = new(false), Release = new(false);
+
+        public bool Delete(long account, string name)
+        {
+            var removed = inner.Delete(account, name);
+            Done.Set();
+            Release.Wait();
+            return removed;
+        }
+
+        public PhotoInfo? Stat(long account, string name) => inner.Stat(account, name);
+        public byte[]? Read(long account, string name) => inner.Read(account, name);
+        public bool Write(long account, string name, byte[] bytes, bool overwrite = true) => inner.Write(account, name, bytes, overwrite);
+        public IReadOnlyList<PhotoInfo> List(long account, string prefix = "") => inner.List(account, prefix);
+        public int DeleteAccount(long account) => inner.DeleteAccount(account);
+        public IEnumerable<long> Accounts() => inner.Accounts();
     }
 
     [Fact]

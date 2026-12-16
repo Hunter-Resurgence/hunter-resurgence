@@ -6,11 +6,13 @@ namespace Resurgence.Server;
 /// and a walk of wrong names has no session and no cap). The list of an account is made by one `List` on first use and kept in memory for <see cref="FreshMs"/>; every `Write`, `Delete` and `DeleteAccount` through this
 /// object updates it at once, so a picture stored or removed after the list was made is seen at once. A write by another process (an admin command: a restore, a claim, an approved shot, `admin avatars`) is seen at once too, once
 /// <see cref="Bind"/> gave the object the database it shares with them: every change bumps the account's counter (<see cref="Store.BumpPictureVersion"/>), and a list made at an older number is made again when a name is not on it (one
-/// database read, no bucket call). A listing that a write overlaps is made again (twice at most). A call that throws drops the list: the write may have landed. Without <see cref="Bind"/> (a test) only the hour's age and the
-/// object's own changes keep it current.
-/// Memory: the names of at most <see cref="MaxAccounts"/> accounts, by account, not by name (a heavy account keeps all of its names). ponytail: the cap is above the live accounts (about 1,500 in 2026-12), but past it a
-/// traffic that cycles through every account clears every list again and again, a full listing (Class A) per request instead of the one read it saved: an LRU, or a higher cap, when accounts near it.
-/// ponytail: two overlapping calls to one name of one account in this process (a delete and a re-create) can leave the list wrong until the hour is up; the writers of one account hold `State.PhotoLock`.
+/// database read, no bucket call). The counter is bumped after the change, so a failed bump fails the picture write on purpose (it may have landed uncounted, and an uncounted write is stale until the hour is up): do not turn it into a swallow.
+/// Concurrent requests for one account share one listing (a request that waits for it uses its result). A listing that a write overlaps is made again (twice at most). A call that throws drops the list: the write may have landed.
+/// A name that is on the list but reads back empty drops it. Without <see cref="Bind"/> (a test) only the hour's age and the object's own changes keep it current.
+/// The bump order is not the bucket's order when two processes change one name at once, so a delete never moves the list's number forward (the next miss lists again and finds the truth); a write can only add a name, which a read then checks.
+/// Memory: the names of at most <see cref="MaxAccounts"/> accounts, by account, not by name: with every account listed the lists hold every name in the bucket (195,000 in 2026-12, about 25 to 40 MB, growing with the automatic shots). ponytail: the cap is above the live accounts
+/// (about 1,500 in 2026-12), but past it a traffic that cycles through every account clears every list again and again, a full listing (Class A) per request instead of the one read it saved: an LRU, or a higher cap, when accounts near it.
+/// ponytail: two overlapping calls to one name of one account in this process (a delete and a re-create) can leave the list wrong until the next miss lists again; the writers of one account hold `State.PhotoLock`.
 /// Only <see cref="Has"/> and <see cref="Names"/> use the list: every other read goes to the store as it always did.</summary>
 public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = null) : IPhotoStore
 {
@@ -21,6 +23,7 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
     {
         public HashSet<string>? Names;
         public long At, Writes, Version;
+        public readonly object Fill = new();  // held while the account is listed: one listing at a time
     }
 
     readonly ConcurrentDictionary<long, Entry> entries = new();
@@ -41,7 +44,7 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
     /// <summary>The account's names that start with `prefix` (ordinal), in no order; current as of the account's counter.</summary>
     public IReadOnlyList<string> Names(long account, string prefix) => Ask(account, names => (IReadOnlyList<string>)[.. names.Where(n => n.StartsWith(prefix, StringComparison.Ordinal))], _ => false);
 
-    /// <summary>`final`: an answer that needs no look at the counter (a name found stays found until it is read, and a read of a gone one is a miss).</summary>
+    /// <summary>`final`: an answer that needs no look at the counter (a name found stays found until it is read, and a read of a gone one drops the list).</summary>
     T Ask<T>(long account, Func<HashSet<string>, T> answer, Func<T, bool> final)
     {
         var entry = entries.GetOrAdd(account, _ =>
@@ -49,40 +52,51 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
             if (entries.Count >= MaxAccounts) entries.Clear();
             return new Entry();
         });
-        for (var attempt = 0; ; attempt++)
+        if (Kept(entry, account, answer, final, out var kept)) return kept;
+        lock (entry.Fill)
         {
-            long written, held = 0;
-            T? kept = default;
-            var fresh = false;
-            lock (entry)
+            if (Kept(entry, account, answer, final, out kept)) return kept;  // the request that held the lock listed
+            for (var attempt = 0; ; attempt++)
             {
-                written = entry.Writes;
-                if (entry.Names is { } names && now() - entry.At < FreshMs)
+                long written;
+                lock (entry) written = entry.Writes;
+                var seen = VersionOf(account);  // before the listing: a change that lands during it is newer than this
+                var listed = inner.List(account).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+                lock (entry)
                 {
-                    kept = answer(names);
-                    held = entry.Version;
-                    fresh = true;
+                    if (entry.Writes == written)
+                    {
+                        entry.Names = listed;
+                        entry.At = now();
+                        entry.Version = seen;
+                        return answer(listed);
+                    }
+                    if (attempt == 1) return answer(listed);  // still overlapped: this answer only, nothing kept
                 }
-            }
-            if (fresh && (final(kept!) || held == VersionOf(account))) return kept!;
-            var seen = VersionOf(account);  // before the listing: a change that lands during it is newer than this
-            var listed = inner.List(account).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-            lock (entry)
-            {
-                if (entry.Writes == written)
-                {
-                    entry.Names = listed;
-                    entry.At = now();
-                    entry.Version = seen;
-                    return answer(listed);
-                }
-                if (attempt == 1) return answer(listed);  // still overlapped: this answer only, nothing kept
             }
         }
     }
 
-    /// <summary>Run a change of the store, then count it and tell the account's list. The list is looked up after the call: a list made while the call ran is told too (or made again, <see cref="Ask"/>).</summary>
-    T Changed<T>(long account, Func<T> call, Action<HashSet<string>> update)
+    /// <summary>The answer from the list when it is fresh and, unless `final` says it needs no look, no other process changed the account since it was made.</summary>
+    bool Kept<T>(Entry entry, long account, Func<HashSet<string>, T> answer, Func<T, bool> final, out T found)
+    {
+        long held;
+        lock (entry)
+        {
+            if (entry.Names is not { } names || now() - entry.At >= FreshMs)
+            {
+                found = default!;
+                return false;
+            }
+            found = answer(names);
+            held = entry.Version;
+        }
+        return final(found) || held == VersionOf(account);
+    }
+
+    /// <summary>Run a change of the store, then count it and tell the account's list. The list is looked up after the call: a list made while the call ran is told too (or made again, <see cref="Ask"/>).
+    /// `adopt`: the list takes the new counter when this change was the only one since it was made; a delete does not (<see cref="KnownNamesPhotoStore"/>).</summary>
+    T Changed<T>(long account, Func<T> call, Action<HashSet<string>> update, bool adopt)
     {
         T result;
         long? version;
@@ -100,7 +114,7 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
         {
             update(names);
             return true;
-        }, version);
+        }, adopt ? version : null);
         return result;
     }
 
@@ -119,17 +133,39 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
         }
     }
 
-    public PhotoInfo? Stat(long account, string name) => inner.Stat(account, name);
+    /// <summary>A name the list has and the store has not: the list is wrong, drop it.</summary>
+    void Gone(long account, string name)
+    {
+        if (entries.TryGetValue(account, out var entry))
+            lock (entry)
+                if (entry.Names is { } names && names.Contains(name))
+                {
+                    entry.Writes++;
+                    entry.Names = null;
+                }
+    }
 
-    public byte[]? Read(long account, string name) => inner.Read(account, name);
+    public PhotoInfo? Stat(long account, string name)
+    {
+        var info = inner.Stat(account, name);
+        if (info is null) Gone(account, name);
+        return info;
+    }
 
-    public bool Write(long account, string name, byte[] bytes, bool overwrite = true) => Changed(account, () => inner.Write(account, name, bytes, overwrite), names => names.Add(name));
+    public byte[]? Read(long account, string name)
+    {
+        var bytes = inner.Read(account, name);
+        if (bytes is null) Gone(account, name);
+        return bytes;
+    }
 
-    public bool Delete(long account, string name) => Changed(account, () => inner.Delete(account, name), names => names.Remove(name));
+    public bool Write(long account, string name, byte[] bytes, bool overwrite = true) => Changed(account, () => inner.Write(account, name, bytes, overwrite), names => names.Add(name), adopt: true);
+
+    public bool Delete(long account, string name) => Changed(account, () => inner.Delete(account, name), names => names.Remove(name), adopt: false);
 
     public IReadOnlyList<PhotoInfo> List(long account, string prefix = "") => inner.List(account, prefix);
 
-    public int DeleteAccount(long account) => Changed(account, () => inner.DeleteAccount(account), names => names.Clear());
+    public int DeleteAccount(long account) => Changed(account, () => inner.DeleteAccount(account), names => names.Clear(), adopt: false);
 
     public IEnumerable<long> Accounts() => inner.Accounts();
 }
