@@ -63,7 +63,18 @@ public sealed class Facts
             OwnByItem[long.Parse(id, CultureInfo.InvariantCulture)] = Py.IsStr(rule) ? null : Py.L(rule);
         foreach (var (name, ev) in Obj("events"))
             CheckRule(name, ev as JsonObject ?? []);
+        foreach (var (sp, coats) in Obj("coat_mounts"))
+            foreach (var (coat, model) in coats as JsonObject ?? throw new InvalidDataException($"facts: coat_mounts.{sp}: an object of {{coat id: species id}}"))
+                CoatMounts[(long.Parse(sp, CultureInfo.InvariantCulture), long.Parse(coat, CultureInfo.InvariantCulture))] = WholeId(model) ? Py.L(model)
+                    : throw new InvalidDataException($"facts: coat_mounts.{sp}.{coat}: a whole species id");
     }
+
+    /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
+    readonly Dictionary<(long Species, long Coat), long> CoatMounts = [];
+
+    /// <summary>The species id a lodge reply sends for a trophy of <paramref name="species"/> in <paramref name="coat"/>: the mount's own, or null for the species itself.</summary>
+    public long? MountSpecies(JsonNode? species, JsonNode? coat) =>
+        Py.IsNum(species) && Py.IsNum(coat) && CoatMounts.TryGetValue((Py.L(species), Py.L(coat)), out var model) ? model : null;
 
     /// <summary>The ammunition rule's data of the event <paramref name="name"/> (#582) is refused at load, naming the entry, rather than misjudging kills: `ethical` with a non-empty `ammo` and `species` of
     /// whole ids, every species id one of `animals` (when the file has them); `creatures` and the species of `coats` among `ethical.species`, a creature with no coats; each `coats` entry with `possessed` and

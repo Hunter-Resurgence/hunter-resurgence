@@ -664,7 +664,11 @@ public sealed partial class State
                 {
                     trophies = [];
                     foreach (var row in TrophyRows(account, all: true))
+                    {
+                        if (row is JsonObject o && facts.MountSpecies(o["species"], o["texture_id"]) is { } mount)
+                            o["species"] = mount;  // the reply only: the stored row keeps its species, so scores, pages and boards are unchanged
                         trophies.TryAdd(Py.Str(row?["id"]), row);
+                    }
                 }
                 slot["trophy_details"] = trophies.GetValueOrDefault(Py.Str(id))?.DeepClone();
             }

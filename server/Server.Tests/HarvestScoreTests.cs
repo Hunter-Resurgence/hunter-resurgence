@@ -121,6 +121,28 @@ public class HarvestScoreTests : StateTestBase
         Assert.Equal(coat, (int)Py.L(Reply(state.HarvestReply(ME, 2)!)["texture_id"]));
     }
 
+    // a coat can have its own mount model (facts `coat_mounts`): the lodge reply names the trophy with that species, the stored row and the other lists keep the real one
+    [Fact]
+    public void ALodgeReplySendsACoatsOwnMountSpeciesAndNothingStoredChanges()
+    {
+        Harvest(14, 0, individual: 1, coat: 87);
+        Harvest(14, 0, individual: 2);
+        Harvest(18, 0, individual: 3, coat: 87);  // the rule is of the species and the coat together
+        Harvest(14, 0, individual: 4, coat: 89);
+        using (var con = state.Store.Open(ME))
+        {
+            var slots = string.Join(",", Enumerable.Range(1, 4).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
+            PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}"""));
+        }
+        var shown = Reply(state.LodgesReply(ME))[0]!["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!).ToArray();
+        Assert.Equal([1014L, 14, 18, 1014], shown);
+        Assert.Equal([14L, 14, 18, 14], Enumerable.Range(1, 4).Select(k => Py.L(Reply(state.HarvestReply(ME, k)!)["species"])));
+        Assert.Equal(200, state.Taxidermize(ME, 1, State.TAXIDERMY, "em").Status);  // in the editor's list (the placing list)
+        Assert.Equal(200, state.Taxidermize(ME, 4, State.TAXIDERMY, "em").Status);
+        var placing = Reply(state.TrophiesReply(ME)).AsArray().Where(t => Py.L(t!["id"]) is 1 or 4).ToList();
+        Assert.Equal([14L, 14], placing.Select(t => Py.L(t!["species"])));  // the placing list is untouched
+    }
+
     // the confirm-kill screen shows round(css) of update 6 as the reward: a bonus must show there as it is paid, and stop at its end
     [Fact]
     public void AHarvestGmBonusDoublesTheShownRewardAndThePaymentUntilItsEnd()
