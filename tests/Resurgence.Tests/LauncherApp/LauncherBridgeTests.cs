@@ -432,6 +432,67 @@ public class LauncherBridgeTests
         finally { Directory.Delete(dir, true); }
     }
 
+    // #1832: the refusals that need no server answer, decided on the first look (RefuseStart), never waiting
+    [Fact]
+    public void RefuseStartSaysWhatTheStartWouldRefuseAtOnceAndWaitsForNothing()
+    {
+        // another launcher's game with a window
+        var (other, _, _, _, _, otherProcesses, otherDir) = Running(own: false, leftOver: TimeSpan.FromSeconds(30));
+        // the own game closing: the start itself waits for it, so no refusal
+        var (closing, _, _, _, running, closingProcesses, closingDir) = Running(leftOver: TimeSpan.FromSeconds(30), copies: () => [Copy(77, 41)]);
+        // the own game with a window
+        var (shown, _, _, _, _, shownProcesses, shownDir) = Running();
+        try
+        {
+            otherProcesses([new(88, 999)]);
+            var waited = Stopwatch.StartNew();
+            Assert.Equal("Launch.OtherGame", other.RefuseStart()?.Error);
+
+            running(false);
+            running(true);
+            closingProcesses([new(77, 0)]);
+            Assert.Null(closing.RefuseStart());
+            Assert.Null(closing.ClosingGame);
+
+            shownProcesses([new(41, 555)]);
+            Assert.Equal("Launch.AlreadyRunning", shown.RefuseStart()?.Error);
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(10));
+        }
+        finally { Directory.Delete(otherDir, true); Directory.Delete(closingDir, true); Directory.Delete(shownDir, true); }
+    }
+
+    [Fact]
+    public void RefuseStartSaysOtherGameWhileAnotherStartHoldsTheLockAndAlreadyStartingWhileThisOneRuns()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        var name = "hunter-resurgence-test-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            var (inside, release) = (new ManualResetEventSlim(), new ManualResetEventSlim());
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, _ => { inside.Set(); release.Wait(); return LauncherFakes.Alive(); }, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), startWithSteam: () => false, startLock: () => GameStartLock.TryTake(name));
+            Assert.Null(b.RefuseStart());
+
+            var (taken, free) = (new ManualResetEventSlim(), new ManualResetEventSlim());
+            var other = new Thread(() => { using var _ = GameStartLock.TryTake(name); taken.Set(); free.Wait(); });
+            other.Start();
+            taken.Wait();
+            Assert.Equal("Launch.OtherGame", b.RefuseStart()?.Error);
+            free.Set();
+            other.Join();
+            Assert.Null(b.RefuseStart()); // the probe let the lock go again
+
+            var first = Task.Run(() => b.StartGame("srv://x"));
+            inside.Wait();
+            Assert.Equal("Launch.AlreadyStarting", b.RefuseStart()?.Error);
+            release.Set();
+            Assert.True(first.Result.Ok);
+            Assert.Null(b.RefuseStart());
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     // a second press while the launcher is still starting is no other launcher's start
     [Fact]
     public void ASecondStartWhileTheFirstRunsIsToldItIsAlreadyStartingAndStartsNothing()

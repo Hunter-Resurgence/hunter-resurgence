@@ -210,6 +210,8 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null)
     {
         if (cookie.Value is null) return Result.Fail(Failed);
+        // a start the launcher refuses anyway (another game runs) leaves no trace on the server (#1832); a process list is slow, so off the UI thread
+        if (await Task.Run(bridge.RefuseStart) is { } refused) return refused;
         try
         {
             using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.Launch);

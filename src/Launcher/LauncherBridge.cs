@@ -360,6 +360,26 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         finally { Volatile.Write(ref starting, 0); }
     }
 
+    /// <summary>
+    /// The refusals of <see cref="StartGame"/> that need no server answer (#1832), decided without waiting and without taking the start lock for good: this launcher is already starting, another launcher holds the start lock, a game that is not this launcher's runs,
+    /// or this launcher's own game runs. Null: no refusal now (<see cref="StartGame"/> decides again, and still waits for a game of ours that is closing).
+    /// </summary>
+    public Result? RefuseStart()
+    {
+        if (Volatile.Read(ref starting) == 1) return Result.Fail("Launch.AlreadyStarting");
+        if (install() is not { } g || !File.Exists(g.ClientExe)) return null;
+        if (startLock is not null)
+        {
+            using var probe = startLock();
+            if (probe is null)
+            {
+                log?.LogWarning("The game is not started: another launcher is starting it");
+                return Result.Fail("Launch.OtherGame");
+            }
+        }
+        return isRunning(g.ClientExe) ? WaitForPrevious(g.ClientExe, peek: true) : null;
+    }
+
     Result StartOne(GameLaunch launch)
     {
         var url = launch.Url;
@@ -452,9 +472,10 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>
     /// The client runs. #1812: only the game this launcher started is ever shown, waited for or ended. With a window: shown, and the start is refused (<c>Launch.AlreadyRunning</c>). Without one it is a game still closing (Alt+F4, leaving a room, a slow exit): a crashed game
     /// that Windows' error-reporting window holds is ended at once (<see cref="Blocks"/>, #1325), the rest is waited for up to <c>leftOverWithin</c> (20 s, <see cref="ClosingGame"/> says so) and the start goes on when it exits (null); one still there then is <c>Launch.LeftOver</c>.
+    /// <paramref name="peek"/>: only the first look, never a wait (<see cref="RefuseStart"/>): null for a game of this launcher's that is closing.
     /// A game that is not this launcher's (another launcher's, Steam's, started by hand) with a window, or a blocking copy that is not a leftover child of a game this launcher started (<see cref="OwnLeftovers"/>), is <c>Launch.OtherGame</c> at once: nothing is shown, waited for or ended.
     /// </summary>
-    Result? WaitForPrevious(string exe)
+    Result? WaitForPrevious(string exe, bool peek = false)
     {
         var (limit, step, waited) = (leftOverWithin ?? TimeSpan.FromSeconds(20), poll ?? TimeSpan.FromSeconds(1), Stopwatch.StartNew());
         try
@@ -500,6 +521,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                         return Result.Fail("Launch.OtherGame");
                     }
                 }
+                if (peek) return null; // a game of ours that is closing: the start itself waits for it
                 if (limited)
                 {
                     log?.LogWarning("The client without a window still runs after {Seconds:0.0} s: a left-over copy, {Processes}", waited.Elapsed.TotalSeconds, Describe(seen));
@@ -509,7 +531,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 Thread.Sleep(step);
             }
         }
-        finally { SetClosing(null); }
+        finally { if (!peek) SetClosing(null); }
     }
 
     bool Blocks(string exe) => (blocks ?? isRunning)(exe);
