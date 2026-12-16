@@ -57,35 +57,58 @@ public class LauncherLogTests
         Assert.Equal(2, text.Split("at Resurgence.Tests.LauncherApp.LauncherLogTests.Boom").Length - 1); // each with its stack
     }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    static void FaultSendsOfAReplacedPage(int count)
+    /// <summary>
+    /// The real exception of the real control, with no window and no browser: <c>CoreWebView2</c> of a <c>WebView2CompositionControl</c> whose private crashed flag is set. The getter is read many times first, so that the JIT has
+    /// optimized it (and inlined the SDK's check) before it throws: the first version of the filter looked for the check's frame and stopped matching then.
+    /// </summary>
+    static List<Exception> RealSendsOfAReplacedPage(int count)
     {
-        for (var i = 0; i < count; i++)
-            try { Microsoft.Web.WebView2.Wpf.WebView2Base.VerifyBrowserNotCrashed(); }
-            catch (Exception e) { _ = Task.FromException(e); }
+        var errors = new List<Exception>();
+        var t = new Thread(() =>
+        {
+            var control = new Microsoft.Web.WebView2.Wpf.WebView2CompositionControl();
+            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+            var b = control.GetType().GetField("m_webview2Base", flags)!.GetValue(control)!;
+            var crashed = b.GetType().GetField("_browserCrashed", flags)!;
+            for (var round = 0; round < 3; round++)
+            {
+                for (var i = 0; i < 300; i++) _ = control.CoreWebView2;
+                Thread.Sleep(150); // the tier-up of a hot method runs on a timer
+            }
+            crashed.SetValue(b, true);
+            for (var i = 0; i < count; i++)
+                try { _ = control.CoreWebView2; }
+                catch (Exception e) { errors.Add(e); _ = Task.FromException(e); }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        return errors;
     }
 
     [Fact]
     public void TheFailedSendsOfAReplacedPageLogOneWarningAndOtherTaskFailuresStayErrors()
     {
-        // the real method still exists under this name in the shipped WebView2 SDK, else the filter would silently stop matching
-        Assert.NotNull(typeof(Microsoft.Web.WebView2.Wpf.WebView2CompositionControl).Assembly.GetType("Microsoft.Web.WebView2.Wpf.WebView2Base")
-            ?.GetMethod("VerifyBrowserNotCrashed", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public));
         using var temp = new TempDir("resurgence-test-");
         var log = new LauncherLog(Path.Combine(temp.Path, "launcher.log"));
+        List<Exception> real;
         using (log.WatchProcess())
         {
-            FaultSendsOfAReplacedPage(6);
+            real = RealSendsOfAReplacedPage(6);
             FaultATaskNobodyObserves();
             GC.Collect();
             GC.WaitForPendingFinalizers();
         }
 
+        Assert.Equal(6, real.Count); // the SDK still throws for a crashed browser
+        Assert.All(real, e => Assert.True(LauncherLog.FromReplacedPage(e), e.Message));
+        Assert.False(LauncherLog.FromReplacedPage(new InvalidOperationException("another failure")));
+        Assert.False(LauncherLog.FromReplacedPage(new ObjectDisposedException("page")));
         var text = File.ReadAllText(log.FilePath);
-        Assert.Equal(1, text.Split("Warning The replaced page still had messages").Length - 1);
+        Assert.Equal(1, text.Split("Warning The replaced page's messages to the ended browser were dropped").Length - 1);
         Assert.DoesNotContain("browser process crashed", text);
-        Assert.Equal(1, text.Split("Error Unobserved exception of a task").Length - 1); // the other failure only
         Assert.Contains("task failure", text);
+        Assert.Equal(1, text.Split("at Resurgence.Tests.LauncherApp.LauncherLogTests.Boom").Length - 1); // the other failure is still logged, with its stack
     }
 
     [Fact]

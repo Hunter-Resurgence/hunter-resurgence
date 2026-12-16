@@ -8,10 +8,3 @@ static class GraphicsItemD3DImage
     [MethodImpl(MethodImplOptions.NoInlining)]
     public static void RecoverAfterDisplayChange() => throw new ArgumentException("Value does not fall within the expected range.");
 }
-
-/// <summary>Stands in for WebView2's control base class: <c>LauncherLog.FromReplacedPage</c> looks for the frame of its <c>VerifyBrowserNotCrashed</c>.</summary>
-static class WebView2Base
-{
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    public static void VerifyBrowserNotCrashed() => throw new InvalidOperationException("The WebView control is no longer valid because the browser process crashed.");
-}

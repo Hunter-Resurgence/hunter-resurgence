@@ -129,11 +129,12 @@ public sealed class LauncherLog(string path) : ILoggerProvider
         new StackTrace(e).GetFrames().Any(f => f.GetMethod() is { Name: "RecoverAfterDisplayChange", DeclaringType.FullName: "Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage" });
 
     /// <summary>
-    /// A send of the replaced page to its dead browser: after the browser process ended the old page's Blazor still sends its pending messages (<c>IpcSender</c>, started inside Blazor, where the launcher cannot observe the task) and each
-    /// fails in <c>WebView2Base.VerifyBrowserNotCrashed</c> (#1837). Judged by the runtime's frames, not the stack text.
+    /// A send of the replaced page to its ended browser: afterwards the old page's Blazor still sends its pending messages (<c>IpcSender</c>, started inside Blazor, where the launcher cannot observe the tasks) and each read of the control's
+    /// <c>CoreWebView2</c> throws the SDK's fixed message (#1837). Each failed send makes two discarded tasks in Blazor (the error notice it sends and the rethrow of the original exception): the about 6 lines are 3 sends times 2 tasks.
+    /// Judged by type and message, not by a frame: the SDK's check is a tiny private method that the JIT inlines into the getter once it is hot, so the frame is gone in a page that was in use.
     /// </summary>
     internal static bool FromReplacedPage(Exception e) =>
-        e is InvalidOperationException && new StackTrace(e).GetFrames().Any(f => f.GetMethod() is { Name: "VerifyBrowserNotCrashed", DeclaringType.FullName: "Microsoft.Web.WebView2.Wpf.WebView2Base" });
+        e is InvalidOperationException && e.Message.StartsWith("The WebView control is no longer valid because the browser process crashed", StringComparison.Ordinal);
 
     long lastReplacedPage = long.MinValue;
 
@@ -146,7 +147,7 @@ public sealed class LauncherLog(string path) : ILoggerProvider
             if (lastReplacedPage != long.MinValue && Stopwatch.GetElapsedTime(lastReplacedPage, now) < ReplacedPageQuiet) return;
             lastReplacedPage = now;
         }
-        Write(LogLevel.Warning, "The replaced page still had messages for the browser that ended; they were dropped (about 6 such failures come once, #1837)");
+        Write(LogLevel.Warning, "The replaced page's messages to the ended browser were dropped (#1837)");
     }
 
     static readonly TimeSpan ReplacedPageQuiet = TimeSpan.FromMinutes(1);
