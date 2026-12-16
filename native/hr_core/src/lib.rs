@@ -65,7 +65,7 @@ mod exports {
             reporter_off: snap.flags & flags::REPORTER_OFF != 0,
             dlls_clean: snap.flags & flags::DLLS_CLEAN != 0,
             content: patches::content_folder::resolve(
-                std::env::var_os("LOCALAPPDATA"),
+                patches::content_folder::local_app_data(),
                 snap.flags & flags::STAGING != 0,
             ),
         };

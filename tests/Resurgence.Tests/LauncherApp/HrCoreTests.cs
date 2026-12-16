@@ -515,8 +515,8 @@ public class HrCoreTests
         var (probe, dll) = (Path.Combine(release, "hr_core_probe.exe"), Path.Combine(release, "hr_core.dll"));
         using var dir = new TempDir("hr-core-probe-");
         var marker = Path.Combine(dir.Path, "ran");
-        // hr_core reads %LOCALAPPDATA% for the content folder: the probe gets the temporary folder's, never the player's (#1833)
-        ProcessStartInfo Info() => new(probe, $"\"{marker}\"") { WorkingDirectory = dir.Path, Environment = { ["LOCALAPPDATA"] = dir.Path } };
+        // hr_core looks at the Windows user's content folder (the known local app data folder, as the launcher does; read only, nothing is written there): the sandbox's Root cannot move it
+        ProcessStartInfo Info() => new(probe, $"\"{marker}\"") { WorkingDirectory = dir.Path };
         Assert.NotNull(HrCore.ExportRva(dll, "init"));
 
         var log = new LogLines();
