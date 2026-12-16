@@ -58,31 +58,48 @@ public class LauncherLogTests
     }
 
     /// <summary>
-    /// The real exception of the real control, with no window and no browser: <c>CoreWebView2</c> of a <c>WebView2CompositionControl</c> whose private crashed flag is set. The getter is read many times first, so that the JIT has
-    /// optimized it (and inlined the SDK's check) before it throws: the first version of the filter looked for the check's frame and stopped matching then.
+    /// The real exceptions of the real control, with no window and no browser: <c>CoreWebView2</c> of a <c>WebView2CompositionControl</c> whose private crashed flag is set. The JIT inlines the SDK's check (<c>WebView2Base</c>) into
+    /// the getter once the getter is hot, and the frame of the check is gone from the stack (a first version of the filter looked for it). So the control is warmed up until an exception has no <c>WebView2Base</c> frame, within a time limit,
+    /// and the exceptions come from that code. [INFERENCE: needs tiered PGO, the default; with <c>DOTNET_TieredPGO=0</c> the frame stays and the warm-up fails.]
     /// </summary>
     static List<Exception> RealSendsOfAReplacedPage(int count)
     {
         var errors = new List<Exception>();
+        Exception? failed = null;
         var t = new Thread(() =>
         {
-            var control = new Microsoft.Web.WebView2.Wpf.WebView2CompositionControl();
-            var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
-            var b = control.GetType().GetField("m_webview2Base", flags)!.GetValue(control)!;
-            var crashed = b.GetType().GetField("_browserCrashed", flags)!;
-            for (var round = 0; round < 3; round++)
+            try
             {
-                for (var i = 0; i < 300; i++) _ = control.CoreWebView2;
-                Thread.Sleep(150); // the tier-up of a hot method runs on a timer
+                var control = new Microsoft.Web.WebView2.Wpf.WebView2CompositionControl();
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                var b = control.GetType().GetField("m_webview2Base", flags)!.GetValue(control)!;
+                var crashed = b.GetType().GetField("_browserCrashed", flags)!;
+                Exception? Send()
+                {
+                    crashed.SetValue(b, true);
+                    try { _ = control.CoreWebView2; return null; }
+                    catch (Exception e) { return e; }
+                    finally { crashed.SetValue(b, false); }
+                }
+                bool Inlined(Exception e) => !new System.Diagnostics.StackTrace(e).GetFrames().Any(f => f.GetMethod()?.DeclaringType?.Name == "WebView2Base");
+                var give = DateTime.UtcNow.AddSeconds(20);
+                while (!(Send() is { } e && Inlined(e)) && DateTime.UtcNow < give)
+                {
+                    for (var i = 0; i < 300; i++) _ = control.CoreWebView2;
+                    Thread.Sleep(100); // the tier-up of a hot method runs on a timer
+                }
+                crashed.SetValue(b, true);
+                for (var i = 0; i < count; i++)
+                    try { _ = control.CoreWebView2; }
+                    catch (Exception e) { errors.Add(e); _ = Task.FromException(e); }
+                Assert.All(errors, e => Assert.True(Inlined(e), "the getter was not optimized within 20 s, so the test would not cover the inlined check"));
             }
-            crashed.SetValue(b, true);
-            for (var i = 0; i < count; i++)
-                try { _ = control.CoreWebView2; }
-                catch (Exception e) { errors.Add(e); _ = Task.FromException(e); }
+            catch (Exception e) { failed = e; }
         });
         t.SetApartmentState(ApartmentState.STA);
         t.Start();
         t.Join();
+        if (failed is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
         return errors;
     }
 
