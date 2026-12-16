@@ -162,11 +162,10 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     {
         List<(string, string)> form = [("mp", "join"), ("network_id", $"{server}"), Start(marker), ("loadout", $"{loadout}")];
         if (marker < 0) form.Add(("host_tent", "1"));
-        // this PC has a content folder with an archive, which this launcher mounts with the species fixes where they apply (hr_core, docs/hr-core.md): a host whose game has the content's species lets only such a launcher join; the report after the start says whether they applied
-        if (await Task.Run(() => bridge.HasContentFolder)) form.Add(("species_content", "1"));  // a walk of the folder: off the UI thread
+        // species_content (a content folder with an archive: hr_core mounts it with the species fixes where they apply, docs/hr-core.md; a host whose game has the content's species lets only such a launcher join) is the last field read: LaunchAsync's `late`
         if (password is { Length: > 0 }) form.Add(("password", password));
         joinSession = null;
-        var started = await LaunchAsync([.. form], url => joinSession = SessionOf(url));
+        var started = await LaunchAsync([.. form], url => joinSession = SessionOf(url), late: () => bridge.HasContentFolder ? [("species_content", "1")] : []);
         // the game is patched at its start, so only now is known whether it loads a lodge the host allows: the door page then shows this player the other players' lodges (#1311)
         if (started.Ok && bridge.JoinsLodges && joinSession is { } session) await ReportStartAsync(ServerLaunchApi.LodgeJoin, session);
         return started;
@@ -215,11 +214,13 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         _ => null,
     };
 
-    async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null)
+    /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts.</param>
+    async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[]>? late = null)
     {
         if (cookie.Value is null) return Result.Fail(Failed);
         // a start the launcher refuses anyway (another game runs) leaves no trace on the server (#1832); a process list is slow, so off the UI thread
         if (await Task.Run(bridge.RefuseStart) is { } refused) return refused;
+        if (late is not null) form = [.. form, .. await Task.Run(late)];
         try
         {
             using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.Launch);
