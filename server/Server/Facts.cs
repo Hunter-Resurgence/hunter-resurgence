@@ -67,6 +67,8 @@ public sealed class Facts
             foreach (var (coat, model) in coats as JsonObject ?? throw new InvalidDataException($"facts: coat_mounts.{sp}: an object of {{coat id: species id}}"))
                 CoatMounts[(long.Parse(sp, CultureInfo.InvariantCulture), long.Parse(coat, CultureInfo.InvariantCulture))] = WholeId(model) ? Py.L(model)
                     : throw new InvalidDataException($"facts: coat_mounts.{sp}.{coat}: a whole species id");
+        foreach (var (at, model) in CoatMounts)
+            MountedBase[(model, at.Coat)] = at.Species;
         foreach (var (sp, def) in Obj("content_coats"))
         {
             var at = $"facts: content_coats.{sp}";
@@ -110,22 +112,21 @@ public sealed class Facts
         }
     }
 
-    /// <summary>The number the field <paramref name="key"/> of <paramref name="node"/> holds, as a number or as text of digits; null when it holds none. A text is turned into the number it says in place when <paramref name="fix"/>.</summary>
-    static long? WholeField(JsonNode? node, string key, bool fix)
+    /// <summary>The species field <paramref name="key"/> of <paramref name="node"/> as its base species, in place: a client-side species (<see cref="Folded"/>), or a species a mount model stands for with the coat in <paramref name="coatKey"/>
+    /// (`coat_mounts`, reversed: the model a lodge reply names for that coat is the species it was made from). The field is read as the wire reads it (<see cref="State.WireId"/>), and keeps its kind: text stays text.</summary>
+    public void FoldSpecies(JsonObject node, string key, string? coatKey = null)
     {
-        if (node is not JsonObject o) return null;
-        if (Py.IsNum(o[key])) return Py.L(o[key]);
-        if (!Py.IsStr(o[key]) || !long.TryParse((string)o[key]!, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n)) return null;
-        if (fix) o[key] = n;
-        return n;
+        if (ClientSpecies.Count == 0 && MountedBase.Count == 0 || State.WireId(node[key], key) is not { } id) return;
+        var folded = BaseOf(id, coatKey is null ? null : State.WireId(node[coatKey], coatKey));
+        if (folded != id)
+            node[key] = Py.IsStr(node[key]) ? folded.ToString(System.Globalization.CultureInfo.InvariantCulture) : folded;
     }
 
-    /// <summary>The species field <paramref name="key"/> of <paramref name="node"/> (an object; a number or a text of digits, which stays text) as its base species, in place (<see cref="Folded"/>).</summary>
-    public void FoldSpecies(JsonNode? node, string key)
-    {
-        if (ClientSpecies.Count == 0 || WholeField(node, key, fix: false) is not { } id || Folded(id) is var folded && folded == id) return;
-        node![key] = Py.IsStr(node[key]) ? folded.ToString(System.Globalization.CultureInfo.InvariantCulture) : folded;
-    }
+    /// <summary>The base species of <paramref name="species"/> worn with the coat <paramref name="coat"/> (when known): the species a mount model of that coat stands for, else <see cref="Folded"/>. A species that is no model of a mount keeps its number, whatever its hundreds.</summary>
+    public long BaseOf(long species, long? coat) => coat is { } c && MountedBase.TryGetValue((species, c), out var from) ? from : Folded(species);
+
+    /// <summary>`coat_mounts` the other way round: (mount model, coat) to the species the coat belongs to.</summary>
+    readonly Dictionary<(long Model, long Coat), long> MountedBase = [];
 
     /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
     readonly Dictionary<(long Species, long Coat), long> CoatMounts = [];
@@ -145,7 +146,7 @@ public sealed class Facts
     /// hat texture) and no model of its own, since its game has neither: it would draw the missing-texture colour or find no model. <paramref name="mount"/> false leaves the species as it is (the placing list: the editor previews the animal as its own species). Only the reply changes: the stored kill and row keep the real coat.</summary>
     public void ForViewer(JsonObject details, bool content, bool mount = true)
     {
-        if (WholeField(details, "species", fix: true) is not { } species || WholeField(details, "texture_id", fix: true) is not { } coat) return;  // text ids are the numbers they say before the decision
+        if (State.WireId(details["species"], "species") is not { } species || State.WireId(details["texture_id"], "texture_id") is not { } coat) return;  // the ids as the wire reads them (text and signs included); a row the reply does not override stays as it is
         var key = (species, coat);
         if (content)
         {

@@ -87,6 +87,9 @@ public sealed partial class State
         return isInt ? v : JsonValue.Create((long)d);
     }
 
+    /// <summary>The whole id the reply sends for the field <paramref name="key"/> read as <see cref="Read.Unsigned"/> (an integer, or text holding one, 0..4294967295), else null: the one conversion the lookups of a coat's rules and the wire share.</summary>
+    internal static long? WireId(JsonNode? n, string key) => n is null || Readable(n, Read.Unsigned, key) is not { } r ? null : Py.L(r);
+
     /// <summary>A lodge slot's `trophy_id` as the game can read it, else null (an empty slot): an integer 0..4294967295 stays, text holding one or a whole real (`7.0`) becomes that integer. A fraction is no id: it is not cut to another trophy's.</summary>
     internal static JsonNode? TrophyId(JsonNode? n) => n is null ? null : Readable(n, Read.Unsigned, "trophy_id")?.DeepClone();
 

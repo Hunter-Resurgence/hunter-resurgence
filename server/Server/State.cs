@@ -1998,6 +1998,8 @@ public sealed partial class State
             var decision = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault())
                            ?? (mpSession is { } game && game.Game.Host != account ? HostDecision(game.Game.Host, clientReserve) : Decide(Store.PlaysEvents(account), clientReserve));
             sent = decision.Sent;
+            if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
+                hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
             if (decision.Sent != "" && Seasonal is { } seasonal && seasonal.Name == decision.Sent)
                 AddSeasonal(reply, seasonal, clientReserve, hasContent);
             con.Exec("UPDATE expeditions SET event = ?, event_sent = ? WHERE account_id = $a AND id = ? AND event IS NULL", decision.Event, decision.Sent, expeditionId);
@@ -2017,11 +2019,7 @@ public sealed partial class State
             AddNamedAnimals(account, clientReserve + 1L, reply);
         Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null);
         if (sent != "" && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
-        {
             AddClientSpecies(reply, sent, clientReserve);
-            if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)
-                NoteContentSent(account, session, sent, clientReserve);  // the game's joiners need it too
-        }
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }
 

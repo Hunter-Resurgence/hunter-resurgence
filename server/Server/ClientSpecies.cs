@@ -58,13 +58,8 @@ public sealed partial class State
         return true;
     }
 
-    /// <summary>The hosted game of <paramref name="session"/> (the host's) got the content of the event <paramref name="sent"/>, which covers its reserve, at this connect: it is recorded on the game (<see cref="Games.Game.Content"/>), so
-    /// its joiners need the content too, whatever happens to the event or the server after.</summary>
-    void NoteContentSent(long host, string session, string sent, int reserve)
-    {
-        if (Seasonal is { } e && e.Name == sent && e.Covers(reserve) && facts.NeedsContent(sent))
-            games.MarkContent(host, session);
-    }
+    /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> hands the game the event's content: the event runs, covers the reserve and has content.</summary>
+    bool SendsContent(string sent, int reserve) => Seasonal is { } e && e.Name == sent && e.Covers(reserve) && facts.NeedsContent(sent);
 
     /// <summary>What the connect of a game that has the species of the event <paramref name="sent"/> (the event the hunt sent, `EventDecision.Sent`) on the game's reserve number <paramref name="reserve"/> adds: per species of
     /// <see cref="Facts.ClientSpecies"/> of that event, the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), and the base species' populations as its own type's.
@@ -111,19 +106,57 @@ public sealed partial class State
         }
     }
 
-    /// <summary>The species of a restored backup or archive's trophies, mounted `trophy_details` and saved personal boards turned into base species, in place: nothing stored carries a client-side species, whatever the file says.</summary>
-    public void FoldRestored(IEnumerable<JsonNode?> trophies, IEnumerable<JsonNode?> lodges, IEnumerable<KeyValuePair<string, JsonNode?>> extras)
+    /// <summary>The species of a restored backup or archive turned into base species, in place, so nothing stored carries a client-side species, whatever the file says: its trophies, mounted `trophy_details`, saved personal boards,
+    /// saved hunts (kills, shed antlers and their statistics) and the statistics total, whose counts of a variant are added to its base species'. A record of another shape than the game's is left as it is.</summary>
+    public void FoldRestored(Resurgence.Restore.PlayerModel model)
     {
-        foreach (var row in trophies)
-            facts.FoldSpecies(row, "species");
-        foreach (var slot in lodges.SelectMany(l => l?["animal_slots"] as JsonArray ?? []))
-            facts.FoldSpecies(slot?["trophy_details"], "species");
-        foreach (var (path, body) in extras.Where(e => e.Key.StartsWith("Leaderboard_personal_", StringComparison.Ordinal)))
-            foreach (var row in body?["data"] as JsonArray ?? [])
+        foreach (var t in model.Trophies)
+            if (t.Node is JsonObject row) facts.FoldSpecies(row, "species", "texture_id");
+        foreach (var slot in model.Lodges.SelectMany(l => (l.Node as JsonObject)?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
+            if (slot["trophy_details"] is JsonObject details) facts.FoldSpecies(details, "species", "texture_id");
+        FoldAnimals(model.Stats?.UserStats["animal"] as JsonObject);
+        foreach (var (path, body) in model.Extras)
+        {
+            if (body is not JsonObject o) continue;
+            if (path.StartsWith("Leaderboard_personal_", StringComparison.Ordinal))
+                foreach (var row in (o["data"] as JsonArray ?? []).OfType<JsonObject>())
+                {
+                    facts.FoldSpecies(row, "specie");
+                    foreach (var rec in new[] { "score", "distance" })
+                        if (row[rec] is JsonObject r) facts.FoldSpecies(r, "species", "texture");
+                }
+            else if (path.StartsWith("Public_user_expedition", StringComparison.Ordinal))
             {
-                facts.FoldSpecies(row, "specie");
-                facts.FoldSpecies(row?["score"], "species");
-                facts.FoldSpecies(row?["distance"], "species");
+                foreach (var kill in (o["kills"] as JsonArray ?? []).OfType<JsonObject>())
+                    facts.FoldSpecies(kill, "species", "texture");
+                foreach (var antler in (o["antler_collectables"] as JsonArray ?? []).OfType<JsonObject>())
+                    facts.FoldSpecies(antler, "species");
+                FoldAnimals((o["stats"] as JsonObject)?["data"] is JsonObject data ? data["animal"] as JsonObject : null);
             }
+        }
+    }
+
+    /// <summary>The per-species counters of `animal` (keys are species ids): the entry of a client-side species is added to its base species' entry (numbers summed, objects within), or becomes it.</summary>
+    void FoldAnimals(JsonObject? animal)
+    {
+        if (animal is null) return;
+        foreach (var key in animal.Select(kv => kv.Key).ToList())
+        {
+            if (!long.TryParse(key, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) || facts.Folded(id) is var folded && folded == id) continue;
+            var entry = animal[key];
+            animal.Remove(key);
+            var baseKey = folded.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (animal[baseKey] is JsonObject into && entry is JsonObject add) AddCounts(into, add);
+            else if (animal[baseKey] is null) animal[baseKey] = entry;
+        }
+    }
+
+    static void AddCounts(JsonObject into, JsonObject add)
+    {
+        foreach (var (k, v) in add.ToList())
+            if (into[k] is JsonObject inner && v is JsonObject more) AddCounts(inner, more);
+            else if (into[k] is null) into[k] = v?.DeepClone();
+            else if (Py.IsNum(into[k]) && Py.IsNum(v))
+                into[k] = Py.IsInt(into[k]) && Py.IsInt(v) ? JsonValue.Create(Py.L(into[k]) + Py.L(v)) : JsonValue.Create(Py.D(into[k]) + Py.D(v));
     }
 }

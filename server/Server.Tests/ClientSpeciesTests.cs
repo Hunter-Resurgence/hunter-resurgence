@@ -82,6 +82,9 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     /// <summary>The account's session token of a launch (the token of the launch URL).</summary>
     string Session(string launch, long account = ACC) => state.Store.CreateToken(account, launch: launch);
 
+    /// <summary>The connect of a game that is already in its session (a game started again): no new launch is noted.</summary>
+    JsonNode Reconnect(string session, long who = ACC) => Reply(state.ConnectReply(who, session, "203.0.113.1"));
+
     /// <summary>A new hunt's connect.</summary>
     JsonNode Connect(string? session, string start = Camp)
     {
@@ -259,10 +262,12 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("59 59 59 59", Lists(Connect(session)));
     }
 
+    string hostSession = "";  // the session token of the last host
+
     /// <summary>ACC hosts a game at <paramref name="start"/> (its game reported when <paramref name="reported"/>); the network id.</summary>
     long Host(string start, bool reported, string? launch = null)
     {
-        var session = Session(launch ?? L1);
+        var session = hostSession = Session(launch ?? L1);
         if (reported) state.SetSpeciesContent(ACC, session, true);
         state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{start}&name=Camp&max_players=3"));
         state.ConnectReply(ACC, session, "203.0.113.1");  // the host's game connects: the hosted session records whether it got the event's content
@@ -548,30 +553,60 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("18 118", string.Join(" ", Reply(state.ExpeditionReply(ACC, "{}"u8.ToArray()))["antler_collectables"]!.AsArray().Select(c => Py.L(c!["species"]))));
     }
 
+    const string Rec = """{"distance": 9000, "confirm_ts": 1767323045, "weapon_id": 5, "animal_id": 5, "gender": 0, "texture": 83, "score": "120.5000", "species": 62}""";
+
     [Fact]
-    public void ARestoredClientSideSpeciesIsStoredAndBoardedAsItsBase()
+    public void ARestoredBackupStoresAndBoardsClientSideSpeciesAndMountAliasesAsTheirBase()
     {
-        var trophy = O("""{"id": 5, "species": 62, "texture_id": 83, "score": 120.5, "timestamp": "2026-01-02T03:04:05Z", "gender": 0}""");
-        var lodge = O("""{"id": 7, "name": "seven", "animal_slots": [{"slot_id": 1, "trophy_id": 5, "pose_id": 1, "trophy_details": {"id": 5, "species": 62, "texture_id": 83, "score": 120.5, "base_texture": "x", "fur_texture": "y"}}], "weapon_slots": []}""");
-        var rec = """{"distance": 9000, "confirm_ts": 1767323045, "weapon_id": 5, "animal_id": 5, "gender": 0, "texture": 83, "score": "120.5000", "species": 62}""";
-        var board = O($$"""{"status": "done", "data": [{"specie": 62, "score": {{rec}}, "distance": {{rec}}}]}""");
-        const string Path = "Leaderboard_personal__user_id=8__season_no=0.json";
-        state.FoldRestored([trophy], [lodge], [KeyValuePair.Create(Path, (JsonNode?)board)]);
-        using (var con = state.Store.Open(ACC))
-        {
-            con.Begin();
-            PlayerRows.AddTrophy(con, "/game/user/trophies", "5", trophy);
-            PlayerRows.AddLodge(con, "/game/user/lodges", "7", lodge);
-            PlayerRows.SetExtra(con, Path, board);
-            con.Commit();
-            Aggregates.Rebuild(con, ACC);  // as a restore does
-        }
-        Assert.Equal((1, 0), (state.Boards.Rows(false, 0, 18, 0, 10).Count, state.Boards.Rows(false, 0, 62, 0, 10).Count));  // the all-time board of the base species holds it, none of the variant's does
-        Assert.Equal([18L], Shown(state.LodgesReply(ACC)).Distinct());  // the viewer without the content: the base species with the plain coat
-        Assert.Equal(0L, Py.L(Reply(state.LodgesReply(ACC))[0]!["animal_slots"]![0]!["trophy_details"]!["texture_id"]));
-        Assert.Equal([62L], Shown(state.LodgesReply(ACC, content: true)).Distinct());  // and the mount of its coat for a game that has the content
-        using var read = state.Store.Open(ACC);
-        Assert.Equal([18L], State.Candidates(read, state.Store.Seasons()).Select(c => c.Species).Distinct());
+        var zip = TestZip.Own()
+            .Replace("Statistics_total.json", """{"duration":3600,"distance":12.5,"data":{"collectables":{},"weapon":{},"animal":{"18":{"ethical_kills":3,"deep":{"n":1}},"62":{"ethical_kills":4,"deep":{"n":2},"spots":5},"162":{"ethical_kills":6}},"daily_missions":{}}}""")
+            .Reply("game_user_trophies.json", "/game/user/trophies", """[{"id": 5, "species": 62, "texture_id": 83, "score": 120.5, "timestamp": "2026-01-02T03:04:05Z", "gender": 0}]""")
+            .Replace("game_user_1001_lodges.json", """
+                [{"id": 7, "name": "seven", "weapon_slots": [], "animal_slots": [
+                    {"slot_id": 1, "trophy_id": 5, "pose_id": 1, "trophy_details": {"id": 5, "species": 62, "texture_id": 83, "score": 120.5, "base_texture": "x", "fur_texture": "y"}},
+                    {"slot_id": 2, "trophy_id": 6, "pose_id": 1, "trophy_details": {"id": 6, "species": 1014, "texture_id": 87, "score": 50, "base_texture": "x", "fur_texture": "y"}}]}]
+                """)
+            .Reply("Leaderboard_personal__user_id=1001__season_no=0.json", "/v1/Leaderboard/personal", $$"""{"status": "done", "data": [{"specie": 62, "score": {{Rec}}, "distance": {{Rec}}}]}""", ("user_id", "1001"), ("season_no", "0"))
+            .Reply("Expedition_list__user_id=1001__offset=0__limit=2.json", "/v1/Expedition/list", """{"total":1,"expeditions":[{"id":9100,"kills":1,"collectables":1,"start_ts":1700000100,"end_ts":1700003700,"reserve":6,"location_id":101}]}""", ("offset", "0"), ("limit", "2"))
+            .Reply("Public_user_expedition__user_id=1001__expedition_id=9100.json", "/v1/Public_user/expedition", """
+                {"stats":{"duration":3600,"distance":4000,"data":{"animal":{"18":{"kills":1},"62":{"kills":2}}}},
+                 "antler_collectables":[{"id":5,"species":62,"score":40.5,"type":"double","ts":1700002000}],
+                 "kills":[{"id":777,"species":62,"speciesName":"x","texture":83,"weight":64350,"kill":{"score":120.5,"confirmTs":1700000500},"hits":[]}],
+                 "expedition":{"id":9100,"reserve":6,"location_id":101,"start_ts":1700000100,"end_ts":1700003700}}
+                """, ("user_id", "1001"), ("expedition_id", "9100"));
+        Restorer.Import(state, zip.Write(tmp), null, tmp);
+        using var con = state.Store.Open(1001);
+        JsonNode One(string sql) => JsonNode.Parse((string)con.Scalar(sql)!)!;
+        var animal = One("SELECT user_stats FROM statistics WHERE account_id = $a")["animal"]!;
+        Assert.Equal("""{"18":{"ethical_kills":7,"deep":{"n":3},"spots":5},"118":{"ethical_kills":6}}""", animal.ToJsonString());  // a variant's counts are added to its base's
+        Assert.Equal(18L, Py.L(One("SELECT node FROM trophies WHERE account_id = $a AND id = '5'")["species"]));
+        var slots = One("SELECT node FROM lodges WHERE account_id = $a")["animal_slots"]!.AsArray();
+        Assert.Equal([18L, 14], slots.Select(x => Py.L(x!["trophy_details"]!["species"])));  // the mount alias is the species it was made from
+        var hunt = One("SELECT body FROM extras WHERE account_id = $a AND path LIKE 'Public!_user!_expedition%' ESCAPE '!'");
+        Assert.Equal([18L, 18], [Py.L(hunt["kills"]![0]!["species"]), Py.L(hunt["antler_collectables"]![0]!["species"])]);
+        Assert.Equal("""{"18":{"kills":3}}""", hunt["stats"]!["data"]!["animal"]!.ToJsonString());
+        Assert.Equal((1, 0), (state.Boards.Rows(false, 0, 18, 0, 10).Count, state.Boards.Rows(false, 0, 62, 0, 10).Count));  // the board of the base holds the saved best
+        Assert.Equal([18L, 14], Shown(state.LodgesReply(1001)));  // a viewer without the content gets the plain coats
+        Assert.Equal([0L, 0], Reply(state.LodgesReply(1001))[0]!["animal_slots"]!.AsArray().Select(x => Py.L(x!["trophy_details"]!["texture_id"])));
+        Assert.Equal([62L, 1014], Shown(state.LodgesReply(1001, content: true)));  // and one with it the mounts
+        var placed = Reply(state.TrophiesReply(1001, false)).AsArray().Single(r => Py.L(r!["id"]) == 5);
+        Assert.Equal((18L, 0L), (Py.L(placed["species"]), Py.L(placed["texture_id"])));
+    }
+
+    [Fact]
+    public void ARestoreOfSavedRepliesOfOtherShapesStillImportsTheValidOnes()
+    {
+        var zip = TestZip.Own()
+            .Reply("game_user_trophies.json", "/game/user/trophies", """[{"id": 5, "species": 62, "texture_id": 0, "score": 1, "timestamp": "2026-01-02T03:04:05Z", "gender": 0}, 7, "x"]""")
+            .Replace("game_user_1001_lodges.json", """[{"id": 7, "name": "seven", "weapon_slots": [], "animal_slots": [3, "x", {"slot_id": 1, "trophy_id": 5, "pose_id": 1, "trophy_details": 4}]}]""")
+            .Reply("Leaderboard_personal__user_id=1001__season_no=0.json", "/v1/Leaderboard/personal", "[]", ("user_id", "1001"), ("season_no", "0"))
+            .Reply("Leaderboard_personal__user_id=1001__season_no=1.json", "/v1/Leaderboard/personal", """{"status": "done", "data": [3, {"specie": 62, "score": 5, "distance": "x"}]}""", ("user_id", "1001"), ("season_no", "1"))
+            .Reply("Expedition_list__user_id=1001__offset=0__limit=2.json", "/v1/Expedition/list", """{"total":1,"expeditions":[{"id":9100,"kills":1,"collectables":1,"start_ts":1700000100,"end_ts":1700003700,"reserve":6,"location_id":101}]}""", ("offset", "0"), ("limit", "2"))
+            .Reply("Public_user_expedition__user_id=1001__expedition_id=9100.json", "/v1/Public_user/expedition", """{"kills": [5, {"species": 62}], "antler_collectables": 3, "stats": []}""", ("user_id", "1001"), ("expedition_id", "9100"));
+        Restorer.Import(state, zip.Write(tmp), null, tmp);
+        using var con = state.Store.Open(1001);
+        Assert.Equal(18L, Py.L(JsonNode.Parse((string)con.Scalar("SELECT node FROM trophies WHERE account_id = $a AND id = '5'")!)!["species"]));  // the valid row of the same reply is folded
+        Assert.Equal(18L, Py.L(JsonNode.Parse((string)con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path LIKE 'Public!_user!_expedition%' ESCAPE '!'")!)!["kills"]![1]!["species"]));
     }
 
     [Fact]
@@ -591,6 +626,64 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal(0L, Py.L(Reply(state.TrophiesReply(ACC, false)).AsArray().Single(r => Py.L(r!["id"]) == 9)!["texture_id"]));  // the placing list
         using var read = state.Store.Open(ACC);
         Assert.Equal("18", (string?)JsonNode.Parse((string)read.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '7'")!)!["animal_slots"]![1]!["trophy_details"]!["species"]);  // the stored rows are as they were
+    }
+
+    [Fact]
+    public void TheViewersDecisionReadsAnIdAsTheWireDoesAndTouchesOnlyWhatItOverrides()
+    {
+        const string Rest = """, "score": 10, "base_texture": "t", "fur_texture": "f"}""";
+        using (var con = state.Store.Open(ACC))
+        {
+            con.Begin();
+            PlayerRows.AddTrophy(con, "/game/user/trophies", "13", O("""{"id": 13, "species": "14", "texture_id": "1", "score": 10, "base_texture": "t", "fur_texture": "f"}"""));
+            PlayerRows.AddTrophy(con, "/game/user/trophies", "14", O("""{"id": 14, "species": "+18", "texture_id": "+84", "score": 10, "base_texture": "t", "fur_texture": "f"}"""));
+            PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""
+                {"id": 7, "name": "seven", "weapon_slots": [], "animal_slots": [
+                  {"slot_id": 1, "trophy_id": 8, "pose_id": 1, "trophy_details": {"id": 8, "species": "+18", "texture_id": "+84"{{Rest}}},
+                  {"slot_id": 2, "trophy_id": 9, "pose_id": 1, "trophy_details": {"id": 9, "species": 18446744073709551616, "texture_id": 84{{Rest}}},
+                  {"slot_id": 3, "trophy_id": 10, "pose_id": 1, "trophy_details": {"id": 10, "species": "-18", "texture_id": -84{{Rest}}}]}
+                """));
+            con.Commit();
+        }
+        var details = Reply(state.LodgesReply(ACC))[0]!["animal_slots"]!.AsArray().Select(x => x!["trophy_details"]!).ToList();
+        Assert.Equal(0L, Py.L(details[0]["texture_id"]));  // a signed text is the number the wire sends: the plain coat
+        Assert.Equal(3, details.Count);  // a number beyond the range of an id, or a negative one, is no reason to fail the reply
+        var rows = Reply(state.TrophiesReply(ACC, false)).AsArray();
+        Assert.Equal(0L, Py.L(rows.Single(r => Py.L(r!["id"]) == 14)!["texture_id"]));
+        Assert.Equal("""{"species":"14","texture_id":"1"}""", $$"""{"species":{{rows.Single(r => Py.L(r!["id"]) == 13)!["species"]!.ToJsonString()}},"texture_id":{{rows.Single(r => Py.L(r!["id"]) == 13)!["texture_id"]!.ToJsonString()}}}""");  // a row no rule overrides is as stored
+    }
+
+    [Fact]
+    public void AHostedSessionKeepsTheContentModeItsFirstConnectPinned()
+    {
+        var game = Host(Camp, reported: false);  // no report at its first connect: plain
+        var host = hostSession;
+        var pending = state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{Camp}&network_id={game}&loadout_id=0"));
+        Assert.Null(pending.Error);  // a guest without the content is admitted
+        Assert.True(state.SetSpeciesContent(ACC, host, true));  // the host's launcher reports late
+        Assert.Equal("59 59 59 59", Lists(Reconnect(host)));  // and the reconnect of the host is plain, as its first connect was
+        Assert.False(state.GameHasContent(host));
+        Assert.False(state.RefuseUnreportedJoin(MATE, pending.Session!));
+        Assert.DoesNotContain("community_62", string.Join(" ", Reconnect(pending.Session!, MATE)["populations"]!.AsArray().Select(p => (string?)p!["animal"])));  // the connected guest meets the same game
+
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        game = Host(Camp, reported: true);  // the other way: content at its first connect
+        host = hostSession;
+        var declared = JoinedTo(game, true);
+        Assert.True(state.SetSpeciesContent(ACC, host, false));  // its report goes (a restart, a failed start)
+        Assert.Equal("63 63 63 60", Lists(Reconnect(host)));  // the same game gets the content again
+        Assert.True(state.GameHasContent(host));
+        Assert.False(state.RefuseUnreportedJoin(MATE, declared));
+        Assert.Equal("content_missing", Join(game, Camp));
+    }
+
+    [Fact]
+    public void ABadStartKeepsItsReasonWhenTheJoinerAlsoLacksTheContent()
+    {
+        var game = Host(Camp, reported: true);
+        Assert.Equal("bad_start", Join(game, "start=77&loctype=TENT&reserve=6&time=1080", "&host_tent=1"));  // a tent the host has not
+        Assert.Equal("content_missing", Join(game, Camp));
     }
 
     [Fact]

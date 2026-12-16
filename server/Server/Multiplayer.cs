@@ -26,7 +26,7 @@ public sealed class Games
         public bool Positioned;  // the host's heartbeat has given X, Y and Z
         public double? Seen;  // the last heartbeat
         public long? HostTent;  // a joiner who starts at a tent of the host: its guid (in the host's items)
-        public bool ContentDeclared;  // a joiner whose launcher declared at join (`species_content` 1) that its game has the content of the event the host's game got: its connect needs the report (<see cref="State.RefuseUnreportedJoin"/>); not kept by <see cref="Games.Keep"/>
+        public bool ContentDeclared;  // a joiner whose launcher declared at join (`species_content` 1) that its game has the content of the event the host's game got: its connect needs the report (<see cref="State.RefuseUnreportedJoin"/>); kept with the session (<see cref="Games.Keep"/>)
         public bool LodgeJoin;  // a joiner whose launcher reported, after starting his game, that all its lodge patches are applied (`POST /auth/lodge_join`, #1311), so the door page offers him other players' lodges
         public Member Copy() => (Member)MemberwiseClone();
     }
@@ -41,13 +41,14 @@ public sealed class Games
         public int Max = 8;
         public double Start;
         public List<Member> Members = [];  // the host first
-        public bool Content;  // the host's game got the content of a running event at its connect (<see cref="State.ConnectReply"/>): a joiner whose game has not got it is refused (<see cref="State.JoinGame"/>); kept with the session, so a restart does not forget it
+        public bool Content;  // whether the host's game got the content of a running event, decided once by the host's first connect (<see cref="Games.PinContent"/>): a joiner whose game has not got it is refused (<see cref="State.JoinGame"/>); kept with the session, so a restart does not forget it
+        public bool ContentPinned;  // <see cref="Content"/> was decided: no later connect of the host changes it
         public bool JoinsFail;  // the host has had <see cref="Games.JoinFailures"/> failed joins of different players and no successful one (set by <see cref="Games.Open"/> on its copy)
         public bool Ready => Members[0].Port > 0 && Members[0].Guid != "";  // the host's event 29 came
         public Game Copy() => new()
         {
             Id = Id, Host = Host, Reserve = Reserve, Name = Name, Description = Description, Password = Password, Time = Time, Language = Language, Public = Public, Free = Free,
-            HsMin = HsMin, HsMax = HsMax, Max = Max, Start = Start, Content = Content, Members = [.. Members.Select(m => m.Copy())]
+            HsMin = HsMin, HsMax = HsMax, Max = Max, Start = Start, Content = Content, ContentPinned = ContentPinned, Members = [.. Members.Select(m => m.Copy())]
         };
     }
 
@@ -197,7 +198,7 @@ public sealed class Games
     static JsonObject Dump(Game g) => new()
     {
         ["id"] = g.Id, ["host"] = g.Host, ["reserve"] = g.Reserve, ["name"] = g.Name, ["description"] = g.Description, ["password"] = g.Password, ["time"] = g.Time, ["language"] = g.Language,
-        ["public"] = g.Public, ["free"] = g.Free, ["hs_min"] = g.HsMin, ["hs_max"] = g.HsMax, ["max"] = g.Max, ["start"] = g.Start, ["content"] = g.Content,
+        ["public"] = g.Public, ["free"] = g.Free, ["hs_min"] = g.HsMin, ["hs_max"] = g.HsMax, ["max"] = g.Max, ["start"] = g.Start, ["content"] = g.Content, ["content_pinned"] = g.ContentPinned,
         ["members"] = new JsonArray([.. g.Members.Select(m => (JsonNode?)new JsonObject
         {
             ["account"] = m.Account, ["session"] = m.Session, ["joined"] = m.Joined, ["ip"] = m.Ip, ["port"] = m.Port, ["guid"] = m.Guid, ["color"] = m.Color, ["host_tent"] = m.HostTent, ["lodge_join"] = m.LodgeJoin, ["declared"] = m.ContentDeclared,
@@ -209,7 +210,7 @@ public sealed class Games
     {
         Id = (long)j["id"]!, Host = (long)j["host"]!, Reserve = (long)j["reserve"]!, Name = (string)j["name"]!, Description = (string)j["description"]!, Password = (string)j["password"]!,
         Time = (string)j["time"]!, Language = (string)j["language"]!, Public = (bool)j["public"]!, Free = (bool)j["free"]!, HsMin = (long?)j["hs_min"], HsMax = (long?)j["hs_max"],
-        Max = (int)j["max"]!, Start = (double)j["start"]!, Content = (bool?)j["content"] ?? false,
+        Max = (int)j["max"]!, Start = (double)j["start"]!, Content = (bool?)j["content"] ?? false, ContentPinned = (bool?)j["content_pinned"] ?? false,
         Members = [.. j["members"]!.AsArray().Select(m => new Member((long)m!["account"]!, (string)m["session"]!, (double)m["joined"]!)
             { Seen = now, Ip = (string?)m["ip"], Port = (int)m["port"]!, Guid = (string)m["guid"]!, Color = (string)m["color"]!, HostTent = (long?)m["host_tent"], LodgeJoin = (bool?)m["lodge_join"] ?? false, ContentDeclared = (bool?)m["declared"] ?? false })],
     };
@@ -373,7 +374,8 @@ public sealed class Games
             if (!games.TryGetValue(id, out g!) || Silent(g, now)) return "gone";
             if (Why(g, account, score, friendOf, bannedBy, password, Unpunched(g)) is { } why)
                 return why switch { "own" => "own_game", "friends" or "hunterscore" => "not_allowed", "starting" or "punch" => "host_not_ready", "network" => "host_network", _ => why };
-            return g.Content && !declared ? "content_missing" : startOk ? null : "bad_start";  // a joiner without the content of a host that has it: after every other refusal, which keeps its reason
+            if (!startOk) return "bad_start";  // the start first: its reason keeps its priority over the content's
+            return g.Content && !declared ? "content_missing" : null;  // a joiner without the content of a host that has it
         }
         string? error;
         lock (gate) error = Refused(out _);
@@ -431,17 +433,20 @@ public sealed class Games
         }
     }
 
-    /// <summary>The host with this session token got the content of a running event at its connect: its game's joiners need it too (<see cref="Game.Content"/>).</summary>
-    public void MarkContent(long host, string session)
+    /// <summary>The first connect of the host with this session token decides whether its game has the content of a running event (<paramref name="wanted"/>) and the game keeps that for good (<see cref="Game.Content"/>): its joiners
+    /// need the content too, and a later connect of the host (after a report came or went, or the event ended) is served the same, so no guest admitted under one mode meets the other. The pinned mode; <paramref name="wanted"/> for a session that is no game's host.</summary>
+    public bool PinContent(long host, string session, bool wanted)
     {
         lock (gate)
         {
             var hash = Store.Hash(session);
-            if (games.Values.FirstOrDefault(g => g.Host == host && g.Members[0].Session == hash) is { Content: false } g)
+            if (games.Values.FirstOrDefault(g => g.Host == host && g.Members[0].Session == hash) is not { } g) return wanted;
+            if (!g.ContentPinned)
             {
-                g.Content = true;
+                (g.Content, g.ContentPinned) = (wanted, true);
                 Save();
             }
+            return g.Content;
         }
     }
 
