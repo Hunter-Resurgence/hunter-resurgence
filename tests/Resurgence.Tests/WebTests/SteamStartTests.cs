@@ -42,9 +42,10 @@ public sealed class SteamStartTests : UiContext
         var bridge = Use("content:download");
         bridge.Pause = TimeSpan.FromMilliseconds(500);
         var cut = Render<SteamStart>();
-        var start = Task.Run(() => bridge.StartGame("x"));
+        var start = Task.Run(bridge.PrepareStart);  // the content step of a start, before the launch
         cut.WaitForAssertion(() => Assert.Equal("Downloading game content… (12 / 85 MB)", cut.Find("#content-download .text").TextContent));
-        Assert.True((await start).Ok);
+        await start;
+        Assert.True(bridge.StartGame("x").Ok);
         cut.WaitForAssertion(() => Assert.Empty(cut.FindAll("#content-download")));
         Assert.Null(bridge.ContentDownload);
     }

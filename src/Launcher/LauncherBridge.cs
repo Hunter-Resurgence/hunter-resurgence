@@ -618,9 +618,15 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public void PrepareStart()
     {
         if (content is null || install() is not { } g || !File.Exists(g.ClientExe)) return;
-        using var held = startLock?.Invoke();
-        if (startLock is not null && held is null) { log?.LogInformation("The content packages are not checked: another launcher is starting the game"); return; }
-        Task.Run(() => SyncContent(content, g.ClientExe)).GetAwaiter().GetResult();
+        // this launcher is starting while it downloads: a second Play says "already starting" (RefuseStart, StartGame)
+        if (Interlocked.Exchange(ref starting, 1) == 1) return;
+        try
+        {
+            using var held = startLock?.Invoke();
+            if (startLock is not null && held is null) { log?.LogInformation("The content packages are not checked: another launcher is starting the game"); return; }
+            Task.Run(() => SyncContent(content, g.ClientExe)).GetAwaiter().GetResult();
+        }
+        finally { Volatile.Write(ref starting, 0); }
     }
 
     async Task SyncContent(ContentPackages packages, string exe)

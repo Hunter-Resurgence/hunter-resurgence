@@ -60,6 +60,46 @@ public class LauncherBridgeTests
         finally { Directory.Delete(dir, true); }
     }
 
+    sealed class Waiting(TaskCompletionSource gate) : HttpMessageHandler
+    {
+        public TaskCompletionSource Asked { get; } = new();
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Asked.TrySetResult();
+            await gate.Task.WaitAsync(ct);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        }
+    }
+
+    // a second Play while the content step downloads is told the game is already starting, before the server is asked anything
+    [Fact]
+    public async Task ASecondPlayDuringTheContentStepIsToldTheGameIsAlreadyStarting()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            var gate = new TaskCompletionSource();
+            var handler = new Waiting(gate);
+            using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(handler) { BaseAddress = new Uri("https://server.test") });
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => LauncherFakes.Alive(), LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), content: content);
+
+            var prepare = Task.Run(b.PrepareStart);
+            await handler.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal("Launch.AlreadyStarting", b.RefuseStart()?.Error);
+            Assert.Equal("Launch.AlreadyStarting", b.StartGame("srv://x").Error);
+
+            gate.SetResult();
+            await prepare.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Null(b.RefuseStart());
+            Assert.True(b.StartGame("srv://x").Ok);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public void StartsTheExeInItsFolderUnlessItAlreadyRuns()
     {
