@@ -87,7 +87,11 @@ public sealed class LauncherLog(string path) : ILoggerProvider
     public IDisposable WatchProcess()
     {
         UnhandledExceptionEventHandler domain = (_, e) => Write(LogLevel.Critical, $"Unhandled exception{(e.IsTerminating ? ", the launcher is closing" : "")}", e.ExceptionObject as Exception ?? new InvalidOperationException(e.ExceptionObject?.ToString()));
-        EventHandler<UnobservedTaskExceptionEventArgs> task = (_, e) => Write(LogLevel.Error, "Unobserved exception of a task", e.Exception);
+        EventHandler<UnobservedTaskExceptionEventArgs> task = (_, e) =>
+        {
+            if (e.Exception.InnerExceptions.All(FromReplacedPage)) ReplacedPageSend();
+            else Write(LogLevel.Error, "Unobserved exception of a task", e.Exception);
+        };
         AppDomain.CurrentDomain.UnhandledException += domain;
         TaskScheduler.UnobservedTaskException += task;
         return new Stop(() =>
@@ -123,6 +127,30 @@ public sealed class LauncherLog(string path) : ILoggerProvider
     /// </summary>
     internal static bool FromDisplayChange(Exception e) =>
         new StackTrace(e).GetFrames().Any(f => f.GetMethod() is { Name: "RecoverAfterDisplayChange", DeclaringType.FullName: "Microsoft.Web.WebView2.Wpf.GraphicsItemD3DImage" });
+
+    /// <summary>
+    /// A send of the replaced page to its ended browser: afterwards the old page's Blazor still sends its pending messages (<c>IpcSender</c>, started inside Blazor, where the launcher cannot observe the tasks) and each read of the control's
+    /// <c>CoreWebView2</c> throws the SDK's fixed message (#1837). Each failed send makes two discarded tasks in Blazor (the error notice it sends and the rethrow of the original exception): the about 6 lines are 3 sends times 2 tasks.
+    /// Judged by type and message, not by a frame: the SDK's check is a tiny private method that the JIT inlines into the getter once it is hot, so the frame is gone in a page that was in use.
+    /// </summary>
+    internal static bool FromReplacedPage(Exception e) =>
+        e is InvalidOperationException && e.Message.StartsWith("The WebView control is no longer valid because the browser process crashed", StringComparison.Ordinal);
+
+    long lastReplacedPage = long.MinValue;
+
+    /// <summary>One warning per browser exit: the failures of the old page come together (about 6 within seconds, once the finalizer runs), so one line within <see cref="ReplacedPageQuiet"/> of the last. ponytail: a second browser exit inside that window is not logged again.</summary>
+    void ReplacedPageSend()
+    {
+        var now = Stopwatch.GetTimestamp();
+        lock (gate)
+        {
+            if (lastReplacedPage != long.MinValue && Stopwatch.GetElapsedTime(lastReplacedPage, now) < ReplacedPageQuiet) return;
+            lastReplacedPage = now;
+        }
+        Write(LogLevel.Warning, "The replaced page's messages to the ended browser were dropped (#1837)");
+    }
+
+    static readonly TimeSpan ReplacedPageQuiet = TimeSpan.FromMinutes(1);
 
     sealed class Stop(Action stop) : IDisposable
     {
