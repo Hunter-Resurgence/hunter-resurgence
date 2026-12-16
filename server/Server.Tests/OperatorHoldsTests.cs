@@ -595,6 +595,8 @@ public class OperatorHoldsTests : StateTestBase, IAsyncLifetime
         var (account, steam, _) = Account("watched");
         state.Store.HoldAccount(steam, new string('x', 300));
         state.Store.HoldAccount("76561190000000555", "");
+        using (var con = state.Store.Open())  // the same second for both, whenever the clock ticks between the two holds (#1830)
+            con.Exec("UPDATE held_accounts SET ts = (SELECT MIN(ts) FROM held_accounts)");
         var lines = state.Store.Lines();
         Assert.Equal(3, lines.Count);
         Assert.StartsWith("held profile\tarchived 3001\thandle Alpha\t20", lines[0]);
