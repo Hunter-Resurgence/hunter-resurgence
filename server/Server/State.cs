@@ -614,7 +614,7 @@ public sealed partial class State
     static long? PickupType(JsonObject e, bool antler) =>
         TryKey(antler ? e["species_id"] : e["type"], out var key) ? antler ? 2000 + key % 100 : key : null;
 
-    /// <summary>The install's collectable definitions (collectable.json) by type id: `cat` and `score: {min, max}`. A type it gives no score is scored from the facts file's `collectables`; a type with neither scores 0.</summary>
+    /// <summary>Collectable definitions by type id (`cat` and `score: {min, max}`) that take the place of the facts file's `collectables`; the server sets none. A type with neither scores 0.</summary>
     public IReadOnlyDictionary<long, JsonObject> Collectables { get; init; } = new Dictionary<long, JsonObject>();
 
     /// <summary>A pickup's score and the text of update 7, which the HunterMate shows as is. The score is min + (max - min) * f in the
@@ -625,7 +625,7 @@ public sealed partial class State
     {
         var type = PickupType(e, antler);
         var def = type is { } t ? Collectables.GetValueOrDefault(t) : null;
-        var fallback = type is { } t2 ? facts.Collectables.GetValueOrDefault(t2) : null;  // only when the install has no score for the type
+        var fallback = type is { } t2 ? facts.Collectables.GetValueOrDefault(t2) : null;
         var range = def?["score"] as JsonObject ?? fallback?["score"] as JsonObject ?? [];
         var (min, max) = (Py.D(G(range, "min", 0)), Py.D(G(range, "max", 0)));
         var f = antler ? (Py.IsNum(e["antlers_score_percentage"]) ? Py.D(e["antlers_score_percentage"]) : 0) : (Py.IsNum(e["scale"]) ? Py.D(e["scale"]) / 100 : 0);

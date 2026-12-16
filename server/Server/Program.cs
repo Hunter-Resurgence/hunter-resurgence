@@ -222,7 +222,8 @@ switch (cmd)
         var db = Path.Combine(settings.DataDir, "state.db");
         return CheckHosts.Run(new Replay.Game(settings.Cfg, null, settings.MirrorDir), File.Exists(db) ? db : null, allow, Console.Out);  // read-only: safe beside a running server
     }
-    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | mission-texts"); break;
+    case "check-facts": return FactsCheck.Run((string)settings.Cfg["install_dir"]!, Console.Out);  // docs/server.md#the-facts-file
+    default: Die($"unknown command {cmd}: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | mission-texts"); break;
 }
 return 0;
 

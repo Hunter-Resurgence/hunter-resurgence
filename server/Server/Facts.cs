@@ -24,8 +24,23 @@ public sealed class Facts
             SpeciesAmmo[int.Parse(id, CultureInfo.InvariantCulture)] = [.. (rule!["ammo"] as JsonArray ?? []).Select(Py.L)];
         foreach (var (id, v) in Obj("variants"))
             Variants[int.Parse(id, CultureInfo.InvariantCulture)] = (Py.D(v!["min_score"]), Py.D(v["max_score"]), Py.D(v["css_multiplier"]));
-        foreach (var (id, def) in Obj("collectables"))
-            Collectables[long.Parse(id, CultureInfo.InvariantCulture)] = def!.AsObject();
+        foreach (var (id, def) in Section("collectables"))
+        {
+            var at = $"facts: collectables.{id}";
+            if (!long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var type)) throw new InvalidDataException($"{at}: the key is not a whole type id");
+            if (def is not JsonObject o || o["score"] is not JsonObject range) throw new InvalidDataException($"{at}: an object with a `score: {{min, max}}`");
+            if (o["cat"] is { } cat && !Py.IsStr(cat)) throw new InvalidDataException($"{at}.cat: a text");
+            if (!Py.IsNum(range["min"]) || !Py.IsNum(range["max"]) || !double.IsFinite(Py.D(range["min"])) || !double.IsFinite(Py.D(range["max"])) || Py.D(range["min"]) > Py.D(range["max"]))
+                throw new InvalidDataException($"{at}.score: `min` and `max` finite numbers, min not above max");
+            Collectables[type] = o;
+        }
+        foreach (var (define, def) in Section("items"))
+        {
+            var at = $"facts: items.{define}";
+            if (def is not JsonObject o || !WholeId(o["id"])) throw new InvalidDataException($"{at}: an object with an `id` that is a whole number from 0");
+            if (define.StartsWith('#') && define != "#" + Py.L(o["id"]).ToString(CultureInfo.InvariantCulture)) throw new InvalidDataException($"{at}: the key `#<id>` must name the item's own id");
+            Items[define] = o;
+        }
         var ranks = Obj("ranks");
         RankCap = ranks["cap"] is { } cap ? Py.L(cap) : 0;
         Ranks = [.. (ranks["rows"] as JsonArray ?? []).Select(r => (string?)r!["category"] switch
@@ -100,7 +115,12 @@ public sealed class Facts
         }
     }
 
-    public static Facts Load(string path) => Parse(File.ReadAllText(path));
+    /// <summary>The shipped file: besides what <see cref="Parse"/> checks, it must hold `collectables` and `items` (a server that lost them would score every pickup 0 and serve the install's numbers unchecked).</summary>
+    public static Facts Load(string path)
+    {
+        var facts = Parse(File.ReadAllText(path));
+        return facts.Collectables.Count == 0 || facts.Items.Count == 0 ? throw new InvalidDataException($"{path}: facts: `collectables` and `items` are missing or empty") : facts;
+    }
 
     public static Facts Parse(string json)
     {
@@ -109,6 +129,9 @@ public sealed class Facts
     }
 
     JsonObject Obj(string key) => root[key] as JsonObject ?? [];
+    /// <summary>A table of the numbers the server scores with: absent is empty, but present it must be an object (an array or text is refused, not read as empty).</summary>
+    JsonObject Section(string key) => root[key] is null ? [] : root[key] as JsonObject ?? throw new InvalidDataException($"facts: `{key}` is not an object");
+    static bool WholeId(JsonNode? n) => Py.IsNum(n) && Py.D(n) is var d && d == Math.Floor(d) && d >= 0 && d < 9007199254740992;
     JsonArray Arr(string key) => root[key] as JsonArray ?? [];
 
     /// <summary>The animal ids in id order: the index is the catalogue id and the index of `spawn_licenses`.</summary>
@@ -123,8 +146,62 @@ public sealed class Facts
     /// <summary>Per variant id (the species id, or 100 and up for a non-typical one): the min and max score of its trophies and the css multiplier of its gm$ (`variants`). A species with no row is not scored (the dogs, the sasquatch).</summary>
     public readonly Dictionary<int, (double Lo, double Hi, double Mult)> Variants = [];
 
-    /// <summary>Per collectable type id (`collectables`): `{cat?, score: {min, max}}` for a type the install's collectable.json gives no score; used only then.</summary>
+    /// <summary>Per collectable type id (`collectables`): `{cat, score: {min, max}}`, the score range of a pickup and the `cat` that picks the text of its score.</summary>
     public readonly Dictionary<long, JsonObject> Collectables = [];
+
+    /// <summary>Per item `define` (`items`): the item's id and the non-text fields of its install definition that the server reads (<see cref="ItemNumbers"/>). The one item whose define names the game is under `#<id>`: the repository never holds that name.</summary>
+    public readonly Dictionary<string, JsonObject> Items = [];
+
+    /// <summary>The key in <see cref="Items"/> of an install definition: its `define`, else `#<id>` when the definition has the identity the file recorded under it (`cat`, `group`, `type` and `parent` the same: an
+    /// unrelated item that a build gave that id is not taken for it); null when the file has neither.</summary>
+    public string? ItemKey(JsonObject d)
+    {
+        if (d["define"] is JsonValue define && Py.IsStr(define) && Items.ContainsKey((string)define!)) return (string)define!;
+        if (!Py.IsNum(d["id"])) return null;
+        var key = "#" + Py.L(d["id"]).ToString(CultureInfo.InvariantCulture);
+        if (!Items.TryGetValue(key, out var f)) return null;
+        return new[] { "cat", "group", "type", "parent" }.All(k => Py.Eq(f[k], d[k])) ? key : null;
+    }
+
+    static readonly string[] ItemFields = ["id", "cat", "group", "type", "price", "silver_price", "units", "client_type", "translation_id", "parent"];
+    static readonly string[] ItemTexts = ["name", "description", "variationname", "shortname", "unit_name", "image", "sponsor_image"];
+
+    /// <summary>The fields of an install item definition that <see cref="Items"/> holds: `id`, `cat`, `group`, `type`, `price`, `silver_price`, `units`, `client_type`, `translation_id`, `parent`,
+    /// `weight` (`inventory.weight`), `ammo` (`extra.ammo`, the ballistics) and `attachments` (`extra.weapon.attachments`).</summary>
+    public static JsonObject ItemNumbers(JsonObject d)
+    {
+        var n = new JsonObject();
+        foreach (var key in ItemFields)
+            if (d[key] is { } v) n[key] = v.DeepClone();
+        if ((d["inventory"] as JsonObject)?["weight"] is { } weight) n["weight"] = weight.DeepClone();
+        var extra = d["extra"] as JsonObject;
+        if (extra?["ammo"] is { } ammo) n["ammo"] = ammo.DeepClone();
+        if ((extra?["weapon"] as JsonObject)?["attachments"] is { } attachments) n["attachments"] = attachments.DeepClone();
+        return n;
+    }
+
+    /// <summary>The install's item definitions (`item.json`, the array is changed and returned) with the facts file's numbers: a definition whose `define` (or `#<id>`) the file holds keeps only its texts (name, description, variation,
+    /// short name, unit name, picture names) and gets every other field from <see cref="Items"/>, so a build of the install with other numbers serves the same; one the file lacks stays as the install has it.</summary>
+    public JsonArray ItemDefinitions(JsonArray install)
+    {
+        for (var i = 0; i < install.Count; i++)
+        {
+            if (install[i] is not JsonObject d || ItemKey(d) is not { } at) continue;
+            var f = Items[at];
+            var merged = new JsonObject { ["define"] = d["define"]?.DeepClone() };
+            foreach (var key in ItemTexts)
+                if (d[key] is { } text) merged[key] = text.DeepClone();
+            foreach (var key in ItemFields)
+                if (f[key] is { } v) merged[key] = v.DeepClone();
+            if (f["weight"] is { } weight) merged["inventory"] = new JsonObject { ["weight"] = weight.DeepClone() };
+            var extra = new JsonObject();
+            if (f["ammo"] is { } ammo) extra["ammo"] = ammo.DeepClone();
+            if (f["attachments"] is { } attachments) extra["weapon"] = new JsonObject { ["attachments"] = attachments.DeepClone() };
+            if (extra.Count > 0) merged["extra"] = extra;
+            install[i] = merged;
+        }
+        return install;
+    }
 
     /// <summary>A row of the hunterscore: its `id` (the game's ranks reply names it so) and `title`; `animal` (Ids = the species id), `weapon` (the weapon
     /// item ids, all ammo summed) or `collectable` (the collectable type ids). Its value counts up to <see cref="RankCap"/>.</summary>
