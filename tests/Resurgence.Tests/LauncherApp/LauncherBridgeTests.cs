@@ -356,22 +356,78 @@ public class LauncherBridgeTests
         finally { Directory.Delete(dir, true); }
     }
 
-    // a reopened launcher knows the last run's process from runs.json: its children are waited for as its own, a copy that started after that run ended is another's
+    // #1829: the restart keeps no margin: the run is the process's own creation and exit times from runs.json, so a copy that started a second outside it is another's
     [Theory]
-    [InlineData(30, "Launch.LeftOver")]
-    [InlineData(600, "Launch.OtherGame")]
-    public void AReopenedLauncherTakesTheChildrenOfTheLastRecordedRunAsItsOwn(int secondsAfterStart, string error)
+    [InlineData(-1, "Launch.OtherGame")]
+    [InlineData(1, "Launch.LeftOver")]
+    [InlineData(119, "Launch.LeftOver")]
+    [InlineData(121, "Launch.OtherGame")]
+    public void AReopenedLauncherKeepsNoMarginAroundTheRecordedRun(int secondsAfterStart, string error)
     {
         using var temp = new TempDir("resurgence-test-");
         var history = new RunHistory(Path.Combine(temp.Path, "runs.json"));
         var began = DateTimeOffset.UtcNow.AddMinutes(-20);
-        history.Add(new(began, TimeSpan.FromMinutes(2), 1, true, Pid: 41));
+        history.Add(new(began.AddSeconds(3), TimeSpan.FromSeconds(110), 1, true, Pid: 41, Created: began, Exited: began.AddMinutes(2)));
         var (b, started, _, _, _, processes, dir) = Running(own: false, leftOver: TimeSpan.FromMilliseconds(100), history: history, copies: () => [Copy(77, 41, began.UtcDateTime.AddSeconds(secondsAfterStart))]);
         try
         {
             processes([new(77, 0)]);
             Assert.Equal(error, b.StartGame("srv://x").Error);
             Assert.Empty(started);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // a record of an older launcher has no creation time: it names no game, so nothing is taken for its leftover (Play refuses, Close ends nothing)
+    [Fact]
+    public async Task ARecordWithoutTheProcessTimesTakesNoCopyForItsOwn()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var history = new RunHistory(Path.Combine(temp.Path, "runs.json"));
+        var began = DateTimeOffset.UtcNow.AddMinutes(-20);
+        history.Add(new(began, TimeSpan.FromMinutes(2), 1, true, Pid: 41));
+        var ended = new List<int>();
+        var (b, started, _, _, _, processes, dir) = Running(own: false, leftOver: TimeSpan.FromMilliseconds(100), history: history, copies: () => [Copy(77, 41, began.UtcDateTime.AddSeconds(30))], stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
+        try
+        {
+            processes([new(77, 0)]);
+            Assert.Equal("Launch.OtherGame", b.StartGame("srv://x").Error);
+            Assert.Equal("Launch.OtherGame", (await b.CloseGameAsync()).Error);
+            Assert.Empty(started);
+            Assert.Empty(ended);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    // #1829: a child of an own leftover is own only when it started inside the run and after that leftover; a process that got the leftover's id later, or the game's, started outside; in the session and after a restart
+    [Theory]
+    [InlineData(false, -5, "Launch.OtherGame")] // started before the leftover (its parent id belongs to a process that came later)
+    [InlineData(false, 5, "Launch.LeftOver")]
+    [InlineData(false, 1500, "Launch.OtherGame")] // started after the run ended
+    [InlineData(true, -5, "Launch.OtherGame")]
+    [InlineData(true, 5, "Launch.LeftOver")]
+    [InlineData(true, 1500, "Launch.OtherGame")]
+    public async Task AChildOfAnOwnLeftOverIsOwnOnlyWhenItStartedInsideTheRun(bool afterRestart, int secondsAfterLeftOver, string error)
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var history = new RunHistory(Path.Combine(temp.Path, "runs.json"));
+        var now = DateTime.UtcNow;
+        var leftOver = now.AddMinutes(-30); // the helper started in a run that ended ten minutes later (in the session: the own game of Running, 60 to 10 minutes ago)
+        if (afterRestart) history.Add(new(leftOver.AddMinutes(-10), TimeSpan.FromMinutes(20), 1, true, Pid: 41, Created: leftOver.AddMinutes(-10), Exited: leftOver.AddMinutes(10)));
+        var ended = new List<int>();
+        var (b, started, _, _, running, processes, dir) = Running(own: !afterRestart, leftOver: TimeSpan.FromMilliseconds(100), history: history,
+            copies: () => [Copy(77, 41, leftOver), Copy(78, 77, leftOver.AddSeconds(secondsAfterLeftOver))], stopCopies: c => { ended.AddRange(c.Select(x => x.Id)); return Task.FromResult(false); });
+        try
+        {
+            if (!afterRestart) { running(false); running(true); } // the own game has gone, its children have not
+            processes([new(77, 0), new(78, 0)]);
+            Assert.Equal(error, b.StartGame("srv://x").Error);
+            Assert.Empty(started);
+            if (error == "Launch.OtherGame") // a copy that is not own: the leftover alone is ended, never the stranger
+            {
+                Assert.Equal("Launch.CloseFailed", (await b.CloseGameAsync()).Error);
+                Assert.Equal([77], ended);
+            }
         }
         finally { Directory.Delete(dir, true); }
     }

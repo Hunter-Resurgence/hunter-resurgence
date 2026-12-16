@@ -514,38 +514,40 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     bool Blocks(string exe) => (blocks ?? isRunning)(exe);
 
-    /// <summary>The games this launcher started since it opened; after a restart the last run of runs.json (its process id and time), so that a reopened launcher knows its own leftovers too.</summary>
+    /// <summary>The games this launcher started since it opened; after a restart the last run of runs.json with the process's own creation and exit times (#1829), so that a reopened launcher knows its own leftovers too. A record without those times (an older launcher's) names no game.</summary>
     IReadOnlyList<GameOwner.PastGame> PastGames()
     {
         var past = owner.Past;
         if (past.Count > 0 || history is null) return past;
-        // the record's start is when the launcher saw the process, a moment after it began, and its end is the start plus the watch's own clock: a few seconds of room, as the record cannot say better
-        return history.Load() is { Count: > 0 } runs && runs[^1] is { Pid: { } pid } run ? [new(pid, run.Start.UtcDateTime - RecordSlack, run.Start.UtcDateTime + run.Ran + RecordSlack)] : [];
+        return history.Load() is { Count: > 0 } runs && runs[^1] is { Pid: { } pid, Created: { } created } run ? [new(pid, created.UtcDateTime, run.Exited?.UtcDateTime)] : [];
     }
-
-    static readonly TimeSpan RecordSlack = TimeSpan.FromSeconds(5);
 
     /// <summary>
     /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812): a browser helper (<c>--type=</c>, no window) that is a child of that game's process (<c>Parent</c>) and started between that process's creation and exit,
-    /// and what such a helper started in turn. By parent and time, never by name alone: another launcher's game, Steam's or the player's own has other parents, and a process that was given the game's id after it had exited started after its exit.
+    /// and what such a helper started in turn, which must have started in the same time and after the helper itself (#1829). By parent and time, never by name alone: another launcher's game, Steam's or the player's own has other parents, and a process that was given
+    /// the game's id after it had exited started after its exit.
     /// </summary>
     IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all)
     {
         var past = PastGames();
         if (past.Count == 0) return [];
         var now = DateTime.UtcNow;
-        var found = new List<ClientCopy>();
+        var found = new List<(ClientCopy Copy, GameOwner.PastGame Run)>();
         for (var grew = true; grew;)
         {
             grew = false;
             foreach (var c in all)
-                if (c.Type is not null && !c.HasWindow && !found.Contains(c) && (found.Any(f => f.Id == c.Parent) || past.Any(p => c.Parent == p.Pid && c.Started is { } s && s >= p.Start && s <= (p.End ?? now))))
-                {
-                    found.Add(c);
-                    grew = true;
-                }
+            {
+                if (c.Type is null || c.HasWindow || c.Started is not { } s || found.Any(f => f.Copy.Id == c.Id)) continue;
+                bool Inside(GameOwner.PastGame p) => s >= p.Start && s <= (p.End ?? now);
+                var run = past.FirstOrDefault(p => c.Parent == p.Pid && Inside(p));
+                if (run is null && found.FirstOrDefault(f => f.Copy.Id == c.Parent && s >= f.Copy.Started && Inside(f.Run)) is { Copy: not null } parent) run = parent.Run;
+                if (run is null) continue;
+                found.Add((c, run));
+                grew = true;
+            }
         }
-        return found;
+        return [.. found.Select(f => f.Copy)];
     }
 
     /// <summary>Whether a copy blocks that is not a leftover of this launcher's own game; true too when the copies cannot be listed (nothing is then known to be the launcher's).</summary>
@@ -694,7 +696,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             var verdict = held.Connection == "direct" && !skipVerdict ? DirectMode.Verdict(dir is null ? null : GameLog.Connect(dir, at), code, elapsed, read, dir is not null && GameLog.ReplyCut(dir, at)) : null;
             // what decides between the usual causes, once, for a direct session that did not connect: never a proxy's name
             var setup = verdict?.Connected == false ? winHttp?.Invoke() : null;
-            var run = LastRun = new GameRun(at, elapsed, code, window, mode, quit, held.Connection, held.Patch, verdict?.Text, verdict?.Evidence, held.Preflight, read?.Status, read?.ErrorText, setup, held.CrashRedirected, held.Renderer?.Text, game.Id is 0 ? null : game.Id);
+            var run = LastRun = new GameRun(at, elapsed, code, window, mode, quit, held.Connection, held.Patch, verdict?.Text, verdict?.Evidence, held.Preflight, read?.Status, read?.ErrorText, setup, held.CrashRedirected, held.Renderer?.Text, game.Id is 0 ? null : game.Id, game.Created, game.Created is null ? null : game.Exited ?? DateTime.UtcNow);
             history?.Add(run);
             log?.LogInformation("Game exited: code {Code}, {Seconds} s, window seen {Window}", code?.ToString() ?? "unknown", (int)elapsed.TotalSeconds, window);
             if (verdict is not null) log?.LogInformation("The direct session connected: {Connected} ({Evidence})", verdict.Text, verdict.Evidence);
