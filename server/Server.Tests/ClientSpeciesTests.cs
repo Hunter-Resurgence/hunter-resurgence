@@ -161,9 +161,9 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
 
     JsonNode Lodges(string token) => JsonNode.Parse(server.SendAsync("GET", "apiv2.test", "/game/user/lodges", [("Authorization", "Bearer " + token)], []).Result.Body)!;
 
-    JsonNode Report(string form, bool own = true, bool signedIn = true)
+    JsonNode Report(string form, bool own = true, bool signedIn = true, long who = ACC)
     {
-        var cookie = $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ACC, TimeSpan.FromHours(1))}";
+        var cookie = $"{SignIn.SessionCookie}={state.Store.CreateWebSession(who, TimeSpan.FromHours(1))}";
         var reply = server.SendAsync("POST", "web.test", "/auth/species_content",
             [.. own ? new[] { ("X-Requested-With", "XMLHttpRequest") } : [], ("Content-Type", "application/x-www-form-urlencoded"), .. signedIn ? new[] { ("Cookie", cookie) } : []], Encoding.UTF8.GetBytes(form)).Result;
         return new JsonObject { ["status"] = reply.Status, ["body"] = Encoding.UTF8.GetString(reply.Body) };
@@ -392,29 +392,28 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("launcher_too_old", Join(game, Camp));
     }
 
-    /// <summary>The joiner's launch (`launch`, report `ok` or none) joins a game whose host's game got the content, declaring it.</summary>
-    (string Session, string Launch) Joined(bool? ok)
+    /// <summary>The joiner's launch joins a game whose host's game got the content, declaring it; its session token, which belongs to the launch (as `/auth/launch` makes it), and then the launcher's report of it (`ok`; none: null).</summary>
+    string Joined(bool? ok)
     {
-        var token = Session(L2, MATE);
-        if (ok is { } o) state.SetSpeciesContent(MATE, token, o);
-        var join = state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{Camp}&network_id={Host(Camp, reported: true)}&loadout_id=0&species_content=1"), null, new Store.Credential(false, Store.Hash(token)));
+        var join = state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{Camp}&network_id={Host(Camp, reported: true)}&loadout_id=0&species_content=1"), null, new Store.Credential(false, Store.Hash(Session(L2, MATE))));
         Assert.Null(join.Error);
-        state.Store.SetLaunch(join.Session!, L2);  // as `/auth/launch` does after the join: the session belongs to the launch
-        return (join.Session!, L2);
+        state.Store.SetLaunch(join.Session!, L2);
+        if (ok is { } o) Assert.True(state.SetSpeciesContent(MATE, join.Session!, o));  // after the join, with the join's own session
+        return join.Session!;
     }
 
     [Fact]
     public void AJoinerWhoDeclaredTheContentIsKeptOnlyWhileItsLauncherReportsItAtTheConnect()
     {
-        var (reported, _) = Joined(true);
+        var reported = Joined(true);
         Assert.False(state.RefuseUnreportedJoin(MATE, reported));  // declared and reported: its connect goes on
         state.LeaveGame(ACC);
         state.LeaveGame(MATE);
-        var (failed, _) = Joined(false);
+        var failed = Joined(false);
         Assert.True(state.RefuseUnreportedJoin(MATE, failed));  // its fixes failed
         Assert.Null(state.Store.ResolveToken(failed));  // the session token ended, and the player left the game
         state.LeaveGame(ACC);
-        var (silent, _) = Joined(null);
+        var silent = Joined(null);
         Assert.True(state.RefuseUnreportedJoin(MATE, silent));  // no report at all (an older launcher that declares and never reports)
     }
 
@@ -424,5 +423,47 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Null(Join(Host(Camp, reported: false), Camp));  // the host's game has no content: no declaration is kept
         Assert.False(state.RefuseUnreportedJoin(MATE, Session(L2, MATE)));
         Assert.False(state.RefuseUnreportedJoin(MATE, Session(L1, MATE)));  // nor a session that is in no game
+    }
+
+    /// <summary>The page's join of the launcher (`POST /auth/launch`, `species_content` 1), then, with `report`, its report of the session; the session token of the reply.</summary>
+    string PageJoin(string? report)
+    {
+        var cookie = $"{SignIn.SessionCookie}={state.Store.CreateWebSession(MATE, TimeSpan.FromHours(1))}";
+        var reply = server.SendAsync("POST", "web.test", "/auth/launch", [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", cookie)],
+            Encoding.UTF8.GetBytes($"mp=join&network_id={Host(Camp, reported: true)}&lodge=500&loadout=0&species_content=1")).Result;
+        Assert.Equal(200, reply.Status);
+        var session = System.Text.RegularExpressions.Regex.Match((string)JsonNode.Parse(reply.Body)!["url"]!, "/([0-9a-f]{40})/lang/").Groups[1].Value;
+        if (report is not null) Assert.Equal(200, (int)Report($"session={session}&ok={report}", who: MATE)["status"]!);
+        return session;
+    }
+
+    Reply GameConnect(string session) => server.SendAsync("POST", "gameserver.test", Replay.CONNECT, [("Content-Type", "application/json"), ("X-Hun-Session", session)], "{}"u8.ToArray()).Result;
+
+    [Theory]
+    [InlineData(null)]  // a launcher that declares and never reports
+    [InlineData("0")]  // its fixes failed
+    public void ADeclaredJoinerThroughThePageWhoseLauncherDidNotReportIsRefusedAtTheConnect(string? report)
+    {
+        var session = PageJoin(report);
+        long Connected() { using var con = state.Store.Open(MATE); return (long)con.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a AND connection IS NOT NULL")!; }
+        long Hunts() { using var con = state.Store.Open(MATE); return (long)con.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a ")!; }
+        var (hunts, opened) = (Hunts(), Connected());  // the join noted the start; only a connect marks its connection
+        var refused = GameConnect(session);
+        Assert.Equal("denied", refused.Source);  // the expired-token reply
+        Assert.Null(state.Store.ResolveToken(session));  // the session no longer works
+        Assert.Equal("denied", GameConnect(session).Source);
+        Assert.Equal(hunts, Hunts());  // the refused connect opened no hunt
+        Assert.Equal(opened, Connected());
+    }
+
+    [Fact]
+    public void ADeclaredJoinerThroughThePageWhoseLauncherReportedConnectsAsUsual()
+    {
+        var session = PageJoin("1");
+        var reply = GameConnect(session);
+        Assert.Equal(("state", 200), (reply.Source, reply.Status));
+        Assert.NotNull(state.Store.ResolveToken(session));
+        using var con = state.Store.Open(MATE);
+        Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a AND connection IS NOT NULL"));  // the connect marked its hunt
     }
 }

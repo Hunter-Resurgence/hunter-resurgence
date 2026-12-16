@@ -35,8 +35,8 @@ public sealed partial class State
     private static partial System.Text.RegularExpressions.Regex OrganFolder { get; }
 
     /// <summary>Whether the connect of <paramref name="session"/> is refused: its player joined a game whose host's game got the event's content and declared at join that its own game has it (`species_content` 1), but its launcher's
-    /// report of that launch is `ok` 0 or has not come (<see cref="HasSpeciesContent"/>). The game would be handed species and coats it cannot load, so the player leaves the game and the session ends: the game's later requests
-    /// are refused as an expired token, as the launcher's too-old refusal of a join is. The launcher reports before its game resumes, so a report is there by the connect.</summary>
+    /// report of that launch is `ok` 0 or has not come (<see cref="HasSpeciesContent"/>). The game would be handed species and coats it cannot load, so the connect is refused as an expired token, the player leaves the game and the session token ends (the launch's other tokens stay: its connect with that session is
+    /// refused again). The launcher answers its report before its game runs, so a report is there by the connect.</summary>
     public bool RefuseUnreportedJoin(long account, string? session)
     {
         if (!Online || session is null || !games.DeclaredContent(Clock(), session) || HasSpeciesContent(account, Store.LaunchOf(session)))

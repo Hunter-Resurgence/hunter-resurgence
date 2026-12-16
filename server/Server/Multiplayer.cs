@@ -390,7 +390,6 @@ public sealed class Games
         return (null, error, null);
     }
 
-    /// <summary>The player of this session token connects from `ip`: the session and the player (copies), or null when the token belongs to none.</summary>
     /// <summary>Whether the member whose session token is <paramref name="session"/> declared at join that its game has the host's event content (<see cref="Member.ContentDeclared"/>).</summary>
     public bool DeclaredContent(double now, string session)
     {
@@ -402,6 +401,7 @@ public sealed class Games
         }
     }
 
+    /// <summary>The player of this session token connects from `ip`: the session and the player (copies), or null when the token belongs to none.</summary>
     public (Game Game, Member Me)? Connect(double now, string session, string? ip)
     {
         lock (gate)
