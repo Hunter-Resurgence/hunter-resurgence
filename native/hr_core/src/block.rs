@@ -43,6 +43,8 @@ pub mod flags {
     pub const DLLS_CLEAN: u32 = 16;
     /// The launcher's staging profile: its content folder is `hunter-resurgence-staging\content`, like its data folder.
     pub const STAGING: u32 = 32;
+    /// Leaves out the antler colour place of the species built on another (`species_kin`): their antlers get the generic colours.
+    pub const NO_ANTLER_COLOUR: u32 = 64;
 }
 
 #[repr(C)]
