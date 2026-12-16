@@ -158,7 +158,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the workflows
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -shellcheck=
+        run: docker run --rm -v "$PWD:/repo" -w /repo mirror.gcr.io/rhysd/actionlint:1.7.7 -shellcheck=
       - name: Check the compose file
         run: |
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config -q
@@ -330,15 +330,15 @@ jobs:
           docker network create proxy-ci > /dev/null
           stub() { # a backend that answers its name; on the game's direct host also the Host and the X-Game-Host that reached it; on /fwd the X-Forwarded-* that reached it
             printf '%s\n' ':8080 {' "respond @play \"$1 {host} [{header.X-Game-Host}]\"" '@play host play.site.test' "respond @fwd \"{header.X-Forwarded-For} {header.X-Forwarded-Host} {header.X-Forwarded-Proto}\"" '@fwd path /fwd' "respond $1" '}' > "$dir/stub-$1"
-            docker run -d --name "proxy-ci-$1" --network proxy-ci --network-alias "$1" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" caddy:2.11 > /dev/null
+            docker run -d --name "proxy-ci-$1" --network proxy-ci --network-alias "$1" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
           }
           stub server
           stub web
           docker run -d --name proxy-ci-caddy --network proxy-ci --network-alias site.test --network-alias play.site.test -e SITE_DOMAIN=site.test \
-            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" caddy:2.11 > /dev/null
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
           check() {
             want=$1; shift
-            got=$(docker run --rm --network proxy-ci curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 "$@")
+            got=$(docker run --rm --network proxy-ci mirror.gcr.io/curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 "$@")
             [ "$got" = "$want" ] || { echo "$* went to '$got', want $want"; exit 1; }
           }
           check server -X POST https://site.test/auth/link
@@ -371,8 +371,8 @@ jobs:
           sed "s#trusted_proxies static #trusted_proxies static $subnet #" deploy/Caddyfile > "$dir/Caddyfile.trusted"
           grep -q "trusted_proxies static $subnet " "$dir/Caddyfile.trusted"
           docker run -d --name proxy-ci-caddy-trusted --network proxy-ci --network-alias trusted.site.test -e SITE_DOMAIN=trusted.site.test \
-            -v "$dir/Caddyfile.trusted:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" caddy:2.11 > /dev/null
-          got=$(docker run --rm --network proxy-ci --entrypoint sh curlimages/curl:8.11.1 -c '
+            -v "$dir/Caddyfile.trusted:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
+          got=$(docker run --rm --network proxy-ci --entrypoint sh mirror.gcr.io/curlimages/curl:8.11.1 -c '
             c="curl -sk --retry 10 --retry-all-errors --retry-delay 1 -H X-Game-Host:game.test -H X-Forwarded-For:198.51.100.7 -H X-Forwarded-Host:evil.test -H X-Forwarded-Proto:http"
             f() { $c "$@"; echo; }
             set -- $(hostname -i)
@@ -390,9 +390,9 @@ jobs:
           echo routes ok
           # a deploy recreates a container: a request sent while it is gone waits for the new one instead of a 502 (docs/deploy.md, "Deploys")
           docker rm -f proxy-ci-server proxy-ci-web > /dev/null
-          docker run -d --name proxy-ci-probe-post --network proxy-ci curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code} %{time_total}' \
+          docker run -d --name proxy-ci-probe-post --network proxy-ci mirror.gcr.io/curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code} %{time_total}' \
             -X POST -H 'X-Game-Host: game.test' https://site.test/json/heartbeat > /dev/null
-          docker run -d --name proxy-ci-probe-get --network proxy-ci curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code} %{time_total}' https://site.test/ > /dev/null
+          docker run -d --name proxy-ci-probe-get --network proxy-ci mirror.gcr.io/curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code} %{time_total}' https://site.test/ > /dev/null
           sleep 5
           stub server
           stub web
@@ -422,16 +422,16 @@ jobs:
           docker network create --subnet 172.30.30.0/24 edge-ci > /dev/null
           stub() { # a backend that answers its name, the Host, the X-Game-Host and the X-Forwarded-For that reached it
             printf '%s\n' ':8080 {' "respond \"$1 {host} [{header.X-Game-Host}] {header.X-Forwarded-For}\"" '}' > "$dir/stub-$1"
-            docker run -d --name "staging-ci-$1" --network staging-ci --ip "$2" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" caddy:2.11 > /dev/null
+            docker run -d --name "staging-ci-$1" --network staging-ci --ip "$2" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
           }
           stub staging-web 172.30.20.3
           stub staging-server 172.30.20.4
           docker run -d --name staging-ci-caddy --network staging-ci --ip 172.30.20.2 -e SITE_DOMAIN=site.test \
-            -v "$dir/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir/staging.caddy:/etc/caddy/sites/staging.caddy:ro" -v "$dir:/certs:ro" caddy:2.11 > /dev/null
+            -v "$dir/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir/staging.caddy:/etc/caddy/sites/staging.caddy:ro" -v "$dir:/certs:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
           docker network connect edge-ci staging-ci-caddy
           curl_from() { # the network and address the request comes from, then curl's arguments
             net=$1 from=$2; shift 2
-            docker run --rm --network "$net" --ip "$from" curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 \
+            docker run --rm --network "$net" --ip "$from" mirror.gcr.io/curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 \
               --resolve staging.site.test:443:172.30.20.2 --resolve play-staging.site.test:443:172.30.20.2 "$@"
           }
           check() { # the address the request comes from, what must answer, curl's arguments
@@ -455,11 +455,11 @@ jobs:
           done
           # the edge-like network: Caddy answers there (refusing this visitor), the staging services cannot be reached
           edge_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "edge-ci").IPAddress}}' staging-ci-caddy)
-          got=$(docker run --rm --network edge-ci --ip 172.30.30.9 curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 --resolve "staging.site.test:443:$edge_ip" -o /dev/null -w '%{http_code}' https://staging.site.test/)
+          got=$(docker run --rm --network edge-ci --ip 172.30.30.9 mirror.gcr.io/curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 --resolve "staging.site.test:443:$edge_ip" -o /dev/null -w '%{http_code}' https://staging.site.test/)
           [ "$got" = 403 ] || { echo "Caddy on the edge-like network answered '$got', want 403"; exit 1; }
           for addr in 172.30.20.3 172.30.20.4; do
             rc=0
-            docker run --rm --network edge-ci curlimages/curl:8.11.1 -s --connect-timeout 3 -o /dev/null "http://$addr:8080/" || rc=$?
+            docker run --rm --network edge-ci mirror.gcr.io/curlimages/curl:8.11.1 -s --connect-timeout 3 -o /dev/null "http://$addr:8080/" || rc=$?
             # curl's own failure to connect (7) or its timeout (28); a docker error or a reply is not "cannot reach"
             [ "$rc" = 7 ] || [ "$rc" = 28 ] || { echo "$addr from the edge-like network: curl exit $rc, want 7 or 28"; exit 1; }
           done
