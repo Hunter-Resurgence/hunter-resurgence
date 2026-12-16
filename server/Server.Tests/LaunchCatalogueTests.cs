@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
@@ -761,6 +762,79 @@ public class LaunchCatalogueTests : StateTestBase
         Assert.Equal(status, reply.Status);
         Assert.Equal(status == 400 ? "launcher_too_old" : null, (string?)JsonNode.Parse(reply.Body)!["error"]);
         Assert.Equal(status == 200 ? "1:11" : "", Open());  // a refused start opens no hunt
+    }
+
+    static readonly byte[] Blob = [.. "HRPL"u8, 1, 0, 0, 0, 9, 9, 9, 9];  // any bytes: the server hands the file out, it never reads into it
+
+    string PayloadFileOf(byte[]? bytes)
+    {
+        var file = Path.Combine(tmp, "payload.bin");
+        if (bytes is not null) File.WriteAllBytes(file, bytes);
+        return file;
+    }
+
+    static JsonNode Body(Reply reply) => JsonNode.Parse(reply.Body)!;
+
+    [Fact]
+    public async Task EveryLaunchGetsItsOwnSeedAndLaunchIdAndNoPayloadWithoutTheSetting()
+    {
+        var first = Body(await Launch(null));
+        var second = Body(await Launch("lang=de_DE"));
+        foreach (var field in new[] { "seed", "launchId" })
+        {
+            Assert.Matches("\\A[0-9a-f]{32}\\z", (string)first[field]!);  // the launcher refuses anything but 32 hex digits for the seed and 1 to 63 printable characters for the id
+            Assert.NotEqual((string)first[field]!, (string)second[field]!);
+        }
+        Assert.NotEqual((string)first["seed"]!, (string)first["launchId"]!);
+        Assert.Null(first["payload"]);
+        Assert.Null(second["payload"]);
+    }
+
+    [Fact]
+    public async Task ASetPayloadIsNamedByItsVersionAndTheSha256OfTheWholeFileAndAnUnreadableOneIsNotNamed()
+    {
+        var named = Body(await Launch(null, prepare: () => state.LaunchPayload = new(PayloadFileOf(Blob), 7)))["payload"]!;
+        Assert.Equal((7L, Convert.ToHexStringLower(SHA256.HashData(Blob))), ((long)named["version"]!, (string)named["sha256"]!));
+        var reply = await Launch(null, prepare: () => state.LaunchPayload = new(Path.Combine(tmp, "gone.bin"), 7));
+        Assert.Equal(200, reply.Status);  // the start itself never fails for it
+        Assert.Null(Body(reply)["payload"]);
+    }
+
+    [Fact]
+    public void ALaunchIsLoggedWithItsAccountItsLaunchIdAndThePayload()
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, Catalogue(), LOCALE, TEXTURES, offline: false) { LaunchPayload = new(PayloadFileOf(Blob), 1) };
+        List<string> log = [];
+        var signIn = new SignIn(state, new SteamOpenId(new HttpClient())) { Log = log.Add };
+        var cookie = $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}";
+        var request = new Req("POST", "web.test", "/auth/launch", "", k => k switch { "X-Requested-With" => "x", "Cookie" => cookie, _ => null }, [], true);
+        var body = Body(signIn.Launch(request, new GameTokens(state.Store, "game.test")));
+        Assert.Matches($@"\Alaunch \S+ \S+ account {ME} launch id {body["launchId"]} payload {Convert.ToHexStringLower(SHA256.HashData(Blob))}\z", Assert.Single(log));
+        state.LaunchPayload = null;
+        signIn.Launch(request, new GameTokens(state.Store, "game.test"));
+        Assert.EndsWith(" payload none", log[^1]);
+    }
+
+    async Task<Reply> Fetch(string sha256, bool signedIn = true, byte[]? file = null)
+    {
+        await using var server = await Start();
+        if (file is not null) state.LaunchPayload = new(PayloadFileOf(file), 1);
+        List<(string, string)> headers = signedIn ? [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")] : [];
+        return await server.SendAsync("GET", "web.test", "/auth/payload/" + sha256, headers);
+    }
+
+    [Fact]
+    public async Task ThePayloadIsServedForItsOwnHashToASignedInPlayerOnly()
+    {
+        var sha = Convert.ToHexStringLower(SHA256.HashData(Blob));
+        var served = await Fetch(sha, file: Blob);
+        Assert.Equal(200, served.Status);
+        Assert.Equal("application/octet-stream", served.Headers.Single(h => h.Name == "Content-Type").Value);
+        Assert.Equal(Blob, served.Body);
+        Assert.Equal(404, (await Fetch(new string('0', 64), file: Blob)).Status);  // another hash
+        Assert.Equal(404, (await Fetch(sha.ToUpperInvariant(), file: Blob)).Status);  // the launcher sends lowercase
+        Assert.Equal(404, (await Fetch(sha)).Status);  // the setting is unset
+        Assert.Equal(401, (await Fetch(sha, signedIn: false, file: Blob)).Status);
     }
 
     [Fact]

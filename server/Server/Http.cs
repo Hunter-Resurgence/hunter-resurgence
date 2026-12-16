@@ -240,6 +240,18 @@ public sealed class RequestLog(bool console, string? missesPath, string? telemet
         }
     }
 
+    /// <summary>The line of a heartbeat that carries the heartbeat tag header (`X-Hun-T`, lowercase hex, docs/hr-core.md#the-heartbeat-tag): the account and the value, never checked; null without the header, the normal case. A value that is not 1 to 128 lowercase hex digits is not echoed.</summary>
+    public static string? TagLine(Req r, long account) => r.Header("X-Hun-T") is { } tag
+        ? $"heartbeat tag account {account} {(tag.Length is >= 1 and <= 128 && tag.All(c => c is >= '0' and <= '9' or >= 'a' and <= 'f') ? tag : "(not lowercase hex)")}" : null;
+
+    /// <summary>Writes <see cref="TagLine"/> to the console, once per heartbeat.</summary>
+    public void Tag(Req r, long account)
+    {
+        if (console && TagLine(r, account) is { } line)
+            lock (gate)
+                Console.WriteLine(line);
+    }
+
     /// <summary>A connect or heartbeat of <paramref name="account"/>: the account a page burst from the same address is put to (<see cref="PageBursts"/>).</summary>
     public void Seen(Req r, long account)
     {

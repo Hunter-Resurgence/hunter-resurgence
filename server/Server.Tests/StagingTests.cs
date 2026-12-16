@@ -112,6 +112,15 @@ public class StagingSettingsTests : IDisposable
     }
 
     [Fact]
+    public void AStagingFileMayHoldTheLaunchPayload()
+    {
+        On();
+        var staged = Staged();
+        staged["launch_payload"] = new JsonObject { ["file"] = "payload.bin", ["version"] = 1 };  // a public file and a number: no secret
+        Assert.Equal(1L, (long)Load(staged).Cfg["launch_payload"]!["version"]!);
+    }
+
+    [Fact]
     public void AProductionFileWithAPhotoStoreBlockLoadsAndAStagingFileAnEmptyTextOrNoneLoadsToo()
     {
         Environment.SetEnvironmentVariable(Staging.Variable, null);

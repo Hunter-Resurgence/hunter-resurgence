@@ -36,7 +36,7 @@ public static class ServerLaunchApi
     public const string Payload = "/auth/payload/";
 }
 
-/// <summary>The reply of <see cref="ServerLaunchApi.Launch"/>. <c>Seed</c> (32 hex digits), <c>LaunchId</c> (at most 63 ASCII characters) and <c>Payload</c> are sent only by a server that serves a payload; all null otherwise.</summary>
+/// <summary>The reply of <see cref="ServerLaunchApi.Launch"/>. <c>Seed</c> (32 hex digits), <c>LaunchId</c> (at most 63 ASCII characters) and <c>Payload</c> are optional: the community server sends the first two with every launch and the payload while its <c>launch_payload</c> setting names one; null otherwise (an older server).</summary>
 public sealed record ServerLaunch(string Url, string? Seed = null, string? LaunchId = null, ServerPayload? Payload = null);
 
 /// <summary>The payload of a launch: its version and the SHA-256 of its blob (lowercase hex), which <see cref="ServerLaunchApi.Payload"/> serves.</summary>

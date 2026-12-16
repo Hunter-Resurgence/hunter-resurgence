@@ -279,7 +279,7 @@ public static class Replay
             UnlimitedAmmo = (bool?)cfg["unlimited_ammo"] ?? false, UnlimitedFuel = (bool?)cfg["unlimited_fuel"] ?? false, InventoryCapacity = cfg["default_inventory_capacity"] is { } capacity ? Py.L(capacity) : State.DefaultInventoryCapacity,
             AvatarUploads = (string?)cfg["avatar_uploads"], AvatarSite = offline ? null : $"https://{S(cfg, "web_host")}",
             PlaytimeSince = cfg["playtime_since"] is { } since ? Py.L(since) : State.DefaultPlaytimeSince, GameDirect = (bool?)cfg["game_direct"] ?? false,
-            GameDirectMinLauncher = (string?)cfg["game_direct_min_launcher"] is { } min ? Version.Parse(min) : null, MinLauncher = (string?)cfg["min_launcher"] is { } minHunt ? Version.Parse(minHunt) : null, GameCompression = (bool?)cfg["game_compression"] ?? true, Donation = Donate.Of(cfg),
+            GameDirectMinLauncher = (string?)cfg["game_direct_min_launcher"] is { } min ? Version.Parse(min) : null, MinLauncher = (string?)cfg["min_launcher"] is { } minHunt ? Version.Parse(minHunt) : null, LaunchPayload = PayloadFile.Of(cfg["launch_payload"]), GameCompression = (bool?)cfg["game_compression"] ?? true, Donation = Donate.Of(cfg),
             RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0
         };
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);

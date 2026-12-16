@@ -1,4 +1,4 @@
-// Applies `harvest_gm_bonus`, `mission_reward_bonus`, `store_sales`, `referral`, `bug_bounty`, `daily_links`, `game_direct`, `game_direct_min_launcher`, `min_launcher`, `game_compression`, `rename_cooldown_days` and the `donate_` settings (as one set) of settings.json again when the file changes, so the operator schedules a bonus or a sale, sets a referral reward, turns direct mode on or off,
+// Applies `harvest_gm_bonus`, `mission_reward_bonus`, `store_sales`, `referral`, `bug_bounty`, `daily_links`, `game_direct`, `game_direct_min_launcher`, `min_launcher`, `launch_payload`, `game_compression`, `rename_cooldown_days` and the `donate_` settings (as one set) of settings.json again when the file changes, so the operator schedules a bonus or a sale, sets a referral reward, turns direct mode on or off,
 // turns the launcher's decompression patch off, or changes a donation address or the Donate page's threshold, without a restart
 // (docs/server.md#harvest-gm-bonus, docs/server.md#store-sales, docs/server.md#referrals, docs/server.md#the-game-without-the-player-kit, docs/server.md#donate).
 // It polls the file's time and size instead of a FileSystemWatcher: the server's container has the folder bind-mounted, and an editor that replaces the file (a new inode)
@@ -19,7 +19,7 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
         appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
         appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedGuard = GuardJson(state.Guard.Config).ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    string? appliedLinks = state.DailyLinksJson;
+    string? appliedLinks = state.DailyLinksJson, appliedPayload = state.LaunchPayload?.ToJson().ToJsonString();
     string? lastError;
 
     /// <summary>The session guard's settings as one value: the rules and the website's addresses are read, compared and published together (a request never sees the new peers with the old rules).</summary>
@@ -49,6 +49,8 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
             Apply("min_launcher", "minimum launcher", () => Settings.ParseLauncherVersion(root, "min_launcher")?.ToString(3) is { } min ? JsonValue.Create(min) : null,
                 n => state.MinLauncher = n is null ? null : Version.Parse((string)n!), ref appliedMinHunt,
                 n => $"min_launcher: {(string?)n ?? "none"}, read from {file}");
+            Apply("launch_payload", "launch payload", () => PayloadFile.Parse(root, Path.GetDirectoryName(Path.GetFullPath(file))!)?.ToJson(), n => state.LaunchPayload = PayloadFile.Of(n), ref appliedPayload,
+                n => $"launch_payload: {(n is null ? "none" : $"{(string)n["file"]!} version {(long)n["version"]!}")}, read from {file}");
             string? minRefused = null;
             try { Settings.ParseLauncherVersion(root, "game_direct_min_launcher"); }
             catch (InvalidDataException e) { minRefused = e.Message; }

@@ -52,6 +52,7 @@ public sealed class Settings
         cfg["game_direct"] = ParseGameDirect(root);  // whether GET /stats/game announces it, read again by GmBonusWatch
         cfg["game_direct_min_launcher"] = ParseLauncherVersion(root, "game_direct_min_launcher")?.ToString(3);  // the oldest launcher it is announced to, read again by GmBonusWatch; unset: every requester
         cfg["min_launcher"] = ParseLauncherVersion(root, "min_launcher")?.ToString(3);  // the oldest launcher allowed to start a hunt, read again by GmBonusWatch; unset: every launcher
+        cfg["launch_payload"] = PayloadFile.Parse(root, baseDir)?.ToJson();  // optional: the signed payload a launch names and GET /auth/payload/<sha256> serves (PayloadFile.cs), read again by GmBonusWatch; unset: none
         cfg["game_compression"] = ParseGameCompression(root);  // false: GET /stats/game turns the launcher's decompression patch off, read again by GmBonusWatch
         cfg["rename_cooldown_days"] = ParseRenameCooldown(root);  // days between a player's own renames and for which the handle he left stays his, read again by GmBonusWatch
         cfg["session_rules"] = ParseSessionRules(root);  // what each rule of the session guard does (SessionGuard.cs), read again by GmBonusWatch

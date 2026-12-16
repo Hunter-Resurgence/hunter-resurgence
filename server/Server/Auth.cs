@@ -790,7 +790,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
                 return signedOut;
             }
             then?.Invoke(session!);
-            return Json(200, new JsonObject { ["url"] = url });
+            return Json(200, LaunchBody(account, url));
         }
         if (F("tutorial") is { Length: > 0 } tutorial)
         {
@@ -827,6 +827,28 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var reply = Url(joined);
         if (reply.Status != 200) state.LeaveGame(account);  // the launch lost to a Sign out everywhere: the player leaves the host's list too
         return reply;
+    }
+
+    /// <summary>The 200 reply of <see cref="Launch"/> (docs/hr-core.md#what-a-server-implements): the URL, a fresh `seed` (16 random bytes, 32 hex digits) and `launchId` (16 random bytes, 32 hex digits), and the `payload` (`version`, `sha256` of the whole file)
+    /// while `launch_payload` is set and its file reads. One log line says which launch got which payload.</summary>
+    JsonObject LaunchBody(long account, string url)
+    {
+        var launchId = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
+        var body = new JsonObject { ["url"] = url, ["seed"] = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), ["launchId"] = launchId };
+        string? sha256 = null;
+        if (state.LaunchPayload is { } file && file.Read() is { } blob)
+            body["payload"] = new JsonObject { ["version"] = file.Version, ["sha256"] = sha256 = blob.Sha256 };
+        Log($"launch {now():u} account {account} launch id {launchId} payload {sha256 ?? "none"}");
+        return body;
+    }
+
+    /// <summary>GET /auth/payload/&lt;sha256&gt;: the bytes of the `launch_payload` file when the hash is its own, for the launch that named it. 401 signed out, 404 for another hash and while the setting is unset or its file does not read.</summary>
+    public Reply Payload(Req r)
+    {
+        if (Account(r) is null) return Json(401, new JsonObject { ["error"] = "signed out" });
+        return state.LaunchPayload?.Read() is { } blob && blob.Sha256 == r.Path["/auth/payload/".Length..]
+            ? new(200, [("Content-Type", "application/octet-stream"), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff")], blob.Bytes, "auth")
+            : Json(404, new JsonObject { ["error"] = "unknown" });
     }
 
     /// <summary>POST /auth/lodge_join: the launcher of a joiner says whether the game it started for a join has every lodge patch applied (<see cref="State.SetLodgeJoin"/>): a form with `session` (the join's session token of the launch URL) and `ok` (1 or 0). `{lodge_join}`: true when the report was taken (the cookie's account is a joiner of a game and `session` is its current join's), false otherwise; 400 from outside this server's pages, 401 signed out.</summary>

@@ -156,6 +156,8 @@ A few bytes the game's heartbeat may carry to show the server that it runs with 
 
 A tagger is `u32 stdcall (u32 number, const u8 *body_sha256, u8 *out, u32 cap)`: it writes the tag of heartbeat `number`, whose body hashes to the 32 bytes at `body_sha256`, into `out` (room for `cap` bytes) and returns its length, 0 for no tag. The DLL's export `hr_tag` (cdecl, the same arguments) calls the registered tagger, and answers 0 when there is none. Without a payload nothing registers one, so every heartbeat goes without a tag: a server must take a missing tag as the normal case of a build without a payload key.
 
+A tag travels as the request header `X-Hun-T` (lowercase hex) of the heartbeat. The server logs it once per heartbeat with the account and answers the heartbeat as it does without it; it does not check it, and a heartbeat without the header is the normal case and logs nothing ([server.md](server.md#the-launch-payload)).
+
 ## When something fails
 
 | Case | What happens | The player sees |
@@ -175,9 +177,9 @@ A refusal is logged as `The direct start was refused, the start fails: <why>` (f
 
 ## What a server implements
 
-Today's server sends none of this, so every start takes the no-payload path.
+The server sends the first two fields with every launch and the third while its `launch_payload` setting names a payload ([server.md](server.md#the-launch-payload)); a launcher against an older server takes the no-payload path.
 
-The 200 reply of `POST /auth/launch` (`ServerLaunch`, `src/Services/Contracts/ServerCatalogApi.cs`) may carry, besides `url`:
+The 200 reply of `POST /auth/launch` (`ServerLaunch`, `src/Services/Contracts/ServerCatalogApi.cs`) carries, besides `url`:
 
 | Field | |
 |---|---|
@@ -185,7 +187,7 @@ The 200 reply of `POST /auth/launch` (`ServerLaunch`, `src/Services/Contracts/Se
 | `launchId` | 1 to 63 printable ASCII characters: the block's `launch_id` |
 | `payload` | `{"version": <n>, "sha256": "<64 lowercase hex digits>"}`: the blob to fetch; the DLL checks the blob's own version, not this one |
 
-All three are optional. A malformed one refuses the start (`Launch.Failed`); the game is never started half-configured. A launcher whose DLL accepts no payload (`AcceptsPayload`) neither checks nor fetches the named payload.
+All three are optional for the launcher. A malformed one refuses the start (`Launch.Failed`); the game is never started half-configured. A launcher whose DLL accepts no payload (`AcceptsPayload`) neither checks nor fetches the named payload.
 
 The blob: `GET /auth/payload/<sha256>` with the session cookie answers 200 with its bytes. The launcher (`ServerServersService`) tries 3 times, waiting 1 s and then 2 s; a transport error, a timeout, a status other than 2xx or a body of another SHA-256 fails an attempt. The last blob fetched is kept in memory by its hash, so starting again with the same payload makes no request. When all three fail the start is refused with `Launch.Failed` and the log says `The payload <sha256> could not be fetched (<reason>), the start is refused`.
 

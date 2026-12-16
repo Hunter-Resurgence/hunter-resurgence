@@ -540,6 +540,18 @@ public class AccountRequestTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestAHeartbeatWithTheTagHeaderIsAnsweredAsOneWithoutAndTheHeaderIsLogged()
+    {
+        var plain = await server.SendAsync("POST", "gameserver.test", Replay.HEARTBEAT, [("X-Hun-Session", tokenB)], "{}"u8.ToArray());
+        var tagged = await server.SendAsync("POST", "gameserver.test", Replay.HEARTBEAT, [("X-Hun-Session", tokenB), ("X-Hun-T", "0a1b2c")], "{}"u8.ToArray());
+        Assert.Equal((200, "state", Encoding.ASCII.GetString(plain.Body)), (tagged.Status, tagged.Source, Encoding.ASCII.GetString(tagged.Body)));
+        Req Rq(string? tag) => new("POST", "gameserver.test", Replay.HEARTBEAT, "", k => k == "X-Hun-T" ? tag : null, [], true);
+        Assert.Equal($"heartbeat tag account {ME} 0a1b2c", RequestLog.TagLine(Rq("0a1b2c"), ME));
+        Assert.Null(RequestLog.TagLine(Rq(null), ME));  // no header: the normal case, nothing logged
+        Assert.EndsWith("(not lowercase hex)", RequestLog.TagLine(Rq("not\u00a0hex"), ME));  // never echoed
+    }
+
+    [Fact]
     public async Task TestNoTokenOrAnUnknownOneGetsTheExpiredTokenReply()
     {
         foreach (var token in new string?[] { null, "0000", state.Store.CreateToken(ME, TimeSpan.FromSeconds(-1)) })

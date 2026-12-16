@@ -953,6 +953,9 @@ public sealed partial class State
     /// <summary>settings.json `min_launcher`: <c>POST /auth/launch</c> refuses a launcher below this version, or one that names none (docs/server.md#the-minimum-launcher); null: every launcher may start a hunt. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile Version? MinLauncher;
 
+    /// <summary>settings.json `launch_payload`: the payload file <c>POST /auth/launch</c> names and <c>GET /auth/payload/&lt;sha256&gt;</c> serves (docs/hr-core.md#what-a-server-implements); null: none. Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
+    public volatile PayloadFile? LaunchPayload;
+
     /// <summary>settings.json `donate_*` (<see cref="Donate"/>): what GET /account/donate answers from. Replaced whole, never changed in place; set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile JsonObject Donation = Donate.Of([]);
 

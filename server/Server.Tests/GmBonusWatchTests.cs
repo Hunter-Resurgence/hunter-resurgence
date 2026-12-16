@@ -288,6 +288,25 @@ public class GmBonusWatchTests : StateTestBase
     }
 
     [Fact]
+    public void TheLaunchPayloadIsReadAgainAndAWrongValueKeepsTheOneInForce()
+    {
+        var watch = Start(0);
+        Assert.Null(state.LaunchPayload);
+        Write("""{"launch_payload": {"file": "payload.bin", "version": 3}}""");
+        watch.Check();
+        Assert.Equal(new PayloadFile(Path.Combine(tmp, "payload.bin"), 3), state.LaunchPayload);  // relative to the settings file
+        Assert.Equal($"launch_payload: {Path.Combine(tmp, "payload.bin")} version 3, read from {SettingsFile}", Assert.Single(log));
+        Write("""{"launch_payload": {"file": "payload.bin"}}""");
+        watch.Check();
+        Assert.Equal(new PayloadFile(Path.Combine(tmp, "payload.bin"), 3), state.LaunchPayload);
+        Assert.StartsWith("launch_payload: not applied", log[^1]);
+        Write("{}");
+        watch.Check();
+        Assert.Null(state.LaunchPayload);
+        Assert.Equal($"launch_payload: none, read from {SettingsFile}", log[^1]);
+    }
+
+    [Fact]
     public void TheMinimumLauncherOfAHuntIsReadAgainAndAWrongValueKeepsTheOneInForce()
     {
         var watch = Start(0);
