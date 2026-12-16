@@ -64,6 +64,10 @@ mod exports {
             compression: snap.flags & flags::COMPRESSION != 0,
             reporter_off: snap.flags & flags::REPORTER_OFF != 0,
             dlls_clean: snap.flags & flags::DLLS_CLEAN != 0,
+            content: patches::content_folder::resolve(
+                std::env::var_os("LOCALAPPDATA"),
+                snap.flags & flags::STAGING != 0,
+            ),
         };
         let mut game = InProcGame::new(snap.entry, &snap.entry_bytes[..5]);
         if !patches::apply_all(&mut game, &start, &mut |id, line| shared.report(id, line)) {

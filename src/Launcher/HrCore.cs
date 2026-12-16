@@ -35,6 +35,8 @@ public static class HrCore
         public const uint ReporterOff = 8;
         /// <summary>The crash reporter's two DLLs are the clean files.</summary>
         public const uint DllsClean = 16;
+        /// <summary>The staging profile: hr_core reads its content folder (<c>hunter-resurgence-staging\content</c>, <see cref="LauncherProfile.Folder"/>).</summary>
+        public const uint Staging = 32;
     }
 
     /// <summary>The block's <c>status</c>: the launcher waits for anything but <see cref="Pending"/> and <see cref="Running"/>.</summary>
@@ -188,6 +190,7 @@ public static class HrCore
             case ("crash_redirect", 'a'): log?.LogInformation("The game's crash reporter is redirected to {Host}", host); return;
             case ("crash_redirect", 'n'): log?.LogWarning("The game's crash reporter stays off, the game starts as it is: {Why}", why); return;
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
+            case ("content_folder", 'o'): log?.LogInformation("The game's content folder patch is off (no content folder)"); return;
         }
         if (Templates.TryGetValue(id, out var t) && kind is 'a' or 'n')
         {
@@ -222,6 +225,7 @@ public static class HrCore
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),
         ["decompression"] = ("The game's decompression patch is applied", "The game's decompression patch is not applied, the game starts without it: {Why}"),
+        ["content_folder"] = ("The game's content folder patch is applied", "The game's content folder patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };

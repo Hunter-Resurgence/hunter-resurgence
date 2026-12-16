@@ -8,6 +8,7 @@ use crate::game::Game;
 
 pub mod coat_table;
 pub mod confirm_score;
+pub mod content_folder;
 pub mod crash_redirect;
 pub mod decompression;
 pub mod dog_answer;
@@ -43,6 +44,8 @@ pub struct Start<'a> {
     pub compression: bool,
     pub reporter_off: bool,
     pub dlls_clean: bool,
+    /// The content folder, from the player's local application data (`content_folder::resolve`).
+    pub content: content_folder::Folder,
 }
 
 pub struct Direct<'a> {
@@ -193,6 +196,15 @@ pub fn apply_all(
             );
         }
     }
+    match &start.content {
+        Ok(Some(folder)) => tell(
+            report,
+            "content_folder",
+            content_folder::ContentFolder::KNOWN.apply(game, folder),
+        ),
+        Ok(None) => report("content_folder", Line::Off),
+        Err(why) => report("content_folder", Line::NotApplied(why)),
+    }
     tell(report, "log_lock", log_lock::LogLock::KNOWN.apply(game));
     true
 }
@@ -260,7 +272,12 @@ mod tests {
             shot_weapon_name::ShotWeaponName,
             spawn_fuel::SpawnFuel,
         );
-        assert_eq!(fixes.len(), 20);
+        fixes.push(fix(
+            "content_folder",
+            content_folder::ContentFolder::KNOWN.checks,
+            |g| content_folder::ContentFolder::KNOWN.apply(g, b"C:\\content"),
+        ));
+        assert_eq!(fixes.len(), 21);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes

@@ -131,7 +131,8 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     {
         LodgePatches = Tampered = false;
         var flags = (direct is null ? 0 : HrCore.Flag.Direct) | (Frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0)
-            | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0);
+            | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0)
+            | (LauncherProfile.Current.Staging ? HrCore.Flag.Staging : 0);
         var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now), log, dll);
         (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
         return (outcome.Resumed, outcome.Refused, outcome.CrashRedirected);
