@@ -26,6 +26,9 @@ public sealed record ClientCopy(int Id, int Parent, string? CommandLine, DateTim
     /// </summary>
     public bool Unreadable => ExitCode is null;
 
+    /// <summary>The WMI row (parent, command line, start) was taken by id alone because the process's own start could not be read (#1552): good for the report, never for deciding whose a copy is (#1829).</summary>
+    public bool ByIdOnly { get; init; }
+
     /// <summary>The copy has an exit code: it is over, whatever still lists it (its handles may still be open: only a helper's are no reason to refuse, see <see cref="Stuck"/>).</summary>
     public bool Exiting => ExitCode is { } code && code != ClientCopies.StillActive;
 
@@ -67,22 +70,23 @@ public static class ClientCopies
             {
                 var start = GameFiles.StartTime(p);
                 var why = WhyNoRow(details, p.Id, start);
-                return Copy(p.Id, why is null ? details[p.Id] : default, modules ? Overlays(p) : null, endDenied ?? TerminateDenied) with { NoRow = why };
+                return Copy(p.Id, why is null ? details[p.Id] : default, modules ? Overlays(p) : null, endDenied ?? TerminateDenied) with { NoRow = why, ByIdOnly = why is null && start is null };
             })];
         }
         finally { foreach (var p in all) p.Dispose(); }
     }
 
-    /// <summary>The WMI row belongs to the process: both started at the same time (Windows reuses ids: a helper that went between the two lists could hand its row, with its <c>--type=</c>, to a new game). A process start that cannot be read (#1552: Windows refuses the process) is no proof against the row, which was read milliseconds before: it is kept by id. A start the row lacks: the row is dropped.</summary>
-    internal static bool SameProcess(DateTime? wmiStart, DateTime? processStart) => wmiStart is { } a && (processStart is not { } b || (a - b).Duration() < TimeSpan.FromSeconds(2));
 
-    /// <summary>Whether a process created at <paramref name="process"/> (its handle's creation time) is the one a WMI row says started at <paramref name="row"/>: both known and equal at the row's precision (a microsecond). No missing time, no tolerance (#1829): an id that went to another process is never taken for the one read.</summary>
-    internal static bool SameCreation(DateTime? row, DateTime? process) => row is { } a && process is { } b && (a - b).Duration() < TimeSpan.FromTicks(10);
+    /// <summary>Whether a process created at <paramref name="process"/> (its handle's creation time) is the one a WMI row says started at <paramref name="row"/>: both known and in the same microsecond, the row's precision (equal buckets, not a distance: the last tick of the previous microsecond is another time). No missing time, no tolerance (#1829): an id that went to another process is never taken for the one read.</summary>
+    internal static bool SameCreation(DateTime? row, DateTime? process) => row is { } a && process is { } b && a.Ticks / 10 == b.Ticks / 10;
+
+    /// <summary>The WMI row belongs to the process: both started in the same microsecond (Windows reuses ids: a helper that went between the two lists could hand its row, with its <c>--type=</c>, to a new game). A process start that cannot be read (#1552: Windows refuses the process) is no proof against the row, which was read milliseconds before: it is kept by id, for the report only (<see cref="ClientCopy.ByIdOnly"/>). A start the row lacks: the row is dropped.</summary>
+    static bool RowIsOf(DateTime? wmiStart, DateTime? processStart) => wmiStart is not null && (processStart is null || SameCreation(wmiStart, processStart));
 
     /// <summary>Why the WMI row of <paramref name="id"/> is not used for it (null: it is).</summary>
     static string? WhyNoRow(IReadOnlyDictionary<int, (int Parent, string? CommandLine, DateTime? Started, int? Session)> details, int id, DateTime? processStart) =>
         !details.TryGetValue(id, out var row) ? "WMI lists no row for it"
-        : SameProcess(row.Started, processStart) ? null
+        : RowIsOf(row.Started, processStart) ? null
         : row.Started is null ? "its WMI row has no start time" : $"its WMI row started at {row.Started:HH:mm:ss}Z, the process at {processStart:HH:mm:ss}Z (a reused id)";
 
     static ClientCopy Copy(int id, (int Parent, string? CommandLine, DateTime? Started, int? Session) d, IReadOnlyList<string>? overlays, Func<int, bool> endDenied)

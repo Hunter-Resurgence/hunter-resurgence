@@ -535,42 +535,11 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     bool Blocks(string exe, bool peek = false) => (peek ? blocksReadOnly ?? isRunning : blocks ?? isRunning)(exe);
 
-    /// <summary>The games this launcher started since it opened; after a restart the last run of runs.json with the process's own creation and exit times (#1829), so that a reopened launcher knows its own leftovers too. A record without both times (an older launcher's, or a run whose exit the process could not tell) names no finished run: nothing is taken for its leftover.</summary>
-    IReadOnlyList<GameOwner.PastGame> PastGames()
-    {
-        var past = owner.Past;
-        if (past.Count > 0 || history is null) return past;
-        return history.Load() is { Count: > 0 } runs && runs[^1] is { Pid: { } pid, Created: { } created, Exited: { } exited } ? [new(pid, created.UtcDateTime, exited.UtcDateTime)] : [];
-    }
-
     /// <summary>
-    /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812): a browser helper (<c>--type=</c>, no window) that is a child of that game's process (<c>Parent</c>) and started between that process's creation and exit,
-    /// and what such a helper started in turn, which must have started in the same time and after the helper itself (#1829). By parent and time, never by name alone: another launcher's game, Steam's or the player's own has other parents, and a process that was given
-    /// the game's id after it had exited started after its exit.
+    /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812, #1829): ownership this launcher process saw while it held the game's handle (<see cref="GameOwner.OwnLeftovers"/>). What an earlier run of the launcher left (runs.json
+    /// names a process id and wall times only) is never one: after a restart, or once a game's handle is closed without its helpers having been verified, a copy is another's.
     /// </summary>
-    IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all)
-    {
-        // a finished game's id that a process that is not the recorded one holds now (another game that was given it, however the clock stands) voids the attribution: nothing is left to tell its helpers from that game's
-        var past = PastGames().Where(p => p.End is null || !all.Any(c => c.Id == p.Pid && !c.Exiting && !ClientCopies.SameCreation(c.Started, p.Start))).ToList();
-        if (past.Count == 0) return [];
-        var now = DateTime.UtcNow;
-        var found = new List<(ClientCopy Copy, GameOwner.PastGame Run)>();
-        for (var grew = true; grew;)
-        {
-            grew = false;
-            foreach (var c in all)
-            {
-                if (c.Type is null || c.HasWindow || c.Started is not { } s || found.Any(f => f.Copy.Id == c.Id)) continue;
-                bool Inside(GameOwner.PastGame p) => s >= p.Start && s <= (p.End ?? now);
-                var run = past.FirstOrDefault(p => c.Parent == p.Pid && Inside(p));
-                if (run is null && found.FirstOrDefault(f => f.Copy.Id == c.Parent && s >= f.Copy.Started && Inside(f.Run)) is { Copy: not null } parent) run = parent.Run;
-                if (run is null) continue;
-                found.Add((c, run));
-                grew = true;
-            }
-        }
-        return [.. found.Select(f => f.Copy)];
-    }
+    IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all) => owner.OwnLeftovers(all);
 
     /// <summary>Whether a copy blocks that is not a leftover of this launcher's own game; true too when the copies cannot be listed and this launcher's own game does not run (nothing is then known to be the launcher's). The own game that runs, and the helpers verified as its leftovers, never count.</summary>
     bool ForeignBlocks(string exe)
@@ -708,6 +677,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 // the run ends when the process held has exited
             } while (game.ExitCode() is null && await Delay(step));
             LogMemory(game, true);
+            // #1829: the game's handle is still open, so its id is nobody else's: the helpers it left are verified as its own now, the only ones Close the game may end later (the process list is a WMI query)
+            if (copies is not null) owner.Verify(game, await Task.Run(() => copies(g.ClientExe)));
             var (code, elapsed) = (game.ExitCode(), ran.Elapsed);
             // a short run that quit normally (the log shows a hunt, then WM_CLOSE or the game's own exit) is not a failure
             var quit = code == 0 && window && elapsed < TimeSpan.FromSeconds(60) && dir is not null ? GameLog.QuitCleanly(dir, at) : null;
@@ -718,7 +689,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             var verdict = held.Connection == "direct" && !skipVerdict ? DirectMode.Verdict(dir is null ? null : GameLog.Connect(dir, at), code, elapsed, read, dir is not null && GameLog.ReplyCut(dir, at)) : null;
             // what decides between the usual causes, once, for a direct session that did not connect: never a proxy's name
             var setup = verdict?.Connected == false ? winHttp?.Invoke() : null;
-            var run = LastRun = new GameRun(at, elapsed, code, window, mode, quit, held.Connection, held.Patch, verdict?.Text, verdict?.Evidence, held.Preflight, read?.Status, read?.ErrorText, setup, held.CrashRedirected, held.Renderer?.Text, game.Id is 0 ? null : game.Id, game.Created, game.Exited);
+            var run = LastRun = new GameRun(at, elapsed, code, window, mode, quit, held.Connection, held.Patch, verdict?.Text, verdict?.Evidence, held.Preflight, read?.Status, read?.ErrorText, setup, held.CrashRedirected, held.Renderer?.Text, game.Id is 0 ? null : game.Id);
             history?.Add(run);
             log?.LogInformation("Game exited: code {Code}, {Seconds} s, window seen {Window}", code?.ToString() ?? "unknown", (int)elapsed.TotalSeconds, window);
             if (verdict is not null) log?.LogInformation("The direct session connected: {Connected} ({Evidence})", verdict.Text, verdict.Evidence);

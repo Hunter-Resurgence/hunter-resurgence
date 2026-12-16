@@ -10,16 +10,12 @@ public sealed class GameOwner
     public static GameOwner Launcher { get; } = new();
 
     GameProcess? game;
-    readonly List<Entry> entries = [];
+    readonly List<GameProcess> entries = [];
+    readonly List<(int Id, DateTime Started)> verified = [];
     readonly object gate = new();
 
-    sealed class Entry(GameProcess process)
-    {
-        public readonly GameProcess Process = process;
-        public readonly int Pid = process.Id;
-    }
-
-    /// <summary>One game this launcher started: its process id and when it ran (UTC, from the process's own creation and exit times; <paramref name="End"/> null only while the launcher still holds it running). The copies of the exe whose parent is that process and that started in that time are its leftover children (its browser helpers), the only other processes the launcher may end: a child cannot start before its parent exists nor after it has exited, so a process that gets the same id later is outside the time.</summary>
+    /// <summary>One game this launcher holds a handle to: its process id and when it ran (UTC, from the process's own creation and exit times; <paramref name="End"/> null while it runs). While the handle is open the id cannot go to another process, so the copies of the exe
+    /// whose parent is that process and that started in that time are its leftover children (its browser helpers), the only other processes the launcher may end: a child cannot start before its parent exists nor after it has exited.</summary>
     public sealed record PastGame(int Pid, DateTime Start, DateTime? End);
 
     /// <summary>The latest start's game becomes the launcher's own (the one before it has ended, or was disposed by the Steam retry).</summary>
@@ -29,12 +25,15 @@ public sealed class GameOwner
         if (started.Id == 0) return;
         lock (gate)
         {
-            entries.Add(new(started));
+            entries.Add(started);
             if (entries.Count > 5) entries.RemoveAt(0);
         }
     }
 
-    /// <summary>The games this launcher started since it opened, oldest first, each with the creation and exit times the process itself says (read from its handle before the handle was closed). A game whose creation time is unknown, or that has ended without a readable exit time, is not listed (#1829): no wall-clock time stands in for the process's own, so nothing is taken for its leftover.</summary>
+    /// <summary>
+    /// The games this launcher started since it opened whose handle it still holds, oldest first, each with the creation and exit times the process itself says (read from its handle). Only these name a process: once the handle is closed the id may go to another program
+    /// (and a clock that was set back cannot be told from that by times), so a disposed game, one whose creation time is unknown and one that ended without a readable exit time are not listed (#1829): no wall-clock time stands in for the process's own.
+    /// </summary>
     public IReadOnlyList<PastGame> Past
     {
         get
@@ -42,15 +41,71 @@ public sealed class GameOwner
             lock (gate)
             {
                 var past = new List<PastGame>();
-                foreach (var e in entries)
+                foreach (var p in entries)
                 {
-                    if (e.Process.Created is not { } created) continue;
-                    if (!e.Process.Gone) past.Add(new(e.Pid, created, null));
-                    else if (e.Process.Exited is { } exited) past.Add(new(e.Pid, created, exited));
+                    if (p.Disposed.IsCancellationRequested || p.Created is not { } created) continue;
+                    if (!p.Gone) past.Add(new(p.Id, created, null));
+                    else if (p.Exited is { } exited) past.Add(new(p.Id, created, exited));
                 }
                 return past;
             }
         }
+    }
+
+    /// <summary>
+    /// Records the leftover helpers of <paramref name="game"/> among <paramref name="all"/> as this launcher's own, while its handle is still open (call it before disposing): they stay own after the handle is closed, each by its id and exact creation time. Nothing that
+    /// was not seen this way (a game of an earlier launcher run known only from runs.json, a process that got the id later) is ever ended.
+    /// </summary>
+    public void Verify(GameProcess game, IReadOnlyList<ClientCopy> all)
+    {
+        if (game.Disposed.IsCancellationRequested || game.Created is not { } created || game.Gone && game.Exited is null) return;
+        var found = Leftovers([new(game.Id, created, game.Gone ? game.Exited : null)], all);
+        lock (gate)
+        {
+            foreach (var c in found)
+                if (!IsVerified(c)) verified.Add((c.Id, c.Started!.Value));
+            if (verified.Count > 50) verified.RemoveRange(0, verified.Count - 50);
+        }
+    }
+
+    bool IsVerified(ClientCopy c)
+    {
+        lock (gate) return verified.Any(v => v.Id == c.Id && ClientCopies.SameCreation(c.Started, v.Started));
+    }
+
+    /// <summary>
+    /// The copies of the exe among <paramref name="all"/> that are leftovers of a game this launcher started (#1812, #1829): the helpers (<c>--type=</c>, no window) of a game whose handle is held (<see cref="Past"/>) by parent and time, and what such a helper started in turn
+    /// (after it), and the ones <see cref="Verify"/> recorded. A copy whose WMI row was taken by id alone (<see cref="ClientCopy.ByIdOnly"/>) is never one.
+    /// </summary>
+    public IReadOnlyList<ClientCopy> OwnLeftovers(IReadOnlyList<ClientCopy> all)
+    {
+        var held = Leftovers(Past, all);
+        return [.. held.Concat(all.Where(c => Usable(c) && !held.Contains(c) && IsVerified(c)))];
+    }
+
+    static bool Usable(ClientCopy c) => c.Type is not null && !c.HasWindow && c.Started is not null && !c.ByIdOnly;
+
+    static IReadOnlyList<ClientCopy> Leftovers(IReadOnlyList<PastGame> past, IReadOnlyList<ClientCopy> all)
+    {
+        if (past.Count == 0) return [];
+        var now = DateTime.UtcNow;
+        var found = new List<(ClientCopy Copy, PastGame Run)>();
+        for (var grew = true; grew;)
+        {
+            grew = false;
+            foreach (var c in all)
+            {
+                if (!Usable(c) || found.Any(f => f.Copy.Id == c.Id)) continue;
+                var s = c.Started!.Value;
+                bool Inside(PastGame p) => s >= p.Start && s <= (p.End ?? now);
+                var run = past.FirstOrDefault(p => c.Parent == p.Pid && Inside(p));
+                if (run is null && found.FirstOrDefault(f => f.Copy.Id == c.Parent && s >= f.Copy.Started && Inside(f.Run)) is { Copy: not null } parent) run = parent.Run;
+                if (run is null) continue;
+                found.Add((c, run));
+                grew = true;
+            }
+        }
+        return [.. found.Select(f => f.Copy)];
     }
 
     /// <summary>The own game while it runs; null when none was started or it has ended.</summary>
