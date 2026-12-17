@@ -250,9 +250,9 @@ const ROE: Record = Record {
     coat: true,
 };
 
-/// Where the antler features of each species are filed (`CAnimalPopulationManager::LoadAnimalFeatures`): the shipped code takes the species' value from its type file
-/// (`mov eax,[esp+20h]; mov ebp,[eax+4]`), which a species built on the moose or the roe deer keeps at its base's (8, 11): its antlers then replaced the base's and its own
-/// id had no antler maker (the game crashes on the first such bull or buck). The species' own id instead (`mov ebp,[eax]; dec ebp`), the same value for every game species.
+/// Where the game files the antler features of each species when it loads them: the shipped code takes the species' key from its type file, which a species built on the moose or the roe deer keeps at its base's, so its
+/// antlers replaced the base's and its own id had no antler maker (the game crashes on the first such bull or buck). The key is the species' own id instead, the same value for every game species. Written whenever a species
+/// with places that compare ids from data is applied (the reindeer's species then also files its features under its own id, which changes nothing for it).
 const FEATURE_AT: u32 = 2560714;
 const FEATURE_EXPECT: &str = "8B 44 24 20 8B 68 04";
 const FEATURE_NEW: &str = "8B 44 24 20 8B 28 4D";
