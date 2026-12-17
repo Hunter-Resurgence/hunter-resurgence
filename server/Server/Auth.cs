@@ -781,7 +781,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var under = Store.Credential.OfCookie(CookieOf(r, SessionCookie)!);
         var signedOut = Json(401, new JsonObject { ["error"] = "signed out" });
         // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued
-        Reply Url(string? session = null, Action<string>? then = null, bool? hostContent = null)
+        Reply Url(string? session = null, Action<string>? then = null, bool? hostContent = null, bool evening = false)
         {
             state.NoteLanguage(account, F("lang"));  // the toasts of this launch speak it
             if (tokens.LaunchUrl(account, session, F("lang"), under) is not { } url)
@@ -790,7 +790,9 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
                 return signedOut;
             }
             then?.Invoke(session!);
-            return Json(200, hostContent is { } content ? new JsonObject { ["url"] = url, ["host_content"] = content } : new JsonObject { ["url"] = url });
+            var reply = hostContent is { } content ? new JsonObject { ["url"] = url, ["host_content"] = content } : new JsonObject { ["url"] = url };
+            if (evening) reply["day_end"] = false;  // the launcher has the game's end of day moved past midnight
+            return Json(200, reply);
         }
         if (F("tutorial") is { Length: > 0 } tutorial)
         {
@@ -810,17 +812,19 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         fields.AddRange([("time", time), ("loadout_id", loadout)]);
         if (StatsApi.LauncherOf(r.Header("User-Agent")) is { } launcher) fields.Add(("launcher", launcher));  // digits and dots: the hunt's row keeps it (#1447)
         fields.Add(("connection_why", F("connection_why")));  // the launcher's reason for its connection, kept with the hunt when State.NoteLaunch accepts it (#1489); `connection` is what the launcher expects, the connect records the real one
+        // a hunt of its own or a hosted game on a reserve of a running event with start hours: the game's end of day goes (a joiner follows the host's game)
+        var evening = !join && state.EventHoursOn(long.Parse(reserve));
         if (mp == "")
         {
             fields.Add(("reserve", reserve));
             state.NoteLaunch(account, Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}"))), r);
-            return Url();
+            return Url(evening: evening);
         }
         foreach (var key in join ? new[] { "network_id", "password", "host_tent", "species_content" } : ["reserve", "name", "description", "language", "public_game", "free_players", "hs_min", "hs_max", "password", "max_players"])
             fields.Add((key, F(key)));
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
-            return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r)) : signedOut;
+            return Store.CreateTokenUnder(under, account, Lifetimes.Session) is { } session ? Url(session, s => state.HostGame(account, s, body, r), evening: evening) : signedOut;
         var (error, joined) = state.JoinGame(account, body, r, under);
         if (error == State.SignedOut) return signedOut;
         if (error is not null) return Json(400, new JsonObject { ["error"] = error });

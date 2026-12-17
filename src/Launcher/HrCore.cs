@@ -39,6 +39,8 @@ public static class HrCore
         public const uint Staging = 32;
         /// <summary>No content folder is looked at (<see cref="LauncherProfile.Root"/> is set: the tests' sandbox, which never reads the Windows user's folders): the content folder patch reports off.</summary>
         public const uint NoContent = 64;
+        /// <summary>The hunt starts in a seasonal event's evening hours (the server's <c>day_end: false</c>, <see cref="GameLaunch.NoDayEnd"/>): the end of day fix moves the game's end of day past midnight.</summary>
+        public const uint NoDayEnd = 256;
     }
 
     /// <summary>What hr_core finds in the profile's content folder (<c>hunter-resurgence[-staging]\content</c> below the Windows user's local application data folder): <see cref="Found"/> an archive it will mount, <see cref="Nothing"/>, or <see cref="Refused"/> (a link anywhere, a name or path the game's calls cannot take).</summary>
@@ -323,6 +325,7 @@ public static class HrCore
         ["spawn_fuel"] = ("The game's spawn fuel patch is applied", "The game's spawn fuel patch is not applied, the game starts without it: {Why}"),
         ["shot_scale"] = ("The game's screenshot size patch is applied", "The game's screenshot size patch is not applied, the game starts without it: {Why}"),
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
+        ["day_end"] = ("The game's end of day patch is applied", "The game's end of day patch is not applied, the day ends at 19:00: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),
         ["decompression"] = ("The game's decompression patch is applied", "The game's decompression patch is not applied, the game starts without it: {Why}"),
         ["species_slots"] = ("The game's species slots patch is applied", "The game's species slots patch is not applied, the game starts without the content folder: {Why}"),

@@ -250,6 +250,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerLaunch>() is { Url.Length: > 0 } launch)
             {
                 if (await GameLaunchOf(launch) is not { } game) return Result.Fail(Failed);
+                if (launch.DayEnd == false) game = game with { NoDayEnd = true };  // an evening start of a seasonal event: the day must not end at 19:00
                 urlKnown?.Invoke(launch.Url);
                 // off the UI thread: the launcher may wait for Steam to sign in
                 // a game with a content folder to mount tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect

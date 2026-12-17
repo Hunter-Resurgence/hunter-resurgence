@@ -135,10 +135,17 @@ else
         }
     </ul>;
 
-    /// <summary>The time picker; on a reserve the event fixes, the event's time instead (docs/server.md#seasonal-events).</summary>
+    /// <summary>The time picker; on a reserve the event fixes, the event's time instead; on a reserve the event gives start hours, those (docs/server.md#seasonal-events).</summary>
     RenderFragment StartTime => seasonal.FixedHour(reserve) is { } fixedHour
         ? @<p id="start-time" class="muted">@L["Launch.EventTime", TimeSpan.FromHours(fixedHour).ToString(@"hh\:mm")]</p>
-        : @<Select Id="start-time" Width="172" Options="hours" Value="@Hour" ValueChanged="SetHour" />;
+        : EventHours is { } list
+            ? @<Select Id="start-time" Width="172" Options="@(list.Select(h => $"{h:00}:00").ToList())" Value="@($"{SentHour:00}:00")" ValueChanged="@(v => eventHour = int.Parse(v[..2]))" />
+            : @<Select Id="start-time" Width="172" Options="hours" Value="@Hour" ValueChanged="SetHour" />;
+
+    // the hour picked from an event's start hours; one the list lacks (none picked yet) is its first. Kept apart from `hour`, the day's hour, which is the one saved: it comes back when the event ends
+    int eventHour = -1;
+    IReadOnlyList<int>? EventHours => seasonal.FixedHour(reserve) is null ? seasonal.StartHours(reserve) : null;
+    int SentHour => EventHours is { } list ? (list.Contains(eventHour) ? eventHour : list[0]) : hour;
 
     [Parameter] public int Kind { get; set; }
 
@@ -228,15 +235,15 @@ else
         try
         {
             if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
-            var sent = new LastStart(reserve, marker, hour);  // the form may change while the start waits (Steam, the mods question): what is sent is what is saved
+            var (sent, minutes) = (new LastStart(reserve, marker, hour), SentHour * 60);  // the form may change while the start waits (Steam, the mods question): what is sent is what is saved
             var result = single
-                ? await Service.StartSingleAsync(sent.Reserve, sent.Start, sent.Hour * 60, loadout)
+                ? await Service.StartSingleAsync(sent.Reserve, sent.Start, minutes, loadout)
                 : await Service.CreateAsync(new(name, description, friendsOnly, password.Length > 0 ? password : null, maxPlayers,
-                    limit ? int.Parse(hsMin) : null, limit ? int.Parse(hsMax) : null, language), sent.Reserve, sent.Start, sent.Hour * 60, loadout);
+                    limit ? int.Parse(hsMin) : null, limit ? int.Parse(hsMax) : null, language), sent.Reserve, sent.Start, minutes, loadout);
             if (!single && result.Ok) await GameSettings.SetHostLanguageAsync(language);  // the next game's form opens with it
             if (result.Ok)
             {
-                await GameSettings.SetLastStartAsync(sent);  // the hour the player picked, also on an event's reserve
+                await GameSettings.SetLastStartAsync(sent);  // the day's hour the player picked, also on an event's reserve
                 loadout = 0;  // back to Last used equipment: the hunt's own changes are not replaced by the saved loadout (#1628)
                 Modal.GameStarted(Bridge);
             }

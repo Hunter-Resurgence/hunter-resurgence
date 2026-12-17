@@ -260,6 +260,33 @@ public sealed class LaunchMapTests : UiContext
         cut.WaitForAssertion(() => Assert.Equal(new LastStart(2, 101, 7), settings.LastStartAsync().Result));  // 07:00 comes back when the event ends
     }
 
+    // an event with start hours: its reserve lists those hours (the first chosen) and the hunt starts at the one picked; another reserve keeps the day's list, and the day's hour is the one saved
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AnEventsStartHoursAreTheListOfItsReserveAndThePickIsSent(int kind)
+    {
+        var service = new Recording { Reserves = [new(2, "Test Reserve"), new(6, "Event Reserve")] };
+        Services.AddSingleton<IServersService>(service);
+        Services.AddSingleton<ISeasonalEventsService>(new Resurgence.Services.Mocks.MockSeasonalEventsService("events:evening"));
+        var settings = Services.GetRequiredService<IGameSettingsService>();
+        await settings.SetLastStartAsync(new(6, 102, 7));
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, kind));
+
+        cut.WaitForAssertion(() => Assert.Equal("18:00", cut.Find("#start-time .text").TextContent));
+        Assert.Equal(["18:00", "19:00", "20:00", "21:00", "22:00", "23:00", "00:00"], cut.FindAll("#start-time ~ .pop button").Select(b => b.GetAttribute("title")));
+        cut.Find("#start-time ~ .pop button[title='00:00']").Click();
+        cut.Find("button[data-reserve='2']").Click();
+        cut.WaitForAssertion(() => Assert.Equal("07:00", cut.Find("#start-time .text").TextContent));
+        cut.Find("button[data-reserve='6']").Click();
+        cut.WaitForAssertion(() => Assert.Equal("00:00", cut.Find("#start-time .text").TextContent));
+        cut.WaitForAssertion(() => Assert.Null(cut.Find(Go(kind)).GetAttribute("disabled")));
+        cut.Find(Go(kind)).Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(new LastStart(6, 101, 7), settings.LastStartAsync().Result));  // the first lodge, after the reserve was chosen again; the day's hour
+        Assert.Equal((6, 101, 0), (service.Started!.Value.Reserve, service.Started.Value.Marker, service.Minutes));
+    }
+
     // #1342: with extra files in the game folder Play opens the dialog first; the hunt starts only after Start anyway (or Move them), and Escape starts nothing
     [Theory]
     [InlineData("mods-anyway", true)]

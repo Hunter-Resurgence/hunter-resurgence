@@ -20,7 +20,7 @@ public sealed class ServerSeasonalEventsService(HttpClient http, ServerCookie co
         {
             using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.Events);
             using var response = await http.SendAsync(request);
-            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerEvents>() is { } s) return new(s.Play, s.Event?.Name, s.Event?.Reserves ?? []);
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerEvents>() is { } s) return new(s.Play, s.Event?.Name, s.Event?.Reserves ?? [], s.Event?.StartHours is { Length: > 0 } hours ? hours : null);
             log.LogWarning("The server answered the seasonal events with {Status}: no event", (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)

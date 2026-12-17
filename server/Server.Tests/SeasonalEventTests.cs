@@ -462,6 +462,12 @@ public class SeasonalEventTests : StateTestBase
     [InlineData("""{"name": "season", "define": "SEASON", "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z"}""", false)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "soon", "end": "2031-03-20T00:00:00Z"}""", false)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-20T00:00:00Z", "end": "2031-03-10T00:00:00Z"}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18, 19, 20, 21, 22, 23, 0]}""", true)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": []}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [24]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18, 18]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18.5]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": 18}""", false)]
     [InlineData("\"season\"", false)]
     public void TestTheSettingIsCheckedWhenTheServerStarts(string json, bool valid)
     {
@@ -471,6 +477,56 @@ public class SeasonalEventTests : StateTestBase
 
     [Fact]
     public void TestAnEventWithoutASettingIsNone() => Assert.Null(SeasonalEvent.Parse(null));
+
+    // ---- start hours (#1940)
+    static SeasonalEvent Evening(params int[] reserves) => new("season", "SEASON", reserves, Start, End, [18, 19, 20, 21, 22, 23, 0]);
+
+    static long StartTime(State s, int minutes)
+    {
+        s.NoteLaunch(ME, Encoding.ASCII.GetBytes($"start=100&reserve=2&time={minutes}"));
+        return (long)Connect(s)["expedition"]!["start_time"]!;
+    }
+
+    // on a reserve the event covers, an hour outside its list becomes the first (an older launcher sends the day's hours); one in the list stays, minutes included
+    [Theory]
+    [InlineData(420, 1080)]
+    [InlineData(1079, 1080)]
+    [InlineData(1260, 1260)]
+    [InlineData(1290, 1290)]
+    [InlineData(0, 0)]
+    public void TestAnEventsReserveStartsAtOneOfItsHours(int sent, int started) => Assert.Equal(started, StartTime(New(Evening(1)), sent));
+
+    // another reserve, an event without start hours, or an event that no longer runs: the hour picked
+    [Fact]
+    public void TestAnyOtherHuntStartsAtTheHourPicked()
+    {
+        Assert.Equal(420, StartTime(New(Evening(3)), 420));
+        Assert.Equal(420, StartTime(New(Season(1)), 420));
+        var ended = New(Evening(1));
+        ended.Clock = () => End.ToUnixTimeSeconds();
+        Assert.Equal(420, StartTime(ended, 420));
+    }
+
+    // the launcher learns the hours from the status (the connect's `ingame_event` keeps its three keys) and, for a start on a covered reserve, that the game's day must not end
+    [Fact]
+    public async Task TestTheLauncherGetsTheHoursAndAnEveningStartKeepsTheDayGoing()
+    {
+        var s = New(Evening(1));
+        Eq("""{"play": true, "event": {"name": "season", "define": "SEASON", "reserves": [1], "start_hours": [18, 19, 20, 21, 22, 23, 0]}}""", s.EventStatus(ME));
+        Eq("""{"name": "season", "define": "SEASON", "reserves": [1]}""", NewHunt(s)["ingame_event"]);
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        async Task<JsonNode> Launch(string form)
+        {
+            var reply = await server.SendAsync("POST", "web.test", "/auth/launch", [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), cookie], Encoding.ASCII.GetBytes(form));
+            Assert.Equal(200, reply.Status);
+            return JsonNode.Parse(reply.Body)!;
+        }
+        Assert.False((bool)(await Launch("reserve=2&lodge=100&time=1260&loadout=0"))["day_end"]!);
+        Assert.False((bool)(await Launch("mp=host&reserve=2&lodge=100&time=1260&loadout=0&name=x&max_players=4"))["day_end"]!);
+        Assert.Null((await Launch("reserve=4&lodge=300&time=420&loadout=0"))["day_end"]);
+        Assert.Null((await Launch("tutorial=1"))["day_end"]);
+    }
 
     // ---- the ammunition rule judged per animal (#582)
 

@@ -4,10 +4,14 @@ namespace Resurgence.Services;
 /// <param name="Play">The player plays seasonal events (on by default, also when unknown).</param>
 /// <param name="Event">The name of the event that runs now, null for none.</param>
 /// <param name="Reserves">The game's reserve numbers the event covers (the launch map's reserve id minus 1); empty: every reserve.</param>
-public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int> Reserves)
+/// <param name="Hours">The start hours the event offers on its reserves, the first the default; null: the event has none.</param>
+public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int> Reserves, IReadOnlyList<int>? Hours = null)
 {
     /// <summary>The player sees the event's picture of the launch map's reserve <paramref name="reserve"/>: the event runs, covers it and the player did not opt out.</summary>
     public bool Shows(int reserve) => Play && Event is not null && (Reserves.Count == 0 || Reserves.Contains(reserve - 1));
+
+    /// <summary>The start hours a hunt on the launch map's reserve <paramref name="reserve"/> picks from (the server moves any other to the first), null when the event sets none there.</summary>
+    public IReadOnlyList<int>? StartHours(int reserve) => Shows(reserve) ? Hours : null;
 
     /// <summary>The hour of day the event fixes on the launch map's reserve <paramref name="reserve"/> (night: 1.25, on Bushrangers Run 4.7), null when it fixes none.</summary>
     public double? FixedHour(int reserve) => Shows(reserve) && Event == "halloween_2026" ? (reserve == 9 ? 4.7 : 1.25) : null; // ponytail: halloween_2026 is the only event; per-event hours when a second one has them

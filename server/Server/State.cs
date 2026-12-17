@@ -2029,6 +2029,10 @@ public sealed partial class State
     void AddSeasonal(JsonObject reply, SeasonalEvent seasonal, int reserve, bool hasContent)
     {
         reply["ingame_event"] = seasonal.Json();
+        // an event with start hours starts its reserves' hunts at one of them: any other (an older launcher's day hour) becomes the first
+        if (seasonal.StartHours is { } hours && seasonal.Covers(reserve) && reply["expedition"] is JsonObject expedition
+            && !(Py.IsNum(expedition["start_time"]) && hours.Contains((int)(Py.L(expedition["start_time"]) / 60 % 24))))
+            expedition["start_time"] = hours[0] * 60;
         if (ContentOf(seasonal, reserve) is not { } content)
             return;
         if (!hasContent && facts.NeedsContent(seasonal.Name))
@@ -2049,8 +2053,18 @@ public sealed partial class State
     public JsonObject EventStatus(long account) => new()
     {
         ["play"] = Store.PlaysEvents(account),
-        ["event"] = Seasonal is { } e && e.Running(Clock()) ? e.Json() : null,
+        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithHours(e.Json(), e) : null,
     };
+
+    // the launcher's time list on the event's reserves (the connect's `ingame_event` has no such key)
+    static JsonObject WithHours(JsonObject status, SeasonalEvent e)
+    {
+        if (e.StartHours is { } hours) status["start_hours"] = new JsonArray([.. hours.Select(h => (JsonNode?)h)]);
+        return status;
+    }
+
+    /// <summary>Whether a hunt started now on the launch map's reserve <paramref name="reserve"/> starts in the running event's start hours: its game must not end the day at 19:00 (`day_end: false` in the launch reply).</summary>
+    public bool EventHoursOn(long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1);
 
     /// <summary>update 10 definition: the connect sample's, else the install sample's, else built from the
     /// Application/application record (or, for an item that record lacks, the install's item definitions); null for an unknown item.</summary>

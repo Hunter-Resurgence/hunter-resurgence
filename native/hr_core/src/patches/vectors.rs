@@ -233,6 +233,7 @@ fn full() {
             dlls_clean: flag(case, "dlls_clean"),
             content: Ok(None),
             antler_colour: true,
+            no_day_end: false,
         };
         let mut game = game(case);
         let mut refused = None;

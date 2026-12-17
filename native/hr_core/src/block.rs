@@ -47,6 +47,8 @@ pub mod flags {
     pub const NO_CONTENT: u32 = 64;
     /// Leaves out the antler colour place of the species built on another (`species_kin`): their antlers get the generic colours.
     pub const NO_ANTLER_COLOUR: u32 = 128;
+    /// The hunt starts in a seasonal event's evening hours: the end of day fix (`day_end`) moves the game's end of day past midnight.
+    pub const NO_DAY_END: u32 = 256;
 }
 
 #[repr(C)]
@@ -131,6 +133,7 @@ mod tests {
             STAGING,
             NO_CONTENT,
             NO_ANTLER_COLOUR,
+            NO_DAY_END,
         ];
         assert!(all.iter().all(|f| f.is_power_of_two()));
         assert_eq!(all.iter().fold(0, |a, f| a | f), all.iter().sum::<u32>());

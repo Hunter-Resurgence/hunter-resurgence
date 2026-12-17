@@ -127,8 +127,8 @@ public sealed record ServerMessage(bool Mine, string Content, long Ts, long Id =
 
 public sealed record ServerThread(ServerMessage[] Messages);
 
-/// <summary>The event of <see cref="ServerAccountApi.Events"/> that runs now: its <c>Name</c> and the game's reserve numbers it covers (empty: every reserve).</summary>
-public sealed record ServerEvent(string Name, string Define, int[] Reserves);
+/// <summary>The event of <see cref="ServerAccountApi.Events"/> that runs now: its <c>Name</c>, the game's reserve numbers it covers (empty: every reserve) and the start hours it offers there (<c>start_hours</c>, null for none).</summary>
+public sealed record ServerEvent(string Name, string Define, int[] Reserves, [property: System.Text.Json.Serialization.JsonPropertyName("start_hours")] int[]? StartHours = null);
 
 /// <summary><see cref="ServerAccountApi.Events"/>: <c>Event</c> is null when none runs.</summary>
 public sealed record ServerEvents(bool Play, ServerEvent? Event);
