@@ -101,9 +101,14 @@ const OLD_NAMES: [&str; OLD] = [
 ];
 
 impl SpeciesSlots {
-    /// One new species at 62 (the placeholder at 61): 63 children.
+    /// Three new species at 62 to 64 (the placeholder at 61): 65 children, which the animation table's 65 entries hold.
     pub const KNOWN: Self = Self {
-        names: &["RESERVED_61", "COMMUNITY_62"],
+        names: &[
+            "RESERVED_61",
+            "COMMUNITY_62",
+            "COMMUNITY_63",
+            "COMMUNITY_64",
+        ],
         checks: &[
             // the allocation id's chain of compares, and the function after it
             (
@@ -381,7 +386,7 @@ mod tests {
         for case in &file.slots {
             // the recorded names: the placeholder, then the new ones
             let names: &'static [&'static str] = match case.names.len() {
-                2 => KNOWN.names,
+                4 => KNOWN.names,
                 9 => &NINE,
                 n => panic!("no names for {n}"),
             };
@@ -433,7 +438,7 @@ mod tests {
         let p = u32::from_le_bytes(page[entry + 4..entry + 8].try_into().unwrap());
         let at = (p - PAGE) as usize;
         assert_eq!(b"COMMUNITY_62\0", &page[at..at + 13]);
-        // the animation table keeps its 65 entries for 63 species
+        // the animation table keeps its 65 entries for 65 species
         assert_eq!(65, g.memory[KNOWN.tracking[0] as usize]);
     }
 

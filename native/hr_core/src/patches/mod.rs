@@ -339,11 +339,7 @@ mod tests {
         });
         fixes.push(Fix {
             name: "species_kin",
-            checks: species_kin::SpeciesKin::KNOWN
-                .sites
-                .iter()
-                .map(|s| (s.at, expect(s.expect, IMAGE)))
-                .collect(),
+            checks: species_kin::SpeciesKin::KNOWN.places(IMAGE),
             apply: |g| species_kin::SpeciesKin::KNOWN.apply(g, true),
         });
         fixes.push(fix(
@@ -457,12 +453,7 @@ mod tests {
     fn content_game() -> FakeGame {
         let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
         let mut places = species_slots::places(&species_slots::SpeciesSlots::KNOWN, IMAGE);
-        places.extend(
-            species_kin::SpeciesKin::KNOWN
-                .sites
-                .iter()
-                .map(|s| (s.at, expect(s.expect, IMAGE))),
-        );
+        places.extend(species_kin::SpeciesKin::KNOWN.places(IMAGE));
         for (at, spec) in antler_location::AntlerLocation::KNOWN
             .checks
             .iter()
@@ -527,7 +518,7 @@ mod tests {
         // the folder's site is the last of the four fixes' writes
         let site = IMAGE + content_folder::ContentFolder::KNOWN.site;
         let last = g.writes.iter().rposition(|(a, _)| *a == site).unwrap();
-        let kin = IMAGE + species_kin::SpeciesKin::KNOWN.sites[0].at;
+        let kin = IMAGE + species_kin::SpeciesKin::KNOWN.records[0].sites[0].at;
         let bound = IMAGE + antler_location::AntlerLocation::KNOWN.bound;
         assert!(g.writes.iter().position(|(a, _)| *a == kin).unwrap() < last);
         assert!(g.writes.iter().position(|(a, _)| *a == bound).unwrap() < last);
@@ -536,7 +527,7 @@ mod tests {
     #[test]
     fn a_species_fix_that_does_not_apply_keeps_the_folder_unmounted_and_says_why() {
         let slots = species_slots::SpeciesSlots::KNOWN.checks[0].0 as usize;
-        let kin = species_kin::SpeciesKin::KNOWN.sites[0].at as usize;
+        let kin = species_kin::SpeciesKin::KNOWN.records[0].sites[0].at as usize;
         let bound = antler_location::AntlerLocation::KNOWN.checks[1].0 as usize;
         for (broken, expected) in [
             (slots, ['n', 'n', 'n']),
@@ -570,7 +561,7 @@ mod tests {
         g.memory[slots] ^= 1;
         let report = species_report(&mut g, folder(), true);
         assert_eq!("the species slots are not applied", report[1].2);
-        let kin_site = IMAGE + species_kin::SpeciesKin::KNOWN.sites[0].at;
+        let kin_site = IMAGE + species_kin::SpeciesKin::KNOWN.records[0].sites[0].at;
         assert!(g.writes.iter().all(|(a, _)| *a != kin_site));
     }
 
@@ -579,7 +570,11 @@ mod tests {
         let count = species_slots::SpeciesSlots::KNOWN.count();
         // the placeholder child is the first of the new ids; a kin species is one after it
         let placeholder = count - species_slots::SpeciesSlots::KNOWN.names.len();
-        for kin in species_kin::SpeciesKin::KNOWN.kin {
+        for kin in species_kin::SpeciesKin::KNOWN
+            .records
+            .iter()
+            .flat_map(|r| r.kin)
+        {
             let kin = usize::from(*kin);
             assert!(kin > placeholder && kin < count, "{kin}");
         }
@@ -598,7 +593,7 @@ mod tests {
             assert_eq!(folder.1, report[3].2);
             let sites = [
                 species_slots::SpeciesSlots::KNOWN.fight,
-                species_kin::SpeciesKin::KNOWN.sites[0].at,
+                species_kin::SpeciesKin::KNOWN.records[0].sites[0].at,
                 antler_location::AntlerLocation::KNOWN.bound,
                 content_folder::ContentFolder::KNOWN.site,
             ];
@@ -616,8 +611,9 @@ mod tests {
         assert_eq!(with.writes.len() - 1, without.writes.len());
         let colour = IMAGE
             + species_kin::SpeciesKin::KNOWN
-                .sites
+                .records
                 .iter()
+                .flat_map(|r| r.sites)
                 .find(|s| s.colour)
                 .unwrap()
                 .at;
