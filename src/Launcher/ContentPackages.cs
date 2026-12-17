@@ -15,7 +15,7 @@ namespace Resurgence.Launcher;
 /// <summary>
 /// The content packages (docs/launcher.md#content-packages): archive pairs of content the community made, published by the community server in a list its operator signed offline (never the publisher's game files). Before a start, while no game runs, the launcher reads <c>/content/list</c> and
 /// <c>/content/list.sig</c>, checks the signature against <c>content_key</c> of settings.json (ECDSA P-256, SHA-256, DER), builds the complete new set in <c>content.new</c> next to the content folder (a file that already matches is copied, any other is downloaded to a <c>.part</c>, a part left by an interrupted download is
-/// resumed with a Range request), checks every file's size and SHA-256, and only then swaps the folders with renames (<c>content</c> to <c>content.old</c>, <c>content.new</c> to <c>content</c>), so the folder is always the old set or the new one, never a mix. Any failure leaves the old folder as it was, is logged, and the game starts anyway.
+/// resumed with a Range request), checks every file's size and SHA-256, and only then swaps the folders with renames (<c>content</c> to a retired name of its own, <c>content.new</c> to <c>content</c>), so the folder is always the old set or the new one, never a mix. Any failure leaves the old folder as it was, is logged, and the game starts anyway.
 /// </summary>
 public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient http, ILogger? log = null, TimeSpan? within = null)
 {
@@ -77,9 +77,6 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     readonly string live = Path.TrimEndingDirectorySeparator(folder);
     /// <summary>Siblings of the content folder in the profile's folder (so they belong to the profile and are never inside the folder the game reads).</summary>
     string Staging => live + ".new";
-    string Backup => live + ".old";
-    /// <summary>The old folder of a finished swap, being deleted: its existence proves that the swap was done.</summary>
-    string Trash => live + ".trash";
 
     CancellationTokenSource? running;
     /// <summary>Tests only: called at "hash" (before each file is hashed), at "remove" (before each entry of a cleanup is looked at) and at "swap" (right before the last look at the time limit) with the source of the one token that bounds the whole sync.</summary>
@@ -94,7 +91,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         if (!Path.IsPathFullyQualified(live)) { log?.LogWarning("The content packages are not checked: {Folder} is not an absolute path", folder); return "the content folder is not an absolute path"; }
         using var limit = new CancellationTokenSource(within ?? TimeSpan.FromMinutes(5));
         running = limit;
-        HeldFolder? parentDir = null, stagingDir = null;
+        HeldFolder? parentDir = null, stagingDir = null, liveDir = null;
         var held = new List<FileStream>();
         try
         {
@@ -107,7 +104,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 if (Directory.Exists(live)) OpenDirectory(live, shared: 7).Dispose();
             }
             catch (InvalidDataException e) { log?.LogWarning("The content packages are not checked: {Why}, nothing in it is touched", e.Message); return "the content folder is a link"; }
-            Recover(ct);
+            Sweep(ct);
             var liveId = IdOf(live);
             if (await Get("/content/list", MaxList, ct) is not { } list) { log?.LogInformation("The server publishes no content list: the content folder is left as it is"); return null; }
             var signature = await Get("/content/list.sig", MaxSignature, ct) ?? throw new InvalidDataException("the list has no signature");
@@ -139,7 +136,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             foreach (var e in staged.Values.Where(e => e is DirectoryInfo || !keep.Contains(e.Name)).ToList()) Remove(e, ct, defer: false);
             foreach (var f in files.Where(f => !stagedOk.Contains(f.Name!) && liveOk.Contains(f.Name!)))
                 await Copy(Path.Combine(live, f.Name!), Path.Combine(Staging, f.Name!), ct);
-            var estimates = download.Select(f => PartLength(Path.Combine(Staging, f.Name + ".part"))).ToList();
+            var estimates = download.Select(f => PartLength(Path.Combine(Staging, f.Name + ".part"), f.Size)).ToList();
             var (done, total) = (estimates.Sum(), download.Sum(f => f.Size));
             if (total > 0) progress?.Invoke(done, total);
             for (var n = 0; n < download.Count; n++)
@@ -156,16 +153,19 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 held.Add(stream);
                 if (!(await Hash(stream, ct)).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{f.Name} changed in the staging folder");
             }
+            // in this order, with nothing between them and the renames: the game (a process list is the slow one), then what the renames would act on: the staging folder's exact members, its identity, and the content folder itself, held open (nobody can rename it) until just before our own rename
+            if (gameRunning()) throw new InvalidDataException("a game started during the update");
             var now = Entries(Staging);
             if (now.Count != files.Count || files.Any(f => now.GetValueOrDefault(f.Name!) is not FileInfo { LinkTarget: null })) throw new InvalidDataException("the staging folder does not hold exactly the listed files");
             if (IdOf(Staging) != stagingDir.Id) throw new InvalidDataException("the staging folder was replaced");
-            if (IdOf(live) != liveId) throw new InvalidDataException("the content folder was replaced");
-            if (gameRunning()) throw new InvalidDataException("a game started during the update");
+            liveDir = Directory.Exists(live) ? OpenDirectory(live, shared: 3) : null;
+            if (liveDir?.Id != liveId) throw new InvalidDataException("the content folder was replaced");
             Reached?.Invoke("swap", limit);
             ct.ThrowIfCancellationRequested();  // the last place the time limit stops the sync: from here the swap is finished or undone
             foreach (var h in held) h.Dispose();
             held.Clear();
             stagingDir.Dispose();
+            liveDir?.Dispose();
             Swap(ct);
             log?.LogInformation("The content packages are up to date: {Count} file(s) downloaded, {Total} in the list", download.Count, files.Count);
             return null;
@@ -181,6 +181,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         {
             foreach (var h in held) h.Dispose();
             stagingDir?.Dispose();
+            liveDir?.Dispose();
             parentDir?.Dispose();
             running = null;
         }
@@ -190,41 +191,35 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     static DirId? IdOf(string path) => Directory.Exists(path) ? OpenDirectory(path, shared: 7).Use(d => d.Id) : null;
 
     /// <summary>
-    /// The state a swap that was interrupted left, repaired at the start of every sync, also when the server then does not answer: a <c>content.trash</c> is the old folder of a finished swap and is deleted. A <c>content.old</c> with no folder, or with an empty one (recreated in the gap), is the old set and comes back.
-    /// With a folder that holds files: when <c>content.new</c> is gone the promotion was done and the old one is moved to the trash; when <c>content.new</c> is still there the state is ambiguous and nothing is deleted (the sync stops).
+    /// The event content is optional: a missing or empty content folder only means the game has none until a sync brings it, so an old set is never restored. At the start of every sync what earlier swaps left is deleted, best effort and never blocking (a link as a link): every retired
+    /// folder (<c>content.old-&lt;random&gt;</c>, named differently every time so that a leftover can never stand in the way of a later swap). The staging folder is kept: its files and parts are what a sync builds on.
     /// </summary>
-    void Recover(CancellationToken ct)
+    void Sweep(CancellationToken ct)
     {
-        if (Directory.Exists(Trash)) Remove(new DirectoryInfo(Trash), ct, defer: true);
-        if (IsLink(Backup)) { Remove(new DirectoryInfo(Backup), ct, defer: true); return; }
-        if (!Directory.Exists(Backup)) return;
-        // an empty folder beside the old one is a replacement made in the gap of a swap, never a finished promotion (a finished swap moves the old one to the trash at once)
-        if (Directory.Exists(live) && Entries(live).Count == 0) Directory.Delete(live);
-        if (!Directory.Exists(live))
-        {
-            Directory.Move(Backup, live);
-            log?.LogWarning("The content folder was missing or empty after an interrupted update: the old one is back");
-            return;
-        }
-        if (Directory.Exists(Staging)) throw new InvalidDataException("content.old and content.new both exist beside a content folder that holds files: nothing was deleted, nothing is updated");
-        if (!Directory.Exists(Trash)) { Directory.Move(Backup, Trash); Remove(new DirectoryInfo(Trash), ct, defer: true); }
+        var prefix = Path.GetFileName(live) + ".old-";
+        foreach (var leftover in new DirectoryInfo(Path.GetDirectoryName(live)!).EnumerateFileSystemInfos().Where(e => e.Name.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+            Remove(leftover, ct, defer: true);
     }
 
-    /// <summary>The swap: renames on one volume. A file that a game (or anything) holds open without delete sharing makes the first one fail with nothing changed; a failing second one puts the old folder back. Once the second has been done the old folder goes to the trash and is deleted as far as time allows.</summary>
+    /// <summary>The swap: two renames on one volume, <c>content</c> to a retired name of its own and <c>content.new</c> to <c>content</c>. A file that a game (or anything) holds open without delete sharing makes the first fail with nothing changed; when the second fails the first is undone once, and when that fails too
+    /// <c>content</c> stays missing (the next start builds it again). The retired folder is then deleted as far as it can be; what stays is deleted at a later start.</summary>
     void Swap(CancellationToken ct)
     {
-        var had = Directory.Exists(live);
-        if (had) Directory.Move(live, Backup);
+        string? retired = null;
+        if (Directory.Exists(live))
+        {
+            retired = live + ".old-" + Guid.NewGuid().ToString("N")[..8];
+            Directory.Move(live, retired);
+        }
         try { Directory.Move(Staging, live); }
         catch
         {
-            if (had) Directory.Move(Backup, live);
+            if (retired is not null)
+                try { Directory.Move(retired, live); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The content folder is missing until the next start: {Why}", e.Message); }
             throw;
         }
-        if (!had) return;
-        try { Directory.Move(Backup, Trash); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The old content folder stays as content.old until the next start: {Why}", e.Message); return; }
-        Remove(new DirectoryInfo(Trash), ct, defer: true);
+        if (retired is not null) Remove(new DirectoryInfo(retired), ct, defer: true);
     }
 
     /// <summary>
@@ -274,7 +269,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     static Dictionary<string, FileSystemInfo> Entries(string path) =>
         Directory.Exists(path) ? new DirectoryInfo(path).EnumerateFileSystemInfos().ToDictionary(e => e.Name, StringComparer.Ordinal) : [];
 
-    static long PartLength(string part) => File.Exists(part) && !IsLink(part) ? new FileInfo(part).Length : 0;
+    /// <summary>The bytes of a part the progress counts at first: those of a part that is shorter than its file (a whole or longer one is checked or emptied first, and counted when it is known to be right).</summary>
+    static long PartLength(string part, long size) => File.Exists(part) && !IsLink(part) && new FileInfo(part).Length is var n && n < size ? n : 0;
 
     /// <summary>The body of <paramref name="path"/>, null for a 404, never longer than <paramref name="max"/> (also when the answer has no length).</summary>
     async Task<byte[]?> Get(string path, long max, CancellationToken ct)
@@ -405,7 +401,8 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
         {
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var have = fs.Length;
-            read(have - estimate);
+            var reported = estimate;
+            void Report(long to) { read(to - reported); reported = to; }
             var buffer = new byte[81920];
 
             async Task Start(long upTo)
@@ -420,21 +417,22 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 }
             }
 
-            async Task Empty()
+            void Empty()
             {
                 fs.SetLength(0);
                 hash.GetHashAndReset();
-                read(-have);
                 have = 0;
+                Report(0);
             }
 
-            if (have > f.Size) await Empty();
+            if (have > f.Size) Empty();
             else if (have > 0) await Start(have);
             if (have == f.Size)
             {
-                if (Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) return;  // whole and right
-                await Empty();
+                if (Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) { Report(have); return; }  // whole and right
+                Empty();
             }
+            else Report(have);
 
             while (true)
             {
@@ -442,10 +440,10 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                 if (have > 0) request.Headers.Range = new RangeHeaderValue(have, null);
                 using var answer = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
                 // 416: the part is not a start of this file any more
-                if (answer.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && have > 0) { await Empty(); continue; }
+                if (answer.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && have > 0) { Empty(); continue; }
                 answer.EnsureSuccessStatusCode();
                 var resumed = have > 0 && answer.StatusCode == HttpStatusCode.PartialContent && answer.Content.Headers.ContentRange?.From == have;
-                if (have > 0 && !resumed) await Empty();
+                if (have > 0 && !resumed) Empty();
                 var total = have;
                 fs.Position = have;
                 await using var body = await answer.Content.ReadAsStreamAsync(ct);
@@ -455,7 +453,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
                     if (total > f.Size) throw new InvalidDataException($"{f.Name} is longer than the list says");
                     hash.AppendData(buffer, 0, n);
                     await fs.WriteAsync(buffer.AsMemory(0, n), ct);
-                    read(n);
+                    Report(total);
                 }
                 if (total != f.Size || !Convert.ToHexString(hash.GetHashAndReset()).Equals(f.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException($"{f.Name} does not match the list (size or SHA-256)");
                 log?.LogInformation("Downloaded {File}, {Size} bytes{Resumed}", f.Name, total, resumed ? $" (resumed at {have})" : "");

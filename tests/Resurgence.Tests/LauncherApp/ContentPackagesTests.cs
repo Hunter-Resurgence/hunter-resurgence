@@ -16,7 +16,7 @@ public sealed class ContentPackagesTests : IDisposable
 
     string Folder => Path.Combine(dir, "content");
     string Staging => Folder + ".new";
-    string Backup => Folder + ".old";
+    string[] Retired() => Directory.GetDirectories(dir, "content.old-*");
 
     readonly List<string> readOnly = [];
 
@@ -311,7 +311,7 @@ public sealed class ContentPackagesTests : IDisposable
 
         Assert.Equal(["held.arc", "other.arc"], Names());
         Assert.Equal(["pack_v1.arc"], Staged());
-        Assert.False(Directory.Exists(Backup));
+        Assert.Empty(Retired());
         Assert.Contains(log.Seen, l => l.StartsWith("The content packages were not updated, the old files stay and the game starts"));
     }
 
@@ -328,7 +328,7 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.NotNull(await Packages().SyncAsync(() => false));
 
         Assert.Equal(["pack_v0.arc"], Names());
-        Assert.False(Directory.Exists(Backup));
+        Assert.Empty(Retired());
         Assert.Equal("old", Text("pack_v0.arc"));
     }
 
@@ -379,7 +379,7 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Contains("exactly the listed files", await packages.SyncAsync(() => false));
 
         Assert.Equal(["pack_v0.arc"], Names());
-        Assert.False(Directory.Exists(Backup));
+        Assert.Empty(Retired());
     }
 
     [Fact]
@@ -394,7 +394,7 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Equal("a game started during the update", await packages.SyncAsync(() => running));
 
         Assert.Equal(["pack_v0.arc"], Names());
-        Assert.False(Directory.Exists(Backup));
+        Assert.Empty(Retired());
     }
 
     // what the sync stands on cannot be swapped under it while the server is answering: the part is held exclusively, the staging folder and the profile's folder cannot be renamed
@@ -469,80 +469,125 @@ public sealed class ContentPackagesTests : IDisposable
 
         Assert.Equal(["pack_v1.arc"], Names());
         Assert.Equal(["pack_v2.arc"], Staged());  // finished, it is used at the next start
-        Assert.False(Directory.Exists(Backup));
+        Assert.Empty(Retired());
     }
 
-    // an interrupted swap leaves the old folder under its new name and no folder: it comes back at the next sync, whatever the server answers
+    // the event content is optional: an interrupted swap leaves no content folder and nothing is restored; a start with a server builds the folder again, a start without one goes on with none
     [Theory]
     [InlineData("not published")]
     [InlineData("server error")]
     [InlineData("published")]
-    public async Task AnInterruptedSwapIsUndoneAtTheStartOfTheNextSync(string server_)
+    public async Task AnInterruptedSwapLeavesNoContentWhichTheNextStartBuildsAgainOrDoesWithout(string server_)
     {
-        Directory.CreateDirectory(Backup);
-        File.WriteAllText(Path.Combine(Backup, "pack_v1.arc"), "old");
+        var retired = Folder + ".old-1a2b3c4d";
+        Directory.CreateDirectory(retired);
+        File.WriteAllText(Path.Combine(retired, "pack_v1.arc"), "old");
         if (server_ == "server error") server.Status["/content/list"] = HttpStatusCode.InternalServerError;
-        if (server_ == "published") Publish(new() { ["pack_v1.arc"] = Encoding.UTF8.GetBytes("old") });
+        if (server_ == "published") Publish(new() { ["pack_v1.arc"] = Encoding.UTF8.GetBytes("new") });
 
         await Packages().SyncAsync(() => false);
 
-        Assert.Equal(["pack_v1.arc"], Names());
-        Assert.Equal("old", Text("pack_v1.arc"));
-        Assert.False(Directory.Exists(Backup));
+        Assert.Empty(Retired());
+        if (server_ == "published") Assert.Equal("new", Text("pack_v1.arc"));
+        else Assert.False(Directory.Exists(Folder));
     }
 
     [Fact]
-    public async Task AnOldFolderBesideAFolderThatExistsIsTheLeftoverOfAFinishedSwapAndGoes()
+    public async Task EveryRetiredFolderOfEarlierSwapsIsDeletedAtTheStartAndTheContentFolderIsKept()
     {
         Old("pack_v1.arc", "new");
-        Directory.CreateDirectory(Backup);
-        File.WriteAllText(Path.Combine(Backup, "pack_v0.arc"), "older");
+        foreach (var name in new[] { ".old-aaaaaaaa", ".old-bbbbbbbb" })
+        {
+            Directory.CreateDirectory(Folder + name);
+            File.WriteAllText(Path.Combine(Folder + name, "pack_v0.arc"), "older");
+        }
 
         Assert.Null(await Packages().SyncAsync(() => false));  // nothing published
 
         Assert.Equal(["pack_v1.arc"], Names());
-        Assert.False(Directory.Exists(Backup));
-        Assert.False(Directory.Exists(Folder + ".trash"));
+        Assert.Empty(Retired());
     }
 
-    // an interrupted promotion (content.old and content.new there) whose folder was recreated empty in the gap: the old set is the only copy and must come back, never be deleted
-    [Theory]
-    [InlineData("not published")]
-    [InlineData("server error")]
-    public async Task AnOldFolderBesideARecreatedEmptyFolderAndAStagedSetComesBack(string server_)
-    {
-        Directory.CreateDirectory(Backup);
-        File.WriteAllText(Path.Combine(Backup, "pack_v1.arc"), "old");
-        Directory.CreateDirectory(Staging);
-        File.WriteAllText(Path.Combine(Staging, "pack_v2.arc"), "new");
-        Directory.CreateDirectory(Folder);
-        if (server_ == "server error") server.Status["/content/list"] = HttpStatusCode.InternalServerError;
-
-        await Packages().SyncAsync(() => false);
-
-        Assert.Equal(["pack_v1.arc"], Names());
-        Assert.Equal("old", Text("pack_v1.arc"));
-        Assert.Equal(["pack_v2.arc"], Staged());
-        Assert.False(Directory.Exists(Backup));
-    }
-
-    // the same with files in the folder: there is no telling which set is which, so nothing is deleted and nothing is updated
+    // a signed empty list is a committed update: a missing list at the next start never brings content back
     [Fact]
-    public async Task AnOldFolderAndAStagedSetBesideAFolderWithFilesAreLeftAloneAndTheSyncStops()
+    public async Task ASignedEmptyUpdateStaysEmptyAtTheNextStartWhenTheListIsGone()
     {
-        Directory.CreateDirectory(Backup);
-        File.WriteAllText(Path.Combine(Backup, "pack_v1.arc"), "old");
-        Directory.CreateDirectory(Staging);
-        File.WriteAllText(Path.Combine(Staging, "pack_v2.arc"), "new");
-        Old("pack_v3.arc", "other");
-        Publish(new() { ["pack_v2.arc"] = [1] });
+        Old("pack_v0.arc", "old");
+        PublishList("""{"packages":[]}"""u8.ToArray());
+        Assert.Null(await Packages().SyncAsync(() => false));
+        server.Bodies.Clear();
 
-        Assert.Contains("nothing was deleted", await Packages().SyncAsync(() => false));
+        Assert.Null(await Packages().SyncAsync(() => false));
 
-        Assert.Equal(["pack_v3.arc"], Names());
-        Assert.Equal(["pack_v1.arc"], NamesIn(Backup));
-        Assert.Equal(["pack_v2.arc"], Staged());
-        Assert.Empty(server.Asked);
+        Assert.True(Directory.Exists(Folder));
+        Assert.Empty(Names());
+    }
+
+    // a retired folder that cannot be deleted (a file of it has another name too and is read-only) stays and is tried again at every start; its name is its own, so later updates are never in its way
+    [Fact]
+    public async Task ARetiredFolderThatCannotBeDeletedNeverStandsInTheWayOfLaterUpdates()
+    {
+        Outside(out var file);
+        Old("pack_v0.arc", "old");
+        Assert.SkipUnless(HardLink(Path.Combine(Folder, "stray.arc"), file), "this PC refuses to make a hard link");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        Assert.Null(await Packages().SyncAsync(() => false));
+        Assert.Equal(["pack_v1.arc"], Names());
+        Assert.Equal(["stray.arc"], NamesIn(Assert.Single(Retired())));
+
+        Publish(new() { ["pack_v2.arc"] = [2] });
+        Assert.Null(await Packages().SyncAsync(() => false));
+        Assert.Equal(["pack_v2.arc"], Names());
+        Assert.Single(Retired());  // the second one was deleted whole; the first still holds the stray
+
+        PublishList("""{"packages":[]}"""u8.ToArray());
+        Assert.Null(await Packages().SyncAsync(() => false));
+        server.Bodies.Clear();
+        Assert.Null(await Packages().SyncAsync(() => false));
+
+        Assert.True(Directory.Exists(Folder));
+        Assert.Empty(Names());
+        Untouched(file);
+    }
+
+    // the game is asked first at the commit boundary and nothing that follows may be stale: a content folder that was replaced during that check is never retired or deleted, and neither is a staged set that gained a file
+    [Fact]
+    public async Task AContentFolderReplacedDuringTheGameCheckIsNeverSwappedOrDeleted()
+    {
+        Old("pack_v0.arc", "old");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var calls = 0;
+
+        var why = await Packages().SyncAsync(() =>
+        {
+            if (++calls == 2)
+            {
+                Directory.Move(Folder, Folder + "-aside");
+                Directory.CreateDirectory(Folder);
+                File.WriteAllText(Path.Combine(Folder, "mine.arc"), "mine");
+            }
+            return false;
+        });
+
+        Assert.Contains("replaced", why);
+        Assert.Equal(["mine.arc"], Names());
+        Assert.Equal("mine", Text("mine.arc"));
+        Assert.Empty(Retired());
+        Assert.Equal(["pack_v0.arc"], NamesIn(Folder + "-aside"));
+    }
+
+    [Fact]
+    public async Task AFileAddedToTheStagingFolderDuringTheGameCheckStopsTheSwap()
+    {
+        Old("pack_v0.arc", "old");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var calls = 0;
+
+        var why = await Packages().SyncAsync(() => { if (++calls == 2) File.WriteAllBytes(Path.Combine(Staging, "extra.arc"), [2]); return false; });
+
+        Assert.Contains("exactly the listed files", why);
+        Assert.Equal(["pack_v0.arc"], Names());
+        Assert.Empty(Retired());
     }
 
     // the time limit is looked at between the entries of a cleanup: before the swap it stops the sync, after a committed swap the rest is left for the next start (the renames themselves are never cut)
@@ -562,13 +607,13 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Equal(["junk.arc"], Staged());  // not even the first entry was removed
 
         packages = Packages();
-        packages.Reached = (step, limit) => { if (step == "remove" && Directory.Exists(Folder + ".trash")) limit.Cancel(); };
+        packages.Reached = (step, limit) => { if (step == "remove" && Retired().Length > 0) limit.Cancel(); };
         Assert.Null(await packages.SyncAsync(() => false));  // the swap was committed: done, whatever the cleanup left
         Assert.Equal(["pack_v1.arc"], Names());
-        Assert.Equal(["pack_v0.arc"], NamesIn(Folder + ".trash"));
+        Assert.Equal(["pack_v0.arc"], NamesIn(Retired().Single()));
 
         Assert.Null(await Packages().SyncAsync(() => false));
-        Assert.False(Directory.Exists(Folder + ".trash"));
+        Assert.Empty(Retired());
         Assert.Equal(["pack_v1.arc"], Names());
     }
 
@@ -674,6 +719,26 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Equal((big.Length, big.Length), seen[^1]);
         Assert.All(seen, s => Assert.Equal(big.Length, s.Total));  // the file that matched is not in the total
         Assert.Equal(seen.OrderBy(s => s.Done), seen);
+    }
+
+    // a stale part (longer than the file, or whole and wrong) is not progress: the bytes done are always between 0 and the total
+    [Theory]
+    [InlineData(400_000)]
+    [InlineData(300_000)]
+    public async Task AStalePartNeverReportsMoreThanTheTotalOrACompletionBeforeItIsChecked(int partLength)
+    {
+        var body = Bytes(300_000);
+        Directory.CreateDirectory(Staging);
+        File.WriteAllBytes(Path.Combine(Staging, "pack_v2.arc.part"), new byte[partLength]);
+        Publish(new() { ["pack_v2.arc"] = body });
+        var seen = new List<(long Done, long Total)>();
+
+        Assert.Null(await Packages().SyncAsync(() => false, (done, total) => seen.Add((done, total))));
+
+        Assert.All(seen, s => Assert.InRange(s.Done, 0, s.Total));
+        Assert.Equal((0, body.Length), seen[0]);
+        Assert.Equal((body.Length, body.Length), seen[^1]);
+        Assert.Equal(body, File.ReadAllBytes(Path.Combine(Folder, "pack_v2.arc")));
     }
 
     [Fact]
