@@ -260,6 +260,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Peliä ei voitu käynnistää.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Peliä ei voitu käynnistää: Windows vaatii siihen järjestelmänvalvojan oikeudet. Avaa pelin ohjelmatiedoston Ominaisuudet, Yhteensopivuus-välilehti, poista valinta kohdasta "Suorita tämä ohjelma järjestelmänvalvojana" (myös kohdassa "Muuta kaikkien käyttäjien asetuksia") ja käynnistä uudelleen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher ei voinut yhdistää tätä pelin kopiota yhteisöpalvelimeen, joten se ei käynnistynyt. Yritä uudelleen; jos se ei edelleenkään onnistu, tietoturvaohjelma saattaa estää launcherin.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Tämän metsästyksen sisällön vaatimia pelikorjauksia ei voitu ottaa käyttöön, joten peli ei käynnistynyt. Yritä uudelleen.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Palvelin ei vahvistanut tämän metsästyksen sisältöä, joten peliä ei käynnistetty. Yritä uudelleen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Käynnistetään Steamia…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Käynnistä ilman Steamia</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Käynnistetty ilman Steamia: Steam-saavutukset ovat pois päältä tässä istunnossa.</value></data>
@@ -1817,6 +1819,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Isännän verkko</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ei vielä tavoitettavissa</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Et voi liittyä tähän peliin: isännän yhteyttä ei tueta (peli ei voi yhdistää IPv6:n kautta). Pyydä isäntää päivittämään launcher ja aloittamaan peli uudelleen.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Tämä metsästys käyttää sisältöä, jota launcherisi ei ole vielä ladannut. Käynnistä launcher uudelleen saadaksesi sen.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartta ja isännän varusteet näytetään vain pelaajille, jotka saavat liittyä tähän peliin.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ perustasolla, bonukset jätetty pois.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonustapahtumat jaksolla:</value></data>

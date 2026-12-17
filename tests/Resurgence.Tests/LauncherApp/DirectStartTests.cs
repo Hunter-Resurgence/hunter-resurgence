@@ -194,6 +194,28 @@ public class DirectStartTests
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
     }
 
+    // a game ended because the content's species cannot be had (GameLaunch.SpeciesReport said no) fails with its own text: no problem report, no Steam retry
+    [Fact]
+    public void AGameEndedForItsSpeciesFixesFailsWithItsOwnTextAndSendsNoReport()
+    {
+        using var pc = new Pc { Direct = () => new(null, HrCore.SpeciesRefused) };
+        var b = pc.Bridge(pc.Reports());
+        Assert.Equal("Launch.SpeciesFixes", b.StartGame("srv://x").Error);
+        Assert.Equal(["direct:" + Host], pc.Starts);
+        Assert.Equal(("direct", "refused: " + HrCore.SpeciesRefused), (pc.History.Load()[0].Connection, pc.History.Load()[0].HostPatch));
+    }
+
+    // a game ended because the server did not take its species report says so (the fixes may be fine): its own text, nothing blamed on the patches
+    [Fact]
+    public void AGameEndedForAReportTheServerDidNotTakeFailsWithItsOwnText()
+    {
+        using var pc = new Pc { Direct = () => new(null, HrCore.SpeciesUnconfirmed) };
+        var b = pc.Bridge(pc.Reports());
+        Assert.Equal("Launch.SpeciesUnconfirmed", b.StartGame("srv://x").Error);
+        Assert.Equal(["direct:" + Host], pc.Starts);
+        Assert.Equal(("direct", "refused: " + HrCore.SpeciesUnconfirmed), (pc.History.Load()[0].Connection, pc.History.Load()[0].HostPatch));
+    }
+
     [Fact]
     public void ARefusedDirectRetryWithoutSteamFailsLikeTheFirstTry()
     {

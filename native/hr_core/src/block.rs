@@ -45,6 +45,8 @@ pub mod flags {
     pub const STAGING: u32 = 32;
     /// No content folder is looked at (the launcher's tests run in a sandbox that must not read the Windows user's folders): the content folder fix reports off.
     pub const NO_CONTENT: u32 = 64;
+    /// Leaves out the antler colour place of the species built on another (`species_kin`): their antlers get the generic colours.
+    pub const NO_ANTLER_COLOUR: u32 = 128;
 }
 
 #[repr(C)]
@@ -113,4 +115,24 @@ pub enum Line<'a> {
     Applied,
     NotApplied(&'a str),
     Off,
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_launch_flags_are_distinct_powers_of_two() {
+        use super::flags::*;
+        let all = [
+            DIRECT,
+            FRAMELESS,
+            COMPRESSION,
+            REPORTER_OFF,
+            DLLS_CLEAN,
+            STAGING,
+            NO_CONTENT,
+            NO_ANTLER_COLOUR,
+        ];
+        assert!(all.iter().all(|f| f.is_power_of_two()));
+        assert_eq!(all.iter().fold(0, |a, f| a | f), all.iter().sum::<u32>());
+    }
 }

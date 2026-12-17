@@ -260,6 +260,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>The game could not be started.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>The game could not be started: Windows requires administrator rights for it. Open the Properties of the game's program file, go to Compatibility, untick "Run this program as an administrator" (also under "Change settings for all users"), then start again.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>The launcher could not connect this copy of the game to the community server, so it did not start. Try again; if it keeps failing, a security program may be blocking the launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>The game fixes for this hunt's content could not be applied, so the game did not start. Try again.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>The server did not confirm this hunt's content, so the game did not start. Try again.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starting Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start without Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Started without Steam: Steam achievements are off for this session.</value></data>
@@ -1817,6 +1819,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Host's network</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Not reachable yet</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>You cannot join this game: the host's connection is not supported (the game cannot connect over IPv6). Ask the host to update the launcher and start the game again.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>This hunt uses content your launcher hasn't downloaded yet. Restart the launcher to get it.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>The map and the host's setup are only shown to players who may join this game.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ at the normal rate, bonuses left out.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus events in this period:</value></data>

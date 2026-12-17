@@ -260,6 +260,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Jocul nu a putut fi pornit.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Jocul nu a putut porni: Windows cere drepturi de administrator pentru el. Deschideți Proprietățile fișierului program al jocului, fila Compatibilitate, debifați "Executați acest program ca administrator" (și la "Modificare setări pentru toți utilizatorii") și porniți din nou.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcherul nu a putut conecta această copie a jocului la serverul comunității, așa că nu a pornit. Încearcă din nou; dacă tot nu merge, un program de securitate ar putea bloca launcherul.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Corecțiile jocului pentru conținutul acestei vânători nu au putut fi aplicate, așa că jocul nu a pornit. Încearcă din nou.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serverul nu a confirmat conținutul acestei vânători, așa că jocul nu a pornit. Încearcă din nou.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Se pornește Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Pornește fără Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Pornit fără Steam: realizările Steam sunt dezactivate în această sesiune.</value></data>
@@ -1817,6 +1819,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Rețeaua gazdei</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Încă inaccesibil</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nu te poți alătura acestui joc: conexiunea gazdei nu este acceptată (jocul nu se poate conecta prin IPv6). Roagă gazda să actualizeze launcherul și să pornească jocul din nou.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Această vânătoare folosește conținut pe care launcherul tău nu l-a descărcat încă. Repornește launcherul ca să îl primești.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Harta și echipamentul gazdei sunt afișate doar jucătorilor care se pot alătura acestui joc.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ la tariful normal, fără bonusuri.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Evenimente bonus în această perioadă:</value></data>

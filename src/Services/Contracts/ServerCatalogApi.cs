@@ -25,19 +25,21 @@ public static class ServerCatalogApi
 /// <summary>What the launcher starts a hunt from: <c>POST</c> with the cookie and <c>X-Requested-With</c> to <see cref="Launch"/> a form of <c>reserve</c> and <c>lodge</c> (a <see cref="ServerStart"/> id)
 /// or <c>tent</c> (the id of a tent of <see cref="ServerAccountApi.Placed"/>), <c>time</c> (minutes) and <c>loadout</c> (an id, 0 for the last equipment), or of <c>tutorial</c>: 200 <see cref="ServerLaunch"/>, 400 for a refused start, 401 when signed out.
 /// A multiplayer hunt adds <c>mp=host</c> with <c>name</c>, <c>description</c>, <c>language</c> (one of the launcher's interface language codes), <c>public_game</c> (1 anyone, 0 friends only), <c>free_players</c> (1), <c>hs_min</c> and <c>hs_max</c> (only when the Hunter Score is limited),
-/// <c>password</c> (only when set) and <c>max_players</c>; or <c>mp=join</c> with <c>network_id</c> (<see cref="ServerGame.Id"/>), <c>lodge</c> or <c>tent</c>, <c>loadout</c> and <c>password</c> (only when set; no reserve, no time: the game has them).
+/// <c>password</c> (only when set) and <c>max_players</c>; or <c>mp=join</c> with <c>network_id</c> (<see cref="ServerGame.Id"/>), <c>lodge</c> or <c>tent</c>, <c>loadout</c>, <c>species_content</c> (1 only when this PC's content folder holds an archive the game would find, which the launcher mounts with the species fixes where they apply; it cannot know before the start that they do: <c>/auth/species_content</c> says so after it) and <c>password</c> (only when set; no reserve, no time: the game has them).
 /// A refused join is 400 <see cref="ServerRefusal"/> with <c>password</c>, <c>full</c>, <c>not_allowed</c>, <c>host_not_ready</c>, <c>host_network</c> or <c>banned</c>.</summary>
 public static class ServerLaunchApi
 {
     public const string Launch = "/auth/launch";
     /// <summary>After the game of a join has started with every lodge patch applied: <c>POST</c> with the cookie and <c>X-Requested-With</c> and a form of <c>session</c> (the join's token of the launch URL) and <c>ok</c> (1 or 0); 200 <c>{lodge_join}</c> (true when the report was taken: a joiner of a game whose current join the session is).</summary>
     public const string LodgeJoin = "/auth/lodge_join";
+    /// <summary>From every game that has a content folder to mount, after hr_core's patches and before the game runs its own code (so before its first connect): <c>POST</c> with the cookie and <c>X-Requested-With</c> and a form of <c>session</c> (the start's token of the launch URL) and <c>ok</c> (1: the content folder is mounted with the three species fixes applied; 0: any of them was refused, so the game runs without the content; nothing is sent by a game without a content folder); 200 <c>{species_content}</c> (true when the report was taken: the session is the account's current start's). Until it says 1, the connect of that start gets no species of the content folder.</summary>
+    public const string SpeciesContent = "/auth/species_content";
     /// <summary>The payload a launch names (<see cref="ServerLaunch.Payload"/>): <c>GET</c> this path plus its SHA-256 (lowercase hex) with the cookie; 200 the blob. Idempotent, so a failed fetch is retried.</summary>
     public const string Payload = "/auth/payload/";
 }
 
-/// <summary>The reply of <see cref="ServerLaunchApi.Launch"/>. <c>Seed</c> (32 hex digits), <c>LaunchId</c> (at most 63 ASCII characters) and <c>Payload</c> are sent only by a server that serves a payload; all null otherwise.</summary>
-public sealed record ServerLaunch(string Url, string? Seed = null, string? LaunchId = null, ServerPayload? Payload = null);
+/// <summary>The reply of <see cref="ServerLaunchApi.Launch"/>. <c>Seed</c> (32 hex digits), <c>LaunchId</c> (at most 63 ASCII characters) and <c>Payload</c> are sent only by a server that serves a payload; all null otherwise. <c>HostContent</c> (<c>host_content</c>, a join's reply): the host's game got the event's content; null from a server that does not say.
+public sealed record ServerLaunch(string Url, string? Seed = null, string? LaunchId = null, ServerPayload? Payload = null, [property: System.Text.Json.Serialization.JsonPropertyName("host_content")] bool? HostContent = null);
 
 /// <summary>The payload of a launch: its version and the SHA-256 of its blob (lowercase hex), which <see cref="ServerLaunchApi.Payload"/> serves.</summary>
 public sealed record ServerPayload(int Version, string Sha256);

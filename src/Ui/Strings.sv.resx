@@ -260,6 +260,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spelet kunde inte startas.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spelet kunde inte startas: Windows kräver administratörsrättigheter för det. Öppna Egenskaper för spelets programfil, fliken Kompatibilitet, avmarkera "Kör det här programmet som administratör" (även under "Ändra inställningar för alla användare") och starta igen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launchern kunde inte ansluta den här kopian av spelet till communityservern, så den startade inte. Försök igen; om det fortsätter att misslyckas kan ett säkerhetsprogram blockera launchern.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Spelkorrigeringarna för den här jaktens innehåll kunde inte tillämpas, så spelet startade inte. Försök igen.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Servern bekräftade inte den här jaktens innehåll, så spelet startades inte. Försök igen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Startar Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Starta utan Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Startat utan Steam: Steam-prestationer är avstängda under den här sessionen.</value></data>
@@ -1817,6 +1819,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Värdens nätverk</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Inte nåbar än</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan inte gå med i det här spelet: värdens anslutning stöds inte (spelet kan inte ansluta via IPv6). Be värden uppdatera launchern och starta spelet igen.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Den här jakten använder innehåll som din launcher inte har laddat ner än. Starta om launchern för att få det.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartan och värdens utrustning visas bara för spelare som får gå med i det här spelet.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ till normal taxa, bonusar ej inräknade.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonushändelser under perioden:</value></data>
