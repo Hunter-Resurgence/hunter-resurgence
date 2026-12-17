@@ -6,6 +6,7 @@
 use crate::block::Line;
 use crate::game::Game;
 
+pub mod animation_list;
 pub mod antler_location;
 pub mod coat_table;
 pub mod confirm_score;
@@ -174,6 +175,11 @@ pub fn apply_all(
         "shot_scale",
         shot_scale::ShotScale::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "animation_list",
+        animation_list::AnimationList::KNOWN.apply(game),
+    );
     if start.frameless {
         tell(
             report,
@@ -297,6 +303,7 @@ mod tests {
             };
         }
         let mut fixes = with_checks!(
+            animation_list::AnimationList,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
             day_end::DayEnd,
@@ -344,7 +351,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 25);
+        assert_eq!(fixes.len(), 26);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
