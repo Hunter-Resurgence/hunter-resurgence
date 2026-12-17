@@ -79,7 +79,7 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     string Staging => live + ".new";
 
     CancellationTokenSource? running;
-    /// <summary>Tests only: called at "hash" (before each file is hashed), at "remove" (before each entry of a cleanup is looked at) and at "swap" (right before the last look at the time limit) with the source of the one token that bounds the whole sync.</summary>
+    /// <summary>Tests only: called at "hash" (before each file is hashed), at "remove" (before each entry of a cleanup is looked at), at "swap" (right before the last look at the time limit) and at "release" (the checked folders are let go, the renames follow) with the source of the one token that bounds the whole sync.</summary>
     internal Action<string, CancellationTokenSource>? Reached { get; set; }
 
     /// <summary>Brings the folder to the signed list. Null: it is in step (or the server publishes no list: the folder is left alone); else why it was left as it was. <paramref name="progress"/> gets the bytes done and the bytes to download when a download starts and then about once per MiB.
@@ -166,15 +166,16 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
             held.Clear();
             stagingDir.Dispose();
             liveDir?.Dispose();
-            Swap(ct);
+            Reached?.Invoke("release", limit);
+            Swap(liveId, ct);
             log?.LogInformation("The content packages are up to date: {Count} file(s) downloaded, {Total} in the list", download.Count, files.Count);
             return null;
         }
         catch (Exception e) when (e is HttpRequestException or IOException or UnauthorizedAccessException or CryptographicException or JsonException or InvalidDataException or OperationCanceledException)
         {
-            // what was built in the staging folder stays (a part that was cut short is resumed at the next start); the folder itself is as it was
+            // what was built in the staging folder stays (a part that was cut short is resumed at the next start); a failure before the swap leaves the folder as it was, one during it says in its message what it left
             var why = e is OperationCanceledException ? "it took too long" : e.Message;
-            log?.LogWarning("The content packages were not updated, the old files stay and the game starts: {Why}", why);
+            log?.LogWarning("The content packages were not updated and the game starts: {Why}", why);
             return why;
         }
         finally
@@ -191,35 +192,55 @@ public sealed partial class ContentPackages(string folder, ECDsa key, HttpClient
     static DirId? IdOf(string path) => Directory.Exists(path) ? OpenDirectory(path, shared: 7).Use(d => d.Id) : null;
 
     /// <summary>
-    /// The event content is optional: a missing or empty content folder only means the game has none until a sync brings it, so an old set is never restored. At the start of every sync what earlier swaps left is deleted, best effort and never blocking (a link as a link): every retired
-    /// folder (<c>content.old-&lt;random&gt;</c>, named differently every time so that a leftover can never stand in the way of a later swap). The staging folder is kept: its files and parts are what a sync builds on.
+    /// The event content is optional: a missing or empty content folder only means the game has none until a sync brings it, so an old set is never restored. At the start of every sync what earlier swaps left is deleted, best effort and never blocking (a link as a link): the retired
+    /// folders, which are directories named exactly <c>content.old-</c> and eight lower-case hex digits (the form <see cref="Swap"/> makes, different every time so that a leftover can never stand in the way of a later swap); no other entry of the profile's folder is looked at, however its name starts.
+    /// The staging folder is kept: its files and parts are what a sync builds on.
     /// </summary>
     void Sweep(CancellationToken ct)
     {
-        var prefix = Path.GetFileName(live) + ".old-";
-        foreach (var leftover in new DirectoryInfo(Path.GetDirectoryName(live)!).EnumerateFileSystemInfos().Where(e => e.Name.StartsWith(prefix, StringComparison.Ordinal)).ToList())
+        var name = new Regex(@"\A" + Regex.Escape(Path.GetFileName(live)) + @"\.old-[0-9a-f]{8}\z", RegexOptions.CultureInvariant);
+        foreach (var leftover in new DirectoryInfo(Path.GetDirectoryName(live)!).EnumerateDirectories().Where(d => name.IsMatch(d.Name)).ToList())
             Remove(leftover, ct, defer: true);
     }
 
-    /// <summary>The swap: two renames on one volume, <c>content</c> to a retired name of its own and <c>content.new</c> to <c>content</c>. A file that a game (or anything) holds open without delete sharing makes the first fail with nothing changed; when the second fails the first is undone once, and when that fails too
-    /// <c>content</c> stays missing (the next start builds it again). The retired folder is then deleted as far as it can be; what stays is deleted at a later start.</summary>
-    void Swap(CancellationToken ct)
+    /// <summary>
+    /// The swap, for the content folder that was checked (<paramref name="checkedLive"/>: its identity, null when there was none): two renames on one volume. With none, only <c>content.new</c> becomes <c>content</c> (a folder that appeared meanwhile makes that fail, nothing is retired or deleted).
+    /// With one, <c>content</c> is renamed to a retired name of its own and the folder that was retired must be the checked one (its identity, on a handle): any other is put back, or kept under a name the sweep does not touch, and never deleted. Then <c>content.new</c> becomes <c>content</c>; when that fails the retired folder is put
+    /// back once. A file that a game (or anything) holds open without delete sharing makes the first rename fail with nothing changed. The exception says what the state is. The retired folder is then deleted as far as it can be; what stays is deleted at a later start.
+    /// </summary>
+    void Swap(DirId? checkedLive, CancellationToken ct)
     {
-        string? retired = null;
-        if (Directory.Exists(live))
+        if (checkedLive is null)
         {
-            retired = live + ".old-" + Guid.NewGuid().ToString("N")[..8];
-            Directory.Move(live, retired);
+            Directory.Move(Staging, live);
+            return;
+        }
+        var retired = live + ".old-" + Guid.NewGuid().ToString("N")[..8];
+        Directory.Move(live, retired);
+        bool same;
+        try { same = IdOf(retired) == checkedLive; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException) { same = false; }
+        if (!same)
+        {
+            var outcome = PutBack(retired, live) ? "it was put back"
+                : PutBack(retired, live + ".kept-" + Guid.NewGuid().ToString("N")[..8]) ? "it was kept beside the content folder, which is missing until the next start"
+                : "it stays as " + Path.GetFileName(retired);
+            throw new InvalidDataException($"the content folder was replaced during the swap, nothing was deleted and {outcome}");
         }
         try { Directory.Move(Staging, live); }
-        catch
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            if (retired is not null)
-                try { Directory.Move(retired, live); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.LogWarning("The content folder is missing until the next start: {Why}", e.Message); }
-            throw;
+            throw new IOException(PutBack(retired, live)
+                ? $"the new content folder could not be put in place and the old one was put back: {e.Message}"
+                : $"the new content folder could not be put in place and the old one could not be put back, so the content folder is missing until the next start: {e.Message}", e);
         }
-        if (retired is not null) Remove(new DirectoryInfo(retired), ct, defer: true);
+        Remove(new DirectoryInfo(retired), ct, defer: true);
+    }
+
+    static bool PutBack(string from, string to)
+    {
+        try { Directory.Move(from, to); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>

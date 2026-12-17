@@ -312,7 +312,7 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Equal(["held.arc", "other.arc"], Names());
         Assert.Equal(["pack_v1.arc"], Staged());
         Assert.Empty(Retired());
-        Assert.Contains(log.Seen, l => l.StartsWith("The content packages were not updated, the old files stay and the game starts"));
+        Assert.Contains(log.Seen, l => l.StartsWith("The content packages were not updated and the game starts"));
     }
 
     // the second rename fails (a staged file is held open): the first one is undone, the old folder is back whole
@@ -506,6 +506,74 @@ public sealed class ContentPackagesTests : IDisposable
 
         Assert.Equal(["pack_v1.arc"], Names());
         Assert.Empty(Retired());
+    }
+
+    // only a directory named exactly like a retired folder is the sweep's: whatever else the player keeps beside the content folder survives, also with no list
+    [Fact]
+    public async Task OnlyDirectoriesNamedLikeARetiredFolderAreSweptAndLookalikesSurvive()
+    {
+        Old("pack_v1.arc", "kept");
+        var real = Folder + ".old-0a1b2c3d";
+        Directory.CreateDirectory(real);
+        File.WriteAllText(Path.Combine(real, "x.arc"), "x");
+        var lookalikeFolders = new[] { ".old-backup", ".old-0a1b2c3", ".old-0a1b2c3d0", ".old-" };
+        foreach (var name in lookalikeFolders) { Directory.CreateDirectory(Folder + name); File.WriteAllText(Path.Combine(Folder + name, "mine.txt"), "mine"); }
+        var lookalikeFiles = new[] { ".old-notes.txt", ".old-0a1b2c3e" };
+        foreach (var name in lookalikeFiles) File.WriteAllText(Folder + name, "mine");
+
+        Assert.Null(await Packages().SyncAsync(() => false));  // nothing published
+
+        Assert.False(Directory.Exists(real));
+        Assert.All(lookalikeFolders, name => Assert.Equal(["mine.txt"], NamesIn(Folder + name)));
+        Assert.All(lookalikeFiles, name => Assert.Equal("mine", File.ReadAllText(Folder + name)));
+        Assert.Equal(["pack_v1.arc"], Names());
+    }
+
+    // no content folder was checked, so none may be retired or deleted: one that appears before the swap makes the swap fail and stays whole
+    [Fact]
+    public async Task AContentFolderThatAppearsWhereNoneWasCheckedIsNeverRetiredOrDeleted()
+    {
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var packages = Packages();
+        packages.Reached = (step, _) =>
+        {
+            if (step != "swap") return;
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(Path.Combine(Folder, "mine.arc"), "mine");
+        };
+
+        Assert.NotNull(await packages.SyncAsync(() => false));
+
+        Assert.Equal(["mine.arc"], Names());
+        Assert.Equal("mine", Text("mine.arc"));
+        Assert.Empty(Retired());
+        Assert.Equal(["pack_v1.arc"], Staged());
+    }
+
+    // the folder that was retired must be the checked one: a replacement made after the checks is put back whole, never deleted
+    [Fact]
+    public async Task AContentFolderReplacedAfterTheChecksIsPutBackAndNeverDeleted()
+    {
+        Old("pack_v0.arc", "old");
+        Publish(new() { ["pack_v1.arc"] = [1] });
+        var packages = Packages();
+        packages.Reached = (step, _) =>
+        {
+            if (step != "release") return;
+            Directory.Move(Folder, Folder + "-aside");
+            Directory.CreateDirectory(Folder);
+            File.WriteAllText(Path.Combine(Folder, "mine.arc"), "mine");
+        };
+
+        var why = await packages.SyncAsync(() => false);
+
+        Assert.Contains("replaced during the swap", why);
+        Assert.Contains("it was put back", why);
+        Assert.Equal(["mine.arc"], Names());
+        Assert.Equal("mine", Text("mine.arc"));
+        Assert.Empty(Retired());
+        Assert.Equal(["pack_v0.arc"], NamesIn(Folder + "-aside"));
+        Assert.Equal(["pack_v1.arc"], Staged());
     }
 
     // a signed empty list is a committed update: a missing list at the next start never brings content back
@@ -762,7 +830,7 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.Equal(["pack_v1.arc"], Names());
         Assert.Equal("old", Text("pack_v1.arc"));
         Assert.DoesNotContain("/content/files/pack_v2.arc", server.Asked);
-        Assert.Contains(log.Seen, l => l.StartsWith("The content packages were not updated, the old files stay and the game starts"));
+        Assert.Contains(log.Seen, l => l.StartsWith("The content packages were not updated and the game starts"));
     }
 
     [Fact]
@@ -822,7 +890,7 @@ public sealed class ContentPackagesTests : IDisposable
         Assert.NotNull(await Packages().SyncAsync(() => false));
 
         Assert.Equal(["pack_v1.arc"], Names());
-        Assert.Contains(log.Seen, l => l.StartsWith("The content packages were not updated, the old files stay and the game starts"));
+        Assert.Contains(log.Seen, l => l.StartsWith("The content packages were not updated and the game starts"));
     }
 
     [Fact]
