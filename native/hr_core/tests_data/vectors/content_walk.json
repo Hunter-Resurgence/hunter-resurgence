@@ -1,0 +1,209 @@
+{
+ "cases": [
+  {
+   "name": "an empty folder",
+   "files": [],
+   "alone": [],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "an archive with its table at any depth",
+   "files": [
+    "a/b/c/pack.arc"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "found"
+  },
+  {
+   "name": "an archive without its table",
+   "files": [],
+   "alone": [
+    "lone.arc"
+   ],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "a table alone",
+   "files": [],
+   "alone": [
+    "pack.tab"
+   ],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "an upper-case extension",
+   "files": [
+    "pack.ARC"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "an archive only in a dot folder",
+   "files": [
+    ".hidden/pack.arc"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "a dot file beside a good pair",
+   "files": [
+    ".keep",
+    "pack.arc"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "found"
+  },
+  {
+   "name": "a link beside a good pair",
+   "files": [
+    "pack.arc"
+   ],
+   "alone": [],
+   "links": [
+    [
+     "linked",
+     "elsewhere"
+    ]
+   ],
+   "expect": "refused"
+  },
+  {
+   "name": "a link in a dot folder (never looked into)",
+   "files": [
+    ".hidden/.keep"
+   ],
+   "alone": [],
+   "links": [
+    [
+     ".hidden/linked",
+     "elsewhere"
+    ]
+   ],
+   "expect": "none"
+  },
+  {
+   "name": "a dot link",
+   "files": [
+    "pack.arc"
+   ],
+   "alone": [],
+   "links": [
+    [
+     ".linked",
+     "elsewhere"
+    ]
+   ],
+   "expect": "refused"
+  },
+  {
+   "name": "an archive whose path is too long",
+   "files": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.arc"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "refused"
+  },
+  {
+   "name": "a folder whose path is too long",
+   "files": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/y/pack.arc"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "refused"
+  },
+  {
+   "name": "a file that is not ASCII and not an archive",
+   "files": [
+    "pack.arc",
+    "é.txt"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "found"
+  },
+  {
+   "name": "a dot name that is not ASCII is never reached",
+   "files": [
+    "pack.arc",
+    ".é"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "found"
+  },
+  {
+   "name": "a folder that is not ASCII beside a pair",
+   "files": [
+    "pack.arc",
+    "é/other.txt"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "refused"
+  },
+  {
+   "name": "an archive that is not ASCII",
+   "files": [
+    "é.arc"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "refused"
+  },
+  {
+   "name": "a name that is not ASCII with no pair",
+   "files": [
+    "é/readme.txt"
+   ],
+   "alone": [],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "a long archive without its table",
+   "files": [],
+   "alone": [
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.arc"
+   ],
+   "links": [],
+   "expect": "none"
+  },
+  {
+   "name": "a table that is a link",
+   "files": [],
+   "alone": [
+    "pack.arc"
+   ],
+   "links": [
+    [
+     "pack.tab",
+     "elsewhere"
+    ]
+   ],
+   "expect": "refused"
+  },
+  {
+   "name": "a link and no pair",
+   "files": [],
+   "alone": [],
+   "links": [
+    [
+     "linked",
+     "elsewhere"
+    ]
+   ],
+   "expect": "refused"
+  }
+ ]
+}

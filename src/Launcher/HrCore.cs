@@ -35,7 +35,92 @@ public static class HrCore
         public const uint ReporterOff = 8;
         /// <summary>The crash reporter's two DLLs are the clean files.</summary>
         public const uint DllsClean = 16;
+        /// <summary>The staging profile: hr_core reads its content folder (<c>hunter-resurgence-staging\content</c>, <see cref="LauncherProfile.Folder"/>).</summary>
+        public const uint Staging = 32;
+        /// <summary>No content folder is looked at (<see cref="LauncherProfile.Root"/> is set: the tests' sandbox, which never reads the Windows user's folders): the content folder patch reports off.</summary>
+        public const uint NoContent = 64;
     }
+
+    /// <summary>What hr_core finds in the profile's content folder (<c>hunter-resurgence[-staging]\content</c> below the Windows user's local application data folder): <see cref="Found"/> an archive it will mount, <see cref="Nothing"/>, or <see cref="Refused"/> (a link anywhere, a name or path the game's calls cannot take).</summary>
+    internal enum Content { Nothing, Found, Refused }
+
+    /// <summary>Whether this PC has content the game will mount: hr_core's rules (<c>content_folder::resolve</c>), which this mirrors and the cases in <c>native/hr_core/tests_data/vectors/content_walk.json</c> pin on both sides (hr_core is 32-bit and runs inside the game, so the launcher cannot call it). The launcher knows only this before the game starts, not whether the fixes will apply on this exe.</summary>
+    internal static bool HasContent(string? localAppData, LauncherProfile profile) => ContentIn(localAppData, profile) == Content.Found;
+
+    /// <summary>The walk of <c>content_folder::resolve</c>. Nothing without a base or a folder, and when the walk finds no archive with its table (whatever the folder's spelling). Refused when the base is not absolute, the profile's folder or <c>content</c> is a link (any reparse point), and in the walk (names that start with a dot are checked as entries but not entered) a link, an <c>.arc</c>'s <c>.tab</c> that is a link, a read error; and, only when an archive is found, a folder or archive the walk reaches with a name that is not ASCII, or a folder path over 259 bytes (<c>&lt;folder&gt;\*.*</c>) or an archive's, or a folder with no ASCII spelling (its short name, under 200 bytes). Found: an <c>.arc</c> (lower case) with its <c>.tab</c> beside it, at any depth.</summary>
+    internal static Content ContentIn(string? localAppData, LauncherProfile profile)
+    {
+        const int MaxPathBytes = 200, Longest = 259;
+        // a profile with a root is the tests' sandbox: hr_core is told not to look (Flag.NoContent), so there is no content
+        if (string.IsNullOrEmpty(localAppData) || profile.Root is not null) return Content.Nothing;
+        if (!Path.IsPathFullyQualified(localAppData)) return Content.Refused;
+        var profileDir = Path.Combine(localAppData, profile.Folder);
+        var dir = Path.Combine(profileDir, "content");
+        foreach (var place in new[] { profileDir, dir })
+        {
+            var info = new DirectoryInfo(place);
+            if (!info.Exists) return Content.Nothing;
+            if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) return Content.Refused;
+        }
+        var walk = new Walk();
+        if (!Scan(dir, 0, walk)) return Content.Refused;
+        if (!walk.Pair) return Content.Nothing;
+        if (walk.Unspellable) return Content.Refused;
+        var text = IsAscii(dir) ? dir : ShortName(dir);
+        if (text is null) return Content.Refused;
+        text = text.TrimEnd('\\', '/');
+        return text.Length >= MaxPathBytes || text.Length + walk.Longest > Longest ? Content.Refused : Content.Found;
+
+        static bool IsAscii(string t) => t.All(c => c < 128);
+
+        // false: refused
+        static bool Scan(string dir, int below, Walk walk)
+        {
+            try
+            {
+                foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
+                {
+                    if (e.Attributes.HasFlag(FileAttributes.ReparsePoint)) return false;
+                    if (e.Name.StartsWith('.')) continue;
+                    var at = below + 1 + e.Name.Length;
+                    if (e is DirectoryInfo d)
+                    {
+                        walk.Longest = Math.Max(walk.Longest, at + 4);
+                        walk.Unspellable |= !IsAscii(e.Name);
+                        if (!Scan(d.FullName, at, walk)) return false;
+                    }
+                    else if (e.Extension == ".arc")
+                    {
+                        // the table is looked at without following a link
+                        FileAttributes table;
+                        try { table = File.GetAttributes(Path.ChangeExtension(e.FullName, ".tab")); }
+                        catch (Exception x) when (x is FileNotFoundException or DirectoryNotFoundException) { continue; }
+                        if (table.HasFlag(FileAttributes.ReparsePoint)) return false;
+                        if (table.HasFlag(FileAttributes.Directory)) continue;
+                        walk.Pair = true;
+                        walk.Longest = Math.Max(walk.Longest, at);
+                        walk.Unspellable |= !IsAscii(e.Name);
+                    }
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+            return true;
+        }
+    }
+
+    /// <summary>What a walk of the content found: an archive with its table, the longest path below the folder's own the game's calls are given (the <c>\*.*</c> pattern of each folder, each archive's name) and a folder or archive the walk reaches whose name is not ASCII.</summary>
+    sealed class Walk { public bool Pair, Unspellable; public int Longest = 4; }
+
+    /// <summary>The 8.3 name of a folder whose path has other than ASCII characters, null when it has none or it is not ASCII (the game's calls take ANSI text).</summary>
+    static string? ShortName(string path)
+    {
+        var buffer = new char[260];
+        var n = GetShortPathName(path, buffer, (uint)buffer.Length);
+        return n == 0 || n >= buffer.Length || new string(buffer, 0, (int)n) is not { } text || text.Any(c => c >= 128) ? null : text;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "GetShortPathNameW", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern uint GetShortPathName(string path, [System.Runtime.InteropServices.Out] char[] buffer, uint size);
 
     /// <summary>The block's <c>status</c>: the launcher waits for anything but <see cref="Pending"/> and <see cref="Running"/>.</summary>
     public static class Status
@@ -130,11 +215,11 @@ public static class HrCore
         if (!WriteBack(game, entry, [.. H("E9"), .. D(unchecked(code + StubAt - (entry + 5)))])) return Refuse("the jump to hr_core could not be written");
         var waited = Stopwatch.StartNew();
         if (!game.Resume()) return new(false);
-        return Answer(game, data, request.Host, log, within, waited);
+        return Answer(game, data, request, log, within, waited);
     }
 
     /// <summary>Waits for hr_core's status (<paramref name="waited"/> since the resume); on <see cref="Status.Done"/> logs the report and writes <c>go</c>.</summary>
-    static Outcome Answer(ISuspendedGame game, uint block, string? host, ILogger? log, TimeSpan within, Stopwatch waited)
+    static Outcome Answer(ISuspendedGame game, uint block, Request request, ILogger? log, TimeSpan within, Stopwatch waited)
     {
         uint status;
         for (; ; Thread.Sleep(Every))
@@ -146,7 +231,7 @@ public static class HrCore
         }
         return status switch
         {
-            Status.Done => Done(game, block, host, log, waited),
+            Status.Done => Done(game, block, request, log, waited),
             Status.Refused => Refuse(Report(game, block)?.FirstOrDefault(l => l is { Id: "host_patch", Kind: 'n' }).Why ?? "hr_core refused the start"),
             Status.LoadFailed => Refuse("hr_core.dll could not be loaded"),
             Status.Tampered => new Outcome(false, Tampered: true),
@@ -155,15 +240,30 @@ public static class HrCore
     }
 
     /// <summary>Logs the report, then lets hr_core return into the game (<c>go</c>).</summary>
-    static Outcome Done(ISuspendedGame game, uint block, string? host, ILogger? log, Stopwatch waited)
+    static Outcome Done(ISuspendedGame game, uint block, Request request, ILogger? log, Stopwatch waited)
     {
         if (Report(game, block) is not { } lines) return Refuse("hr_core's report could not be read");
-        foreach (var (id, kind, why) in lines) Tell(log, id, kind, why, host);
+        foreach (var (id, kind, why) in lines) Tell(log, id, kind, why, request.Host);
         log?.LogInformation("hr_core answered after {Ms} ms", waited.ElapsedMilliseconds);
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
+        // a game with a content folder to mount (the report has the folder patch applied or not, it is off without one) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
+        if (request.Launch?.SpeciesReport is { } report && lines.Any(l => l.Id == "content_folder" && l.Kind != 'o'))
+        {
+            switch (report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder")))
+            {
+                case SpeciesVerdict.FixesFailed: return Refuse(SpeciesRefused);
+                case SpeciesVerdict.NotConfirmed: return Refuse(SpeciesUnconfirmed);
+            }
+        }
         return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far")) : new(false);
     }
+
+    /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the species report said it must not run (<see cref="GameLaunch.SpeciesReport"/>): the launcher fails that start with its own text, not as an unsupported copy.</summary>
+    public const string SpeciesRefused = "the species fixes for the content are not applied";
+
+    /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the server did not take the species report (<see cref="SpeciesVerdict.NotConfirmed"/>): the fixes may be fine, the start fails with a text that says to try again.</summary>
+    public const string SpeciesUnconfirmed = "the server did not take the species report";
 
     static Outcome Refuse(string why) => new(false, why);
 
@@ -188,6 +288,9 @@ public static class HrCore
             case ("crash_redirect", 'a'): log?.LogInformation("The game's crash reporter is redirected to {Host}", host); return;
             case ("crash_redirect", 'n'): log?.LogWarning("The game's crash reporter stays off, the game starts as it is: {Why}", why); return;
             case ("decompression", 'o'): log?.LogInformation("The game's decompression patch is off (server)"); return;
+            case ("content_folder", 'o'): log?.LogInformation("The game's content folder patch is off (no content folder)"); return;
+            // off with the content folder: said by its own line
+            case ("species_slots" or "species_kin" or "antler_location", 'o'): return;
         }
         if (Templates.TryGetValue(id, out var t) && kind is 'a' or 'n')
         {
@@ -222,6 +325,10 @@ public static class HrCore
         ["frameless_start"] = ("The game's frameless start patch is applied", "The game's frameless start patch is not applied, the window is made borderless after it opens: {Why}"),
         ["key_bindings"] = ("The game's key binding patch is applied", "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): {Why}"),
         ["decompression"] = ("The game's decompression patch is applied", "The game's decompression patch is not applied, the game starts without it: {Why}"),
+        ["species_slots"] = ("The game's species slots patch is applied", "The game's species slots patch is not applied, the game starts without the content folder: {Why}"),
+        ["species_kin"] = ("The game's species kin patch is applied", "The game's species kin patch is not applied, the game starts without the content folder: {Why}"),
+        ["antler_location"] = ("The game's antler location patch is applied", "The game's antler location patch is not applied, the game starts without the content folder: {Why}"),
+        ["content_folder"] = ("The game's content folder patch is applied", "The game's content folder patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };

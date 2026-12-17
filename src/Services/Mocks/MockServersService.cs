@@ -97,6 +97,7 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
     {
         log.LogInformation("start {What}", what);
         await Task.Delay(Delay);
+        await Task.Run(bridge.PrepareStart); // as the real start flow: the content packages before the launch
         return await Task.Run(() => bridge.StartGame("hunt://mock/" + Uri.EscapeDataString(what))); // off the UI thread: the real bridge may wait for Steam
     }
 }

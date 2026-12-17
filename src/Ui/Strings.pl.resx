@@ -256,10 +256,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Gra działa z uprawnieniami administratora. Zamknij ją w Menedżerze zadań lub uruchom launcher jako administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zamykanie gry…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zamykanie poprzedniej gry…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Pobieranie zawartości gry… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Nie znaleziono gry. Sprawdź jej folder w ustawieniach.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Nie udało się uruchomić gry.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Nie udało się uruchomić gry: Windows wymaga dla niej uprawnień administratora. Otwórz Właściwości pliku programu gry, kartę Zgodność, odznacz "Uruchom ten program jako administrator" (także w "Zmień ustawienia dla wszystkich użytkowników") i uruchom grę ponownie.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher nie mógł połączyć tej kopii gry z serwerem społeczności, więc się nie uruchomiła. Spróbuj ponownie; jeśli nadal się nie udaje, launcher może być blokowany przez program zabezpieczający.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Nie udało się zastosować poprawek gry dla zawartości tego polowania, więc gra się nie uruchomiła. Spróbuj ponownie.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serwer nie potwierdził zawartości tego polowania, więc gra się nie uruchomiła. Spróbuj ponownie.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Uruchamianie Steama…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Uruchom bez Steama</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Uruchomiono bez Steama: osiągnięcia Steam są wyłączone w tej sesji.</value></data>
@@ -1817,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Sieć gospodarza</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Jeszcze niedostępna</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nie możesz dołączyć do tej gry: połączenie gospodarza nie jest obsługiwane (gra nie może łączyć się przez IPv6). Poproś gospodarza o aktualizację launchera i ponowne uruchomienie gry.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>To polowanie używa zawartości, której Twój launcher jeszcze nie pobrał. Uruchom launcher ponownie, aby ją pobrać.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Mapa i wyposażenie gospodarza są widoczne tylko dla graczy, którzy mogą dołączyć do tej gry.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ według zwykłej stawki, bez premii.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Wydarzenia z premią w tym okresie:</value></data>

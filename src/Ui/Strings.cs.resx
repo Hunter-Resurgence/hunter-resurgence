@@ -256,10 +256,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Hra běží s právy správce. Zavřete ji ve Správci úloh nebo spusťte launcher jako správce.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zavírá se hra…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zavírá se předchozí hra…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Stahuje se obsah hry… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Hra nebyla nalezena. Zkontrolujte její složku v nastavení.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Hru se nepodařilo spustit.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Hru se nepodařilo spustit: Windows pro ni vyžaduje práva správce. Otevřete Vlastnosti programového souboru hry, kartu Kompatibilita, zrušte zaškrtnutí "Spustit tento program jako správce" (také v části "Změnit nastavení pro všechny uživatele") a spusťte hru znovu.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher nemohl tuto kopii hry připojit ke komunitnímu serveru, proto se nespustila. Zkuste to znovu; pokud to selhává dál, launcher může blokovat bezpečnostní program.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Úpravy hry pro obsah tohoto lovu se nepodařilo použít, proto se hra nespustila. Zkuste to znovu.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Server nepotvrdil obsah tohoto lovu, proto se hra nespustila. Zkuste to znovu.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Spouští se Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Spustit bez Steamu</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Spuštěno bez Steamu: úspěchy Steamu jsou pro tuto relaci vypnuté.</value></data>
@@ -1817,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Síť hostitele</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Zatím nedostupná</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Do této hry se nemůžeš připojit: připojení hostitele není podporováno (hra se nedokáže připojit přes IPv6). Požádej hostitele, aby aktualizoval launcher a hru založil znovu.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Tento lov používá obsah, který váš launcher ještě nestáhl. Restartujte launcher, aby ho získal.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Mapu a vybavení hostitele vidí jen hráči, kteří se k této hře mohou připojit.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ za běžnou sazbu, bez bonusů.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonusové události v tomto období:</value></data>

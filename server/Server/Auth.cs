@@ -757,7 +757,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     /// <summary>POST /auth/launch: a launch URL with fresh tokens for the signed-in player, for the start page. A form with `reserve` and `lodge` or `tent` (the guid of one of the
     /// player's placed tents in that reserve), and `time` in minutes and `loadout`, a number each, first opens the hunt there as start_single_player does; with `mp=host` it also
     /// opens a multiplayer session (<see cref="State.HostGame"/>: `name`, `description`, `language`, `public_game`, `free_players`, `hs_min`, `hs_max`, `password`, `max_players`); with `mp=join`
-    /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve); with `host_tent` 1 the `tent` is one of the host's;
+    /// and `network_id` (no `reserve`, no `time`) it joins one (<see cref="State.JoinGame"/>, `password`), refused with 400 `{"error": "password" | "full" | "not_allowed" | "own_game" | "banned" | "host_not_ready" | "host_network" | "bad_start" | "gone" | "content_missing"}` (`bad_start`: `host_tent` 1 with a `tent` that is not a tent of the game's host on its reserve; `content_missing`: `species_content` is not 1 and the host's game got the content of an event, see <see cref="State.JoinGame"/>), and answers `{url, host_content}` (`host_content`: the host's game got that content); with `host_tent` 1 the `tent` is one of the host's;
     /// a form with `tutorial` opens that tutorial's session instead; 400 for anything else, and for a tent that is not the player's or not in that reserve. Any of them may carry `lang`, one of
     /// <see cref="GameTokens.GameLanguages"/>, the language the game starts in (the launch URL's `lang` segment; en_US when missing or unknown).</summary>
     public Reply Launch(Req r, GameTokens tokens)
@@ -781,7 +781,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var under = Store.Credential.OfCookie(CookieOf(r, SessionCookie)!);
         var signedOut = Json(401, new JsonObject { ["error"] = "signed out" });
         // the launch URL of the session (null: a new one); `then` registers the game it starts, only once every token is issued
-        Reply Url(string? session = null, Action<string>? then = null)
+        Reply Url(string? session = null, Action<string>? then = null, bool? hostContent = null)
         {
             state.NoteLanguage(account, F("lang"));  // the toasts of this launch speak it
             if (tokens.LaunchUrl(account, session, F("lang"), under) is not { } url)
@@ -790,7 +790,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
                 return signedOut;
             }
             then?.Invoke(session!);
-            return Json(200, LaunchBody(account, url));
+            return Json(200, LaunchBody(account, url, hostContent));
         }
         if (F("tutorial") is { Length: > 0 } tutorial)
         {
@@ -816,7 +816,7 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
             state.NoteLaunch(account, Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}"))), r);
             return Url();
         }
-        foreach (var key in join ? new[] { "network_id", "password", "host_tent" } : ["reserve", "name", "description", "language", "public_game", "free_players", "hs_min", "hs_max", "password", "max_players"])
+        foreach (var key in join ? new[] { "network_id", "password", "host_tent", "species_content" } : ["reserve", "name", "description", "language", "public_game", "free_players", "hs_min", "hs_max", "password", "max_players"])
             fields.Add((key, F(key)));
         var body = Encoding.UTF8.GetBytes(string.Join("&", fields.Select(f => $"{f.Item1}={Uri.EscapeDataString(f.Item2)}")));
         if (!join)
@@ -824,17 +824,18 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var (error, joined) = state.JoinGame(account, body, r, under);
         if (error == State.SignedOut) return signedOut;
         if (error is not null) return Json(400, new JsonObject { ["error"] = error });
-        var reply = Url(joined);
+        var reply = Url(joined, hostContent: state.GameHasContent(joined!));  // `host_content`: the host's game has the event's content, the joiner's launcher stops a game whose report failed
         if (reply.Status != 200) state.LeaveGame(account);  // the launch lost to a Sign out everywhere: the player leaves the host's list too
         return reply;
     }
 
     /// <summary>The 200 reply of <see cref="Launch"/> (docs/hr-core.md#what-a-server-implements): the URL, a fresh `seed` (16 random bytes, 32 hex digits) and `launchId` (16 random bytes, 32 hex digits), and the `payload` (`version`, `sha256` of the whole file)
     /// while `launch_payload` is set and its file reads. One log line says which launch got which payload.</summary>
-    JsonObject LaunchBody(long account, string url)
+    JsonObject LaunchBody(long account, string url, bool? hostContent)
     {
         var launchId = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
         var body = new JsonObject { ["url"] = url, ["seed"] = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16)), ["launchId"] = launchId };
+        if (hostContent is { } content) body["host_content"] = content;  // a join's reply: the host's game got the event's content
         string? sha256 = null;
         if (state.LaunchPayload is { } file && file.Read() is { } blob)
             body["payload"] = new JsonObject { ["version"] = file.Version, ["sha256"] = sha256 = blob.Sha256 };
@@ -859,6 +860,17 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
         string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
         return Json(200, new JsonObject { ["lodge_join"] = F("session") != "" && state.SetLodgeJoin(account, F("session"), F("ok") == "1") });
+    }
+
+    /// <summary>POST /auth/species_content: the launcher says its game, started for the launch of `session` (a token of the launch URL), has the client-side species (<see cref="State.SetSpeciesContent"/>): a form with `session` and `ok` (1: the game has them, anything else: it has not). `{species_content}`: true when the report was taken (the session is the account's and has a launch); a launch's first answer stands: another answer for it is a 409 `{"error": "report_exists"}`.</summary>
+    public Reply SpeciesContent(Req r)
+    {
+        if (!OwnPost(r)) return Json(400, new JsonObject { ["error"] = "not from a page of this server" });
+        if (Account(r) is not { } account) return Json(401, new JsonObject { ["error"] = "signed out" });
+        var form = Py.ParseQs(Encoding.UTF8.GetString(r.Body));
+        string F(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
+        var report = F("session") == "" ? State.SpeciesReport.Unknown : state.SetSpeciesContent(account, F("session"), F("ok") == "1");
+        return report == State.SpeciesReport.Exists ? Json(409, new JsonObject { ["error"] = "report_exists" }) : Json(200, new JsonObject { ["species_content"] = report == State.SpeciesReport.Taken });
     }
 
     /// <summary>GET / on the signup host and /launcher on the game's web host: the launcher's start page. Its Play sends the language of the browser (<see cref="GameTokens.FromAcceptLanguage"/>) as `lang`: the page has no setting of its own.</summary>

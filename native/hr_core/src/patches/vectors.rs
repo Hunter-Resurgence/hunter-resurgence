@@ -231,6 +231,8 @@ fn full() {
             compression: flag(case, "compression"),
             reporter_off: flag(case, "reporter_off"),
             dlls_clean: flag(case, "dlls_clean"),
+            content: Ok(None),
+            antler_colour: true,
         };
         let mut game = game(case);
         let mut refused = None;

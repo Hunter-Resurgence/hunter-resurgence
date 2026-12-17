@@ -60,6 +60,8 @@ jobs:
           OPTIONS_FILE: ${{ secrets.OPTIONS_FILE }}
           LINK_DISCORD: ${{ secrets.LINK_DISCORD }}
           LINK_SOURCE: ${{ secrets.LINK_SOURCE }}
+          # the public key of the signed content list (docs/deploy.md#the-content-key): a variable, not a secret
+          CONTENT_KEY: ${{ vars.CONTENT_KEY }}
         run: |
           # the launcher's settings.json: the example (placeholders mean "not configured") with the community server's address, the game's identity and file names, and the two host names the launcher points at that server.
           $playUrl = "$env:PLAY_SERVER_URL".Trim()
@@ -75,14 +77,27 @@ jobs:
             $l.($m[0]) = $v
           }
           # optional: the links; an unset secret leaves the example's placeholder, i.e. not configured
-          foreach ($m in @(@("link_discord", "LINK_DISCORD"), @("link_source", "LINK_SOURCE"))) {
+          foreach ($m in @(@("link_discord", "LINK_DISCORD"), @("link_source", "LINK_SOURCE"), @("content_key", "CONTENT_KEY"))) {
             $v = "$([Environment]::GetEnvironmentVariable($m[1]))".Trim()
             if ($v) { $l.($m[0]) = $v }
+          }
+          # the whole of a P-256 SubjectPublicKeyInfo: 91 bytes, the fixed 27-byte header (ecPublicKey, prime256v1, an uncompressed point) and the 64-byte point; a private key, another curve or bytes after the key are not this
+          if ("$env:CONTENT_KEY".Trim()) {
+            try { $der = [Convert]::FromBase64String("$env:CONTENT_KEY".Trim()) } catch { throw "repository variable CONTENT_KEY is not base64" }
+            if ($der.Length -ne 91 -or [BitConverter]::ToString($der[0..26]) -ne "30-59-30-13-06-07-2A-86-48-CE-3D-02-01-06-08-2A-86-48-CE-3D-03-01-07-03-42-00-04") { throw "repository variable CONTENT_KEY must be the base64 of a whole P-256 public key (SubjectPublicKeyInfo, 91 bytes), nothing else" }
+            # the point must be on the curve (the header alone is not a key): creating the key from it throws for a point that is not
+            $p = New-Object System.Security.Cryptography.ECParameters
+            $p.Curve = [System.Security.Cryptography.ECCurve]::CreateFromFriendlyName("nistP256")
+            $q = New-Object System.Security.Cryptography.ECPoint
+            $q.X = [byte[]]$der[27..58]
+            $q.Y = [byte[]]$der[59..90]
+            $p.Q = $q
+            try { [System.Security.Cryptography.ECDsa]::Create($p).Dispose() } catch { throw "repository variable CONTENT_KEY holds a point that is not on the P-256 curve" }
           }
           $l | ConvertTo-Json | Set-Content -Encoding utf8NoBOM "$env:RUNNER_TEMP\launcher-settings.json"
           # a secret that is set must have replaced its placeholder (key names only, never values)
           $w = Get-Content "$env:RUNNER_TEMP\launcher-settings.json" -Raw | ConvertFrom-Json
-          foreach ($m in @(@("link_discord", "LINK_DISCORD"), @("link_source", "LINK_SOURCE"))) {
+          foreach ($m in @(@("link_discord", "LINK_DISCORD"), @("link_source", "LINK_SOURCE"), @("content_key", "CONTENT_KEY"))) {
             if ("$([Environment]::GetEnvironmentVariable($m[1]))".Trim() -and $w.($m[0]) -match '^<.*>$') { throw "$($m[0]) is still a placeholder" }
           }
       # the launcher is packed with Velopack: Setup.exe, the full package, a delta against the latest release, releases.win.json (src/Launcher/publish.cmd)

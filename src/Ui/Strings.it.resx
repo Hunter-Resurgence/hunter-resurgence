@@ -256,10 +256,13 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Il gioco è in esecuzione con i diritti di amministratore. Chiudilo da Gestione attività o avvia il launcher come amministratore.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Chiusura del gioco…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Chiusura del gioco precedente…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Download dei contenuti di gioco… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Gioco non trovato. Controlla la sua cartella nelle impostazioni.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Impossibile avviare il gioco.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Impossibile avviare il gioco: Windows richiede i diritti di amministratore per il gioco. Apri le Proprietà del file del programma del gioco, scheda Compatibilità, deseleziona "Esegui questo programma come amministratore" (anche in "Modifica impostazioni per tutti gli utenti") e riavvia.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Il launcher non è riuscito a connettere questa copia del gioco al server della community, quindi non è stata avviata. Riprova; se continua a fallire, un programma di sicurezza potrebbe bloccare il launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Non è stato possibile applicare le correzioni del gioco per il contenuto di questa caccia, quindi il gioco non è stato avviato. Riprova.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Il server non ha confermato i contenuti di questa caccia, quindi il gioco non è stato avviato. Riprova.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Avvio di Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Avvia senza Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Avviato senza Steam: gli obiettivi di Steam sono disattivati in questa sessione.</value></data>
@@ -1817,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Rete dell'host</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Non ancora raggiungibile</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Non puoi unirti a questa partita: la connessione dell'host non è supportata (il gioco non può connettersi tramite IPv6). Chiedi all'host di aggiornare il launcher e di riavviare la partita.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Questa caccia usa contenuti che il tuo launcher non ha ancora scaricato. Riavvia il launcher per ottenerli.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>La mappa e l'attrezzatura dell'host sono visibili solo ai giocatori che possono unirsi a questa partita.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ alla tariffa normale, bonus esclusi.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Eventi bonus del periodo:</value></data>

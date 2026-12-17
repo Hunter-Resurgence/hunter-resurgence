@@ -53,7 +53,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     Func<string, IReadOnlyList<ClientProcess>>? processes = null, Action<nint>? bringToFront = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, Func<bool, (bool Borderless, string? Error)>? display = null, Func<bool>? startWithSteam = null, TimeSpan? memoryEvery = null, Action? detectGame = null,
     DirectMode? direct = null, Func<ProcessStartInfo, string, GameLaunch, long, GameStart>? startDirect = null, TimeSpan? connectEvery = null, Func<string>? winHttp = null, TimeSpan? leftOverWithin = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<long?>? availableMemory = null,
     string? movedFiles = null, TimeSpan? modsWithin = null, Func<string, bool>? blocks = null, Func<string, bool>? blocksReadOnly = null, TimeSpan? scanWithin = null, Prefs? prefs = null, Action? savePrefs = null, Func<string?, TimeSpan, bool>? legacyDue = null, Dxvk? dxvk = null, Func<string, bool>? dpiAware = null,
-    GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null) : ILauncherBridge
+    GameOwner? owner = null, Func<IDisposable?>? startLock = null, Func<string, IReadOnlyList<ClientCopy>>? copies = null, Func<IReadOnlyList<ClientCopy>, TimeSpan, Task<bool>>? stopCopies = null, ContentPackages? content = null) : ILauncherBridge
 {
     readonly GameOwner owner = owner ?? new();
 
@@ -68,7 +68,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         direct: env.Direct, startDirect: (info, host, launch, now) => GameProcess.StartDirect(info, env.Settings.GameWebHost!, host, env.Prefs.Compression, launch, now, bridgeLog), winHttp: WinHttpSetup.Describe, availableMemory: GameMemory.AvailablePhysical,
         movedFiles: GameFolderMods.RootNextTo(env.PrefsPath), blocks: exe => GameFiles.ClientBlocks(exe, bridgeLog, own: GameOwner.Launcher.Ids), blocksReadOnly: exe => GameFiles.ClientBlocks(exe, bridgeLog), prefs: env.Prefs, savePrefs: env.Save, legacyDue: env.Legacy.Due, dxvk: env.Dxvk,
         dpiAware: exe => DpiCompat.Aware(Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine, exe), owner: GameOwner.Launcher, startLock: () => GameStartLock.TryTake(),
-        copies: exe => ClientCopies.Read(exe), stopCopies: (left, grace) => GameFiles.StopCopiesAsync(left, grace, bridgeLog))
+        copies: exe => ClientCopies.Read(exe), stopCopies: (left, grace) => GameFiles.StopCopiesAsync(left, grace, bridgeLog), content: env.Content)
     { }
 
     static ProblemReporter Reporter(LauncherEnv env, ServerCookie? cookie)
@@ -102,6 +102,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
+    public bool HasContentFolder => HrCore.HasContent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current);
     public bool AcceptsPayload => HrCore.AcceptsPayload();
     volatile bool lodges;
 
@@ -441,6 +442,14 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 return null;
             }
             if (refused is null) return game;
+            if (refused is HrCore.SpeciesRefused or HrCore.SpeciesUnconfirmed)
+            {
+                // the game was ended before it ran: the content's species cannot be had here, or the server did not take the report and would refuse the join at its connect; not a patch problem, nothing is reported
+                log?.LogWarning("The game was ended before it ran, the start fails: {Why}", refused);
+                history?.Add(new(DateTimeOffset.Now, TimeSpan.Zero, null, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));
+                failed = refused == HrCore.SpeciesRefused ? "Launch.SpeciesFixes" : "Launch.SpeciesUnconfirmed";
+                return null;
+            }
             // the host patch refused: that game was ended, never resumed
             log?.LogWarning("The direct start was refused, the start fails: {Why}", refused);
             history?.Add(new(DateTimeOffset.Now, TimeSpan.Zero, null, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));
@@ -605,6 +614,36 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         }
         log?.LogWarning("Close the game: the client still runs ({Why})", denied ? "access denied" : "not ended");
         return Result.Fail(denied ? "Launch.CloseDenied" : "Launch.CloseFailed");
+    }
+
+    /// <summary>The content download of this start for the status line; null when none runs.</summary>
+    public ContentDownload? ContentDownload => download?.Value;
+    volatile System.Runtime.CompilerServices.StrongBox<ContentDownload>? download;
+
+    /// <summary>
+    /// The content packages follow the server's signed list while no game runs (docs/launcher.md#content-packages). Asked before the server's launch endpoint, so that the server's grace for a multiplayer start and the launch's access token do not age while a download holds the start, and
+    /// so that everything the launch looks at (the join flag, the species report) sees the final folder. Holds the game-start lock (another start on this PC leaves the folder alone) and never fails: whatever the content step throws is logged and the start goes on with the files there are.
+    /// </summary>
+    public void PrepareStart()
+    {
+        if (content is null || install() is not { } g || !File.Exists(g.ClientExe)) return;
+        // this launcher is starting while it downloads: a second Play says "already starting" (RefuseStart, StartGame)
+        if (Interlocked.Exchange(ref starting, 1) == 1) return;
+        try
+        {
+            using var held = startLock?.Invoke();
+            if (startLock is not null && held is null) { log?.LogInformation("The content packages are not checked: another launcher is starting the game"); return; }
+            Task.Run(() => SyncContent(content, g.ClientExe)).GetAwaiter().GetResult();
+        }
+        finally { Volatile.Write(ref starting, 0); }
+    }
+
+    async Task SyncContent(ContentPackages packages, string exe)
+    {
+        try { await packages.SyncAsync(() => isRunning(exe), (done, total) => { download = new(new(done, total)); StartStateChanged?.Invoke(); }); }
+        // the content step never fails a start, whatever it throws
+        catch (Exception e) { log?.LogWarning(e, "The content packages were not updated, the game starts anyway"); }
+        finally { if (Interlocked.Exchange(ref download, null) is not null) StartStateChanged?.Invoke(); }
     }
 
     /// <summary>A text key while a start waits for the previous game or "Close the game" works; null otherwise.</summary>

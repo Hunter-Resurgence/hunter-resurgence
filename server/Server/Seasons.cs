@@ -148,6 +148,7 @@ public sealed partial class State
     /// <summary>`Page_content/leaderboard_details` (`type`, `species`): the species' best 100 of the current season, then the rows of <paramref name="caller"/>'s window past them (<see cref="Window"/>); null for a species the catalogue lacks.</summary>
     public byte[]? BoardDetailsReply(bool range, long species, string site, long caller)
     {
+        species = facts.Folded(species);  // a client-side species has the board of its base species
         if (Lookup(this.species, (JsonNode)species) is null) return null;
         var season = Store.Seasons().Last().No;
         var rows = Boards.Rows(range, season, species, 0, BoardTop);

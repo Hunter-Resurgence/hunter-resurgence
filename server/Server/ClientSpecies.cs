@@ -1,0 +1,164 @@
+// Species only a patched client knows (facts `client_species`, <see cref="Facts.Variant"/>): the launcher's report of the game it started, what the connect adds for a game that has them, and what stays out of every other reply.
+using System.Collections.Concurrent;
+using System.Text.Json.Nodes;
+
+namespace Resurgence.Server;
+
+public sealed partial class State
+{
+    /// <summary>The launches whose launcher reported whether its game has the client-side species (`POST /auth/species_content`), by (account, launch), with the answer and when: the game of that launch only, never of a later one, and a report
+    /// of one launch never touches another's. A launch's report is written once (<see cref="SetSpeciesContent"/>). In memory: a restart forgets them, and the game's next start reports again; until then the answers are the ones of a game
+    /// without them. A report older than a launch can live (<see cref="Lifetimes.Refresh"/>) is dropped when the next one comes.</summary>
+    readonly ConcurrentDictionary<(long Account, string Launch), (bool Ok, double At)> speciesContent = new();
+
+    /// <summary>What <see cref="SetSpeciesContent"/> did: <see cref="Unknown"/> for a token that is not the account's or has no launch, <see cref="Taken"/> for a report written or repeated, <see cref="Exists"/> for another answer than the launch's first.</summary>
+    public enum SpeciesReport { Unknown, Taken, Exists }
+
+    /// <summary>The launcher says whether the game it started for the launch of <paramref name="session"/> (a token of <paramref name="account"/> from the launch URL) has the client-side species. It posts once, before the game runs: the
+    /// first answer of a launch stands, the same answer again is taken as it is, and another answer is refused, so nothing can revoke what a game's connect already got (the hosted session pins its mode at that connect).</summary>
+    public SpeciesReport SetSpeciesContent(long account, string session, bool ok)
+    {
+        if (Store.ResolveToken(session) != account || Store.LaunchOf(session) is not { } launch)
+            return SpeciesReport.Unknown;
+        var now = Clock();
+        foreach (var old in speciesContent.Where(r => r.Value.At < now - Lifetimes.Refresh.TotalSeconds).Select(r => r.Key))
+            speciesContent.TryRemove(old, out _);
+        return speciesContent.AddOrUpdate((account, launch), (ok, now), (_, had) => had.Ok == ok ? (ok, now) : had).Ok == ok ? SpeciesReport.Taken : SpeciesReport.Exists;
+    }
+
+    /// <summary>Whether the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>) is a launch whose game the launcher reported to have the client-side species.</summary>
+    public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.TryGetValue((account, launch), out var report) && report.Ok;
+
+    /// <summary>The base species of a species id (a client-side variant is its base, a non-typical rack's hundreds kept; any other id as it is).</summary>
+    public long BaseSpecies(long species) => facts.Folded(species);
+
+    /// <summary>Whether the game joined with <paramref name="session"/> belongs to a host whose game got the event's content (the joiner's launcher says so in `host_content`).</summary>
+    public bool GameHasContent(string session) => games.HasContent(Clock(), session);
+
+    /// <summary>The kill screen's organ picture path (`/content/animal_organs/&lt;species&gt;/&lt;file&gt;`) of a client-side species as its base species' path, so the picture of the base is served; any other path as it is.</summary>
+    public string FoldOrganPath(string path) =>
+        OrganFolder.Match(path) is { Success: true } m && long.Parse(m.Groups[2].Value) is var id && m.Groups[2].Value == id.ToString() && facts.Folded(id) is var folded && folded != id
+            ? m.Groups[1].Value + folded + m.Groups[3].Value : path;  // only the variant's own id, written as the game writes it: `018` and `062` are no species folder
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\A(/content/animal_organs/)(\d{1,4})(/.*)\z")]
+    private static partial System.Text.RegularExpressions.Regex OrganFolder { get; }
+
+    /// <summary>Whether the connect of <paramref name="session"/> is refused: its player joined a game whose host's game got the event's content and declared at join that its own game has it (`species_content` 1), but its launcher's
+    /// report of that launch is `ok` 0 or has not come (<see cref="HasSpeciesContent"/>). The game would be handed species and coats it cannot load, so the connect is refused as an expired token, the player leaves the game and the session token ends (the launch's other tokens stay: its connect with that session is
+    /// refused again). The launcher answers its report before its game runs, so a report is there by the connect. The report is read outside the games' lock, and only the declared member of this account and session is removed (a player who
+    /// has joined another game since keeps it).</summary>
+    public bool RefuseUnreportedJoin(long account, string? session)
+    {
+        if (!Online || session is null || !games.DeclaredContent(Clock(), session) || HasSpeciesContent(account, Store.LaunchOf(session)) || !games.DropDeclared(Clock(), account, session))
+            return false;
+        Store.DeleteToken(session);
+        return true;
+    }
+
+    /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> hands the game the event's content: the event runs, covers the reserve and has content.</summary>
+    bool SendsContent(string sent, int reserve) => Seasonal is { } e && e.Name == sent && e.Covers(reserve) && facts.NeedsContent(sent);
+
+    /// <summary>What the connect of a game that has the species of the event <paramref name="sent"/> (the event the hunt sent, `EventDecision.Sent`) on the game's reserve number <paramref name="reserve"/> adds: per species of
+    /// <see cref="Facts.ClientSpecies"/> of that event, the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), and the base species' populations as its own type's.
+    /// The lists up to its id are filled with the base's entry (the ids between are species the game does not spawn).</summary>
+    void AddClientSpecies(JsonObject reply, string sent, int reserve)
+    {
+        if (Seasonal is not { } seasonal || seasonal.Name != sent || !seasonal.Covers(reserve))
+            return;
+        foreach (var v in facts.ClientSpecies.Values.Where(v => v.Event == sent))
+        {
+            var (slot, source) = ((int)v.Id, (int)v.Base);
+            foreach (var list in new[] { reply["ethical"], reply["global"]?["hearing"], reply["global"]?["smell"], reply["global"]?["vision"], reply["skills"]?["spotting"], reply["skills"]?["tracking"] })
+                if (list is JsonArray a && source < a.Count)
+                {
+                    while (a.Count <= slot)
+                        a.Add(a[source]!.DeepClone());
+                    a[slot] = a[source]!.DeepClone();
+                }
+            if (reply["spawn_licenses"] is JsonArray licences && source < licences.Count)
+            {
+                while (licences.Count <= slot)
+                    licences.Add(2);  // not available
+                licences[slot] = licences[source]!.DeepClone();
+            }
+            CopyRow(reply["species"], "variant_id", JsonValue.Create(source), JsonValue.Create(slot));
+            CopyRow(reply["species_ammo"], "species_id", JsonValue.Create(source.ToString()), JsonValue.Create(slot.ToString()));
+            if (reply["populations"] is JsonArray populations && facts.Animals.ElementAtOrDefault(source) is { } baseType)
+                foreach (var row in populations.OfType<JsonObject>().Where(p => Py.Str(p["animal"]) == baseType))
+                    row["animal"] = v.Type;
+        }
+    }
+
+    /// <summary>The row of <paramref name="rows"/> whose <paramref name="key"/> is <paramref name="source"/>, copied with <paramref name="slot"/> as its key (a row that has it already is replaced).</summary>
+    static void CopyRow(JsonNode? rows, string key, JsonNode source, JsonNode slot)
+    {
+        if (rows is not JsonArray a)
+            return;
+        a.RemoveAll(r => JsonNode.DeepEquals(r?[key], slot));
+        foreach (var row in a.Where(r => JsonNode.DeepEquals(r?[key], source)).ToList())
+        {
+            var copy = row!.DeepClone();
+            copy[key] = slot.DeepClone();
+            a.Add(copy);
+        }
+    }
+
+    /// <summary>The species of a restored backup or archive turned into base species, in place, so nothing stored carries a client-side species, whatever the file says: its trophies, mounted `trophy_details`, saved personal boards,
+    /// saved hunts (kills, shed antlers and their statistics) and the statistics total, whose counts of a variant are added to its base species'. A record of another shape than the game's is left as it is.</summary>
+    public void FoldRestored(Resurgence.Restore.PlayerModel model)
+    {
+        foreach (var t in model.Trophies)
+            if (t.Node is JsonObject row) facts.FoldSpecies(row, "species", "texture_id");
+        foreach (var slot in model.Lodges.SelectMany(l => (l.Node as JsonObject)?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
+            if (slot["trophy_details"] is JsonObject details) facts.FoldSpecies(details, "species", "texture_id");
+        FoldAnimals(model.Stats?.UserStats["animal"] as JsonObject);
+        foreach (var (path, body) in model.Extras)
+        {
+            if (body is not JsonObject o) continue;
+            if (path.StartsWith("Leaderboard_personal_", StringComparison.Ordinal))
+                foreach (var row in (o["data"] as JsonArray ?? []).OfType<JsonObject>())
+                {
+                    facts.FoldSpecies(row, "specie");
+                    foreach (var rec in new[] { "score", "distance" })
+                        if (row[rec] is JsonObject r) facts.FoldSpecies(r, "species", "texture");
+                }
+            else if (path.StartsWith("Public_user_expedition", StringComparison.Ordinal))
+            {
+                foreach (var kill in (o["kills"] as JsonArray ?? []).OfType<JsonObject>())
+                    facts.FoldSpecies(kill, "species", "texture");
+                foreach (var antler in (o["antler_collectables"] as JsonArray ?? []).OfType<JsonObject>())
+                    facts.FoldSpecies(antler, "species");
+                FoldAnimals((o["stats"] as JsonObject)?["data"] is JsonObject data ? data["animal"] as JsonObject : null);
+            }
+        }
+    }
+
+    /// <summary>The per-species counters of `animal` (keys are species ids): the entry of a client-side species is added to its base species' entry (numbers summed, objects within), or becomes it.</summary>
+    void FoldAnimals(JsonObject? animal)
+    {
+        if (animal is null) return;
+        foreach (var key in animal.Select(kv => kv.Key).ToList())
+        {
+            if (!long.TryParse(key, out var id)  /* the syntax the rank reader accepts */ || facts.Folded(id) is var folded && folded == id) continue;
+            var entry = animal[key];
+            animal.Remove(key);
+            var baseKey = folded.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (animal[baseKey] is JsonObject into && entry is JsonObject add) AddCounts(into, add);
+            else if (animal[baseKey] is null) animal[baseKey] = entry;
+        }
+    }
+
+    /// <summary>A counter as the rank reader counts it (<see cref="Hunterscore.RankValues"/>): a number from 0 to a billion, nothing for any other value, so no sum overflows or throws.</summary>
+    static double? Counter(JsonNode? n) => Py.IsNum(n) ? Math.Clamp(Py.D(n), 0, 1e9) : null;
+
+    static void AddCounts(JsonObject into, JsonObject add)
+    {
+        foreach (var (k, v) in add.ToList())
+            if (into[k] is JsonObject inner && v is JsonObject more) AddCounts(inner, more);
+            else if (into[k] is null) into[k] = v?.DeepClone();
+            else if (Counter(v) is { } extra)  // a value that is no count leaves the base's as it is
+                into[k] = Counter(into[k]) is { } had ? Whole(had + extra) : Whole(extra);
+    }
+
+    static JsonNode Whole(double d) => d == Math.Floor(d) ? JsonValue.Create((long)d) : JsonValue.Create(d);
+}
