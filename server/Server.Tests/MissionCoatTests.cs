@@ -80,6 +80,22 @@ public class MissionCoatTests : MissionTestBase
         Assert.Equal("1,2,3", Completed());
     }
 
+    // the roe deer's Christmas variant (client species 64, base 11) in its snowy coat (94) is a roe deer of a colour other than Common, like any other coat: no special case
+    [Fact]
+    public void TestAClientSideRoeDeerInTheSnowySpruceCoatIsAColourOtherThanCommonOfItsBaseSpecies()
+    {
+        state = New("spruce.db", Catalogue(["Harvest a male Alpine Roe with a color other than Common", "Harvest a Alpine Roe"]));
+        ActivateAll();
+        Hb(Shot(1, species: 11, texture: 0));
+        Assert.Equal("2", Completed());
+        Hb(Shot(2, species: 64, texture: 0));  // the variant in the plain coat
+        Assert.Equal("2", Completed());
+        Hb(Shot(3, species: 64, texture: 94));
+        Assert.Equal("1,2", Completed());
+        using var con = state.Store.Open(Fixtures.ME);
+        Assert.Equal("11 11 11", string.Join(" ", con.Rows("SELECT species FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => r[0])));  // boards and statistics read the base species
+    }
+
     [Fact]
     public void TestAKillWithNoSpawnHasNoCoatAndSoNoOtherCoat()
     {

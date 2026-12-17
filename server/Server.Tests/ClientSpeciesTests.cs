@@ -51,12 +51,13 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         var connect = Fixtures.CONNECT;
         JsonArray Per(Func<int, JsonNode> f) => new(Enumerable.Range(0, 59).Select(i => (JsonNode?)f(i)).ToArray());
-        connect["populations"] = new JsonArray(O("""{"index": 510, "animal": "reindeer", "density_map": "reindeer", "reserve": 6}"""), O("""{"index": 511, "animal": "mule_deer", "density_map": "mule_deer", "reserve": 6}"""));
+        connect["populations"] = new JsonArray(O("""{"index": 510, "animal": "reindeer", "density_map": "reindeer", "reserve": 6}"""), O("""{"index": 511, "animal": "mule_deer", "density_map": "mule_deer", "reserve": 6}"""),
+                                                 O("""{"index": 512, "animal": "moose", "density_map": "moose", "reserve": 6}"""), O("""{"index": 513, "animal": "roe_deer", "density_map": "roe_deer", "reserve": 6}"""));
         connect["species"] = Per(i => new JsonObject { ["scale_factor"] = 1.0 + i, ["variant_id"] = i });
         connect["ethical"] = Per(i => new JsonArray(1000 + i));
         connect["global"] = new JsonObject { ["hearing"] = Per(i => i), ["smell"] = Per(i => 100 + i), ["vision"] = Per(i => 200 + i) };
-        connect["spawn_licenses"] = Per(i => i == 18 ? 1 : 0);
-        connect["species_ammo"] = new JsonArray(O("""{"species_id": "18", "ammo": [11, 12]}"""), O("""{"species_id": "1", "ammo": [13]}"""));
+        connect["spawn_licenses"] = Per(i => i is 18 or 8 or 11 ? 1 : 0);
+        connect["species_ammo"] = new JsonArray(O("""{"species_id": "18", "ammo": [11, 12]}"""), O("""{"species_id": "1", "ammo": [13]}"""), O("""{"species_id": "8", "ammo": [14]}"""), O("""{"species_id": "11", "ammo": [15]}"""));
         var app = APP;
         app["species"]!.AsArray().Add(O("""{"id": 18, "name": "Test Base", "define": "TEST_BASE"}"""));
         app["locations"] = new JsonArray(O("""{"id": 500, "pos": {"y": 150, "x": 7411, "z": -5368}, "type": "LODGE", "reserve": 6}"""),
@@ -223,26 +224,29 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Connect(null);  // an account's first connect fills in its hunterscore: compare from the second on
         var without = Connect(null);
         Assert.Equal("59 59 59 59", Lists(without));
-        Assert.Equal("reindeer mule_deer", string.Join(" ", without["populations"]!.AsArray().Select(p => (string?)p!["animal"])));
+        Assert.Equal("reindeer mule_deer moose roe_deer", string.Join(" ", without["populations"]!.AsArray().Select(p => (string?)p!["animal"])));
         var session = Session(L1);
         Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, session, true));
         Assert.Equal(Same(without), Same(Connect(Session(L2))));  // another launch's game
         Assert.Equal(Same(without), Same(Connect(null)));  // a connect with no session
 
         var reply = Connect(session);
-        Assert.Equal("63 63 63 60", Lists(reply));
+        Assert.Equal("65 65 65 62", Lists(reply));
         foreach (var list in new[] { reply["ethical"], reply["global"]!["hearing"], reply["global"]!["smell"], reply["global"]!["vision"], reply["skills"]!["tracking"], reply["skills"]!["spotting"] })
         {
-            Assert.Equal(63, list!.AsArray().Count);
+            Assert.Equal(65, list!.AsArray().Count);
             Assert.All(new[] { 59, 60, 61, 62 }, i => Assert.Equal(list[18]!.ToJsonString(), list[i]!.ToJsonString()));  // a copy of the base's
+            Assert.Equal(list[8]!.ToJsonString(), list[63]!.ToJsonString());  // the moose's own base
+            Assert.Equal(list[11]!.ToJsonString(), list[64]!.ToJsonString());  // and the roe deer's
         }
-        Assert.Equal("[1,1]", $"[{reply["spawn_licenses"]![18]},{reply["spawn_licenses"]![62]}]");  // licensed as the base is
+        Assert.Equal("[1,1,1,1,1]", $"[{reply["spawn_licenses"]![18]},{reply["spawn_licenses"]![62]},{reply["spawn_licenses"]![63]},{reply["spawn_licenses"]![64]},{reply["spawn_licenses"]![8]}]");  // licensed as the base is
         Assert.Equal("[2,2,2]", $"[{reply["spawn_licenses"]![59]},{reply["spawn_licenses"]![60]},{reply["spawn_licenses"]![61]}]");  // the ids between: not available
         Assert.Equal((62L, 19.0), (Py.L(reply["species"]![59]!["variant_id"]), Py.D(reply["species"]![59]!["scale_factor"])));  // the species rows are not positional: the copy is added
+        Assert.Equal(new[] { (63L, 9.0), (64L, 12.0) }, reply["species"]!.AsArray().Skip(60).Select(r => (Py.L(r!["variant_id"]), Py.D(r["scale_factor"]))));  // the moose's and the roe deer's own base rows
         var ammo = reply["species_ammo"]!.AsArray();
-        Assert.Equal(["18", "1", "62"], ammo.Select(a => (string)a!["species_id"]!));
-        Assert.Equal(ammo[0]!["ammo"]!.ToJsonString(), ammo[2]!["ammo"]!.ToJsonString());
-        Assert.Equal("community_62 mule_deer event_animal", string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"])));
+        Assert.Equal(["18", "1", "8", "11", "62", "63", "64"], ammo.Select(a => (string)a!["species_id"]!));
+        Assert.Equal(new[] { ammo[0], ammo[2], ammo[3] }.Select(a => a!["ammo"]!.ToJsonString()), ammo.Skip(4).Select(a => a!["ammo"]!.ToJsonString()));
+        Assert.Equal("community_62 mule_deer community_63 community_64 event_animal", string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"])));
         Assert.Equal("reindeer", (string?)reply["populations"]![0]!["density_map"]);  // the density stays the base's
     }
 
@@ -255,11 +259,11 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         state.Store.SetPlaysEvents(ACC, false);
         Assert.Equal("59 59 59 59", Lists(Connect(session)));  // a player who does not play events
         state.Store.SetPlaysEvents(ACC, true);
-        Assert.Equal("63 63 63 60", Lists(Connect(session)));
+        Assert.Equal("65 65 65 62", Lists(Connect(session)));
         at = Event.End.ToUnixTimeSeconds() + 60;  // the event is over
         Assert.Equal("59 59 59 59", Lists(Connect(session)));
         at = Event.End.ToUnixTimeSeconds() - 60;
-        Assert.Equal("63 63 63 60", Lists(Connect(session)));
+        Assert.Equal("65 65 65 62", Lists(Connect(session)));
         var failed = Session(L2);  // another launch whose launcher says its game has none
         Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, failed, false));
         Assert.Equal("59 59 59 59", Lists(Connect(failed)));
@@ -380,14 +384,14 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         static string Animals(JsonNode reply) => string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"]));
         var session = Session(L1);
-        Assert.Equal("reindeer mule_deer", Animals(Connect(null)));  // the reserve's own animals, none of the event's
-        Assert.Equal("reindeer mule_deer", Animals(Connect(session)));  // not reported
+        Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(null)));  // the reserve's own animals, none of the event's
+        Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(session)));  // not reported
         state.SetSpeciesContent(ACC, session, true);
-        Assert.Equal("reindeer mule_deer", Animals(Connect(Session(L2))));  // another launch
-        Assert.Equal("community_62 mule_deer event_animal", Animals(Connect(session)));
+        Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(Session(L2))));  // another launch
+        Assert.Equal("community_62 mule_deer community_63 community_64 event_animal", Animals(Connect(session)));
         var failed = Session(L2);
         state.SetSpeciesContent(ACC, failed, false);
-        Assert.Equal("reindeer mule_deer", Animals(Connect(failed)));
+        Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(failed)));
         Assert.NotNull(Connect(session)["ingame_event"]);  // the event itself is still sent
     }
 
@@ -675,7 +679,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         host = hostSession;
         var declared = JoinedTo(game, true);
         Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(ACC, host, false));  // a report of the launch is written once: no revocation of what the game got
-        Assert.Equal("63 63 63 60", Lists(Reconnect(host)));  // the same game keeps the content
+        Assert.Equal("65 65 65 62", Lists(Reconnect(host)));  // the same game keeps the content
         Assert.True(state.GameHasContent(host));
         Assert.False(state.RefuseUnreportedJoin(MATE, declared));
         Assert.Equal("content_missing", Join(game, Camp));
@@ -707,14 +711,15 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("content_missing", Join(game, Camp));
     }
 
-    [Fact]
-    public async Task TheWebsitesSpeciesBoardsAnswerAVariantWithTheBoardOfItsBase()
+    [Theory]
+    [InlineData(18, 62), InlineData(8, 63), InlineData(11, 64)]
+    public async Task TheWebsitesSpeciesBoardsAnswerAVariantWithTheBoardOfItsBase(int species, int variantId)
     {
-        var rec = """{"distance": 9000, "confirm_ts": 1767323045, "weapon_id": 5, "animal_id": 5, "gender": 0, "texture": 0, "score": "120.5000", "species": 18}""";
+        var rec = $$"""{"distance": 9000, "confirm_ts": 1767323045, "weapon_id": 5, "animal_id": 5, "gender": 0, "texture": 0, "score": "120.5000", "species": {{species}}}""";
         using (var con = state.Store.Open(ACC))
         {
             con.Begin();
-            PlayerRows.SetExtra(con, "Leaderboard_personal__user_id=8__season_no=0.json", O($$"""{"status": "done", "data": [{"specie": 18, "score": {{rec}}, "distance": {{rec}}}]}"""));
+            PlayerRows.SetExtra(con, "Leaderboard_personal__user_id=8__season_no=0.json", O($$"""{"status": "done", "data": [{"specie": {{species}}, "score": {{rec}}, "distance": {{rec}}}]}"""));
             con.Commit();
             Aggregates.Rebuild(con, ACC);
         }
@@ -722,10 +727,10 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         async Task<Reply> Get(string path) => await server.SendAsync("GET", "web.test", path, [cookie]);
         foreach (var kind in new[] { "score", "range" })
         {
-            var (plain, variant) = (await Get($"/leaderboards/{kind}/18?season=0"), await Get($"/leaderboards/{kind}/62?season=0"));
+            var (plain, variant) = (await Get($"/leaderboards/{kind}/{species}?season=0"), await Get($"/leaderboards/{kind}/{variantId}?season=0"));
             Assert.Equal(1, JsonNode.Parse(plain.Body)!["rows"]!.AsArray().Count);
             Assert.Equal(plain.Body, variant.Body);
-            Assert.Equal(200, (await Get($"/leaderboards/{kind}/62/me?season=0")).Status);  // placed, not "not ranked"
+            Assert.Equal(200, (await Get($"/leaderboards/{kind}/{variantId}/me?season=0")).Status);  // placed, not "not ranked"
         }
     }
 
@@ -805,6 +810,26 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("118 18 18 14", string.Join(" ", con.Rows("SELECT species FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => r[0])));  // what scores, boards, missions, statistics and the hunterscore read
         Assert.Equal("7:18 1:19 3:118 7:18 1:19 3:18 7:18 1:19 3:18 7:14 1:15 3:14", Stored(ACC));
         Assert.Equal([118L, 18, 18, 14], Reply(state.ExpeditionReply(ACC, "{}"u8.ToArray()))["kills"]!.AsArray().OrderBy(k => Py.L(k!["id"])).Select(k => Py.L(k!["species"])));  // the hunt page names the base species
+    }
+
+    [Fact]
+    public void AKillOfTheMooseOrTheRoeDeerVariantIsItsBaseSpeciesEverywhereAndKeepsItsRecordAndTheirMountsAreTheirOwn()
+    {
+        Connect(null);
+        Publish(PackageList);
+        Kill(ACC, 1, 63, 92, shotSpecies: 63);
+        Kill(ACC, 2, 64, 94, shotSpecies: 64, extended: 164);  // a non-typical rack: kept as sent
+        Kill(ACC, 3, 63, 0);
+        Assert.Equal([Record("63", Packages), Record("164", Packages), Record("63", Packages)], [Content(ACC, 1), Content(ACC, 2), Content(ACC, 3)]);
+        using var con = state.Store.Open(ACC);
+        Assert.Equal("8 111 8", string.Join(" ", con.Rows("SELECT species FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => r[0])));
+        Assert.Equal("7:8 1:9 3:8 7:11 1:12 3:111 7:8 1:9 3:8", Stored(ACC));
+        var slots = string.Join(",", Enumerable.Range(1, 3).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
+        PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}"""));
+        Assert.Equal([63L, 64, 63], Shown(state.LodgesReply(ACC, content: true)));  // the record decides, whatever the coat
+        Assert.Equal([8L, 11, 8], Shown(state.LodgesReply(ACC)));
+        var plain = Reply(state.LodgesReply(ACC))[0]!["animal_slots"]!.AsArray().Select(s => s!["trophy_details"]!).ToArray();
+        Assert.Equal(["0 moose_male_dif.dds", "0 roe_deer_male_DIF.dds"], plain.Take(2).Select(d => $"{Py.L(d["texture_id"])} {(string?)d["base_texture"]}"));  // a game without the content gets the plain coat of the species
     }
 
     [Fact]

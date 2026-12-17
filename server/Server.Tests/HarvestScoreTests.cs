@@ -103,10 +103,11 @@ public class HarvestScoreTests : StateTestBase
         Assert.True(bad.Count == 0, string.Join("\n", bad));  // every failing cell of a run, not the first
     }
 
-    // the coats 83 to 89 are the community server's own: a kill in one is scored, paid, named and mounted as in the species' usual coat
+    // the coats 83 to 94 are the community server's own: a kill in one is scored, paid, named and mounted as in the species' usual coat
     [Theory]
     [InlineData(18, 83, "Midnight"), InlineData(18, 84, "Nordic"), InlineData(18, 85, "Frost"), InlineData(18, 86, "Royal")]
     [InlineData(14, 87, "Hearth"), InlineData(14, 88, "Evergreen"), InlineData(14, 89, "Solstice")]
+    [InlineData(18, 90, "Clarice"), InlineData(8, 92, "Rime"), InlineData(11, 94, "Snowy Spruce")]
     public void AKillInACommunityCoatIsScoredPaidNamedAndMounted(int species, int coat, string name)
     {
         var (usual, _) = Harvest(species, 0, individual: 1);

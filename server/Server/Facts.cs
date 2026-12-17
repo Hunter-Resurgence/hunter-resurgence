@@ -72,11 +72,12 @@ public sealed class Facts
         foreach (var (sp, def) in Obj("content_coats"))
         {
             var at = $"facts: content_coats.{sp}";
-            if (!long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || def is not JsonObject d || !Py.IsStr(d["event"]) || !Py.IsStr(d["base_texture"]) || d["coats"] is not JsonArray coats || coats.Any(c => !WholeId(c)))
-                throw new InvalidDataException($"{at}: {{event: an event name, base_texture: a texture name, coats: [coat id, ...]}}");
+            if (!long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || def is not JsonObject d || !Py.IsStr(d["event"]) || !Py.IsStr(d["base_texture"]) || d["base_texture_female"] is { } f && !Py.IsStr(f)
+                || d["coats"] is not JsonArray coats || coats.Any(c => !WholeId(c)))
+                throw new InvalidDataException($"{at}: {{event: an event name, base_texture: a texture name, base_texture_female: a texture name (optional), coats: [coat id, ...]}}");
             ContentEvents.Add((string)d["event"]!);
             foreach (var coat in coats)
-                ContentCoats[(species, Py.L(coat))] = (string)d["base_texture"]!;
+                ContentCoats[(species, Py.L(coat))] = ((string)d["base_texture"]!, (string?)d["base_texture_female"]);
         }
         foreach (var (id, def) in Obj("client_species"))
         {
@@ -141,8 +142,8 @@ public sealed class Facts
     /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
     readonly Dictionary<(long Species, long Coat), long> CoatMounts = [];
 
-    /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "coats": [coat id, ...]}}`.</summary>
-    readonly Dictionary<(long Species, long Coat), string> ContentCoats = [];
+    /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "base_texture_female": the female's, when it differs, "coats": [coat id, ...]}}`.</summary>
+    readonly Dictionary<(long Species, long Coat), (string Plain, string? Female)> ContentCoats = [];
 
     /// <summary>The events that have content a game must have installed (`content_coats` or `client_species` name them).</summary>
     readonly HashSet<string> ContentEvents = [];
@@ -166,7 +167,7 @@ public sealed class Facts
         else if (ContentCoats.TryGetValue(key, out var plain))
         {
             details["texture_id"] = 0;
-            details["base_texture"] = plain;
+            details["base_texture"] = plain.Female is { } female && State.WireId(details["gender"], "gender") == 1 ? female : plain.Plain;
             if (details["fur_texture"] is not null) details["fur_texture"] = "";
         }
     }
