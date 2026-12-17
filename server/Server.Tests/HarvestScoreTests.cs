@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -21,7 +22,7 @@ public class HarvestScoreTests : StateTestBase
         var connect = CONNECT;
         connect["species"] = new JsonArray(Enumerable.Range(0, 59).Select(i => (JsonNode?)new JsonObject { ["scale_factor"] = 1.0, ["variant_id"] = i }).ToArray());
         connect["ethical"] = new JsonArray(Enumerable.Range(0, 59).Select(_ => (JsonNode?)new JsonArray(Ammo)).ToArray());
-        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, LOCALE, TEXTURES);
+        state = new State(Db, Py.DumpBytes(connect), BASE, ICON, APP, Facts.Default.Labels, Facts.Default.Textures);
         Scoring.Load(O("""{"game_web_host": "static.test"}"""), null);
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
     }
@@ -39,11 +40,12 @@ public class HarvestScoreTests : StateTestBase
         """);
 
     /// <summary>One harvest of the species and gender: the kill's update 6 and whether the gm$ balance rose.</summary>
-    (JsonNode Update, bool Paid) Harvest(int species, int gender, int ammo = Ammo, int? individual = null)
+    (JsonNode Update, bool Paid) Harvest(int species, int gender, int ammo = Ammo, int? individual = null, int coat = 0)
     {
         var ind = individual ?? 1000 + species * 2 + gender;
         var fam = Facts.Default.Families.GetValueOrDefault(species);
         var e7 = O($$"""{"event": 7, "individual": {{ind}}, "species": {{species % 100}}, "gender": {{gender}}, "weight_grams": 200000}""");
+        if (coat != 0) e7["texture"] = coat;
         e7["feature"] = fam == "skull" ? (60000L << 16) | 60000 : 200000L * 1000;  // skull: width and length in 1/100 mm; the weight families: milligrams
         List<JsonNode> events = [e7];
         if (fam is "turkey" or "pheasant")
@@ -65,7 +67,10 @@ public class HarvestScoreTests : StateTestBase
             (e22["left_antler"], e22["right_antler"]) = (O("""{"circumference_h1": 100, "points": [{"length": 100, "type": 0}]}"""), O("""{"circumference_h1": 100, "points": [{"length": 100, "type": 0}]}"""));
             events.Add(e22);
         }
-        events.Add(O($$"""{"event": 1, "individual": {{ind}}, "ammunition_id": {{ammo}}, "weapon_id": 5, "animal_state": 3}"""));
+        var hit = O($$"""{"event": 1, "individual": {{ind}}, "ammunition_id": {{ammo}}, "weapon_id": 5, "animal_state": 3}""");
+        if (coat != 0)  // the score page of the kill reads a full hit; the other tests need none (a hit with a distance also makes a range row of the bests)
+            (hit["distance_cms"], hit["organ1"], hit["organ2"], hit["pose"], hit["player_x"], hit["player_z"]) = (9614, 17, 8388610, 2, -9593, 8198);
+        events.Add(hit);
         events.Add(O($$"""{"event": 3, "individual": {{ind}}, "extended_species": {{species}}, "antlers_seed": {{++seed}} }"""));  // a seed makes each kill's event 3 unique, as a real one is
         var wallet = Hb([.. events]).Where(u => Py.Eq(u!["update"], 15) && Py.Eq(u["type"], "gm")).ToList();
         var score = Assert.Single(Hb(), u => Py.Eq(u!["update"], 6) && Py.Eq(u["individual"], ind))!;
@@ -96,6 +101,47 @@ public class HarvestScoreTests : StateTestBase
                 if (!paid) bad.Add(what + ": gm$");
             }
         Assert.True(bad.Count == 0, string.Join("\n", bad));  // every failing cell of a run, not the first
+    }
+
+    // the coats 83 to 89 are the community server's own: a kill in one is scored, paid, named and mounted as in the species' usual coat
+    [Theory]
+    [InlineData(18, 83, "Midnight"), InlineData(18, 84, "Nordic"), InlineData(18, 85, "Frost"), InlineData(18, 86, "Royal")]
+    [InlineData(14, 87, "Hearth"), InlineData(14, 88, "Evergreen"), InlineData(14, 89, "Solstice")]
+    public void AKillInACommunityCoatIsScoredPaidNamedAndMounted(int species, int coat, string name)
+    {
+        var (usual, _) = Harvest(species, 0, individual: 1);
+        var (update, paid) = Harvest(species, 0, individual: 2, coat: coat);
+        Assert.True(paid);
+        Eq("""[1, true]""", T(update["trophy_shot"], Py.D(update["score"]) > 0));
+        Assert.Equal((Py.D(usual["score"]), Py.D(usual["css"])), (Py.D(update["score"]), Py.D(update["css"])));
+        Assert.Equal(coat, (int)Py.L(Reply(state.HarvestReply(ME, 2)!)["texture_id"]));
+        Assert.Contains($"{name} (M)", Encoding.UTF8.GetString(state.ScorePageReply(ME, 2)!));
+        Assert.Equal(name.ToLowerInvariant(), State.CoatName(coat));
+        Assert.Equal(200, state.Taxidermize(ME, 2, State.TAXIDERMY, "em").Status);
+        Assert.Equal(coat, (int)Py.L(Reply(state.HarvestReply(ME, 2)!)["texture_id"]));
+    }
+
+    // a coat can have its own mount model (facts `coat_mounts`): the lodge reply names the trophy with that species, the stored row and the other lists keep the real one
+    [Fact]
+    public void ALodgeReplySendsACoatsOwnMountSpeciesAndNothingStoredChanges()
+    {
+        Harvest(14, 0, individual: 1, coat: 87);
+        Harvest(14, 0, individual: 2);
+        Harvest(18, 0, individual: 3, coat: 87);  // the rule is of the species and the coat together
+        Harvest(14, 0, individual: 4, coat: 89);
+        using (var con = state.Store.Open(ME))
+        {
+            var slots = string.Join(",", Enumerable.Range(1, 4).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
+            PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}"""));
+        }
+        long[] Shown(bool content) => Reply(state.LodgesReply(ME, content: content))[0]!["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!).ToArray();
+        Assert.Equal([1014L, 14, 18, 1014], Shown(true));
+        Assert.Equal([14L, 14, 18, 14], Shown(false));  // a game without the content has no such model
+        Assert.Equal([14L, 14, 18, 14], Enumerable.Range(1, 4).Select(k => Py.L(Reply(state.HarvestReply(ME, k)!)["species"])));
+        Assert.Equal(200, state.Taxidermize(ME, 1, State.TAXIDERMY, "em").Status);  // in the editor's list (the placing list)
+        Assert.Equal(200, state.Taxidermize(ME, 4, State.TAXIDERMY, "em").Status);
+        var placing = Reply(state.TrophiesReply(ME)).AsArray().Where(t => Py.L(t!["id"]) is 1 or 4).ToList();
+        Assert.Equal([14L, 14], placing.Select(t => Py.L(t!["species"])));  // the placing list is untouched
     }
 
     // the confirm-kill screen shows round(css) of update 6 as the reward: a bonus must show there as it is paid, and stop at its end

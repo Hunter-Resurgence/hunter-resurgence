@@ -177,6 +177,7 @@ public static class Restorer
         State.PictureHashes hashes;
         try
         {
+            state.FoldRestored(model);  // nothing stored holds a client-side species
             hashes = state.HashPictures(read, current, zipPath, linked, replace: fill is null && !merge);  // before the transaction: it holds the database for writing; it calls the picture store, which can fail
         }
         catch

@@ -98,6 +98,7 @@ public class SessionGuardTests : StateTestBase, IAsyncLifetime
     [InlineData("/auth/me")]
     [InlineData("/auth/launch")]
     [InlineData("/auth/lodge_join")]
+    [InlineData("/auth/species_content")]
     [InlineData("/auth/me/")]  // routing takes the final slash
     [InlineData("/stats/hunting/")]
     public void EachDataRouteIsOneThatABrowserNeverAsks(string path)

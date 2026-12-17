@@ -157,7 +157,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
         bool DataEndpoint = true, bool Navigation = false, string? Bound = null);
 
     /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
-    /// `/stats/hunting`, `/auth/me`, `/auth/launch` and `/auth/lodge_join`.</summary>
+    /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`.</summary>
     public static bool IsDataRoute(string path)
     {
         path = path.TrimEnd('/');  // routing takes `/auth/me/` for `/auth/me`
@@ -165,7 +165,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
         return Under(path, "/hunters") ? !path.StartsWith("/hunters/_organs/", StringComparison.OrdinalIgnoreCase)
             : Under(path, "/leaderboards") || Under(path, "/account") || Under(path, "/catalog")
               || path.Equals("/stats/hunting", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/me", StringComparison.OrdinalIgnoreCase)
-              || path.Equals("/auth/launch", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/lodge_join", StringComparison.OrdinalIgnoreCase);
+              || path.Equals("/auth/launch", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/lodge_join", StringComparison.OrdinalIgnoreCase) || path.Equals("/auth/species_content", StringComparison.OrdinalIgnoreCase);
     }
 
     static bool InAny(IPAddress? peer, IReadOnlyList<IPNetwork> nets)

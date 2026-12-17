@@ -47,6 +47,21 @@ public class FactsTests
         Assert.Contains(message, e.Message);
     }
 
+    // the community server's own coats (83 to 89) are named in the kill page's tables and belong to no event's rules: no event of the shipped facts calls them possessed or normal
+    [Fact]
+    public void TheCommunityCoatsAreNamedAndProveNothingAboutAnyShippedEvent()
+    {
+        var facts = Facts.Default;
+        foreach (var coat in Enumerable.Range(83, 7))
+        {
+            Assert.True(facts.Textures.TryGetValue(coat, out var texture));
+            Assert.True(facts.Labels.ContainsKey("animal_texture_" + texture));
+            foreach (var species in new long[] { 14, 18 })
+                Assert.Null(facts.Proves(System.Text.Json.Nodes.JsonValue.Create(species), System.Text.Json.Nodes.JsonValue.Create(coat), out _));
+        }
+        Assert.Equal(["midnight", "nordic", "frost", "royal", "hearth", "evergreen", "solstice"], Enumerable.Range(83, 7).Select(c => facts.Textures[c]));
+    }
+
     [Fact]
     public void TheShippedRankTableIsUsable()
     {
