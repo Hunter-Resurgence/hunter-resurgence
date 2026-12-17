@@ -7,8 +7,9 @@ using System.Text.RegularExpressions;
 namespace Resurgence.Server;
 
 /// <summary>An event the game build knows by <paramref name="Name"/> and <paramref name="Define"/>; <paramref name="Reserves"/> are the game's own reserve numbers
-/// (the lodge id / 100), empty for every reserve. It runs from <paramref name="Start"/> to <paramref name="End"/> (exclusive).</summary>
-public sealed partial record SeasonalEvent(string Name, string Define, int[] Reserves, DateTimeOffset Start, DateTimeOffset End)
+/// (the lodge id / 100), empty for every reserve. It runs from <paramref name="Start"/> to <paramref name="End"/> (exclusive). <paramref name="StartHours"/>: the hours a hunt on its reserves starts at
+/// (the first for any other), null for the hour the player picked.</summary>
+public sealed partial record SeasonalEvent(string Name, string Define, int[] Reserves, DateTimeOffset Start, DateTimeOffset End, int[]? StartHours = null)
 {
     public bool Running(double now) => now >= Start.ToUnixTimeSeconds() && now < End.ToUnixTimeSeconds();
 
@@ -36,6 +37,13 @@ public sealed partial record SeasonalEvent(string Name, string Define, int[] Res
         DateTimeOffset At(string key) => DateTimeOffset.TryParse(Text(key), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t.ToUniversalTime()
             : throw new InvalidDataException($"event.{key}: a date and time, e.g. 2026-10-22T00:00:00Z");
         var (start, end) = (At("start"), At("end"));
-        return end > start ? new(name, define, [.. reserves], start, end) : throw new InvalidDataException("event: end is not after start");
+        int[]? hours = null;
+        if (o["start_hours"] is { } listed)
+        {
+            const string HoursRule = "event.start_hours: a list of whole hours from 0 to 23, at least one, none twice";
+            hours = [.. (listed as JsonArray ?? throw new InvalidDataException(HoursRule)).Select(h => h is JsonValue v && v.TryGetValue<int>(out var n) && n is >= 0 and < 24 ? n : throw new InvalidDataException(HoursRule))];
+            if (hours.Length == 0 || hours.Distinct().Count() != hours.Length) throw new InvalidDataException(HoursRule);
+        }
+        return end > start ? new(name, define, [.. reserves], start, end, hours) : throw new InvalidDataException("event: end is not after start");
     }
 }

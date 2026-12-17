@@ -73,6 +73,7 @@ mod exports {
                 )
             },
             antler_colour: snap.flags & flags::NO_ANTLER_COLOUR == 0,
+            no_day_end: snap.flags & flags::NO_DAY_END != 0,
         };
         let mut game = InProcGame::new(snap.entry, &snap.entry_bytes[..5]);
         if !patches::apply_all(&mut game, &start, &mut |id, line| shared.report(id, line)) {

@@ -1,6 +1,7 @@
 namespace Resurgence.Services.Mocks;
 
-/// <summary>The setting is kept in memory. Mock "events:running" has a Halloween 2026 event on the game's reserves 0, 1, 2, 8 and 9, "event:qualified" the same event with a player who has reached the 30 hogs.</summary>
+/// <summary>The setting is kept in memory. Mock "events:running" has a Halloween 2026 event on the game's reserves 0, 1, 2, 8 and 9, "event:qualified" the same event with a player who has reached the 30 hogs,
+/// "events:evening" a Christmas event on the game's reserve 5 with the start hours 18:00 to 00:00 (no panel).</summary>
 public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEventsService
 {
     static readonly string[] Lanterns = ["turquoise", "hematite", "bronze", "silver", "gold"];
@@ -10,7 +11,8 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
 
     bool Running => mock is "events:running" or "event:qualified";
 
-    public Task<SeasonalEvents> GetAsync() => Task.FromResult(Running ? new SeasonalEvents(play, "halloween_2026", [0, 1, 2, 8, 9]) : new SeasonalEvents(play, null, []));
+    public Task<SeasonalEvents> GetAsync() => Task.FromResult(Running ? new SeasonalEvents(play, "halloween_2026", [0, 1, 2, 8, 9])
+        : mock == "events:evening" ? new SeasonalEvents(play, "christmas", [5], [18, 19, 20, 21, 22, 23, 0]) : new SeasonalEvents(play, null, []));
 
     /// <summary>Made-up numbers; the panel shows only for the mocks that run the event. The community has 1,240 hogs of the tiers 500 to 2,500, the player 18 of 30 (34 for "event:qualified").</summary>
     public Task<EventPanelData?> PanelAsync(bool fresh = false)

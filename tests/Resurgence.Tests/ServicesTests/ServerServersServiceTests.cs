@@ -734,6 +734,19 @@ public class ServerServersServiceTests
         Assert.DoesNotContain(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
     }
 
+    // the server's `day_end: false` (an evening start of a seasonal event) turns the game's end of day off; true, or no field, leaves it
+    [Theory]
+    [InlineData(""", "day_end": false}""", true)]
+    [InlineData(""", "day_end": true}""", false)]
+    [InlineData("}", false)]
+    public async Task AnEveningStartOfAnEventTurnsTheEndOfDayOff(string tail, bool off)
+    {
+        var bridge = new Bridge();
+        var launched = """{"url": "game://play.test/x" """ + tail;
+        Assert.True((await MakeQuick(PayloadServer(launched), bridge).StartSingleAsync(6, 101, 1260, 0)).Ok);
+        Assert.Equal(off, Assert.Single(bridge.Launches).NoDayEnd);
+    }
+
     [Fact]
     public async Task TheSeedAndLaunchIdGoWithAStartWithoutAPayload()
     {
