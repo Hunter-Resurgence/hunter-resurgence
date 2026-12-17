@@ -588,6 +588,20 @@ public class SeasonalEventTests : StateTestBase
         Assert.Null((await Launch("reserve=2&lodge=100&time=1260&loadout=0"))["day_end"]);
     }
 
+    // a locked event is played by an account that opted out, so its evening start keeps the day going too
+    [Fact]
+    public async Task TestALockedEveningEventKeepsTheDayGoingForAnOptedOutPlayer()
+    {
+        var s = New(Evening(1) with { OptOut = false });
+        s.Store.SetPlaysEvents(ME, false);
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var reply = await server.SendAsync("POST", "web.test", "/auth/launch", [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), cookie],
+                                           Encoding.ASCII.GetBytes("reserve=2&lodge=100&time=1260&loadout=0"));
+        Assert.Equal(200, reply.Status);
+        Assert.False((bool)JsonNode.Parse(reply.Body)!["day_end"]!);
+    }
+
     // ---- the ammunition rule judged per animal (#582)
 
     /// <summary>A new hunt on the game's reserve 1 (an event reserve), with or without the event, started by its connect.</summary>

@@ -69,9 +69,9 @@
                         <p class="line">@(campaign.Qualified ? L["Events.Qualified"] : L["Events.OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")])</p>
                     </div>
                     <p class="note">@L["Events.Ammo"]@if (status is { Locked: false }) { <text> @L["Events.AmmoOff"]</text> }</p>
-                    @if (status is { Locked: true }) { <EventSwitch State="status" Line="false" /> }
                 </section>
             }
+            @if (status is { Locked: true }) { <EventSwitch State="status" Line="false" /> }  @* also for an event without a campaign *@
             @if (panel.Missions.Count > 0)
             {
                 <section class="missions" aria-labelledby="event-missions">
@@ -197,7 +197,7 @@
         if (answer is not null) panel = answer;
         else if (panel is null)
         {
-            var seasonal = await Events.GetAsync();
+            var seasonal = status ?? await Events.GetAsync();  // the status the window read when it opened, if it is back
             if (disposed) return;
             if (seasonal is { Play: false, Event: not null }) off = seasonal;
             else Modal.Close();
