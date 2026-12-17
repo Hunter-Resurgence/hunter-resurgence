@@ -250,6 +250,13 @@ const ROE: Record = Record {
     coat: true,
 };
 
+/// Where the antler features of each species are filed (`CAnimalPopulationManager::LoadAnimalFeatures`): the shipped code takes the species' value from its type file
+/// (`mov eax,[esp+20h]; mov ebp,[eax+4]`), which a species built on the moose or the roe deer keeps at its base's (8, 11): its antlers then replaced the base's and its own
+/// id had no antler maker (the game crashes on the first such bull or buck). The species' own id instead (`mov ebp,[eax]; dec ebp`), the same value for every game species.
+const FEATURE_AT: u32 = 2560714;
+const FEATURE_EXPECT: &str = "8B 44 24 20 8B 68 04";
+const FEATURE_NEW: &str = "8B 44 24 20 8B 28 4D";
+
 /// What `plan` gives: the page's bytes, the places to check (offsets from the image and the bytes) and the places to write, in order.
 struct Plan {
     page: Vec<u8>,
@@ -275,7 +282,7 @@ impl SpeciesKin {
         records: &[REINDEER, MOOSE, ROE],
     };
 
-    /// The page and the places: per record its compare places and its call, then the places that compare ids from data, the moose's colour and the coat places. The sizes do not depend on `image` or `page`.
+    /// The page and the places: per record its compare places and its call, then the places that compare ids from data, the moose's colour, the coat places and where the antler features are filed. The sizes do not depend on `image` or `page`.
     fn plan(&self, image: u32, page: u32, colour: bool) -> Plan {
         let mut plan = Plan {
             page: Vec::new(),
@@ -332,6 +339,11 @@ impl SpeciesKin {
                     stubs::coat(a, image, c, r.kin)
                 });
             }
+        }
+        if !pairs.is_empty() {
+            plan.checks
+                .push((FEATURE_AT, expect(FEATURE_EXPECT, image)));
+            plan.writes.push((FEATURE_AT, expect(FEATURE_NEW, image)));
         }
         plan.page = a.out;
         plan
@@ -559,7 +571,7 @@ mod tests {
         for w in places.windows(2) {
             assert!(w[0].0 as usize + w[0].1.len() <= w[1].0 as usize, "{w:?}");
         }
-        assert_eq!(25, places.len());
+        assert_eq!(26, places.len());
     }
 
     #[test]
@@ -644,6 +656,16 @@ mod tests {
         assert!(roe.writes.iter().any(|(a, _)| *a == IMAGE + COATS[0].at));
         assert!(moose.writes.iter().all(|(a, _)| *a != IMAGE + COATS[0].at));
         assert!(roe.writes.iter().all(|(a, _)| *a != IMAGE + WHITE_AT));
+        // the moose's and the roe's kin file their antler features under their own id; the reindeer's need not
+        for g in [&moose, &roe] {
+            assert!(g.writes.contains(&(IMAGE + FEATURE_AT, h(FEATURE_NEW))));
+        }
+        assert!(
+            reindeer
+                .writes
+                .iter()
+                .all(|(a, _)| *a != IMAGE + FEATURE_AT)
+        );
     }
 
     #[test]
