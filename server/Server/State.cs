@@ -1996,7 +1996,7 @@ public sealed partial class State
         {
             using var con = Con(account);
             var decision = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault())
-                           ?? (mpSession is { } game && game.Game.Host != account ? HostDecision(game.Game.Host, clientReserve) : Decide(Store.PlaysEvents(account), clientReserve));
+                           ?? (mpSession is { } game && game.Game.Host != account ? HostDecision(game.Game.Host, clientReserve) : Decide(PlaysEvent(account), clientReserve));
             sent = decision.Sent;
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
@@ -2029,6 +2029,10 @@ public sealed partial class State
     void AddSeasonal(JsonObject reply, SeasonalEvent seasonal, int reserve, bool hasContent)
     {
         reply["ingame_event"] = seasonal.Json();
+        // an event with start hours starts its reserves' hunts at one of them: any other (an older launcher's day hour) becomes the first
+        if (seasonal.StartHours is { } hours && seasonal.Covers(reserve) && reply["expedition"] is JsonObject expedition
+            && !(Py.IsNum(expedition["start_time"]) && hours.Contains((int)(Py.L(expedition["start_time"]) / 60 % 24))))
+            expedition["start_time"] = hours[0] * 60;
         if (ContentOf(seasonal, reserve) is not { } content)
             return;
         if (!hasContent && facts.NeedsContent(seasonal.Name))
@@ -2045,12 +2049,30 @@ public sealed partial class State
                 row["ammo"] = new JsonArray([.. content.Ammo.Select(a => (JsonNode?)a)]);
     }
 
-    /// <summary>The player's seasonal events setting and the event that runs now: `{play, event}` (event: `ingame_event`'s object, or null outside the window or with no event set).</summary>
+    /// <summary>The configured event has no opt-out (<see cref="SeasonalEvent.OptOut"/> false): every account plays it, and the player's own setting is kept but not read.</summary>
+    public bool Locked => Seasonal is { OptOut: false };
+
+    /// <summary>Whether the account plays the configured event: always while it is <see cref="Locked"/>, else what the player chose (on unless he opted out).</summary>
+    public bool PlaysEvent(long account) => Locked || Store.PlaysEvents(account);
+
+    /// <summary>The player's seasonal events setting and the event that runs now: `{play, locked, event}` (`play`: the player's own choice, kept while the event is locked; `locked`: the setting cannot be changed now;
+    /// event: `ingame_event`'s object, or null outside the window or with no event set).</summary>
     public JsonObject EventStatus(long account) => new()
     {
         ["play"] = Store.PlaysEvents(account),
-        ["event"] = Seasonal is { } e && e.Running(Clock()) ? e.Json() : null,
+        ["locked"] = Locked,
+        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithHours(e.Json(), e) : null,
     };
+
+    // the launcher's time list on the event's reserves (the connect's `ingame_event` has no such key)
+    static JsonObject WithHours(JsonObject status, SeasonalEvent e)
+    {
+        if (e.StartHours is { } hours) status["start_hours"] = new JsonArray([.. hours.Select(h => (JsonNode?)h)]);
+        return status;
+    }
+
+    /// <summary>Whether a hunt started now on the launch map's reserve <paramref name="reserve"/> starts in the running event's start hours (the player plays events): its game must not end the day at 19:00 (`day_end: false` in the launch reply).</summary>
+    public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && PlaysEvent(account);
 
     /// <summary>update 10 definition: the connect sample's, else the install sample's, else built from the
     /// Application/application record (or, for an item that record lacks, the install's item definitions); null for an unknown item.</summary>

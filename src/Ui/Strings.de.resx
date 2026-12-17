@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Saisonale Events spielen</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Das Event ist für dich ausgeschaltet: Deine Jagden haben nichts von seinen Inhalten. Schalte „Saisonale Events spielen“ ein, um ab deiner nächsten Jagd teilzunehmen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Dieses Event kann nicht ausgeschaltet werden.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Event {0} öffnen</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Öffnen</value></data>
   <data name="Events.Until" xml:space="preserve"><value>bis {0}</value></data>
@@ -123,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Missionen</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} Schweine</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Event-Artikel im Shop</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>In den Revieren des Events sind die Tiere besessen: Sie greifen dich an, und normale Munition streift sie nur. Nimm die Silbermunition des Events. Dort macht schon ein Treffer mit anderer Munition den Abschuss unethisch (disqualifiziert), auch wenn Silber ihn beendet, und das gilt für jedes besessene Tier, auch für Niederwild. Kojote und Schwarzwedelhirsch im Fell des Events zählen ebenfalls als besessen: Sie sind nicht zäher, aber nur Silber ist auf sie erlaubt. Schalte „Saisonale Events spielen“ aus, um ab deiner nächsten Jagd die normalen Tiere zu jagen. Im Multiplayer gilt die Einstellung des Gastgebers.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>In den Revieren des Events sind die Tiere besessen: Sie greifen dich an, und normale Munition streift sie nur. Nimm die Silbermunition des Events. Dort macht schon ein Treffer mit anderer Munition den Abschuss unethisch (disqualifiziert), auch wenn Silber ihn beendet, und das gilt für jedes besessene Tier, auch für Niederwild. Kojote und Schwarzwedelhirsch im Fell des Events zählen ebenfalls als besessen: Sie sind nicht zäher, aber nur Silber ist auf sie erlaubt.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Schalte „Saisonale Events spielen“ aus, um ab deiner nächsten Jagd die normalen Tiere zu jagen. Im Multiplayer gilt die Einstellung des Gastgebers.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Ereignis läuft: {0}, in {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>allen Revieren</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Saisonales Ereignis</value></data>

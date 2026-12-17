@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Участвовать в сезонных событиях</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Событие для вас отключено: в ваших охотах нет ничего из его содержимого. Включите «Участвовать в сезонных событиях», чтобы участвовать со следующей охоты.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Не удалось сохранить настройку. Попробуйте ещё раз.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Это событие нельзя отключить.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Открыть событие {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Открыть</value></data>
   <data name="Events.Until" xml:space="preserve"><value>до {0}</value></data>
@@ -123,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Миссии</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} свиней</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Товары события в магазине</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>В угодьях события животные одержимы: они бросаются на вас, а обычные боеприпасы их лишь царапают. Используйте серебряные боеприпасы события. Там одно попадание другими боеприпасами делает добычу неэтичной (дисквалифицированной), даже если её добивает серебро, и это касается всех одержимых животных, включая мелкую дичь. Койот и чернохвостый олень в окраске события тоже считаются одержимыми: они не крепче обычных, но на них разрешено только серебро. Отключите «Участвовать в сезонных событиях», чтобы со следующей охоты охотиться на обычных животных. В мультиплеере действует настройка хозяина.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>В угодьях события животные одержимы: они бросаются на вас, а обычные боеприпасы их лишь царапают. Используйте серебряные боеприпасы события. Там одно попадание другими боеприпасами делает добычу неэтичной (дисквалифицированной), даже если её добивает серебро, и это касается всех одержимых животных, включая мелкую дичь. Койот и чернохвостый олень в окраске события тоже считаются одержимыми: они не крепче обычных, но на них разрешено только серебро.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Отключите «Участвовать в сезонных событиях», чтобы со следующей охоты охотиться на обычных животных. В мультиплеере действует настройка хозяина.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Идёт событие: {0}. Угодья: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>все</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Сезонное событие</value></data>

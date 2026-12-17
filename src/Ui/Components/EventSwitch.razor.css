@@ -2,4 +2,5 @@
 .event-switch p { margin: 0 0 4px; line-height: 20px; color: var(--text-2); }
 .event-switch label { color: var(--fg-muted-2); line-height: 20px; }
 .event-switch .tick { margin: 0 4px -3px 0; }
-.event-switch .error { margin-left: 10px; }
+.event-switch .error, .event-switch .locked { margin-left: 10px; }
+.event-switch .locked { color: var(--text-2); }

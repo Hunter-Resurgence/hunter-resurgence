@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Partecipa agli eventi stagionali</value></data>
   <data name="Events.Off" xml:space="preserve"><value>L'evento è disattivato per te: le tue cacce non ne hanno alcun contenuto. Attiva «Partecipa agli eventi stagionali» per parteciparvi dalla tua prossima caccia.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Impossibile salvare l'impostazione. Riprova.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Questo evento non può essere disattivato.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Apri l'evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Apri</value></data>
   <data name="Events.Until" xml:space="preserve"><value>fino al {0}</value></data>
@@ -123,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Missioni</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} maiali</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Oggetti dell'evento nel negozio</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>Nelle riserve dell'evento gli animali sono posseduti: ti caricano e le munizioni normali li scalfiscono appena. Usa le munizioni d'argento dell'evento. Lì basta un colpo con un'altra munizione per rendere l'abbattimento non etico (squalificato), anche se l'argento lo finisce, e vale per ogni animale posseduto, selvaggina minuta compresa. Anche il coyote e il cervo dalla coda nera con il manto dell'evento contano come posseduti: non sono più resistenti, ma su di loro è permesso solo l'argento. Disattiva «Partecipa agli eventi stagionali» per cacciare gli animali normali dalla tua prossima battuta. In multiplayer vale l'impostazione dell'host.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Nelle riserve dell'evento gli animali sono posseduti: ti caricano e le munizioni normali li scalfiscono appena. Usa le munizioni d'argento dell'evento. Lì basta un colpo con un'altra munizione per rendere l'abbattimento non etico (squalificato), anche se l'argento lo finisce, e vale per ogni animale posseduto, selvaggina minuta compresa. Anche il coyote e il cervo dalla coda nera con il manto dell'evento contano come posseduti: non sono più resistenti, ma su di loro è permesso solo l'argento.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Disattiva «Partecipa agli eventi stagionali» per cacciare gli animali normali dalla tua prossima battuta. In multiplayer vale l'impostazione dell'host.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Evento in corso: {0}, in {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>tutte le riserve</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Evento stagionale</value></data>

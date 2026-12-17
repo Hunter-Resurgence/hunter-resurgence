@@ -141,7 +141,7 @@ public class SeasonalEventTests : StateTestBase
         Assert.Equal(401, (await server.SendAsync("GET", "web.test", "/account/events", [])).Status);
         var read = await server.SendAsync("GET", "web.test", "/account/events", [cookie]);
         Assert.Equal(200, read.Status);
-        Eq("""{"play": true, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(read.Body));
+        Eq("""{"play": true, "locked": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(read.Body));
 
         Assert.Equal(401, (await Post("play=0", own)).Status);
         Assert.Equal(400, (await Post("play=0", cookie)).Status);  // not from our page
@@ -151,7 +151,7 @@ public class SeasonalEventTests : StateTestBase
 
         var off = await Post("play=0", cookie, own);
         Assert.Equal(200, off.Status);
-        Eq("""{"play": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(off.Body));
+        Eq("""{"play": false, "locked": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(off.Body));
         Assert.Null(Connect(s)["ingame_event"]);
         Assert.Equal(200, (await Post("play=1", cookie, own)).Status);
         Assert.NotNull(NewHunt(s)["ingame_event"]);
@@ -188,7 +188,7 @@ public class SeasonalEventTests : StateTestBase
         var s = New(null);
         await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
         var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
-        Eq("""{"play": true, "event": null}""", JsonNode.Parse((await server.SendAsync("GET", "web.test", "/account/events", [cookie])).Body));
+        Eq("""{"play": true, "locked": false, "event": null}""", JsonNode.Parse((await server.SendAsync("GET", "web.test", "/account/events", [cookie])).Body));
     }
 
     [Fact]
@@ -462,7 +462,16 @@ public class SeasonalEventTests : StateTestBase
     [InlineData("""{"name": "season", "define": "SEASON", "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z"}""", false)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "soon", "end": "2031-03-20T00:00:00Z"}""", false)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-20T00:00:00Z", "end": "2031-03-10T00:00:00Z"}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18, 19, 20, 21, 22, 23, 0]}""", true)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": []}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [24]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18, 18]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18.5]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": 18}""", false)]
     [InlineData("\"season\"", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": false}""", true)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": "no"}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": null}""", false)]
     public void TestTheSettingIsCheckedWhenTheServerStarts(string json, bool valid)
     {
         if (valid) Assert.NotNull(SeasonalEvent.Parse(JsonNode.Parse(json)));
@@ -471,6 +480,127 @@ public class SeasonalEventTests : StateTestBase
 
     [Fact]
     public void TestAnEventWithoutASettingIsNone() => Assert.Null(SeasonalEvent.Parse(null));
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData(""", "opt_out": true""", true)]
+    [InlineData(""", "opt_out": false""", false)]
+    public void TestTheOptOutSwitchDefaultsToOn(string extra, bool optOut) =>
+        Assert.Equal(optOut, SeasonalEvent.Parse(JsonNode.Parse("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z" """ + extra + "}"))!.OptOut);
+
+    static SeasonalEvent Locked(params int[] reserves) => Season(reserves) with { OptOut = false };
+
+    [Fact]
+    public void TestALockedEventIsPlayedByEveryAccountAndKeepsTheStoredChoice()
+    {
+        var s = New(Locked(1), oldEventRow: true);
+        s.Store.SetPlaysEvents(ME, false);
+        Assert.True(s.Locked);
+        var reply = Connect(s);
+        Assert.NotNull(reply["ingame_event"]);
+        Assert.Equal("100,150", Indexes(reply));  // the event's creatures and silver too, not only the announcement
+        Eq("[962, 963]", reply["species_ammo"]![0]!["ammo"]);
+        Assert.NotNull(s.EventPanel(ME));
+        Eq("""{"play": false, "locked": true, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", s.EventStatus(ME));
+        Assert.False(s.Store.PlaysEvents(ME));  // kept, so unlocking gives back what the player had chosen
+    }
+
+    [Fact]
+    public async Task TestALockedEventRefusesTheSettingAndStoresNothing()
+    {
+        var s = New(Locked(1));
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var off = await server.SendAsync("POST", "web.test", "/account/events", [("Content-Type", "application/x-www-form-urlencoded"), cookie, ("X-Requested-With", "XMLHttpRequest")], "play=0"u8.ToArray());
+        Assert.Equal(409, off.Status);
+        Assert.Equal("locked", (string?)JsonNode.Parse(off.Body)!["status"]);
+        Assert.True(s.Store.PlaysEvents(ME));
+    }
+
+    [Fact]
+    public void TestAnUnlockedEventStaysSwitchableAndItsPanelIsNullForAnOptedOutPlayer()
+    {
+        var s = New(Season(1));
+        s.Store.SetPlaysEvents(ME, false);
+        Assert.False(s.Locked);
+        Assert.Null(s.EventPanel(ME));
+        Assert.Null(Connect(s)["ingame_event"]);
+    }
+
+    // ---- start hours (#1940)
+    static SeasonalEvent Evening(params int[] reserves) => new("season", "SEASON", reserves, Start, End, [18, 19, 20, 21, 22, 23, 0]);
+
+    static long StartTime(State s, int minutes)
+    {
+        s.NoteLaunch(ME, Encoding.ASCII.GetBytes($"start=100&reserve=2&time={minutes}"));
+        return (long)Connect(s)["expedition"]!["start_time"]!;
+    }
+
+    // on a reserve the event covers, an hour outside its list becomes the first (an older launcher sends the day's hours); one in the list stays, minutes included
+    [Theory]
+    [InlineData(420, 1080)]
+    [InlineData(1079, 1080)]
+    [InlineData(1260, 1260)]
+    [InlineData(1290, 1290)]
+    [InlineData(0, 0)]
+    public void TestAnEventsReserveStartsAtOneOfItsHours(int sent, int started) => Assert.Equal(started, StartTime(New(Evening(1)), sent));
+
+    // another reserve, an event without start hours, or an event that no longer runs: the hour picked
+    [Fact]
+    public void TestAnyOtherHuntStartsAtTheHourPicked()
+    {
+        Assert.Equal(420, StartTime(New(Evening(3)), 420));
+        Assert.Equal(420, StartTime(New(Season(1)), 420));
+        var ended = New(Evening(1));
+        ended.Clock = () => End.ToUnixTimeSeconds();
+        Assert.Equal(420, StartTime(ended, 420));
+    }
+
+    // the launcher learns the hours from the status (the connect's `ingame_event` keeps its three keys) and, for a start on a covered reserve, that the game's day must not end
+    [Fact]
+    public async Task TestTheLauncherGetsTheHoursAndAnEveningStartKeepsTheDayGoing()
+    {
+        var s = New(Evening(1));
+        Eq("""{"play": true, "locked": false, "event": {"name": "season", "define": "SEASON", "reserves": [1], "start_hours": [18, 19, 20, 21, 22, 23, 0]}}""", s.EventStatus(ME));
+        Eq("""{"name": "season", "define": "SEASON", "reserves": [1]}""", NewHunt(s)["ingame_event"]);
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        async Task<JsonNode> Launch(string form)
+        {
+            var reply = await server.SendAsync("POST", "web.test", "/auth/launch", [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), cookie], Encoding.ASCII.GetBytes(form));
+            Assert.Equal(200, reply.Status);
+            return JsonNode.Parse(reply.Body)!;
+        }
+        Assert.False((bool)(await Launch("reserve=2&lodge=100&time=1260&loadout=0"))["day_end"]!);
+        Assert.False((bool)(await Launch("mp=host&reserve=2&lodge=100&time=1260&loadout=0&name=x&max_players=4"))["day_end"]!);
+        Assert.Null((await Launch("reserve=4&lodge=300&time=420&loadout=0"))["day_end"]);
+        Assert.Null((await Launch("tutorial=1"))["day_end"]);
+        // a join of a hosted game on the reserve: the guest's game follows the host's, no fix of its own
+        s.CreateAccount(5, "host");
+        var hosted = s.Store.CreateToken(5, launch: Store.NewLaunch());
+        s.HostGame(5, hosted, "start=100&loctype=LODGE&reserve=2&time=1260&loadout_id=0&name=Camp&max_players=3"u8.ToArray());
+        s.ConnectReply(5, hosted, "203.0.113.1");
+        s.HeartbeatReply(5, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var join = await Launch($"mp=join&network_id={(long)Reply(s.NetworkListReply())[0]!["id"]!}&lodge=100&loadout=0");
+        Assert.NotNull(join["url"]);
+        Assert.Null(join["day_end"]);
+        s.Store.SetPlaysEvents(ME, false);  // no event in the hunt: the game's own day
+        Assert.Null((await Launch("reserve=2&lodge=100&time=1260&loadout=0"))["day_end"]);
+    }
+
+    // a locked event is played by an account that opted out, so its evening start keeps the day going too
+    [Fact]
+    public async Task TestALockedEveningEventKeepsTheDayGoingForAnOptedOutPlayer()
+    {
+        var s = New(Evening(1) with { OptOut = false });
+        s.Store.SetPlaysEvents(ME, false);
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var reply = await server.SendAsync("POST", "web.test", "/auth/launch", [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), cookie],
+                                           Encoding.ASCII.GetBytes("reserve=2&lodge=100&time=1260&loadout=0"));
+        Assert.Equal(200, reply.Status);
+        Assert.False((bool)JsonNode.Parse(reply.Body)!["day_end"]!);
+    }
 
     // ---- the ammunition rule judged per animal (#582)
 

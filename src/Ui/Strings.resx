@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Play seasonal events</value></data>
   <data name="Events.Off" xml:space="preserve"><value>The event is off for you: your hunts have none of its content. Turn on "Play seasonal events" to join it from your next hunt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>The setting could not be saved. Try again.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>This event can't be turned off.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Open the {0} event</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Open</value></data>
   <data name="Events.Until" xml:space="preserve"><value>until {0}</value></data>
@@ -123,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Missions</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} hogs</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Event store items</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>On the event's reserves the animals are possessed: they charge at you, and normal ammunition only scratches them. Use the event's silver ammunition. There, a single hit with any other ammunition makes the kill unethical (disqualified), even when silver finishes it, and this applies to every possessed animal, small game too. The coyote and the blacktail deer in their event coat count as possessed too: they are no tougher, but only silver is permitted on them. Turn off "Play seasonal events" to hunt the normal animals from your next hunt. In multiplayer, the host's setting applies.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>On the event's reserves the animals are possessed: they charge at you, and normal ammunition only scratches them. Use the event's silver ammunition. There, a single hit with any other ammunition makes the kill unethical (disqualified), even when silver finishes it, and this applies to every possessed animal, small game too. The coyote and the blacktail deer in their event coat count as possessed too: they are no tougher, but only silver is permitted on them.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Turn off "Play seasonal events" to hunt the normal animals from your next hunt. In multiplayer, the host's setting applies.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Event running: {0}, on {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>every reserve</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Seasonal event</value></data>

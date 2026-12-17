@@ -43,6 +43,23 @@ public sealed class SeasonalEventsModalTests : UiContext
     }
 
     [Fact]
+    public void ALockedEventShowsTheBoxTickedAndFixed()
+    {
+        Services.AddSingleton<ISeasonalEventsService>(new Locked());
+        var cut = Render<SeasonalEventsModal>();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("p.locked")));
+        Assert.True(cut.Find("#play-events").HasAttribute("checked"));
+        Assert.True(cut.Find("#play-events").HasAttribute("disabled"));
+    }
+
+    sealed class Locked : ISeasonalEventsService
+    {
+        public Task<SeasonalEvents> GetAsync() => Task.FromResult(new SeasonalEvents(true, "halloween_2026", [], Locked: true));
+        public Task<EventPanelData?> PanelAsync(bool fresh = false) => Task.FromResult<EventPanelData?>(null);
+        public Task<Result> SetAsync(bool value) => throw new InvalidOperationException("a locked setting is never stored");
+    }
+
+    [Fact]
     public void ChangingTheBoxStoresTheSettingAndAFailureTurnsItBack()
     {
         var service = new Fake(play: true);

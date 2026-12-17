@@ -6,11 +6,13 @@
 use crate::block::Line;
 use crate::game::Game;
 
+pub mod animation_list;
 pub mod antler_location;
 pub mod coat_table;
 pub mod confirm_score;
 pub mod content_folder;
 pub mod crash_redirect;
+pub mod day_end;
 pub mod decompression;
 pub mod dog_answer;
 pub mod empty_fetch;
@@ -51,6 +53,8 @@ pub struct Start<'a> {
     pub content: content_folder::Folder,
     /// The kin species get the antler colours of the species they are built on (`species_kin`); false only when the launch block turns it off.
     pub antler_colour: bool,
+    /// The hunt starts in the evening hours of a seasonal event: the game's end of day is moved past midnight (`day_end`).
+    pub no_day_end: bool,
 }
 
 pub struct Direct<'a> {
@@ -171,12 +175,20 @@ pub fn apply_all(
         "shot_scale",
         shot_scale::ShotScale::KNOWN.apply(game),
     );
+    tell(
+        report,
+        "animation_list",
+        animation_list::AnimationList::KNOWN.apply(game),
+    );
     if start.frameless {
         tell(
             report,
             "frameless_start",
             frameless_start::FramelessStart::KNOWN.apply(game),
         );
+    }
+    if start.no_day_end {
+        tell(report, "day_end", day_end::DayEnd::KNOWN.apply(game));
     }
     if let Some(d) = &start.direct {
         tell(
@@ -291,8 +303,10 @@ mod tests {
             };
         }
         let mut fixes = with_checks!(
+            animation_list::AnimationList,
             coat_table::CoatTable,
             confirm_score::ConfirmScore,
+            day_end::DayEnd,
             dog_answer::DogAnswer,
             empty_fetch::EmptyFetch,
             frameless_start::FramelessStart,
@@ -337,7 +351,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 24);
+        assert_eq!(fixes.len(), 26);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
@@ -476,6 +490,7 @@ mod tests {
             dlls_clean: false,
             content,
             antler_colour,
+            no_day_end: false,
         };
         let mut lines = Vec::new();
         assert!(apply_all(game, &start, &mut |id, line| {
@@ -608,5 +623,41 @@ mod tests {
                 .at;
         assert!(with.writes.iter().any(|(a, _)| *a == colour));
         assert!(without.writes.iter().all(|(a, _)| *a != colour));
+    }
+
+    #[test]
+    fn the_end_of_day_moves_only_when_the_start_asks_for_it() {
+        for asked in [false, true] {
+            let mut memory = vec![0u8; species_slots::IMAGE_SIZE];
+            for (at, spec) in day_end::DayEnd::KNOWN.checks {
+                let bytes = expect(spec, IMAGE);
+                memory[*at as usize..][..bytes.len()].copy_from_slice(&bytes);
+            }
+            let mut game = FakeGame::new(IMAGE, memory);
+            let start = Start {
+                direct: None,
+                frameless: false,
+                compression: true,
+                reporter_off: false,
+                dlls_clean: false,
+                content: Ok(None),
+                antler_colour: true,
+                no_day_end: asked,
+            };
+            let mut lines = Vec::new();
+            assert!(apply_all(&mut game, &start, &mut |id, line| {
+                if id == "day_end" {
+                    lines.push(matches!(line, Line::Applied));
+                }
+            }));
+            // not asked: no line and the compares keep the limit
+            assert_eq!(if asked { vec![true] } else { vec![] }, lines);
+            let sites: Vec<u32> = day_end::DayEnd::KNOWN
+                .sites
+                .iter()
+                .map(|s| IMAGE + s)
+                .collect();
+            assert_eq!(asked, game.writes.iter().any(|(a, _)| sites.contains(a)));
+        }
     }
 }
