@@ -41,6 +41,10 @@ pub mod flags {
     pub const REPORTER_OFF: u32 = 8;
     /// The crash reporter's two DLLs are the clean files.
     pub const DLLS_CLEAN: u32 = 16;
+    /// The launcher's staging profile: its content folder is `hunter-resurgence-staging\content`, like its data folder.
+    pub const STAGING: u32 = 32;
+    /// No content folder is looked at (the launcher's tests run in a sandbox that must not read the Windows user's folders): the content folder fix reports off.
+    pub const NO_CONTENT: u32 = 64;
 }
 
 #[repr(C)]
