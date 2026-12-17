@@ -1,5 +1,6 @@
 // Species only a patched client knows (facts `client_species`, <see cref="Facts.Variant"/>): the launcher's report of the game it started, what the connect adds for a game that has them, and what stays out of every other reply.
 using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;
@@ -28,6 +29,38 @@ public sealed partial class State
 
     /// <summary>Whether the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>) is a launch whose game the launcher reported to have the client-side species.</summary>
     public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.TryGetValue((account, launch), out var report) && report.Ok;
+
+    /// <summary>The content packages' folder (`<data_dir>/content`), where <see cref="ContentRecord"/> reads the list the server published; null where the server has none.</summary>
+    public ContentFolder? Content { get; set; }
+
+    /// <summary>The key of a harvest page that holds its <see cref="ContentRecord"/>: stored with the page, never sent to a client.</summary>
+    internal const string ContentKey = "content";
+
+    /// <summary>What a harvest of a client-side species (<see cref="Facts.RawSpeciesKey"/> of its event 3) needs to rebuild the exact animal later, beyond what its page and events keep (coat, seeds, scale, weight, measurements): `species` as the game
+    /// sent it, `event` (the seasonal event the species belongs to) and, when the server publishes a content list (<see cref="ContentApi.ListFile"/>), `list_sha256` (of its exact bytes) and `packages` (their `name` and `version`) as the server had them at the kill.
+    /// A list that cannot be read or parsed leaves out what failed: the harvest is never lost for it. Null for any other harvest.</summary>
+    JsonObject? ContentRecord(JsonObject e3)
+    {
+        if (!Py.IsNum(e3[Facts.RawSpeciesKey]))
+            return null;
+        var raw = Py.L(e3[Facts.RawSpeciesKey]);
+        if (!facts.ClientSpecies.TryGetValue(raw % 100, out var variant))
+            return null;
+        var record = new JsonObject { ["species"] = raw, ["event"] = variant.Event };
+        if (Content is not { } folder)
+            return record;
+        byte[] list;
+        try { list = File.ReadAllBytes(Path.Combine(folder.Path, ContentApi.ListFile)); }
+        catch (IOException) { return record; }  // none published (a missing file or folder), or being replaced
+        record["list_sha256"] = Convert.ToHexStringLower(SHA256.HashData(list));
+        try
+        {
+            if ((JsonNode.Parse(list) as JsonObject)?["packages"] is JsonArray packages)
+                record["packages"] = new JsonArray([.. packages.OfType<JsonObject>().Select(p => (JsonNode?)new JsonObject { ["name"] = p["name"]?.DeepClone(), ["version"] = p["version"]?.DeepClone() })]);
+        }
+        catch (System.Text.Json.JsonException) { }  // a list the launchers cannot read either: its hash alone
+        return record;
+    }
 
     /// <summary>The base species of a species id (a client-side variant is its base, a non-typical rack's hundreds kept; any other id as it is).</summary>
     public long BaseSpecies(long species) => facts.Folded(species);

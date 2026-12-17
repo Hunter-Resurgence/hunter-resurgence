@@ -662,6 +662,7 @@ public sealed partial class State
         Dictionary<string, JsonNode?>? trophies = null;
         foreach (var slot in lodges.SelectMany(l => l?["animal_slots"] as JsonArray ?? []).OfType<JsonObject>())
         {
+            long? kin = null;  // the client-side species a harvest's record names: only for details filled in from the account's own harvest
             if (TrophyId(slot["trophy_id"]) is { } id && slot["trophy_details"] is null)
             {
                 if (trophies is null)
@@ -671,10 +672,15 @@ public sealed partial class State
                         trophies.TryAdd(Py.Str(row?["id"]), row);
                 }
                 slot["trophy_details"] = trophies.GetValueOrDefault(Py.Str(id))?.DeepClone();
+                if (slot["trophy_details"] is JsonObject filled)
+                {
+                    kin = Py.IsNum(filled[Facts.RawSpeciesKey]) ? Py.L(filled[Facts.RawSpeciesKey]) : null;
+                    filled.Remove(Facts.RawSpeciesKey);
+                }
             }
             // the reply only (the stored row keeps its species, so scores, pages and boards are unchanged), for details the slot came with as for those filled in: the game builds a mount from this reply alone
             if (slot["trophy_details"] is JsonObject d)
-                facts.ForViewer(d, content);
+                facts.ForViewer(d, content, kin: kin);
         }
         for (var i = 0; i < lodges.Count; i++)
             if (lodges[i] is JsonObject lodge) Sendable(account, lodge, i, requested);

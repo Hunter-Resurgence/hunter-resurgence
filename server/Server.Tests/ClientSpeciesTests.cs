@@ -166,7 +166,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         MountLodge();
         Assert.Equal([18L, 18, 18, 14], Shown(state.LodgesReply(ACC)));  // another species coat mount is its own rule
-        Assert.Equal([62L, 18, 62, 1014], Shown(state.LodgesReply(ACC, content: true)));  // the coats 83 to 86 on the base species: 1 and 3
+        Assert.Equal([62L, 62, 62, 1014], Shown(state.LodgesReply(ACC, content: true)));  // the coats 83 to 86 on the base species: 1 and 3
         Assert.Equal([18L, 18, 18, 14], Shown(state.LodgesReply(ACC, shared: true)));
         Assert.Equal(18L, Py.L(Reply(state.HarvestReply(ACC, 1)!)["species"]));  // nothing stored changes
     }
@@ -198,13 +198,13 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var told = Report($"session={session}&ok=1");
         Assert.Equal(200, (int)told["status"]!);
         Assert.Contains("true", (string)told["body"]!);
-        Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
+        Assert.Equal([62L, 62, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
         Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(state.Store.CreateToken(ACC, launch: L2)).ToJsonString())));  // the next launch's game has not been reported
 
         var again = Report($"session={session}&ok=0");  // the same launch, reported again with another answer: refused, the first stands
         Assert.Equal(409, (int)again["status"]!);
         Assert.Contains("report_exists", (string)again["body"]!);
-        Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
+        Assert.Equal([62L, 62, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
     }
 
     /// <summary>The reply as text, the hunt's own number (each connect is of a new hunt) aside.</summary>
@@ -302,7 +302,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, session, true));
         Assert.True(state.HasSpeciesContent(ACC, L1));
         Assert.False(state.HasSpeciesContent(ACC, L2));
-        Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));  // the reported launch
+        Assert.Equal([62L, 62, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));  // the reported launch
         Assert.Equal("59 59 59 59", Lists(Connect(Session(L2))));
         Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(state.Store.CreateToken(ACC, launch: L2)).ToJsonString())));
     }
@@ -531,7 +531,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(ACC, a, true));  // and its late success: the first answer of a launch stands
         Assert.True(state.HasSpeciesContent(ACC, L2));
         MountLodge();
-        Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(b).ToJsonString())));  // B keeps its lodge models
+        Assert.Equal([62L, 62, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(b).ToJsonString())));  // B keeps its lodge models
         Assert.Contains("community_62", string.Join(" ", Connect(b)["populations"]!.AsArray().Select(p => (string?)p!["animal"])));  // and its connect
     }
 
@@ -694,7 +694,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.False(state.HasSpeciesContent(ACC, L2));
         Assert.Equal(State.SpeciesReport.Unknown, state.SetSpeciesContent(MATE, first, true));  // a token of another account
         MountLodge();
-        Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(first).ToJsonString())));  // the lodges are those of the first answer
+        Assert.Equal([62L, 62, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(first).ToJsonString())));  // the lodges are those of the first answer
         Assert.Equal(409, (int)Report($"session={first}&ok=0")["status"]!);
         Assert.Equal(200, (int)Report($"session={first}&ok=1")["status"]!);
     }
@@ -759,5 +759,205 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.StartsWith("18 83 ", variant);  // the page names the base species and keeps the coat
         Assert.Equal(plain, variant);  // the same measurements, the same score
         Assert.NotEqual("0", variant.Split(' ')[2]);  // and it is a score
+    }
+
+    // ---- the harvest's content record (docs/server.md#client-side-species): what a kill of a client-side species was, kept in its page for the operator and never sent
+
+    const string PackageList = """{"packages": [{"name": "winter", "version": 3, "files": [{"name": "winter_v3.arc", "size": 10, "sha256": "aa"}]}, {"name": "coats", "version": 1, "files": []}]}""";
+
+    /// <summary>The content list the server publishes (`list.json` of the content folder), as the operator wrote it.</summary>
+    void Publish(string list)
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(tmp, "content")).FullName;
+        File.WriteAllText(Path.Combine(folder, ContentApi.ListFile), list);
+        state.Content = new ContentFolder(folder);
+    }
+
+    static string Sha(string text) => Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    /// <summary>A stored harvest page (`harvests.body`), as the operator reads it.</summary>
+    JsonObject Page(long who, long kill, State? from = null)
+    {
+        using var con = (from ?? state).Store.Open(who);
+        return JsonNode.Parse((string)con.Scalar("SELECT body FROM harvests WHERE account_id = $a AND kill_id = ?", kill)!)!.AsObject();
+    }
+
+    string Content(long who, long kill) => Page(who, kill)["content"]?.ToJsonString() ?? "none";
+
+    string Record(string species, string packages = "") => $$"""{"species":{{species}},"event":"christmas","list_sha256":"{{Sha(PackageList)}}"{{packages}}}""";
+
+    const string Packages = ""","packages":[{"name":"winter","version":3},{"name":"coats","version":1}]""";
+
+    [Fact]
+    public void AKillOfAClientSideSpeciesKeepsTheSpeciesAsSentAndTheContentListInItsPageAndTheBaseSpeciesEverywhereElse()
+    {
+        Connect(null);
+        Publish(PackageList);
+        Kill(ACC, 1, 62, 83, shotSpecies: 62, extended: 162);  // a non-typical rack: the species is kept as the game sent it
+        Kill(ACC, 2, 62, 0);
+        Kill(ACC, 3, 18, 86);  // the base species in a content coat: no record (the coat is in its page)
+        Kill(ACC, 4, 14, 87);
+        Assert.Equal(Record("162", Packages), Content(ACC, 1));
+        Assert.Equal(Record("62", Packages), Content(ACC, 2));
+        Assert.Equal(["none", "none"], new[] { Content(ACC, 3), Content(ACC, 4) });
+        Assert.Equal(Page(ACC, 4).Select(p => p.Key), Page(ACC, 2).Select(p => p.Key).Where(k => k != "content"));  // the page is the plain one, and the record the only addition
+        using var con = state.Store.Open(ACC);
+        Assert.Equal("118 18 18 14", string.Join(" ", con.Rows("SELECT species FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => r[0])));  // what scores, boards, missions, statistics and the hunterscore read
+        Assert.Equal("7:18 1:19 3:118 7:18 1:19 3:18 7:18 1:19 3:18 7:14 1:15 3:14", Stored(ACC));
+        Assert.Equal([118L, 18, 18, 14], Reply(state.ExpeditionReply(ACC, "{}"u8.ToArray()))["kills"]!.AsArray().OrderBy(k => Py.L(k!["id"])).Select(k => Py.L(k!["species"])));  // the hunt page names the base species
+    }
+
+    [Fact]
+    public void AKeyTheGameSendsNamedLikeTheRecordIsNeverTakenForIt()
+    {
+        void Harvest(int individual, int species, string extra) => state.HeartbeatReply(ACC, Events(
+            O($$"""{"event": 7, "individual": {{individual}}, "species": {{species}}, "gender": 0, "weight_grams": 90000, "texture": 83}"""),
+            O($$"""{"event": 3, "individual": {{individual}}, "extended_species": {{species}}, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1{{extra}}}""")));
+        Harvest(1, 18, """, "client_species": 62, "content": {"species": 62}""");
+        Harvest(2, 62, """, "client_species": 7""");
+        Assert.Equal("none", Content(ACC, 1));  // a plain kill is no kill of the content species, whatever its event says
+        Assert.Equal("""{"species":62,"event":"christmas"}""", Content(ACC, 2));  // the species is the one the game sent, and no list is published yet
+        using var con = state.Store.Open(ACC);
+        Assert.DoesNotContain("client_species", (string)con.Scalar("SELECT body FROM events WHERE account_id = $a AND event = 3 ORDER BY id LIMIT 1")!);
+    }
+
+    [Fact]
+    public void ARecordKeepsWhatItCanWhenTheListIsMissingOrUnreadable()
+    {
+        Kill(ACC, 1, 62, 83);  // no content folder at all
+        Publish("{}");
+        File.Delete(Path.Combine(tmp, "content", ContentApi.ListFile));
+        Kill(ACC, 2, 62, 83);  // a folder with no list
+        Publish("not a list");
+        Kill(ACC, 3, 62, 83);
+        Publish("""{"packages": "none"}""");
+        Kill(ACC, 4, 62, 83);
+        Assert.Equal("""{"species":62,"event":"christmas"}""", Content(ACC, 1));
+        Assert.Equal("""{"species":62,"event":"christmas"}""", Content(ACC, 2));
+        Assert.Equal($$"""{"species":62,"event":"christmas","list_sha256":"{{Sha("not a list")}}"}""", Content(ACC, 3));  // the harvest is stored all the same
+        Assert.Equal($$"""{"species":62,"event":"christmas","list_sha256":"{{Sha("""{"packages": "none"}""")}}"}""", Content(ACC, 4));
+    }
+
+    /// <summary>Five kills: a record of 62 with a content coat and without one, the base species in a content coat, and two 62 kills of before the record (made so by taking it out).</summary>
+    void MountRecords()
+    {
+        Connect(null);  // a hunt for the kills to belong to
+        Publish(PackageList);
+        Kill(ACC, 1, 62, 83);
+        Kill(ACC, 2, 62, 0);
+        Kill(ACC, 3, 18, 86);
+        Kill(ACC, 4, 62, 84);
+        Kill(ACC, 5, 62, 0);
+        using var con = state.Store.Open(ACC);
+        con.Exec("UPDATE harvests SET body = json_remove(body, '$.content') WHERE account_id = $a AND kill_id IN (4, 5)");
+        var slots = string.Join(",", Enumerable.Range(1, 5).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
+        var lodge = O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}""");
+        PlayerRows.AddLodge(con, "/game/user/lodges", "7", lodge);
+        PlayerRows.AddLodge(con, "/game/user/lodge", "7", lodge.DeepClone());
+    }
+
+    [Fact]
+    public void AMountedHarvestWithTheRecordIsTheClientSideSpeciesOnlyForAGameWithTheContentAndAnOlderOneIsInferredFromItsCoat()
+    {
+        MountRecords();
+        Assert.Equal([62L, 62, 62, 62, 18], Shown(state.LodgesReply(ACC, content: true)));  // the record: whatever the coat; an older kill: its coat's mount (4), and a coat 0 is the plain animal (5)
+        Assert.Equal([18L, 18, 18, 18, 18], Shown(state.LodgesReply(ACC)));  // a game without the content gets the plain animal
+        Assert.Equal([18L, 18, 18, 18, 18], Shown(state.LodgesReply(ACC, shared: true)));
+        Assert.Equal([62L, 62, 62, 62, 18], [.. Reply(state.LodgeReply(ACC, 7, false, out _, content: true)!)["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!)]);
+        Assert.Equal(["none", "none", "none", "none", "none"], Enumerable.Range(1, 5).Select(k => Reply(state.HarvestReply(ACC, k)!)["content"]?.ToString() ?? "none"));
+        Assert.Equal(Record("62", Packages), Content(ACC, 1));  // the stored record is as it was
+    }
+
+    [Fact]
+    public void NoReplyThatCarriesAHarvestBodyHoldsTheRecordOrTheSpeciesKeyItIsMadeFrom()
+    {
+        MountRecords();
+        using (var con = state.Store.Open(ACC))
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.taxidermized', json('true')) WHERE account_id = $a");  // in the editor's placing list
+        List<(string Name, byte[] Body)> replies =
+        [
+            ("lodges content", state.LodgesReply(ACC, content: true)), ("lodges", state.LodgesReply(ACC)), ("lodge content", state.LodgeReply(ACC, 7, false, out _, content: true)!),
+            ("lodge", state.LodgeReply(ACC, 7)!), ("trophies content", state.TrophiesReply(ACC, content: true)), ("trophies", state.TrophiesReply(ACC)),
+            ("hunt", state.ExpeditionReply(ACC, "{}"u8.ToArray())),
+            .. Enumerable.Range(1, 5).Select(k => ($"harvest {k}", state.HarvestReply(ACC, k)!)),
+        ];
+        foreach (var (name, body) in replies)
+        {
+            var text = Encoding.UTF8.GetString(body);
+            Assert.True(!text.Contains("client_species") && !text.Contains("list_sha256") && !text.Contains("\"packages\"") && !text.Contains("\"content\":"), name);
+        }
+        Assert.Equal([18L, 18, 18, 18, 18], Reply(state.TrophiesReply(ACC, content: true)).AsArray().OrderBy(t => Py.L(t!["id"])).Select(t => Py.L(t!["species"])));  // the placing list shows the animal itself
+    }
+
+    [Fact]
+    public void ALodgeSaveOfTheEditorOrTheGameNeverStoresDetailsAndTheRecordStaysWithTheHarvest()
+    {
+        Publish(PackageList);
+        Kill(ACC, 1, 62, 83);
+        using (var con = state.Store.Open(ACC))
+            PlayerRows.AddLodge(con, "/game/user/lodges", "7", O("""{"id": 7, "name": "seven", "animal_slots": [], "weapon_slots": []}"""));
+        const string Slot = """{"slot_id": 1, "trophy_id": 1, "pose_id": 1, "trophy_details": {"id": 1, "species": 62, "texture_id": 83, "client_species": 62, "content": {"species": 62}}}""";
+        string Stored7() { using var con = state.Store.Open(ACC); return (string)con.Scalar("SELECT node FROM lodges WHERE account_id = $a AND id = '7' AND source = '/game/user/lodges'")!; }
+        Assert.Equal(200, state.SaveLodge(ACC, 7, Encoding.UTF8.GetBytes($$"""{"animal_slots": [{{Slot}}]}""")));
+        Assert.DoesNotContain("trophy_details", Stored7());
+        Assert.Equal(200, state.SaveLodgeOfGame(ACC, 7, Encoding.UTF8.GetBytes($$"""{"animal_slots": [{{Slot}}]}""")));
+        Assert.DoesNotContain("trophy_details", Stored7());
+        Assert.Equal(Record("62", Packages), Content(ACC, 1));
+        Assert.Equal([62L], Shown(state.LodgesReply(ACC, content: true)));
+        Assert.Equal([18L], Shown(state.LodgesReply(ACC)));
+    }
+
+    [Fact]
+    public void TheRecordOfAHarvestCreditedToTheShooterIsTheShootersAndTheHarvestersHasNone()
+    {
+        Publish(PackageList);
+        state.HostGame(ACC, "host-session", Encoding.UTF8.GetBytes($"{Together}&name=Camp&max_players=3"));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var id = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        Assert.Null(state.JoinGame(MATE, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={id}&loadout_id=0")).Error);
+        state.HeartbeatReply(MATE, Events(O("""{"event": 7, "individual": 9, "species": 62, "gender": 0, "weight_grams": 90000, "texture": 83}"""),
+                                          O("""{"event": 1, "individual": 9, "species": 63, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 1, "animal_state": 3}""")));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 7, "individual": 9, "species": 62, "gender": 0, "weight_grams": 90000, "texture": 83}"""),
+                                         O("""{"event": 3, "individual": 9, "extended_species": 62, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1}""")));
+        Assert.Equal(Record("62", Packages), Content(MATE, 1));
+        using var con = state.Store.Open(ACC);
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));
+    }
+
+    [Fact]
+    public void TheRecordSurvivesTheDatabaseBackupAndAPlayersRestoreAndAnImportBringsNone()
+    {
+        Publish(PackageList);
+        Kill(ACC, 1, 62, 83);
+        var bak = Path.Combine(tmp, "bak");
+        DbBackup.Run(tmp, bak, 7);
+        var copy = new Store(Path.Combine(bak, $"state-{DateTime.UtcNow:yyyyMMdd}.db"));
+        using (var con = copy.Open(ACC))
+            Assert.Contains("list_sha256", (string)con.Scalar("SELECT json_extract(body, '$.content') FROM harvests WHERE account_id = $a")!);
+        var zip = TestZip.Own().Reply("game_user_trophies.json", "/game/user/trophies", """[{"id": 5, "species": 62, "texture_id": 83, "score": 120.5, "timestamp": "2026-01-02T03:04:05Z", "gender": 0}]""");
+        Restorer.Import(state, zip.Write(tmp), ACC, tmp);  // the player's restore replaces the profile rows and keeps the hunts this server recorded
+        Assert.Equal(Record("62", Packages), Content(ACC, 1));
+        using var after = state.Store.Open(ACC);
+        Assert.Equal(1L, after.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));  // the restored trophy is no harvest of this server: no record
+        Assert.Equal(18L, Py.L(JsonNode.Parse((string)after.Scalar("SELECT node FROM trophies WHERE account_id = $a AND id = '5'")!)!["species"]));
+    }
+
+    [Fact]
+    public void AnAdminMoveOfAHarvestToItsShooterTakesTheRecordWithIt()
+    {
+        Publish(PackageList);
+        foreach (var who in new[] { ACC, MATE })
+        {
+            state.NoteLaunch(who, Encoding.UTF8.GetBytes(Camp));
+            state.HeartbeatReply(who, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        }
+        const string Spawn = """{"event": 7, "individual": 9, "species": 62, "gender": 0, "weight_grams": 90000, "texture": 83}""";
+        state.HeartbeatReply(MATE, Events(O(Spawn), O("""{"event": 1, "individual": 9, "species": 63, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 1, "animal_state": 3}""")));
+        state.HeartbeatReply(ACC, Events(O(Spawn), O("""{"event": 3, "individual": 9, "extended_species": 62, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1}""")));
+        Assert.Equal(Record("62", Packages), Content(ACC, 1));  // the harvester's, made before the rule of the game's shooter
+        Assert.StartsWith("moved kill 1", state.MoveMpHarvests(apply: true).First());
+        Assert.Equal(Record("62", Packages), Content(MATE, 1));
+        using var con = state.Store.Open(ACC);
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));
     }
 }

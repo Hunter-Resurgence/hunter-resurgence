@@ -477,6 +477,8 @@ public sealed partial class State
         var rows = Restored(account, "trophies", "/game/user/trophies");
         var listed = rows.Select(r => Py.Str(r?["id"])).ToHashSet();
         rows.AddRange(MountedRows(account).Where(r => listed.Add(Py.Str(r["id"]))));
+        foreach (var restored in rows.OfType<JsonObject>())
+            restored.Remove(Facts.RawSpeciesKey);  // a backup's row is the player's file: only a harvest of this server says what its species was
         using var con = Con(account);
         var grace = Store.TaxidermyGrace();
         foreach (var r in con.Rows("SELECT kill_id, body, hidden FROM harvests WHERE account_id = $a ORDER BY kill_id"))
@@ -487,6 +489,8 @@ public sealed partial class State
             var row = new JsonObject { ["id"] = (long)r[0], ["hidden"] = (long)r[2] != 0 };
             foreach (var field in TrophyFields)
                 row[field] = C(body[field]);
+            if ((page[ContentKey] as JsonObject)?["species"] is { } kin && Py.IsNum(kin))
+                row[Facts.RawSpeciesKey] = Mod100(kin);  // for ForViewer: taken out of the row by whoever sends it
             rows.Add(row);
         }
         Mount(account, rows);
@@ -516,7 +520,10 @@ public sealed partial class State
     {
         var rows = TrophyRows(account);
         foreach (var row in rows.OfType<JsonObject>())
+        {
+            row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself
             facts.ForViewer(row, content, mount: false);
+        }
         return Py.DumpBytes(new JsonArray(rows.ToArray()));
     }
 

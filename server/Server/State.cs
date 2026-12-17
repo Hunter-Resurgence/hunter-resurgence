@@ -3185,7 +3185,14 @@ public sealed partial class State
                 con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, 0, ?, ?)", NextId(con, "items", "guid"), id, Py.Dumps(new JsonObject { [CLONE] = "launch" }), lodgeBox);
     }
 
-    JsonObject HarvestPage(JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType) => new()
+    JsonObject HarvestPage(JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType)
+    {
+        var page = HarvestPageOf(e3, spawn, expeditionId, reserveId, score, scoreType);
+        if (ContentRecord(e3) is { } content) page[ContentKey] = content;
+        return page;
+    }
+
+    JsonObject HarvestPageOf(JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType) => new()
     {
         // ponytail: source of `holed` unknown
         ["antlers_score_percentage"] = C(e3["antlers_score_percentage"]), ["antlers_seed"] = C(e3["antlers_seed"]),
@@ -3219,7 +3226,11 @@ public sealed partial class State
     {
         using var con = Con(account);
         var row = con.Rows("SELECT body FROM harvests WHERE account_id = $a AND kill_id = ?", killId).FirstOrDefault();
-        return row is not null ? Py.DumpBytes(AsTypical(Parse(row[0]))) : Online ? RowReply(account, "trophies", "/game/user/harvest", killId.ToString()) : null;
+        if (row is null)
+            return Online ? RowReply(account, "trophies", "/game/user/harvest", killId.ToString()) : null;
+        var page = Parse(row[0]);
+        page.Remove(ContentKey);  // the operator's record, not the game's page
+        return Py.DumpBytes(AsTypical(page));
     }
 
     /// <summary>Public_user/expedition: the server expedition named by expedition_id (the latest without it) and its kills; else a hunt a restore saved (the newest without an id); else the base reply.</summary>
