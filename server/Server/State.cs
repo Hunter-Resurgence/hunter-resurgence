@@ -2815,7 +2815,7 @@ public sealed partial class State
         {
             events = new JsonArray();
         }
-        facts.FoldEvents(events);  // a client-side species is stored as its base species: nothing below, nor any copy of an event for a game's other members, ever holds one
+        facts.FoldEvents(events);  // a client-side species is stored as its base species: nothing below scores, credits or counts one, nor does any copy of an event for a game's other members (a harvest event keeps the id as sent under `client_species`, for the harvest page's `content` record)
         NoteNetwork(account, events, positions);
         using var con = Con(account);
         var harvesting = events.OfType<JsonObject>().Any(e => Is(e["event"], 3));

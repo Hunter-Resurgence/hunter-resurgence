@@ -832,10 +832,14 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Kill(ACC, 3, 62, 83);
         Publish("""{"packages": "none"}""");
         Kill(ACC, 4, 62, 83);
+        File.Delete(Path.Combine(tmp, "content", ContentApi.ListFile));
+        Directory.CreateDirectory(Path.Combine(tmp, "content", ContentApi.ListFile));  // a list that cannot be opened as a file
+        Kill(ACC, 5, 62, 83);
         Assert.Equal("""{"species":62,"event":"christmas"}""", Content(ACC, 1));
         Assert.Equal("""{"species":62,"event":"christmas"}""", Content(ACC, 2));
         Assert.Equal($$"""{"species":62,"event":"christmas","list_sha256":"{{Sha("not a list")}}"}""", Content(ACC, 3));  // the harvest is stored all the same
         Assert.Equal($$"""{"species":62,"event":"christmas","list_sha256":"{{Sha("""{"packages": "none"}""")}}"}""", Content(ACC, 4));
+        Assert.Equal("""{"species":62,"event":"christmas"}""", Content(ACC, 5));
     }
 
     /// <summary>Five kills: a record of 62 with a content coat and without one, the base species in a content coat, and two 62 kills of before the record (made so by taking it out).</summary>

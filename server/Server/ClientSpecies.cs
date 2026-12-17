@@ -51,7 +51,7 @@ public sealed partial class State
             return record;
         byte[] list;
         try { list = File.ReadAllBytes(Path.Combine(folder.Path, ContentApi.ListFile)); }
-        catch (IOException) { return record; }  // none published (a missing file or folder), or being replaced
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return record; }  // none published (a missing file or folder), or it cannot be read now
         record["list_sha256"] = Convert.ToHexStringLower(SHA256.HashData(list));
         try
         {
