@@ -52,7 +52,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var connect = Fixtures.CONNECT;
         JsonArray Per(Func<int, JsonNode> f) => new(Enumerable.Range(0, 59).Select(i => (JsonNode?)f(i)).ToArray());
         connect["populations"] = new JsonArray(O("""{"index": 510, "animal": "reindeer", "density_map": "reindeer", "reserve": 6}"""), O("""{"index": 511, "animal": "mule_deer", "density_map": "mule_deer", "reserve": 6}"""),
-                                                 O("""{"index": 512, "animal": "moose", "density_map": "moose", "reserve": 6}"""), O("""{"index": 513, "animal": "roe_deer", "density_map": "roe_deer", "reserve": 6}"""));
+                                                 O("""{"index": 512, "animal": "moose", "density_map": "moose", "reserve": 6, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 2, "females": 4}]}"""), O("""{"index": 513, "animal": "roe_deer", "density_map": "roe_deer", "reserve": 6, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 2, "females": 4}]}"""));
         connect["species"] = Per(i => new JsonObject { ["scale_factor"] = 1.0 + i, ["variant_id"] = i });
         connect["ethical"] = Per(i => new JsonArray(1000 + i));
         connect["global"] = new JsonObject { ["hearing"] = Per(i => i), ["smell"] = Per(i => 100 + i), ["vision"] = Per(i => 200 + i) };
@@ -248,6 +248,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal(new[] { ammo[0], ammo[2], ammo[3] }.Select(a => a!["ammo"]!.ToJsonString()), ammo.Skip(4).Select(a => a!["ammo"]!.ToJsonString()));
         Assert.Equal("community_62 mule_deer community_63 community_64 event_animal", string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"])));
         Assert.Equal("reindeer", (string?)reply["populations"]![0]!["density_map"]);  // the density stays the base's
+        var swapped = reply["populations"]!.AsArray().Where(p => (string?)p!["animal"] is "community_63" or "community_64").ToArray();  // the moose and the roe deer swap too, both sexes with them
+        Assert.Equal(["moose 2/4", "roe_deer 2/4"], swapped.Select(p => $"{p!["density_map"]} {p["groups"]![0]!["males"]}/{p["groups"]![0]!["females"]}"));
     }
 
     [Fact]
@@ -256,6 +258,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var session = Session(L1);
         state.SetSpeciesContent(ACC, session, true);
         Assert.Equal("59 59 59 59", Lists(Connect(session, Elsewhere)));  // the event does not cover that reserve
+        Assert.Equal("reindeer mule_deer moose roe_deer", string.Join(" ", Connect(session, Elsewhere)["populations"]!.AsArray().Select(p => (string?)p!["animal"])));  // and swaps no population there
         state.Store.SetPlaysEvents(ACC, false);
         Assert.Equal("59 59 59 59", Lists(Connect(session)));  // a player who does not play events
         state.Store.SetPlaysEvents(ACC, true);
@@ -830,6 +833,27 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal([8L, 11, 8], Shown(state.LodgesReply(ACC)));
         var plain = Reply(state.LodgesReply(ACC))[0]!["animal_slots"]!.AsArray().Select(s => s!["trophy_details"]!).ToArray();
         Assert.Equal(["0 moose_male_dif.dds", "0 roe_deer_male_DIF.dds"], plain.Take(2).Select(d => $"{Py.L(d["texture_id"])} {(string?)d["base_texture"]}"));  // a game without the content gets the plain coat of the species
+    }
+
+    [Fact]
+    public void AReindeerInClariceIsMountedAsItsOwnModelOverTheRecordsSpeciesAndOnlyForAGameWithTheContent()
+    {
+        Connect(null);
+        Publish(PackageList);
+        Kill(ACC, 1, 62, 90);  // Clarice: the reindeer with her collar bow
+        Kill(ACC, 2, 62, 83);
+        Kill(ACC, 3, 62, 0);
+        using var con = state.Store.Open(ACC);
+        var slots = string.Join(",", Enumerable.Range(1, 3).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
+        var lodge = O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}""");
+        PlayerRows.AddLodge(con, "/game/user/lodges", "7", lodge);
+        PlayerRows.AddLodge(con, "/game/user/lodge", "7", lodge.DeepClone());
+        Assert.Equal([1062L, 62, 62], Shown(state.LodgesReply(ACC, content: true)));  // the coat's own model wins over the record's 62
+        Assert.Equal([1062L, 62, 62], [.. Reply(state.LodgeReply(ACC, 7, false, out _, content: true)!)["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!)]);
+        Assert.Equal([18L, 18, 18], Shown(state.LodgesReply(ACC)));  // any other viewer gets the plain animal in the plain coat
+        var plain = Reply(state.LodgesReply(ACC))[0]!["animal_slots"]!.AsArray()[0]!["trophy_details"]!;
+        Assert.Equal("0 reindeer_01_DIF.dds", $"{Py.L(plain["texture_id"])} {(string?)plain["base_texture"]}");
+        Assert.Equal(Record("62", Packages), Content(ACC, 1));  // what is stored is the record as it was
     }
 
     [Fact]
