@@ -264,6 +264,13 @@ public class ServerServersServiceTests
         var solo = new Bridge();
         Assert.True((await Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? throw new HttpRequestException("down") : Answer(r)), solo).StartSingleAsync(2, 101, 540, 0)).Ok);
         Assert.True(solo.Launches[0].SpeciesReport!(false));
+        // a report the server answers with 409 (it holds another answer for this launch) is not accepted: no start runs with the content, a solo one, a host's or a join's
+        foreach (var ok in new[] { true, false })
+        {
+            var conflict = new Bridge();
+            Assert.True((await Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? Json(HttpStatusCode.Conflict, """{"error": "report_exists"}""") : Answer(r)), conflict).StartSingleAsync(2, 101, 540, 0)).Ok);
+            Assert.False(conflict.Launches[0].SpeciesReport!(ok));
+        }
         var without = new Fake(Answer);
         Assert.True((await Make(without, new Bridge()).JoinAsync(4000000002, 101, null, 4)).Ok);
         Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&lang=en_US", without.Seen[0].Body);

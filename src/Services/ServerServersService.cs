@@ -173,6 +173,9 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
 
     string? joinSession;
 
+    /// <summary>Whether the game may run after its species report got <paramref name="status"/> (0: no answer): a 409 (the server already holds another answer for this launch) never lets it run with the content; else it runs when the report was taken and ok, or when a failed or unanswered one does not matter (<paramref name="stops"/> false).</summary>
+    static bool SpeciesReportAccepted(int status, bool ok, bool stops) => status != 409 && (status is >= 200 and < 300 && ok || !stops);
+
     /// <summary>How long a report may hold a start: the game waits for it (<see cref="GameLaunch.SpeciesReport"/>).</summary>
     static readonly TimeSpan ReportWithin = TimeSpan.FromSeconds(5);
 
@@ -181,7 +184,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     static string? SessionOf(string url) => SessionInUrl.Match(url) is { Success: true } m ? m.Groups[1].Value : null;
 
     /// <summary>Tells the server, on <paramref name="path"/> (<see cref="ServerLaunchApi.LodgeJoin"/>: the game started for the join of <paramref name="session"/> has every lodge patch applied; <see cref="ServerLaunchApi.SpeciesContent"/>: the game of the start has the content folder mounted with the species fixes, or <paramref name="ok"/> false: it does not); a failure or no answer within <see cref="ReportWithin"/> only leaves the server without the answer, which it takes as a no.</summary>
-    async Task<bool> ReportStartAsync(string path, string session, bool ok = true)
+    async Task<int> ReportStartAsync(string path, string session, bool ok = true)
     {
         try
         {
@@ -190,14 +193,14 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             request.Content = new FormUrlEncodedContent([KeyValuePair.Create("session", session), KeyValuePair.Create("ok", ok ? "1" : "0")]);
             using var response = await http.SendAsync(request, timeout.Token);
-            if (response.IsSuccessStatusCode) return true;
-            log.LogWarning("The server refused {Path} ({Status})", path, (int)response.StatusCode);
+            if (!response.IsSuccessStatusCode) log.LogWarning("The server refused {Path} ({Status})", path, (int)response.StatusCode);
+            return (int)response.StatusCode;
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
         {
             log.LogWarning("The server did not answer {Path} ({Reason})", path, e.Message);
         }
-        return false;
+        return 0;
     }
 
     static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
@@ -236,7 +239,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 // a game with a content folder to mount tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
                 // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
-                if (SessionOf(launch.Url) is { } session) game = game with { SpeciesReport = ok => ReportStartAsync(ServerLaunchApi.SpeciesContent, session, ok).GetAwaiter().GetResult() && ok || !stops };
+                if (SessionOf(launch.Url) is { } session) game = game with { SpeciesReport = ok => SpeciesReportAccepted(ReportStartAsync(ServerLaunchApi.SpeciesContent, session, ok).GetAwaiter().GetResult(), ok, stops) };
                 return await Task.Run(() => bridge.StartGame(game));
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
