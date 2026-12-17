@@ -124,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Missioner</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} svin</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Begivenhedens butiksvarer</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>I begivenhedens reservater er dyrene besatte: de angriber dig, og almindelig ammunition skraber dem kun. Brug begivenhedens sølvammunition. Dér gør et enkelt træf med anden ammunition nedlæggelsen uetisk (diskvalificeret), selv når sølv gør det af med dyret, og det gælder alle besatte dyr, også småvildt. Prærieulven og sorthalehjorten med begivenhedens pels regnes også for besatte: de er ikke sejere, men kun sølv er tilladt på dem. Slå "Spil sæsonbegivenheder" fra for at jage de normale dyr fra din næste jagt. I multiplayer gælder værtens indstilling.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>I begivenhedens reservater er dyrene besatte: de angriber dig, og almindelig ammunition skraber dem kun. Brug begivenhedens sølvammunition. Dér gør et enkelt træf med anden ammunition nedlæggelsen uetisk (diskvalificeret), selv når sølv gør det af med dyret, og det gælder alle besatte dyr, også småvildt. Prærieulven og sorthalehjorten med begivenhedens pels regnes også for besatte: de er ikke sejere, men kun sølv er tilladt på dem.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Slå "Spil sæsonbegivenheder" fra for at jage de normale dyr fra din næste jagt. I multiplayer gælder værtens indstilling.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Begivenhed i gang: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alle reservater</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sæsonbegivenhed</value></data>

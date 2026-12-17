@@ -124,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Uppdrag</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} svin</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Eventets butiksartiklar</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>I händelsens reservat är djuren besatta: de anfaller dig, och vanlig ammunition skrapar dem bara. Använd händelsens silverammunition. Där gör en enda träff med annan ammunition fällningen oetisk (diskvalificerad), även om silvret avslutar den, och det gäller alla besatta djur, även småvilt. Prärievargen och svartsvanshjorten i händelsens päls räknas också som besatta: de är inte segare, men bara silver är tillåtet på dem. Stäng av ”Spela säsongshändelser” för att jaga de vanliga djuren från din nästa jakt. I flerspelarläge gäller värdens inställning.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>I händelsens reservat är djuren besatta: de anfaller dig, och vanlig ammunition skrapar dem bara. Använd händelsens silverammunition. Där gör en enda träff med annan ammunition fällningen oetisk (diskvalificerad), även om silvret avslutar den, och det gäller alla besatta djur, även småvilt. Prärievargen och svartsvanshjorten i händelsens päls räknas också som besatta: de är inte segare, men bara silver är tillåtet på dem.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Stäng av ”Spela säsongshändelser” för att jaga de vanliga djuren från din nästa jakt. I flerspelarläge gäller värdens inställning.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Händelse pågår: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alla reservat</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Säsongshändelse</value></data>

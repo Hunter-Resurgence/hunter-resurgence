@@ -124,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Tehtävät</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} sikaa</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Tapahtuman kauppatuotteet</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>Tapahtuman alueilla eläimet ovat riivattuja: ne hyökkäävät kimppuusi, ja tavallinen ammus vain raapaisee niitä. Käytä tapahtuman hopea-ammuksia. Siellä yksikin osuma muulla ammuksella tekee saaliista epäeettisen (hylätty), vaikka hopea lopettaisi sen, ja tämä koskee kaikkia riivattuja eläimiä, myös pienriistaa. Tapahtuman turkin kantavat kojootti ja mustahäntäpeura lasketaan myös riivatuiksi: ne eivät ole sitkeämpiä, mutta niihin sallitaan vain hopea. Poista ”Pelaa kausitapahtumia” käytöstä, niin metsästät tavallisia eläimiä seuraavasta metsästyksestäsi alkaen. Moninpelissä isännän asetus on voimassa.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Tapahtuman alueilla eläimet ovat riivattuja: ne hyökkäävät kimppuusi, ja tavallinen ammus vain raapaisee niitä. Käytä tapahtuman hopea-ammuksia. Siellä yksikin osuma muulla ammuksella tekee saaliista epäeettisen (hylätty), vaikka hopea lopettaisi sen, ja tämä koskee kaikkia riivattuja eläimiä, myös pienriistaa. Tapahtuman turkin kantavat kojootti ja mustahäntäpeura lasketaan myös riivatuiksi: ne eivät ole sitkeämpiä, mutta niihin sallitaan vain hopea.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Poista ”Pelaa kausitapahtumia” käytöstä, niin metsästät tavallisia eläimiä seuraavasta metsästyksestäsi alkaen. Moninpelissä isännän asetus on voimassa.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Tapahtuma käynnissä: {0}. Alueet: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>kaikki</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Kausitapahtuma</value></data>

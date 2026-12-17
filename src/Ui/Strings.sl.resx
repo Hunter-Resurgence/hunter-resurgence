@@ -124,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Misije</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} svinj</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Predmeti dogodka v trgovini</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>V revirjih dogodka so živali obsedene: napadajo vas, običajno strelivo pa jih le oprasne. Uporabite srebrno strelivo dogodka. Tam en sam zadetek z drugim strelivom naredi uplenitev neetično (diskvalificirano), tudi če jo srebro dokonča, in to velja za vse obsedene živali, tudi za malo divjad. Kojot in črnorepi jelen v kožuhu dogodka štejeta prav tako za obsedena: nista bolj žilava, vendar je nanju dovoljeno le srebro. Če želite loviti običajne živali, izklopite »Igraj sezonske dogodke«; to velja od vašega naslednjega lova. V skupinskem lovu velja nastavitev gostitelja.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>V revirjih dogodka so živali obsedene: napadajo vas, običajno strelivo pa jih le oprasne. Uporabite srebrno strelivo dogodka. Tam en sam zadetek z drugim strelivom naredi uplenitev neetično (diskvalificirano), tudi če jo srebro dokonča, in to velja za vse obsedene živali, tudi za malo divjad. Kojot in črnorepi jelen v kožuhu dogodka štejeta prav tako za obsedena: nista bolj žilava, vendar je nanju dovoljeno le srebro.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Če želite loviti običajne živali, izklopite »Igraj sezonske dogodke«; to velja od vašega naslednjega lova. V skupinskem lovu velja nastavitev gostitelja.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Dogodek poteka: {0}, v: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>vseh revirjih</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sezonski dogodek</value></data>

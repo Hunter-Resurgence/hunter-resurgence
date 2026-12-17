@@ -68,7 +68,7 @@
                         <i style="width:@(Own(campaign))%"></i>
                         <p class="line">@(campaign.Qualified ? L["Events.Qualified"] : L["Events.OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")])</p>
                     </div>
-                    <p class="note">@L["Events.Ammo"]</p>
+                    <p class="note">@L["Events.Ammo"]@if (locked != true) { <text> @L["Events.AmmoOff"]</text> }</p>
                 </section>
             }
             @if (panel.Missions.Count > 0)
@@ -139,6 +139,7 @@
     bool boardOpen = true;
 
     bool disposed;
+    bool? locked;  // the event has no opt-out: read once, when the panel first shows
     ElementReference box;
     int started, applied;  // the reads asked in this window, and the newest one whose answer is shown
 
@@ -183,7 +184,7 @@
         var answer = await read;
         if (disposed || mine < applied) return;
         applied = mine;
-        if (answer is not null) panel = answer;
+        if (answer is not null) { panel = answer; locked ??= (await Events.GetAsync()).Locked; if (disposed) return; }  // a locked event has no "turn it off" advice
         else if (panel is null)
         {
             var seasonal = await Events.GetAsync();

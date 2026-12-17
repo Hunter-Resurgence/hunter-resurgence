@@ -124,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Mise</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} prasat</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Předměty události v obchodě</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>V revírech události jsou zvířata posedlá: útočí na vás a běžná munice je jen škrábne. Použijte stříbrnou munici události. Jediný zásah jinou municí tam z úlovku udělá neetický (diskvalifikovaný), i když ho stříbro dorazí, a to platí pro všechna posedlá zvířata, i pro drobnou zvěř. Kojot a jelenec černoocasý se srstí události se také počítají za posedlé: nejsou odolnější, ale smí se na ně použít jen stříbro. Chcete-li lovit běžná zvířata, vypněte „Hrát sezónní události“; platí to od vašeho příštího lovu. Ve hře pro více hráčů platí nastavení hostitele.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>V revírech události jsou zvířata posedlá: útočí na vás a běžná munice je jen škrábne. Použijte stříbrnou munici události. Jediný zásah jinou municí tam z úlovku udělá neetický (diskvalifikovaný), i když ho stříbro dorazí, a to platí pro všechna posedlá zvířata, i pro drobnou zvěř. Kojot a jelenec černoocasý se srstí události se také počítají za posedlé: nejsou odolnější, ale smí se na ně použít jen stříbro.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Chcete-li lovit běžná zvířata, vypněte „Hrát sezónní události“; platí to od vašeho příštího lovu. Ve hře pro více hráčů platí nastavení hostitele.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Probíhá událost: {0}, na: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>všechny revíry</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sezónní událost</value></data>

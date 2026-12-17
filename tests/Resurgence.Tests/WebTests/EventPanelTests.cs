@@ -207,6 +207,19 @@ public sealed class EventPanelTests : UiContext
         Assert.Empty(cut.FindAll(".off"));
     }
 
+    [Theory]
+    [InlineData("events:running", true)]
+    [InlineData("events:locked", false)]
+    public async Task TheWindowAdvisesTurningTheEventOffOnlyWhileItCanBeTurnedOff(string mock, bool advises)
+    {
+        Services.AddSingleton<ISeasonalEventsService>(await Service(mock, true));
+
+        var cut = Render<EventModal>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
+        Assert.Equal(advises, cut.Find(".own .note").TextContent.Contains("Turn off"));
+    }
+
     [Fact]
     public async Task TheBannerStartsThePanelsReadAndPreloadsTheWindowsPicture()
     {

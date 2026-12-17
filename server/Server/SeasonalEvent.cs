@@ -37,7 +37,7 @@ public sealed partial record SeasonalEvent(string Name, string Define, int[] Res
         DateTimeOffset At(string key) => DateTimeOffset.TryParse(Text(key), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t.ToUniversalTime()
             : throw new InvalidDataException($"event.{key}: a date and time, e.g. 2026-10-22T00:00:00Z");
         var (start, end) = (At("start"), At("end"));
-        var optOut = o["opt_out"] is null || (o["opt_out"] is JsonValue ov && ov.TryGetValue<bool>(out var b) ? b : throw new InvalidDataException("event.opt_out: true or false"));
+        var optOut = !o.ContainsKey("opt_out") || (o["opt_out"] is JsonValue ov && ov.TryGetValue<bool>(out var b) ? b : throw new InvalidDataException("event.opt_out: true or false"));
         return end > start ? new(name, define, [.. reserves], start, end, optOut) : throw new InvalidDataException("event: end is not after start");
     }
 }
