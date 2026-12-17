@@ -345,6 +345,7 @@ impl SpeciesKin {
 
     /// Checks every place, then writes the page and the places; nothing is written unless every check passed. `colour`: also the antler colour place.
     pub fn apply(&self, game: &mut impl Game, colour: bool) -> Outcome {
+        // a kin id is above the own id, and its R0 (id + 1) must fit the signed imm8 of the compares
         if self
             .records
             .iter()
