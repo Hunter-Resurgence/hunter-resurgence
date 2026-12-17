@@ -2063,8 +2063,8 @@ public sealed partial class State
         return status;
     }
 
-    /// <summary>Whether a hunt started now on the launch map's reserve <paramref name="reserve"/> starts in the running event's start hours: its game must not end the day at 19:00 (`day_end: false` in the launch reply).</summary>
-    public bool EventHoursOn(long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1);
+    /// <summary>Whether a hunt started now on the launch map's reserve <paramref name="reserve"/> starts in the running event's start hours (the player plays events): its game must not end the day at 19:00 (`day_end: false` in the launch reply).</summary>
+    public bool EventHoursOn(long account, long reserve) => Seasonal is { StartHours: not null } e && e.Running(Clock()) && reserve is > 0 and <= 100 && e.Covers((int)reserve - 1) && Store.PlaysEvents(account);
 
     /// <summary>update 10 definition: the connect sample's, else the install sample's, else built from the
     /// Application/application record (or, for an item that record lacks, the install's item definitions); null for an unknown item.</summary>

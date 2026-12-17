@@ -526,6 +526,8 @@ public class SeasonalEventTests : StateTestBase
         Assert.False((bool)(await Launch("mp=host&reserve=2&lodge=100&time=1260&loadout=0&name=x&max_players=4"))["day_end"]!);
         Assert.Null((await Launch("reserve=4&lodge=300&time=420&loadout=0"))["day_end"]);
         Assert.Null((await Launch("tutorial=1"))["day_end"]);
+        s.Store.SetPlaysEvents(ME, false);  // no event in the hunt: the game's own day
+        Assert.Null((await Launch("reserve=2&lodge=100&time=1260&loadout=0"))["day_end"]);
     }
 
     // ---- the ammunition rule judged per animal (#582)

@@ -812,8 +812,8 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         fields.AddRange([("time", time), ("loadout_id", loadout)]);
         if (StatsApi.LauncherOf(r.Header("User-Agent")) is { } launcher) fields.Add(("launcher", launcher));  // digits and dots: the hunt's row keeps it (#1447)
         fields.Add(("connection_why", F("connection_why")));  // the launcher's reason for its connection, kept with the hunt when State.NoteLaunch accepts it (#1489); `connection` is what the launcher expects, the connect records the real one
-        // a hunt of its own or a hosted game on a reserve of a running event with start hours: the game's end of day goes (a joiner follows the host's game)
-        var evening = !join && state.EventHoursOn(long.Parse(reserve));
+        // a hunt of its own or a hosted game, by a player who plays events, on a reserve of a running event with start hours: the game's end of day goes (a joiner follows the host's game)
+        var evening = !join && state.EventHoursOn(account, long.Parse(reserve));
         if (mp == "")
         {
             fields.Add(("reserve", reserve));
