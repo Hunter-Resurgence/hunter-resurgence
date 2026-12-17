@@ -258,6 +258,20 @@ public class HrCoreTests
         Assert.Equal(flags.Count, flags.Distinct().Count());
     }
 
+    // an evening start of a seasonal event (the server's day_end: false) asks hr_core for the end of day fix; any other start does not
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnEveningStartAsksForTheEndOfDayFix(bool evening)
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        uint flags = 0;
+        game.Init = (g, block) => { flags = g.U32(block + 16); Answer(HrCore.Status.Done)(g, block); };
+        Assert.True(GameProcess.Patch(game, null, null, launch: new("srv://x", NoDayEnd: evening), dll: Dll(dir)).Resumed);
+        Assert.Equal(evening, (flags & HrCore.Flag.NoDayEnd) != 0);
+    }
+
     static int ReportAt(string dll) => (HrCore.PathAt + Encoding.Unicode.GetByteCount(dll + "\0") + 15) & ~15;
 
     [Fact]
@@ -491,18 +505,18 @@ public class HrCoreTests
     [Fact]
     public void TheStagingFlagIsSetForTheStagingProfileOnly()
     {
-        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(false)));
-        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression | HrCore.Flag.Staging, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(true)));
-        Assert.Equal(HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true)));
-        Assert.Equal(0u, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false)));
+        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression, GameProcess.Flags(true, false, true, false, false, false, new LauncherProfile(false)));
+        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression | HrCore.Flag.Staging, GameProcess.Flags(true, false, true, false, false, false, new LauncherProfile(true)));
+        Assert.Equal(HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, false, new LauncherProfile(true)));
+        Assert.Equal(0u, GameProcess.Flags(false, false, false, false, false, false, new LauncherProfile(false)));
         // a profile with a Root (the tests' sandbox) never lets hr_core read the Windows user's folders; the real launcher has none
-        Assert.Equal(HrCore.Flag.NoContent, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false, "sandbox")));
-        Assert.Equal(HrCore.Flag.NoContent | HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true, "sandbox")));
+        Assert.Equal(HrCore.Flag.NoContent, GameProcess.Flags(false, false, false, false, false, false, new LauncherProfile(false, "sandbox")));
+        Assert.Equal(HrCore.Flag.NoContent | HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, false, new LauncherProfile(true, "sandbox")));
         Assert.Equal((32u, 64u), (HrCore.Flag.Staging, HrCore.Flag.NoContent));
     }
 
     static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
-        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "animation_list", "frameless_start", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "log_lock", "payload"];
+        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "animation_list", "frameless_start", "day_end", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "log_lock", "payload"];
 
     static (List<string> Lines, List<LogLevel> Levels, HrCore.Outcome Outcome) Logged(string report)
     {
@@ -528,7 +542,7 @@ public class HrCoreTests
             "The game's empty fetch patch is applied", "The game's shot weapon name patch is applied", "The game's help hint patch is applied", "The game's confirm kill score patch is applied", "The game's own-predator patch is applied",
             "The game's antler build patch is applied", "The game's pellet organ patch is applied", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is applied",
             "The game's lodge visibility patch is applied", "The game's lodge recount patch is applied", "The game's remote kill patch is applied", "The game's spawn fuel patch is applied", "The game's screenshot size patch is applied", "The game's animation list patch is applied",
-            "The game's frameless start patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's log lock is applied",
+            "The game's frameless start patch is applied", "The game's end of day patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's log lock is applied",
             "The game's payload is started"], applied);
         Assert.All(levels, l => Assert.Equal(LogLevel.Information, l));
         Assert.Equal(new HrCore.Outcome(true, null, true, true), outcome);
@@ -544,6 +558,7 @@ public class HrCoreTests
             "The game's lodge visibility patch is not applied: no lodge_visibility", "The game's lodge recount patch is not applied" + Without + "no lodge_recount", "The game's remote kill patch is not applied" + Without + "no remote_kill",
             "The game's spawn fuel patch is not applied" + Without + "no spawn_fuel", "The game's screenshot size patch is not applied" + Without + "no shot_scale", "The game's animation list patch is not fully applied: no animation_list",
             "The game's frameless start patch is not applied, the window is made borderless after it opens: no frameless_start",
+            "The game's end of day patch is not applied: no day_end",
             "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): no key_bindings",
             "The game's decompression patch is not applied" + Without + "no decompression", "The game's crash reporter stays off, the game starts as it is: no crash_redirect", "The game's species slots patch is not applied, the game starts without the content folder: no species_slots",
             "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's log lock is not applied" + Without + "no log_lock",
