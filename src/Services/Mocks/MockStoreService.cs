@@ -62,7 +62,7 @@ public sealed class MockStoreService(MockWalletState state, string? mock = null)
     static readonly StoreItem SilverSlug = new(962, "Silver 12 GA Slug", "", "10", 12, null, 480, 0, true, 0.85, "A box of silver slug shells, the ammunition permitted on the event's animals.", MultiBuy: true, Contents: new(5, "shotshells"),
         Ethics: new([new(962, "Silver 12 GA Slug")], Species.Select(s => new EthicalRow(s.Id, s.Name, [false])).ToList()), EventEthics: EventTable([new(962, "Silver 12 GA Slug")], true));
 
-    bool Running => mock is "events:running" or "event:qualified";
+    bool Running => mock is "events:running" or "event:qualified" or "events:locked";
 
     StoreItem Extras(StoreItem i) => i.Category switch
     {

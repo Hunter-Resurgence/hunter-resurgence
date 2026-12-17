@@ -19,12 +19,12 @@ public class CommunityMissionTests : StateTestBase
 
     static readonly DateTimeOffset Start = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
 
-    State New(int divisor = 20, string db = "state.db")
+    State New(int divisor = 20, string db = "state.db", bool optOut = true)
     {
         var app = APP;
         app["missions"] = JsonNode.Parse("""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": [{"text": "50 gm$"}, {"text": "Test Scope"}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}, {"id": 1, "title": "Spot a Test Deer"}]}]""");
         var s = new State(Path.Combine(tmp, db), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: EventFacts,
-                          seasonal: new("season", "SEASON", [], Start, Start.AddDays(10)))
+                          seasonal: new("season", "SEASON", [], Start, Start.AddDays(10), OptOut: optOut))
         { CommunityDivisor = divisor };
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         s.CreateAccount(B, "second");
@@ -116,6 +116,17 @@ public class CommunityMissionTests : StateTestBase
         Assert.Null(state.EventPanel(B));
         Hb(B);
         Assert.DoesNotContain(state.WalletPage(B, "gm", 0), r => (string)r!["summary"]! == "gm$ community reward");
+    }
+
+    [Fact]
+    public void TestALockedEventCountsAndShowsThePanelForAPlayerWhoOptedOut()
+    {
+        state = New(optOut: false);
+        state.Store.SetPlaysEvents(B, false);
+        Hb(B, Kill(2));
+        Assert.Equal("1/3,0/2", Counts());
+        Assert.NotNull(state.EventPanel(B));
+        Assert.False(state.Store.PlaysEvents(B));  // his choice is kept
     }
 
     [Fact]

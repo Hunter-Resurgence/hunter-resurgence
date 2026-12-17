@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Spill sesongbegivenheter</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Begivenheten er slått av for deg: jaktene dine har ingenting av innholdet. Slå på «Spill sesongbegivenheter» for å delta fra neste jakt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Innstillingen kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Denne begivenheten kan ikke slås av.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Åpne arrangementet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åpne</value></data>
   <data name="Events.Until" xml:space="preserve"><value>til {0}</value></data>
@@ -123,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Oppdrag</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} svin</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Butikkvarer for arrangementet</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>I begivenhetens reservater er dyrene besatt: de angriper deg, og vanlig ammunisjon bare skraper dem. Bruk begivenhetens sølvammunisjon. Der gjør ett eneste treff med annen ammunisjon fellingen uetisk (diskvalifisert), selv om sølv gjør det av med dyret, og det gjelder alle besatte dyr, også småvilt. Prærieulven og svarthalehjorten med begivenhetens pels regnes også som besatt: de er ikke tøffere, men bare sølv er tillatt på dem. Slå av «Spill sesongbegivenheter» for å jakte på de vanlige dyrene fra neste jakt. I flerspiller gjelder vertens innstilling.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>I begivenhetens reservater er dyrene besatt: de angriper deg, og vanlig ammunisjon bare skraper dem. Bruk begivenhetens sølvammunisjon. Der gjør ett eneste treff med annen ammunisjon fellingen uetisk (diskvalifisert), selv om sølv gjør det av med dyret, og det gjelder alle besatte dyr, også småvilt. Prærieulven og svarthalehjorten med begivenhetens pels regnes også som besatt: de er ikke tøffere, men bare sølv er tillatt på dem.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Slå av «Spill sesongbegivenheter» for å jakte på de vanlige dyrene fra neste jakt. I flerspiller gjelder vertens innstilling.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Hendelse pågår: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alle reservater</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sesonghendelse</value></data>

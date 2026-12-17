@@ -116,6 +116,15 @@ public class ServerSeasonalEventsServiceTests
     }
 
     [Fact]
+    public async Task ALockedEventIsPlayedWhateverTheStoredChoiceIs()
+    {
+        var events = await Make(new Fake(_ => Json(HttpStatusCode.OK, """{"play":false,"locked":true,"event":{"name":"halloween_2026","define":"HALLOWEEN_2026","reserves":[0,1,9]}}"""))).GetAsync();
+        Assert.True(events.Locked);
+        Assert.True(events.Play);
+        Assert.True(events.Shows(2));
+    }
+
+    [Fact]
     public async Task WithNoEventNoneShows()
     {
         var events = await Make(new Fake(_ => Json(HttpStatusCode.OK, """{"play":true,"event":null}"""))).GetAsync();

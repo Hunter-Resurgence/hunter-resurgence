@@ -275,6 +275,20 @@ public class SeasonalEventGameTests : StateTestBase
         Assert.Equal((expected, false), ((string?)anonymous["event"], (bool)anonymous["event_differs"]!));  // no caller: nothing to differ from
     }
 
+    static SeasonalEvent LockedEvent => Event with { OptOut = false };
+
+    [Fact]
+    public void TestALockedEventIsInTheGameOfAHostWhoOptedOutAndInTheGamesList()
+    {
+        var s = Server(seasonal: LockedEvent);
+        Game(s, hostPlays: false, guestPlays: false, hostConnects: false);
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);  // the host has not connected: the server decides for him, and a locked event is played by all
+        s.Store.SetPlaysEvents(THIRD, false);
+        var listed = Reply(s.NetworkListReply(THIRD, website: true))[0]!;
+        Assert.Equal(("halloween_2026", false), ((string?)listed["event"], (bool)listed["event_differs"]!));
+        Assert.False(s.Store.PlaysEvents(HOST));  // the stored choice is kept
+    }
+
     [Fact]
     public void TestTheGamesListKeepsTheGamesEventAfterTheWindowAndBeforeTheHostConnects()
     {

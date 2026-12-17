@@ -8,8 +8,9 @@ namespace Resurgence.Server;
 
 /// <summary>An event the game build knows by <paramref name="Name"/> and <paramref name="Define"/>; <paramref name="Reserves"/> are the game's own reserve numbers
 /// (the lodge id / 100), empty for every reserve. It runs from <paramref name="Start"/> to <paramref name="End"/> (exclusive). <paramref name="StartHours"/>: the hours a hunt on its reserves starts at
-/// (the first for any other), null for the hour the player picked.</summary>
-public sealed partial record SeasonalEvent(string Name, string Define, int[] Reserves, DateTimeOffset Start, DateTimeOffset End, int[]? StartHours = null)
+/// (the first for any other), null for the hour the player picked.
+/// With <paramref name="OptOut"/> false (#1937) every account plays it whatever its own setting says (<see cref="State.PlaysEvent"/>).</summary>
+public sealed partial record SeasonalEvent(string Name, string Define, int[] Reserves, DateTimeOffset Start, DateTimeOffset End, int[]? StartHours = null, bool OptOut = true)
 {
     public bool Running(double now) => now >= Start.ToUnixTimeSeconds() && now < End.ToUnixTimeSeconds();
 
@@ -25,7 +26,7 @@ public sealed partial record SeasonalEvent(string Name, string Define, int[] Res
     public static SeasonalEvent? Parse(JsonNode? node)
     {
         if (node is null) return null;
-        var o = node as JsonObject ?? throw new InvalidDataException("event: an object {name, define, reserves, start, end}, or null");
+        var o = node as JsonObject ?? throw new InvalidDataException("event: an object {name, define, reserves, start, end, opt_out?}, or null");
         string Text(string key) => o[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : throw new InvalidDataException($"event.{key}: missing or not text");
         var name = Text("name");
         var define = Text("define");
@@ -37,6 +38,7 @@ public sealed partial record SeasonalEvent(string Name, string Define, int[] Res
         DateTimeOffset At(string key) => DateTimeOffset.TryParse(Text(key), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var t) ? t.ToUniversalTime()
             : throw new InvalidDataException($"event.{key}: a date and time, e.g. 2026-10-22T00:00:00Z");
         var (start, end) = (At("start"), At("end"));
+        var optOut = !o.ContainsKey("opt_out") || (o["opt_out"] is JsonValue ov && ov.TryGetValue<bool>(out var b) ? b : throw new InvalidDataException("event.opt_out: true or false"));
         int[]? hours = null;
         if (o["start_hours"] is { } listed)
         {
@@ -44,6 +46,6 @@ public sealed partial record SeasonalEvent(string Name, string Define, int[] Res
             hours = [.. (listed as JsonArray ?? throw new InvalidDataException(HoursRule)).Select(h => h is JsonValue v && v.TryGetValue<int>(out var n) && n is >= 0 and < 24 ? n : throw new InvalidDataException(HoursRule))];
             if (hours.Length == 0 || hours.Distinct().Count() != hours.Length) throw new InvalidDataException(HoursRule);
         }
-        return end > start ? new(name, define, [.. reserves], start, end, hours) : throw new InvalidDataException("event: end is not after start");
+        return end > start ? new(name, define, [.. reserves], start, end, hours, optOut) : throw new InvalidDataException("event: end is not after start");
     }
 }

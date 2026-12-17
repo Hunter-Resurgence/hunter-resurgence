@@ -145,6 +145,32 @@ public class EventCampaignTests : StateTestBase
         Assert.Equal(43L, Campaign()["community"]!.GetValue<long>());
     }
 
+    static SeasonalEvent Locked => new("season", "SEASON", [], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds()), OptOut: false);
+
+    [Fact]
+    public void TestALockedEventPutsAnOptedOutHunterOnTheBoard()
+    {
+        state = New(season: Locked);
+        Hogs(A, 7);
+        Hogs(D, 20);
+        state.Store.SetPlaysEvents(D, false);
+        var board = Campaign(B)["leaderboard"]!;
+        Eq("""[[1, "fourth", 20], [2, "hunter2", 7]]""", new JsonArray([.. board["rows"]!.AsArray().Select(r => (JsonNode?)T(r!["rank"], r["handle"], r["count"]))]));
+        Assert.NotNull(state.EventPanel(D));
+        Assert.False(state.Store.PlaysEvents(D));
+    }
+
+    [Fact]
+    public void TestALockedEventPaysTheOptedOutHunterThePrize()
+    {
+        state = New(40, season: Locked);
+        Hogs(A, 12);
+        Hogs(C, 10);
+        state.Store.SetPlaysEvents(C, false);
+        state.Clock = () => End;
+        Assert.Contains(state.EventPrizes(true), l => l.Contains("third: 10: gave"));
+    }
+
     [Fact]
     public void TestTheBoardHoldsTheTop50AndTheOwnRankStillShows()
     {

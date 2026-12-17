@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Jogar eventos sazonais</value></data>
   <data name="Events.Off" xml:space="preserve"><value>O evento está desativado para você: suas caçadas não têm nada do conteúdo dele. Ative "Jogar eventos sazonais" para participar a partir da sua próxima caçada.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Não foi possível salvar a configuração. Tente novamente.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Este evento não pode ser desativado.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Abrir o evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Abrir</value></data>
   <data name="Events.Until" xml:space="preserve"><value>até {0}</value></data>
@@ -123,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Missões</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} porcos</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Itens do evento na loja</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>Nas reservas do evento os animais estão possuídos: eles investem contra você, e a munição normal só os arranha. Use a munição de prata do evento. Lá, um único acerto com outra munição torna o abate antiético (desclassificado), mesmo que a prata o finalize, e isso vale para todos os animais possuídos, inclusive a caça miúda. O coiote e o cervo-de-cauda-preta com a pelagem do evento também contam como possuídos: não são mais resistentes, mas neles só é permitida a prata. Desative "Jogar eventos sazonais" para caçar os animais normais a partir da sua próxima caçada. No multiplayer, vale o ajuste do anfitrião.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Nas reservas do evento os animais estão possuídos: eles investem contra você, e a munição normal só os arranha. Use a munição de prata do evento. Lá, um único acerto com outra munição torna o abate antiético (desclassificado), mesmo que a prata o finalize, e isso vale para todos os animais possuídos, inclusive a caça miúda. O coiote e o cervo-de-cauda-preta com a pelagem do evento também contam como possuídos: não são mais resistentes, mas neles só é permitida a prata.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Desative "Jogar eventos sazonais" para caçar os animais normais a partir da sua próxima caçada. No multiplayer, vale o ajuste do anfitrião.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Evento em andamento: {0}, em {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>todas as reservas</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Evento sazonal</value></data>

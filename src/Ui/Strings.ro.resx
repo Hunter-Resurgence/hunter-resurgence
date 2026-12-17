@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Joacă evenimente sezoniere</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Evenimentul este oprit pentru tine: vânătorile tale nu au nimic din conținutul lui. Activează „Joacă evenimente sezoniere” ca să participi de la următoarea vânătoare.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Setarea nu a putut fi salvată. Încearcă din nou.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Acest eveniment nu poate fi dezactivat.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Deschide evenimentul {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Deschide</value></data>
   <data name="Events.Until" xml:space="preserve"><value>până pe {0}</value></data>
@@ -123,7 +124,8 @@
   <data name="Events.Missions" xml:space="preserve"><value>Misiuni</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} porci</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Articole din magazin ale evenimentului</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>În rezervațiile evenimentului animalele sunt posedate: te atacă, iar muniția normală doar le zgârie. Folosește muniția de argint a evenimentului. Acolo, o singură lovitură cu altă muniție face vânătoarea neetică (descalificată), chiar dacă argintul o termină, și asta e valabil pentru orice animal posedat, inclusiv vânatul mic. Coiotul și cerbul cu coadă neagră cu blana evenimentului se socotesc și ei posedați: nu sunt mai rezistenți, dar pe ei este permis doar argintul. Dezactivează „Joacă evenimente sezoniere” ca să vânezi animalele normale de la următoarea ta vânătoare. În multiplayer se aplică setarea gazdei.</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>În rezervațiile evenimentului animalele sunt posedate: te atacă, iar muniția normală doar le zgârie. Folosește muniția de argint a evenimentului. Acolo, o singură lovitură cu altă muniție face vânătoarea neetică (descalificată), chiar dacă argintul o termină, și asta e valabil pentru orice animal posedat, inclusiv vânatul mic. Coiotul și cerbul cu coadă neagră cu blana evenimentului se socotesc și ei posedați: nu sunt mai rezistenți, dar pe ei este permis doar argintul.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Dezactivează „Joacă evenimente sezoniere” ca să vânezi animalele normale de la următoarea ta vânătoare. În multiplayer se aplică setarea gazdei.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Eveniment în desfășurare: {0}, în {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>toate rezervațiile</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Eveniment sezonier</value></data>
