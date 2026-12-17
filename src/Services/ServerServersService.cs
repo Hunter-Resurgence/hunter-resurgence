@@ -231,13 +231,18 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     /// <param name="late">Fields that depend on the PC and are read as late as possible (a walk of the content folder, off the UI thread): after the refusal check, right before the request, so whatever a start prepares first (a download of the content) counts.</param>
     async Task<Result> LaunchAsync((string, string)[] form, Action<string>? urlKnown = null, Func<(string, string)[]>? late = null)
     {
-        if (cookie.Value is null) return Result.Fail(Failed);
+        if (cookie.Value is not { } session) return Result.Fail(Failed);
         // a start the launcher refuses anyway (another game runs) leaves no trace on the server (#1832); a process list is slow, so off the UI thread
         if (await Task.Run(bridge.RefuseStart) is { } refused) return refused;
+        // the content packages first: a download holds the start, which must not age the launch below (its grace and token)
+        await Task.Run(bridge.PrepareStart);
+        // what the download took long enough for: a game that started meanwhile or a lost start lock refuses again, before the server opens a hunt that the launcher would then refuse; and a player who signed out and in again is another player: this Play is the old session's
+        if (await Task.Run(bridge.RefuseStart) is { } refusedNow) return refusedNow;
+        if (cookie.Value != session) return Result.Fail(Failed);
         if (late is not null) form = [.. form, .. await Task.Run(late)];
         try
         {
-            using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.Launch);
+            using var request = cookie.Request(HttpMethod.Post, ServerLaunchApi.Launch, session);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             var sent = form.Append(("lang", await settings.LanguageAsync()));  // the game's language rides on every start
             request.Content = new FormUrlEncodedContent(sent.Select(f => KeyValuePair.Create(f.Item1, f.Item2)));
@@ -250,7 +255,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 // a game with a content folder to mount tells the server whether it has the species fixes, between the patches and the game's first code (GameLaunch.SpeciesReport), so before its first connect
                 // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
-                if (SessionOf(launch.Url) is { } session) game = game with { SpeciesReport = ok => SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", session, ok).GetAwaiter().GetResult(), ok, stops) };
+                if (SessionOf(launch.Url) is { } launchSession) game = game with { SpeciesReport = ok => SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok).GetAwaiter().GetResult(), ok, stops) };
                 return await Task.Run(() => bridge.StartGame(game));
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);

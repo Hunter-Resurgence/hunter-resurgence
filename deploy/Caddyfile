@@ -39,7 +39,7 @@
 
 	# the server's own paths on the website's domain: sign-in and what goes with it, the account's own data (the backup tool's upload too), the profiles and
 	# boards, the store's catalogue, the gallery photos, the online counts, the news, the planned downtime. The launcher on a player's PC calls them here, the website's server over SERVER_URL. Change them with their copy in deploy/sites/staging.caddy.example (ci checks that the two match).
-	@server_paths path /auth/* /account/* /discord/* /hooks/github /hunters /hunters/* /catalog/* /photos/* /stats/* /news /news/* /maintenance
+	@server_paths path /auth/* /account/* /discord/* /hooks/github /hunters /hunters/* /catalog/* /photos/* /stats/* /news /news/* /content/* /maintenance
 	# the minigames' boards share their paths with the website's leaderboard pages: a page load asks for HTML and stays the website's
 	@server_boards {
 		path /leaderboards/*

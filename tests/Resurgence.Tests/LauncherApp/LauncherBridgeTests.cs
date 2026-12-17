@@ -30,6 +30,76 @@ public class LauncherBridgeTests
         Assert.Null(await new LauncherBridge(() => null, Rest, _ => false, LauncherFakes.Up, LauncherFakes.Signed, null).WhenGameExitsAsync());
     }
 
+    sealed class Throwing : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => throw new InvalidOperationException("a failure nobody planned for");
+    }
+
+    // the content step never fails a start, whatever it throws (docs/launcher.md#content-packages)
+    [Fact]
+    public void AContentStepThatFailsInAnyWayStillStartsTheGame()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            var started = new List<ProcessStartInfo>();
+            var lines = new LogLines();
+            using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(new Throwing()) { BaseAddress = new Uri("https://server.test") });
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => { started.Add(i); return LauncherFakes.Alive(); }, LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), log: lines, content: content);
+
+            b.PrepareStart();  // before the server's launch endpoint, as the start flow does
+            Assert.True(b.StartGame("srv://x").Ok);
+
+            Assert.Single(started);
+            Assert.Null(b.ContentDownload);
+            Assert.Contains(lines.Seen, l => l.StartsWith("The content packages were not updated, the game starts anyway"));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    sealed class Waiting(TaskCompletionSource gate) : HttpMessageHandler
+    {
+        public TaskCompletionSource Asked { get; } = new();
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Asked.TrySetResult();
+            await gate.Task.WaitAsync(ct);
+            return new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        }
+    }
+
+    // a second Play while the content step downloads is told the game is already starting, before the server is asked anything
+    [Fact]
+    public async Task ASecondPlayDuringTheContentStepIsToldTheGameIsAlreadyStarting()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var exe = Path.Combine(dir, "client.exe");
+        File.WriteAllText(exe, "");
+        try
+        {
+            var gate = new TaskCompletionSource();
+            var handler = new Waiting(gate);
+            using var key = System.Security.Cryptography.ECDsa.Create(System.Security.Cryptography.ECCurve.NamedCurves.nistP256);
+            var content = new ContentPackages(Path.Combine(dir, "content"), key, new HttpClient(handler) { BaseAddress = new Uri("https://server.test") });
+            var b = new LauncherBridge(() => new(dir, exe), Rest, _ => false, i => LauncherFakes.Alive(), LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), content: content);
+
+            var prepare = Task.Run(b.PrepareStart);
+            await handler.Asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal("Launch.AlreadyStarting", b.RefuseStart()?.Error);
+            Assert.Equal("Launch.AlreadyStarting", b.StartGame("srv://x").Error);
+
+            gate.SetResult();
+            await prepare.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Null(b.RefuseStart());
+            Assert.True(b.StartGame("srv://x").Ok);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     [Fact]
     public void StartsTheExeInItsFolderUnlessItAlreadyRuns()
     {

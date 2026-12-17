@@ -256,6 +256,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Oyun yönetici haklarıyla çalışıyor. Görev Yöneticisi'nden kapatın veya başlatıcıyı yönetici olarak çalıştırın.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Oyun kapatılıyor…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Önceki oyun kapatılıyor…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Oyun içeriği indiriliyor… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Oyun bulunamadı. Klasörünü ayarlardan kontrol edin.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Oyun başlatılamadı.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Oyun başlatılamadı: Windows bunun için yönetici hakları istiyor. Oyunun program dosyasının Özellikler penceresini, Uyumluluk sekmesini açın, "Bu programı yönetici olarak çalıştır" seçeneğinin işaretini kaldırın (ayrıca "Tüm kullanıcılar için ayarları değiştir" altında) ve yeniden başlatın.</value></data>

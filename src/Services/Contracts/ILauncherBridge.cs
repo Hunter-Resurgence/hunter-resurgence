@@ -30,6 +30,8 @@ public interface ILauncherBridge
     void OpenExternal(string url);
     /// <summary>Asked before the server's launch endpoint (#1832): the failure <see cref="StartGame"/> would give at once for a start that needs no server answer to be refused (another game runs, another start holds the lock, this launcher is already starting); null when none. A refused Play leaves no trace on the server.</summary>
     Result? RefuseStart() => null;
+    /// <summary>Called after <see cref="RefuseStart"/> let a start go on and before the server's launch endpoint: the launcher brings its content packages to the server's signed list (docs/launcher.md#content-packages). Never fails; nothing by default.</summary>
+    void PrepareStart() { }
     /// <summary>Starts the game client; a failure is a <see cref="Result"/> whose Error is a text key.</summary>
     Result StartGame(GameLaunch launch);
     /// <summary>Closes the game this launcher started like its window's × and stops it when it does not (also an error-reporting window that holds it); a game found running that this launcher did not start (another launcher's, Steam's) is never touched and fails with <c>Launch.OtherGame</c>. Starts nothing: the player starts again from the page. Fails when the game is still there: with <c>Launch.CloseDenied</c> when Windows refused to end it (it runs with administrator rights or for another user), else <c>Launch.CloseFailed</c>.</summary>
@@ -67,10 +69,12 @@ public interface ILauncherBridge
     bool WaitingForSteam { get; }
     /// <summary>Ends the wait at once: this start goes on without Steam.</summary>
     void StartWithoutSteam();
-    /// <summary>Raised when <see cref="WaitingForSteam"/>, <see cref="ClosingGame"/>, or <see cref="LastStartMode"/> changes (any thread).</summary>
+    /// <summary>Raised when <see cref="WaitingForSteam"/>, <see cref="ClosingGame"/>, <see cref="ContentDownload"/>, or <see cref="LastStartMode"/> changes (any thread).</summary>
     event Action? StartStateChanged;
     /// <summary>The text key of what the launcher is closing now: <c>Launch.ClosingPrevious</c> while a start waits for a game without a window to exit, <c>Launch.Closing</c> while <see cref="CloseGameAsync"/> works; null otherwise. Raises <see cref="StartStateChanged"/>.</summary>
     string? ClosingGame => null;
+    /// <summary>How far the content download of the start that runs now is (bytes done of bytes to download, <c>Launch.ContentDownload</c>); null when none runs. Raises <see cref="StartStateChanged"/> when it changes.</summary>
+    ContentDownload? ContentDownload => null;
     /// <summary>"steam" or "nosteam" for the last start, null before any. A start that quit with 16010 (Steam missing) and was tried again reads "nosteam".</summary>
     string? LastStartMode { get; }
     /// <summary>Builds the problem report zip (never throws; a missing file is listed as missing).</summary>
@@ -86,3 +90,6 @@ public interface ILauncherBridge
     /// <summary>The fix of the <c>display</c> check (<c>fix-display</c>): writes the display's current mode into the graphics file that is full screen at a mode the display does not offer. A failure is a <see cref="Result"/> whose Error is a text key (<c>GameSettings.*</c>).</summary>
     Result FixDisplay();
 }
+
+/// <summary>The content download of a start: the bytes done of the bytes to download.</summary>
+public readonly record struct ContentDownload(long Done, long Total);

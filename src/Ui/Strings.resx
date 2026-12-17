@@ -256,6 +256,7 @@
   <data name="Launch.CloseDenied" xml:space="preserve"><value>The game runs with administrator rights; close it from Task Manager or start the launcher as administrator.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Closing the game…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Closing the previous game…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Downloading game content… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>The game was not found. Check its folder in the settings.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>The game could not be started.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>The game could not be started: Windows requires administrator rights for it. Open the Properties of the game's program file, go to Compatibility, untick "Run this program as an administrator" (also under "Change settings for all users"), then start again.</value></data>

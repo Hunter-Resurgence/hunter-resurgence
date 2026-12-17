@@ -233,6 +233,7 @@ public static class GameApi
             app.MapCatalog(game);
             app.MapStats(game);
             app.MapNews(game);
+            app.MapContent(game);
             app.MapMaintenance(game);
             api.MapExactPost(game, CHAT_CONVERSATIONS, r => Own(game, r, a => new(200, JsonAnyOrigin(), s.ConversationsReply(a), "state")))
                .WithName("ChatConversations").WithSummary("Inbox threads")
