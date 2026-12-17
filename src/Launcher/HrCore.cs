@@ -248,14 +248,22 @@ public static class HrCore
         bool Applied(string id) => lines.Any(l => l.Id == id && l.Kind == 'a');
         bool? redirected = lines.Any(l => l.Id == "crash_redirect") ? Applied("crash_redirect") : null;
         // a game with a content folder to mount (the report has the folder patch applied or not, it is off without one) tells the server whether the content is mounted with the species fixes now: the game does not run its own code before `go`
-        if (request.Launch?.SpeciesReport is { } report && lines.Any(l => l.Id == "content_folder" && l.Kind != 'o')
-            && !report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder")))
-            return Refuse(SpeciesRefused);
+        if (request.Launch?.SpeciesReport is { } report && lines.Any(l => l.Id == "content_folder" && l.Kind != 'o'))
+        {
+            switch (report(Applied("species_slots") && Applied("species_kin") && Applied("antler_location") && Applied("content_folder")))
+            {
+                case SpeciesVerdict.FixesFailed: return Refuse(SpeciesRefused);
+                case SpeciesVerdict.NotConfirmed: return Refuse(SpeciesUnconfirmed);
+            }
+        }
         return game.Write(block + GoAt, D(1)) ? new(true, null, redirected, Applied("lodge_join") && Applied("lodge_flag") && Applied("lodge_far")) : new(false);
     }
 
     /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the species report said it must not run (<see cref="GameLaunch.SpeciesReport"/>): the launcher fails that start with its own text, not as an unsupported copy.</summary>
     public const string SpeciesRefused = "the species fixes for the content are not applied";
+
+    /// <summary>The <see cref="Outcome.Refused"/> of a game ended because the server did not take the species report (<see cref="SpeciesVerdict.NotConfirmed"/>): the fixes may be fine, the start fails with a text that says to try again.</summary>
+    public const string SpeciesUnconfirmed = "the server did not take the species report";
 
     static Outcome Refuse(string why) => new(false, why);
 

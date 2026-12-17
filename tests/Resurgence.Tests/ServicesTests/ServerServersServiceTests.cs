@@ -227,8 +227,8 @@ public class ServerServersServiceTests
         var bridge = new Bridge();
         Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 540, 0)).Ok);
         Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));  // nothing reported by the service itself
-        Assert.True(bridge.Launches[0].SpeciesReport!(true));
-        Assert.True(bridge.Launches[0].SpeciesReport!(false));  // a solo or host start without the content just runs without it
+        Assert.Equal(SpeciesVerdict.Run, bridge.Launches[0].SpeciesReport!(true));
+        Assert.Equal(SpeciesVerdict.Run, bridge.Launches[0].SpeciesReport!(false));  // a solo or host start without the content just runs without it
         Assert.Equal([ServerLaunchApi.Launch, ServerLaunchApi.SpeciesContent, ServerLaunchApi.SpeciesContent], fake.Seen.Select(s => s.Path));
         Assert.Equal([(HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=1"), (HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=0")],
             fake.Seen.Skip(1).Select(s => (s.Method, s.Cookie, s.Body)));
@@ -236,40 +236,48 @@ public class ServerServersServiceTests
         var silent = new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? throw new HttpRequestException("down") : Answer(r));
         var quiet = new Bridge();
         Assert.True((await Make(silent, quiet).StartSingleAsync(2, 101, 540, 0)).Ok);
-        Assert.True(quiet.Launches[0].SpeciesReport!(true));
+        Assert.Equal(SpeciesVerdict.Run, quiet.Launches[0].SpeciesReport!(true));
 
         // a join declares species content only when this PC has a content folder with an archive: the most it knows before the start
         var join = new Fake(Answer);
         Assert.True((await Make(join, new Bridge { HasContentFolder = true }).JoinAsync(4000000002, 101, null, 4)).Ok);
         Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&lang=en_US", join.Seen[0].Body);
-        // a join of a host whose game got the content (or of a server that does not say) does not run without the species fixes, nor when the report was not taken; a host without content does not care
-        foreach (var (ok, answers, host, runs) in new (bool, bool, string?, bool)[]
+        // what the report decides: a join of a host whose game got the content (or of a server that does not say) does not run without the species fixes (FixesFailed), nor when the server did not take the report (NotConfirmed:
+        // no answer, 200 with false, 401, 404 of an older server, 409); a host without content, a solo start and a host's own do not care, except that a 409 never runs
+        const SpeciesVerdict Run = SpeciesVerdict.Run, Fixes = SpeciesVerdict.FixesFailed, Unconfirmed = SpeciesVerdict.NotConfirmed;
+        foreach (var (host, ok, answer, want) in new (string?, bool, string, SpeciesVerdict)[]
         {
-            (true, true, "true", true), (false, true, "true", false), (true, false, "true", false),
-            (false, true, "false", true), (true, false, "false", true), (false, true, null, false), (true, false, null, false), (true, true, null, true),
+            ("true", true, "taken", Run), ("true", false, "taken", Fixes), ("true", true, "down", Unconfirmed), ("true", true, "no", Unconfirmed), ("true", true, "401", Unconfirmed),
+            ("true", true, "404", Unconfirmed), ("true", true, "409", Unconfirmed), ("true", false, "down", Fixes), ("true", false, "409", Fixes),
+            (null, true, "taken", Run), (null, false, "taken", Fixes), (null, true, "no", Unconfirmed), (null, true, "down", Unconfirmed),
+            ("false", true, "taken", Run), ("false", false, "taken", Run), ("false", true, "down", Run), ("false", true, "no", Run), ("false", false, "down", Run), ("false", true, "409", Unconfirmed), ("false", false, "409", Fixes),
         })
         {
             var b = new Bridge();
             var launched = host is null ? Launched : Launched.Replace("}", $$""", "host_content": {{host}}}""");
             var f = new Fake(r => r.RequestUri!.AbsolutePath switch
             {
-                ServerLaunchApi.SpeciesContent when !answers => throw new HttpRequestException("down"),
+                ServerLaunchApi.SpeciesContent => answer switch
+                {
+                    "down" => throw new HttpRequestException("down"),
+                    "no" => Json(HttpStatusCode.OK, """{"species_content": false}"""),
+                    "401" => Json(HttpStatusCode.Unauthorized, "{}"),
+                    "404" => Json(HttpStatusCode.NotFound, "{}"),
+                    "409" => Json(HttpStatusCode.Conflict, """{"error": "report_exists"}"""),
+                    _ => Answer(r),
+                },
                 ServerLaunchApi.Launch => Json(HttpStatusCode.OK, launched),
                 _ => Answer(r),
             });
             Assert.True((await Make(f, b).JoinAsync(4000000002, 101, null, 4)).Ok);
-            Assert.Equal(runs, b.Launches[0].SpeciesReport!(ok));
+            Assert.Equal(want, b.Launches[0].SpeciesReport!(ok));
         }
-        // a solo start never stops
-        var solo = new Bridge();
-        Assert.True((await Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? throw new HttpRequestException("down") : Answer(r)), solo).StartSingleAsync(2, 101, 540, 0)).Ok);
-        Assert.True(solo.Launches[0].SpeciesReport!(false));
-        // a report the server answers with 409 (it holds another answer for this launch) is not accepted: no start runs with the content, a solo one, a host's or a join's
-        foreach (var ok in new[] { true, false })
+        // a solo start runs without the content, whatever the answer, unless the server holds another answer for it (409)
+        foreach (var (answer, ok, want) in new (HttpStatusCode?, bool, SpeciesVerdict)[] { (null, false, Run), (HttpStatusCode.OK, true, Run), (HttpStatusCode.Conflict, true, Unconfirmed), (HttpStatusCode.Conflict, false, Fixes) })
         {
-            var conflict = new Bridge();
-            Assert.True((await Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? Json(HttpStatusCode.Conflict, """{"error": "report_exists"}""") : Answer(r)), conflict).StartSingleAsync(2, 101, 540, 0)).Ok);
-            Assert.False(conflict.Launches[0].SpeciesReport!(ok));
+            var solo = new Bridge();
+            Assert.True((await Make(new Fake(r => r.RequestUri!.AbsolutePath != ServerLaunchApi.SpeciesContent ? Answer(r) : answer is { } status ? Json(status, """{"species_content": false}""") : throw new HttpRequestException("down")), solo).StartSingleAsync(2, 101, 540, 0)).Ok);
+            Assert.Equal(want, solo.Launches[0].SpeciesReport!(ok));
         }
         var without = new Fake(Answer);
         Assert.True((await Make(without, new Bridge()).JoinAsync(4000000002, 101, null, 4)).Ok);

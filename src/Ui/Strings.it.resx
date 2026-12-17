@@ -261,6 +261,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Impossibile avviare il gioco: Windows richiede i diritti di amministratore per il gioco. Apri le Proprietà del file del programma del gioco, scheda Compatibilità, deseleziona "Esegui questo programma come amministratore" (anche in "Modifica impostazioni per tutti gli utenti") e riavvia.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Il launcher non è riuscito a connettere questa copia del gioco al server della community, quindi non è stata avviata. Riprova; se continua a fallire, un programma di sicurezza potrebbe bloccare il launcher.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Non è stato possibile applicare le correzioni del gioco per il contenuto di questa caccia, quindi il gioco non è stato avviato. Riprova.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Il server non ha confermato i contenuti di questa caccia, quindi il gioco non è stato avviato. Riprova.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Avvio di Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Avvia senza Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Avviato senza Steam: gli obiettivi di Steam sono disattivati in questa sessione.</value></data>

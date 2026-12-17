@@ -261,6 +261,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Oyun başlatılamadı: Windows bunun için yönetici hakları istiyor. Oyunun program dosyasının Özellikler penceresini, Uyumluluk sekmesini açın, "Bu programı yönetici olarak çalıştır" seçeneğinin işaretini kaldırın (ayrıca "Tüm kullanıcılar için ayarları değiştir" altında) ve yeniden başlatın.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher oyunun bu kopyasını topluluk sunucusuna bağlayamadı, bu yüzden oyun başlamadı. Tekrar dene; yine olmazsa bir güvenlik programı launcher'ı engelliyor olabilir.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Bu avın içeriği için gereken oyun düzeltmeleri uygulanamadı, bu yüzden oyun başlamadı. Tekrar dene.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Sunucu bu avın içeriğini onaylamadı, bu yüzden oyun başlatılmadı. Tekrar deneyin.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam başlatılıyor…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Steam olmadan başlat</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Steam olmadan başlatıldı: Steam başarımları bu oturumda kapalı.</value></data>

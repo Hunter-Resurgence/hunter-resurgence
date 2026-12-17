@@ -573,7 +573,7 @@ public class HrCoreTests
         var game = Exe();
         game.Init = Answer(HrCore.Status.Done, report);
         var calls = new List<(bool Ok, uint Go)>();
-        var launch = new GameLaunch("game://x", SpeciesReport: ok => { calls.Add((ok, game.U32(game.Block + HrCore.GoAt))); return true; });
+        var launch = new GameLaunch("game://x", SpeciesReport: ok => { calls.Add((ok, game.U32(game.Block + HrCore.GoAt))); return SpeciesVerdict.Run; });
         var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
         Assert.True(outcome.Resumed);
         Assert.Equal(1u, game.U32(game.Block + HrCore.GoAt));
@@ -588,9 +588,23 @@ public class HrCoreTests
         using var dir = new TempDir("hr-core-");
         var game = Exe();
         game.Init = Answer(HrCore.Status.Done, "species_slots\tn\tx\nspecies_kin\tn\ty\nantler_location\tn\ty\ncontent_folder\tn\tz\n");
-        var launch = new GameLaunch("game://x", SpeciesReport: ok => ok);
+        var launch = new GameLaunch("game://x", SpeciesReport: ok => ok ? SpeciesVerdict.Run : SpeciesVerdict.FixesFailed);
         var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
         Assert.Equal(new HrCore.Outcome(false, HrCore.SpeciesRefused), outcome);
+        Assert.DoesNotContain(game.Writes, w => w.Address == game.Block + HrCore.GoAt);
+    }
+
+    // the fixes are applied but the server did not take the report: the game is ended before `go` with its own refusal, not the fixes' one
+    [Fact]
+    public void AGameWhoseReportTheServerDidNotTakeIsEndedBeforeGoWithItsOwnRefusal()
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = Answer(HrCore.Status.Done, "species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\ta\t\n");
+        var launch = new GameLaunch("game://x", SpeciesReport: _ => SpeciesVerdict.NotConfirmed);
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
+        Assert.Equal(new HrCore.Outcome(false, HrCore.SpeciesUnconfirmed), outcome);
+        Assert.NotEqual(HrCore.SpeciesRefused, HrCore.SpeciesUnconfirmed);
         Assert.DoesNotContain(game.Writes, w => w.Address == game.Block + HrCore.GoAt);
     }
 

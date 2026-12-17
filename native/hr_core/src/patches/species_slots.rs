@@ -1,7 +1,7 @@
 use crate::game::{Game, Outcome, check_all, d, h};
 
 /// The game's tables and loops are sized for 61 species, and some are not checked at all. With more species in its data (the content folder's), it would write over other data or end with an unhandled exception. This widens every place the count is fixed
-/// to `61 + names.len()` children: the fight list (a guard in a new page: a species past the 61 never fights), the allocation id and the replica factory (the species after the 61 exist for the other players), the camouflage arrays, the pose and dog track
+/// to `61 + names.len()` children: the fight list (a guard in a new page: a species from the 61st on never fights), the allocation id and the replica factory (the species after the 61 exist for the other players), the camouflage arrays, the pose and dog track
 /// name tables (new ones in the page), the licence vector and the per-species animation table (which the game sizes at 65 entries, so never fewer). Child 61 is the game's "no species" value: `names[0]` is a placeholder that is never spawned, the new species follow.
 /// Every place and every one of the 61 old names is checked before anything is written; the page is written first and the places in an order in which every prefix is safe for the 61 old species. On any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
@@ -168,8 +168,8 @@ impl SpeciesSlots {
 
     /// The page: the fight guard, the name table (the 61 old pointers, then the new names') and the strings. `image` and `page` place its two absolute values.
     fn page_bytes(&self, image: u32, page: u32, old: &[u8]) -> Vec<u8> {
-        let mut out = h("8B 80 1C 12 00 00 8B 40 04 8B 38 83 FF 3D 77 05 E9");
-        // a species past the 61: pop edi and return, the function's own exit; nothing is added
+        let mut out = h("8B 80 1C 12 00 00 8B 40 04 8B 38 83 FF 3C 77 05 E9");
+        // the placeholder 61 and every species past it: pop edi and return, the function's own exit; nothing is added (the list has the 61 entries 0 to 60)
         out.extend(d(image
             .wrapping_add(self.fight_back)
             .wrapping_sub(page.wrapping_add(21))));
@@ -398,6 +398,15 @@ mod tests {
             assert_eq!(case.allocated, g.allocated);
             assert!(!g.last_writable);
         }
+    }
+
+    #[test]
+    fn the_fight_guard_leaves_for_the_placeholder_and_every_species_after_it() {
+        let mut g = game(&KNOWN, IMAGE);
+        assert_eq!(Ok(()), KNOWN.apply(&mut g));
+        // `cmp edi, imm8; ja leave` after the three loads: the list has the entries 0 to OLD - 1
+        let page = &g.writes[0].1;
+        assert_eq!([0x83, 0xFF, (OLD - 1) as u8, 0x77], page[11..15]);
     }
 
     #[test]

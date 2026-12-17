@@ -104,10 +104,10 @@ The checks were written against the suspended game, before the loader filled the
 
 - `species_slots` widens every place the game fixes the number of species at 61 (the fight list, the allocation id and the replica factory, the camouflage arrays, the pose and dog track name tables, the licence vector, and the per-species animation table the game sizes at 65) to 63: the placeholder child 61 and one new species at 62. The new tables are in a page of their own. Every place and each of the 61 old names is checked first.
 - `species_kin` makes the species 62 built on another of the game's treated as it at six places (the antler skeleton's class, the antler colours, the circumference rule, the score estimate, the skull price of a male and the migration of an unspawned animal): the compare is replaced by a jump to a stub that also accepts the new id. It applies only after `species_slots` applied (`the species slots are not applied` otherwise). The colour place is left out when the launch block's flag 128 is set.
-- `antler_location` (applied only after `species_slots` and `species_kin` applied, so that a folder that is not mounted means none of the species writes) raises by one the bound of the loop that loads the reserves' global antler locations, so a location the content folder ships under the next name is loaded on every reserve and in the lodge. The name is free in the game, and a location the game does not find is skipped.
+- `antler_location` (applied only after `species_slots` and `species_kin` applied) raises by one the bound of the loop that loads the reserves' global antler locations, so a location the content folder ships under the next name is loaded on every reserve and in the lodge. The name is free in the game, and a location the game does not find is skipped.
 - `content_folder` follows. When any of the three did not apply (or, for `antler_location`, was not tried) it is reported `n` with `the species fixes are not all applied: <the first reason>`, nothing of it is written and the game starts without the content (the fixes that did apply stay: each is safe for the game's own species).
 
-Only the host patch's refusal stops a start. Every other fix that does not apply is reported with its reason and the game starts without it.
+Only the host patch's refusal stops a start of hr_core's own accord. Every other fix that does not apply is reported with its reason and the game starts without it. A start whose game has a content folder to mount is also ended before it runs when the launcher's species report says so: a join of a host that has content whose species fixes did not all apply, or whose report the server did not take (the table below, [launcher.md](launcher.md#species-fixes)).
 
 ## The payload
 
@@ -174,6 +174,8 @@ A tagger is `u32 stdcall (u32 number, const u8 *body_sha256, u8 *out, u32 cap)`:
 | `hr_core.dll` is missing, not a 32-bit DLL or has no `init`; the game's headers, imports or entry cannot be read; a write or its read-back fails | nothing is written, the game is ended | `Launch.Unsupported` |
 | The stub cannot load the DLL or `init` (status load failed), or no answer within 30 s (`HrCore.AnswerWithin`) | the game is ended (a stub that finds no launcher ends the game itself after 120 s) | `Launch.Unsupported` |
 | The host patch refuses | the game is ended, never resumed | `Launch.Unsupported` |
+| A game with a content folder: the species fixes are not all applied and it joins a host that has content (or a server that does not say) | the game is ended before it runs: the server would refuse it at its connect | `Launch.SpeciesFixes` |
+| The same, with the fixes applied but the species report not taken by the server (no answer in 5 s, 200 with false, 401, 404, 409), or any start whose report got 409 | the game is ended before it runs | `Launch.SpeciesUnconfirmed` |
 | A fix's bytes differ from what it checks | that fix is skipped and logged, the game starts | nothing |
 | The server sends no payload | no `payload` line, no tag | nothing |
 | The DLL has no payload key (no `payload_keyed` export) and the server names a payload | the payload is not fetched, the game starts with the seed and launch id only, and the launcher logs a warning | nothing |

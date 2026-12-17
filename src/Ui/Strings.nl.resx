@@ -261,6 +261,7 @@
   <data name="Launch.StartElevation" xml:space="preserve"><value>Het spel kon niet worden gestart: Windows vereist er beheerdersrechten voor. Open de Eigenschappen van het programmabestand van het spel, tabblad Compatibiliteit, schakel "Dit programma als beheerder uitvoeren" uit (ook onder "Instellingen voor alle gebruikers wijzigen") en start opnieuw.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>De launcher kon deze kopie van het spel niet met de communityserver verbinden, dus het is niet gestart. Probeer het opnieuw; als het blijft mislukken, blokkeert mogelijk een beveiligingsprogramma de launcher.</value></data>
   <data name="Launch.SpeciesFixes" xml:space="preserve"><value>De spelcorrecties voor de inhoud van deze jacht konden niet worden toegepast, dus het spel is niet gestart. Probeer het opnieuw.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>De server heeft de inhoud van deze jacht niet bevestigd, dus het spel is niet gestart. Probeer het opnieuw.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam wordt gestart…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Starten zonder Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Gestart zonder Steam: Steam-prestaties staan uit voor deze sessie.</value></data>
