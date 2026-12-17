@@ -261,6 +261,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Le jeu n’a pas pu être démarré.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Le jeu n'a pas pu démarrer : Windows exige des droits d'administrateur pour lui. Ouvrez les Propriétés du fichier programme du jeu, onglet Compatibilité, décochez « Exécuter ce programme en tant qu'administrateur » (aussi sous « Modifier les paramètres pour tous les utilisateurs »), puis recommencez.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Le launcher n’a pas pu connecter cette copie du jeu au serveur communautaire : elle n’a pas démarré. Réessayez ; si cela échoue encore, un programme de sécurité bloque peut-être le launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Les correctifs du jeu pour le contenu de cette chasse n’ont pas pu être appliqués : le jeu n’a pas démarré. Réessayez.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Le serveur n’a pas confirmé le contenu de cette chasse, le jeu ne s’est donc pas lancé. Réessayez.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Lancement de Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Lancer sans Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Lancé sans Steam : les succès Steam sont désactivés pour cette session.</value></data>
@@ -1818,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Réseau de l'hôte</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Pas encore joignable</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Vous ne pouvez pas rejoindre cette partie : la connexion de l'hôte n'est pas prise en charge (le jeu ne peut pas se connecter en IPv6). Demandez à l'hôte de mettre à jour le launcher et de relancer la partie.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Cette chasse utilise du contenu que votre launcher n’a pas encore téléchargé. Redémarrez le launcher pour l’obtenir.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>La carte et l'installation de l'hôte ne sont montrées qu'aux joueurs qui peuvent rejoindre cette partie.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ au tarif normal, bonus exclus.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Événements bonus de la période :</value></data>

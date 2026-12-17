@@ -261,6 +261,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Не удалось запустить игру.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Игру не удалось запустить: Windows требует для неё права администратора. Откройте Свойства файла программы игры, вкладку Совместимость, снимите флажок "Выполнять эту программу от имени администратора" (также в "Изменить параметры для всех пользователей") и запустите игру снова.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Лаунчеру не удалось подключить эту копию игры к серверу сообщества, поэтому она не запустилась. Попробуйте ещё раз; если не получается, возможно, лаунчер блокирует программа безопасности.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Не удалось применить исправления игры для содержимого этой охоты, поэтому игра не запустилась. Повторите попытку.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Сервер не подтвердил содержимое этой охоты, поэтому игра не запустилась. Попробуйте ещё раз.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Запуск Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Запустить без Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Запущено без Steam: достижения Steam в этом сеансе отключены.</value></data>
@@ -1818,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Сеть хозяина</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Пока недоступна</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Вы не можете присоединиться к этой игре: подключение хозяина не поддерживается (игра не может подключаться по IPv6). Попросите хозяина обновить лаунчер и запустить игру заново.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Эта охота использует содержимое, которое ваш лаунчер ещё не скачал. Перезапустите лаунчер, чтобы получить его.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Карту и снаряжение хозяина видят только игроки, которые могут присоединиться к этой игре.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ по обычной ставке, без бонусов.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Бонусные события за этот период:</value></data>

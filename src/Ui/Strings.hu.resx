@@ -261,6 +261,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>A játékot nem sikerült elindítani.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát a "Program futtatása rendszergazdaként" mellől (a "Beállítások módosítása minden felhasználóhoz" alatt is), majd indítsd újra.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Az indító nem tudta a játék ezen példányát a közösségi szerverhez csatlakoztatni, ezért nem indult el. Próbáld újra; ha továbbra sem megy, lehet, hogy egy biztonsági program blokkolja az indítót.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>A vadászat tartalmához szükséges játékjavításokat nem sikerült alkalmazni, ezért a játék nem indult el. Próbálja újra.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>A szerver nem erősítette meg a vadászat tartalmát, ezért a játék nem indult el. Próbáld újra.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>A Steam indítása…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Indítás Steam nélkül</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Steam nélkül elindítva: a Steam-teljesítmények ki vannak kapcsolva ebben a munkamenetben.</value></data>
@@ -1818,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>A házigazda hálózata</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Még nem elérhető</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nem csatlakozhatsz ehhez a játékhoz: a házigazda kapcsolata nem támogatott (a játék nem tud IPv6-on csatlakozni). Kérd meg a házigazdát, hogy frissítse a launchert, és indítsa újra a játékot.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Ez a vadászat olyan tartalmat használ, amelyet az indítód még nem töltött le. Indítsd újra az indítót, hogy megkapja.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>A térképet és a házigazda felszerelését csak azok a játékosok látják, akik csatlakozhatnak ehhez a játékhoz.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ a normál díjszabással, a bónuszok nélkül.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bónuszesemények az időszakban:</value></data>

@@ -102,6 +102,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public const string BrowserSwitches = "--disable-background-networking --disable-component-update --disable-sync --disable-client-side-phishing-detection --no-pings --disable-quic";
 
     public bool JoinsLodges => lodges;
+    public bool HasContentFolder => HrCore.HasContent(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), LauncherProfile.Current);
     public bool AcceptsPayload => HrCore.AcceptsPayload();
     volatile bool lodges;
 
@@ -441,6 +442,14 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 return null;
             }
             if (refused is null) return game;
+            if (refused is HrCore.SpeciesRefused or HrCore.SpeciesUnconfirmed)
+            {
+                // the game was ended before it ran: the content's species cannot be had here, or the server did not take the report and would refuse the join at its connect; not a patch problem, nothing is reported
+                log?.LogWarning("The game was ended before it ran, the start fails: {Why}", refused);
+                history?.Add(new(DateTimeOffset.Now, TimeSpan.Zero, null, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));
+                failed = refused == HrCore.SpeciesRefused ? "Launch.SpeciesFixes" : "Launch.SpeciesUnconfirmed";
+                return null;
+            }
             // the host patch refused: that game was ended, never resumed
             log?.LogWarning("The direct start was refused, the start fails: {Why}", refused);
             history?.Add(new(DateTimeOffset.Now, TimeSpan.Zero, null, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));

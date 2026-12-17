@@ -261,6 +261,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spillet kunne ikke startes.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spillet kunne ikke startes: Windows krever administratorrettigheter for det. Åpne Egenskaper for spillets programfil, fanen Kompatibilitet, fjern avmerkingen for "Kjør dette programmet som administrator" (også under "Endre innstillinger for alle brukere"), og start på nytt.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcheren kunne ikke koble denne kopien av spillet til fellesskapsserveren, så den startet ikke. Prøv igjen; hvis det fortsetter å feile, kan et sikkerhetsprogram blokkere launcheren.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Spillrettingene for innholdet i denne jakten kunne ikke brukes, så spillet startet ikke. Prøv igjen.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serveren bekreftet ikke innholdet i denne jakten, så spillet ble ikke startet. Prøv igjen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starter Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start uten Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Startet uten Steam: Steam-prestasjoner er av i denne økten.</value></data>
@@ -1818,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Vertens nettverk</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ikke tilgjengelig ennå</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan ikke bli med i dette spillet: vertens tilkobling støttes ikke (spillet kan ikke koble til via IPv6). Be verten om å oppdatere launcheren og starte spillet på nytt.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Denne jakten bruker innhold som launcheren din ikke har lastet ned ennå. Start launcheren på nytt for å få det.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartet og vertens utstyr vises bare for spillere som kan bli med i dette spillet.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ til normal sats, bonuser er utelatt.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonushendelser i perioden:</value></data>

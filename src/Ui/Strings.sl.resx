@@ -261,6 +261,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Igre ni bilo mogoče zagnati.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Igre ni bilo mogoče zagnati: Windows zanjo zahteva skrbniške pravice. Odprite Lastnosti programske datoteke igre, zavihek Združljivost, odkljukajte "Zaženi ta program kot skrbnik" (tudi pod "Spremeni nastavitve za vse uporabnike") in znova zaženite.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher te kopije igre ni mogel povezati s strežnikom skupnosti, zato se ni zagnala. Poskusite znova; če še vedno ne uspe, launcher morda blokira varnostni program.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Popravkov igre za vsebino tega lova ni bilo mogoče uporabiti, zato se igra ni zagnala. Poskusite znova.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Strežnik ni potrdil vsebine tega lova, zato se igra ni zagnala. Poskusite znova.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Zagon Steama …</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Zaženi brez Steama</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Zagnano brez Steama: Steamovi dosežki so v tej seji izklopljeni.</value></data>
@@ -1818,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Omrežje gostitelja</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Še ni dosegljiva</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Tej igri se ne moreš pridružiti: povezava gostitelja ni podprta (igra se ne more povezati prek IPv6). Prosi gostitelja, naj posodobi zaganjalnik in igro zažene znova.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Ta lov uporablja vsebino, ki je vaš launcher še ni prenesel. Znova zaženite launcher, da jo dobi.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Zemljevid in opremo gostitelja vidijo samo igralci, ki se smejo pridružiti tej igri.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ po običajni stopnji, brez bonusov.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus dogodki v obdobju:</value></data>

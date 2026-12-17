@@ -261,6 +261,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>No se pudo iniciar el juego.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>No se pudo iniciar el juego: Windows exige derechos de administrador para él. Abre las Propiedades del archivo de programa del juego, pestaña Compatibilidad, desmarca "Ejecutar este programa como administrador" (también en "Cambiar la configuración de todos los usuarios") y vuelve a iniciar.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>El launcher no pudo conectar esta copia del juego al servidor de la comunidad, así que no se inició. Inténtalo de nuevo; si sigue fallando, puede que un programa de seguridad esté bloqueando el launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>No se pudieron aplicar las correcciones del juego para el contenido de esta cacería, así que no se inició. Inténtalo de nuevo.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>El servidor no confirmó el contenido de esta cacería, así que el juego no se inició. Inténtalo de nuevo.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Iniciando Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Iniciar sin Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Iniciado sin Steam: los logros de Steam están desactivados en esta sesión.</value></data>
@@ -1818,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Red del anfitrión</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Aún no accesible</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>No puedes unirte a esta partida: la conexión del anfitrión no es compatible (el juego no puede conectarse por IPv6). Pide al anfitrión que actualice el launcher y vuelva a iniciar la partida.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Esta cacería usa contenido que tu launcher aún no ha descargado. Reinicia el launcher para obtenerlo.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>El mapa y el equipo del anfitrión solo se muestran a los jugadores que pueden unirse a esta partida.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ a la tarifa normal, sin bonificaciones.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Eventos de bonificación en este periodo:</value></data>

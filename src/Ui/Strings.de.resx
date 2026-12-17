@@ -261,6 +261,8 @@
   <data name="Launch.StartFailed" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Das Spiel konnte nicht gestartet werden: Windows verlangt dafür Administratorrechte. Öffnen Sie die Eigenschaften der Programmdatei des Spiels, Registerkarte Kompatibilität, entfernen Sie das Häkchen bei "Programm als Administrator ausführen" (auch unter "Einstellungen für alle Benutzer ändern") und starten Sie erneut.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Der Launcher konnte diese Kopie des Spiels nicht mit dem Community-Server verbinden, daher wurde sie nicht gestartet. Versuche es erneut; wenn es weiter scheitert, blockiert womöglich ein Sicherheitsprogramm den Launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Die Spielkorrekturen für den Inhalt dieser Jagd konnten nicht angewendet werden, daher wurde das Spiel nicht gestartet. Versuche es erneut.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Der Server hat die Inhalte dieser Jagd nicht bestätigt, daher wurde das Spiel nicht gestartet. Versuche es erneut.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Steam wird gestartet…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Ohne Steam starten</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Ohne Steam gestartet: Steam-Erfolge sind in dieser Sitzung aus.</value></data>
@@ -1818,6 +1820,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Netzwerk des Gastgebers</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Noch nicht erreichbar</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du darfst diesem Spiel nicht beitreten: Die Verbindung des Gastgebers wird nicht unterstützt (das Spiel kann sich nicht über IPv6 verbinden). Bitte den Gastgeber, den Launcher zu aktualisieren und das Spiel neu zu starten.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Diese Jagd verwendet Inhalte, die dein Launcher noch nicht heruntergeladen hat. Starte den Launcher neu, um sie zu erhalten.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Die Karte und die Ausrüstung des Gastgebers sehen nur Spieler, die diesem Spiel beitreten dürfen.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ zum normalen Satz, Boni nicht eingerechnet.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus-Ereignisse in diesem Zeitraum:</value></data>

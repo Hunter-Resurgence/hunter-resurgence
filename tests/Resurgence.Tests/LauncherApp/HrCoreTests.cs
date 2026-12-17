@@ -183,6 +183,81 @@ public class HrCoreTests
         game.Poke(block + HrCore.StatusAt, BitConverter.GetBytes(status));
     };
 
+    // the cases hr_core's content folder module is tested on too (native/hr_core/tests_data/vectors/content_walk.json, linked into this project): the launcher's check and hr_core's cannot disagree
+    [Fact]
+    public void TheContentFoldersCheckGivesWhatHrCoresWalkGivesOnTheSharedCases()
+    {
+        var cases = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "content_walk.json"))).RootElement.GetProperty("cases");
+        Assert.True(cases.GetArrayLength() >= 10);
+        foreach (var c in cases.EnumerateArray())
+        {
+            var root = Path.Combine(Path.GetTempPath(), "hr-walk-" + Guid.NewGuid().ToString("N"));
+            var content = Path.Combine(root, "hunter-resurgence", "content");
+            try
+            {
+                var elsewhere = Path.Combine(root, "elsewhere");
+                Directory.CreateDirectory(elsewhere);
+                File.WriteAllText(Path.Combine(elsewhere, "y.arc"), "x");
+                File.WriteAllText(Path.Combine(elsewhere, "y.tab"), "x");
+                Directory.CreateDirectory(content);
+                void Make(string relative, bool withTable)
+                {
+                    var path = Path.Combine(content, relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllText(path, "x");
+                    if (withTable && path.EndsWith(".arc", StringComparison.Ordinal)) File.WriteAllText(Path.ChangeExtension(path, ".tab"), "x");
+                }
+                foreach (var f in c.GetProperty("files").EnumerateArray()) Make(f.GetString()!, true);
+                foreach (var f in c.GetProperty("alone").EnumerateArray()) Make(f.GetString()!, false);
+                foreach (var link in c.GetProperty("links").EnumerateArray())
+                {
+                    var at = Path.Combine(content, link[0].GetString()!.Replace('/', '\\'));
+                    Directory.CreateDirectory(Path.GetDirectoryName(at)!);
+                    using var mk = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{at}\" \"{elsewhere}\"") { CreateNoWindow = true, UseShellExecute = false })!;
+                    mk.WaitForExit();
+                    Assert.True(Directory.Exists(at), c.GetProperty("name").GetString());
+                }
+                var want = c.GetProperty("expect").GetString() switch { "found" => HrCore.Content.Found, "none" => HrCore.Content.Nothing, _ => HrCore.Content.Refused };
+                Assert.Equal(want, HrCore.ContentIn(root, new LauncherProfile(false)));
+                Assert.Equal(want == HrCore.Content.Found, HrCore.HasContent(root, new LauncherProfile(false)));
+            }
+            finally
+            {
+                // the junctions first: a recursive delete does not remove a link on Windows
+                if (Directory.Exists(content))
+                    foreach (var d in Directory.EnumerateDirectories(content, "*", SearchOption.AllDirectories).Where(d => new DirectoryInfo(d).LinkTarget is not null).ToList()) Directory.Delete(d);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+    }
+
+    [Fact]
+    public void TheContentFolderIsTheProfilesAndNeedsAnAbsoluteBase()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "hr-walk-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "hunter-resurgence-staging", "content"));
+            File.WriteAllText(Path.Combine(root, "hunter-resurgence-staging", "content", "x.arc"), "");
+            File.WriteAllText(Path.Combine(root, "hunter-resurgence-staging", "content", "x.tab"), "");
+            Assert.Equal(HrCore.Content.Nothing, HrCore.ContentIn(root, new LauncherProfile(false)));  // the other profile's folder is another one
+            Assert.Equal(HrCore.Content.Found, HrCore.ContentIn(root, new LauncherProfile(true)));
+            Assert.Equal(HrCore.Content.Nothing, HrCore.ContentIn(null, new LauncherProfile(false)));
+            Assert.Equal(HrCore.Content.Nothing, HrCore.ContentIn("", new LauncherProfile(false)));
+            Assert.Equal(HrCore.Content.Refused, HrCore.ContentIn("relative", new LauncherProfile(false)));
+        }
+        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void TheLaunchFlagsAreDistinctPowersOfTwo()
+    {
+        var flags = typeof(HrCore.Flag).GetFields().Where(f => f.IsLiteral).Select(f => (uint)f.GetRawConstantValue()!).ToList();
+        Assert.True(flags.Count >= 7);
+        Assert.All(flags, f => Assert.True(uint.IsPow2(f), f.ToString()));
+        Assert.Equal(flags.Count, flags.Distinct().Count());
+    }
+
     static int ReportAt(string dll) => (HrCore.PathAt + Encoding.Unicode.GetByteCount(dll + "\0") + 15) & ~15;
 
     [Fact]
@@ -412,8 +487,22 @@ public class HrCoreTests
         Assert.False(game.Killed);
     }
 
+    // the content folder of the staging profile is told to hr_core with a flag, and only for that profile
+    [Fact]
+    public void TheStagingFlagIsSetForTheStagingProfileOnly()
+    {
+        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(false)));
+        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression | HrCore.Flag.Staging, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(true)));
+        Assert.Equal(HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true)));
+        Assert.Equal(0u, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false)));
+        // a profile with a Root (the tests' sandbox) never lets hr_core read the Windows user's folders; the real launcher has none
+        Assert.Equal(HrCore.Flag.NoContent, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false, "sandbox")));
+        Assert.Equal(HrCore.Flag.NoContent | HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true, "sandbox")));
+        Assert.Equal((32u, 64u), (HrCore.Flag.Staging, HrCore.Flag.NoContent));
+    }
+
     static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
-        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "frameless_start", "key_bindings", "decompression", "crash_redirect", "log_lock", "payload"];
+        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "frameless_start", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "log_lock", "payload"];
 
     static (List<string> Lines, List<LogLevel> Levels, HrCore.Outcome Outcome) Logged(string report)
     {
@@ -439,7 +528,7 @@ public class HrCoreTests
             "The game's empty fetch patch is applied", "The game's shot weapon name patch is applied", "The game's help hint patch is applied", "The game's confirm kill score patch is applied", "The game's own-predator patch is applied",
             "The game's antler build patch is applied", "The game's pellet organ patch is applied", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is applied",
             "The game's lodge visibility patch is applied", "The game's lodge recount patch is applied", "The game's remote kill patch is applied", "The game's spawn fuel patch is applied", "The game's screenshot size patch is applied",
-            "The game's frameless start patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's log lock is applied",
+            "The game's frameless start patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's log lock is applied",
             "The game's payload is started"], applied);
         Assert.All(levels, l => Assert.Equal(LogLevel.Information, l));
         Assert.Equal(new HrCore.Outcome(true, null, true, true), outcome);
@@ -456,15 +545,67 @@ public class HrCoreTests
             "The game's spawn fuel patch is not applied" + Without + "no spawn_fuel", "The game's screenshot size patch is not applied" + Without + "no shot_scale",
             "The game's frameless start patch is not applied, the window is made borderless after it opens: no frameless_start",
             "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): no key_bindings",
-            "The game's decompression patch is not applied" + Without + "no decompression", "The game's crash reporter stays off, the game starts as it is: no crash_redirect", "The game's log lock is not applied" + Without + "no log_lock",
+            "The game's decompression patch is not applied" + Without + "no decompression", "The game's crash reporter stays off, the game starts as it is: no crash_redirect", "The game's species slots patch is not applied, the game starts without the content folder: no species_slots",
+            "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's log lock is not applied" + Without + "no log_lock",
             "The game's payload is not started" + Without + "no payload"], refused);
         Assert.All(refusedLevels, l => Assert.Equal(LogLevel.Warning, l));
         Assert.Equal(new HrCore.Outcome(true, null, false, false), refusedOutcome);
 
         // the decompression switch off; no payload; no crash reporter's redirect tried; one lodge patch missing
-        var (off, _, offOutcome) = Logged("decompression\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
-        Assert.Equal(["The game's decompression patch is off (server)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values"], off);
+        var (off, _, offOutcome) = Logged("decompression\to\t\nspecies_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\nlodge_join\ta\t\nlodge_flag\ta\t\nlodge_far\tn\tcheck 6 holds other values\n");
+        Assert.Equal(["The game's decompression patch is off (server)", "The game's content folder patch is off (no content folder)", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is not applied: check 6 holds other values"], off);
         Assert.Equal(new HrCore.Outcome(true), offOutcome);
+    }
+
+    // a game with a content folder to mount says whether it has the three species fixes and the mounted folder, once, after the report and before `go`: any of the four missing and it says no; without a content folder it says nothing
+    [Theory]
+    [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\ta\t\n", true)]
+    [InlineData("species_slots\tn\tx\nspecies_kin\tn\ty\nantler_location\tn\ty\ncontent_folder\tn\tz\n", false)]
+    [InlineData("species_slots\ta\t\nspecies_kin\tn\ty\nantler_location\tn\ty\ncontent_folder\tn\tz\n", false)]
+    [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\tn\ty\ncontent_folder\tn\tz\n", false)]
+    [InlineData("species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\tn\tz\n", false)]
+    [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\tn\tno short name\n", false)]
+    [InlineData("species_slots\to\t\nspecies_kin\to\t\nantler_location\to\t\ncontent_folder\to\t\n", null)]
+    [InlineData("lodge_join\ta\t\n", null)]
+    public void AGameWithAContentFolderSaysWhetherItHasTheSpeciesFixesBeforeGo(string report, bool? said)
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = Answer(HrCore.Status.Done, report);
+        var calls = new List<(bool Ok, uint Go)>();
+        var launch = new GameLaunch("game://x", SpeciesReport: ok => { calls.Add((ok, game.U32(game.Block + HrCore.GoAt))); return SpeciesVerdict.Run; });
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
+        Assert.True(outcome.Resumed);
+        Assert.Equal(1u, game.U32(game.Block + HrCore.GoAt));
+        // asked once with the answer, while `go` was still 0: the game had not run its own code
+        Assert.Equal(said is { } ok ? [(ok, 0u)] : [], calls);
+    }
+
+    // the report says the game must not run (a join the server would refuse at its connect): it is ended before `go`, and the refusal is the species one
+    [Fact]
+    public void AGameTheSpeciesReportRefusesIsEndedBeforeGo()
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = Answer(HrCore.Status.Done, "species_slots\tn\tx\nspecies_kin\tn\ty\nantler_location\tn\ty\ncontent_folder\tn\tz\n");
+        var launch = new GameLaunch("game://x", SpeciesReport: ok => ok ? SpeciesVerdict.Run : SpeciesVerdict.FixesFailed);
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
+        Assert.Equal(new HrCore.Outcome(false, HrCore.SpeciesRefused), outcome);
+        Assert.DoesNotContain(game.Writes, w => w.Address == game.Block + HrCore.GoAt);
+    }
+
+    // the fixes are applied but the server did not take the report: the game is ended before `go` with its own refusal, not the fixes' one
+    [Fact]
+    public void AGameWhoseReportTheServerDidNotTakeIsEndedBeforeGoWithItsOwnRefusal()
+    {
+        using var dir = new TempDir("hr-core-");
+        var game = Exe();
+        game.Init = Answer(HrCore.Status.Done, "species_slots\ta\t\nspecies_kin\ta\t\nantler_location\ta\t\ncontent_folder\ta\t\n");
+        var launch = new GameLaunch("game://x", SpeciesReport: _ => SpeciesVerdict.NotConfirmed);
+        var outcome = HrCore.Start(game, new(HrCore.Flag.Direct, Canonical, Host, launch), new LogLines(), Dll(dir));
+        Assert.Equal(new HrCore.Outcome(false, HrCore.SpeciesUnconfirmed), outcome);
+        Assert.NotEqual(HrCore.SpeciesRefused, HrCore.SpeciesUnconfirmed);
+        Assert.DoesNotContain(game.Writes, w => w.Address == game.Block + HrCore.GoAt);
     }
 
     // a payload that finds the game changed ends the start with the text of a copy the launcher does not know, logged and recorded without blame and without a report; the start hands its launch and the server's time down
@@ -504,6 +645,7 @@ public class HrCoreTests
         var (probe, dll) = (Path.Combine(release, "hr_core_probe.exe"), Path.Combine(release, "hr_core.dll"));
         using var dir = new TempDir("hr-core-probe-");
         var marker = Path.Combine(dir.Path, "ran");
+        // the sandbox profile (Root set) tells hr_core not to look at the Windows user's content folder (#1833)
         ProcessStartInfo Info() => new(probe, $"\"{marker}\"") { WorkingDirectory = dir.Path };
         Assert.NotNull(HrCore.ExportRva(dll, "init"));
 
