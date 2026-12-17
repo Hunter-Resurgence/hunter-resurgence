@@ -465,6 +465,7 @@ public class SeasonalEventTests : StateTestBase
     [InlineData("\"season\"", false)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": false}""", true)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": "no"}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": null}""", false)]
     public void TestTheSettingIsCheckedWhenTheServerStarts(string json, bool valid)
     {
         if (valid) Assert.NotNull(SeasonalEvent.Parse(JsonNode.Parse(json)));
@@ -489,7 +490,10 @@ public class SeasonalEventTests : StateTestBase
         var s = New(Locked(1), oldEventRow: true);
         s.Store.SetPlaysEvents(ME, false);
         Assert.True(s.Locked);
-        Assert.NotNull(Connect(s)["ingame_event"]);
+        var reply = Connect(s);
+        Assert.NotNull(reply["ingame_event"]);
+        Assert.Equal("100,150", Indexes(reply));  // the event's creatures and silver too, not only the announcement
+        Eq("[962, 963]", reply["species_ammo"]![0]!["ammo"]);
         Assert.NotNull(s.EventPanel(ME));
         Eq("""{"play": false, "locked": true, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", s.EventStatus(ME));
         Assert.False(s.Store.PlaysEvents(ME));  // kept, so unlocking gives back what the player had chosen

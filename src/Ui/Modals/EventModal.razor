@@ -68,7 +68,8 @@
                         <i style="width:@(Own(campaign))%"></i>
                         <p class="line">@(campaign.Qualified ? L["Events.Qualified"] : L["Events.OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")])</p>
                     </div>
-                    <p class="note">@L["Events.Ammo"]@if (locked != true) { <text> @L["Events.AmmoOff"]</text> }</p>
+                    <p class="note">@L["Events.Ammo"]@if (status is { Locked: false }) { <text> @L["Events.AmmoOff"]</text> }</p>
+                    @if (status is { Locked: true }) { <EventSwitch State="status" Line="false" /> }
                 </section>
             }
             @if (panel.Missions.Count > 0)
@@ -139,7 +140,7 @@
     bool boardOpen = true;
 
     bool disposed;
-    bool? locked;  // the event has no opt-out: read once, when the panel first shows
+    SeasonalEvents? status;  // the setting, read once when a panel shows: the advice to turn the event off, or the locked box, waits for it
     ElementReference box;
     int started, applied;  // the reads asked in this window, and the newest one whose answer is shown
 
@@ -147,6 +148,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _ = ReadStatus();
         var kept = Events.PanelAsync();
         if (kept.IsCompleted && await kept is { } old)
         {
@@ -154,6 +156,14 @@
             await Show(Events.PanelAsync(fresh: true));
         }
         else await Show(kept);  // still on its way: it is as fresh as a read now
+    }
+
+    async Task ReadStatus()
+    {
+        var read = await Events.GetAsync();
+        if (disposed) return;
+        status = read;
+        await InvokeAsync(StateHasChanged);
     }
 
     /// <summary>"halloween_2026" reads "Halloween 2026".</summary>
@@ -184,7 +194,7 @@
         var answer = await read;
         if (disposed || mine < applied) return;
         applied = mine;
-        if (answer is not null) { panel = answer; locked ??= (await Events.GetAsync()).Locked; if (disposed) return; }  // a locked event has no "turn it off" advice
+        if (answer is not null) panel = answer;
         else if (panel is null)
         {
             var seasonal = await Events.GetAsync();

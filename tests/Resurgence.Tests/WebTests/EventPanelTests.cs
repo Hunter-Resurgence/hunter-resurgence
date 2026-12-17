@@ -217,7 +217,34 @@ public sealed class EventPanelTests : UiContext
         var cut = Render<EventModal>();
 
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        Assert.Equal(advises, cut.Find(".own .note").TextContent.Contains("Turn off"));
+        cut.WaitForAssertion(() => Assert.Equal(advises, cut.Find(".own .note").TextContent.Contains("Turn off")));
+        Assert.Equal(!advises, cut.FindAll(".own .event-switch .locked").Count == 1);
+        if (!advises) Assert.True(cut.Find("#play-events-inline").HasAttribute("disabled"));
+    }
+
+    // the window opens at once with the panel the banner kept; until the lock is known it advises nothing, and a refresh that fails does not bring the advice back
+    sealed class Kept(EventPanelData panel) : ISeasonalEventsService
+    {
+        public TaskCompletionSource<SeasonalEvents> Status { get; } = new();
+        int panels;
+        public Task<EventPanelData?> PanelAsync(bool fresh = false) => ++panels == 1 ? Task.FromResult<EventPanelData?>(panel) : Task.FromResult<EventPanelData?>(null);
+        public Task<SeasonalEvents> GetAsync() => Status.Task;
+        public Task<Result> SetAsync(bool play) => Task.FromResult(Result.Success);
+    }
+
+    [Fact]
+    public async Task AKeptPanelShowsNoAdviceUntilTheLockIsKnownAndAFailedRefreshKeepsItSo()
+    {
+        var service = new Kept((await Service("events:locked", true).ContinueWith(t => t.Result.PanelAsync().Result))!);
+        Services.AddSingleton<ISeasonalEventsService>(service);
+
+        var cut = Render<EventModal>();
+
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
+        Assert.DoesNotContain("Turn off", cut.Find(".own .note").TextContent);  // the lock is not known yet
+        service.Status.SetResult(new SeasonalEvents(true, "halloween_2026", [], Locked: true));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".own .event-switch .locked")));
+        Assert.DoesNotContain("Turn off", cut.Find(".own .note").TextContent);
     }
 
     [Fact]
