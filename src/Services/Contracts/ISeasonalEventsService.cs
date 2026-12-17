@@ -14,7 +14,7 @@ public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int>
     public IReadOnlyList<int>? StartHours(int reserve) => Shows(reserve) ? Hours : null;
 
     /// <summary>The hour of day the event fixes on the launch map's reserve <paramref name="reserve"/> (night: 1.25, on Bushrangers Run 4.7), null when it fixes none.</summary>
-    public double? FixedHour(int reserve) => Shows(reserve) && Event == "halloween_2026" ? (reserve == 9 ? 4.7 : 1.25) : null; // ponytail: halloween_2026 is the only event; per-event hours when a second one has them
+    public double? FixedHour(int reserve) => Shows(reserve) && Hours is null && Event == "halloween_2026" ? (reserve == 9 ? 4.7 : 1.25) : null; // ponytail: halloween_2026 is the only event; per-event hours when a second one has them
 }
 
 /// <param name="Done">Objectives of the mission finished.</param>

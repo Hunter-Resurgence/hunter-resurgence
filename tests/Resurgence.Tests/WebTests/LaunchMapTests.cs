@@ -287,6 +287,39 @@ public sealed class LaunchMapTests : UiContext
         Assert.Equal((6, 101, 0), (service.Started!.Value.Reserve, service.Started.Value.Marker, service.Minutes));
     }
 
+    // the event ends while the map stays open: the start reads it again and sends the day's hour, not the evening one picked
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task AnEventThatEndedWhileTheMapWasOpenStartsAtTheDaysHour(int kind)
+    {
+        var service = new Recording { Reserves = [new(6, "Event Reserve")] };
+        var events = new Events(new(true, "christmas", [5], [18, 19, 20, 21, 22, 23, 0]));
+        Services.AddSingleton<IServersService>(service);
+        Services.AddSingleton<ISeasonalEventsService>(events);
+        await Services.GetRequiredService<IGameSettingsService>().SetLastStartAsync(new(6, 101, 7));
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, kind));
+
+        cut.WaitForAssertion(() => Assert.Equal("18:00", cut.Find("#start-time .text").TextContent));
+        cut.Find("#start-time ~ .pop button[title='23:00']").Click();
+        events.State = new(true, null, []);
+        cut.WaitForAssertion(() => Assert.Null(cut.Find(Go(kind)).GetAttribute("disabled")));
+        cut.Find(Go(kind)).Click();
+
+        cut.WaitForAssertion(() => Assert.Equal(420, service.Minutes));
+    }
+
+    // start hours win over the event's fixed time
+    [Fact]
+    public void AnEventWithStartHoursListsThemWhereItWouldFixTheTime()
+    {
+        Services.AddSingleton<IServersService>(new Recording());
+        Services.AddSingleton<ISeasonalEventsService>(new Events(new(true, "halloween_2026", [1], [18, 21])));
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal(["18:00", "21:00"], cut.FindAll("#start-time ~ .pop button").Select(b => b.GetAttribute("title"))));
+    }
+
     // #1342: with extra files in the game folder Play opens the dialog first; the hunt starts only after Start anyway (or Move them), and Escape starts nothing
     [Theory]
     [InlineData("mods-anyway", true)]
@@ -352,7 +385,8 @@ public sealed class LaunchMapTests : UiContext
     {
         public bool Play = state.Play, Fail;
         public Task? Gate;
-        public Task<SeasonalEvents> GetAsync() => Task.FromResult(state);
+        public SeasonalEvents State = state;
+        public Task<SeasonalEvents> GetAsync() => Task.FromResult(State);
         public Task<EventPanelData?> PanelAsync(bool fresh = false) => Task.FromResult<EventPanelData?>(null);
         public async Task<Result> SetAsync(bool play) { if (Gate is not null) await Gate; if (Fail) return Result.Fail("Events.Failed"); Play = play; return Result.Success; }
     }

@@ -144,7 +144,7 @@ else
 
     // the hour picked from an event's start hours; one the list lacks (none picked yet) is its first. Kept apart from `hour`, the day's hour, which is the one saved: it comes back when the event ends
     int eventHour = -1;
-    IReadOnlyList<int>? EventHours => seasonal.FixedHour(reserve) is null ? seasonal.StartHours(reserve) : null;
+    IReadOnlyList<int>? EventHours => seasonal.StartHours(reserve);
     int SentHour => EventHours is { } list ? (list.Contains(eventHour) ? eventHour : list[0]) : hour;
 
     [Parameter] public int Kind { get; set; }
@@ -235,6 +235,7 @@ else
         try
         {
             if (!await Modal.SetUpFirst(GameSettings) || !await Modal.ModsFirst(Bridge) || !await Modal.LowDiskFirst(Bridge, L) || !await Modal.MaintenanceFirst(Maintenance, L)) return;
+            if (EventHours is not null) seasonal = await Events.GetAsync();  // the event may have ended while the map stayed open: then the day's hour is sent, not an evening one
             var (sent, minutes) = (new LastStart(reserve, marker, hour), SentHour * 60);  // the form may change while the start waits (Steam, the mods question): what is sent is what is saved
             var result = single
                 ? await Service.StartSingleAsync(sent.Reserve, sent.Start, minutes, loadout)

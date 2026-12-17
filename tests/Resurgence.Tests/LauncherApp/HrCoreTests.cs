@@ -558,7 +558,7 @@ public class HrCoreTests
             "The game's lodge visibility patch is not applied: no lodge_visibility", "The game's lodge recount patch is not applied" + Without + "no lodge_recount", "The game's remote kill patch is not applied" + Without + "no remote_kill",
             "The game's spawn fuel patch is not applied" + Without + "no spawn_fuel", "The game's screenshot size patch is not applied" + Without + "no shot_scale",
             "The game's frameless start patch is not applied, the window is made borderless after it opens: no frameless_start",
-            "The game's end of day patch is not applied, the day ends at 19:00: no day_end",
+            "The game's end of day patch is not applied: no day_end",
             "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): no key_bindings",
             "The game's decompression patch is not applied" + Without + "no decompression", "The game's crash reporter stays off, the game starts as it is: no crash_redirect", "The game's species slots patch is not applied, the game starts without the content folder: no species_slots",
             "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's log lock is not applied" + Without + "no log_lock",
