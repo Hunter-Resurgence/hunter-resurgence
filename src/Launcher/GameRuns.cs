@@ -118,9 +118,9 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     [ThreadStatic] internal static bool Tampered;
 
     /// <summary>The launch block's flags for a start: the choices, <see cref="HrCore.Flag.Staging"/> for the staging profile only and <see cref="HrCore.Flag.NoContent"/> for a profile with a <see cref="LauncherProfile.Root"/> (the tests' sandbox, which never reads the Windows user's folders).</summary>
-    internal static uint Flags(bool direct, bool frameless, bool compression, bool reporterOff, bool dllsClean, LauncherProfile profile) =>
+    internal static uint Flags(bool direct, bool frameless, bool compression, bool reporterOff, bool dllsClean, bool noDayEnd, LauncherProfile profile) =>
         (direct ? HrCore.Flag.Direct : 0) | (frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0) | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0)
-        | (profile.Staging ? HrCore.Flag.Staging : 0) | (profile.Root is not null ? HrCore.Flag.NoContent : 0);
+        | (noDayEnd ? HrCore.Flag.NoDayEnd : 0) | (profile.Staging ? HrCore.Flag.Staging : 0) | (profile.Root is not null ? HrCore.Flag.NoContent : 0);
 
     /// <summary>
     /// Patches the known exe started suspended and resumes it: hr_core applies the patches in the game's own process (<see cref="HrCore"/>, <paramref name="dll"/>: its DLL, default <see cref="HrCore.DllPath"/>), with the server's
@@ -135,7 +135,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         GameLaunch? launch = null, long now = 0, string? dll = null)
     {
         LodgePatches = Tampered = false;
-        var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, LauncherProfile.Current) | (launch?.NoDayEnd == true ? HrCore.Flag.NoDayEnd : 0);
+        var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, launch?.NoDayEnd == true, LauncherProfile.Current);
         var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now), log, dll);
         (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
         return (outcome.Resumed, outcome.Refused, outcome.CrashRedirected);

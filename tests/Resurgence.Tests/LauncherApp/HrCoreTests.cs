@@ -505,13 +505,13 @@ public class HrCoreTests
     [Fact]
     public void TheStagingFlagIsSetForTheStagingProfileOnly()
     {
-        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(false)));
-        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression | HrCore.Flag.Staging, GameProcess.Flags(true, false, true, false, false, new LauncherProfile(true)));
-        Assert.Equal(HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true)));
-        Assert.Equal(0u, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false)));
+        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression, GameProcess.Flags(true, false, true, false, false, false, new LauncherProfile(false)));
+        Assert.Equal(HrCore.Flag.Direct | HrCore.Flag.Compression | HrCore.Flag.Staging, GameProcess.Flags(true, false, true, false, false, false, new LauncherProfile(true)));
+        Assert.Equal(HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, false, new LauncherProfile(true)));
+        Assert.Equal(0u, GameProcess.Flags(false, false, false, false, false, false, new LauncherProfile(false)));
         // a profile with a Root (the tests' sandbox) never lets hr_core read the Windows user's folders; the real launcher has none
-        Assert.Equal(HrCore.Flag.NoContent, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(false, "sandbox")));
-        Assert.Equal(HrCore.Flag.NoContent | HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, new LauncherProfile(true, "sandbox")));
+        Assert.Equal(HrCore.Flag.NoContent, GameProcess.Flags(false, false, false, false, false, false, new LauncherProfile(false, "sandbox")));
+        Assert.Equal(HrCore.Flag.NoContent | HrCore.Flag.Staging, GameProcess.Flags(false, false, false, false, false, false, new LauncherProfile(true, "sandbox")));
         Assert.Equal((32u, 64u), (HrCore.Flag.Staging, HrCore.Flag.NoContent));
     }
 

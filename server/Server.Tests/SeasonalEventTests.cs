@@ -526,6 +526,15 @@ public class SeasonalEventTests : StateTestBase
         Assert.False((bool)(await Launch("mp=host&reserve=2&lodge=100&time=1260&loadout=0&name=x&max_players=4"))["day_end"]!);
         Assert.Null((await Launch("reserve=4&lodge=300&time=420&loadout=0"))["day_end"]);
         Assert.Null((await Launch("tutorial=1"))["day_end"]);
+        // a join of a hosted game on the reserve: the guest's game follows the host's, no fix of its own
+        s.CreateAccount(5, "host");
+        var hosted = s.Store.CreateToken(5, launch: Store.NewLaunch());
+        s.HostGame(5, hosted, "start=100&loctype=LODGE&reserve=2&time=1260&loadout_id=0&name=Camp&max_players=3"u8.ToArray());
+        s.ConnectReply(5, hosted, "203.0.113.1");
+        s.HeartbeatReply(5, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var join = await Launch($"mp=join&network_id={(long)Reply(s.NetworkListReply())[0]!["id"]!}&lodge=100&loadout=0");
+        Assert.NotNull(join["url"]);
+        Assert.Null(join["day_end"]);
         s.Store.SetPlaysEvents(ME, false);  // no event in the hunt: the game's own day
         Assert.Null((await Launch("reserve=2&lodge=100&time=1260&loadout=0"))["day_end"]);
     }
