@@ -6,31 +6,28 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    /// <summary>The launches whose launcher reported a game with the client-side species (`POST /auth/species_content`), by (account, launch), with when: the game of that launch only, never of a later one, and a report of
-    /// one launch never touches another's. In memory: a restart forgets them, and the game's next start reports again; until then the answers are the ones of a game without them. A report older than a launch can live (<see cref="Lifetimes.Refresh"/>)
-    /// is dropped when the next one comes.</summary>
-    readonly ConcurrentDictionary<(long Account, string Launch), double> speciesContent = new();
+    /// <summary>The launches whose launcher reported whether its game has the client-side species (`POST /auth/species_content`), by (account, launch), with the answer and when: the game of that launch only, never of a later one, and a report
+    /// of one launch never touches another's. A launch's report is written once (<see cref="SetSpeciesContent"/>). In memory: a restart forgets them, and the game's next start reports again; until then the answers are the ones of a game
+    /// without them. A report older than a launch can live (<see cref="Lifetimes.Refresh"/>) is dropped when the next one comes.</summary>
+    readonly ConcurrentDictionary<(long Account, string Launch), (bool Ok, double At)> speciesContent = new();
 
-    /// <summary>The launcher says whether the game it started for the launch of <paramref name="session"/> (a token of <paramref name="account"/> from the launch URL) has the client-side species: `ok` records the launch, anything else
-    /// forgets that launch (and only it). False for a token that is not the account's or has no launch.</summary>
-    public bool SetSpeciesContent(long account, string session, bool ok)
+    /// <summary>What <see cref="SetSpeciesContent"/> did: <see cref="Unknown"/> for a token that is not the account's or has no launch, <see cref="Taken"/> for a report written or repeated, <see cref="Exists"/> for another answer than the launch's first.</summary>
+    public enum SpeciesReport { Unknown, Taken, Exists }
+
+    /// <summary>The launcher says whether the game it started for the launch of <paramref name="session"/> (a token of <paramref name="account"/> from the launch URL) has the client-side species. It posts once, before the game runs: the
+    /// first answer of a launch stands, the same answer again is taken as it is, and another answer is refused, so nothing can revoke what a game's connect already got (the hosted session pins its mode at that connect).</summary>
+    public SpeciesReport SetSpeciesContent(long account, string session, bool ok)
     {
         if (Store.ResolveToken(session) != account || Store.LaunchOf(session) is not { } launch)
-            return false;
-        if (ok)
-        {
-            var now = Clock();
-            foreach (var old in speciesContent.Where(r => r.Value < now - Lifetimes.Refresh.TotalSeconds).Select(r => r.Key))
-                speciesContent.TryRemove(old, out _);
-            speciesContent[(account, launch)] = now;
-        }
-        else
-            speciesContent.TryRemove((account, launch), out _);
-        return true;
+            return SpeciesReport.Unknown;
+        var now = Clock();
+        foreach (var old in speciesContent.Where(r => r.Value.At < now - Lifetimes.Refresh.TotalSeconds).Select(r => r.Key))
+            speciesContent.TryRemove(old, out _);
+        return speciesContent.AddOrUpdate((account, launch), (ok, now), (_, had) => had.Ok == ok ? (ok, now) : had).Ok == ok ? SpeciesReport.Taken : SpeciesReport.Exists;
     }
 
     /// <summary>Whether the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>) is a launch whose game the launcher reported to have the client-side species.</summary>
-    public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.ContainsKey((account, launch));
+    public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.TryGetValue((account, launch), out var report) && report.Ok;
 
     /// <summary>The base species of a species id (a client-side variant is its base, a non-typical rack's hundreds kept; any other id as it is).</summary>
     public long BaseSpecies(long species) => facts.Folded(species);
@@ -142,7 +139,7 @@ public sealed partial class State
         if (animal is null) return;
         foreach (var key in animal.Select(kv => kv.Key).ToList())
         {
-            if (!long.TryParse(key, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id) || facts.Folded(id) is var folded && folded == id) continue;
+            if (!long.TryParse(key, out var id)  /* the syntax the rank reader accepts */ || facts.Folded(id) is var folded && folded == id) continue;
             var entry = animal[key];
             animal.Remove(key);
             var baseKey = folded.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -151,12 +148,17 @@ public sealed partial class State
         }
     }
 
+    /// <summary>A counter as the rank reader counts it (<see cref="Hunterscore.RankValues"/>): a number from 0 to a billion, nothing for any other value, so no sum overflows or throws.</summary>
+    static double? Counter(JsonNode? n) => Py.IsNum(n) ? Math.Clamp(Py.D(n), 0, 1e9) : null;
+
     static void AddCounts(JsonObject into, JsonObject add)
     {
         foreach (var (k, v) in add.ToList())
             if (into[k] is JsonObject inner && v is JsonObject more) AddCounts(inner, more);
             else if (into[k] is null) into[k] = v?.DeepClone();
-            else if (Py.IsNum(into[k]) && Py.IsNum(v))
-                into[k] = Py.IsInt(into[k]) && Py.IsInt(v) ? JsonValue.Create(Py.L(into[k]) + Py.L(v)) : JsonValue.Create(Py.D(into[k]) + Py.D(v));
+            else if (Counter(v) is { } extra)  // a value that is no count leaves the base's as it is
+                into[k] = Counter(into[k]) is { } had ? Whole(had + extra) : Whole(extra);
     }
+
+    static JsonNode Whole(double d) => d == Math.Floor(d) ? JsonValue.Create((long)d) : JsonValue.Create(d);
 }

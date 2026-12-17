@@ -201,8 +201,10 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
         Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(state.Store.CreateToken(ACC, launch: L2)).ToJsonString())));  // the next launch's game has not been reported
 
-        Report($"session={session}&ok=0");  // the same launch, reported again
-        Assert.Equal([18L, 18, 18, 14], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
+        var again = Report($"session={session}&ok=0");  // the same launch, reported again with another answer: refused, the first stands
+        Assert.Equal(409, (int)again["status"]!);
+        Assert.Contains("report_exists", (string)again["body"]!);
+        Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
     }
 
     /// <summary>The reply as text, the hunt's own number (each connect is of a new hunt) aside.</summary>
@@ -223,7 +225,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("59 59 59 59", Lists(without));
         Assert.Equal("reindeer mule_deer", string.Join(" ", without["populations"]!.AsArray().Select(p => (string?)p!["animal"])));
         var session = Session(L1);
-        Assert.True(state.SetSpeciesContent(ACC, session, true));
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, session, true));
         Assert.Equal(Same(without), Same(Connect(Session(L2))));  // another launch's game
         Assert.Equal(Same(without), Same(Connect(null)));  // a connect with no session
 
@@ -258,8 +260,9 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("59 59 59 59", Lists(Connect(session)));
         at = Event.End.ToUnixTimeSeconds() - 60;
         Assert.Equal("63 63 63 60", Lists(Connect(session)));
-        Assert.True(state.SetSpeciesContent(ACC, session, false));  // the launcher forgets it
-        Assert.Equal("59 59 59 59", Lists(Connect(session)));
+        var failed = Session(L2);  // another launch whose launcher says its game has none
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, failed, false));
+        Assert.Equal("59 59 59 59", Lists(Connect(failed)));
     }
 
     string hostSession = "";  // the session token of the last host
@@ -296,7 +299,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Null(Join(Host(Camp, reported: false, launch: L2), Camp));  // the report was of the launch before
         MountLodge();
         var session = Session(L1);  // the viewer's game, too, is the launch it was reported for, whatever he starts after
-        Assert.True(state.SetSpeciesContent(ACC, session, true));
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, session, true));
         Assert.True(state.HasSpeciesContent(ACC, L1));
         Assert.False(state.HasSpeciesContent(ACC, L2));
         Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));  // the reported launch
@@ -382,8 +385,9 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         state.SetSpeciesContent(ACC, session, true);
         Assert.Equal("reindeer mule_deer", Animals(Connect(Session(L2))));  // another launch
         Assert.Equal("community_62 mule_deer event_animal", Animals(Connect(session)));
-        state.SetSpeciesContent(ACC, session, false);
-        Assert.Equal("reindeer mule_deer", Animals(Connect(session)));
+        var failed = Session(L2);
+        state.SetSpeciesContent(ACC, failed, false);
+        Assert.Equal("reindeer mule_deer", Animals(Connect(failed)));
         Assert.NotNull(Connect(session)["ingame_event"]);  // the event itself is still sent
     }
 
@@ -414,8 +418,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         var join = state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{Camp}&network_id={game}&loadout_id=0&species_content=1"), null, new Store.Credential(false, Store.Hash(Session(L2, MATE))));
         Assert.Null(join.Error);
-        state.Store.SetLaunch(join.Session!, L2);
-        if (ok is { } o) Assert.True(state.SetSpeciesContent(MATE, join.Session!, o));  // after the join, with the join's own session
+        state.Store.SetLaunch(join.Session!, Store.NewLaunch());  // each join is a launch of its own: a launch reports once
+        if (ok is { } o) Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(MATE, join.Session!, o));  // after the join, with the join's own session
         return join.Session!;
     }
 
@@ -520,12 +524,11 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     public void AReportOfOneLaunchNeverChangesAnother()
     {
         var (a, b) = (Session(L1), Session(L2));
-        Assert.True(state.SetSpeciesContent(ACC, a, true));
-        Assert.True(state.SetSpeciesContent(ACC, b, true));
-        Assert.True(state.SetSpeciesContent(ACC, a, false));  // the older start's late failure
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, a, false));  // the older start's failure
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, b, true));
         Assert.True(state.HasSpeciesContent(ACC, L2));
         Assert.False(state.HasSpeciesContent(ACC, L1));
-        Assert.True(state.SetSpeciesContent(ACC, a, true));  // and its late success
+        Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(ACC, a, true));  // and its late success: the first answer of a launch stands
         Assert.True(state.HasSpeciesContent(ACC, L2));
         MountLodge();
         Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(b).ToJsonString())));  // B keeps its lodge models
@@ -559,7 +562,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     public void ARestoredBackupStoresAndBoardsClientSideSpeciesAndMountAliasesAsTheirBase()
     {
         var zip = TestZip.Own()
-            .Replace("Statistics_total.json", """{"duration":3600,"distance":12.5,"data":{"collectables":{},"weapon":{},"animal":{"18":{"ethical_kills":3,"deep":{"n":1}},"62":{"ethical_kills":4,"deep":{"n":2},"spots":5},"162":{"ethical_kills":6}},"daily_missions":{}}}""")
+            .Replace("Statistics_total.json", """{"duration":3600,"distance":12.5,"data":{"collectables":{},"weapon":{},"animal":{"18":{"ethical_kills":3,"deep":{"n":1}},"62":{"ethical_kills":4,"deep":{"n":2},"spots":5},"162":{"ethical_kills":6},"+62":{"ethical_kills":99999999999999999999,"spots":"x"}},"daily_missions":{}}}""")
             .Reply("game_user_trophies.json", "/game/user/trophies", """[{"id": 5, "species": 62, "texture_id": 83, "score": 120.5, "timestamp": "2026-01-02T03:04:05Z", "gender": 0}]""")
             .Replace("game_user_1001_lodges.json", """
                 [{"id": 7, "name": "seven", "weapon_slots": [], "animal_slots": [
@@ -578,7 +581,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         using var con = state.Store.Open(1001);
         JsonNode One(string sql) => JsonNode.Parse((string)con.Scalar(sql)!)!;
         var animal = One("SELECT user_stats FROM statistics WHERE account_id = $a")["animal"]!;
-        Assert.Equal("""{"18":{"ethical_kills":7,"deep":{"n":3},"spots":5},"118":{"ethical_kills":6}}""", animal.ToJsonString());  // a variant's counts are added to its base's
+        Assert.Equal("""{"18":{"ethical_kills":1000000007,"deep":{"n":3},"spots":5},"118":{"ethical_kills":6}}""", animal.ToJsonString());  // a variant's counts are added to its base's (a key of the rank reader's syntax included), bounded as it counts: a value beyond 64 bits is a billion, a text is no count
         Assert.Equal(18L, Py.L(One("SELECT node FROM trophies WHERE account_id = $a AND id = '5'")["species"]));
         var slots = One("SELECT node FROM lodges WHERE account_id = $a")["animal_slots"]!.AsArray();
         Assert.Equal([18L, 14], slots.Select(x => Py.L(x!["trophy_details"]!["species"])));  // the mount alias is the species it was made from
@@ -660,7 +663,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var host = hostSession;
         var pending = state.JoinGame(MATE, Encoding.UTF8.GetBytes($"{Camp}&network_id={game}&loadout_id=0"));
         Assert.Null(pending.Error);  // a guest without the content is admitted
-        Assert.True(state.SetSpeciesContent(ACC, host, true));  // the host's launcher reports late
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, host, true));  // the host's launcher reports late
         Assert.Equal("59 59 59 59", Lists(Reconnect(host)));  // and the reconnect of the host is plain, as its first connect was
         Assert.False(state.GameHasContent(host));
         Assert.False(state.RefuseUnreportedJoin(MATE, pending.Session!));
@@ -671,11 +674,29 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         game = Host(Camp, reported: true);  // the other way: content at its first connect
         host = hostSession;
         var declared = JoinedTo(game, true);
-        Assert.True(state.SetSpeciesContent(ACC, host, false));  // its report goes (a restart, a failed start)
-        Assert.Equal("63 63 63 60", Lists(Reconnect(host)));  // the same game gets the content again
+        Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(ACC, host, false));  // a report of the launch is written once: no revocation of what the game got
+        Assert.Equal("63 63 63 60", Lists(Reconnect(host)));  // the same game keeps the content
         Assert.True(state.GameHasContent(host));
         Assert.False(state.RefuseUnreportedJoin(MATE, declared));
         Assert.Equal("content_missing", Join(game, Camp));
+    }
+
+    [Fact]
+    public void AReportOfALaunchIsWrittenOnceAndAnotherAnswerIsRefused()
+    {
+        var (first, second) = (Session(L1), Session(L2));
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, first, true));
+        Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(ACC, first, false));  // a revocation
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, first, true));  // the same answer again
+        Assert.True(state.HasSpeciesContent(ACC, L1));
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ACC, second, false));
+        Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(ACC, second, true));  // and the other way
+        Assert.False(state.HasSpeciesContent(ACC, L2));
+        Assert.Equal(State.SpeciesReport.Unknown, state.SetSpeciesContent(MATE, first, true));  // a token of another account
+        MountLodge();
+        Assert.Equal([62L, 18, 62, 1014], Shown(Encoding.UTF8.GetBytes(Lodges(first).ToJsonString())));  // the lodges are those of the first answer
+        Assert.Equal(409, (int)Report($"session={first}&ok=0")["status"]!);
+        Assert.Equal(200, (int)Report($"session={first}&ok=1")["status"]!);
     }
 
     [Fact]
