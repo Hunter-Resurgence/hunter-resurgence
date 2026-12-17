@@ -5,7 +5,8 @@
 <div class="events dialog-card" role="dialog" aria-modal="true" aria-labelledby="events-title">
     <h1 id="events-title">@L["Settings.SeasonalEvents"]</h1>
     <p>@L["Events.Info"]</p>
-    <label class="play"><input type="checkbox" class="tick" id="play-events" disabled="@(!loaded || busy)" @bind="play" @bind:after="Save" /> @L["Events.Play"]</label>
+    <label class="play"><input type="checkbox" class="tick" id="play-events" disabled="@(!loaded || busy || locked)" @bind="play" @bind:after="Save" /> @L["Events.Play"]</label>
+    @if (locked) { <p class="locked">@L["Events.Locked"]</p> }
     @if (failed) { <p class="error" role="alert">@L["Events.Failed"]</p> }
     <div class="buttons">
         <button type="button" class="btn btn-primary" autofocus @onclick="Modal.Close">@L["Alert.Close"]</button>
@@ -13,11 +14,12 @@
 </div>
 
 @code {
-    bool play = true, loaded, busy, failed;
+    bool play = true, loaded, busy, failed, locked;
 
     protected override async Task OnInitializedAsync()
     {
-        play = (await Events.GetAsync()).Play;
+        var state = await Events.GetAsync();
+        (play, locked) = (state.Play, state.Locked);
         loaded = true;
     }
 

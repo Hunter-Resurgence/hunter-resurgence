@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Jogar eventos sazonais</value></data>
   <data name="Events.Off" xml:space="preserve"><value>O evento está desativado para si: as suas caçadas não têm nada do conteúdo dele. Ative "Jogar eventos sazonais" para participar a partir da sua próxima caçada.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Não foi possível guardar a definição. Tente novamente.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Este evento não pode ser desativado.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Abrir o evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Abrir</value></data>
   <data name="Events.Until" xml:space="preserve"><value>até {0}</value></data>

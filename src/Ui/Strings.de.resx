@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Saisonale Events spielen</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Das Event ist für dich ausgeschaltet: Deine Jagden haben nichts von seinen Inhalten. Schalte „Saisonale Events spielen“ ein, um ab deiner nächsten Jagd teilzunehmen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Die Einstellung konnte nicht gespeichert werden. Versuche es erneut.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Dieses Event kann nicht ausgeschaltet werden.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Event {0} öffnen</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Öffnen</value></data>
   <data name="Events.Until" xml:space="preserve"><value>bis {0}</value></data>

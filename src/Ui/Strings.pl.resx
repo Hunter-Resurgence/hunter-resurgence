@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Graj w wydarzenia sezonowe</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Wydarzenie jest dla ciebie wyłączone: twoje polowania nie mają nic z jego zawartości. Włącz „Graj w wydarzenia sezonowe”, aby dołączyć od następnego polowania.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nie udało się zapisać ustawienia. Spróbuj ponownie.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Tego wydarzenia nie można wyłączyć.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Otwórz wydarzenie {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otwórz</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>

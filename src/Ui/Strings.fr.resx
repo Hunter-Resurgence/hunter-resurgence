@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Jouer les événements saisonniers</value></data>
   <data name="Events.Off" xml:space="preserve"><value>L'événement est désactivé pour vous : vos chasses n'ont rien de son contenu. Activez « Jouer les événements saisonniers » pour y participer dès votre prochaine chasse.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Le paramètre n'a pas pu être enregistré. Réessayez.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Cet événement ne peut pas être désactivé.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Ouvrir l'événement {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Ouvrir</value></data>
   <data name="Events.Until" xml:space="preserve"><value>jusqu'au {0}</value></data>

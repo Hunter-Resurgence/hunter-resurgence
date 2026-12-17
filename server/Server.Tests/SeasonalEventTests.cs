@@ -141,7 +141,7 @@ public class SeasonalEventTests : StateTestBase
         Assert.Equal(401, (await server.SendAsync("GET", "web.test", "/account/events", [])).Status);
         var read = await server.SendAsync("GET", "web.test", "/account/events", [cookie]);
         Assert.Equal(200, read.Status);
-        Eq("""{"play": true, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(read.Body));
+        Eq("""{"play": true, "locked": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(read.Body));
 
         Assert.Equal(401, (await Post("play=0", own)).Status);
         Assert.Equal(400, (await Post("play=0", cookie)).Status);  // not from our page
@@ -151,7 +151,7 @@ public class SeasonalEventTests : StateTestBase
 
         var off = await Post("play=0", cookie, own);
         Assert.Equal(200, off.Status);
-        Eq("""{"play": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(off.Body));
+        Eq("""{"play": false, "locked": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(off.Body));
         Assert.Null(Connect(s)["ingame_event"]);
         Assert.Equal(200, (await Post("play=1", cookie, own)).Status);
         Assert.NotNull(NewHunt(s)["ingame_event"]);
@@ -188,7 +188,7 @@ public class SeasonalEventTests : StateTestBase
         var s = New(null);
         await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
         var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
-        Eq("""{"play": true, "event": null}""", JsonNode.Parse((await server.SendAsync("GET", "web.test", "/account/events", [cookie])).Body));
+        Eq("""{"play": true, "locked": false, "event": null}""", JsonNode.Parse((await server.SendAsync("GET", "web.test", "/account/events", [cookie])).Body));
     }
 
     [Fact]
@@ -463,6 +463,8 @@ public class SeasonalEventTests : StateTestBase
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "soon", "end": "2031-03-20T00:00:00Z"}""", false)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-20T00:00:00Z", "end": "2031-03-10T00:00:00Z"}""", false)]
     [InlineData("\"season\"", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": false}""", true)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": "no"}""", false)]
     public void TestTheSettingIsCheckedWhenTheServerStarts(string json, bool valid)
     {
         if (valid) Assert.NotNull(SeasonalEvent.Parse(JsonNode.Parse(json)));
@@ -471,6 +473,49 @@ public class SeasonalEventTests : StateTestBase
 
     [Fact]
     public void TestAnEventWithoutASettingIsNone() => Assert.Null(SeasonalEvent.Parse(null));
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData(""", "opt_out": true""", true)]
+    [InlineData(""", "opt_out": false""", false)]
+    public void TestTheOptOutSwitchDefaultsToOn(string extra, bool optOut) =>
+        Assert.Equal(optOut, SeasonalEvent.Parse(JsonNode.Parse("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z" """ + extra + "}"))!.OptOut);
+
+    static SeasonalEvent Locked(params int[] reserves) => Season(reserves) with { OptOut = false };
+
+    [Fact]
+    public void TestALockedEventIsPlayedByEveryAccountAndKeepsTheStoredChoice()
+    {
+        var s = New(Locked(1), oldEventRow: true);
+        s.Store.SetPlaysEvents(ME, false);
+        Assert.True(s.Locked);
+        Assert.NotNull(Connect(s)["ingame_event"]);
+        Assert.NotNull(s.EventPanel(ME));
+        Eq("""{"play": false, "locked": true, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", s.EventStatus(ME));
+        Assert.False(s.Store.PlaysEvents(ME));  // kept, so unlocking gives back what the player had chosen
+    }
+
+    [Fact]
+    public async Task TestALockedEventRefusesTheSettingAndStoresNothing()
+    {
+        var s = New(Locked(1));
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var off = await server.SendAsync("POST", "web.test", "/account/events", [("Content-Type", "application/x-www-form-urlencoded"), cookie, ("X-Requested-With", "XMLHttpRequest")], "play=0"u8.ToArray());
+        Assert.Equal(409, off.Status);
+        Assert.Equal("locked", (string?)JsonNode.Parse(off.Body)!["status"]);
+        Assert.True(s.Store.PlaysEvents(ME));
+    }
+
+    [Fact]
+    public void TestAnUnlockedEventStaysSwitchableAndItsPanelIsNullForAnOptedOutPlayer()
+    {
+        var s = New(Season(1));
+        s.Store.SetPlaysEvents(ME, false);
+        Assert.False(s.Locked);
+        Assert.Null(s.EventPanel(ME));
+        Assert.Null(Connect(s)["ingame_event"]);
+    }
 
     // ---- the ammunition rule judged per animal (#582)
 

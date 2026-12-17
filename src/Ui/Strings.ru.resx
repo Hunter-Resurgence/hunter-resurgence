@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Участвовать в сезонных событиях</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Событие для вас отключено: в ваших охотах нет ничего из его содержимого. Включите «Участвовать в сезонных событиях», чтобы участвовать со следующей охоты.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Не удалось сохранить настройку. Попробуйте ещё раз.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Это событие нельзя отключить.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Открыть событие {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Открыть</value></data>
   <data name="Events.Until" xml:space="preserve"><value>до {0}</value></data>

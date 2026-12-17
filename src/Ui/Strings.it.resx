@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Partecipa agli eventi stagionali</value></data>
   <data name="Events.Off" xml:space="preserve"><value>L'evento è disattivato per te: le tue cacce non ne hanno alcun contenuto. Attiva «Partecipa agli eventi stagionali» per parteciparvi dalla tua prossima caccia.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Impossibile salvare l'impostazione. Riprova.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Questo evento non può essere disattivato.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Apri l'evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Apri</value></data>
   <data name="Events.Until" xml:space="preserve"><value>fino al {0}</value></data>

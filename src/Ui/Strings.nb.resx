@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Spill sesongbegivenheter</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Begivenheten er slått av for deg: jaktene dine har ingenting av innholdet. Slå på «Spill sesongbegivenheter» for å delta fra neste jakt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Innstillingen kunne ikke lagres. Prøv igjen.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Denne begivenheten kan ikke slås av.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Åpne arrangementet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åpne</value></data>
   <data name="Events.Until" xml:space="preserve"><value>til {0}</value></data>

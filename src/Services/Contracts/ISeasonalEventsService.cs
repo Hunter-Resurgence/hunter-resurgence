@@ -1,10 +1,11 @@
 namespace Resurgence.Services;
 
 /// <summary>The player's seasonal events setting and the event that runs now (docs/server.md#seasonal-events).</summary>
-/// <param name="Play">The player plays seasonal events (on by default, also when unknown).</param>
+/// <param name="Play">The player plays seasonal events (on by default, also when unknown; always true while <paramref name="Locked"/>).</param>
 /// <param name="Event">The name of the event that runs now, null for none.</param>
 /// <param name="Reserves">The game's reserve numbers the event covers (the launch map's reserve id minus 1); empty: every reserve.</param>
-public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int> Reserves)
+/// <param name="Locked">The server does not let the player change the setting now (the event has no opt-out): the box shows ticked and cannot be changed.</param>
+public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int> Reserves, bool Locked = false)
 {
     /// <summary>The player sees the event's picture of the launch map's reserve <paramref name="reserve"/>: the event runs, covers it and the player did not opt out.</summary>
     public bool Shows(int reserve) => Play && Event is not null && (Reserves.Count == 0 || Reserves.Contains(reserve - 1));

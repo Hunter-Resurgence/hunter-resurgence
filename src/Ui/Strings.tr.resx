@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Sezonluk etkinlikleri oyna</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Etkinlik sizin için kapalı: avlarınızda içeriğinden hiçbir şey yok. Katılmak için "Sezonluk etkinlikleri oyna" seçeneğini açın; bir sonraki avdan itibaren geçerli olur.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Ayar kaydedilemedi. Tekrar deneyin.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Bu etkinlik kapatılamaz.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>{0} etkinliğini aç</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Aç</value></data>
   <data name="Events.Until" xml:space="preserve"><value>{0} tarihine kadar</value></data>

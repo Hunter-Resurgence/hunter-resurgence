@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Hrát sezónní události</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Událost je pro vás vypnutá: vaše lovy nemají nic z jejího obsahu. Zapněte „Hrát sezónní události“ a připojíte se od příštího lovu.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nastavení se nepodařilo uložit. Zkuste to znovu.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Tuto událost nelze vypnout.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Otevřít událost {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otevřít</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>

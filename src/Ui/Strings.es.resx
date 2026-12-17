@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Jugar eventos de temporada</value></data>
   <data name="Events.Off" xml:space="preserve"><value>El evento está desactivado para ti: tus cacerías no tienen nada de su contenido. Activa «Jugar eventos de temporada» para participar desde tu próxima cacería.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>No se pudo guardar el ajuste. Inténtalo de nuevo.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Este evento no se puede desactivar.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Abrir el evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Abrir</value></data>
   <data name="Events.Until" xml:space="preserve"><value>hasta el {0}</value></data>

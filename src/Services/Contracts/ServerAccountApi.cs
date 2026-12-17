@@ -68,7 +68,7 @@ public static class ServerAccountApi
     public const string TaxidermizeSuffix = "/taxidermize";
     /// <summary>GET with the cookie: 200 the player's saved loadouts, <see cref="ServerLoadout"/>, ascending by id.</summary>
     public const string Loadouts = "/account/loadouts";
-    /// <summary>GET with the cookie: 200 <see cref="ServerEvents"/>, whether the player plays seasonal events and the event that runs now; POST with <c>X-Requested-With</c> and the form <c>play=1</c> or <c>play=0</c>: stores the setting, 200 like the GET.</summary>
+    /// <summary>GET with the cookie: 200 <see cref="ServerEvents"/>, whether the player plays seasonal events, whether the setting is locked and the event that runs now; POST with <c>X-Requested-With</c> and the form <c>play=1</c> or <c>play=0</c>: stores the setting, 200 like the GET, or 409 <c>locked</c> while the event has no opt-out.</summary>
     public const string Events = "/account/events";
     /// <summary>POST with <c>X-Requested-With</c> and the form <c>use_imperial=1</c> or <c>use_imperial=0</c>: stores the player's units on the account (the game's <c>account.use_imperial</c>, <see cref="ServerAccount.Imperial"/>), 200; or the form <c>time_zone=Europe/Paris</c> (empty: the browser's): stores the time zone of the pages' times (<see cref="ServerAccount.TimeZone"/>).</summary>
     public const string Settings = "/account/settings";
@@ -130,8 +130,8 @@ public sealed record ServerThread(ServerMessage[] Messages);
 /// <summary>The event of <see cref="ServerAccountApi.Events"/> that runs now: its <c>Name</c> and the game's reserve numbers it covers (empty: every reserve).</summary>
 public sealed record ServerEvent(string Name, string Define, int[] Reserves);
 
-/// <summary><see cref="ServerAccountApi.Events"/>: <c>Event</c> is null when none runs.</summary>
-public sealed record ServerEvents(bool Play, ServerEvent? Event);
+/// <summary><see cref="ServerAccountApi.Events"/>: <c>Event</c> is null when none runs; <c>Locked</c>: every player plays the event and the setting cannot be changed (an older server sends none: false).</summary>
+public sealed record ServerEvents(bool Play, bool Locked, ServerEvent? Event);
 
 /// <summary><see cref="ServerAccountApi.Discord"/>: <c>First</c> is true the first time the account is asked.</summary>
 public sealed record ServerDiscordInvite(bool First);

@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Joacă evenimente sezoniere</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Evenimentul este oprit pentru tine: vânătorile tale nu au nimic din conținutul lui. Activează „Joacă evenimente sezoniere” ca să participi de la următoarea vânătoare.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Setarea nu a putut fi salvată. Încearcă din nou.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Acest eveniment nu poate fi dezactivat.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Deschide evenimentul {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Deschide</value></data>
   <data name="Events.Until" xml:space="preserve"><value>până pe {0}</value></data>

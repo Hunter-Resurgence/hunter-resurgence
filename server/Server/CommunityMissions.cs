@@ -41,7 +41,7 @@ public sealed partial class State
         if (community.Count == 0 || Seasonal is not { } e || !e.Running(Clock()))
             return;
         if (HuntEventSent(con, eventId) is { } recorded
-                ? recorded != e.Name : con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
+                ? recorded != e.Name : !Locked && con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
             return;
         foreach (var c in community.Where(c => c.Rule.Kind == kind && meets(c.Rule)).ToList())
             if (Progress(con, e.Name, c) < Needed(c))
@@ -80,7 +80,7 @@ public sealed partial class State
 
     JsonObject? EventPanelOf(long account, string? lang, string site, Func<SeasonalEvent, Standing> standing, Action<string>? lap = null)
     {
-        if (Seasonal is not { } e || !e.Running(Clock()) || !Store.PlaysEvents(account))
+        if (Seasonal is not { } e || !e.Running(Clock()) || !PlaysEvent(account))
             return null;
         lang = MissionTexts.Code(lang);  // the request's language, read once: each text asks for it again
         var content = facts.EventOf(e.Name);

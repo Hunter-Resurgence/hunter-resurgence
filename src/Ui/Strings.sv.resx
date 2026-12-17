@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Spela säsongshändelser</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Händelsen är avstängd för dig: dina jakter har inget av dess innehåll. Slå på "Spela säsongshändelser" för att delta från din nästa jakt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Inställningen kunde inte sparas. Försök igen.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Den här händelsen kan inte stängas av.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Öppna eventet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Öppna</value></data>
   <data name="Events.Until" xml:space="preserve"><value>till {0}</value></data>

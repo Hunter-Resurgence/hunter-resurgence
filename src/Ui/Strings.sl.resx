@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Igraj sezonske dogodke</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Dogodek je za vas izklopljen: v vaših lovih ni ničesar iz njegove vsebine. Vklopite "Igraj sezonske dogodke", da sodelujete od naslednjega lova.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nastavitve ni bilo mogoče shraniti. Poskusite znova.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Tega dogodka ni mogoče izklopiti.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Odpri dogodek {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Odpri</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>

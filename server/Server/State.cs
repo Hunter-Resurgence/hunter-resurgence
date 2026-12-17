@@ -1996,7 +1996,7 @@ public sealed partial class State
         {
             using var con = Con(account);
             var decision = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault())
-                           ?? (mpSession is { } game && game.Game.Host != account ? HostDecision(game.Game.Host, clientReserve) : Decide(Store.PlaysEvents(account), clientReserve));
+                           ?? (mpSession is { } game && game.Game.Host != account ? HostDecision(game.Game.Host, clientReserve) : Decide(PlaysEvent(account), clientReserve));
             sent = decision.Sent;
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
@@ -2045,10 +2045,18 @@ public sealed partial class State
                 row["ammo"] = new JsonArray([.. content.Ammo.Select(a => (JsonNode?)a)]);
     }
 
-    /// <summary>The player's seasonal events setting and the event that runs now: `{play, event}` (event: `ingame_event`'s object, or null outside the window or with no event set).</summary>
+    /// <summary>The configured event has no opt-out (<see cref="SeasonalEvent.OptOut"/> false): every account plays it, and the player's own setting is kept but not read.</summary>
+    public bool Locked => Seasonal is { OptOut: false };
+
+    /// <summary>Whether the account plays the configured event: always while it is <see cref="Locked"/>, else what the player chose (on unless he opted out).</summary>
+    public bool PlaysEvent(long account) => Locked || Store.PlaysEvents(account);
+
+    /// <summary>The player's seasonal events setting and the event that runs now: `{play, locked, event}` (`play`: the player's own choice, kept while the event is locked; `locked`: the setting cannot be changed now;
+    /// event: `ingame_event`'s object, or null outside the window or with no event set).</summary>
     public JsonObject EventStatus(long account) => new()
     {
         ["play"] = Store.PlaysEvents(account),
+        ["locked"] = Locked,
         ["event"] = Seasonal is { } e && e.Running(Clock()) ? e.Json() : null,
     };
 

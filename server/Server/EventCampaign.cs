@@ -41,7 +41,7 @@ public sealed partial class State : ICampaignCount
     {
         using var con = Store.Open();
         return StandingOf([.. con.Rows("SELECT a.id, a.handle, a.seasonal_events, n.count FROM event_counts n JOIN accounts a ON a.id = n.account_id WHERE n.event = ? AND n.count > 0 AND a.banned = 0 AND a.id IS NOT ?",
-                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], (long)r[2] != 0, (long)r[3]))]);
+                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], Locked || (long)r[2] != 0, (long)r[3]))]);
     }
 
     string? ICampaignCount.Event => Seasonal is { } e && CampaignOf(e.Name) is not null ? e.Name : null;
@@ -80,7 +80,7 @@ public sealed partial class State : ICampaignCount
     {
         List<(long Id, string Handle, bool Plays)> accounts;
         using (var all = Store.Open())
-            accounts = [.. all.Rows("SELECT id, handle, seasonal_events FROM accounts WHERE banned = 0 AND id IS NOT ?", LocalAccount).Select(a => ((long)a[0], (string)a[1], (long)a[2] != 0))];
+            accounts = [.. all.Rows("SELECT id, handle, seasonal_events FROM accounts WHERE banned = 0 AND id IS NOT ?", LocalAccount).Select(a => ((long)a[0], (string)a[1], Locked || (long)a[2] != 0))];
         var counts = new List<HogCount>();
         foreach (var (id, handle, plays) in accounts)
         {

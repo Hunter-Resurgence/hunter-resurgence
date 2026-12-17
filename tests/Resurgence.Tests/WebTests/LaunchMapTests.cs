@@ -394,6 +394,19 @@ public sealed class LaunchMapTests : UiContext
     }
 
     [Fact]
+    public void ALockedEventShowsTheBoxTickedAndFixedWithItsReason()
+    {
+        Services.AddSingleton<IServersService>(new Recording());
+        Services.AddSingleton<ISeasonalEventsService>(new Events(new(true, "halloween_2026", [1], Locked: true)));
+
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#play-events-inline")));
+        Assert.True(cut.Find("#play-events-inline").HasAttribute("checked"));
+        Assert.True(cut.Find("#play-events-inline").HasAttribute("disabled"));
+        Assert.Contains("can't be turned off", cut.Find(".event-switch .locked").TextContent);
+    }
+
+    [Fact]
     public void AFailedSaveTurnsTheSwitchBack()
     {
         Services.AddSingleton<IServersService>(new Recording());

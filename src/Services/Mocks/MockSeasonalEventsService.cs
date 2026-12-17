@@ -1,6 +1,6 @@
 namespace Resurgence.Services.Mocks;
 
-/// <summary>The setting is kept in memory. Mock "events:running" has a Halloween 2026 event on the game's reserves 0, 1, 2, 8 and 9, "event:qualified" the same event with a player who has reached the 30 hogs.</summary>
+/// <summary>The setting is kept in memory. Mock "events:locked" is "events:running" with an event that has no opt-out: the box shows ticked and cannot be changed. Mock "events:running" has a Halloween 2026 event on the game's reserves 0, 1, 2, 8 and 9, "event:qualified" the same event with a player who has reached the 30 hogs.</summary>
 public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEventsService
 {
     static readonly string[] Lanterns = ["turquoise", "hematite", "bronze", "silver", "gold"];
@@ -8,14 +8,16 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
 
     bool play = true;
 
-    bool Running => mock is "events:running" or "event:qualified";
+    bool Running => mock is "events:running" or "event:qualified" or "events:locked";
 
-    public Task<SeasonalEvents> GetAsync() => Task.FromResult(Running ? new SeasonalEvents(play, "halloween_2026", [0, 1, 2, 8, 9]) : new SeasonalEvents(play, null, []));
+    bool Locked => mock == "events:locked";
+
+    public Task<SeasonalEvents> GetAsync() => Task.FromResult(Running ? new SeasonalEvents(play || Locked, "halloween_2026", [0, 1, 2, 8, 9], Locked) : new SeasonalEvents(play, null, []));
 
     /// <summary>Made-up numbers; the panel shows only for the mocks that run the event. The community has 1,240 hogs of the tiers 500 to 2,500, the player 18 of 30 (34 for "event:qualified").</summary>
     public Task<EventPanelData?> PanelAsync(bool fresh = false)
     {
-        if (!Running || !play) return Task.FromResult<EventPanelData?>(null);
+        if (!Running || !(play || Locked)) return Task.FromResult<EventPanelData?>(null);
         var (own, rank, state) = mock == "event:qualified" ? (34, 5, "active") : (18, 9, "available");
         string[] hunters = ["Nightfall", "OldTom", "PumpkinKing", "HogWhisperer", "Ironside", "SilverBullet", "Lantern99", "BigFoot", "RidgeRunner", "Moonshot", "Crowfeather", "Hollow"];
         var rows = hunters.Select((h, i) => new CampaignRow(i + 1, i == rank - 1 ? "MockHunter" : h, i % 3 == 0 ? null : $"avatar-{i + 1}", i < rank - 1 ? 200 - i * 10 : own - (i - rank + 1))).ToArray();

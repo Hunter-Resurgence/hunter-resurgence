@@ -104,6 +104,7 @@
   <data name="Events.Play" xml:space="preserve"><value>Seizoensevenementen spelen</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Het evenement staat voor jou uit: je jachten hebben niets van de inhoud ervan. Zet "Seizoensevenementen spelen" aan om vanaf je volgende jacht mee te doen.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>De instelling kon niet worden opgeslagen. Probeer het opnieuw.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Dit evenement kan niet worden uitgezet.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Evenement {0} openen</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Openen</value></data>
   <data name="Events.Until" xml:space="preserve"><value>tot {0}</value></data>

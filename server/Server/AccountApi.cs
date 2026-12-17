@@ -472,7 +472,7 @@ public static class AccountApi
                 ? Json(200, state.EventStatus(account))
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountEvents").WithSummary("The player's seasonal events setting and the event that runs now")
-            .WithDescription("`{play, event}`: `play` is whether the player plays seasonal events (on by default), `event` the event that runs now as `{name, define, reserves}` (the game's reserve numbers, "
+            .WithDescription("`{play, locked, event}`: `play` is the player's own choice whether he plays seasonal events (on by default; kept while the event is locked), `locked` is true while the configured event has `opt_out` false (every player plays it, `POST` is refused), `event` the event that runs now as `{name, define, reserves}` (the game's reserve numbers, "
                              + "empty for every reserve), or null outside its window or with none set. The launcher shows the event's pictures only while `play` is true.")
             .Produces(200, contentType: "application/json");
 
@@ -504,13 +504,14 @@ public static class AccountApi
             {
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                if (state.Locked) return Refuse(409, "locked", "This event can't be turned off.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
                 if (!form.TryGetValue("play", out var play) || play[0] is not ("1" or "0")) return Refuse(400, "invalid", "This needs play=1 or play=0.");
                 state.Store.SetPlaysEvents(account, play[0] == "1");
                 return Json(200, state.EventStatus(account));
             })
             .WithName("AccountEventsSet").WithSummary("Play seasonal events or not (form `play=1` or `play=0`)")
-            .WithDescription("Stored for the account; the game's next connect carries no event for a player who turned it off (a running hunt keeps the event it started with). Answers like `GET /account/events`.")
+            .WithDescription("Stored for the account; the game's next connect carries no event for a player who turned it off (a running hunt keeps the event it started with). Answers like `GET /account/events`. 409 `locked`, nothing stored, while the event's `opt_out` is false.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/settings", async (HttpContext ctx) =>

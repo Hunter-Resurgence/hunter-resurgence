@@ -5,7 +5,8 @@
 {
     <div class="event-switch">
         @if (Line) { <p>@L["Event.Line", Title(name), Where]</p> }
-        <label><input type="checkbox" class="tick" id="play-events-inline" disabled="@busy" @bind="play" @bind:after="Save" /> @L["Events.Play"]</label>
+        <label><input type="checkbox" class="tick" id="play-events-inline" disabled="@(busy || State.Locked)" @bind="play" @bind:after="Save" /> @L["Events.Play"]</label>
+        @if (State.Locked) { <span class="locked">@L["Events.Locked"]</span> }
         @if (failed) { <span class="error" role="alert">@L["Events.Failed"]</span> }
     </div>
 }
