@@ -36,15 +36,13 @@ public sealed partial class State
     /// <summary>The key of a harvest page that holds its <see cref="ContentRecord"/>: stored with the page, never sent to a client.</summary>
     internal const string ContentKey = "content";
 
-    /// <summary>What a harvest of a client-side species (<see cref="Facts.RawSpeciesKey"/> of its event 3) needs to rebuild the exact animal later, beyond what its page and events keep (coat, seeds, scale, weight, measurements): `species` as the game
+    /// <summary>What a harvest of a client-side species (<see cref="Facts.RawSpeciesKey"/> of its event 3, else <see cref="ShotSpecies"/>) needs to rebuild the exact animal later, beyond what its page and events keep (coat, seeds, scale, weight, measurements): `species` as the game
     /// sent it, `event` (the seasonal event the species belongs to) and, when the server publishes a content list (<see cref="ContentApi.ListFile"/>), `list_sha256` (of its exact bytes) and `packages` (their `name` and `version`) as the server had them at the kill.
     /// A list that cannot be read or parsed leaves out what failed: the harvest is never lost for it. Null for any other harvest.</summary>
-    JsonObject? ContentRecord(JsonObject e3)
+    JsonObject? ContentRecord(Db con, JsonObject e3)
     {
-        if (!Py.IsNum(e3[Facts.RawSpeciesKey]))
-            return null;
-        var raw = Py.L(e3[Facts.RawSpeciesKey]);
-        if (!facts.ClientSpecies.TryGetValue(raw % 100, out var variant))
+        if ((Py.IsNum(e3[Facts.RawSpeciesKey]) ? Py.L(e3[Facts.RawSpeciesKey]) : ShotSpecies(con, e3)) is not { } raw
+            || !facts.ClientSpecies.TryGetValue(raw % 100, out var variant))
             return null;
         var record = new JsonObject { ["species"] = raw, ["event"] = variant.Event };
         if (Content is not { } folder)
@@ -60,6 +58,23 @@ public sealed partial class State
         }
         catch (System.Text.Json.JsonException) { }  // a list the launchers cannot read either: its hash alone
         return record;
+    }
+
+    /// <summary>The client-side species of a harvest event (3) that names none itself (the moose's and the roe deer's kill carries the base species, only their shots name the variant), as the game sent it: from the latest shot (event 1,
+    /// stored with <see cref="Facts.RawSpeciesKey"/> by <see cref="Facts.FoldEvents"/>) of the harvest's animal in the events of <paramref name="con"/>'s account, the account the harvest is stored for (a harvest credited to the member who shot
+    /// the animal reads that member's shots, never the harvester's), since the later of the animal's latest spawn and its hunt's first event (<see cref="AnimalFrom"/>), a non-typical rack's hundreds kept from the harvest.
+    /// Null without such a shot, and for a shot that is no evidence: a key whose value is not a client-side species, whose stored species is not that species' base, or whose base is not the harvest's own (a row that is malformed or older than the
+    /// key's stripping is never believed, and never throws).</summary>
+    long? ShotSpecies(Db con, JsonObject e3)
+    {
+        if (!TryKey(e3["extended_species"], out var harvested) || !Py.IsNum(e3["individual"]) || !facts.ClientSpecies.Values.Any(v => v.Base == harvested % 100))
+            return null;
+        if (con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND body = ?", e3["individual"], Py.Dumps(e3)) is not long at)
+            return null;
+        var row = con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 1 AND individual = ?1 AND id < ?2 AND id > " + AnimalFrom + " ORDER BY id DESC LIMIT 1", e3["individual"], at).FirstOrDefault();
+        if (row is null || Parse(row[0]) is not { } shot || !TryKey(shot[Facts.RawSpeciesKey], out var kin) || !TryKey(shot["species"], out var folded) || !facts.ClientSpecies.TryGetValue(kin % 100, out var variant))
+            return null;
+        return folded - 1 == variant.Base && harvested % 100 == variant.Base ? harvested - variant.Base + variant.Id : null;
     }
 
     /// <summary>The base species of a species id (a client-side variant is its base, a non-typical rack's hundreds kept; any other id as it is).</summary>

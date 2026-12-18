@@ -179,7 +179,7 @@ public sealed partial class State
     /// *next* heartbeat and its gold (update 15, new balance) in this one; a photo request (event 4) gets its upload URL
     /// (update 11) right away. An item consumed (event 6) loses `quantity` units (a negative quantity
     /// refills); at 0 (a consumable never goes below it) a stack moves to slot 0 like the client's record and stays until the next connect: the game's own report of it with quantity 0 deletes it when <paramref name="dropsWhenUsedUp"/> names it (<see cref="DropUsedUp"/>).
-    /// uploadUrl(photo_id, part) builds the local upload URL. harvestPage(event3, spawn_event7, expedition_id,
+    /// uploadUrl(photo_id, part) builds the local upload URL. harvestPage(con, event3, spawn_event7, expedition_id,
     /// reserve_id, score, score_type) builds the /game/user/harvest/&lt;kill_id&gt; reply stored for the kill, in the
     /// latest expedition. trophy(event3, spawn_event7, event22, last_hit) returns (score, score_type, css).
     /// ammoCheck(hit, species, coat, hunt event) returns (toast update, notice message, why) for a non-permitted hit, else null: the toast comes
@@ -197,7 +197,7 @@ public sealed partial class State
     /// A photo request (event 4) past the <see cref="PhotosPerHunt"/> the account made since its latest hunt's first event (<see cref="HuntPhotoRequests"/>) gets no row and no link but the photo discard (update 12, with the request's hash), which the game
     /// answers by dropping the pending photo; photosRefused gets the cap's text.</summary>
     public static JsonArray Heartbeat(Db con, double now, JsonArray events, Func<long, string, string> uploadUrl,
-                                      Func<JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage,
+                                      Func<Db, JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage,
                                       Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
                                       Func<JsonObject, JsonNode?, JsonNode?, HuntRule, (JsonObject Toast, string Message, Unethical Why)?> ammoCheck,
                                       Func<Db, JsonObject, JsonObject?, List<JsonObject>> skillUpdates, JsonNode? dogSkills, Func<long, bool> isDog,
@@ -403,7 +403,7 @@ public sealed partial class State
     /// `spawn` stands in for the animal's spawn event when the account's own events have none.</summary>
     static JsonObject StoreHarvest(Db con, JsonObject e, Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
                              Func<JsonObject, JsonNode?, JsonNode?, HuntRule, (JsonObject Toast, string Message, Unethical Why)?> ammoCheck,
-                             Func<JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage, double gmMultiplier, long? gmEvent, Action<JsonObject> gold, JsonObject? spawn = null, bool queue = true)
+                             Func<Db, JsonObject, JsonObject, JsonNode?, JsonNode?, JsonNode?, string?, JsonObject> harvestPage, double gmMultiplier, long? gmEvent, Action<JsonObject> gold, JsonObject? spawn = null, bool queue = true)
     {
         var harvest = Py.Dumps(e);
         var killId = NextKillId(con);
@@ -414,7 +414,7 @@ public sealed partial class State
         css = Py.Round(css * gmMultiplier, 1);  // the confirm-kill screen's "Reward" is round(css): the bonus shows there as it is paid
         var expedition = con.Rows("SELECT id, reserve FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").FirstOrDefault();
         con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, ?, ?)", killId, Py.Dumps(harvestPage(
-            e, e7, Py.FromSql(expedition?[0]), Py.FromSql(expedition?[1]), score, scoreType)));
+            con, e, e7, Py.FromSql(expedition?[0]), Py.FromSql(expedition?[1]), score, scoreType)));
         Aggregates.OnHarvest(con, killId);
         // a harvest in a hunt that already closed (a heartbeat after its close): its statistics are counted again
         con.Exec("UPDATE expeditions SET stats = NULL WHERE account_id = $a AND id = ? AND end_ts IS NOT NULL", Py.FromSql(expedition?[0]));
@@ -3207,10 +3207,10 @@ public sealed partial class State
                 con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, ?, ?, 0, ?, ?)", NextId(con, "items", "guid"), id, Py.Dumps(new JsonObject { [CLONE] = "launch" }), lodgeBox);
     }
 
-    JsonObject HarvestPage(JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType)
+    JsonObject HarvestPage(Db con, JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType)
     {
         var page = HarvestPageOf(e3, spawn, expeditionId, reserveId, score, scoreType);
-        if (ContentRecord(e3) is { } content) page[ContentKey] = content;
+        if (ContentRecord(con, e3) is { } content) page[ContentKey] = content;
         return page;
     }
 
