@@ -845,8 +845,9 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void TheVariantOfAShotCountsWhateverHeartbeatCarriesTheKillAndOnlyForThatAnimalSinceItsLatestSpawn()
+    public void TheVariantOfAShotCountsWhateverHeartbeatCarriesTheKillAndOnlyForThatAnimalInItsHuntSinceItsLatestSpawn()
     {
+        Connect(null);
         Publish(PackageList);
         const string Shot = """{"event": 1, "individual": 9, "species": 64, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 1, "animal_state": 3}""";
         const string Spawn = """{"event": 7, "individual": 9, "species": 8, "gender": 0, "weight_grams": 90000, "texture": 0}""";
@@ -854,7 +855,52 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         state.HeartbeatReply(ACC, Events(O(Spawn), O(Shot)));
         state.HeartbeatReply(ACC, Events(O(Kill9)));  // the kill in a heartbeat of its own
         state.HeartbeatReply(ACC, Events(O(Spawn), O(Kill9)));  // the same individual id spawns again as a plain moose: the old shot is not its shot
-        Assert.Equal([Record("63", Packages), "none"], [Content(ACC, 1), Content(ACC, 2)]);
+        Connect(null);  // a new hunt: the same individual id, no sighting of it yet, is not the animal of the old hunt
+        state.HeartbeatReply(ACC, Events(O(Kill9)));
+        Assert.Equal([Record("63", Packages), "none", "none"], [Content(ACC, 1), Content(ACC, 2), Content(ACC, 3)]);
+    }
+
+    [Fact]
+    public void AShotThatIsNoEvidenceOfTheVariantIsNeverBelievedAndNeverFailsTheHarvest()
+    {
+        Publish(PackageList);
+        const string Kill = """{"event": 3, "individual": 4, "extended_species": 8, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1}""";
+        // a kind sent as text is stored as its number: the key it carries is dropped like any other
+        state.HeartbeatReply(ACC, Events(O("""{"event": "1", "individual": 4, "species": 9, "client_species": 62, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 1, "animal_state": 3}"""), O(Kill)));
+        using var con = state.Store.Open(ACC);
+        Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 1 AND body NOT LIKE '%client_species%'"));
+        // rows the server's own writes never make: a key that is no number, a species that is not the key's base, a key that is no client-side species, a key of another species' variant (the reindeer's on a moose)
+        long id = 5;
+        foreach (var body in new[] { """{"event":1,"species":9,"client_species":"abc"}""", """{"event":1,"species":12,"client_species":63}""", """{"event":1,"species":9,"client_species":{"a":1}}""", """{"event":1,"species":"9","client_species":63}""", """{"event":1,"species":9,"client_species":99}""", """{"event":1,"species":9,"client_species":62}""" })
+        {
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 1, ?, 1)", body.Replace("\"event\":1", $"\"event\":1,\"individual\":{id}"));
+            state.HeartbeatReply(ACC, Events(O(Kill.Replace("\"individual\": 4", $"\"individual\": {id++}"))));
+        }
+        Assert.Equal(Enumerable.Repeat("none", 7), Enumerable.Range(1, 7).Select(k => Content(ACC, k)));
+    }
+
+    [Fact]
+    public void AHarvestCreditedToTheShooterReadsTheShootersShotsOnlyWhateverTheHarvesterClaimed()
+    {
+        Publish(PackageList);
+        state.HostGame(ACC, "host-session", Encoding.UTF8.GetBytes($"{Together}&name=Camp&max_players=3"));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var id = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        Assert.Null(state.JoinGame(MATE, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={id}&loadout_id=0")).Error);
+        string Spawn(int individual) => $$"""{"event": 7, "individual": {{individual}}, "species": 8, "gender": 0, "weight_grams": 90000, "texture": 0}""";
+        string Shot(int individual, int species) => $$"""{"event": 1, "individual": {{individual}}, "species": {{species}}, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 1, "animal_state": 3}""";
+        string Kill(int individual) => $$"""{"event": 3, "individual": {{individual}}, "extended_species": 8, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1}""";
+        // the harvester hit the animal as the variant first, the shooter last as the plain moose: a plain moose
+        state.HeartbeatReply(ACC, Events(O(Spawn(9)), O(Shot(9, 64))));
+        state.HeartbeatReply(MATE, Events(O(Spawn(9)), O(Shot(9, 9))));
+        state.HeartbeatReply(ACC, Events(O(Kill(9))));
+        // the harvester hit it plain first, the shooter last as the variant: the shooter's
+        state.HeartbeatReply(ACC, Events(O(Spawn(10)), O(Shot(10, 9))));
+        state.HeartbeatReply(MATE, Events(O(Spawn(10)), O(Shot(10, 64))));
+        state.HeartbeatReply(ACC, Events(O(Kill(10))));
+        Assert.Equal(["none", Record("63", Packages)], [Content(MATE, 1), Content(MATE, 2)]);
+        using var con = state.Store.Open(ACC);
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));
     }
 
     [Fact]
