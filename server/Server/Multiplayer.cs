@@ -855,6 +855,8 @@ public sealed partial class State
     /// Returns the harvest's event id in this account and its update 6 (the score), for the harvester.</summary>
     (long Id, JsonObject Score) CreditHarvest(Db theirs, JsonObject e3, JsonObject e7, JsonObject e22)
     {
+        e3 = (JsonObject)e3.DeepClone();  // the harvester's own copy is looked up by its body: the species of the shooter's shots is put on the shooter's copy only
+        NoteShotSpecies(theirs, e3);
         var now = Clock();
         if (e22.Count > 0)
             theirs.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 22, ?, ?)", Py.Dumps(e22), now);

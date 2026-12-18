@@ -750,14 +750,14 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     [Fact]
     public void AScoredHarvestOfTheVariantScoresAndPaysAsItsBase()
     {
-        string Scored(long who, int individual, int spawn, int extended)
+        string Scored(long who, int individual, int spawn, int extended, int shot = -1)
         {
             var antler = """{"circumference_h1": 200, "circumference_h2": 180, "circumference_h3": 160, "circumference_h4": 140, "palm_length": 300, "palm_width": 200, "brow_palm_width": 100, "top_palm_width": 100, "top_palm_length": 100, "nof_points_excluding_brows": 6, "nof_brow_points": 2, "points": [{"length": 60000, "type": 0}, {"length": 300, "type": 1}, {"length": 300, "type": 2}, {"length": 300, "type": 3}]}""";
             var trophy = O($$"""{"event": 22, "individual": {{individual}}, "greatest_spread": 900, "tip_to_tip_spread": 800, "inside_spread_of_main_beams": 700, "weight": 9000, "volume": 200000, "color": 2, "pearling": 1, "coronets": 1, "age_rings": 1, "horn_curve": 1}""");
             (trophy["left_antler"], trophy["right_antler"]) = (O(antler), O(antler));
             state.HeartbeatReply(who, Events(
                 O($$"""{"event": 7, "individual": {{individual}}, "species": {{spawn}}, "gender": 0, "weight_grams": 200000, "texture": 83, "feature": 200000000}"""), trophy,
-                O($$"""{"event": 1, "individual": {{individual}}, "species": {{spawn + 1}}, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 8388610, "animal_state": 3, "pose": 2, "player_x": 1, "player_z": 2}"""),
+                O($$"""{"event": 1, "individual": {{individual}}, "species": {{(shot < 0 ? spawn : shot) + 1}}, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 8388610, "animal_state": 3, "pose": 2, "player_x": 1, "player_z": 2}"""),
                 O($$"""{"event": 3, "individual": {{individual}}, "extended_species": {{extended}}, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": {{individual}}}""")));
             var update = Reply(state.HeartbeatReply(who, Events()))["updates"]!.AsArray().Single(u => Py.Eq(u!["update"], 6) && Py.Eq(u["individual"], individual))!;  // the kill's score arrives with the next heartbeat
             var page = Reply(state.HarvestReply(who, individual)!);
@@ -767,6 +767,12 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.StartsWith("18 83 ", variant);  // the page names the base species and keeps the coat
         Assert.Equal(plain, variant);  // the same measurements, the same score
         Assert.NotEqual("0", variant.Split(' ')[2]);  // and it is a score
+        // the game reports the moose's spawn and kill as the base species and only the shot as the variant: the same
+        var (moose, plainMoose) = (Scored(ACC, 2, 8, 8, shot: 63), Scored(MATE, 2, 8, 8));
+        Assert.Equal(plainMoose, moose);
+        Assert.StartsWith("8 83 ", moose);
+        using var con = state.Store.Open(ACC);
+        Assert.Contains("\"species\":63", (string)con.Scalar("SELECT json_extract(body, '$.content') FROM harvests WHERE account_id = $a AND kill_id = 2")!);
     }
 
     // ---- the harvest's content record (docs/server.md#client-side-species): what a kill of a client-side species was, kept in its page for the operator and never sent
@@ -820,19 +826,35 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         Connect(null);
         Publish(PackageList);
-        Kill(ACC, 1, 63, 92, shotSpecies: 63);
-        Kill(ACC, 2, 64, 94, shotSpecies: 64, extended: 164);  // a non-typical rack: kept as sent
-        Kill(ACC, 3, 63, 0);
-        Assert.Equal([Record("63", Packages), Record("164", Packages), Record("63", Packages)], [Content(ACC, 1), Content(ACC, 2), Content(ACC, 3)]);
+        // the game reports the spawn and the kill of both as the base species; only the shot names the variant
+        Kill(ACC, 1, 8, 92, shotSpecies: 63);
+        Kill(ACC, 2, 11, 94, shotSpecies: 64, extended: 111);  // a non-typical rack: its hundreds come from the kill
+        Kill(ACC, 3, 8, 0, shotSpecies: 63);
+        Kill(ACC, 4, 8, 0);  // a plain moose: no record
+        Kill(ACC, 5, 8, 0, shotSpecies: 64);  // a shot of the roe deer variant on a moose animal: not the kill's species, no record
+        Assert.Equal([Record("63", Packages), Record("164", Packages), Record("63", Packages), "none", "none"], [Content(ACC, 1), Content(ACC, 2), Content(ACC, 3), Content(ACC, 4), Content(ACC, 5)]);
         using var con = state.Store.Open(ACC);
-        Assert.Equal("8 111 8", string.Join(" ", con.Rows("SELECT species FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => r[0])));
-        Assert.Equal("7:8 1:9 3:8 7:11 1:12 3:111 7:8 1:9 3:8", Stored(ACC));
+        Assert.Equal("8 111 8 8 8", string.Join(" ", con.Rows("SELECT species FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => r[0])));
+        Assert.Equal("7:8 1:9 3:8 7:11 1:12 3:111 7:8 1:9 3:8 7:8 1:9 3:8 7:8 1:12 3:8", Stored(ACC));
         var slots = string.Join(",", Enumerable.Range(1, 3).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
         PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}"""));
         Assert.Equal([63L, 64, 63], Shown(state.LodgesReply(ACC, content: true)));  // the record decides, whatever the coat
         Assert.Equal([8L, 11, 8], Shown(state.LodgesReply(ACC)));
         var plain = Reply(state.LodgesReply(ACC))[0]!["animal_slots"]!.AsArray().Select(s => s!["trophy_details"]!).ToArray();
         Assert.Equal(["0 moose_male_dif.dds", "0 roe_deer_male_DIF.dds"], plain.Take(2).Select(d => $"{Py.L(d["texture_id"])} {(string?)d["base_texture"]}"));  // a game without the content gets the plain coat of the species
+    }
+
+    [Fact]
+    public void TheVariantOfAShotCountsWhateverHeartbeatCarriesTheKillAndOnlyForThatAnimalSinceItsLatestSpawn()
+    {
+        Publish(PackageList);
+        const string Shot = """{"event": 1, "individual": 9, "species": 64, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 1, "animal_state": 3}""";
+        const string Spawn = """{"event": 7, "individual": 9, "species": 8, "gender": 0, "weight_grams": 90000, "texture": 0}""";
+        const string Kill9 = """{"event": 3, "individual": 9, "extended_species": 8, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1}""";
+        state.HeartbeatReply(ACC, Events(O(Spawn), O(Shot)));
+        state.HeartbeatReply(ACC, Events(O(Kill9)));  // the kill in a heartbeat of its own
+        state.HeartbeatReply(ACC, Events(O(Spawn), O(Kill9)));  // the same individual id spawns again as a plain moose: the old shot is not its shot
+        Assert.Equal([Record("63", Packages), "none"], [Content(ACC, 1), Content(ACC, 2)]);
     }
 
     [Fact]
@@ -864,10 +886,15 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
             O($$"""{"event": 3, "individual": {{individual}}, "extended_species": {{species}}, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1{{extra}}}""")));
         Harvest(1, 18, """, "client_species": 62, "content": {"species": 62}""");
         Harvest(2, 62, """, "client_species": 7""");
+        state.HeartbeatReply(ACC, Events(O("""{"event": 7, "individual": 3, "species": 8, "gender": 0, "weight_grams": 90000, "texture": 0}"""),
+                                         O("""{"event": 1, "individual": 3, "species": 9, "client_species": 63, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 1, "animal_state": 3}"""),
+                                         O("""{"event": 3, "individual": 3, "extended_species": 8, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1}""")));
+        Assert.Equal("none", Content(ACC, 3));  // nor is a plain shot, whatever its event says
         Assert.Equal("none", Content(ACC, 1));  // a plain kill is no kill of the content species, whatever its event says
         Assert.Equal("""{"species":62,"event":"christmas"}""", Content(ACC, 2));  // the species is the one the game sent, and no list is published yet
         using var con = state.Store.Open(ACC);
         Assert.DoesNotContain("client_species", (string)con.Scalar("SELECT body FROM events WHERE account_id = $a AND event = 3 ORDER BY id LIMIT 1")!);
+        Assert.DoesNotContain("client_species", (string)con.Scalar("SELECT body FROM events WHERE account_id = $a AND event = 1 ORDER BY id LIMIT 1")!);
     }
 
     [Fact]
@@ -993,6 +1020,22 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         using var after = state.Store.Open(ACC);
         Assert.Equal(1L, after.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));  // the restored trophy is no harvest of this server: no record
         Assert.Equal(18L, Py.L(JsonNode.Parse((string)after.Scalar("SELECT node FROM trophies WHERE account_id = $a AND id = '5'")!)!["species"]));
+    }
+
+    [Fact]
+    public void AMooseShotAsTheVariantByTheShooterGivesHisHarvestTheRecordWhoeverHarvestedIt()
+    {
+        Publish(PackageList);
+        state.HostGame(ACC, "host-session", Encoding.UTF8.GetBytes($"{Together}&name=Camp&max_players=3"));
+        state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var id = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        Assert.Null(state.JoinGame(MATE, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={id}&loadout_id=0")).Error);
+        const string Spawn = """{"event": 7, "individual": 9, "species": 8, "gender": 0, "weight_grams": 90000, "texture": 0}""";
+        state.HeartbeatReply(MATE, Events(O(Spawn), O("""{"event": 1, "individual": 9, "species": 64, "weapon_id": 5, "ammunition_id": 10, "distance_cms": 5000, "organ1": 17, "organ2": 1, "animal_state": 3}""")));
+        state.HeartbeatReply(ACC, Events(O(Spawn), O("""{"event": 3, "individual": 9, "extended_species": 8, "scale": 1.0, "trophy_integrity": 100000, "antlers_seed": 1}""")));
+        Assert.Equal(Record("63", Packages), Content(MATE, 1));
+        using var con = state.Store.Open(ACC);
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM harvests WHERE account_id = $a"));
     }
 
     [Fact]

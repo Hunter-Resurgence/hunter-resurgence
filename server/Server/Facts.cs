@@ -102,25 +102,27 @@ public sealed class Facts
     public long Folded(long species) => species >= 0 && ClientSpecies.TryGetValue(species % 100, out var v) ? species - species % 100 + v.Base : species;
 
     /// <summary>The event kinds' species fields of a heartbeat's events (1 `species`, the catalogue id + 1; 3 `extended_species`; 7 `species`; 36 `species_id`) folded in place (<see cref="Folded"/>): what is stored is the base species.
-    /// A harvest (event 3) whose species was folded keeps the species as the game sent it under <see cref="RawSpeciesKey"/> (the client never sends that key: one it sends is dropped), which the harvest page's `content` record is made from.</summary>
+    /// A harvest (event 3) or a shot (event 1) whose species was folded keeps the species as the game sent it under <see cref="RawSpeciesKey"/> (the client never sends that key: one it sends is dropped), which the harvest page's `content` record is made from
+    /// (the game reports the moose's and the roe deer's kill under the base species and only their shots under the variant: <see cref="State.NoteShotSpecies"/>).</summary>
     public void FoldEvents(JsonArray events)
     {
         if (ClientSpecies.Count == 0) return;
         foreach (var e in events.OfType<JsonObject>())
         {
-            var (key, plus) = Py.IsNum(e["event"]) ? Py.L(e["event"]) switch { 1 => ("species", 1L), 3 => ("extended_species", 0L), 7 => ("species", 0L), 36 => ("species_id", 0L), _ => (null, 0L) } : (null, 0L);
-            var harvest = key == "extended_species";
-            if (harvest) e.Remove(RawSpeciesKey);
+            var kind = Py.IsNum(e["event"]) ? Py.L(e["event"]) : -1;
+            (string? key, long plus) = kind switch { 1 => ("species", 1L), 3 => ("extended_species", 0L), 7 => ("species", 0L), 36 => ("species_id", 0L), _ => (null, 0L) };
+            var keeps = kind is 1 or 3;
+            if (keeps) e.Remove(RawSpeciesKey);
             if (key is not null && Py.IsNum(e[key]))
             {
                 var (raw, folded) = (Py.L(e[key]) - plus, Folded(Py.L(e[key]) - plus));
-                if (harvest && folded != raw) e[RawSpeciesKey] = raw;
+                if (keeps && folded != raw) e[RawSpeciesKey] = raw;
                 e[key] = folded + plus;
             }
         }
     }
 
-    /// <summary>The key of a harvest event (3) that holds the species the game sent when it was a client-side species (<see cref="FoldEvents"/>), whole as sent (a non-typical rack's hundreds kept).</summary>
+    /// <summary>The key of a harvest event (3) or a shot event (1) that holds the species the game sent when it was a client-side species (<see cref="FoldEvents"/>), whole as sent (a non-typical rack's hundreds kept).</summary>
     public const string RawSpeciesKey = "client_species";
 
     /// <summary>The species field <paramref name="key"/> of <paramref name="node"/> as its base species, in place: a client-side species (<see cref="Folded"/>), or a species a mount model stands for with the coat in <paramref name="coatKey"/>

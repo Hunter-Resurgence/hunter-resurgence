@@ -228,6 +228,8 @@ public sealed partial class State
         {
             if (node is not JsonObject e) continue;
             JsonNode? species = null;
+            if (Is(e["event"], 3))
+                NoteShotSpecies(con, e);  // before the harvest is stored: the kill's stored body is what finds its hits
             var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], Py.Dumps(e), now);
             if (Is(e["event"], 3) && credit?.Invoke(con, e, eventId, updates) == true)
             {

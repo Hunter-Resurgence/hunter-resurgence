@@ -36,7 +36,7 @@ public sealed partial class State
     /// <summary>The key of a harvest page that holds its <see cref="ContentRecord"/>: stored with the page, never sent to a client.</summary>
     internal const string ContentKey = "content";
 
-    /// <summary>What a harvest of a client-side species (<see cref="Facts.RawSpeciesKey"/> of its event 3) needs to rebuild the exact animal later, beyond what its page and events keep (coat, seeds, scale, weight, measurements): `species` as the game
+    /// <summary>What a harvest of a client-side species (<see cref="Facts.RawSpeciesKey"/> of its event 3, <see cref="NoteShotSpecies"/>) needs to rebuild the exact animal later, beyond what its page and events keep (coat, seeds, scale, weight, measurements): `species` as the game
     /// sent it, `event` (the seasonal event the species belongs to) and, when the server publishes a content list (<see cref="ContentApi.ListFile"/>), `list_sha256` (of its exact bytes) and `packages` (their `name` and `version`) as the server had them at the kill.
     /// A list that cannot be read or parsed leaves out what failed: the harvest is never lost for it. Null for any other harvest.</summary>
     JsonObject? ContentRecord(JsonObject e3)
@@ -60,6 +60,23 @@ public sealed partial class State
         }
         catch (System.Text.Json.JsonException) { }  // a list the launchers cannot read either: its hash alone
         return record;
+    }
+
+    /// <summary>A harvest event (3) of the moose or the roe deer variant carries the base species like any other kill of those two: only the shots of the animal (event 1, stored with <see cref="Facts.RawSpeciesKey"/> by <see cref="Facts.FoldEvents"/>)
+    /// name the variant. The species of the animal's latest shot since its latest spawn in the account's events is put under <see cref="Facts.RawSpeciesKey"/> of the harvest, a non-typical rack's hundreds kept from the harvest,
+    /// before the event is stored, so <see cref="ContentRecord"/> reads it as it reads a kill that names the variant itself. Nothing is put when the harvest has the key already, when no such shot is stored,
+    /// or when the shot's species is not the harvest's own (the harvest's species is stored as its base, the shot's folded species is that base's catalogue id + 1).</summary>
+    internal static void NoteShotSpecies(Db con, JsonObject e3)
+    {
+        if (e3.ContainsKey(Facts.RawSpeciesKey) || !Py.IsNum(e3["extended_species"]) || !Py.IsNum(e3["individual"]))
+            return;
+        var shot = con.Rows("SELECT json_extract(body, '$.client_species'), json_extract(body, '$.species') FROM events WHERE account_id = $a AND event = 1 AND individual = ?1"
+                            + " AND id > COALESCE((SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1), 0) ORDER BY id DESC LIMIT 1", e3["individual"]).FirstOrDefault();
+        if (shot is null || shot[0] is DBNull || shot[1] is DBNull)
+            return;
+        var (kin, folded, harvested) = (Convert.ToInt64(shot[0]), Convert.ToInt64(shot[1]) - 1, Py.L(e3["extended_species"]));
+        if (harvested % 100 == folded)
+            e3[Facts.RawSpeciesKey] = harvested - folded + kin;
     }
 
     /// <summary>The base species of a species id (a client-side variant is its base, a non-typical rack's hundreds kept; any other id as it is).</summary>
