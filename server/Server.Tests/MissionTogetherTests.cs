@@ -166,7 +166,7 @@ public class MissionTogetherMpTests : MissionTestBase
     [InlineData(true)]
     public void TestAHarvestOfAnAnimalTheShooterShotAsTheVariantIsJudgedOnTheShootersHitsAsAPlainOneIs(bool variant)
     {
-        state = New($"tg-variant-{variant}.db", Catalogue(["Harvest a Test Deer with the Test Carbine"], ", \"species\": [1], \"reserves\": [2]"), facts: VariantFacts());
+        state = New($"tg-variant-{variant}.db", Catalogue(["Harvest a Test Deer using permitted ammunition"], ", \"species\": [1], \"reserves\": [2]"), permitted: [52], facts: VariantFacts());
         foreach (var (id, handle) in new[] { (HOST, "host"), (GUEST, "guest") })
             state.CreateAccount(id, handle);
         state.HostGame(HOST, "host-session", Encoding.UTF8.GetBytes($"{Start}&name=Camp&max_players=2"));
@@ -176,15 +176,15 @@ public class MissionTogetherMpTests : MissionTestBase
         foreach (var id in new[] { HOST, GUEST })
             state.MissionCall(id, "activate_all_available", []);
         string Kept() { using var con = state.Store.Open(HOST); return string.Join(",", JsonNode.Parse((string)con.Scalar("SELECT kept FROM missions WHERE account_id = $a AND mission_id = 1")!)!.AsArray()); }
-        void Harvest(int individual, int weapon)
+        void Harvest(int individual, int ammunition)
         {
             var spawn = O($$"""{"event": 7, "individual": {{individual}}, "species": 1, "gender": 0, "weight_grams": 90000, "texture": 0, "special": 0}""");
-            Beat(GUEST, spawn, O($$"""{"event": 1, "individual": {{individual}}, "weapon_id": {{weapon}}, "ammunition_id": 52, "distance_cms": 15000, "organ1": 33, "organ2": 6, "animal_state": 3, "location": 0, "scope_id": -1, "pose": 2048, "species": {{(variant ? 63 : 2)}}, "x": 0, "z": 0}"""));
+            Beat(GUEST, spawn, O($$"""{"event": 1, "individual": {{individual}}, "weapon_id": 50, "ammunition_id": {{ammunition}}, "distance_cms": 15000, "organ1": 33, "organ2": 6, "animal_state": 3, "location": 0, "scope_id": -1, "pose": 2048, "species": {{(variant ? 63 : 2)}}, "x": 0, "z": 0}"""));
             Beat(HOST, spawn.DeepClone(), O($$"""{"event": 3, "individual": {{individual}}, "extended_species": 1, "harvest_value": 100000, "trophy_integrity": 100000}"""));
         }
-        Harvest(1, 51);  // the shooter's hit was with another weapon: the objective is not met, which only his hits say
+        Harvest(1, 53);  // an ammunition the species does not permit: the kill is judged on the shooter's hit (the body-based score path), so the objective is not met
         Assert.Equal("", Kept());
-        Harvest(2, 50);
+        Harvest(2, 52);
         Assert.Equal("0", Kept());
     }
 }

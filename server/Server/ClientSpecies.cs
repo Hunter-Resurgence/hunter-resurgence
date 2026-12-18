@@ -67,17 +67,14 @@ public sealed partial class State
     /// key's stripping is never believed, and never throws).</summary>
     long? ShotSpecies(Db con, JsonObject e3)
     {
-        if (!Py.IsNum(e3["extended_species"]) || !Py.IsNum(e3["individual"]))
-            return null;
-        var harvested = Py.L(e3["extended_species"]);
-        if (!facts.ClientSpecies.Values.Any(v => v.Base == harvested % 100))
+        if (!TryKey(e3["extended_species"], out var harvested) || !Py.IsNum(e3["individual"]) || !facts.ClientSpecies.Values.Any(v => v.Base == harvested % 100))
             return null;
         if (con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND body = ?", e3["individual"], Py.Dumps(e3)) is not long at)
             return null;
         var row = con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 1 AND individual = ?1 AND id < ?2 AND id > " + AnimalFrom + " ORDER BY id DESC LIMIT 1", e3["individual"], at).FirstOrDefault();
-        if (row is null || Parse(row[0]) is not { } shot || !Py.IsNum(shot[Facts.RawSpeciesKey]) || !Py.IsNum(shot["species"]) || !facts.ClientSpecies.TryGetValue(Py.L(shot[Facts.RawSpeciesKey]) % 100, out var variant))
+        if (row is null || Parse(row[0]) is not { } shot || !TryKey(shot[Facts.RawSpeciesKey], out var kin) || !TryKey(shot["species"], out var folded) || !facts.ClientSpecies.TryGetValue(kin % 100, out var variant))
             return null;
-        return Py.L(shot["species"]) - 1 == variant.Base && harvested % 100 == variant.Base ? harvested - variant.Base + variant.Id : null;
+        return folded - 1 == variant.Base && harvested % 100 == variant.Base ? harvested - variant.Base + variant.Id : null;
     }
 
     /// <summary>The base species of a species id (a client-side variant is its base, a non-typical rack's hundreds kept; any other id as it is).</summary>

@@ -855,6 +855,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         state.HeartbeatReply(ACC, Events(O(Spawn), O(Shot)));
         state.HeartbeatReply(ACC, Events(O(Kill9)));  // the kill in a heartbeat of its own
         state.HeartbeatReply(ACC, Events(O(Spawn), O(Kill9)));  // the same individual id spawns again as a plain moose: the old shot is not its shot
+        state.HeartbeatReply(ACC, Events(O(Shot)));  // a variant shot after that spawn: the last shot of the animal is the variant's
         Connect(null);  // a new hunt: the same individual id, no sighting of it yet, is not the animal of the old hunt
         state.HeartbeatReply(ACC, Events(O(Kill9)));
         Assert.Equal([Record("63", Packages), "none", "none"], [Content(ACC, 1), Content(ACC, 2), Content(ACC, 3)]);
@@ -871,12 +872,12 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 1 AND body NOT LIKE '%client_species%'"));
         // rows the server's own writes never make: a key that is no number, a species that is not the key's base, a key that is no client-side species, a key of another species' variant (the reindeer's on a moose)
         long id = 5;
-        foreach (var body in new[] { """{"event":1,"species":9,"client_species":"abc"}""", """{"event":1,"species":12,"client_species":63}""", """{"event":1,"species":9,"client_species":{"a":1}}""", """{"event":1,"species":"9","client_species":63}""", """{"event":1,"species":9,"client_species":99}""", """{"event":1,"species":9,"client_species":62}""" })
+        foreach (var body in new[] { """{"event":1,"species":9,"client_species":"abc"}""", """{"event":1,"species":12,"client_species":63}""", """{"event":1,"species":9,"client_species":{"a":1}}""", """{"event":1,"species":"9","client_species":63}""", """{"event":1,"species":9,"client_species":99}""", """{"event":1,"species":9,"client_species":62}""", """{"event":1,"species":9,"client_species":9223372036854775808}""", """{"event":1,"species":9,"client_species":63.5}""" })
         {
             con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 1, ?, 1)", body.Replace("\"event\":1", $"\"event\":1,\"individual\":{id}"));
             state.HeartbeatReply(ACC, Events(O(Kill.Replace("\"individual\": 4", $"\"individual\": {id++}"))));
         }
-        Assert.Equal(Enumerable.Repeat("none", 7), Enumerable.Range(1, 7).Select(k => Content(ACC, k)));
+        Assert.Equal(Enumerable.Repeat("none", 9), Enumerable.Range(1, 9).Select(k => Content(ACC, k)));
     }
 
     [Fact]
