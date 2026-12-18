@@ -47,19 +47,38 @@ public class FactsTests
         Assert.Contains(message, e.Message);
     }
 
-    // the community server's own coats (83 to 89) are named in the kill page's tables and belong to no event's rules: no event of the shipped facts calls them possessed or normal
+    // the community server's own coats (83 to 94) are named in the kill page's tables and belong to no event's rules: no event of the shipped facts calls them possessed or normal
     [Fact]
     public void TheCommunityCoatsAreNamedAndProveNothingAboutAnyShippedEvent()
     {
         var facts = Facts.Default;
-        foreach (var coat in Enumerable.Range(83, 7))
+        long[] coats = [.. Enumerable.Range(83, 8), 92, 94];
+        foreach (var coat in coats)
         {
-            Assert.True(facts.Textures.TryGetValue(coat, out var texture));
+            Assert.True(facts.Textures.TryGetValue((int)coat, out var texture));
             Assert.True(facts.Labels.ContainsKey("animal_texture_" + texture));
-            foreach (var species in new long[] { 14, 18 })
+            foreach (var species in new long[] { 8, 11, 14, 18 })
                 Assert.Null(facts.Proves(System.Text.Json.Nodes.JsonValue.Create(species), System.Text.Json.Nodes.JsonValue.Create(coat), out _));
         }
-        Assert.Equal(["midnight", "nordic", "frost", "royal", "hearth", "evergreen", "solstice"], Enumerable.Range(83, 7).Select(c => facts.Textures[c]));
+        Assert.Equal(["midnight", "nordic", "frost", "royal", "hearth", "evergreen", "solstice", "clarice", "rime", "snowy_spruce"], coats.Select(c => facts.Textures[(int)c]));
+        Assert.Equal(["Clarice", "Rime", "Snowy Spruce"], new[] { 90, 92, 94 }.Select(c => (string)facts.Labels["animal_texture_" + facts.Textures[c]]!));
+    }
+
+    // a game without the event's content sees a content coat as the species' plain one; the moose has a body per gender, so the plain texture is the gender's
+    [Fact]
+    public void AViewerWithoutTheContentGetsTheSpeciesPlainTextureOfTheAnimalsGender()
+    {
+        string Plain(int species, int coat, int gender)
+        {
+            var details = new System.Text.Json.Nodes.JsonObject { ["species"] = species, ["texture_id"] = coat, ["gender"] = gender, ["base_texture"] = "coat.dds", ["fur_texture"] = "fur.dds" };
+            Facts.Default.ForViewer(details, content: false);
+            return $"{details["texture_id"]} {details["base_texture"]} {details["fur_texture"]}".TrimEnd();
+        }
+        Assert.Equal("0 moose_male_dif.dds", Plain(8, 92, 0));
+        Assert.Equal("0 moose_female_dif.dds", Plain(8, 92, 1));
+        Assert.Equal("0 roe_deer_male_DIF.dds", Plain(11, 94, 0));
+        Assert.Equal("0 reindeer_01_DIF.dds", Plain(18, 90, 1));
+        Assert.Equal("92 coat.dds fur.dds", Plain(11, 92, 0));  // a coat of another species is no content coat of this one
     }
 
     [Fact]

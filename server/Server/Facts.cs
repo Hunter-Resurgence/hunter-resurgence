@@ -72,11 +72,12 @@ public sealed class Facts
         foreach (var (sp, def) in Obj("content_coats"))
         {
             var at = $"facts: content_coats.{sp}";
-            if (!long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || def is not JsonObject d || !Py.IsStr(d["event"]) || !Py.IsStr(d["base_texture"]) || d["coats"] is not JsonArray coats || coats.Any(c => !WholeId(c)))
-                throw new InvalidDataException($"{at}: {{event: an event name, base_texture: a texture name, coats: [coat id, ...]}}");
+            if (!long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || def is not JsonObject d || !Py.IsStr(d["event"]) || !Py.IsStr(d["base_texture"]) || d["base_texture_female"] is { } f && !Py.IsStr(f)
+                || d["coats"] is not JsonArray coats || coats.Any(c => !WholeId(c)))
+                throw new InvalidDataException($"{at}: {{event: an event name, base_texture: a texture name, base_texture_female: a texture name (optional), coats: [coat id, ...]}}");
             ContentEvents.Add((string)d["event"]!);
             foreach (var coat in coats)
-                ContentCoats[(species, Py.L(coat))] = (string)d["base_texture"]!;
+                ContentCoats[(species, Py.L(coat))] = ((string)d["base_texture"]!, (string?)d["base_texture_female"]);
         }
         foreach (var (id, def) in Obj("client_species"))
         {
@@ -141,8 +142,8 @@ public sealed class Facts
     /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
     readonly Dictionary<(long Species, long Coat), long> CoatMounts = [];
 
-    /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "coats": [coat id, ...]}}`.</summary>
-    readonly Dictionary<(long Species, long Coat), string> ContentCoats = [];
+    /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "base_texture_female": the female's, when it differs, "coats": [coat id, ...]}}`.</summary>
+    readonly Dictionary<(long Species, long Coat), (string Plain, string? Female)> ContentCoats = [];
 
     /// <summary>The events that have content a game must have installed (`content_coats` or `client_species` name them).</summary>
     readonly HashSet<string> ContentEvents = [];
@@ -154,19 +155,19 @@ public sealed class Facts
     /// <summary>A trophy's `trophy_details` (or a placing-list row) as the viewer's game can show it, changed in place. A viewer whose game has the content (<paramref name="content"/>, <see cref="State.HasSpeciesContent"/>) gets the
     /// mount model of its coat (`coat_mounts`: the species id of the model, a <see cref="ClientSpecies"/> id included); any other viewer gets a coat that needs the content as the plain one (coat 0, the species' own texture, no
     /// hat texture) and no model of its own, since its game has neither: it would draw the missing-texture colour or find no model. <paramref name="mount"/> false leaves the species as it is (the placing list: the editor previews the animal as its own species). Only the reply changes: the stored kill and row keep the real coat.
-    /// <paramref name="kin"/> is the client-side species a harvest's `content` record names (its typical id): a viewer with the content gets it as the mount's species, whatever the coat; without one (an older harvest) the coat's mount model decides.</summary>
+    /// <paramref name="kin"/> is the client-side species a harvest's `content` record names (its typical id): a viewer with the content gets the coat's own mount model when the coat has one (`coat_mounts`: the fox's 1014, the reindeer Clarice's 1062, a model of the same animal with its accessory), else the record's species whatever the coat; without a record (an older harvest) the coat's mount model decides.</summary>
     public void ForViewer(JsonObject details, bool content, bool mount = true, long? kin = null)
     {
         if (State.WireId(details["species"], "species") is not { } species || State.WireId(details["texture_id"], "texture_id") is not { } coat) return;  // the ids as the wire reads them (text and signs included); a row the reply does not override stays as it is
         var key = (species, coat);
         if (content)
         {
-            if (mount && (kin is { } k && ClientSpecies.ContainsKey(k) ? k : CoatMounts.TryGetValue(key, out var model) ? model : (long?)null) is { } shown) details["species"] = shown;
+            if (mount && (CoatMounts.TryGetValue(key, out var model) ? model : kin is { } k && ClientSpecies.ContainsKey(k) ? k : (long?)null) is { } shown) details["species"] = shown;
         }
         else if (ContentCoats.TryGetValue(key, out var plain))
         {
             details["texture_id"] = 0;
-            details["base_texture"] = plain;
+            details["base_texture"] = plain.Female is { } female && State.WireId(details["gender"], "gender") == 1 ? female : plain.Plain;
             if (details["fur_texture"] is not null) details["fur_texture"] = "";
         }
     }

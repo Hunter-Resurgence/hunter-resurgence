@@ -472,7 +472,7 @@ public sealed partial class State
         public static readonly Regex MaleWord = new(@"\b(?:" + string.Join('|', Male) + @")\b", Rx), FemaleWord = new(@"\b(?:" + string.Join('|', Female) + @")\b", Rx);
 
         // The coat of an animal is its spawn's (event 7) `texture`. The name of each id, in id order, is the game's own English name of that coat, as its trophy and its harvest
-        // show it (several ids share a name: `Common`, `Dark`, `Piebald`, `Chocolate`, `Albino`); the ids from 77 to 82 are coats of the Halloween 2026 event that the game names nowhere; 83 to 89 are coats the community server's own content adds, named as it names them (none is a Halloween coat).
+        // show it (several ids share a name: `Common`, `Dark`, `Piebald`, `Chocolate`, `Albino`); the ids from 77 to 82 are coats of the Halloween 2026 event that the game names nowhere; 83 to 94 are coats the community server's own content adds, named as it names them (none is a Halloween coat; 91 and 93 are unused).
         public static readonly string[] CoatNames =
         [
             "common", "common", "albino", "common", "melanistic", "piebald", "blonde", "chocolate", "cinnamon", "glacier", "gold", "silver tipped", "grey", "cross", "mythical",
@@ -482,7 +482,7 @@ public sealed partial class State
             "mummy hybrid", "cyborg", "pumpkin", "reptile", "blocky normal", "blocky no cream", "blocky normal", "blocky all cream", "blocky badly stirred", "wendigo", "gyuki",
             "eikthyrnir", "anukite", "nanuq", "mahaha", "tulikettu", "jiibayaabooz", "black shuck", "dryad", "orange shuck",
             "coat 77", "coat 78", "coat 79", "coat 80", "coat 81", "coat 82",  // the Halloween coats with no name: the id is the index, as `MissionRules.CoatName` writes them
-            "midnight", "nordic", "frost", "royal", "hearth", "evergreen", "solstice",
+            "midnight", "nordic", "frost", "royal", "hearth", "evergreen", "solstice", "clarice", "coat 91", "rime", "coat 93", "snowy spruce",
         ];
 
         // the words for a coat that the names lack: `blue` is the game's short name of `Common Blue` (the snow goose's blue phase, its only coat of that name); `halloween` is any coat
