@@ -14,14 +14,18 @@ public sealed partial class State
     public sealed record HitJudged(JsonObject Hit, long EventId, (long Id, JsonObject Body)? Sighting, HuntRule Hunt, Unethical? Why, double? Xp);
 
     /// <summary>What <see cref="StoreHarvest"/> scored and paid for a kill, for <see cref="RecordKill"/>: the score text of update 6, the css before the bonus (`BaseCss`) and as paid, the bonus multiplier and its period row (events_log id, null: none),
-    /// the gm$ the harvest paid without the bonus and with it, and the wallet row of that payment (null: none paid).</summary>
-    public sealed record KillOutcome(KillInputs Inputs, bool Disqualified, Unethical? Why, JsonNode? Score, string? Type, string ScoreText, double Css, double Multiplier, long? BonusEvent, long BaseGm, long Paid, long? Wallet);
+    /// the gm$ the harvest paid without the bonus and with it, the wallet row of that payment (null: none paid) and the launcher and client version of the hunt it was made in.</summary>
+    public sealed record KillOutcome(KillInputs Inputs, bool Disqualified, Unethical? Why, JsonNode? Score, string? Type, string ScoreText, double Css, double Multiplier, long? BonusEvent, long BaseGm, long Paid, long? Wallet, string? Launcher, string? Client);
 
     /// <summary>Records what a kill was judged and paid by (<see cref="StoreHarvest"/> calls it with its kill, inside the heartbeat's transaction).</summary>
     public delegate void KillRecorder(Db con, JsonObject e3, long killId, KillOutcome outcome);
 
-    /// <summary>The settings the server runs under, as the first 8 hex digits of the SHA-256 of their text (set by <see cref="Replay.LoadState"/>; empty for a state made by a test). A kill records it.</summary>
-    public string SettingsVersion { get; init; } = "";
+    /// <summary>The settings the server runs under, as <see cref="SettingsHash"/> of the settings file: at the start (<see cref="Replay.LoadState"/>), then again each time <see cref="GmBonusWatch"/> applies a change, so a kill records the settings in force
+    /// when it was decided (empty for a state made by a test).</summary>
+    public string SettingsVersion { get; set; } = "";
+
+    /// <summary>The first 8 hex digits of the SHA-256 of a settings file's JSON text.</summary>
+    public static string SettingsHash(JsonNode settings) => Convert.ToHexStringLower(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(settings.ToJsonString())))[..8];
 
     static readonly string ServerVersion = typeof(State).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
 
@@ -124,11 +128,10 @@ public sealed partial class State
         ctx["campaign"] = con.Campaign is { Event: { } campaign } counter && counter.Count(con, killId) > 0 ? campaign : null;
         ctx["session"] = SessionContext(con.Account);
         ctx["picked"] = credited ? true : null;
-        var hunt = con.Rows("SELECT launcher, client_version FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").FirstOrDefault();
         ctx["versions"] = new JsonObject
         {
             ["facts"] = facts.Version, ["settings"] = SettingsVersion == "" ? null : SettingsVersion, ["server"] = ServerVersion == "" ? null : ServerVersion,
-            ["launcher"] = hunt?[0] as string, ["client"] = hunt?[1] as string,
+            ["launcher"] = o.Launcher, ["client"] = o.Client,
         };
         con.Exec("UPDATE kills SET context = ? WHERE account_id = $a AND kill_id = ?", Py.Dumps(Trim(ctx), compact: true), killId);
     }

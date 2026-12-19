@@ -31,12 +31,12 @@ public static class GameApi
 
     static readonly Regex ClientVersionText = new(@"\A[A-Za-z0-9._+-]{1,32}\z", RegexOptions.ECMAScript);
 
-    /// <summary>The connect's `client_version` when it is a short text of letters, digits and `._+-` (the hunt keeps it, `expeditions.client_version`); null for a body that is no JSON object, a missing key or anything else.</summary>
-    static string? ClientVersion(byte[] body)
+    /// <summary>The connect's `client_version` (the game sends a whole number, `{"client_version": 1, ...}`) as text, or a short text of letters, digits and `._+-` (the hunt keeps it, `expeditions.client_version`); null for a body that is no JSON object, a missing key or anything else.</summary>
+    internal static string? ClientVersion(byte[] body)
     {
         try
         {
-            return (JsonNode.Parse(body) as JsonObject)?["client_version"] is { } v && Py.IsStr(v) && (string)v! is var text && ClientVersionText.IsMatch(text) ? text : null;
+            return (JsonNode.Parse(body) as JsonObject)?["client_version"] is { } v && (Py.IsInt(v) || Py.IsStr(v)) && Py.Str(v) is var text && ClientVersionText.IsMatch(text) ? text : null;
         }
         catch (JsonException)
         {

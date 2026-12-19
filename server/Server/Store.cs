@@ -16,7 +16,7 @@ public sealed class Store
     public static readonly string[] PlayerTables =
         ["items", "wallet", "skills", "kills", "harvests", "expeditions", "events", "pending", "photos", "messages",
          "profile", "statistics", "achievements", "trophies", "lodges", "extras", "loadouts", "restore_audit", "uploads", "upload_results", "wallet_log",
-         "missions", "mission_prefs", "mission_rollbacks", "challenges", "daily_missions", "own_limit_removals", "unethical_kills", "harvest_links", "purchases", "hit_context"];
+         "missions", "mission_prefs", "mission_rollbacks", "challenges", "daily_missions", "own_limit_removals", "unethical_kills", "harvest_links", "purchases"];
 
     /// <summary>PRAGMA user_version of the schema below. A change adds a step to Migrate and raises this.</summary>
     public const int Version = 55;
@@ -177,11 +177,11 @@ public sealed class Store
             PRIMARY KEY (account_id, kill_id));
         """;
 
-    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.HitContext, docs/server.md,
-    // "What a kill and its hits recorded"), keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. It goes with its account; an older server ignores it
+    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.RecordHit, docs/server.md,
+    // "What a kill and its hits recorded"), keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. Not in PlayerTables (the account's own `Db` binds `$a` all the same); it goes with its account (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of the version before, after a rollback, does not know the table, and a restore that gives an account another user id would fail at its commit on rows that stay with the old id.
     const string HitContextTable = $"""
         CREATE TABLE IF NOT EXISTS hit_context (
-            {A}, event_id INTEGER NOT NULL, pop_key INTEGER, body TEXT NOT NULL,
+            account_id INTEGER NOT NULL, event_id INTEGER NOT NULL, pop_key INTEGER, body TEXT NOT NULL,
             PRIMARY KEY (account_id, event_id)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS hit_context_pop ON hit_context (account_id, pop_key);
         """;
@@ -1340,6 +1340,7 @@ public sealed class Store
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
+        con.Exec("DELETE FROM hit_context WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM devices WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)

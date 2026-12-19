@@ -83,6 +83,34 @@ public class MpHarvestTests : StateTestBase
 
     static bool Paid(JsonArray updates, double balance) => updates.Any(u => Py.Eq(u!["update"], 15) && Py.D(u["amount"]) == balance);
 
+    JsonObject? StoredContext(State s, long account, long kill)
+    {
+        using var con = s.Store.Open(account);
+        return State.StoredKillContext(con, kill);
+    }
+
+    [Fact]
+    public void TestAKillCreditedToItsShooterRecordsTheGameTheShootersHitsAndThatItWasPickedUp()
+    {
+        Game(GUEST);
+        state.SetHarvestGmBonuses([new(2, now - 10, now + 3600, "Weekend")]);
+        Beat(GUEST, Shot(460));
+        Beat(HOST, Skinned(460));
+        var hits = new List<long>();
+        using (var con = state.Store.Open(GUEST))
+            hits.AddRange(con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 1").Select(r => (long)r[0]));
+        var kill = StoredContext(state, GUEST, 1)!;
+        Assert.Null(StoredContext(state, HOST, 1));  // the harvester holds no kill
+        Eq($$"""{"game": {{kill["session"]!["game"]}}, "host": {{HOST}}, "is_host": false}""", kill["session"]);
+        Assert.True((bool)kill["picked"]!);
+        Eq($"[{hits.Single()}]", kill["hits"]);
+        Assert.Equal(2.0, (double)kill["pay"]!["multiplier"]!);
+        Assert.Equal(133, (long)kill["pay"]!["gm"]!);
+        Assert.Equal(66, (long)kill["pay"]!["base"]!);
+        Eq("""{"min": 30.0, "max": 260.0, "multiplier": 1.1}""", kill["score"]!["variant"]);
+        Assert.Equal(168.8186, (double)kill["score"]!["value"]!);
+    }
+
     [Fact]
     public void TestTheHarvestOfAnAnimalAnotherPlayerShotIsThatPlayersAndTheHarvesterGetsNothing()
     {
@@ -321,7 +349,9 @@ public class MpHarvestTests : StateTestBase
         Beat(HOST, Skinned(460));  // the host was paid for the guest's animal: his harvest, counted for the campaign
         Assert.Equal(past.CampaignLines(true), past.CampaignLines(false));
         Assert.Contains($"count {HOST} host True 1", past.CampaignLines(false)!);
+        Assert.Equal("season", (string)StoredContext(past, HOST, 1)!["campaign"]!);
         Assert.StartsWith("moved kill 1", past.MoveMpHarvests(apply: true).First());
+        Assert.Null(StoredContext(past, GUEST, 1));  // the context named the harvester's hits and wallet row: the moved kill has none
         Assert.Equal(past.CampaignLines(true), past.CampaignLines(false));
         Assert.Contains($"count {GUEST} guest True 1", past.CampaignLines(false)!);
         Assert.DoesNotContain(past.CampaignLines(false)!, l => l.StartsWith($"count {HOST} "));

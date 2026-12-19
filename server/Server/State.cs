@@ -424,7 +424,7 @@ public sealed partial class State
         var (e7, disqualified, score, scoreType, css, why) = ScoreKill(con, e, harvest, trophy, ammoCheck, spawn, i => inputs = i);
         var baseCss = css;  // what the harvest pays without the bonus
         css = Py.Round(css * gmMultiplier, 1);  // the confirm-kill screen's "Reward" is round(css): the bonus shows there as it is paid
-        var expedition = con.Rows("SELECT id, reserve FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").FirstOrDefault();
+        var expedition = con.Rows("SELECT id, reserve, launcher, client_version FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").FirstOrDefault();
         con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, ?, ?)", killId, Py.Dumps(harvestPage(
             con, e, e7, Py.FromSql(expedition?[0]), Py.FromSql(expedition?[1]), score, scoreType)));
         Aggregates.OnHarvest(con, killId);
@@ -446,16 +446,14 @@ public sealed partial class State
         long? wallet = null;
         if (Py.RoundInt(css) > 0)
         {
-            gold(new JsonObject
-            {
-                ["amount"] = AddCurrency(con, "gm", Py.RoundInt(css), $"CSS Reward (Animal Id: {killId})", null,
-                                         gmMultiplier == 1 ? null : Py.RoundInt(Py.Round(baseCss, 1)), gmMultiplier == 1 ? null : gmEvent),
-                ["type"] = "gm", ["update"] = 15,
-            });
-            wallet = con.Scalar("SELECT n FROM wallet_log WHERE account_id = $a AND currency = 'gm' AND summary = ? ORDER BY n DESC LIMIT 1", $"CSS Reward (Animal Id: {killId})") as long?;
+            var balance = AddCurrency(con, "gm", Py.RoundInt(css), $"CSS Reward (Animal Id: {killId})", null,
+                                      gmMultiplier == 1 ? null : Py.RoundInt(Py.Round(baseCss, 1)), gmMultiplier == 1 ? null : gmEvent);
+            if (balance is not null)
+                wallet = (long)con.Scalar("SELECT last_insert_rowid()")!;  // the wallet_log row AddCurrency has just inserted
+            gold(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
         }
         record?.Invoke(con, e, killId, new(inputs!, disqualified, why, score, scoreType, (string)update["score_text"]!, css, gmMultiplier, gmMultiplier == 1 ? null : gmEvent,
-                                           Py.RoundInt(Py.Round(baseCss, 1)), Py.RoundInt(css), wallet));
+                                           Py.RoundInt(Py.Round(baseCss, 1)), Py.RoundInt(css), wallet, expedition?[2] as string, expedition?[3] as string));
         return update;
     }
 
