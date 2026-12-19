@@ -94,4 +94,10 @@ public sealed class MemoryPhotoStore : IPhotoStore
         lock (files)
             return [.. files.Keys.Select(k => k.Item1).Distinct()];
     }
+
+    public IEnumerable<long> CardFolders()
+    {
+        lock (files)
+            return [.. files.Keys.Select(k => k.Item1).Where(a => a < 0).Select(a => -a).Distinct()];
+    }
 }

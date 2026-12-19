@@ -1199,6 +1199,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Trophäen-Bild teilen</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Kopieren Sie die URL oder den BBCode, um dieses Trophäenbild mit Ihren Freunden in einem Forum oder in sozialen Netzwerken zu teilen.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Bild-URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Meine Erlegungskarte auf dem Bild anzeigen</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Bild-BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Anmeldung läuft...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Anmeldung abgeschlossen!</value></data>
@@ -1616,7 +1617,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Ihre Daten</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Was dieser Server über Sie speichert und wie Sie es loswerden.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Was gespeichert wird</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Ihr Konto und Ihre Spieldaten (Jagden, Punkte, Nachrichten), Ihre Bilder, die Backup-Zips und Problemberichte, die Sie senden, Ihre Discord-ID, wenn Sie sie verknüpfen, und Verbindungsdaten. Andere Jäger sehen Ihren Handle, Ihre Jagden, Punkte und Bilder.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Ihr Konto und Ihre Spieldaten (Jagden, Punkte, Nachrichten), Ihre Bilder (und die Kopien davon mit Ihrer Erlegungskarte für Freigabelinks, die mit dem Bild aus unserem Speicher gelöscht werden; Vorschauen, die andere Seiten zwischengespeichert haben, laufen dort von selbst ab), die Backup-Zips und Problemberichte, die Sie senden, Ihre Discord-ID, wenn Sie sie verknüpfen, und Verbindungsdaten. Andere Jäger sehen Ihren Handle, Ihre Jagden, Punkte und Bilder.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Ihre Daten löschen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Melden Sie sich an, öffnen Sie „Ihr Backup wiederherstellen“ und wählen Sie „Meine Daten löschen“. Das löscht Ihr Konto, Ihre Spieldaten, Bilder und Zips, und Sie werden abgemeldet. Einige Einträge bleiben kurz oder aus Sicherheitsgründen (zum Beispiel eine Sperre), und Ihre Daten verlassen unsere Backups, wenn alte gelöscht werden.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Nutzungsbedingungen</value></data>

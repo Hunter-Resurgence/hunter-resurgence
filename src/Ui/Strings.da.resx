@@ -1199,6 +1199,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Del dette trofæ skud</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Kopiér URL’en eller BBCode for at dele dette trofæbillede med dine venner i et forum eller på sociale medier.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Billede URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Vis mit nedlægningskort på billedet</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Billede BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Logger ind...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Login gennemført!</value></data>
@@ -1616,7 +1617,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Dine data</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Hvad denne server gemmer om dig, og hvordan du slipper af med det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hvad der gemmes</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Din konto og dine spildata (jagter, point, beskeder), dine billeder, de backup-zips og problemrapporter du sender, dit Discord-id hvis du forbinder det, og forbindelsesdata. Andre jægere kan se dit handle, dine jagter, point og billeder.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Din konto og dine spildata (jagter, point, beskeder), dine billeder (og kopier af dem med dit nedlægningskort til delingslinks, slettet fra vores lager sammen med billedet; forhåndsvisninger, som andre websteder har cachet, udløber dér af sig selv), de backup-zips og problemrapporter du sender, dit Discord-id hvis du forbinder det, og forbindelsesdata. Andre jægere kan se dit handle, dine jagter, point og billeder.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Sletning af dine data</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Log ind, åbn Gendan din backup, og brug Slet mine data. Det sletter din konto, dine spildata, billeder og zips, og logger dig ud. Nogle få poster bliver en kort tid eller af sikkerhedshensyn (for eksempel en udelukkelse), og dine data forsvinder fra vores backups, efterhånden som gamle slettes.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Brugsvilkår</value></data>

@@ -2,6 +2,7 @@
 // account's pictures in `State.Photos` (the ones of the photos taken here, served at the same links), and a restored hunt's kill is linked to its
 // picture and its saved score sheet page. Layer A only names them (<see cref="MediaFile"/>); the bytes are read from the zip here.
 using System.IO.Compression;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
@@ -99,8 +100,9 @@ public sealed partial class State
     /// is the returned value: the restored pictures, the kill and image files and the imported avatar. The photos taken here stay.</summary>
     internal Unpacking DropRestoredPictures(Db con)
     {
-        var stale = con.Rows("SELECT file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => (string)r[0]).ToList();
+        var stale = StaleNames(con);
         con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
+        Store.RotateCardToken(con);  // the cards of the pictures that went (and of the kills a revoke takes) are asked for no more, from this commit on
         return new([], stale, "", true);
     }
 
@@ -110,8 +112,9 @@ public sealed partial class State
     /// Nothing is stored here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's pictures have already is not written again (an archive claim over a backup restore).</summary>
     internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false)
     {
-        List<string> stale = replace ? con.Rows("SELECT file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => (string)r[0]).ToList() : [];
+        var stale = replace ? StaleNames(con) : [];
         if (replace) con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
+        Store.RotateCardToken(con);  // a restore changes the pictures and the kills a card is made of: the copies of before are asked for no more, from this commit on
         var have = hashes.Have;
         var media = MediaByPath(read);
         var files = new List<(string, string, bool)>();
@@ -199,10 +202,12 @@ public sealed partial class State
             {
                 con.Begin();
                 foreach (var (id, saved) in updates) con.Exec("UPDATE photos SET saved = ? WHERE account_id = $a AND id = ?", saved, id);
+                if (updates.Count > 0) Store.RotateCardToken(con);  // a picture's saved kill decides whether it has a card and what it shows: the copies of before are asked for no more, from this commit on
                 if (profile is { } p) PlayerRows.SetExtra(con, p.Path, p.Body);
                 con.Commit();
             }
-            lines.Add($"{account} {(string)Store.AccountJson(account)["handle"]!} {updates.Count} of {total} gallery pictures updated" + (profile is null ? "" : ", profile background restored"));
+            var sweepFailure = updates.Count > 0 ? TrySweepCards(account) : null;  // the drawn copies (#1962) of before are cleaned from the store
+            lines.Add($"{account} {(string)Store.AccountJson(account)["handle"]!} {updates.Count} of {total} gallery pictures updated" + (profile is null ? "" : ", profile background restored") + (sweepFailure is null ? "" : $"; {sweepFailure}"));
         }
         return lines;
     }
@@ -210,14 +215,16 @@ public sealed partial class State
     /// <summary>After the restore's commit: with Replace, remove the pictures of the restore before (the stale gallery files, every kill and image file); then read each stored file from the backup zip, or from
     /// the zip of fetched pictures beside it (<see cref="Restorer.PicturesZip"/>), into the account's pictures; without Replace nothing of the account's is removed.
     /// One entry at a time is held in memory (the store takes whole byte arrays), read from the stream and capped at <see cref="Limits.EntryBytes"/> of real bytes: the size the entry's header
-    /// declares is the uploader's and is never used to size a buffer. An entry over the cap throws <see cref="InvalidDataException"/> (the reader refused such a zip already).</summary>
-    internal void Unpack(long account, string? zipPath, string? linksPath, Unpacking u)
+    /// declares is the uploader's and is never used to size a buffer. An entry over the cap throws <see cref="InvalidDataException"/> (the reader refused such a zip already). Returns a warning when the drawn card copies (#1962) of the account could not be swept from the store (the restore itself went through; null: swept).</summary>
+    internal string? Unpack(long account, string? zipPath, string? linksPath, Unpacking u)
     {
         lock (PhotoLock(account))  // a delete of the account holds it around its picture passes (see Uploads.Delete)
         {
-            if (!Store.AccountExists(account)) return;  // deleted since the restore committed: nothing is written for it
+            if (!Store.AccountExists(account)) return null;  // deleted since the restore committed: nothing is written for it
+            string? cleanup = null;
             if (u.Replace)
             {
+                cleanup = TrySweepCards(account);  // the drawn copies (#1962): their token was replaced in the restore's transaction, so this is cleanup only and never stops the restore
                 foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
                     Photos.Delete(account, name);
                 foreach (var folder in StoredFolders)
@@ -226,7 +233,7 @@ public sealed partial class State
                 Photos.Delete(account, ImportedAvatar);
             }
             if (u.Files.Count == 0)
-                return;
+                return cleanup;
             using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
             using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
             foreach (var (name, entry, link) in u.Files)
@@ -243,19 +250,33 @@ public sealed partial class State
                 }
                 Photos.Write(account, name, held.ToArray());
             }
+            return cleanup;
         }
     }
 
     /// <summary>A restore that adopted another user id: move the pictures of `from` to `to`, replacing one of the same name there. Each name is read, written under the new id and only then deleted from the old:
-    /// nothing is removed that was not copied. A picture that is gone by the time it is read is skipped. A failure throws an <see cref="IOException"/> naming both ids and the picture: the ones before it are moved,
+    /// nothing is removed that was not copied. A picture that is gone by the time it is read is skipped. Returns a note when the drawn copies (#1962) of either id could not be removed (null: removed). A failure throws an <see cref="IOException"/> naming both ids and the picture: the ones before it are moved,
     /// that one may be under both ids, the rest are still under `from`. The restore's rows are committed by then and nothing moves the rest later (the account has its new id, so a later restore does not call this):
     /// the error reaches the operator, and `from` holds pictures no link serves. The rows hold file names only, so the links (built from the account id) follow.</summary>
-    public void MovePhotos(long from, long to)
+    public string? MovePhotos(long from, long to)
     {
         var (first, second) = from < to ? (from, to) : (to, from);
+        string? cardNote = null;
         lock (PhotoLock(first))
             lock (PhotoLock(second))  // lower id first: two moves in opposite directions cannot wait on each other
-                MoveUnderLock(from, to);
+            {
+                Store.RotateCardToken(to);  // the pictures that arrive change what its cards are of (the other id has no account any more)
+                try
+                {
+                    MoveUnderLock(from, to);
+                }
+                finally
+                {
+                    // the drawn copies (#1962) are not moved: both folders are swept, whether the move went through or not; a store failure is the note returned, it never stops the restore
+                    cardNote = string.Join(" ", new[] { TrySweepCards(from), TrySweepCards(to) }.OfType<string>()) is { Length: > 0 } note ? note : null;
+                }
+            }
+        return cardNote;
     }
 
     void MoveUnderLock(long from, long to)
@@ -292,9 +313,13 @@ public sealed partial class State
 
     static string SavedPageName(long killId) => Importer.CleanName($"kills/score_{killId}.html");
 
-    /// <summary>The names of the account's saved score sheet pages (<see cref="SavedPageName"/>), from one listing of their prefix: a page that shows many restored kills asks the store once, not once per kill
+    /// <summary>The names of the account's saved score sheet pages (<see cref="SavedPageName"/>), from the account's name list (<see cref="PhotoNames"/>: one listing an hour, no store call after it): a page that shows many restored kills asks the store once, not once per kill
     /// (a bucket answers each lookup in about 120 ms, so a gallery of 64 restored pictures took 8 s). Test a kill with <c>.Contains(SavedPageName(killId))</c>.</summary>
-    HashSet<string> SavedPages(long account) => [.. Photos.List(account, Importer.CleanName("kills/score_")).Select(p => p.Name)];
+    HashSet<string> SavedPages(long account) => [.. PhotoNames(account, Importer.CleanName("kills/score_"))];
+
+    /// <summary>The files of the account's restored pictures (their rows are about to be deleted), which `Unpack` removes.</summary>
+    static List<string> StaleNames(Db con) =>
+        [.. con.Rows("SELECT file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => (string)r[0])];
 
     /// <summary>The page the game's score sheet link of a restored kill opens: the page its backup saved, as saved; null for a kill made here (<see cref="ScorePageReply"/> renders that) or without a saved page.
     /// The page comes from a zip: the caller sends it with a sandbox policy, so no script in it runs.</summary>
