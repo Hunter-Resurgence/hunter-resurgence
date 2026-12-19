@@ -536,7 +536,7 @@ public sealed class Store
             last_x REAL, last_z REAL,   -- the horizontal position (metres) of the hunt's latest heartbeat (NULL: none yet)
             walked REAL,          -- the metres between consecutive heartbeats so far, a jump no one walks or drives left out (NULL: no position came); the hunt's distance when the game's disconnect brings none
             event TEXT,           -- the seasonal event of the hunt, decided by its first connect ('': none; NULL: not decided yet): the fallback of its kills whose coat proves nothing (State.HuntEvent, State.KindOf)
-            event_until INTEGER); -- the last event row that event judges: a tutorial started after it (NULL: every row of the hunt). Schema 41 adds event_undecided and event_backfilled (BackfillHuntEvents)
+            event_until INTEGER); -- the last event row that event judges: a tutorial started after it (NULL: every row of the hunt). Schema 41 adds event_undecided and event_backfilled (BackfillHuntEvents); #1964 adds event_source and event_at (where and when the decision was made)
         CREATE INDEX expeditions_account ON expeditions (account_id, end_ts);
         CREATE TABLE events (
             id INTEGER PRIMARY KEY, {A}, event INTEGER, body TEXT NOT NULL, ts REAL,  -- ts: when the server received it (NULL before schema 14)
@@ -878,8 +878,8 @@ public sealed class Store
             con.Script("ALTER TABLE expeditions ADD COLUMN event TEXT; UPDATE expeditions SET event = ''");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'event_until'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN event_until INTEGER");
-        // #1964, guarded by the columns and not by the version (every start; before the schema-41 step, which writes them): where a hunt's event decision came from (`connect`, `host`, `backfill`) and when it was made (unix seconds);
-        // NULL: unknown, every hunt decided before these columns (State.HuntDecisionOf)
+        // #1964, guarded by the columns and not by the version (every start): where a hunt's event decision came from (`connect`, `host`; the connect writes them) and when it was made (unix seconds);
+        // NULL: every hunt decided before these columns, which State.HuntDecisionOf reads as `backfill` when the schema-41 step set the hunt's event, else unknown
         foreach (var column in (string[])["event_source TEXT", "event_at REAL"])
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE expeditions ADD COLUMN {column}");
@@ -1043,7 +1043,7 @@ public sealed class Store
                         proved ??= p == "" ? null : p;
                     }
                 if (proved is not null && !mixed)
-                    mine.Exec("UPDATE expeditions SET event = ?, event_backfilled = 1, event_source = 'backfill', event_at = ? WHERE account_id = $a AND id = ?", proved, Now(), hunt[0]);
+                    mine.Exec("UPDATE expeditions SET event = ?, event_backfilled = 1 WHERE account_id = $a AND id = ?", proved, hunt[0]);
                 else if (!decided)
                     nothing.Add((account, (long)hunt[0], (long)hunt[4], Convert.ToDouble(hunt[5])));
             }
@@ -1052,7 +1052,7 @@ public sealed class Store
         {
             var first = accounts.Select(a => con.Sharing(a).Scalar("SELECT MIN(start_ts) FROM expeditions WHERE account_id = $a AND event = ?", name)).OfType<double>().DefaultIfEmpty(double.MaxValue).Min();
             foreach (var (account, hunt, reserve, end) in nothing.Where(h => h.End >= first && facts.Event(name, (int)h.Reserve) is not null))
-                con.Sharing(account).Exec("UPDATE expeditions SET event_undecided = ?, event_source = 'backfill', event_at = ? WHERE account_id = $a AND id = ? AND event_undecided IS NULL", name, Now(), hunt);
+                con.Sharing(account).Exec("UPDATE expeditions SET event_undecided = ? WHERE account_id = $a AND id = ? AND event_undecided IS NULL", name, hunt);
         }
     }
 

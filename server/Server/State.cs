@@ -1327,11 +1327,15 @@ public sealed partial class State
                    + " FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?1 ORDER BY id DESC LIMIT 1", eventId) as string;
 
     /// <summary>What the hunt <paramref name="expeditionId"/> recorded of its event decision (#1964): <c>null</c> when there is no such hunt; otherwise <c>Event</c> null while the hunt has no decision (no connect arrived: "no record"),
-    /// else the decision (`event`, '' for none; `Sent`; `Undecided`, the event a backfilled hunt may have had), the <c>Source</c> that made it (`connect`, `host`, `backfill`) and its <c>At</c> time (unix seconds); both null for a hunt decided
-    /// before they were recorded (unknown), also those the schema-41 step left as they were. Unlike <see cref="HuntEvent"/>, `event_until` is not applied: this is what was decided, not what judges a row.</summary>
+    /// else the decision (`event`, '' for none; `Sent` as stored, null for a hunt decided before `event_sent` existed, whose sent event is its `event`; `Undecided`, the event a backfilled hunt may have had), the <c>Source</c> that made it
+    /// (`connect`, `host`) and its <c>At</c> time (unix seconds). A hunt decided by the schema-41 step has no stored source (the step runs once, before these columns): it reads `backfill` (`event_backfilled` or `event_undecided`) with
+    /// the time of the step (`schema_marks`, version 41); any other hunt decided before the columns reads both null (unknown). Unlike <see cref="HuntEvent"/>, `event_until` is not applied: this is what was decided, not what judges a row.</summary>
     public static HuntDecision? HuntDecisionOf(Db con, long expeditionId) =>
-        con.Rows("SELECT event, COALESCE(event_sent, event), event_undecided, event_source, event_at FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault() is { } r
-            ? new(r[0] as string, r[1] as string, r[2] as string, r[3] as string, r[4] as double?) : null;
+        con.Rows("SELECT event, event_sent, event_undecided,"
+                 + " COALESCE(event_source, CASE WHEN event_backfilled = 1 OR event_undecided IS NOT NULL THEN 'backfill' END),"
+                 + " COALESCE(event_at, CASE WHEN event_source IS NULL AND (event_backfilled = 1 OR event_undecided IS NOT NULL) THEN (SELECT ts FROM schema_marks WHERE version = 41) END)"
+                 + " FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault() is { } r
+            ? new(r[0] as string, r[1] as string, r[2] as string, r[3] as string, r[4] is null ? null : Convert.ToDouble(r[4])) : null;
 
     /// <summary>A hunt's recorded event decision (<see cref="HuntDecisionOf"/>).</summary>
     public readonly record struct HuntDecision(string? Event, string? Sent, string? Undecided, string? Source, double? At);
@@ -2005,15 +2009,16 @@ public sealed partial class State
         if (tutorial is null)
         {
             using var con = Con(account);
+            long? host = mpSession is { } game && game.Game.Host != account ? game.Game.Host : null;  // a guest's first connect takes his host's decision
             var decision = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault())
-                           ?? (mpSession is { } game && game.Game.Host != account ? HostDecision(game.Game.Host, clientReserve) : Decide(PlaysEvent(account), clientReserve));
+                           ?? (host is { } h ? HostDecision(h, clientReserve) : Decide(PlaysEvent(account), clientReserve));
             sent = decision.Sent;
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
             if (decision.Sent != "" && Seasonal is { } seasonal && seasonal.Name == decision.Sent)
                 AddSeasonal(reply, seasonal, clientReserve, hasContent);
             con.Exec("UPDATE expeditions SET event = ?, event_sent = ?, event_source = ?, event_at = ? WHERE account_id = $a AND id = ? AND event IS NULL",
-                     decision.Event, decision.Sent, mpSession is { } guesting && guesting.Game.Host != account ? "host" : "connect", Clock(), expeditionId);
+                     decision.Event, decision.Sent, host is null ? "connect" : "host", Clock(), expeditionId);
             if (con.Scalar("SELECT event FROM expeditions WHERE account_id = $a AND id = ? AND event_until IS NULL", expeditionId) is string huntEvent && facts.EventEthical(huntEvent) is { } list
                 && reply["ethical"] is JsonArray ethical)
                 foreach (var sp in list.Species)

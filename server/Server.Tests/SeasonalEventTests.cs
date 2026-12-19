@@ -927,48 +927,59 @@ public class SeasonalEventTests : StateTestBase
         Assert.Equal((long)Store.Version, check.Scalar("PRAGMA user_version"));
     }
 
-    static State.HuntDecision? Decision(State s, bool first)
+    static State.HuntDecision? Decision(State s)
     {
         using var con = s.Store.Open(ME);
-        return State.HuntDecisionOf(con, (long)con.Scalar($"SELECT {(first ? "MIN" : "MAX")}(id) FROM expeditions WHERE account_id = $a")!);
+        return State.HuntDecisionOf(con, (long)con.Scalar("SELECT MAX(id) FROM expeditions WHERE account_id = $a")!);
     }
 
     [Fact]
     public void TestASoloHuntRecordsItsFirstConnectsDecisionWithItsSourceAndTime()
     {
         var s = Hunt(1);
-        Assert.Equal(new State.HuntDecision(null, null, null, null, null), Decision(s, false));  // launched, no connect yet: no record
+        Assert.Equal(new State.HuntDecision(null, null, null, null, null), Decision(s));  // launched, no connect yet: no record
         Connect(s);
         var at = (double)Start.ToUnixTimeSeconds() + 3600;
-        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", at), Decision(s, false));
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", at), Decision(s));
         s.Clock = () => at + 600;
         Connect(s);  // a later connect of the hunt changes nothing
-        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", at), Decision(s, false));
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", at), Decision(s));
         s.Store.SetPlaysEvents(ME, false);
         s.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
         Connect(s);  // decided: no event, which is not "no record"
-        Assert.Equal(new State.HuntDecision("", "", null, "connect", at + 600), Decision(s, false));
+        Assert.Equal(new State.HuntDecision("", "", null, "connect", at + 600), Decision(s));
         using var con = s.Store.Open(ME);
         Assert.Null(State.HuntDecisionOf(con, 999));
     }
 
     [Fact]
-    public void TestTheMigrationRecordsTheBackfillAsASourceAndLeavesTheOtherHuntsUnknown()
+    public void TestAHuntTheSchema41StepDecidedReadsAsBackfilledWithTheStepsTimeOnADatabaseWhereItAlreadyRan()
     {
         var db = Path.Combine(tmp, "old.db");
         var s = Hunt(1, db: db);
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         Launch(s, true);
-        Kill(s, 0, 57, 401, 962);  // a possessed coat: the event
-        Launch(s, false);  // the open hunt: the step leaves it as it is
+        Kill(s, 0, 57, 401, 962);  // 1: a possessed coat proves the event
+        Launch(s, false);
+        Kill(s, 20, 0, 407, 14);  // 2: no deciding sighting: undecided
+        Launch(s, false);
+        Kill(s, 0, 0, 403, 14);  // 3: a normal sighting decides: stays '' (its own connect's)
+        Launch(s, false);  // 4: open
         Downgrade(s);
-        var before = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        s = Hunt(1, db: db);  // the step runs
+        using (var all = s.Store.Open())  // live shape: the step ran long ago, so a start only adds the two columns to a database that has its marks and the step's rows
+        {
+            all.Exec("ALTER TABLE expeditions DROP COLUMN event_source");
+            all.Exec("ALTER TABLE expeditions DROP COLUMN event_at");
+        }
         s = Hunt(1, db: db);
-        var backfilled = Decision(s, true)!.Value;
-        Assert.Equal("halloween_2026", backfilled.Event);
-        Assert.Equal("backfill", backfilled.Source);
-        Assert.InRange(backfilled.At!.Value, before, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        Assert.Equal(new State.HuntDecision("", "", null, null, null), Decision(s, false));  // decided before the columns: no source, no time
+        using var con = s.Store.Open(ME);
+        var step = Convert.ToDouble(con.Scalar("SELECT ts FROM schema_marks WHERE version = 41"));
+        var decisions = con.Rows("SELECT id FROM expeditions WHERE account_id = $a ORDER BY id").Select(r => State.HuntDecisionOf(con, (long)r[0])!.Value).ToList();
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "backfill", step), decisions[0]);
+        Assert.Equal(new State.HuntDecision("", "", "halloween_2026", "backfill", step), decisions[1]);
+        Assert.Equal(new State.HuntDecision("", "", null, null, null), decisions[2]);  // decided before the columns, not by the step: unknown
+        Assert.Equal(new State.HuntDecision("", "", null, null, null), decisions[3]);
     }
 
     /// <summary>Rewrite the ammunition of the hits on <paramref name="individual"/>: the stored kill now reads as one the rule judges otherwise than it was judged at its harvest.</summary>
