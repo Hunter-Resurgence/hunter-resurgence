@@ -309,6 +309,31 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void TestARestoreFromABackupWithoutAWalletKeepsTheGmPaidBackAndPaysNoTierTwice()
+    {
+        state = New();
+        foreach (var a in new[] { ME, B, C }) state.ConnectReply(a);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));
+        Hb(C, Pickup(1, 1032), Pickup(2, 1032));
+        Hb(ME);  // the beanie
+        Hb(ME);  // tier 2: the beanie is owned, so 40 % of its price in gm$
+        var gm = Gm(ME);
+        Assert.Equal(2L, Prizes());
+
+        Restorer.Import(state, TestZip.Public("1001").Write(tmp, "public.zip"), ME, tmp);  // no wallet in it: the account's stays
+        Assert.Equal(gm, Gm(ME));
+        Assert.Equal(1L, Prizes());  // the tier paid in gm$ is still recorded
+        Hb(ME);
+        Hb(ME);
+        Assert.Equal(gm, Gm(ME));  // and is not paid again
+        Assert.Equal(2L, Prizes());
+
+        long Prizes() { using var con = state.Store.Open(ME); return (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = $a")!; }
+    }
+
+    [Fact]
+    public void TestAnAdoptedAccountKeepsItsPickupsAndItsGifts()
+    [Fact]
     public void TestAnAdoptedAccountKeepsItsPickupsAndItsGifts()
     {
         state = New();

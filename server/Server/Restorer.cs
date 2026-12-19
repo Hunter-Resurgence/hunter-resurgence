@@ -445,7 +445,7 @@ public static class Restorer
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var bought = filled is null ? state.BoughtBefore(con) : null;
         State.KeptLodges? keptLodges = null;
-        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: sha.StartsWith("archive:", StringComparison.Ordinal));  // a claim keeps the account's wallet, so what paid into it stays recorded
+        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: sha.StartsWith("archive:", StringComparison.Ordinal) || m.Wallet is null);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
         var lines = new List<string>();
         var dropped = new List<string>();
         var personal = 0;
