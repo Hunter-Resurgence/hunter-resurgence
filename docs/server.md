@@ -623,7 +623,7 @@ At start a list wrong in shape stops the start, as every setting does, and so do
 
 **Prizes** are paid by hand after the end, never by themselves: `admin competition-prizes` (a dry run, safe on the running server) lists, for each competition that has ended, the hunter of each prize place and each kill that made his value: its id and time, species, client-side species, coat, value, weapon, ammunition, distance, hits and the flags the ammunition rule wrote (`unethical_kills`), for the operator to review. `admin competition-prizes --apply` (with the server stopped, after `backup`) pays each place once: its em$ and gm$ (wallet row `<name> prize`, `update 15` at the next heartbeat), its trophy on the profile's trophies tab (a `Trophy/list` row named `<name>: 1st place` with `competition_id` and `competition_name`) and an inbox message; `competition_prizes` records the place, so a second run gives nothing (it says `paid already`). A competition that has not ended is refused (`ends at <time>`); an account without a wallet row is not paid and not recorded. A kill or a hunter the review finds wrong is taken off the board first: `admin competition-void <competition id> <account> [--kill <kill id>] [reason]` (`competition_voids`; without `--kill` the whole account, later kills included), then the dry run again.
 
-**The Christmas 2026 competitions** (the first definitions; W1 2026-12-20 13:00 to 12-27 13:00, W2 to 2027-01-03 13:00, W3 to 01-10 23:00 UTC; Hemmeldal is reserve 6, the Yule Cat is the lynx's coat 14):
+**The Christmas 2026 competitions** (the first definitions; W1 2026-12-20 13:00 to 12-27 13:00, W2 to 2027-01-03 13:00, W3 to 01-10 23:00 UTC; `reserves` are the catalogue's reserve ids of the harvest page, Hemmeldal 6 and Whiterime Ridge 10; the reindeer live in Hemmeldal only, the Christmas moose in both, the Christmas roe and fox coats on every reserve; the Yule Cat is the lynx's coat 14):
 
 ```json
 "competitions": [
@@ -631,19 +631,19 @@ At start a list wrong in shape stops the start, as every setting does, and so do
    "rule": {"species": 18, "client_species": 62, "reserves": [6], "metric": "score"},
    "prizes": [{"place": 1, "em": 600, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 400, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 300, "trophy": "christmas_2026_comp_bronze"}]},
   {"id": 1000002, "name": "Moose of the Week 1", "from": "2026-12-20T13:00:00Z", "until": "2026-12-27T13:00:00Z",
-   "rule": {"species": 8, "client_species": 63, "gender": "male", "reserves": [6], "metric": "weight"},
+   "rule": {"species": 8, "client_species": 63, "gender": "male", "reserves": [6, 10], "metric": "weight"},
    "prizes": [{"place": 1, "em": 400, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 200, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 100, "trophy": "christmas_2026_comp_bronze"}]},
   {"id": 1000003, "name": "Moose of the Week 2", "from": "2026-12-27T13:00:00Z", "until": "2027-01-03T13:00:00Z",
-   "rule": {"species": 8, "client_species": 63, "gender": "male", "reserves": [6], "metric": "weight"},
+   "rule": {"species": 8, "client_species": 63, "gender": "male", "reserves": [6, 10], "metric": "weight"},
    "prizes": [{"place": 1, "em": 400, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 200, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 100, "trophy": "christmas_2026_comp_bronze"}]},
   {"id": 1000004, "name": "Moose of the Week 3", "from": "2027-01-03T13:00:00Z", "until": "2027-01-10T23:00:00Z",
-   "rule": {"species": 8, "client_species": 63, "gender": "male", "reserves": [6], "metric": "weight"},
+   "rule": {"species": 8, "client_species": 63, "gender": "male", "reserves": [6, 10], "metric": "weight"},
    "prizes": [{"place": 1, "em": 400, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 200, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 100, "trophy": "christmas_2026_comp_bronze"}]},
   {"id": 1000005, "name": "Spruce Buck", "from": "2026-12-20T13:00:00Z", "until": "2027-01-10T23:00:00Z",
-   "rule": {"species": 11, "client_species": 64, "gender": "male", "reserves": [6], "metric": "score"},
+   "rule": {"species": 11, "client_species": 64, "gender": "male", "metric": "score"},
    "prizes": [{"place": 1, "em": 400, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 200, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 100, "trophy": "christmas_2026_comp_bronze"}]},
   {"id": 1000006, "name": "Clarice", "from": "2026-12-20T13:00:00Z", "until": "2026-12-27T13:00:00Z",
-   "rule": {"species": 18, "client_species": 62, "coats": [90], "metric": "score", "order": "lowest"},
+   "rule": {"species": 18, "client_species": 62, "coats": [90], "reserves": [6], "metric": "score", "order": "lowest"},
    "prizes": [{"place": 1, "em": 400, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 200, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 100, "trophy": "christmas_2026_comp_bronze"}]},
   {"id": 1000007, "name": "Yule Cat", "from": "2026-12-27T13:00:00Z", "until": "2027-01-03T13:00:00Z",
    "rule": {"species": 49, "coats": [14], "metric": "distance", "order": "lowest"},
