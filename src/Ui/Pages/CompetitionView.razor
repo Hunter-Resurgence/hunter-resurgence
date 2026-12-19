@@ -20,7 +20,7 @@
     var c = d.Competition;
     <header class="hero @(rule is null ? "" : "plain")">
         @if (rule is null) { <AssetSlot Name="@($"competition-hero-{c.Id}")" Width="980" Height="340" Class="art" /> }
-        <div class="chips"><span class="@(rule is null ? "" : "state " + (ended ? "off" : upcoming ? "soon" : "on"))">@(rule is null ? L["Comp.ChipStatus", state] : state)</span><span>@(rule is null ? d.Species : L.Term("species", rule.Species, rule.SpeciesName))</span>@if (rule is not null && c.OpenEntry) { <span class="open" title="@L["Comp.OpenEntry"]">@L["Comp.OpenEntryTag"]</span> }</div>
+        <div class="chips"><span class="@(rule is null ? "" : "state " + (ended ? "off" : upcoming ? "soon" : "on"))">@(rule is null ? L["Comp.ChipStatus", state] : state)</span><span>@(rule is null ? d.Species : L.Term("species", rule.Species, rule.SpeciesName))</span>@if (rule is not null) { <span class="open" title="@L["Comp.OpenEntry"]">@L["Comp.OpenEntryTag"]</span> }</div>
         <h1>@c.Name</h1>
         <p>@(rule is null ? d.Tagline : L.Scoring(rule))</p>
         @if (rule is null)
@@ -98,7 +98,7 @@
                     @L["Comp.Reserves", L.AnyOf(r.Reserves)]
                     @if (r.Coats.Count > 0) { <br />@L["Comp.Coats", string.Join(", ", r.Coats.Select(x => x.Name))] }
                     @if (r.Gender is { } gender) { <br />@L["Comp.Gender", L.Gender(gender)] }
-                    @if (c.OpenEntry && !upcoming) { <br />@L["Comp.OpenEntry"] }</p>
+                    @if (!upcoming) { <br />@L["Comp.OpenEntry"] }</p>
                 <h4>@L["Comp.Weapons"]</h4><p>@L.Weapons(r)</p>
                 <h4>@L["Comp.Scoring"]</h4><p>@L.Scoring(r)</p>
             }
@@ -163,7 +163,7 @@
     string state => d!.Competition is { Start: { } s, End: { } e } ? DateTime.UtcNow < s ? L[rule is null ? "Comp.StateSignUp" : "Comp.StatusUpcoming"] : DateTime.UtcNow < e ? L["Comp.StateOngoing"] : L["Comp.StateEnded"] : L["Comp.StateEnded"];
 
     /// <summary>Where the player stands, against the podium (the first page's third row): the server's competitions have no sign-up, so it also says how to get on the board.</summary>
-    string Standing => upcoming ? d!.Competition.OpenEntry ? L["Comp.OpenEntry"] : "" : d!.Position switch
+    string Standing => upcoming ? L["Comp.OpenEntry"] : d!.Position switch
     {
         <= 3 => L[ended ? "Comp.FinishedOnPodium" : "Comp.OnPodium"],
         { } => top.FirstOrDefault(p => p.Position == 3) is { } third ? L["Comp.PodiumAt", third.Result] : "",

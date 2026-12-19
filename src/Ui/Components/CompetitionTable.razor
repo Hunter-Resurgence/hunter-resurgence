@@ -76,7 +76,7 @@
         @if (c.Rule is null) { <AssetSlot Name="@("competition-" + c.Icon)" Width="45" Height="45" /> }
         <div>
             <a href="@(Details + c.Id)">@c.Name</a>
-            <div class="tags">@foreach (var t in c.Tags) { <span>@(c.Rule is { } ru ? L.Term("species", ru.Species, t) : L.Term(t))</span> }@if (c.Rule is not null && c.OpenEntry) { <span class="open" title="@L["Comp.OpenEntry"]">@L["Comp.OpenEntryTag"]</span> }</div>
+            <div class="tags">@foreach (var t in c.Tags) { <span>@(c.Rule is { } ru ? L.Term("species", ru.Species, t) : L.Term(t))</span> }@if (c.Rule is not null) { <span class="open" title="@L["Comp.OpenEntry"]">@L["Comp.OpenEntryTag"]</span> }</div>
             @if (c.Rule is { } rule) { <div class="desc">@L.Scoring(rule)</div> }
             @if (c.Description.Length > 0 && Enrolled is null) { <div class="desc">@c.Description</div> }
             @if (c.Requirements is { } r && Enrolled is null) { <div class="desc"><b>@L["Comp.Requirements"]</b> @r</div> }
