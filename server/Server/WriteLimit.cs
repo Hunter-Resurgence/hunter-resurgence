@@ -8,8 +8,7 @@ public sealed partial class State
 {
     public enum Write { Heartbeat, Store, Mission, Reward }
 
-    /// <summary>The caps when `write_limits` leaves one out: far above the busiest real account (measured on a copy of the live database: 39 heartbeats with events in a minute and 3,435 in a day,
-    /// 40 store writes in a minute and 125 in a day, 4 mission payments in a minute and 49 in a day, 3 reward claims in a day).</summary>
+    /// <summary>The caps when `write_limits` leaves one out: far above the busiest real use (docs/server.md#harvest-checks has the numbers measured on a copy of the live database).</summary>
     static readonly Dictionary<Write, (int Minute, int Day)> WriteDefaults = new()
     {
         [Write.Heartbeat] = (300, 20_000), [Write.Store] = (300, 2_000), [Write.Mission] = (300, 5_000), [Write.Reward] = (60, 600),
@@ -49,26 +48,35 @@ public sealed partial class State
     Dictionary<Write, (int Minute, int Day)> writeCaps = WriteDefaults;
     readonly Dictionary<(long Account, Write Route), (long Day, int Count)> writeDays = [];
 
-    /// <summary>Count one call of a write route by the account: false, nothing counted, past its cap of the last minute or of the UTC day (the route answers 429 `rate_limited`, and the review channel is alerted).
-    /// Half of either cap alerts and is answered. ponytail: in memory, so a restart forgets the counts.</summary>
-    public bool WriteAllowed(long account, Write route)
+    readonly Dictionary<(long Account, Write Route), double> writeAlerted = [];
+
+    /// <summary>Count one call of a write route by the account: 0, or past its cap of the last minute or of the UTC day the seconds to wait (nothing counted; the route answers 429 `rate_limited` with
+    /// `Retry-After`). From half of either cap on, the review channel (<see cref="ReadAlert"/>) is alerted, once an hour per account and route, apart from the read limits' alerts.
+    /// ponytail: in memory, so a restart forgets the counts.</summary>
+    public int WriteRetryAfter(long account, Write route)
     {
         var (minute, day) = writeCaps[route];
         var name = Key(route);
-        int inMinute = 0, today;
-        string? refused = null;
+        int inMinute = 0, today, wait = 0;
+        string? alert = null;
         lock (readTimes)
         {
-            var date = (long)Clock() / 86400;
+            var now = Clock();
+            var date = (long)now / 86400;
             var (seen, count) = writeDays.GetValueOrDefault((account, route));
             today = seen == date ? count : 0;
-            if (day > 0 && today >= day) refused = $"{day} {name} calls a day";
-            else if (minute > 0 && !Take(account, Cap.Heartbeat + (int)route, minute, 60, out inMinute)) refused = $"{minute} {name} calls a minute";
-            else writeDays[(account, route)] = (date, ++today);
+            if (day > 0 && today >= day) (wait, alert) = ((int)((date + 1) * 86400 - now) + 1, $"{day} {name} calls a day");
+            else if (minute > 0 && !Take(account, Cap.Heartbeat + (int)route, minute, 60, out inMinute)) (wait, alert) = (60, $"{minute} {name} calls a minute");
+            else
+            {
+                writeDays[(account, route)] = (date, ++today);
+                alert = minute > 0 && inMinute >= (minute + 1) / 2 ? $"{(minute + 1) / 2} {name} calls a minute (alert only)"
+                    : day > 0 && today >= (day + 1) / 2 ? $"{(day + 1) / 2} {name} calls a day (alert only)" : null;
+            }
+            if (alert is not null && writeAlerted.TryGetValue((account, route), out var at) && now - at < 3600) alert = null;
+            else if (alert is not null) writeAlerted[(account, route)] = now;
         }
-        if (refused is not null) return Refused(account, refused);
-        if (minute > 0 && inMinute == minute / 2) Alert(account, $"{minute / 2} {name} calls a minute (alert only)");
-        else if (day > 0 && today == day / 2) Alert(account, $"{day / 2} {name} calls a day (alert only)");
-        return true;
+        if (alert is not null) ReadAlert?.Invoke(account, alert);
+        return wait;
     }
 }

@@ -59,7 +59,7 @@ public static class GameApi
 
         var gs = Group(app, game.Gs, "Game server (gameserver_host)");
         gs.MapExactPost(game, HEARTBEAT, r => s != null
-                ? Own(game, r, a => { if (!s.WriteAllowed(a, State.Write.Heartbeat)) return WriteLimited; log.Seen(r, a); return new(200, Json(), s.HeartbeatReply(a, r.Body), "state"); })
+                ? Own(game, r, a => { if (WriteLimited(s, a, State.Write.Heartbeat) is { } limited) return limited; log.Seen(r, a); return new(200, Json(), s.HeartbeatReply(a, r.Body), "state"); })
                 : new(200, Json(), IdleHeartbeat, "stub"))
           .WithName("Heartbeat").WithSummary("Store hunt events, return the queued updates")
           .WithDescription("Every 20–60 s during a hunt. Updates queued by earlier heartbeats come first (trophy score, items, "
@@ -125,7 +125,7 @@ public static class GameApi
                .WithName("MoveItems").WithSummary("Move inventory items between slots, clone ammunition stacks")
                .WithDescription("Reply `null`, or `{placeholder: new guid}` (a number) for the stacks cloned by this request: a full box of an owned ammunition per placeholder, with unlimited ammunition on. Plain HTTP in the client.")
                .Body<MoveMultiple2Form>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, BUY, r => Own(game, r, a => !s.WriteAllowed(a, State.Write.Store) ? WriteLimited : new(200, JsonAnyOrigin(), s.BuyReply(a, r.Body), "state")))
+            api.MapExactPost(game, BUY, r => Own(game, r, a => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.BuyReply(a, r.Body), "state")))
                .WithName("Buy").WithSummary("Buy a catalogue item")
                .WithDescription("Charges now (the store's price: the catalogue's, or the sale price while a `store_sales` sale of the operator applies, rounded half up, as the "
                                 + "store shows it); the items (`update: 10`) and the new balance (`update: 15`) come with the "
@@ -133,7 +133,7 @@ public static class GameApi
                                 + "still the balance. `{\"success\": false}` for an unknown item, a missing price, a service or "
                                 + "too little currency.")
                .Body<BuyForm>(Form).Produces<BuyReply>();
-            api.MapExactPost(game, ACTIVATE_ITEM, r => !s.Online ? null : Own(game, r, a => !s.WriteAllowed(a, State.Write.Mission) ? WriteLimited : new(200, JsonAnyOrigin(), s.ActivateItemReply(a, r.Body), "state")))
+            api.MapExactPost(game, ACTIVATE_ITEM, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Mission) is { } limited ? limited : new(200, JsonAnyOrigin(), s.ActivateItemReply(a, r.Body), "state")))
                .WithName("ActivateItem").WithSummary("Use a service item: the Resume Streak card of the daily missions")
                .WithDescription("Form `item_id`: item 1051 uses up one Resume Streak card of a player whose daily streak is broken and continues the streak (docs/server.md, \"Daily missions\"); "
                                 + "`{\"success\": true}`, else `{\"success\": false}` (another item, no card, no broken streak) with nothing used.")
@@ -143,7 +143,7 @@ public static class GameApi
                .WithDescription("`[{item_id, percentage, start_ts, end_ts}]`: the items on sale in em$ now under the operator's `store_sales` (docs/server.md#store-sales), which the game's store takes off today's prices; `[]` without a sale. "
                                 + "A gm$ sale is not in it (the original's discounts are em$ only).")
                .Produces(200, contentType: "application/json");
-            api.MapExactPost(game, REFILL_BARREL, r => !s.Online ? null : Own(game, r, a => new(200, JsonAnyOrigin(), s.RefillBarrelReply(a, r.Body), "state"), WithJsonToken(r)))
+            api.MapExactPost(game, REFILL_BARREL, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Store) is { } limited ? limited : new(200, JsonAnyOrigin(), s.RefillBarrelReply(a, r.Body), "state"), WithJsonToken(r)))
                .WithName("RefillBarrel").WithSummary("Fill a placed feeder with the bait the account owns (the Bait Sites page's Refill)")
                .WithDescription("Moves bait of the feeder's kind into it up to `max_amount` (at most 50) and restarts its timers (docs/server.md, \"Bait feeders\"). Paid with a refill pack (`pack`, one use) or the refill service's em$ (`gold`) or gm$ (`silver`) price. "
                                 + "`{price, success: true, metadata}` with the feeder's new fields, or `{\"success\": false}`.")
@@ -438,7 +438,7 @@ public static class GameApi
                 (MISSION_HIDE_COMPLETED, "MissionHideCompleted", "Hide the completed missions of favourite mission packs", "Form `hide_completed_favourite` (`true`/`false`): `true`."),
                 (MISSION_FAVOURITE, "MissionFavourite", "Add or remove a favourite mission pack", "Form `group_id`, `is_favourite` (`true`/`false`): `true`, `false` for a group id that is not a number."),
             })
-                api.MapExactPost(game, path, r => !s.Online ? null : Own(game, r, a => !s.WriteAllowed(a, State.Write.Mission) ? WriteLimited : s.MissionCall(a, path[(path.LastIndexOf('/') + 1)..], r.Body) is { } ok
+                api.MapExactPost(game, path, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Mission) is { } limited ? limited : s.MissionCall(a, path[(path.LastIndexOf('/') + 1)..], r.Body) is { } ok
                         ? new(200, JsonAnyOrigin(), ok ? "true"u8.ToArray() : "false"u8.ToArray(), "state") : null))
                    .WithName(name).WithSummary(summary).WithDescription(description)
                    .Body<TokenForm>(Form).Produces(200, contentType: "application/json");
@@ -448,7 +448,7 @@ public static class GameApi
                .WithDescription("`{is_frozen, mission_end, broken_streak_info: {has_broken_streak, streak_larger}, calendar}`: 7 days of the streak with their difficulty and reward, "
                                 + "today's holding the mission of the date (the same for every player) and the objectives finished; `is_frozen` only while the player waits after a broken streak to resume it or start a new one.")
                .Body<TokenForm>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, DAILY_ACTIVATE, r => !s.Online ? null : Own(game, r, a => !s.WriteAllowed(a, State.Write.Mission) ? WriteLimited : s.DailyActivate(a) is { } ok
+            api.MapExactPost(game, DAILY_ACTIVATE, r => !s.Online ? null : Own(game, r, a => WriteLimited(s, a, State.Write.Mission) is { } limited ? limited : s.DailyActivate(a) is { } ok
                     ? new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["success"] = ok }), "state") : null))
                .WithName("DailyMissionActivate").WithSummary("Start the daily mission streak")
                .WithDescription("`{\"success\": true}`: an account frozen after a break starts day 1 today; the streak of an active account is kept.")
@@ -524,7 +524,7 @@ public static class GameApi
                 if (r.Method == "GET" && !taxidermize && s.HarvestReply(a, id) is { Length: > 0 } page)
                     return new(200, [("Content-Type", "application/vnd.game.user.trophy_lodge.harvest+json"), .. Cors(r.Header)], page, "state");
                 if (r.Method == "POST" && taxidermize)
-                    return !s.WriteAllowed(a, State.Write.Store) ? WriteLimited : TaxidermyReply(r, TaxidermyRequest(r.Body) is { } t ? s.Taxidermize(a, id, t.Product, t.Currency) : (400, "invalid"));
+                    return WriteLimited(s, a, State.Write.Store) is { } limited ? limited : TaxidermyReply(r, TaxidermyRequest(r.Body) is { } t ? s.Taxidermize(a, id, t.Product, t.Currency) : (400, "invalid"));
                 return null;
             });
             apiv2.MapGet("/game/user/harvest/{id}", harvest)
@@ -777,8 +777,11 @@ public static class GameApi
         return group.MapPost(path, capped);
     }
 
-    /// <summary>The reply of a write route past the account's cap (<see cref="State.WriteAllowed"/>).</summary>
-    static Reply WriteLimited => new(429, [("Content-Type", "application/json"), ("Cache-Control", "no-store")], """{"status": "rate_limited", "message": "Too many requests: wait a minute."}"""u8.ToArray(), "state");
+    /// <summary>Counts one call of a write route (<see cref="State.WriteRetryAfter"/>): null, or past the account's cap the 429 `rate_limited` with its `Retry-After`.</summary>
+    static Reply? WriteLimited(State s, long account, State.Write route) => s.WriteRetryAfter(account, route) is var wait and > 0
+        ? new(429, [("Content-Type", "application/json"), ("Cache-Control", "no-store"), ("Retry-After", wait.ToString(System.Globalization.CultureInfo.InvariantCulture))],
+              Py.DumpBytes(new JsonObject { ["status"] = "rate_limited", ["message"] = wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute." }), "state")
+        : null;
 
     /// <summary>Run a state endpoint for the account of the request's token; a token that is unknown, expired or banned,
     /// or any token from a banned address (<see cref="IpBans"/>), gets the expired-token reply (Denied), unless the state is offline, which answers it as the local account.
