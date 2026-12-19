@@ -22,7 +22,7 @@ public static class AuthApi
     {
         var state = game.State!;
         var steam = app.Services.GetRequiredService<SteamOpenId>();
-        var auth = new SignIn(state, steam, siteHost: game.Web, claims: app.Services.GetService<Claims>(), discord: (string?)game.Cfg["link_discord"], signupAlert: text => Alerts.Signup(game.Cfg, text))
+        var auth = new SignIn(state, steam, siteHost: game.Web, claims: app.Services.GetService<Claims>(), discord: () => (string?)game.Cfg["link_discord"], signupAlert: text => Alerts.Signup(game.Cfg, text))
         {
             DiscordVeteranAt = app.Services.GetService<LinkedRoles>() is null ? null : LinkedRoles.RoleBot.VeteranAtOf(game.Cfg),
             Licence = app.Services.GetService<SteamLicence>(),

@@ -10,7 +10,7 @@ public sealed partial class State
     public const long DefaultPlaytimeSince = 1794441600;
 
     /// <summary>settings.json `playtime_since` (Unix seconds): a hunt that started before it is no server playtime (an operator's test).</summary>
-    public double PlaytimeSince { get; set; } = DefaultPlaytimeSince;
+    public double PlaytimeSince { get; set { lock (huntingGate) if (field != value) (field, huntingKept) = (value, null); } } = DefaultPlaytimeSince;  // a new day: the figures are counted again
 
     /// <summary>A figure of the public hunting statistics is built from at least this many players, so no one player can be singled out.</summary>
     public const int HuntingMinPlayers = 5;

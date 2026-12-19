@@ -26,10 +26,10 @@ public sealed class Uploads(State state, string dataDir)
     /// the ones waiting for review and the refused ones kept under refused/. Restored zips do not count.</summary>
     public const int AccountFilesDefault = 3;
     public const long AccountBytesDefault = 1L << 30, TotalBytesDefault = 5L << 30, MinFreeBytesDefault = 10L << 30;
-    public int AccountFiles { get; init; } = AccountFilesDefault;
-    public long AccountBytes { get; init; } = AccountBytesDefault;
-    public long TotalBytes { get; init; } = TotalBytesDefault;
-    public long MinFreeBytes { get; init; } = MinFreeBytesDefault;
+    public int AccountFiles { get; set; } = AccountFilesDefault;
+    public long AccountBytes { get; set; } = AccountBytesDefault;
+    public long TotalBytes { get; set; } = TotalBytesDefault;
+    public long MinFreeBytes { get; set; } = MinFreeBytesDefault;
 
 
     /// <summary>Free bytes of the data disk; a test replaces it.</summary>
@@ -47,7 +47,7 @@ public sealed class Uploads(State state, string dataDir)
     public Action<string> Log { get; init; } = Console.WriteLine;
 
     /// <summary>The links of a save's gallery pictures the zip lacks are fetched at upload time and kept with the zip (<see cref="Restorer.PicturesZip"/>); null: none are.</summary>
-    public PictureLinks? Pictures { get; init; }
+    public PictureLinks? Pictures { get; set; }
 
     static readonly UploadOutcome Paused = new(429, "paused", "Uploads are paused for now, try again later.");
     UploadOutcome QuotaFiles => new(429, "quota", $"You have {AccountFiles} backups waiting for the operator. You can upload again once the operator has reviewed them.");

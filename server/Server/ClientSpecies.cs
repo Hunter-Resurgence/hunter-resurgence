@@ -106,17 +106,17 @@ public sealed partial class State
         return true;
     }
 
-    /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> hands the game the event's content: the event runs, covers the reserve and has content.</summary>
-    bool SendsContent(string sent, int reserve) => Seasonal is { } e && e.Name == sent && e.Covers(reserve) && facts.NeedsContent(sent);
+    /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> (the hunt's, <see cref="EventOf"/>) hands the game the event's content: the event covers the reserve and has content.</summary>
+    bool SendsContent(SeasonalEvent? sent, int reserve) => sent is not null && sent.Covers(reserve) && facts.NeedsContent(sent.Name);
 
     /// <summary>What the connect of a game that has the species of the event <paramref name="sent"/> (the event the hunt sent, `EventDecision.Sent`) on the game's reserve number <paramref name="reserve"/> adds: per species of
     /// <see cref="Facts.ClientSpecies"/> of that event, the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), and the base species' populations as its own type's.
     /// The lists up to its id are filled with the base's entry (the ids between are species the game does not spawn).</summary>
-    void AddClientSpecies(JsonObject reply, string sent, int reserve)
+    void AddClientSpecies(JsonObject reply, SeasonalEvent sent, int reserve)
     {
-        if (Seasonal is not { } seasonal || seasonal.Name != sent || !seasonal.Covers(reserve))
+        if (!sent.Covers(reserve))
             return;
-        foreach (var v in facts.ClientSpecies.Values.Where(v => v.Event == sent))
+        foreach (var v in facts.ClientSpecies.Values.Where(v => v.Event == sent.Name))
         {
             var (slot, source) = ((int)v.Id, (int)v.Base);
             foreach (var list in new[] { reply["ethical"], reply["global"]?["hearing"], reply["global"]?["smell"], reply["global"]?["vision"], reply["skills"]?["spotting"], reply["skills"]?["tracking"] })

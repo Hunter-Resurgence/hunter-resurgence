@@ -86,7 +86,7 @@ public class StoreSalesTests : StateTestBase
 
     void Write(string json)
     {
-        File.WriteAllText(SettingsFile, json);
+        File.WriteAllText(SettingsFile, SettingsJson(json));
         File.SetLastWriteTimeUtc(SettingsFile, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
     }
 
@@ -237,6 +237,24 @@ public class StoreSalesTests : StateTestBase
             """));
         Assert.Equal(new[] { "store_sales: Typo: event haloween_2026 unknown, the sale never runs" }, lines);
         Assert.Equal(140, Prices(4).Ems);
+    }
+
+    /// <summary>An event and its themed sale added in one edit of settings.json: the event is in force before the sales are read, so the sale is not logged as unknown and runs.</summary>
+    [Fact]
+    public void AThemedSaleAddedWithItsEventInOneEditKnowsTheEvent()
+    {
+        at = Friday;
+        state = Open();
+        Write("{}");
+        var watch = new GmBonusWatch(state, SettingsFile, null) { Log = log.Add };
+        watch.Check();
+        Write("""
+            {"event": {"name": "halloween_2026", "define": "HALLOWEEN", "reserves": [], "start": "2026-11-01T00:00:00Z", "end": "2026-12-02T00:00:00Z"},
+             "store_sales": [{"name": "Spooky", "event": "halloween_2026", "percent": 30, "items": [9004]}]}
+            """);
+        watch.Check();
+        Assert.DoesNotContain(log, l => l.Contains("unknown", StringComparison.Ordinal));
+        Assert.Equal(98, Prices(4).Ems);
     }
 
     [Fact]
@@ -484,13 +502,13 @@ public class StoreSalesTests : StateTestBase
         watch.Check();
         Assert.Equal(98, Prices(3).Ems);
 
-        // a wrong sale beside a good bonus: the sales in force stay, the bonus is applied
+        // a wrong sale beside a good bonus: the file is refused whole, the sales and the bonus in force stay
         var wrong = BlackFriday.Replace("25", "250");
         Write($$"""{"harvest_gm_bonus": [{"multiplier": 2, "from": "2026-11-27T15:00:00Z", "until": "2026-11-30T07:00:00Z"}], "store_sales": [{{wrong}}]}""");
         watch.Check();
         Assert.Equal(98, Prices(3).Ems);
-        Assert.Equal(2, state.GmAt(Friday).Multiplier);
-        Assert.Contains(log, l => l.StartsWith("store_sales: not applied, the sales in force stay: "));
+        Assert.Equal(1, state.GmAt(Friday).Multiplier);
+        Assert.Contains(log, l => l.StartsWith("settings: not applied, every setting in force stays: store_sales"));
         Write("{ not json");
         watch.Check();
         Assert.Equal(98, Prices(3).Ems);
