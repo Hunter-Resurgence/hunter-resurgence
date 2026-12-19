@@ -2,7 +2,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 
 /// A guest's game pulls its hour toward the hour the host broadcasts, but only when the broadcast hour is above its own: the pull is a plain compare of the two hours. Across midnight the compare is wrong
 /// either way: when the host has wrapped to 0.1 first, the guest at 23.95 sees a broadcast far below its own and is never pulled, so it stays at 23.95 until its own clock wraps; when the guest wraps first,
-/// the broadcast it still holds (23.97) is far above its 0.02 and it is pulled back to the evening, its day counter unchanged. The first four bytes of the pull are pointed at a routine in a page of the game's memory
+/// the broadcast it still holds (23.97) is far above its 0.02 and it is pulled back to the evening, its day counter unchanged. The first five bytes of the pull are pointed at a routine in a page of the game's memory
 /// which takes the difference of the two hours modulo 24 (a difference below -12 gets 24 added, one above 12 gets 24 taken off) and pulls forward only when that difference is positive, through the game's own
 /// hour setter, which wraps past 24 and counts the day like the guest's own tick.
 /// The routine is built for any base (its constants are in its own page); the jump back is relative. Every place is checked before anything is written; on any other exe or any other value nothing is written.
@@ -30,10 +30,10 @@ impl GuestClock {
             ),
             // the multiplier of the pull, 3.0
             (10759808, "00 00 40 40"),
-            // the hour setter
+            // the whole hour setter through both returns: the routine relies on its plain return and its day count at the wrap
             (
                 147216,
-                "66 0F 6E 48 0C 0F 5B C9 0F 2F C1 0F 11 40 20 72 0E FF 40 1C F3 0F 5C C1 F3 0F 11 40 20 EB 14",
+                "66 0F 6E 48 0C 0F 5B C9 0F 2F C1 F3 0F 11 40 20 72 0E FF 40 1C F3 0F 5C C1 F3 0F 11 40 20 EB 14 0F 57 D2 0F 2F D0 76 0C FF 48 1C F3 0F 58 C8 F3 0F 11 48 20 8B 50 1C 8B 48 10 3B D1 7E 0B C7 40 1C 01 00 00 00 FF 40 18 C3 85 D2 79 06 FF 48 18 89 48 1C C3",
             ),
         ],
     };
