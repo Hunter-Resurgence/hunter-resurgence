@@ -513,7 +513,7 @@
   <data name="Comp.StateEnded" xml:space="preserve"><value>Beendet</value></data>
   <data name="Comp.StartsIn" xml:space="preserve"><value>Beginnt in</value></data>
   <data name="Comp.EndsIn" xml:space="preserve"><value>Endet in</value></data>
-  <data name="Comp.YourPosition" xml:space="preserve"><value>Ihre Position</value></data>
+  <data name="Comp.YourPosition" xml:space="preserve"><value>Deine Position</value></data>
   <data name="Comp.ScoreToBeat" xml:space="preserve"><value>Ziel-Score</value></data>
   <data name="Comp.Overview" xml:space="preserve"><value>Übersicht</value></data>
   <data name="Comp.Leaderboard" xml:space="preserve"><value>Rangliste</value></data>
@@ -542,6 +542,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Keine Ergebnisse vorhanden</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Laufende und kommende Wettbewerbe</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Es gibt noch keine Wettbewerbe.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Unbegrenzte Teilnahme: Jede Erlegung, die zu den Regeln passt, zählt von selbst.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Offene Teilnahme</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Noch kein Wettbewerb ist beendet.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Nicht platziert</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du bist noch nicht platziert. Eine Erlegung, die zu den Regeln passt, bringt dich in die Rangliste.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Du hast nicht teilgenommen.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Du stehst auf dem Podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du hast auf dem Podium abgeschlossen.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Das Podium beginnt bei {0} (Platz 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Noch hat niemand ein Ergebnis. Die erste Erlegung, die zu den Regeln passt, belegt Platz 1.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Niemand hat teilgenommen.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Du</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Meinen Platz anzeigen ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Bevorstehend</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Dein Ergebnis</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Ergebnis (der niedrigste gewinnt)</value></data>

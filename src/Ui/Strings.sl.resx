@@ -542,6 +542,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Ni rezultatov za prikaz</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Potekajoča in prihajajoča tekmovanja</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Tekmovanj še ni.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Neomejeno sodelovanje: vsak ulov, ki ustreza pravilom, se šteje sam.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Odprto sodelovanje</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Nobeno tekmovanje se še ni končalo.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Brez uvrstitve</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Še nimaš uvrstitve. Ulov, ki ustreza pravilom, te uvrsti na lestvico.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nisi sodeloval.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Si na odru za zmagovalce.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Končal si na odru za zmagovalce.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Oder za zmagovalce se začne pri {0} (3. mesto).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nihče še nima rezultata. Prvi ulov, ki ustreza pravilom, osvoji prvo mesto.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nihče ni sodeloval.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Ti</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Pokaži moje mesto ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Prihajajoče</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Tvoj rezultat</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Rezultat (zmaga najnižji)</value></data>

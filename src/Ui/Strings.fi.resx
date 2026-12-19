@@ -542,6 +542,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Ei näytettäviä tuloksia</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Käynnissä olevat ja tulevat kilpailut</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Kilpailuja ei ole vielä.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Rajaton osallistuminen: jokainen sääntöihin sopiva saalis lasketaan automaattisesti.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Avoin osallistuminen</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Yksikään kilpailu ei ole vielä päättynyt.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Ei sijoitusta</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Sinulla ei ole vielä sijoitusta. Sääntöihin sopiva saalis tuo sinut tulostaululle.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Et osallistunut.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Olet palkintopallilla.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Sijoituit palkintopallille.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Palkintopallin raja on {0} (sija 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Kenelläkään ei ole vielä tulosta. Ensimmäinen sääntöihin sopiva saalis voittaa ensimmäisen sijan.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Kukaan ei osallistunut.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Sinä</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Näytä oma sijani ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Tuleva</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Tuloksesi</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Tulos (pienin voittaa)</value></data>
