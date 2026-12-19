@@ -1,4 +1,4 @@
-// The running event's campaign (facts `events.<name>.campaign`): every harvest of the event's animal with one of its possessed coats (`events.<name>.coats.<species>.possessed`) made between the event's
+// The running event's campaign (facts `events.<name>.campaign`): every harvest of the event's animal with one of its counted coats (`events.<name>.campaign.coats` when the campaign has it, else `events.<name>.coats.<species>.possessed`) made between the event's
 // start and end counts toward one community total, by any account on any reserve. The panel shows the total, the player's own count, the tiers reached and the board; `admin event-prizes` pays the
 // prizes after the end. docs/server.md, "Seasonal events".
 using System.Text.Json.Nodes;

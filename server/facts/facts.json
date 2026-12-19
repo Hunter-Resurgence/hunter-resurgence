@@ -1882,7 +1882,7 @@
    }
   }},
   "christmas": {"title": "Christmas 2026", "missions": [], "items": [971, 973, 1196, 1197, 1198, 1199, 383, 581, 710, 1168, 974], "community": [],
-   "campaign": {"species": 18, "coats": [83, 84, 85, 86, 90], "qualify": 10, "tiers": [
+   "campaign": {"species": 18, "coats": [0, 2, 5, 16, 83, 84, 85, 86, 90], "qualify": 10, "tiers": [
      {"level": 1, "min": 2000, "em": 150, "trophy_id": null, "name": "Christmas 2026 Campaign Turquoise", "image": "christmas_2026_campaign_turquoise"},
      {"level": 2, "min": 4000, "em": 300, "trophy_id": null, "name": "Christmas 2026 Campaign Hematite", "image": "christmas_2026_campaign_hematite"},
      {"level": 3, "min": 8000, "em": 350, "trophy_id": null, "name": "Christmas 2026 Campaign Bronze", "image": "christmas_2026_campaign_bronze"},
