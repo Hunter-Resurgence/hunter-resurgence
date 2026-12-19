@@ -132,7 +132,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} abbattimenti</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Ogni abbattimento viene giudicato in base alle munizioni consentite per quella specie.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Trova i regali!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Raccogli i regali sparsi per le riserve dell'evento. Ognuno paga gm$ (quello dorato anche em$), fino a {0} regali pagati al giorno. Trovane {1} tuoi per partecipare ai regali che la community sblocca; ti arrivano alla prossima partita.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Sulle riserve dell'evento ci sono dei regali. Raccogline uno e paga subito, in base al colore.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} regali trovati - ne mancano {1} al prossimo regalo</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Tutti i regali sono sbloccati!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>I tuoi regali: {0} - ne mancano {1} per partecipare ai regali</value></data>

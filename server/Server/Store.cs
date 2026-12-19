@@ -443,16 +443,15 @@ public sealed class Store
         """;
 
     // #1977, the Christmas presents (docs/server.md, "Presents"): `present_hunts` the hunts whose connect placed an event's presents (a pickup pays only in one), `present_pickups` one row per pickup the server judged (`collectable` the game's id of the
-    // pickup inside the hunt, `event_id` its first event row, `day` the UTC day number, `paid` 0 over the daily cap), which the cap, the repeat check, the missions and the community total read, `present_prizes` the gift of each tier an account
+    // pickup inside the hunt, `event_id` its first event row, which the repeat check, the missions and the community total read, `present_prizes` the gift of each tier an account
     // was given (a second pass gives nothing). Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged: an older server ignores them).
     const string PresentTables = $"""
         CREATE TABLE IF NOT EXISTS present_hunts (
             {A}, hunt INTEGER NOT NULL, event TEXT NOT NULL, PRIMARY KEY (account_id, hunt)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS present_pickups (
-            {A}, hunt INTEGER NOT NULL, collectable TEXT NOT NULL, event TEXT NOT NULL, type INTEGER NOT NULL, event_id INTEGER NOT NULL, day INTEGER NOT NULL, paid INTEGER NOT NULL,
+            {A}, hunt INTEGER NOT NULL, collectable TEXT NOT NULL, event TEXT NOT NULL, type INTEGER NOT NULL, event_id INTEGER NOT NULL,
             PRIMARY KEY (account_id, hunt, collectable)) WITHOUT ROWID;
-        CREATE INDEX IF NOT EXISTS present_pickups_day ON present_pickups (account_id, day);
-        CREATE INDEX IF NOT EXISTS present_pickups_event ON present_pickups (event, paid, account_id);
+        CREATE INDEX IF NOT EXISTS present_pickups_event ON present_pickups (event, account_id);
         CREATE TABLE IF NOT EXISTS present_prizes (
             event TEXT NOT NULL, {A}, level INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (event, account_id, level)) WITHOUT ROWID;
         """;

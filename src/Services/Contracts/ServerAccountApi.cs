@@ -168,8 +168,8 @@ public sealed record PresentItem(int Id, string Name);
 
 public sealed record PresentTier(int Level, int Min, bool Reached, PresentItem[] Items);
 
-/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; a paid pickup counts, <c>DailyCap</c> a day.</summary>
-public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, [property: System.Text.Json.Serialization.JsonPropertyName("daily_cap")] int DailyCap, PresentTier[] Tiers);
+/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; every pickup counts.</summary>
+public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, PresentTier[] Tiers);
 
 /// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c> and <c>Presents</c> are null for an event without one.</summary>
 public sealed record ServerEventPanel(string? Name, string? Title, long Start, long End, ServerEventMission[]? Missions, ServerEventItem[]? Items, EventCampaign? Campaign = null, string? Banner = null, string? Background = null, EventPresents? Presents = null);

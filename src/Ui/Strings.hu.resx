@@ -132,7 +132,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} zsákmány</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Minden zsákmányt az adott faj saját megengedett lőszere alapján bírálunk el.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Találd meg az ajándékokat!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Szedd fel az esemény vadászterületein heverő ajándékokat. Mindegyik gm$-t fizet (az arany em$-t is), naponta legfeljebb {0} fizetett ajándékig. Találj {1} sajátot, hogy részesedj a közösség által feloldott ajándékokból; a következő játékkor megkapod őket.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Az esemény vadászterületein ajándékok hevernek. Szedj fel egyet, és azonnal fizet, szín szerint.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Közösség: {0} ajándék megtalálva - még {1} a következő ajándékig</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Minden ajándék feloldva!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Az ajándékaid: {0} - még {1}, hogy részesedj az ajándékokból</value></data>

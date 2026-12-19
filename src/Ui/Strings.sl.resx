@@ -132,7 +132,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} ulovov</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Vsak ulov se presoja glede na strelivo, dovoljeno za posamezno vrsto.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Poišči darila!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Pobiraj darila, ki ležijo po revirjih dogodka. Vsako plača gm$ (zlato tudi em$), do {0} plačanih daril na dan. Poišči {1} svojih, da dobiš delež pri darilih, ki jih odklene skupnost; prejmeš jih ob naslednji igri.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na revirjih dogodka ležijo darila. Poberi enega in plača takoj, glede na barvo.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Skupnost: najdenih {0} daril - še {1} do naslednjega darila</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Vsa darila so odklenjena!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvoja darila: {0} - še {1}, da dobiš delež pri darilih</value></data>

@@ -55,7 +55,7 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
         var tiers = Lanterns.Select((l, i) => new CampaignTier(i + 1, mins[i], Ems[i], $"trophy-christmas-2026-campaign-{l}", 140 >= mins[i])).ToArray();
         return new("christmas", "Christmas 2026", new(2026, 12, 20, 13, 0, 0, TimeSpan.Zero), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero), [], [new(971, "Santa Hat")],
             new(10, 6, false, 140, tiers, new(4, rows), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero)), "event-christmas-banner", "event-christmas-background",
-            new(10, 12, true, 7420, 120, [new(1, 6000, true, [new(1176, "Holiday Beanie")]), new(2, 12000, false, [new(383, "Holiday Sweater")]),
+            new(10, 12, true, 7420, [new(1, 6000, true, [new(1176, "Holiday Beanie")]), new(2, 12000, false, [new(383, "Holiday Sweater")]),
                 new(3, 20000, false, [new(1170, "Classicly Ugly Sweater"), new(581, "Holiday Mittens")]), new(4, 30000, false, [new(1200, "Happy Camper Heated Tent")])]));
     }
 

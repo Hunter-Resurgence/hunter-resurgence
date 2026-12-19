@@ -1882,7 +1882,7 @@
    }
   }},
   "christmas": {"title": "Christmas 2026", "missions": [1301], "items": [971, 973, 1196, 1197, 1198, 1199, 383, 581, 710, 1168, 974], "community": [], "mission_trophy": "Christmas 2026 Mission", "mission_items": {"Holiday Sweater": 383, "Holiday Mittens": 581, "Classicly Ugly Sweater": 1168, "Happy Camper Tent": 1194, "Trapper Tent": 1195, "Tripod Stand": 522},
-   "presents": {"label": "Christmas present", "daily_cap": 120, "qualify": 10,
+   "presents": {"label": "Christmas present", "qualify": 10,
     "types": {
      "1032": {"colour": "Green", "count": 100, "gm": 10},
      "1033": {"colour": "Blue", "count": 90, "gm": 12},

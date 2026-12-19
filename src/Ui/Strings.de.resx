@@ -132,7 +132,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} Abschüsse</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Jeder Abschuss wird nach der Munition beurteilt, die für die jeweilige Art erlaubt ist.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Finde die Geschenke!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Sammle die Geschenke ein, die auf den Revieren des Events herumliegen. Jedes zahlt gm$ (das goldene auch em$), bis zu {0} bezahlte Geschenke pro Tag. Finde {1} eigene, um an den Geschenken teilzuhaben, welche die Community freischaltet; sie erreichen dich beim nächsten Spielen.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Auf den Revieren des Events liegen Geschenke herum. Heb eines auf, und es zahlt sofort, je nach Farbe.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} Geschenke gefunden - noch {1} bis zum nächsten Geschenk</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle Geschenke sind freigeschaltet!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Deine Geschenke: {0} - noch {1}, um an den Geschenken teilzuhaben</value></data>

@@ -459,8 +459,8 @@ public sealed class Facts
     public JsonObject? EventOf(string name) => Obj("events")[name] as JsonObject;
 
     /// <summary>The presents of an event (`events.<name>.presents`): the collectable types it scatters (`types`: the colour, how many the connect places per reserve `count`, the `gm` and `em` a pickup pays),
-    /// the `daily_cap` of paid pickups per account and UTC day, the pickups an account needs to share in the community gifts (`qualify`) and the gift `tiers` (`min` of the community's paid pickups, the item ids it gives).</summary>
-    public sealed record PresentsDef(string Label, Dictionary<long, PresentType> Types, long DailyCap, long Qualify, PresentTier[] Tiers);
+    /// the pickups an account needs to share in the community gifts (`qualify`) and the gift `tiers` (`min` of the community's paid pickups, the item ids it gives).</summary>
+    public sealed record PresentsDef(string Label, Dictionary<long, PresentType> Types, long Qualify, PresentTier[] Tiers);
 
     /// <summary>One colour of present: <paramref name="Alias"/> is another word a mission title may use for it (`gold` for `Golden`); null for none.</summary>
     public sealed record PresentType(long Type, string Colour, string? Alias, long Count, long Gm, long Em);
@@ -477,8 +477,8 @@ public sealed class Facts
         if (node is not JsonObject p || !Py.IsStr(p["label"]) || p["types"] is not JsonObject types || types.Count == 0 || p["tiers"] is not JsonArray tiers)
             throw new InvalidDataException($"{at}: an object with `label`, `types` (an object of collectable ids) and `tiers`");
         static bool Count(JsonNode? n) => n is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.Number && Py.D(v) is var d && d == Math.Floor(d) && d >= 0 && d < 1e12;
-        if (!Count(p["daily_cap"]) || !Count(p["qualify"]))
-            throw new InvalidDataException($"{at}: `daily_cap` and `qualify` are whole numbers from 0");
+        if (!Count(p["qualify"]))
+            throw new InvalidDataException($"{at}: `qualify` is a whole number from 0");
         var read = new Dictionary<long, PresentType>();
         foreach (var (key, def) in types)
         {
@@ -488,7 +488,7 @@ public sealed class Facts
         }
         var read2 = tiers.Select(t => t as JsonObject is { } o && Count(o["level"]) && Count(o["min"]) && o["items"] is JsonArray items && items.Count > 0 && items.All(Count)
             ? new PresentTier(Py.L(o["level"]), Py.L(o["min"]), [.. items.Select(Py.L)]) : throw new InvalidDataException($"{at}.tiers: each tier has a whole `level` and `min` and a list of item ids")).OrderBy(t => t.Level).ToArray();
-        return new(Py.Str(p["label"]), read, Py.L(p["daily_cap"]), Py.L(p["qualify"]), read2);
+        return new(Py.Str(p["label"]), read, Py.L(p["qualify"]), read2);
     }
 
     /// <summary>The names of the events the file has (`events`).</summary>

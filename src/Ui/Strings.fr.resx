@@ -132,7 +132,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} prises</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Chaque prise est jugée selon les munitions autorisées pour l'espèce concernée.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Trouvez les cadeaux !</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Ramassez les cadeaux posés sur les réserves de l'événement. Chacun rapporte des gm$ (le doré aussi des em$), jusqu'à {0} cadeaux payés par jour. Trouvez-en {1} vous-même pour partager les cadeaux que la communauté débloque ; ils vous parviennent à votre prochaine partie.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Des cadeaux sont posés sur les réserves de l'événement. Ramassez-en un : il paie aussitôt, selon sa couleur.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Communauté : {0} cadeaux trouvés - encore {1} avant le prochain cadeau</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Tous les cadeaux sont débloqués !</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Vos cadeaux : {0} - encore {1} pour partager les cadeaux</value></data>

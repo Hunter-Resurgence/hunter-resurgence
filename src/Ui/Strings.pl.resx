@@ -132,7 +132,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} zwierząt</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Każde upolowane zwierzę jest oceniane według amunicji dozwolonej dla jego gatunku.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Znajdź prezenty!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Zbieraj prezenty leżące na rewirach wydarzenia. Każdy płaci gm$ (złoty także em$), do {0} płatnych prezentów dziennie. Znajdź {1} własnych, aby dostać część prezentów odblokowywanych przez społeczność; trafią do ciebie przy następnej grze.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na rewirach wydarzenia leżą prezenty. Podnieś jeden, a od razu zapłaci, zależnie od koloru.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Społeczność: znaleziono {0} prezentów - jeszcze {1} do następnego prezentu</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Wszystkie prezenty są odblokowane!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Twoje prezenty: {0} - jeszcze {1}, aby dostać prezenty</value></data>

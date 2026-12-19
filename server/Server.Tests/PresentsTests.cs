@@ -4,7 +4,7 @@ using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
-/// <summary>The presents of a seasonal event (#1977): the connect places them, a pickup pays by colour under a daily cap, the missions count pickups, the community's tiers give each qualified contributor their gift once.</summary>
+/// <summary>The presents of a seasonal event (#1977): the connect places them, a pickup pays by colour, the missions count pickups, the community's tiers give each qualified contributor their gift once.</summary>
 public class PresentsTests : StateTestBase
 {
     const long B = 8, C = 9;
@@ -13,7 +13,7 @@ public class PresentsTests : StateTestBase
     static readonly Facts EventFacts = Facts.Parse("""
         {"format": 1,
          "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [],
-           "presents": {"label": "Test present", "daily_cap": 3, "qualify": 2,
+           "presents": {"label": "Test present", "qualify": 2,
              "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}, "1034": {"colour": "Red", "count": 200, "gm": 8}, "1037": {"colour": "Golden", "alias": "gold", "count": 50, "gm": 60, "em": 2}},
              "tiers": [{"level": 1, "min": 3, "items": [901]}, {"level": 2, "min": 5, "items": [901]}]}}}}
         """);
@@ -90,7 +90,7 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
-    public void TestAPickupPaysItsColourOnceAndTheDailyCapStopsThePayment()
+    public void TestAPickupPaysItsColourOnceAndADayHasNoLimit()
     {
         state = New();
         state.ConnectReply(ME);
@@ -111,16 +111,12 @@ public class PresentsTests : StateTestBase
         Assert.Equal(em + 2, state.Wallet(ME)["em"]!.GetValue<double>());
         Assert.Equal(1, Rows(ME, "Test present (Golden)"));
 
-        Hb(ME, Pickup(3, 1034));  // the third paid pickup of the day
-        Hb(ME, Pickup(4, 1034));  // the fourth: over the cap
+        Hb(ME, Pickup(3, 1034));
         Assert.Equal(gm + 78, Gm(ME));
-        Assert.Contains("daily limit of 3 paid presents", Toasts(ME).Split('|').Last(t => t.Contains("daily limit")));
-        Hb(ME, Pickup(4, 1034));
-        Assert.Equal(gm + 78, Gm(ME));
-
-        state.Clock = () => Start.ToUnixTimeSeconds() + 3600 + 86400;  // the next UTC day
-        Hb(ME, Pickup(5, 1034));
-        Assert.Equal(gm + 86, Gm(ME));
+        for (var n = 4; n <= 121; n++) Hb(ME, Pickup(n, 1034));  // the 121st pickup of the day pays like the first
+        Assert.Equal(gm + 78 + 118 * 8, Gm(ME));
+        Hb(ME, Pickup(121, 1034));  // and only once
+        Assert.Equal(gm + 78 + 118 * 8, Gm(ME));
     }
 
     [Fact]
@@ -160,7 +156,7 @@ public class PresentsTests : StateTestBase
         Assert.Equal("True,False,False", Done());  // the third present also meets the third objective, but a pickup finishes one objective
         Hb(ME, Pickup(4, 1037));
         Assert.Equal("True,True,False", Done());
-        Hb(ME, Pickup(5, 1032));  // past the daily cap: unpaid, but a present for the missions
+        Hb(ME, Pickup(5, 1032));
         Assert.Equal("True,True,True", Done());
     }
 

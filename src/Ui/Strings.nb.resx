@@ -132,7 +132,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} fellinger</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Hver felling bedømmes etter ammunisjonen som er tillatt for arten.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Finn gavene!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Plukk opp gavene som ligger rundt på arrangementets reservater. Hver gir gm$ (den gylne også em$), opptil {0} betalte gaver per dag. Finn {1} egne for å få del i gavene fellesskapet låser opp; de når deg neste gang du spiller.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Gaver ligger rundt omkring på arrangementets reservater. Plukk opp en, så betaler den med en gang, etter farge.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Fellesskap: {0} gaver funnet - {1} igjen til neste gave</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gavene er låst opp!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} - {1} igjen for å få del i gavene</value></data>

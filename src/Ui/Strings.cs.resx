@@ -132,7 +132,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} úlovků</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Každý úlovek se posuzuje podle munice povolené pro daný druh.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Najdi dárky!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Sbírej dárky, které leží po revírech události. Každý vyplácí gm$ (zlatý i em$), nejvýše {0} placených dárků za den. Najdi {1} vlastních, abys měl podíl na dárcích, které komunita odemkne; dostaneš je při příští hře.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na rezervacích události leží dárky. Seber jeden a hned vyplatí podle barvy.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Komunita: nalezeno {0} dárků - do dalšího dárku zbývá {1}</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Všechny dárky jsou odemčeny!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvé dárky: {0} - zbývá {1}, abys měl podíl na dárcích</value></data>
