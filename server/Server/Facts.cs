@@ -192,6 +192,8 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}.{where}: {unknown} is no species of `animals`");
             return [.. a.Select(Py.L)];
         }
+        if (ev["campaign"]?["coats"] is { } own && Ids(own, "campaign.coats", false).Length == 0)
+            throw new InvalidDataException($"{at}.campaign.coats: empty");
         if (ev["ethical"] is null && ev["creatures"] is null && ev["coats"] is null)
             return;
         if (ev["ethical"] is not JsonObject ethical)
