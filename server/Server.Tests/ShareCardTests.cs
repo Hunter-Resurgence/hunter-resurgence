@@ -1,0 +1,237 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using Resurgence.Server;
+using SkiaSharp;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>The share link of a trophy shot with the owner's harvest card drawn on it (#1962). The player, the kill and the pictures are invented.</summary>
+public class ShareCardTests : StateTestBase, IAsyncLifetime
+{
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+    static readonly Facts Boxed = Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "map": [-10000, 4000, -6000, 8000]}]}""");
+    Loopback server = null!;
+
+    public async ValueTask InitializeAsync()
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: Boxed);
+        state.NoteLaunch(ME, "start=101&reserve=2&oauth_access_token=x"u8.ToArray());
+        Hb([O("""{"event": 7, "individual": 81, "species": 1, "gender": 0, "weight_grams": 64350, "texture": 0}"""),
+            O("""{"event": 1, "individual": 81, "distance_cms": 8250, "organ1": 17, "organ2": 8388610, "weapon_id": 5, "ammunition_id": 10, "scope_id": 2, "pose": 2, "animal_state": 3, "player_x": -9000, "player_z": 5000, "x": -8000, "z": 6000}"""),
+            O("""{"event": 3, "individual": 81, "extended_species": 1, "antlers_seed": 20817, "base_texture": "b.dds", "fur_texture": "", "scale": 0.9, "antlers_score_percentage": 0.25, "trophy_integrity": 91250, "harvest_value": 70250, "wound_time": 4500}""")]);
+        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+    }
+
+    protected override async ValueTask StopServersAsync() => await server.DisposeAsync();
+
+    /// <summary>A plain light-grey 1600 x 900 picture: the card's dark box is easy to find on it.</summary>
+    static byte[] Picture()
+    {
+        using var bitmap = new SKBitmap(1600, 900);
+        bitmap.Erase(new SKColor(200, 200, 200));
+        using var image = SKImage.FromBitmap(bitmap);
+        return image.Encode(SKEncodedImageFormat.Jpeg, 90).ToArray();
+    }
+
+    /// <summary>A photo of the player: a trophy shot of the kill (or, without `kill`, one with none), its file stored as `bytes`.</summary>
+    long Photo(byte[] bytes, bool kill = true)
+    {
+        using var con = state.Store.Open(ME);
+        var id = con.Insert("INSERT INTO photos (account_id, hash, photo_type, ts, kill_id) VALUES ($a, 1, 2, 1, ?)", kill ? 1L : null);
+        var file = state.PhotoName(ME, id, "2");
+        con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", file, id);
+        state.Photos.Write(ME, file, bytes);
+        return id;
+    }
+
+    Task<Reply> Get(string path) => server.SendAsync("GET", "web.test", path, []);
+
+    /// <summary>The owner's gallery page as the website's route builds it (the fixture's account is the local one, which no handle route lists).</summary>
+    JsonArray Rows(string? lang = null) => state.PublicGallery(ME, 1, "https://web.test", ME, lang)["rows"]!.AsArray();
+
+    string? CardLink(long photo, string? lang = null) =>
+        Rows(lang).Single(r => (long)r!["id"]! == photo)!["cardShare"] is { } link ? new Uri((string)link!).AbsolutePath : null;
+
+    string[] Copies() => [.. state.Photos.List(ME, "card-").Select(p => p.Name)];
+
+    string CardName(long photo, string lang = "en", string settings = "00000000")
+    {
+        using var con = state.Store.Open(ME);
+        var file = (string)con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photo)!;
+        return "card-" + Convert.ToHexStringLower(HMACSHA256.HashData(state.Store.JwtKey, Encoding.UTF8.GetBytes($"photo-card:{ME}/{file}")))[..32] + $"-{lang}-{settings}.jpg";
+    }
+
+    static SKColor PixelAt(byte[] jpeg, int x, int y)
+    {
+        using var bitmap = SKBitmap.Decode(jpeg);
+        return bitmap.GetPixel(x * bitmap.Width / 1600, y * bitmap.Height / 900);
+    }
+
+    [Fact]
+    public async Task TheCardLinkOpensSignedOutAsTheSamePictureWithTheCardDrawnInAndTheStoredOriginalIsNeverChanged()
+    {
+        var original = Picture();
+        var photo = Photo(original);
+        var link = CardLink(photo);
+        Assert.Matches($@"\A/photos/{ME}/card-[0-9a-f]{{32}}-en-[0-9a-f]{{8}}\.jpg\z", link);
+        var reply = await Get(link!);
+        Assert.Equal(200, reply.Status);
+        Assert.Contains(("Content-Type", "image/jpeg"), reply.Headers);
+        Assert.Contains(("Cache-Control", "public, max-age=14400"), reply.Headers);
+        Assert.InRange(PixelAt(reply.Body, 800, 100).Red, 198, 202);  // the picture is there away from the card
+        Assert.True(PixelAt(reply.Body, 60, 860).Red < 120, "the default card, bottom left, darkens the picture there");
+        Assert.Equal(original, state.Photos.Read(ME, Stored(photo)));
+    }
+
+    string Stored(long photo)
+    {
+        using var con = state.Store.Open(ME);
+        return (string)con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photo)!;
+    }
+
+    [Fact]
+    public async Task APictureWithNoKillHasNoCardLinkAndItsCardNameIs404()
+    {
+        var photo = Photo(Picture(), kill: false);
+        Assert.Null(CardLink(photo));
+        Assert.Equal(404, (await Get($"/photos/{ME}/{CardName(photo)}")).Status);  // the name only the server can make, were it ever handed out
+    }
+
+    [Fact]
+    public async Task AWrongNameDeletedPictureBannedOwnerOrDeletedAccountIs404()
+    {
+        var (gone, kept) = (Photo(Picture()), Photo(Picture()));
+        var (goneLink, keptLink) = (CardLink(gone), CardLink(kept));
+        Assert.Equal(404, (await Get($"/photos/{ME}/card-{new string('0', 32)}-en-00000000.jpg")).Status);  // a valid-looking name nobody was given
+        Assert.Equal(404, (await Get($"/photos/{ME}/card-zz.jpg")).Status);
+        Assert.Equal(404, (await Get(keptLink!.Replace($"/photos/{ME}/", "/photos/8/"))).Status);  // another account's folder
+        Assert.Equal(404, (await Get($"/photos/{ME}/{CardName(kept, lang: "xx")}")).Status);  // a language the server has no texts for
+        Assert.Equal(200, (await Get(goneLink!)).Status);
+        Assert.True(state.DeletePhoto(ME, gone));
+        Assert.Equal(404, (await Get(goneLink!)).Status);
+        Assert.Equal(200, (await Get(keptLink)).Status);
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE accounts SET banned = 1 WHERE id = ?", ME);
+        Assert.Equal(404, (await Get(keptLink)).Status);
+    }
+
+    [Fact]
+    public async Task ADeletedAccountsCardLinkIs404AndItsCopiesGoWithIt()
+    {
+        var link = CardLink(Photo(Picture()));
+        Assert.Equal(200, (await Get(link!)).Status);
+        Assert.Single(Copies());
+        Assert.True(new Uploads(state, tmp).Delete(ME));
+        Assert.Equal(404, (await Get(link!)).Status);
+        Assert.Empty(Copies());
+    }
+
+    [Fact]
+    public async Task ACopyIsDrawnOnceAndReusedUntilThePictureIsDeletedAndNeverForAPictureWithoutACard()
+    {
+        var (photo, other) = (Photo(Picture()), Photo(Picture()));
+        var (link, otherLink) = (CardLink(photo), CardLink(other));
+        var first = (await Get(link!)).Body;
+        var copy = Assert.Single(Copies());
+        Assert.Matches($@"\Acard-{photo}-[0-9a-f]{{16}}\.jpg\z", copy);
+        Assert.Equal(first, state.Photos.Read(ME, copy));
+        state.Photos.Write(ME, copy, [1, 2, 3]);  // what is stored is what the next read gets: no second draw
+        Assert.Equal([1, 2, 3], (await Get(link!)).Body);
+        Assert.Equal(200, (await Get(otherLink!)).Status);
+        Assert.Equal(2, Copies().Length);
+        Assert.True(state.DeletePhoto(ME, photo));
+        Assert.DoesNotContain(Copies(), c => c.StartsWith($"card-{photo}-"));  // only the other picture's copy is left
+        Assert.Single(Copies());
+        state.DropCardCopies(ME);
+        Assert.Empty(Copies());
+        Assert.NotNull(state.Photos.Read(ME, Stored(other)));  // the pictures themselves stay
+    }
+
+    [Fact]
+    public async Task NewCardSettingsGiveANewLinkAndANewCardAndTheOldCopyGoes()
+    {
+        var photo = Photo(Picture());
+        var link = CardLink(photo);
+        var bottomLeft = (await Get(link!)).Body;
+        var copy = Assert.Single(Copies());
+        state.CardSettingsOf = _ => CardSettings.Default with { Place = "top-right", Colors = new("#ffffff", "#000000", "#ff0000"), Opacity = 1 };
+        var changed = CardLink(photo);
+        Assert.NotEqual(link, changed);  // a chat that remembers the old link's picture asks again
+        var topRight = (await Get(changed!)).Body;
+        Assert.True(PixelAt(bottomLeft, 60, 860).Red < 120);
+        Assert.InRange(PixelAt(topRight, 60, 860).Red, 198, 202);  // nothing bottom left any more
+        Assert.True(PixelAt(topRight, 1560, 40).Red > 240, "the white box, top right");
+        Assert.DoesNotContain(copy, Copies());  // one copy a picture
+        Assert.Single(Copies());
+    }
+
+    [Fact]
+    public async Task TheLinkCarriesTheLanguageOfTheRequestAndAnUnknownOneIsEnglish()
+    {
+        var photo = Photo(Picture());
+        Assert.Contains("-fr-", CardLink(photo, "fr"));
+        Assert.Contains("-pt-BR-", CardLink(photo, "pt_br"));
+        Assert.Contains("-en-", CardLink(photo, "xx"));
+        Assert.Contains("-en-", CardLink(photo));
+    }
+
+    [Fact]
+    public async Task APictureTheServerCannotDrawOnIsServedAsItIsAndNothingIsStored()
+    {
+        var junk = new byte[] { 255, 216, 255, 224, 1, 2, 3 };  // a JPEG's first bytes and nothing it can decode
+        var link = CardLink(Photo(junk));
+        var reply = await Get(link!);
+        Assert.Equal(200, reply.Status);
+        Assert.Equal(junk, reply.Body);
+        Assert.Empty(Copies());
+    }
+
+    [Fact]
+    public async Task ACardLinkWithAQueryGoesToTheBareLink()
+    {
+        var link = CardLink(Photo(Picture()));
+        var moved = await Get(link + "?n=2");
+        Assert.Equal(301, moved.Status);
+        Assert.Equal(link, moved.Headers.Single(h => h.Name == "Location").Value);
+    }
+
+    [Fact]
+    public void TheCardsTextsAreTheKillsFactsInTheOwnersLanguageAndUnits()
+    {
+        var sheet = state.PublicSheet(ME, 1)!;
+        var all = new CardSettings([.. CardSettings.AllFields, "nonsense"], "bottom-left", CardSettings.Default.Colors, 0.6, "medium", true);
+        sheet["when"] = 0;
+        // this kill has no score and (here) no harvest time: those fields are left out, and so is a field nobody knows
+        Assert.Equal(["Test Deer (Typical) (M)", "Test Rifle · Test Bullet", "82.50m (270.67ft)", "Poumon droit, Omoplate", state.Store.HandleOf(ME)!, "Test Reserve", "64.350 kg (141.9 lbs)"],
+                     state.CardLines(ME, sheet, all, "fr"));
+
+        sheet["hasScore"] = true;
+        sheet["score"] = 123.4567;
+        sheet["when"] = 1700000500;
+        state.Store.SetUsesImperial(ME, true);
+        state.Store.SetDateFormat(ME, "dd/MM/yyyy");
+        Assert.Equal(["Test Deer (Typical) (M)", "123.4567", "Test Rifle · Test Bullet", "90.22yd (82.50m)", "Right Lung, Shoulder Blade", state.Store.HandleOf(ME)!, "Test Reserve", "14/11/2023", "141.9 lbs (64.350 kg)"],
+                     state.CardLines(ME, sheet, all, "en"));
+        state.Store.SetDateFormat(ME, "yyyy-MM-dd");
+        state.Store.SetTimeZone(ME, "Asia/Tokyo");  // 22:21 UTC is the next day there; a machine without the IANA zones (Windows with invariant globalization) keeps UTC
+        Assert.Equal(TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Tokyo", out _) ? "2023-11-15" : "2023-11-14", state.CardLines(ME, sheet, CardSettings.Default with { Fields = ["date"] }, "en").Single());
+    }
+
+    [Fact]
+    public void TheOrgansTextsEqualTheWebsitesInEveryLanguage()
+    {
+        var root = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(root, "hunter-resurgence.slnx"))) root = Path.GetDirectoryName(root)!;
+        foreach (var (lang, texts) in CardTexts.Table)
+        {
+            var path = Path.Combine(root, "src", "Ui", lang == "en" ? "Strings.resx" : $"Strings.{lang}.resx");
+            var resx = System.Xml.Linq.XDocument.Load(path).Descendants("data").ToDictionary(d => (string)d.Attribute("name")!, d => (string)d.Element("value")!);
+            Assert.Equal(12, texts.Count);
+            foreach (var (key, text) in texts)
+                Assert.Equal(resx["Sheet." + key], text);
+        }
+        Assert.Equal(19, CardTexts.Table.Count);
+    }
+}

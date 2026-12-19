@@ -194,20 +194,24 @@ public sealed partial class State
     }
 
     /// <summary>What a profile page's gallery tab shows of an account to `viewer`: one page of its gallery, `{page, pages, total, rows: [{id, type, url, thumbnail, label, animal, kill, hunter, share}]}`; `url` and `thumbnail` are both
-    /// the picture's link (<see cref="DisplayLink"/>): the original under its opaque name, which anyone who has it opens (#1573). `hunter` (a trophy shot of another member's kill only) is that member's handle. `share` (the owner's rows only) is the same link, for the Share window.</summary>
-    public JsonObject PublicGallery(long account, int page, string site, long viewer)
+    /// the picture's link (<see cref="DisplayLink"/>): the original under its opaque name, which anyone who has it opens (#1573). `hunter` (a trophy shot of another member's kill only) is that member's handle. `share` (the owner's rows only) is the same link, for the Share window,
+    /// and `cardShare` (an owner's row with a kill only) the link of the picture with the owner's harvest card on it (<see cref="CardLink"/>, #1962), its texts in `lang` (<see cref="CardLanguage"/>).</summary>
+    public JsonObject PublicGallery(long account, int page, string site, long viewer, string? lang = null)
     {
         var all = GalleryRows(account, site, kills: true);
         var pages = Math.Max(1, (all.Count + GalleryPageSize - 1) / GalleryPageSize);
         page = Math.Clamp(page, 1, pages);
         var rows = all.Skip((page - 1) * GalleryPageSize).Take(GalleryPageSize).ToList();
+        string? cardLang = null, cardKey = null;  // made for the first row that has a card
         foreach (var (owner, r, _) in rows)  // the game's square crop is not the tile: the page scales the picture, as for a restored one
         {
             var file = Path.GetFileName((string)r["url"]!);
             var link = DisplayLink(owner, file, site);
             r["url"] = link;
             r["thumbnail"] = link;
-            if (viewer == owner) r["share"] = link;
+            if (viewer != owner) continue;
+            r["share"] = link;
+            if (r["kill"] is not null) r["cardShare"] = CardLink(owner, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(owner, cardLang, CardHost(site)));
         }
         return new JsonObject { ["page"] = page, ["pages"] = pages, ["total"] = all.Count, ["rows"] = new JsonArray([.. rows.Select(r => (JsonNode?)r.Row)]) };
     }
@@ -229,6 +233,7 @@ public sealed partial class State
                 : row[1] is long type ? [.. Photos.List(account, $"{photoId}-{type}-").Select(p => p.Name).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n))] : [];
             foreach (var name in names)
                 Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes
+            DropCardCopies(account, photoId);
             return found;
         }
     }
@@ -266,7 +271,7 @@ public sealed partial class State
     /// or a banned owner. The stored file names need a viewer (401 without) and every read of another player's counts in <see cref="PictureAllowed"/> (429 past it); a display-link read is not counted (the gallery and hunt reads that hand the names out are limited, and a signed-out read has no account).
     /// The imported avatar stays everyone's; the in-game one (`avatar-game-<photo id>.jpg`, #1782) is everyone's while it is the avatar, else its owner's only (<see cref="PhotoRef"/>). 404 for no such picture, and for a banned or locked owner's (<see cref="PhotoRef"/>).
     /// A store that fails throws (a 500), never a 404.</summary>
-    public (int Status, byte[]? Body, bool Public) WebPhoto(string name, long? viewer)
+    public (int Status, byte[]? Body, bool Public) WebPhoto(string name, long? viewer, string site = "")
     {
         var picture = PhotoRef(PHOTO_PREFIX + name, viewer);
         var slash = name.IndexOf('/');
@@ -277,6 +282,8 @@ public sealed partial class State
         {
             return Store.Listed(owner, null) is not null && DisplayedPicture(owner, name[(slash + 1)..]) is { } original ? (200, original, true) : (404, null, false);
         }
+        if (parsed && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))  // the card version of a trophy shot (#1962): the same rules as the display link
+            return Store.Listed(owner, null) is not null && CardPicture(owner, name[(slash + 1)..], site) is { } card ? (200, card, true) : (404, null, false);
         if (viewer is not { } v) return (401, null, false);
         if (!parsed) return (404, null, false);
         if (owner != v && !PictureAllowed(v)) return (429, null, false);  // a refused or missing one counts too

@@ -224,6 +224,7 @@ public sealed partial class State
                     foreach (var p in Photos.List(account, folder + "_"))
                         Photos.Delete(account, p.Name);
                 Photos.Delete(account, ImportedAvatar);
+                DropCardCopies(account);
             }
             if (u.Files.Count == 0)
                 return;
