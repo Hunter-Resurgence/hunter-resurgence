@@ -1111,7 +1111,7 @@ public sealed partial class State
 
     /// <summary>The coverage report of the catalogue's missions: how many objectives the server understands (its kind, species, gender and conditions), how many it does not,
     /// and the objectives it does not, with their mission ids (those objectives are never met); with `rules` every objective's rule in words (<see cref="RuleLines"/>), then the warnings (<see cref="RuleWarnings"/>) when there are any.
-    /// With daily templates in the facts file it also counts those the server reads (and, with `rules`, prints their rules). The `coverage` command prints it.</summary>
+    /// With daily templates in the facts file it also counts those the server reads. The `coverage` command prints it.</summary>
     public IEnumerable<string> MissionCoverage(bool rules = false)
     {
         if (missions.Count == 0)
@@ -1152,10 +1152,6 @@ public sealed partial class State
             yield return "rules:";
             foreach (var line in RuleLines())
                 yield return line;
-            yield return "daily rules:";  // the templates' objectives, by template id (the event's tagged with its name)
-            foreach (var d in dailies.OrderBy(d => d.Template.Id))
-                foreach (var o in d.Def.Objectives)
-                    yield return RuleLine(d.Def, o) + (d.Template.Event is { } ev ? $" [event {ev}]" : "");
         }
         var warnings = RuleWarnings().ToList();
         if (warnings.Count > 0)
