@@ -32,7 +32,7 @@
             <button type="button" class="close" aria-label="@L["Alert.Close"]" @onclick="Modal.Close">&times;</button>
             <div class="intro">
                 <h1 id="event-title" class="visually-hidden">@panel.Title</h1>
-                <p class="until">@L["Events.Until", Fmt.Date(Fmt.Local(panel.End.UtcDateTime, Zone), DateFormat)]</p>
+                <p class="until">@L["Events.Until", Fmt.Zoned(panel.End.UtcDateTime, Zone, DateFormat, TimeFormat)]</p>
                 @if (panel.Campaign is { } c) { <p>@T("Rule", c.Qualify.ToString("N0"))</p> }
             </div>
         </header>
@@ -135,6 +135,7 @@
     /// <summary>The zone the times are shown in (<see cref="Fmt.Zone"/>, cascaded by the shell); UTC without one.</summary>
     [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
     [CascadingParameter(Name = "DateFormat")] string? DateFormat { get; set; }
+    [CascadingParameter(Name = "TimeFormat")] string? TimeFormat { get; set; }
     EventPanelData? panel;
     SeasonalEvents? off;  // the setting of a player who does not play events
     bool boardOpen = true;

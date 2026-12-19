@@ -498,12 +498,12 @@ public sealed class EventPanelTests : UiContext
     }
 
     [Fact]
-    public async Task TheEndIsTheDayInTheViewersZone()
+    public async Task TheEndIsTheTimeInTheViewersZone()
     {
         Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", true));
         var cut = Render<EventModal>(p => p.AddCascadingValue("Zone", TimeZoneInfo.FindSystemTimeZoneById("America/New_York")));   // the end is 2026-12-15 00:00 UTC
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        Assert.Contains("until 2026-12-14", cut.Find(".until").TextContent);
+        Assert.Contains("until 2026-12-14 19:00", cut.Find(".until").TextContent);
     }
 
     [Fact]
@@ -512,7 +512,7 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(await Service("events:running", true));
 
         Assert.Equal("Halloween 2026", cut.Find("#event-title").TextContent);
-        Assert.Contains("until 2026-12-15", cut.Find(".until").TextContent);
+        Assert.Contains("until 2026-12-15 00:00", cut.Find(".until").TextContent);
         Assert.Contains("30 hogs to qualify", cut.Find(".intro").TextContent);
         Assert.Contains("silver ammunition", cut.Find(".note").TextContent);  // the event's rule for the kills
         Assert.Equal("event-halloween_2026-background", cut.Find(".hero .art").GetAttribute("aria-label"));  // the picture is the header only
