@@ -30,7 +30,7 @@
             @if (signedIn)
             {
                 <label class="row"><span>@L["GameSettings.Units"]</span>
-                    <select class="field-sel" id="units" @bind="imperial">
+                    <select class="field-sel" id="units" @bind:get="imperial.ToString()" @bind:set="v => imperial = v == bool.TrueString">
                         <option value="False">@L["GameSettings.Metric"]</option>
                         <option value="True">@L["GameSettings.Imperial"]</option>
                     </select>
