@@ -34,7 +34,7 @@ public sealed partial class State
     }
 
     /// <summary>The hunt the event row <paramref name="eventId"/> belongs to: the latest one that started before it.</summary>
-    static long? HuntOf(Db con, long eventId) =>
+    static long? PresentHuntOf(Db con, long eventId) =>
         con.Scalar("SELECT MAX(id) FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?", eventId) as long?;
 
     /// <summary>A pickup (event 24, just stored as the event row `LastEvent`) of a present of the running event: judged once, in the heartbeat's transaction. It counts only in a hunt whose connect placed that type and that the event decided
@@ -46,7 +46,7 @@ public sealed partial class State
         if (!Is(e["event"], 24) || e["collectable_id"] is null || PickupType(e, false) is not { } type)
             return;
         var eventId = LastEvent(con);
-        if (HuntOf(con, eventId) is not { } hunt || con.Scalar("SELECT event FROM present_hunts WHERE account_id = $a AND hunt = ?", hunt) is not string key
+        if (PresentHuntOf(con, eventId) is not { } hunt || con.Scalar("SELECT event FROM present_hunts WHERE account_id = $a AND hunt = ?", hunt) is not string key
             || HuntEventSent(con, eventId) != PresentName(key) || facts.PresentsOf(PresentName(key)) is not { } p
             || !p.Types.TryGetValue(type, out var present) || present.Count == 0)
             return;

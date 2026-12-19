@@ -20,6 +20,15 @@ public static class AccountApi
 
     static Reply Refuse(int status, string kind, string message) => Outcome(new(status, kind, message));
 
+    /// <summary>Counts one call of a write route (<see cref="State.WriteRetryAfter"/>): null, or past the account's cap the 429 `rate_limited` with its `Retry-After`.</summary>
+    static Reply? WriteLimited(State state, long account, State.Write route)
+    {
+        if (state.WriteRetryAfter(account, route) is not (var wait and > 0)) return null;
+        var r = Refuse(429, "rate_limited", wait > 60 ? "Too many requests today: wait until 00:00 UTC." : "Too many requests: wait a minute.");
+        r.Headers.Add(("Retry-After", wait.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+        return r;
+    }
+
     /// <summary>The request is logged with an empty body, so an upload is never buffered for the log (a refused one is never read at all).</summary>
     internal static void NoBody(HttpContext ctx)
     {
@@ -250,6 +259,7 @@ public static class AccountApi
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
                 string One(string key, string missing) => form.TryGetValue(key, out var v) ? v[0] : missing;
+                if (WriteLimited(state, account, State.Write.Store) is { } limited) return limited;
                 if (!long.TryParse(One("id", ""), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
                     || !int.TryParse(One("count", "1"), NumberStyles.None, CultureInfo.InvariantCulture, out var count))
                     return Refuse(400, "invalid", "Buying needs a number id and count.");
@@ -270,6 +280,7 @@ public static class AccountApi
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
+                if (WriteLimited(state, account, State.Write.Store) is { } limited) return limited;
                 if (!form.TryGetValue("guid", out var guids) || !long.TryParse(guids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var guid))
                     return Refuse(400, "invalid", "Selling needs the number guid of a copy.");
                 var (offer, balance, why) = state.WebSell(account, guid);
@@ -287,6 +298,7 @@ public static class AccountApi
             {
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                if (WriteLimited(state, account, State.Write.Store) is { } limited) return limited;
                 if (ctx.Request.ContentLength is null or > 1024) return Json(400, new JsonObject { ["error"] = "invalid" });
                 JsonObject? body = null;
                 try { body = JsonNode.Parse(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync()) as JsonObject; }
@@ -459,6 +471,7 @@ public static class AccountApi
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Oversized(ctx)) return Refuse(413, "too_large", "Too large.");
+                if (WriteLimited(state, account, State.Write.Store) is { } limited) return limited;
                 using var body = new MemoryStream();
                 await ctx.Request.Body.CopyToAsync(body);
                 var (status, reply) = long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var guid) ? state.AccountRefill(account, guid, body.ToArray()) : (404, null);
@@ -498,7 +511,7 @@ public static class AccountApi
             .WithDescription("For a player who plays seasonal events while an event runs: `{name, title, start, end, community, contributors, missions, items, campaign, competitions, banner, background}` (`start` and `end` unix seconds; `community` `[{id, title, progress, target, gm, em}]` "
                              + "with the divided target, `contributors` the top 10 `[{handle, count}]`, `missions` the player's `[{id, title, state, objectives: [{title, done}], rewards: [{kind: gm|em|item|trophy, amount, item_id, name, slot}]}]`, `items` `[{id, name}]`, "
                              + "`campaign` `{qualify, own, qualified, community, tiers: [{level, min, em, trophy, reached}], leaderboard: {rank, rows: [{rank, handle, avatar, count}]}, ends}` or null (docs/server.md, Seasonal events), "
-                             + "`competitions` the running and upcoming competitions `[{id, name, state, from, until, metric, order, own: {rank, value} | null, top: [{rank, handle, avatar, value}]}]` (`top` the best 3 of a running one; docs/server.md, Competitions), "
+                             + "`competitions` the running and upcoming competitions (those past their `visible_from`) `[{id, name, state, from, until, metric, order, own: {rank, value} | null, top: [{rank, handle, avatar, value}]}]` (`top` the best 3 of a running one; docs/server.md, Competitions), "
                              + "`banner` and `background` the names of the event's picture slots). Otherwise `{event: null}`. Optional query `lang`: the mission texts in that language (`fr`, `pt-BR`), English where it has none.")
             .Produces(200, contentType: "application/json");
 
@@ -506,7 +519,7 @@ public static class AccountApi
                 ? Json(200, state.CompetitionsList(account))
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountCompetitions").WithSummary("The operator's competitions, with the player's own place")
-            .WithDescription("`{competitions: [Competition]}`, the latest start first. `Competition` is `{id, name, from, until, state, rule, prizes, own}`: `from` and `until` Unix seconds (`until` excluded), `state` `upcoming`, `running` or `ended`, "
+            .WithDescription("`{competitions: [Competition]}`, the latest start first, without those before their `visible_from`. `Competition` is `{id, name, from, until, state, rule, prizes, own}`: `from` and `until` Unix seconds (`until` excluded), `state` `upcoming`, `running` or `ended`, "
                              + "`rule` `{species, species_name, client_species, coats: [{id, name}], gender: male|female|null, reserves: [{id, name}], weapons: {include: [W], exclude: [W]}, metric: score|weight|distance, order: highest|lowest, pick: {best: 1}|{sum: N}}` "
                              + "(an empty list: any; `W` `{category}` or `{id, name}`), `prizes` `[{place, em, gm, trophy}]` (`trophy` the picture slot or null), `own` the player's `{rank, value}` or null. Values: the score, kg or metres. "
                              + "Every hunter enters by himself: a harvest that fits the rule counts (docs/server.md, Competitions).")
@@ -520,7 +533,7 @@ public static class AccountApi
             })
             .WithName("AccountCompetition").WithSummary("One competition and a page of its board")
             .WithDescription($"The `Competition` of `GET /account/competitions` with `{{page, pages, total, rows: [{{rank, handle, avatar, value, kill, ts}}]}}`, {State.CompetitionPageSize} rows a page (`kill` the hunter's best kill, `ts` the time his value was reached, "
-                             + "Unix seconds). A tie goes to the earlier time, then to the lower account id. 404 `no_competition` for an id that is not in settings.json.")
+                             + "Unix seconds). A tie goes to the earlier time, then to the lower account id. 404 `no_competition` for an id that is not in settings.json or is still before its `visible_from`.")
             .QueryParams(("page", "1 for the first"))
             .Produces(200, contentType: "application/json").Produces(404, contentType: "application/json");
 
@@ -659,6 +672,7 @@ public static class AccountApi
                 try { code = (JsonNode.Parse(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync()) as JsonObject)?["code"]?.GetValue<string>(); }
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { code = null; }
                 if (code is null) return Refuse(400, "invalid", "This needs a JSON body {\"code\": \"ABCD2345\"}.");
+                if (WriteLimited(state, account, State.Write.Reward) is { } limited) return limited;
                 var (status, recruiter, reward) = state.EnterReferralCode(account, code);
                 return status == "ok"
                     ? Json(200, new JsonObject { ["status"] = "ok", ["recruiter"] = recruiter, ["reward"] = state.RewardJson(reward) })
@@ -684,6 +698,7 @@ public static class AccountApi
                 try { key = (JsonNode.Parse(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync()) as JsonObject)?["key"]?.GetValue<string>(); }
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { key = null; }
                 if (key is null) return Refuse(400, "invalid", "This needs a JSON body {\"key\": \"profile\"}.");
+                if (WriteLimited(state, account, State.Write.Reward) is { } limited) return limited;
                 return state.ClaimDailyLink(account, key) is { } url ? Json(200, new JsonObject { ["url"] = url }) : Refuse(404, "unknown", "No such link.");
             })
             .WithName("AccountDailyLinksClaim").WithSummary("Claim a link's daily reward (JSON `{key}`)")
@@ -934,6 +949,7 @@ public static class AccountApi
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 if (!MissionCalls.Contains(call)) return Refuse(404, "invalid", "This is not a missions call.");
+                if (WriteLimited(state, account, State.Write.Mission) is { } limited) return limited;
                 using var body = new MemoryStream();
                 await ctx.Request.Body.CopyToAsync(body);
                 return state.MissionCall(account, call, body.ToArray()) switch
@@ -957,6 +973,7 @@ public static class AccountApi
 
         group.MapPost("/missions/daily/activate", (HttpContext ctx) => !OwnPost(ctx) ? Refuse(400, "invalid", "This request is not from a page of this server.")
                 : Account(ctx) is not { } account ? Refuse(401, "signed_out", "Sign in first.")
+                : WriteLimited(state, account, State.Write.Mission) is { } limited ? limited
                 : state.DailyActivate(account) is true ? Json(200, new JsonObject { ["status"] = "ok" }) : Refuse(404, "invalid", "This server has no daily missions."))
             .WithName("AccountDailyActivate").WithSummary("Start the daily mission streak, as Daily_Mission/activate_user_progress")
             .WithDescription("`{status: ok}`: a streak frozen after a break becomes active at day 1 today (any other streak starts by itself); 404 `invalid` when the server has no daily missions.")
@@ -964,6 +981,7 @@ public static class AccountApi
 
         group.MapPost("/missions/daily/resume", (HttpContext ctx) => !OwnPost(ctx) ? Refuse(400, "invalid", "This request is not from a page of this server.")
                 : Account(ctx) is not { } account ? Refuse(401, "signed_out", "Sign in first.")
+                : WriteLimited(state, account, State.Write.Mission) is { } limited ? limited
                 : state.DailyResume(account) is not { } resumed ? Refuse(404, "invalid", "This server has no daily missions.")
                 : resumed ? Json(200, new JsonObject { ["status"] = "ok" }) : Refuse(409, "refused", "The streak is not broken, or you own no Resume Streak card."))
             .WithName("AccountDailyResume").WithSummary("Resume the broken daily mission streak with a Resume Streak card (the game's Inventory/activate of item 1051)")

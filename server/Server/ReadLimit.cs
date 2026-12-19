@@ -34,7 +34,7 @@ public sealed partial class State
     public Action<long, string>? ReadAlert { get; set; }
 
     // ponytail: in memory, so a restart forgets the counts; one queue of times per account and cap, pruned as it is read
-    enum Cap { Read, Picture, Search, Rename, Shot, Message }
+    enum Cap { Read, Picture, Search, Rename, Shot, Message, Heartbeat, Store, Mission, Reward }  // the last four: the write routes (WriteLimit.cs), in the order of State.Write
     readonly Dictionary<(long Account, Cap Cap), Queue<double>> readTimes = [];
     readonly Dictionary<long, double> readAlerted = [];
     // today's reads and busiest minute per account (UTC day `readDay`), under readTimes' lock; written to read_days at the day's end. Born: the account's created_ts (Store.BornOf), so the counts of an account

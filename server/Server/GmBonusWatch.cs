@@ -34,7 +34,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
         appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
         appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedGuard = GuardJson(state.Guard.Config).ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    string? appliedLinks = state.DailyLinksJson, appliedCompetitions = state.CompetitionsJson;
+    string? appliedLinks = state.DailyLinksJson, appliedCompetitions = state.CompetitionsJson, appliedChecks = (ReferenceEquals(state.HarvestRules, HarvestRules.Off) ? HarvestRules.Normalize(null, null) : state.HarvestRules.Json).ToJsonString()  /* a State not given the settings: a file without them changes nothing */, appliedWriteLimits = state.WriteLimits.ToJsonString();
     string? lastError;
 
     /// <summary>The session guard's settings as one value: the rules and the website's addresses are read, compared and published together (a request never sees the new peers with the old rules).</summary>
@@ -96,6 +96,10 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                 n => $"session_rules: {string.Join(", ", ((JsonObject)n!["rules"]!).Select(kv => $"{kv.Key} {kv.Value}"))}; website_peers: {(((JsonArray)n["peers"]!).Count == 0 ? "none (the website-session rule is off)" : string.Join(", ", (JsonArray)n["peers"]!))}, read from {file}");
             Apply("read_refuse_per_day", "read limit", cfg, n => state.ReadRefusePerDay = (int)n!, ref appliedReadRefuse,
                 n => $"read_refuse_per_day: {((int)n! == 0 ? "off" : $"{(int)n!} reads a day")}, read from {file}");
+            Apply("harvest_checks", "harvest checks", cfg, n => state.HarvestRules = new((JsonObject)n!), ref appliedChecks,
+                n => $"harvest_checks: {string.Join(", ", ((JsonObject)n!["checks"]!).Select(kv => $"{kv.Key} {kv.Value}"))}, read from {file}");
+            Apply("write_limits", "write limits", cfg, n => state.WriteLimits = (JsonObject)n!, ref appliedWriteLimits,
+                n => $"write_limits: {string.Join(", ", ((JsonObject)n!).Select(kv => $"{kv.Key} {kv.Value!["minute"]}/min {kv.Value["day"]}/day"))}, read from {file}");
             var wasDonation = state.Donation;
             Apply("donate_*", "donate settings", new JsonObject { ["donate_*"] = Donate.Parse(root, new JsonObject()) }, n => state.Donation = (JsonObject)n!, ref appliedDonation,
                 n => $"donate: {Donate.Changes(wasDonation, (JsonObject)n!)}, read from {file}");

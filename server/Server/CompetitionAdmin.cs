@@ -19,8 +19,12 @@ public sealed partial class State
         if (Competitions.Count == 0) return ["no competitions in settings.json: nothing to give"];
         var now = Clock();
         using (var marks = Store.Open())
+        {
             if (!Equals(marks.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table), CompetitionEntriesTable.Instance.Fingerprint(marks)))
                 lines.Add("competition_entries was not filled under these definitions: the boards below are the last fill's (start the server with this settings.json first)");
+            if ((long)marks.Scalar("SELECT COUNT(*) FROM harvest_flags WHERE kill_id IS NOT NULL AND state IN ('flagged', 'refused')")! is > 0 and var waiting)
+                lines.Add($"{waiting} harvests flagged by the harvest checks wait for a decision (admin harvest-flags): a cleared one joins the boards, so decide them first");
+        }
         foreach (var c in Competitions.OrderBy(c => c.Until).ThenBy(c => c.Id))
         {
             var head = $"{c.Id} {c.Name}";
@@ -94,7 +98,8 @@ public sealed partial class State
         string Name(long? id) => id is { } i && items.TryGetValue(i, out var item) ? $"{i} {Py.Str(item["name"])}" : id?.ToString(CultureInfo.InvariantCulture) ?? "none";
         return [.. picked.Select(r =>
         {
-            var flags = con.Rows("SELECT kind, reason FROM unethical_kills WHERE account_id = $a AND kill_id = ?", r.Kill).Select(f => $"{f[0]} {f[1]}").ToList();
+            var flags = con.Rows("SELECT kind, reason FROM unethical_kills WHERE account_id = $a AND kill_id = ?", r.Kill).Select(f => $"{f[0]} {f[1]}")
+                .Concat(con.Rows("SELECT state, checks FROM harvest_flags WHERE account_id = $a AND kill_id = ?", r.Kill).Select(f => $"harvest check {f[0]} {f[1]}")).ToList();
             return CompetitionHarvestOf(con, r.Kill) is not { } h ? $"  kill {r.Kill}: value {r.Value.ToString(CultureInfo.InvariantCulture)}, the harvest is no longer on a board (hidden or no score)"
                 : string.Create(CultureInfo.InvariantCulture, $"  kill {h.Kill} at {RewardEvents.Iso(h.Ts)}: species {h.Species}, client species {h.ClientSpecies?.ToString(CultureInfo.InvariantCulture) ?? "none"}, coat {h.Coat}, value {ShownValue(c, r.Value)}, ")
                   + string.Create(CultureInfo.InvariantCulture, $"weapon {Name(h.Weapon)}, ammunition {Name(h.Ammo)}, distance {h.Cm / 100:0.##} m, hits {h.Hits}, flags: {(flags.Count == 0 ? "none" : string.Join("; ", flags))}");
@@ -139,6 +144,8 @@ public static class CompetitionCheck
             stored = [.. con.Rows("SELECT competition, account_id, kill, value, ts FROM competition_entries").Select(r => Line((long)r[0], (long)r[1], (long)r[2], Convert.ToDouble(r[3], CultureInfo.InvariantCulture), (long)r[4]))];
         }
         output.WriteLine($"{list.Count} competitions; rows made again from every account's harvests in {timer.ElapsedMilliseconds} ms");
+        foreach (var c in list.OrderBy(c => c.Id))
+            output.WriteLine($"competition {c.Id} {c.Name}: from {RewardEvents.Iso(c.From)} until {RewardEvents.Iso(c.Until)} visible_from {(c.VisibleFrom is { } v ? RewardEvents.Iso(v) : "-")}");
         var different = counted.Except(stored).Select(l => "only in the recount: " + l).Concat(stored.Except(counted).Select(l => "only in competition_entries: " + l)).ToList();
         output.WriteLine($"{counted.Count} rows recounted, {stored.Count} in competition_entries, {different.Count} differ");
         foreach (var line in different.Take(20))

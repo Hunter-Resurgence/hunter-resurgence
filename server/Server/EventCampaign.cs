@@ -57,7 +57,7 @@ public sealed partial class State : ICampaignCount
         var coats = string.Join(',', c.Coats);
         object?[] args = kill is { } k ? [c.Species, e.Start.ToUnixTimeSeconds(), e.End.ToUnixTimeSeconds(), k] : [c.Species, e.Start.ToUnixTimeSeconds(), e.End.ToUnixTimeSeconds()];
         foreach (var r in con.Rows($"SELECT h.body, k.individual, k.harvest FROM harvests h LEFT JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id"
-                                   + $" WHERE h.account_id = $a AND json_extract(h.body, '$.species') = ? AND json_extract(h.body, '$.texture_id') IN ({coats})"
+                                   + $" WHERE h.account_id = $a AND {Unflagged} AND json_extract(h.body, '$.species') = ? AND json_extract(h.body, '$.texture_id') IN ({coats})"
                                    + " AND CAST(strftime('%s', json_extract(h.body, '$.timestamp')) AS INTEGER) >= ? AND CAST(strftime('%s', json_extract(h.body, '$.timestamp')) AS INTEGER) < ?"
                                    + (kill is null ? "" : " AND h.kill_id = ?"), args))
             try
