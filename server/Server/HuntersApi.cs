@@ -216,7 +216,7 @@ public static class HuntersApi
                 // a display link with a query (the keyed links of before, or a made-up `?n=1`) goes to the bare link, so a made-up query never reruns the lookup past the cache (#1573)
                 if (ctx.Request.QueryString.HasValue && (name.Contains("/display-", StringComparison.Ordinal) || name.Contains("/card-", StringComparison.Ordinal)))
                     return new Reply(301, [("Location", ctx.Request.Path.ToUriComponent()), ("Cache-Control", "public, max-age=14400")], [], "state");
-                var (status, bytes, isPublic) = state.WebPhoto(name, SignedIn(ctx), $"https://{game.Web}");
+                var (status, bytes, isPublic) = state.WebPhoto(name, SignedIn(ctx));
                 // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (docs/deploy.md, #1290)
                 return bytes is not null
                     ? new Reply(200, [("Content-Type", "image/jpeg"), ("Cache-Control", isPublic ? "public, max-age=14400" : "no-store"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox")], bytes, "state")

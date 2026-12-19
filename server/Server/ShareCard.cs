@@ -1,5 +1,5 @@
 // The share link of a trophy shot with the owner's harvest card on it (#1962), the card version of the plain share link (<see cref="State.DisplayLink"/>, #1573): `/photos/<account>/card-<mac>-<language>-<settings>.jpg`.
-// The server draws it the first time the link is read (<see cref="HarvestCard"/>) and keeps the JPEG in the photo store, `card-<photo id>-<key>.jpg` next to the picture, where <see cref="State.DropCardCopies"/> and the picture's and the account's deletes remove it.
+// The server draws it the first time the link is read (<see cref="HarvestCardPainter"/>) and keeps the JPEG in the photo store, `card-<photo id>-<key>.jpg` next to the picture, where <see cref="State.DropCardCopies"/> and the picture's and the account's deletes remove it.
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -17,8 +17,8 @@ public sealed partial class State
     // when the card does, so a chat that remembers a link's picture asks again; any value of them serves the current card.
     static readonly Regex CardName = new(@"\Acard-([0-9a-f]{32})-([A-Za-z]{2}(?:-[A-Za-z]{2})?)-[0-9a-f]{8}\.jpg\z", RegexOptions.ECMAScript);
 
-    /// <summary>The settings of the owner's card. ponytail: the default card until #1961's store read replaces this.</summary>
-    internal Func<long, CardSettings> CardSettingsOf { get; set; } = _ => CardSettings.Default;
+    /// <summary>The settings of the owner's card. ponytail: the default card until #1961's `Store.HarvestCardOf` replaces this.</summary>
+    internal Func<long, HarvestCardSettings> CardSettingsOf { get; set; } = _ => HarvestCardSettings.Default;
 
     /// <summary>The language of the card's texts a request asks for (`lang`: the launcher's code or the game's): a code of <see cref="MissionTexts.Languages"/>, else `en`.</summary>
     static string CardLanguage(string? tag) => MissionTexts.Code(tag) ?? "en";
@@ -27,21 +27,19 @@ public sealed partial class State
     string CardMac(long account, string file) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(Store.JwtKey, Encoding.UTF8.GetBytes($"photo-card:{account}/{file}")))[..32];
 
-    /// <summary>What the card of the account's pictures is made of besides the picture: its settings, the language, the owner's units, time zone and date format, and the website's address (the mark). 16 hex digits; a change of any of them is a new key, so a copy
+    /// <summary>What the card of the account's pictures is made of besides the picture: its settings, the language, the owner's units, time zone and date format. 16 hex digits; a change of any of them is a new key, so a copy
     /// made under the old one is never served.</summary>
-    string CardKey(long account, string lang, string host) =>
+    string CardKey(long account, string lang) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{JsonSerializer.Serialize(CardSettingsOf(account))}|{lang}|{Store.UsesImperial(account)}|{Store.DateFormatOf(account)}|{Store.TimeZoneOf(account)}|{host}|1")))[..16];
-
-    static string CardHost(string site) => Uri.TryCreate(site, UriKind.Absolute, out var uri) ? uri.Host : "";
+            $"{CardSettingsOf(account).ToJson().ToJsonString()}|{lang}|{Store.UsesImperial(account)}|{Store.DateFormatOf(account)}|{Store.TimeZoneOf(account)}|1")))[..16];
 
     /// <summary>The card link of a picture on the website's host `site`, in the language `lang` (<see cref="CardLanguage"/>); `key` is the account's <see cref="CardKey"/>.</summary>
     string CardLink(long account, string file, string site, string lang, string key) =>
         PhotoUrl(account, $"{CardPrefix}{CardMac(account, file)}-{lang}-{key[..8]}.jpg", site);
 
     /// <summary>The bytes of the card the link `name` (the part after the account) names: the copy in the photo store, else drawn now and stored. Null for a name that is no card link of one of the account's gallery pictures, and for a picture with no kill (it has no
-    /// card version). A picture <see cref="HarvestCard.Draw"/> cannot read (no JPEG, too large) is served as it is, never stored again. The caller has checked the owner (<see cref="Store.Listed"/>).</summary>
-    byte[]? CardPicture(long owner, string name, string site)
+    /// card version). A picture <see cref="HarvestCardPainter.Draw"/> cannot read (no JPEG, too large) is served as it is, never stored again. The caller has checked the owner (<see cref="Store.Listed"/>).</summary>
+    byte[]? CardPicture(long owner, string name)
     {
         if (CardName.Match(name) is not { Success: true } m) return null;
         var lang = m.Groups[2].Value;
@@ -52,13 +50,12 @@ public sealed partial class State
                 .Select(r => ((long)r[0], (string?)(string)r[1])).FirstOrDefault(r => CardMac(owner, r.Item2!) == m.Groups[1].Value);
         if (hit.File is not { } file) return null;
         var id = hit.Id;
-        var host = CardHost(site);
-        var copy = $"{CardPrefix}{id}-{CardKey(owner, lang, host)}.jpg";
+        var copy = $"{CardPrefix}{id}-{CardKey(owner, lang)}.jpg";
         if (Photos.Read(owner, copy) is { } kept) return kept;
         if (OwnRows(owner, null, kills: true, thumbnails: false).FirstOrDefault(r => (long)r.Row["id"]! == id).Row?["kill"] is not JsonValue killId || PublicSheet(owner, (long)killId) is not { } sheet || Photos.Read(owner, file) is not { } original)
             return null;
         var settings = CardSettingsOf(owner);
-        var drawn = HarvestCard.Draw(original, settings, CardLines(owner, sheet, settings, lang), host);
+        var drawn = HarvestCardPainter.Draw(original, settings, CardLines(owner, sheet, settings, lang));
         if (drawn is null) return original;
         lock (PhotoLock(owner))  // a delete of the picture holds it: a copy is not written for a picture that is gone
         {
@@ -79,7 +76,7 @@ public sealed partial class State
 
     /// <summary>The card's texts of a kill's sheet (<see cref="PublicSheet"/>), in the order of the settings' fields, in the owner's language and units; a field the kill has nothing for (no score, no organ hit) is left out. The words are the website's: the species, the reserve and
     /// the items in English as the sheet has them, the organs in the language.</summary>
-    internal List<string> CardLines(long owner, JsonObject sheet, CardSettings settings, string lang)
+    internal List<string> CardLines(long owner, JsonObject sheet, HarvestCardSettings settings, string lang)
     {
         var imperial = Store.UsesImperial(owner);
         string Number(double v, string format) => v.ToString(format, CultureInfo.InvariantCulture);

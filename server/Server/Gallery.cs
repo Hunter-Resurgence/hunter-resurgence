@@ -211,7 +211,7 @@ public sealed partial class State
             r["thumbnail"] = link;
             if (viewer != owner) continue;
             r["share"] = link;
-            if (r["kill"] is not null) r["cardShare"] = CardLink(owner, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(owner, cardLang, CardHost(site)));
+            if (r["kill"] is not null) r["cardShare"] = CardLink(owner, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(owner, cardLang));
         }
         return new JsonObject { ["page"] = page, ["pages"] = pages, ["total"] = all.Count, ["rows"] = new JsonArray([.. rows.Select(r => (JsonNode?)r.Row)]) };
     }
@@ -271,7 +271,7 @@ public sealed partial class State
     /// or a banned owner. The stored file names need a viewer (401 without) and every read of another player's counts in <see cref="PictureAllowed"/> (429 past it); a display-link read is not counted (the gallery and hunt reads that hand the names out are limited, and a signed-out read has no account).
     /// The imported avatar stays everyone's; the in-game one (`avatar-game-<photo id>.jpg`, #1782) is everyone's while it is the avatar, else its owner's only (<see cref="PhotoRef"/>). 404 for no such picture, and for a banned or locked owner's (<see cref="PhotoRef"/>).
     /// A store that fails throws (a 500), never a 404.</summary>
-    public (int Status, byte[]? Body, bool Public) WebPhoto(string name, long? viewer, string site = "")
+    public (int Status, byte[]? Body, bool Public) WebPhoto(string name, long? viewer)
     {
         var picture = PhotoRef(PHOTO_PREFIX + name, viewer);
         var slash = name.IndexOf('/');
@@ -283,7 +283,7 @@ public sealed partial class State
             return Store.Listed(owner, null) is not null && DisplayedPicture(owner, name[(slash + 1)..]) is { } original ? (200, original, true) : (404, null, false);
         }
         if (parsed && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))  // the card version of a trophy shot (#1962): the same rules as the display link
-            return Store.Listed(owner, null) is not null && CardPicture(owner, name[(slash + 1)..], site) is { } card ? (200, card, true) : (404, null, false);
+            return Store.Listed(owner, null) is not null && CardPicture(owner, name[(slash + 1)..]) is { } card ? (200, card, true) : (404, null, false);
         if (viewer is not { } v) return (401, null, false);
         if (!parsed) return (404, null, false);
         if (owner != v && !PictureAllowed(v)) return (429, null, false);  // a refused or missing one counts too

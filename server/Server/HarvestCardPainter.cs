@@ -4,19 +4,7 @@ using SkiaSharp;
 
 namespace Resurgence.Server;
 
-/// <summary>The settings of the card, the shape of the contract with #1961: the fields in the order they are written, where the card sits, its colours (`#rrggbb`), the background's opacity (0 to 1), the text size and whether the mark shows.
-/// ponytail: a private copy until #1961 lands; its record and store read replace this one.</summary>
-sealed record CardSettings(string[] Fields, string Place, CardColors Colors, double Opacity, string Size, bool Mark)
-{
-    public static readonly string[] AllFields = ["species", "score", "weapon", "distance", "organs", "shooter", "reserve", "date", "weight"];
-
-    /// <summary>Unset: bottom left, dark translucent background, white text, every field but the weight, the mark on.</summary>
-    public static readonly CardSettings Default = new([.. AllFields.Where(f => f != "weight")], "bottom-left", new("#000000", "#ffffff", "#f5b942"), 0.6, "medium", true);
-}
-
-sealed record CardColors(string Bg, string Fg, string Accent);
-
-static class HarvestCard
+static class HarvestCardPainter
 {
     /// <summary>A picture larger than this is never decoded.</summary>
     const long MaxPixels = 50_000_000;
@@ -25,18 +13,21 @@ static class HarvestCard
     /// <summary>The card's picture is at most this long: a share preview is shown small, and a 50-megapixel decode into a bitmap is not held for it.</summary>
     public const int MaxOutput = 2048;
 
+    /// <summary>The mark of a card that shows it (the client-side card's text, #1961).</summary>
+    const string MarkText = "Hunter Resurgence";
+
     // the upright Roboto subsets in the order a character is looked for: the first one that has its glyph draws it
     static readonly Lazy<SKTypeface[]> Faces = new(() => [.. new[] { "latin", "latin-ext", "cyrillic", "cyrillic-ext" }.Select(subset =>
     {
-        using var stream = typeof(HarvestCard).Assembly.GetManifestResourceStream($"fonts/roboto-{subset}.ttf") ?? throw new InvalidOperationException($"the embedded font roboto-{subset}.ttf is missing");
+        using var stream = typeof(HarvestCardPainter).Assembly.GetManifestResourceStream($"fonts/roboto-{subset}.ttf") ?? throw new InvalidOperationException($"the embedded font roboto-{subset}.ttf is missing");
         return SKTypeface.FromStream(stream) ?? throw new InvalidOperationException($"roboto-{subset}.ttf is no font SkiaSharp reads");
     })]);
 
     // a draw holds the decoded picture in memory: two at a time, whatever the number of readers
     static readonly SemaphoreSlim Draws = new(2);
 
-    /// <summary>The picture with the card on it, a JPEG; null for bytes that are no JPEG this reads (not a JPEG, a side over 12,000 px, over 50 megapixels). `lines` are the card's texts in order (the first is the species), `mark` the server's address or "".</summary>
-    public static byte[]? Draw(byte[] jpeg, CardSettings settings, IReadOnlyList<string> lines, string mark)
+    /// <summary>The picture with the card on it, a JPEG; null for bytes that are no JPEG this reads (not a JPEG, a side over 12,000 px, over 50 megapixels). `lines` are the card's texts in order (the first is the species); the settings' mark adds the server's name.</summary>
+    public static byte[]? Draw(byte[] jpeg, HarvestCardSettings settings, IReadOnlyList<string> lines)
     {
         if (jpeg.Length < 3 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF) return null;  // nothing else is decoded
         Draws.Wait();
@@ -57,7 +48,7 @@ static class HarvestCard
             if (side > MaxOutput && fitted is null) return null;
             var bitmap = fitted ?? decoded;
             using (var canvas = new SKCanvas(bitmap))
-                Paint(canvas, bitmap.Width, bitmap.Height, settings, lines, mark);
+                Paint(canvas, bitmap.Width, bitmap.Height, settings, lines);
             using var image = SKImage.FromBitmap(bitmap);
             using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);  // a new encode carries none of the original's metadata
             return data?.ToArray();
@@ -74,15 +65,16 @@ static class HarvestCard
 
     static readonly Dictionary<string, float> Sizes = new() { ["small"] = 0.022f, ["medium"] = 0.03f, ["large"] = 0.042f };  // of the shorter side of the picture
 
-    static void Paint(SKCanvas canvas, int width, int height, CardSettings s, IReadOnlyList<string> lines, string mark)
+    static void Paint(SKCanvas canvas, int width, int height, HarvestCardSettings s, IReadOnlyList<string> lines)
     {
-        if (lines.Count == 0 && !(s.Mark && mark != "")) return;
+        var mark = s.Mark ? MarkText : "";
+        if (lines.Count == 0 && mark == "") return;
         var size = Math.Min(width, height) * Sizes.GetValueOrDefault(s.Size, Sizes["medium"]);
         var (pad, gap, rowHeight) = (size * 0.6f, size * 0.8f, size * 1.35f);
-        var band = s.Place is "top" or "bottom";
+        var band = s.Place is "top-band" or "bottom-band";
         var items = lines.Select((l, n) => (Text: l, Width: Width(l, size, bold: n == 0))).ToList();
         var accent = Color(s.Colors.Accent);
-        var markWidth = s.Mark && mark != "" ? Width(mark, size * 0.8f, bold: false) : 0;
+        var markWidth = mark != "" ? Width(mark, size * 0.8f, bold: false) : 0;
 
         // rows: a corner card has one field a row; a band flows its fields along the row and wraps
         var rows = new List<List<(string Text, float Width)>>();

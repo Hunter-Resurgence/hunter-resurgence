@@ -156,7 +156,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var link = CardLink(photo);
         var bottomLeft = (await Get(link!)).Body;
         var copy = Assert.Single(Copies());
-        state.CardSettingsOf = _ => CardSettings.Default with { Place = "top-right", Colors = new("#ffffff", "#000000", "#ff0000"), Opacity = 1 };
+        state.CardSettingsOf = _ => HarvestCardSettings.Default with { Place = "top-right", Colors = new HarvestCardColors("#ffffff", "#000000", "#ff0000"), Opacity = 1 };
         var changed = CardLink(photo);
         Assert.NotEqual(link, changed);  // a chat that remembers the old link's picture asks again
         var topRight = (await Get(changed!)).Body;
@@ -201,7 +201,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     public void TheCardsTextsAreTheKillsFactsInTheOwnersLanguageAndUnits()
     {
         var sheet = state.PublicSheet(ME, 1)!;
-        var all = new CardSettings([.. CardSettings.AllFields, "nonsense"], "bottom-left", CardSettings.Default.Colors, 0.6, "medium", true);
+        var all = new HarvestCardSettings([.. HarvestCardSettings.FieldKeys, "nonsense"], "bottom-left", HarvestCardSettings.Default.Colors, 0.6, "medium", true);
         sheet["when"] = 0;
         // this kill has no score and (here) no harvest time: those fields are left out, and so is a field nobody knows
         Assert.Equal(["Test Deer (Typical) (M)", "Test Rifle · Test Bullet", "82.50m (270.67ft)", "Poumon droit, Omoplate", state.Store.HandleOf(ME)!, "Test Reserve", "64.350 kg (141.9 lbs)"],
@@ -216,7 +216,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
                      state.CardLines(ME, sheet, all, "en"));
         state.Store.SetDateFormat(ME, "yyyy-MM-dd");
         state.Store.SetTimeZone(ME, "Asia/Tokyo");  // 22:21 UTC is the next day there; a machine without the IANA zones (Windows with invariant globalization) keeps UTC
-        Assert.Equal(TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Tokyo", out _) ? "2023-11-15" : "2023-11-14", state.CardLines(ME, sheet, CardSettings.Default with { Fields = ["date"] }, "en").Single());
+        Assert.Equal(TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Tokyo", out _) ? "2023-11-15" : "2023-11-14", state.CardLines(ME, sheet, HarvestCardSettings.Default with { Fields = ["date"] }, "en").Single());
     }
 
     [Fact]
