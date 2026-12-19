@@ -11,9 +11,10 @@ public sealed partial class State
     /// whose verdict under the rule depends on that: it keeps the verdict it was made under, <see cref="KindOf"/>); null for none. Reason, Ammo, Basis: why it is unethical (<see cref="Unethical"/>; for "undecided"
     /// the ammunition of the hit that one of the two kinds refuses). Score: the score it loses (disqualify), gets (requalify) or has. BoardRows, Top10: its rows on the leaderboards now (every board and season) and
     /// how many are in a top 10. Taxidermied, Lodge and Slot (the lodge mount), Photo (a trophy shot): what it keeps. Gms: the gm$ its kill was paid (kept), for "requalify" the gm$ paid now. IfNormal,
-    /// IfPossessed: the two verdicts of an undecided kill.</summary>
+    /// IfPossessed: the two verdicts of an undecided kill. Context: what the kill stored when it was made (<see cref="StoredKillContext"/>; null for a kill from before #1965), shown beside today's verdict.
+    /// HuntStored: the hunt row had no event decision, so the verdict was judged by the hunt rule the kill's context stored (<see cref="AdminHunt"/>).</summary>
     public sealed record JudgedKill(long Account, long Kill, long? Species, string Change, string? Flag, string? Reason, long? Ammo, string? Basis, long? Coat, double Score, int BoardRows, int Top10,
-                                    bool Taxidermied, long? Lodge, long? Slot, bool Photo, long Gms, string? IfNormal = null, string? IfPossessed = null)
+                                    bool Taxidermied, long? Lodge, long? Slot, bool Photo, long Gms, string? IfNormal = null, string? IfPossessed = null, JsonObject? Context = null, bool HuntStored = false)
     {
         public bool Board => BoardRows > 0;
     }
@@ -130,7 +131,7 @@ public sealed partial class State
         var stored = Num(page["score"]);
         var scored = stored != 0 || Py.Truthy(page["score_type"]);
         var (rows, top10) = places.GetValueOrDefault((id, killId));
-        var hunt = HarvestEvent(con, harvest);
+        var (hunt, context, huntStored) = AdminHunt(con, harvest, killId);
         if (KindOf(sp, coat, hunt) is ({ } maybe, "undecided"))
         {
             // the kill keeps the verdict it was made under (its species' list and the event's silver); flagged when the rule, judging it as a normal or as a possessed animal, could say otherwise
@@ -145,11 +146,11 @@ public sealed partial class State
                 if (write)
                     con.Exec("INSERT OR REPLACE INTO unethical_kills (account_id, kill_id, kind, species, coat, reason, ammo, basis, if_normal, if_possessed, lost_score, ts) VALUES ($a, ?, 'undecided', ?, ?, 'undecided', ?, 'undecided', ?, ?, 0, ?)",
                              killId, species, coatId, (asNormal ?? asPossessed)!.Ammo, Verdict(asNormal), Verdict(asPossessed), (long)Clock());
-                return new(id, killId, species, "flag", "undecided", "undecided", (asNormal ?? asPossessed)!.Ammo, "undecided", coatId, stored, rows, top10, false, null, null, false, 0, Verdict(asNormal), Verdict(asPossessed));
+                return new(id, killId, species, "flag", "undecided", "undecided", (asNormal ?? asPossessed)!.Ammo, "undecided", coatId, stored, rows, top10, false, null, null, false, 0, Verdict(asNormal), Verdict(asPossessed), context, huntStored);
             }
         }
         var e3 = Parse(harvest);
-        var (_, _, score, type, css, why) = ScoreKill(con, e3, harvest, Trophy, AmmoCheck);
+        var (_, _, score, type, css, why) = ScoreKill(con, e3, harvest, Trophy, (h, s, c, _) => AmmoCheck(h, s, c, hunt));
         if (why is not null)
         {
             var (taxidermied, mount) = (Py.Truthy(page["taxidermized"]), known.Mount(killId));
@@ -174,7 +175,7 @@ public sealed partial class State
                     con.Exec("DELETE FROM unethical_kills WHERE account_id = $a AND kill_id = ?", killId);
             }
             return new(id, killId, species, change, keeps ? "kept" : null, why.Reason, why.Ammo, why.Basis, coatId, stored, rows, top10,
-                       taxidermied, mount?.Lodge, mount?.Slot, KillPhoto(con, id, k[0], harvest, killId) is not null, known.Gms(killId));
+                       taxidermied, mount?.Lodge, mount?.Slot, KillPhoto(con, id, k[0], harvest, killId) is not null, known.Gms(killId), Context: context, HuntStored: huntStored);
         }
         var requalify = !scored && Py.Truthy(score);
         if (flag is null && !requalify)
@@ -192,7 +193,22 @@ public sealed partial class State
                     con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = C(balance), ["type"] = "gm", ["update"] = 15 }));
             }
         }
-        return new(id, killId, species, requalify ? "requalify" : "unflag", null, null, null, null, coatId, requalify ? Num(score) : stored, rows, top10, false, null, null, false, amount);
+        return new(id, killId, species, requalify ? "requalify" : "unflag", null, null, null, null, coatId, requalify ? Num(score) : stored, rows, top10, false, null, null, false, amount, Context: context, HuntStored: huntStored);
+    }
+
+    /// <summary>The hunt of the harvest, as <see cref="HuntEvent"/> picks it for the harvest's event 3 row (null: no such row or hunt).</summary>
+    static long? HarvestHunt(Db con, string harvest) =>
+        con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?1, '$.individual') AND body = ?1", harvest) is long harvested
+            ? con.Scalar("SELECT id FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ? ORDER BY id DESC LIMIT 1", harvested) as long? : null;
+
+    /// <summary>What `admin ethics` and `admin rescore` judge the stored kill <paramref name="killId"/> by (#1966): the hunt rule (<see cref="HarvestEvent"/>), its stored context (<see cref="StoredKillContext"/>), and whether the rule
+    /// came from that context: when the hunt has no event decision (<see cref="HuntDecisionOf"/>: no record, or no such hunt), the `hunt` the kill stored when it was made stands in; with a decision the hunt row is the rule, as it is everywhere else.</summary>
+    static (HuntRule Hunt, JsonObject? Context, bool Stored) AdminHunt(Db con, string harvest, long killId)
+    {
+        var (hunt, context) = (HarvestEvent(con, harvest), StoredKillContext(con, killId));
+        if (context?["hunt"] is JsonObject stored && (HarvestHunt(con, harvest) is not { } id || HuntDecisionOf(con, id)?.Event is null))
+            return (new((string?)stored["event"], (string?)stored["undecided"]), context, true);
+        return (hunt, context, false);
     }
 
     /// <summary>Whether an unethical kill with no stored score is one this change turned unethical: harvested before the schema-41 step (its harvest's event row at most <paramref name="ruleStep"/>, `schema_marks`;

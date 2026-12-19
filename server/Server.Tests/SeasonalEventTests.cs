@@ -1090,6 +1090,49 @@ public class SeasonalEventTests : StateTestBase
         Assert.Empty(s.FlaggedKills(ME, null, null, null, null));
     }
 
+    [Fact]
+    public void TestAdminEthicsAndRescoreShowTheStoredContextAndJudgeAHuntWithNoDecisionByTheOneTheKillStored()
+    {
+        var s = Hunt(1);
+        Launch(s, true);
+        Harvest(s, 401, 962);  // A: the event's silver on a possessed rabbit: ethical, scored, its context stores the hunt's event
+        Launch(s, false);
+        Harvest(s, 402, 14);  // B: a normal round on a normal rabbit; it will read as silver, which a normal animal refuses
+        Reshoot(s, 402, 962);
+        var (a, b) = (KillId(s, 401), KillId(s, 402));
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET event = NULL WHERE account_id = $a AND event = 'halloween_2026'");  // the hunt of A has no decision recorded (an interrupted connect)
+        var was = PageScore(s, 401);
+        void SetKill(long kill, string sql)
+        {
+            using var con = s.Store.Open(ME);
+            con.Exec($"UPDATE {sql} WHERE account_id = $a AND kill_id = ?", kill);
+        }
+
+        // ethics: B is judged by today's rule next to what it stored; A, with no decision on its hunt, by the hunt its context stored (the event: its silver is permitted)
+        var dry = s.JudgeKills(ME, dryRun: true);
+        var judged = Assert.Single(dry);
+        Assert.Equal((b, "disqualify", "silver_on_normal", false), (judged.Kill, judged.Change, judged.Reason, judged.HuntStored));
+        Assert.False(judged.Context!["verdict"]!["disqualified"]!.GetValue<bool>());  // stored: permitted at its harvest
+        // rescore: A's stored score is stale; it is scored again (not skipped as a disqualified kill) and its line carries the stored context
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 1) WHERE account_id = $a AND kill_id = ?", a);
+        var rescored = Assert.Single(Assert.Single(s.Rescore(ME, dryRun: true)).Harvests);
+        Assert.Equal((a, 1.0, was, "halloween_2026"), (rescored.Kill, rescored.OldScore, rescored.NewScore, (string?)rescored.Context!["hunt"]!["event"]));
+
+        // the same kill without a stored hunt: judged by the hunt row, which has none: a normal animal hit by silver, disqualified, and rescore skips it
+        SetKill(a, "kills SET context = json_remove(context, '$.hunt')");
+        Assert.Equal(new[] { a, b }, s.JudgeKills(ME, dryRun: true).Select(j => j.Kill));
+        Assert.Empty(Assert.Single(s.Rescore(ME, dryRun: true)).Harvests);
+
+        // a hunt with a decision is judged by it, whatever its kill stored
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET event = '' WHERE account_id = $a AND event IS NULL");
+        SetKill(a, "kills SET context = json_set(context, '$.hunt', json('{\"event\": \"halloween_2026\"}'))");
+        Assert.Equal(new[] { a, b }, s.JudgeKills(ME, dryRun: true).Select(j => j.Kill));
+        Assert.All(s.JudgeKills(ME, dryRun: true), j => Assert.False(j.HuntStored));
+    }
+
     static double PaidFor(State s, long kill)
     {
         using var con = s.Store.Open(ME);

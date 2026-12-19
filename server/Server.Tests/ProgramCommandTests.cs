@@ -321,6 +321,8 @@ public class ProgramCommandTests : IDisposable
         Assert.Equal(3, dry.Count);
         Assert.StartsWith($"{{\"account\":{Alice},\"kill\":1,\"species\":17,\"change\":\"requalify\"", dry[0]);
         Assert.Contains("\"score\":1200,", dry[0]);
+        Assert.Contains("\"context\":{", dry[0]);
+        Assert.Contains("\"verdict\":{\"disqualified\":true,\"reason\":\"not_permitted\",\"ammo\":10", dry[0]);  // what the kill stored at its harvest, beside today's "requalify"
         Assert.Contains("\"changes\":{\"requalify\":1}", dry[1]);
         Assert.Equal("dry run: nothing written; add --apply to write", dry[2]);
         Eq("15000.0", Wallet(Alice)["gm"]);
@@ -332,6 +334,38 @@ public class ProgramCommandTests : IDisposable
         Eq("15024.0", Wallet(Alice)["gm"]);
         Assert.Equal(["{\"total\":0,\"kinds\":{},\"reasons\":{}}"], Ok("admin", "ethics", "list"));
         Assert.StartsWith("Server-side admin:", Fails("admin", "ethics", "list", "--species", "x"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void KillPrintsWhatWasStoredOfTheKillItsHitsAndItsHuntAndTheScoreSheetStaysAsIs()
+    {
+        var state = Seed();
+        state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
+        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81)));
+        var sheet = state.PublicSheet(Alice, 1, 0, "https://example.test")!.ToJsonString();
+        var read = JsonNode.Parse(Assert.Single(Ok("admin", "kill", "alice", "1")))!;
+        Assert.Equal((Alice, 1, 17), ((long)read["account"]!, (int)read["kill"]!, (int)read["species"]!));
+        Assert.False((bool)read["context"]!["verdict"]!["disqualified"]!);
+        var hit = Assert.Single(read["hits"]!.AsArray())!;
+        Assert.Equal(14, (int)hit["context"]!["ammunition"]!);
+        Assert.Null(read["hunt"]!["event"]);  // a hunt no connect decided: no record, no source
+        Assert.Null(read["hunt"]!["source"]);
+        Assert.Equal(sheet, state.PublicSheet(Alice, 1, 0, "https://example.test")!.ToJsonString());  // nothing a player reads changed
+        Assert.DoesNotContain("context", sheet);
+
+        using (var con = state.Store.Open(Alice))
+        {
+            con.Exec("UPDATE kills SET context = NULL WHERE account_id = $a");  // a kill from before the context was stored
+            con.Exec("DELETE FROM hit_context WHERE account_id = $a");
+        }
+        read = JsonNode.Parse(Assert.Single(Ok("admin", "kill", "alice", "1")))!;
+        Assert.Null(read["context"]);
+        Assert.Null(Assert.Single(read["hits"]!.AsArray())!["context"]);
+
+        Assert.Equal("no kill 99 of account alice", Fails("admin", "kill", "alice", "99"));
+        Assert.Equal("no account nobody", Fails("admin", "kill", "nobody", "1"));
+        Assert.StartsWith("Server-side admin:", Fails("admin", "kill", "alice"));
     }
 
     [Fact]

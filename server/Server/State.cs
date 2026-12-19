@@ -2568,8 +2568,9 @@ public sealed partial class State
         return true;
     }
 
-    /// <summary>One harvest <see cref="Rescore"/> changed (or would): its stored score before and after, and the gm$ its kill was paid before (the reward is not taken back).</summary>
-    public sealed record RescoredHarvest(long Kill, long Species, double OldScore, double NewScore, long GmsPaid);
+    /// <summary>One harvest <see cref="Rescore"/> changed (or would): its stored score before and after, and the gm$ its kill was paid before (the reward is not taken back). Context: what the kill stored when it was made
+    /// (<see cref="StoredKillContext"/>, its `score` is the score it was paid by; null for a kill from before #1965).</summary>
+    public sealed record RescoredHarvest(long Kill, long Species, double OldScore, double NewScore, long GmsPaid, JsonObject? Context = null);
 
     /// <summary>One species and gender of <see cref="BoundsReport"/>: its scored harvests, how many scored outside the species' min_score to max_score, and the lowest and highest score.</summary>
     public sealed record BoundsRow(long Species, long Gender, int Harvests, int Outside, double Min, double Max, double Lowest, double Highest);
@@ -2604,7 +2605,8 @@ public sealed partial class State
                                        + " WHERE k.account_id = $a AND (?1 IS NULL OR k.kill_id = ?1) ORDER BY k.kill_id", onlyKill))
             {
                 var killId = (long)k[0];
-                var (e7, disqualified, score, type, css, _) = ScoreKill(con, Parse(k[1]), (string)k[1], Trophy, AmmoCheck);
+                var (hunt, context, _) = AdminHunt(con, (string)k[1], killId);
+                var (e7, disqualified, score, type, css, _) = ScoreKill(con, Parse(k[1]), (string)k[1], Trophy, (h, s, c, _) => AmmoCheck(h, s, c, hunt));
                 var page = Parse(k[2]);
                 var scored = Py.Truthy(score);
                 if (disqualified || !scored && Num(page["score"]) <= 0)
@@ -2615,7 +2617,7 @@ public sealed partial class State
                 if (!Py.Eq(page["score"], scored ? score : 0) || !Py.Eq(page["score_type"], type ?? ""))
                 {
                     changed.Add(new(killId, Py.L(page["species"]), Num(page["score"]), scored ? Num(score) : 0,
-                                    Convert.ToInt64(con.Scalar("SELECT COALESCE(SUM(amount), 0) FROM wallet_log WHERE account_id = $a AND summary = ?", reward))));
+                                    Convert.ToInt64(con.Scalar("SELECT COALESCE(SUM(amount), 0) FROM wallet_log WHERE account_id = $a AND summary = ?", reward)), context));
                     page["score"] = scored ? C(score) : 0;
                     page["score_type"] = type ?? "";
                     if (!dryRun)

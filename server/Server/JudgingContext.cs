@@ -31,6 +31,30 @@ public sealed partial class State
     public static JsonObject? StoredKillContext(Db con, long killId) =>
         con.Scalar("SELECT context FROM kills WHERE account_id = $a AND kill_id = ?", killId) is string body ? Parse(body) : null;
 
+    /// <summary>Admin (`admin kill`, #1966): one stored kill as the server recorded it, read only: its stored context (null for a kill from before #1965), the hits it was judged on each with its stored context (null likewise) and the event decision
+    /// of its hunt with where and when it was made (<see cref="HuntDecisionOf"/>: `event` null = no decision recorded, `source` and `at` null = unknown); null when the account has no such kill. Nothing here is a verdict: it is what was stored.</summary>
+    public JsonObject? KillRead(long account, long kill)
+    {
+        using var con = Con(account);
+        if (con.Rows("SELECT individual, species, harvest FROM kills WHERE account_id = $a AND kill_id = ?", kill).FirstOrDefault() is not { } k)
+            return null;
+        var harvest = (string)k[2];
+        var hunt = HarvestHunt(con, harvest) is { } id ? HuntDecisionOf(con, id) : null;
+        return new JsonObject
+        {
+            ["account"] = account,
+            ["kill"] = kill,
+            ["species"] = Py.FromSql(k[1]),
+            ["context"] = StoredKillContext(con, kill),
+            ["hits"] = new JsonArray(KillHitRows(con, Py.FromSql(k[0]), harvest).Select(h => (JsonNode)new JsonObject { ["event"] = h.Id, ["context"] = StoredHitContext(con, h.Id) }).ToArray()),
+            ["hunt"] = hunt is { } d ? new JsonObject
+            {
+                ["event"] = d.Event, ["sent"] = d.Sent, ["undecided"] = d.Undecided, ["source"] = d.Source,
+                ["at"] = d.At is { } at ? DateTimeOffset.FromUnixTimeSeconds((long)at).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture) : null,
+            } : null,
+        };
+    }
+
     /// <summary>A whole number a player sent that fits 64 bits, written as 57 or 57.0 (null for anything else: a text, a fraction, a number with more digits). The context copies no other number of a request, so its size does not depend on what was sent, and nothing it reads can overflow.</summary>
     static long? WholeId(JsonNode? n) =>
         n is not JsonValue v ? null
