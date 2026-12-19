@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Ranglista</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Helyezésed: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Még nincs helyezésed.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Versenyek</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Vége: {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Kezdés: {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Helyezésed: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Küldetések</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} disznó</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Vadássz az esemény állataira bármelyik rezervátumában, egyedül vagy barátokkal. Minden zsákmány az egész közösségnek számít. Érj el {0} zsákmányt, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
@@ -517,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Díjak</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trófea</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ és egy trófea</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ és {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ és egy trófea</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ és egy trófea</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Szabályok és feltételek</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Fajok: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Vadászterületek: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>csak az esemény változata</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Leírás</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Fegyverek</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Pontozás</value></data>
@@ -533,6 +540,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Játékos</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Eredmény</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Nincs megjeleníthető eredmény</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Folyamatban lévő és közelgő versenyek</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Még nincs verseny.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Közelgő</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Az eredményed</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Eredmény (a legalacsonyabb nyer)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Dátum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Bármelyik</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Szőrzetek: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Nem: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Hím</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Nőstény</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Bármilyen fegyver</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Csak: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Nem engedélyezett: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>íjak</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>számszeríjak</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>puskák</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>sörétes puskák</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>kézifegyverek</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>elöltöltők</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Legmagasabb pontszám</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Legalacsonyabb pontszám</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Legnehezebb állat</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Legkönnyebb állat</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Leghosszabb lövés</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Legközelebbi lövés</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>A legjobb {0} zsákmányod összege.</value></data>
   <data name="League.Title" xml:space="preserve"><value>KÖZÖSSÉGI LIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Üdvözlünk a Hunter Resurgence Közösségi Ligájában! Ez váltja fel a jelenlegi hétvégi versenyformátumot.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Minden pénteken más állatra vadászhatsz a kijelölt vadászterületen (a vadászterületen kívül elejtett állatok nem számítanak). Egy teljes hét és 7 próbálkozás áll rendelkezésedre a nevezéshez. A versenyt a szokásos módon kell aktiválni és deaktiválni. Azon a héten, amikor egy állatra vadásznak, az adott állatnak szentelt összes rendes verseny szünetel. És igen, a leárazások mostantól egy teljes hétig tartanak. A Liga-versenyek jutalmai megegyeznek az általuk felváltott hétvégi versenyekével.</value></data>
