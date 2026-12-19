@@ -367,7 +367,8 @@ public sealed partial class State
         con.Begin();
         Aggregates.Fill(con, CompetitionEntriesTable.Instance, fingerprint);
         con.Commit();
-        Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
+        if (Competitions.Count > 0)  // emptying the table of a server without competitions is not worth a line
+            Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
         return timer.ElapsedMilliseconds;
     }
 
