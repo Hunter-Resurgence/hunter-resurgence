@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Žebříček</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Tvé pořadí: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Zatím nejsi v žebříčku.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Soutěže</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Končí {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Začíná {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Tvé umístění: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Mise</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} prasat</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Předměty události v obchodě</value></data>
@@ -519,6 +523,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Hráč</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Výsledek</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Žádné výsledky k zobrazení</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Probíhající a nadcházející soutěže</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Zatím tu nejsou žádné soutěže.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Nadcházející</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Tvůj výsledek</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Výsledek (vyhrává nejnižší)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Datum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Jakékoli</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Zbarvení: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Pohlaví: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Samec</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Samice</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Jakákoli zbraň</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Pouze: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Zakázáno: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>luky</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>kuše</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>pušky</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>brokovnice</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistole</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>předovky</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Nejvyšší skóre</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Nejnižší skóre</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Nejtěžší zvíře</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Nejlehčí zvíře</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Nejvzdálenější úlovek</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Nejbližší úlovek</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Součet tvých {0} nejlepších úlovků.</value></data>
   <data name="League.Title" xml:space="preserve"><value>KOMUNITNÍ LIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Vítejte v Komunitní lize Hunter Resurgence, která nahradí dosavadní formát víkendových soutěží.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Každý pátek se loví jiné zvíře v určené oboře (zvířata ulovená mimo ni se nepočítají). Na zapsání výsledku máte celý týden a 7 pokusů. Soutěž se aktivuje a deaktivuje jako obvykle. Po dobu týdne, kdy se loví dané zvíře, jsou všechny běžné soutěže věnované tomuto zvířeti pozastaveny. A ano, slevy nově poběží celý týden. Odměny za každou ligovou soutěž budou odpovídat víkendovým soutěžím, které nahrazuje.</value></data>

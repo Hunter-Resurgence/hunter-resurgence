@@ -18,21 +18,28 @@
 @if (d is not null)
 {
     var c = d.Competition;
-    <header class="hero">
-        <AssetSlot Name="@($"competition-hero-{c.Id}")" Width="980" Height="340" Class="art" />
-        <div class="chips"><span>@L["Comp.ChipStatus", state]</span><span>@d.Species</span></div>
+    <header class="hero @(rule is null ? "" : "plain")">
+        @if (rule is null) { <AssetSlot Name="@($"competition-hero-{c.Id}")" Width="980" Height="340" Class="art" /> }
+        <div class="chips"><span>@L["Comp.ChipStatus", state]</span><span>@(rule is null ? d.Species : L.Term("species", rule.Species, rule.SpeciesName))</span></div>
         <h1>@c.Name</h1>
-        <p>@d.Tagline</p>
-        @if (d.Active) { <button type="button" class="btn leave" @onclick="Leave">@L["Comp.Leave"]</button> }
-        else if (c.Joinable) { <button type="button" class="btn leave" @onclick="Join">@L["Comp.Join"]</button> }
-        else { <button type="button" class="btn leave" disabled>@L["Comp.CantJoin"]</button> }
+        <p>@(rule is null ? d.Tagline : L.Scoring(rule))</p>
+        @if (rule is null)
+        {
+            if (d.Active) { <button type="button" class="btn leave" @onclick="Leave">@L["Comp.Leave"]</button> }
+            else if (c.Joinable) { <button type="button" class="btn leave" @onclick="Join">@L["Comp.Join"]</button> }
+            else { <button type="button" class="btn leave" disabled>@L["Comp.CantJoin"]</button> }
+        }
     </header>
     <dl class="stats">
-        <div><dt>@L["Comp.Players"]</dt><dd>@c.Players</dd></div>
+        @if (rule is null) { <div><dt>@L["Comp.Players"]</dt><dd>@c.Players</dd></div> }
         <div class="wide"><dt>@L[c.Start > DateTime.UtcNow ? "Comp.StartsIn" : "Comp.EndsIn"]</dt><dd>@Remaining</dd></div>
         <div><dt>@L["Comp.YourPosition"]</dt><dd>@(d.Position?.ToString() ?? L["Comp.NA"])</dd></div>
-        <div><dt>@L["Comp.ScoreToBeat"]</dt><dd>@d.ScoreToBeat</dd></div>
-        <div><dt>@L["Comp.Attempts"]</dt><dd>@d.Used/@d.Max</dd></div>
+        @if (rule is null)
+        {
+            <div><dt>@L["Comp.ScoreToBeat"]</dt><dd>@d.ScoreToBeat</dd></div>
+            <div><dt>@L["Comp.Attempts"]</dt><dd>@d.Used/@d.Max</dd></div>
+        }
+        else { <div><dt>@L["Comp.YourResult"]</dt><dd>@(d.ScoreToBeat.Length > 0 ? d.ScoreToBeat : L["Comp.NA"])</dd></div> }
     </dl>
     <Tabs Kind="pills" Items="pills" Active="@active" />
 
@@ -44,13 +51,23 @@
             else
             {
                 <table class="board tbl">
-                    <thead><tr><th>@L["Comp.Position"]</th><th>@L["Comp.Player"]</th><th>@L["Comp.Result"]</th></tr></thead>
-                    <tbody>@foreach (var p in participants) { <tr><td>@p.Position</td><td><a href="/profile/@p.Handle">@p.Handle</a></td><td>@p.Result</td></tr> }</tbody>
+                    <thead><tr><th>@L["Comp.Position"]</th><th>@L["Comp.Player"]</th><th>@L.ResultHeader(rule)</th>@if (rule is not null) { <th>@L["Comp.When"]</th> }</tr></thead>
+                    <tbody>
+                    @foreach (var p in participants)
+                    {
+                        <tr class="@(rule is not null && p.Position == d.Position ? "own" : "")">
+                            <td>@p.Position</td>
+                            <td><a href="/profile/@p.Handle">@if (rule is not null) { <AssetSlot Name="@p.Avatar" Width="30" Height="30" Class="avatar" Alt="" /> }@p.Handle</a></td>
+                            <td>@if (p.Kill > 0) { <a href="/profile/@p.Handle/score/@p.Kill">@p.Result</a> } else { @p.Result }</td>
+                            @if (rule is not null) { <td>@(p.When is { } at ? Fmt.Clock(at.UtcDateTime, Zone, DateFormat, TimeFormat) : "")</td> }
+                        </tr>
+                    }
+                    </tbody>
                 </table>
                 <Paginator Page="page" Pages="pages" Href='n => root + Id + "/leaderboard/" + n' />
             }
             break;
-        case "history" when !league:
+        case "history" when pills.Count > 2:
             <h3>@L["Comp.History"]</h3>
             @foreach (var year in history.GroupBy(h => h.Year))
             {
@@ -66,21 +83,36 @@
             <ul class="prizes">
                 @for (var i = 0; i < d.Prizes.Count; i++)
                 {
-                    <li><span class="medal m@(i + 1)">@(i + 1)</span> @PrizeText(d.Prizes[i])</li>
+                    <li><span class="medal m@(i + 1)">@(i + 1)</span> @PrizeText(d.Prizes[i])@if (d.Prizes[i].Image is { } trophy) { <AssetSlot Name="@trophy" Width="64" Height="64" Class="trophy" Alt="@L["Comp.Trophy"]" /> }</li>
                 }
             </ul>
             <h3>@L["Comp.Rules"]</h3>
-            <p class="rule">@L["Comp.Species", d.Species]<br />@L["Comp.Reserves", d.Reserves]</p>
-            <h4>@L["Comp.Description"]</h4><p>@d.Description</p>
-            <h4>@L["Comp.Weapons"]</h4><p>@d.Weapons</p>
-            <h4>@L["Comp.Scoring"]</h4><p>@d.Scoring</p>
-            <h4>@L["Comp.Special"]</h4><p>@d.Special</p>
-            <h4>@L["Comp.Gamemode"]</h4><p>@d.Gamemode</p>
+            @if (rule is { } r)
+            {
+                <p class="rule">@L["Comp.Species", L.Term("species", r.Species, r.SpeciesName)]<br />
+                    @L["Comp.Reserves", L.AnyOf(r.Reserves)]
+                    @if (r.Coats.Count > 0) { <br />@L["Comp.Coats", string.Join(", ", r.Coats)] }
+                    @if (r.Gender is { } gender) { <br />@L["Comp.Gender", L.Gender(gender)] }</p>
+                <h4>@L["Comp.Weapons"]</h4><p>@L.Weapons(r)</p>
+                <h4>@L["Comp.Scoring"]</h4><p>@L.Scoring(r)</p>
+            }
+            else
+            {
+                <p class="rule">@L["Comp.Species", d.Species]<br />@L["Comp.Reserves", d.Reserves]</p>
+                <h4>@L["Comp.Description"]</h4><p>@d.Description</p>
+                <h4>@L["Comp.Weapons"]</h4><p>@d.Weapons</p>
+                <h4>@L["Comp.Scoring"]</h4><p>@d.Scoring</p>
+                <h4>@L["Comp.Special"]</h4><p>@d.Special</p>
+                <h4>@L["Comp.Gamemode"]</h4><p>@d.Gamemode</p>
+            }
             <div class="when">
                 <p>@L["Comp.Starts"]: @(c.Start is { } s ? Fmt.ClockLong(s, Zone, DateFormat, TimeFormat) : "")</p>
                 <p>@L["Comp.Ends"]: @(c.End is { } e ? Fmt.ClockLong(e, Zone, DateFormat, TimeFormat) : "")</p>
-                <p>@L["Comp.Attempts"]: *@d.Used / @d.Max</p>
-                <p>* @L["Comp.Disclaimer"]</p>
+                @if (rule is null)
+                {
+                    <p>@L["Comp.Attempts"]: *@d.Used / @d.Max</p>
+                    <p>* @L["Comp.Disclaimer"]</p>
+                }
             </div>
             break;
     }
@@ -109,10 +141,13 @@
     string root => league ? "/community-league/" : "/competitions/details/";
     string? tab => Tab ?? (PageNo is not null ? "leaderboard" : null);
 
-    string active => pills[Math.Min(pills.Count - 1, tab switch { "leaderboard" => 1, "history" => 2, _ => 0 })].Href;
+    string active => pills[tab switch { "leaderboard" => 1, "history" when pills.Count > 2 => 2, _ => 0 }].Href;
+
+    /// <summary>The server's competition's rule; null for the mock's.</summary>
+    CompetitionRule? rule => d?.Competition.Rule;
 
     // from the dates, so the page counts down by itself
-    string state => d!.Competition is { Start: { } s, End: { } e } ? DateTime.UtcNow < s ? L["Comp.StateSignUp"] : DateTime.UtcNow < e ? L["Comp.StateOngoing"] : L["Comp.StateEnded"] : L["Comp.StateEnded"];
+    string state => d!.Competition is { Start: { } s, End: { } e } ? DateTime.UtcNow < s ? L[rule is null ? "Comp.StateSignUp" : "Comp.StatusUpcoming"] : DateTime.UtcNow < e ? L["Comp.StateOngoing"] : L["Comp.StateEnded"] : L["Comp.StateEnded"];
 
     string Remaining
     {
@@ -158,7 +193,7 @@
     async Task Load()
     {
         var b = root + Id;
-        pills = [(L["Comp.Overview"], b), (L["Comp.Leaderboard"], b + "/leaderboard"), .. league ? [] : (IReadOnlyList<(string, string)>)[(L["Comp.History"], b + "/history")]];
+        pills = [(L["Comp.Overview"], b), (L["Comp.Leaderboard"], b + "/leaderboard"), .. league || Service.Automatic ? [] : (IReadOnlyList<(string, string)>)[(L["Comp.History"], b + "/history")]];
         d = await Service.DetailsAsync(Id);
         var p = await Service.ParticipantsAsync(Id, PageNo ?? 1);
         (participants, page, pages, total) = (p.Rows, p.Number, p.Pages, p.Total);

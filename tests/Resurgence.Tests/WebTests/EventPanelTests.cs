@@ -694,4 +694,27 @@ public sealed class EventPanelTests : UiContext
 
         Assert.Equal(["store-item-1227", "trophy-halloween-2026-mission"], cut.FindAll(".rewards .asset-slot").Select(s => s.GetAttribute("aria-label")));
     }
+
+    [Fact]
+    public async Task TheWindowHasACompetitionsBlockWithTheRunningOnesPlaceAndTopThreeAndTheUpcomingOnesStart()
+    {
+        var cut = Window(new Fake(await Data()));
+
+        var items = cut.FindAll("section.comps article.comp");
+        Assert.Equal(["Top Reindeer", "Moose of the Week 2", "Yule Cat"], items.Select(a => a.QuerySelector("h3 a")!.TextContent));
+        Assert.Equal("/competitions/details/1000001", items[0].QuerySelector("h3 a")!.GetAttribute("href"));
+        Assert.Equal("Your place: 4 (812.3400)", items[0].QuerySelector(".place")!.TextContent);
+        Assert.Equal(["Nightfall", "OldTom", "Ironside"], items[0].QuerySelectorAll("ol.top a").Select(a => a.TextContent));
+        Assert.Equal("You are not ranked yet.", items[1].QuerySelector(".place")!.TextContent);
+        Assert.StartsWith("Starts ", items[2].QuerySelector(".desc")!.TextContent);
+        Assert.Empty(items[2].QuerySelectorAll(".place, ol.top"));  // an upcoming one has only its start
+    }
+
+    [Fact]
+    public async Task AnEventWithoutCompetitionsHasNoBlock()
+    {
+        var cut = Window(new Fake((await Data()) with { Competitions = [] }));
+
+        Assert.Empty(cut.FindAll("section.comps"));
+    }
 }

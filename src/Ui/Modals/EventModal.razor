@@ -98,6 +98,38 @@
                     }
                 </section>
             }
+            @if (panel.Competitions is { Count: > 0 } competitions)
+            {
+                <section class="comps" aria-labelledby="event-comps">
+                    <h2 id="event-comps" class="title">@L["Events.Competitions"]</h2>
+                    @foreach (var comp in competitions)
+                    {
+                        <article class="comp">
+                            <h3><a href="/competitions/details/@comp.Id" @onclick="Modal.Close">@comp.Name</a></h3>
+                            @if (comp.Running)
+                            {
+                                <p class="desc">@L["Events.CompEnds", Fmt.ClockLong(comp.Until.UtcDateTime, Zone, DateFormat, TimeFormat)]</p>
+                                <p class="place">@(comp.Own is { } mine ? L["Events.CompOwn", mine.Rank, mine.Value] : L["Events.NoRank"])</p>
+                                @if (comp.Top.Count > 0)
+                                {
+                                    <ol class="top">
+                                        @foreach (var t in comp.Top)
+                                        {
+                                            <li value="@t.Rank">
+                                                <span class="n">@t.Rank</span>
+                                                <AssetSlot Name="@t.Avatar" Width="40" Height="40" Class="avatar" Alt="" />
+                                                <a href="/profile/@t.Handle" @onclick="Modal.Close">@t.Handle</a>
+                                                <span class="count">@t.Value</span>
+                                            </li>
+                                        }
+                                    </ol>
+                                }
+                            }
+                            else { <p class="desc">@L["Events.CompStarts", Fmt.ClockLong(comp.From.UtcDateTime, Zone, DateFormat, TimeFormat)]</p> }
+                        </article>
+                    }
+                </section>
+            }
             @if (panel.Campaign is { } c2)
             {
                 <section class="board" aria-labelledby="event-board">
@@ -135,6 +167,7 @@
     /// <summary>The zone the times are shown in (<see cref="Fmt.Zone"/>, cascaded by the shell); UTC without one.</summary>
     [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
     [CascadingParameter(Name = "DateFormat")] string? DateFormat { get; set; }
+    [CascadingParameter(Name = "TimeFormat")] string? TimeFormat { get; set; }
     EventPanelData? panel;
     SeasonalEvents? off;  // the setting of a player who does not play events
     bool boardOpen = true;

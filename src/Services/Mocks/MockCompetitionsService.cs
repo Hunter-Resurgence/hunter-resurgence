@@ -2,9 +2,12 @@ namespace Resurgence.Services.Mocks;
 
 /// <summary>Competitions generated from the species list: three tiers per species at most. Dates are relative to the start of the host, so the countdowns run.
 /// Ids 179583, 179580 and 179577 are the activated ones.</summary>
-/// <param name="mock">Development state "competitions:many": 45 entrants on the details leaderboard (three pages); otherwise the two of the capture.</param>
+/// <param name="mock">Development state "competitions:many": 45 entrants on the details leaderboard (three pages); otherwise the two of the capture. "competitions:auto": the server's competitions
+/// instead (<see cref="ICompetitionsService.Automatic"/>): six made-up ones, 25 entrants on each board (two pages).</param>
 public sealed class MockCompetitionsService(string? mock = null) : ICompetitionsService
 {
+    public bool Automatic => mock == "competitions:auto";
+
     static readonly DateTime Now = new(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond * TimeSpan.TicksPerSecond, DateTimeKind.Utc);
     static readonly DateTime Starts = Now.AddHours(26), Ends = Now.AddDays(3).AddHours(2);
     static readonly (string Tier, string Needs)[] Tiers = [("Elite", "Over 500"), ("Intermediate", "51 to 500"), ("Starter", "Max 50")];
@@ -35,6 +38,31 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
         [Names.Species[n * 7 % Names.Species.Length].Name, "Single player"], $"Hunt a {Names.Species[n * 7 % Names.Species.Length].Name} on the reserve of the week. Best result of your attempts counts.", null, 40 + n * 13,
         Now.AddDays(n * 3 - 4), Now.AddDays(n * 3 + 3), n < 2 ? "Started" : "Signup", n < 2)).ToArray();
 
+    static int Sp(string name) => Names.Species.FirstOrDefault(s => s.Name == name).Id;
+
+    static Competition Live(int id, string name, string species, string metric, bool lowest, int from, int to, Standing? own, string[]? only = null, string[]? not = null, string[]? coats = null, string? gender = null) =>
+        new(id, name, metric == "score" ? "board" : "weight", [species], "", null, 0, Now.AddDays(from), Now.AddDays(to), to < 0 ? "Finished" : from > 0 ? "Upcoming" : "Started", false,
+            Rule: new(Sp(species), species, coats ?? [], gender, ["Hemmeldal"], only ?? [], not ?? [], metric, lowest, 1), Own: own);
+
+    // the first Christmas definitions: one ended, three running, two upcoming
+    static readonly Competition[] LiveList =
+    [
+        Live(1000001, "Top Reindeer", "Reindeer", "score", false, -2, 19, new(4, "812.3400")),
+        Live(1000002, "Moose of the Week 2", "Moose", "weight", false, -2, 5, new(2, "612.40 kg"), gender: "male"),
+        Live(1000003, "Clarice", "Reindeer", "score", true, -2, 5, null, coats: ["Clarice"]),
+        Live(1000004, "Yule Cat", "Eurasian Lynx", "distance", true, 5, 12, null, coats: ["Yule Cat"]),
+        Live(1000005, "Christmas Fox", "Red Fox", "score", false, 12, 19, null, only: ["bow"], not: ["crossbow"], coats: ["Snow", "Holly", "Candy"]),
+        Live(1000006, "Moose of the Week 1", "Moose", "weight", false, -9, -2, new(1, "655.10 kg"), gender: "male"),
+    ];
+
+    static readonly Prize[] LivePrizes = [new(600, 0, true, "trophy-christmas-2026-comp-gold"), new(400, 0, true, "trophy-christmas-2026-comp-silver"), new(300, 0, true, "trophy-christmas-2026-comp-bronze")];
+
+    static Participant[] LiveRows(Competition c) => [.. Enumerable.Range(1, 25).Select(n =>
+    {
+        var (metric, lowest) = (c.Rule!.Metric, c.Rule.Lowest);
+        var value = metric == "score" ? (lowest ? 20 + n * 3.1 : 900 - n * 17.3) : metric == "weight" ? 700 - n * 9.7 : 4 + n * 3.3;
+        return new Participant(n, n == c.Own?.Rank ? "MockHunter" : Names.Handle(n * 5 % 64), CompetitionValue.Format(metric, value), $"avatar-{n % 9 + 1}", 5000 + n, Now.AddHours(-n * 7));
+    })];
     // activating and leaving move a competition in and out of this list (the mock lives as long as the host)
     readonly List<Competition> enrolled = [.. Active];
 
@@ -56,6 +84,7 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
 
     public Task<IReadOnlyList<Competition>> UpcomingAsync(int? species)
     {
+        if (Automatic) return Task.FromResult<IReadOnlyList<Competition>>([.. LiveList.Where(c => c.Status != "Finished")]);
         var name = Names.Species.FirstOrDefault(s => s.Id == species).Name;
         var rows = species is null ? Upcoming : species == ICompetitionsService.Multispecies ? Upcoming.Where(IsMulti) : Upcoming.Where(c => c.Tags.Contains(name));
         return Task.FromResult<IReadOnlyList<Competition>>(rows.Select(Flag).ToList());
@@ -63,6 +92,7 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
 
     public Task<Page<Competition>> PreviousAsync(int page)
     {
+        if (Automatic) return Task.FromResult(new Page<Competition>([.. LiveList.Where(c => c.Status == "Finished")], 1, 1, 1));
         var pages = (Previous.Length + 9) / 10;
         page = Math.Clamp(page, 1, pages);
         return Task.FromResult(new Page<Competition>(Previous.Skip((page - 1) * 10).Take(10).ToList(), page, pages));
@@ -77,6 +107,7 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
 
     public Task<CompetitionDetails?> DetailsAsync(int id)
     {
+        if (Automatic) return Task.FromResult(LiveList.FirstOrDefault(c => c.Id == id) is { } live ? new CompetitionDetails(live, false, "", live.Own?.Rank, live.Own?.Value ?? "", 0, 0, LivePrizes, "", "", "", "", "", "", "") : null);
         var c = Active.Concat(Upcoming).Concat(Previous).Concat(League).FirstOrDefault(c => c.Id == id);
         if (c is null) return Task.FromResult<CompetitionDetails?>(null);
         var sp = c.Tags[0];
@@ -90,6 +121,12 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
     // entrants in the order of their results
     public Task<Page<Participant>> ParticipantsAsync(int id, int page)
     {
+        if (Automatic)
+        {
+            var rows = LiveList.FirstOrDefault(c => c.Id == id) is { } live ? LiveRows(live) : [];
+            page = Math.Clamp(page, 1, 2);
+            return Task.FromResult(new Page<Participant>([.. rows.Skip((page - 1) * ICompetitionsService.ParticipantsPageSize).Take(ICompetitionsService.ParticipantsPageSize)], page, 2, rows.Length));
+        }
         var all = Enumerable.Range(1, mock == "competitions:many" ? 45 : 2).Select(n => new Participant(n, Names.Handle(17 + (n - 1) * 8 % 64), (160 - (n - 1) * (mock == "competitions:many" ? 0.9 : 10) - (mock == "competitions:many" ? id % 7 * 0.01 : 0)).ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture))).ToList();
         var pages = (all.Count + ICompetitionsService.ParticipantsPageSize - 1) / ICompetitionsService.ParticipantsPageSize;
         page = Math.Clamp(page, 1, pages);

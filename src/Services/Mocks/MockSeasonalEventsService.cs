@@ -32,12 +32,18 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
             new("item", null, 161, "Scent Eliminator Mini", "item-161"), new("item", null, 0, "Wind Indicator", "item-0"), new("item", null, 366, "2× Face Paint", "item-366"),
             new("trophy", null, null, "Halloween 2026 Mission", "trophy-halloween-2026-mission"),
         ];
+        var now = DateTimeOffset.UtcNow;
         var objectives = Enumerable.Range(1, 30).Select(n => new MissionObjective("Harvest a Halloween Feral Hog.", n <= own)).ToArray();
         return Task.FromResult<EventPanelData?>(new("Halloween 2026", new(2026, 11, 12, 0, 0, 0, TimeSpan.Zero), new(2026, 12, 15, 0, 0, 0, TimeSpan.Zero),
             [new(new(1201, "Progressive Pursuits", state, "Complete the objectives in any order; earlier ones are easier, and they gradually get harder. Finish them all to gain the trophy.", objectives, "", "", "", ""), objectives.Count(o => o.Done), rewards)],
             [new(962, "Silver 12 GA Slug")],
             new(30, own, own >= 30, 1240, tiers, new(rank, rows), new(2026, 12, 15, 0, 0, 0, TimeSpan.Zero)),
-            "event-halloween_2026-banner", "event-halloween_2026-background"));
+            "event-halloween_2026-banner", "event-halloween_2026-background",
+            [
+                new(1000001, "Top Reindeer", true, now.AddDays(-2), now.AddDays(19), new(4, "812.3400"), [new(1, "Nightfall", "avatar-2", "889.2000"), new(2, "OldTom", "avatar-3", "871.9000"), new(3, "Ironside", "avatar-5", "840.1000")]),
+                new(1000002, "Moose of the Week 2", true, now.AddDays(-2), now.AddDays(5), null, [new(1, "BigFoot", "avatar-4", "655.10 kg"), new(2, "RidgeRunner", "avatar-6", "640.80 kg"), new(3, "Hollow", "avatar-8", "611.00 kg")]),
+                new(1000004, "Yule Cat", false, now.AddDays(5), now.AddDays(12), null, []),
+            ]));
     }
 
     public Task<Result> SetAsync(bool value)

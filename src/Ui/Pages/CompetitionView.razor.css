@@ -29,3 +29,9 @@ p { margin: 0 0 6px; font-size: 14px; line-height: 20px; color: var(--text-2); }
 .board th:nth-child(1) { width: 22%; }
 .board th:nth-child(2) { width: 27%; }
 .board td:last-child { text-align: left; }
+.hero.plain { aspect-ratio: auto; min-height: 170px; border-radius: var(--r-2); background: var(--surface-4); }
+.hero.plain h1 { bottom: 52px; }
+.hero.plain p { bottom: 24px; }
+.prizes ::deep .trophy { display: block; margin: 4px 0 10px 36px; }
+.board ::deep .avatar { vertical-align: middle; margin-right: 8px; border-radius: 50%; }
+.board tr.own td { background: var(--surface-4); }

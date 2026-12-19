@@ -24,10 +24,16 @@ public sealed record EventMission(Mission Mission, int Done, IReadOnlyList<Missi
 
 public sealed record EventItem(int Id, string Name);
 
+/// <summary>A competition of the event window (<see cref="Competition"/>): a running one has the player's place and the top three, an upcoming one only its start.</summary>
+public sealed record EventCompetition(int Id, string Name, bool Running, DateTimeOffset From, DateTimeOffset Until, Standing? Own, IReadOnlyList<EventTop> Top);
+
+/// <param name="Avatar">A picture slot or link (<see cref="Avatars.Slot"/>); <paramref name="Value"/> has its unit.</param>
+public sealed record EventTop(int Rank, string Handle, string Avatar, string Value);
+
 /// <summary>What the event window shows while an event runs for a player who plays events (<see cref="ServerAccountApi.EventPanel"/>). <paramref name="Banner"/> and <paramref name="Background"/> are picture slot
 /// names; <paramref name="Campaign"/> is null for an event without one.</summary>
 public sealed record EventPanelData(string Title, DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<EventMission> Missions, IReadOnlyList<EventItem> Items,
-    EventCampaign? Campaign, string Banner, string Background);
+    EventCampaign? Campaign, string Banner, string Background, IReadOnlyList<EventCompetition>? Competitions = null);
 
 public interface ISeasonalEventsService
 {

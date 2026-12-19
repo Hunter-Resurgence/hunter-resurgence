@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Tulostaulukko</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Sijoituksesi: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Et ole vielä sijoituksilla.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Kilpailut</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Päättyy {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Alkaa {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Sijoituksesi: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Tehtävät</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} sikaa</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Tapahtuman kauppatuotteet</value></data>
@@ -519,6 +523,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Pelaaja</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Tulos</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Ei näytettäviä tuloksia</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Käynnissä olevat ja tulevat kilpailut</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Kilpailuja ei ole vielä.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Tuleva</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Tuloksesi</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Tulos (pienin voittaa)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Päivämäärä</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Mikä tahansa</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Turkit: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Sukupuoli: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Uros</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Naaras</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Mikä tahansa ase</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Vain: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Ei sallittu: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>jouset</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>jousipyssyt</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>kiväärit</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>haulikot</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>käsiaseet</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>kuonolatausaseet</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Suurin pistemäärä</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Pienin pistemäärä</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Painavin eläin</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Kevein eläin</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Pisin ammunta</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Lyhin ammunta</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>{0} parhaan saaliisi summa.</value></data>
   <data name="League.Title" xml:space="preserve"><value>YHTEISÖLIIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Tervetuloa Hunter Resurgencen yhteisöliigaan, joka korvaa nykyisen viikonloppukilpailumme.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Joka perjantai metsästät eri eläintä määrätyllä alueella (muualla metsästetyt eläimet eivät lasketa). Sinulla on kokonainen viikko ja 7 yritystä osallistua. Kilpailu aktivoidaan ja poistetaan käytöstä tavalliseen tapaan. Sinä viikkona, kun tiettyä eläintä metsästetään, kaikki kyseiselle eläimelle omistetut tavalliset kilpailut keskeytetään. Ja kyllä, alennusmyynnit kestävät nyt kokonaisen viikon. Liigakilpailujen palkinnot vastaavat korvaamiensa viikonloppukilpailujen palkintoja.</value></data>

@@ -125,6 +125,8 @@ if (builder.Configuration["SERVER_URL"] is { Length: > 0 })
     builder.Services.AddSingleton<ServerCache<ServerPermittedAmmo>>();
     builder.Services.Replace(ServiceDescriptor.Scoped<IMissionItemsService>(sp => new ServerMissionItemsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(),
         sp.GetRequiredService<ServerCache<ServerMissionItems>>(), sp.GetRequiredService<ServerCache<ServerPermittedAmmo>>(), sp.GetRequiredService<ILogger<ServerMissionItemsService>>())));
+    // the competitions (list, details, leaderboard) are the server's (docs/website.md#competitions)
+    builder.Services.Replace(ServiceDescriptor.Scoped<ICompetitionsService>(sp => new ServerCompetitionsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerCompetitionsService>>())));
     // the one-time Discord invitation is remembered with the account
     builder.Services.Replace(ServiceDescriptor.Scoped<IDiscordInviteService>(sp => new ServerDiscordInviteService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerDiscordInviteService>>())));
     // the referral code, the recruits' progress and the entering of a code

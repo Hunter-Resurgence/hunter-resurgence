@@ -11,10 +11,10 @@ public static class LauncherGuard
         "store", "profile", "competitions", "servers", "inventory", "referral", "rewards",
         // public before #1294, now hidden from a signed-out visitor with the menu entries (the website and the launcher show only the news, the download and the help's support tab)
         "leaderboards", "help/day-mission"];
-    // the routes whose data is still the mock's: the website with a community server does not serve them (HostMode.Live). Competitions have no
-    // source there: the only recorded ones ended weeks ago (docs/website.md#sign-in). The wallet, the messages and the missions (the daily ones too) are the server's
+    // the routes whose data is still the mock's: the website with a community server does not serve them (HostMode.Live). The competitions are the server's (the community league's
+    // are not, and stay hidden: docs/website.md#competitions). The wallet, the messages and the missions (the daily ones too) are the server's
     // (the wallet's bank tab is the page's to hide); so is the new message page (messages between friends). The settings page is the server's for the avatar, the name, the header picture and the multiplayer bans, its four working items; the store, the inventory, the profiles, the games and the referral and rewards pages are the server's
-    static readonly string[] MockData = [.. SignedIn.Except(["restore", "wallet", "messages", "new-message", "missions", "settings", "store", "profile", "servers", "inventory", "referral", "rewards", "leaderboards", "help/day-mission"])];
+    static readonly string[] MockData = [.. SignedIn.Except(["restore", "wallet", "messages", "new-message", "missions", "settings", "store", "profile", "servers", "inventory", "referral", "rewards", "leaderboards", "help/day-mission", "competitions"])];
 
     public static bool Blocks(string path) => Starts(path, LauncherOnly);
 

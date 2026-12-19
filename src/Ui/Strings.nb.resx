@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Toppliste</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Din plassering: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Du er ikke rangert ennå.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Konkurranser</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Slutter {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Starter {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Din plassering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Oppdrag</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} svin</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Butikkvarer for arrangementet</value></data>
@@ -519,6 +523,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Spiller</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Ingen resultater å vise</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Pågående og kommende konkurranser</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Ingen konkurranser ennå.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommende</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Ditt resultat</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultat (lavest vinner)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Dato</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Alle</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Pelsfarger: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Kjønn: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Hann</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Hunn</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Alle våpen</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Bare {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Ingen {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>buer</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>armbrøster</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>rifler</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>hagler</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistoler</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>forladere</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Høyeste poengsum</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Laveste poengsum</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Tyngste dyr</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Letteste dyr</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Lengste skudd</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Korteste skudd</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Summen av dine {0} beste fellinger.</value></data>
   <data name="League.Title" xml:space="preserve"><value>FELLESSKAPSLIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Velkommen til Hunter Resurgence Fellesskapsliga, som erstatter det nåværende konkurranseformatet vårt for helger.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Hver fredag jakter du på et nytt dyr i det tildelte reservatet (dyr som felles utenfor reservatet, teller ikke). Du har en hel uke og 7 forsøk på å levere et bidrag. Konkurransen aktiveres og deaktiveres som vanlig. I uken et dyr jaktes på, settes alle ordinære konkurranser for det dyret på pause. Og ja, tilbudene varer nå en hel uke. Belønningene for hver ligakonkurranse tilsvarer helgekonkurransene de erstatter.</value></data>

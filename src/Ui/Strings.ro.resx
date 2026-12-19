@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Clasament</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Locul tău: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Încă nu ești în clasament.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Competiții</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Se termină {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Începe {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Locul tău: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misiuni</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} porci</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Articole din magazin ale evenimentului</value></data>
@@ -519,6 +523,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Jucător</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Rezultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Niciun rezultat de afișat</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Competiții în desfășurare și viitoare</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Încă nu există competiții.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Viitoare</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Rezultatul tău</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Rezultat (câștigă cel mai mic)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Data</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Oricare</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Blănuri: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Sex: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Mascul</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Femelă</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Orice armă</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Doar: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Interzise: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>arcuri</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>arbalete</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>puști</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>arme cu țeavă lisă</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistoale</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>arme cu încărcare pe țeavă</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Cel mai mare punctaj</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Cel mai mic punctaj</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Cel mai greu animal</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Cel mai ușor animal</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Cel mai îndepărtat foc</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Cel mai apropiat foc</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Suma celor mai bune {0} capturi ale tale.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA COMUNITĂȚII</value></data>
   <data name="League.P1" xml:space="preserve"><value>Bun venit în Liga comunității Hunter Resurgence, care va înlocui actualul nostru format de competiție de weekend.</value></data>
   <data name="League.P2" xml:space="preserve"><value>În fiecare vineri, vânați un alt animal în rezervația desemnată (animalele vânate în afara acelei rezervații nu se punctează). Aveți o săptămână întreagă și 7 încercări pentru a participa. Competiția se activează și se dezactivează ca de obicei. În săptămâna în care este vânat un anumit animal, toate competițiile obișnuite dedicate acelui animal vor fi suspendate. Și da, reducerile vor dura acum o săptămână întreagă. Recompensele pentru fiecare competiție din Ligă vor fi aceleași ca la competițiile de weekend pe care le înlocuiesc.</value></data>

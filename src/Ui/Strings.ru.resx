@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Таблица лидеров</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Ваше место: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Вас пока нет в таблице.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Соревнования</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Заканчивается {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Начинается {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Ваше место: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Миссии</value></data>
   <data name="Events.Hogs" xml:space="preserve"><value>{0} свиней</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Товары события в магазине</value></data>
@@ -519,6 +523,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Игрок</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Результат</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Нет результатов для показа</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Текущие и предстоящие соревнования</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Соревнований пока нет.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Предстоит</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Ваш результат</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Результат (побеждает наименьший)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Дата</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Любые</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Окрасы: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Пол: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Самец</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Самка</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Любое оружие</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Только: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Запрещено: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>луки</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>арбалеты</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>винтовки</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>дробовики</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>пистолеты</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>дульнозарядное оружие</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Наибольший счёт</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Наименьший счёт</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Самое тяжёлое животное</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Самое лёгкое животное</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Самый дальний выстрел</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Самый близкий выстрел</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Сумма ваших {0} лучших трофеев.</value></data>
   <data name="League.Title" xml:space="preserve"><value>ЛИГА СООБЩЕСТВА</value></data>
   <data name="League.P1" xml:space="preserve"><value>Добро пожаловать в Лигу сообщества Hunter Resurgence, которая заменит наш нынешний формат соревнований выходного дня.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Каждую пятницу вы охотитесь на новое животное на назначенном охотугодье (животные, добытые вне этого охотугодья, не засчитываются). На участие у вас есть целая неделя и 7 попыток. Вступление в соревнование и выход из него — как обычно. На неделю, когда идёт охота на это животное, все обычные соревнования, посвящённые ему, приостанавливаются. И да, теперь скидки будут действовать целую неделю. Награды за каждое соревнование Лиги будут такими же, как за соревнования выходного дня, которые они заменяют.</value></data>
