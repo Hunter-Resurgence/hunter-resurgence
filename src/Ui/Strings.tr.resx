@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Gösterilecek sonuç yok</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Süren ve yaklaşan yarışmalar</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Henüz yarışma yok.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Katılmak için bir şey yapmana gerek yok: yarışmanın kurallarına uyan her av kendiliğinden sayılır.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Sınırsız katılım: kurallara uyan her av kendiliğinden sayılır.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Serbest katılım</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Henüz sona eren yarışma yok.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Sıralamada yok</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Henüz sıralamada değilsin. Kurallara uyan bir av seni sıralamaya sokar.</value></data>

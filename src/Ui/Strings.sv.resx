@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Inga resultat att visa</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Pågående och kommande tävlingar</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Det finns inga tävlingar ännu.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Ingen anmälan behövs: varje fällt djur som passar tävlingens regler räknas av sig självt.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Obegränsat deltagande: varje fällt djur som passar reglerna räknas av sig självt.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Öppet deltagande</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Ingen tävling har avslutats ännu.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Ej placerad</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du är inte placerad ännu. Ett fällt djur som passar reglerna sätter dig på listan.</value></data>

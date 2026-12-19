@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Нет результатов для показа</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Текущие и предстоящие соревнования</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Соревнований пока нет.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Записываться не нужно: каждый трофей, подходящий под правила соревнования, засчитывается сам.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Участие без ограничений: каждый трофей, подходящий под правила, засчитывается сам.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Свободное участие</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Ни одно соревнование ещё не закончилось.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Без места</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>У вас пока нет места в таблице. Трофей, подходящий под правила, поместит вас в неё.</value></data>

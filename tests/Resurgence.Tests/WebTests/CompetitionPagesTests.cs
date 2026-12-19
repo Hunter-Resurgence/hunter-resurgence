@@ -386,7 +386,8 @@ public sealed class CompetitionPagesTests : UiPageContext
 
         Assert.Empty(cut.FindAll("h4.enrolled, .filter"));
         Assert.Equal([T("Comp.StateOngoing"), T("Comp.StatusUpcoming")], cut.FindAll("h3.group").Select(h => h.TextContent));  // running first, the upcoming after
-        Assert.Contains(T("Comp.AutoEntry"), cut.Find("p.intro").TextContent);
+        Assert.Empty(cut.FindAll("p.intro"));  // entry is a property of each competition, not of the page
+        Assert.Equal([T("Comp.OpenEntryTag"), T("Comp.OpenEntryTag"), T("Comp.OpenEntryTag")], cut.FindAll(".tags .open").Select(t => t.TextContent));
         Assert.DoesNotContain(T("Comp.Tab.League"), cut.Markup);
         Assert.Contains(T("Comp.Current"), cut.Find("ul.tabs").TextContent);
         var heads = cut.FindAll("table.all thead th").Select(h => h.TextContent).Distinct();
@@ -490,7 +491,7 @@ public sealed class CompetitionPagesTests : UiPageContext
 
         Assert.Empty(cut.FindAll("ul.tabs.pills, table.board"));
         Assert.Contains(T("Comp.StartsIn"), cut.Find("dl.stats").TextContent);
-        Assert.Equal(T("Comp.AutoEntry"), cut.Find("p.note").TextContent);
+        Assert.Equal(T("Comp.OpenEntry"), cut.Find("p.note").TextContent);
         Assert.Contains(T("Comp.Species", "Reindeer"), cut.Markup);  // the rules
     }
 

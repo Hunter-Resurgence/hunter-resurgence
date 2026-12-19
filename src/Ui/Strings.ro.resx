@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Niciun rezultat de afișat</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competiții în desfășurare și viitoare</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Încă nu există competiții.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Nu trebuie să te înscrii: fiecare captură care respectă regulile unei competiții se numără automat.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participare nelimitată: fiecare captură care respectă regulile se numără automat.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participare liberă</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Nicio competiție nu s-a încheiat încă.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Fără clasare</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nu ești încă clasat. O captură care respectă regulile te pune în clasament.</value></data>

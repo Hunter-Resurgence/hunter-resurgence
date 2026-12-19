@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Aucun résultat à afficher</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Compétitions en cours et à venir</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Aucune compétition pour le moment.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Rien à rejoindre : chaque récolte qui respecte les règles d'une compétition compte d'elle-même.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participation illimitée : chaque récolte qui respecte les règles compte d'elle-même.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participation libre</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Aucune compétition n'est encore terminée.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Non classé</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Vous n'êtes pas encore classé. Une récolte qui respecte les règles vous place au classement.</value></data>

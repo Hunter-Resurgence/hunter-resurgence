@@ -20,7 +20,7 @@
     var c = d.Competition;
     <header class="hero @(rule is null ? "" : "plain")">
         @if (rule is null) { <AssetSlot Name="@($"competition-hero-{c.Id}")" Width="980" Height="340" Class="art" /> }
-        <div class="chips"><span>@(rule is null ? L["Comp.ChipStatus", state] : state)</span><span>@(rule is null ? d.Species : L.Term("species", rule.Species, rule.SpeciesName))</span></div>
+        <div class="chips"><span class="@(rule is null ? "" : "state " + (ended ? "off" : upcoming ? "soon" : "on"))">@(rule is null ? L["Comp.ChipStatus", state] : state)</span><span>@(rule is null ? d.Species : L.Term("species", rule.Species, rule.SpeciesName))</span>@if (rule is not null && c.OpenEntry) { <span class="open" title="@L["Comp.OpenEntry"]">@L["Comp.OpenEntryTag"]</span> }</div>
         <h1>@c.Name</h1>
         <p>@(rule is null ? d.Tagline : L.Scoring(rule))</p>
         @if (rule is null)
@@ -48,7 +48,7 @@
     </dl>
     @if (rule is not null)
     {
-        @if (Standing is { Length: > 0 } note) { <p class="note">@note</p> }
+        @if (Standing is { Length: > 0 } note) { <p class="note @(d.Position is <= 3 ? "podium" : "")">@note</p> }
         @Prizes
     }
     @if (pills.Count > 0) { <Tabs Kind="pills" Items="pills" Active="@active" /> }
@@ -57,7 +57,7 @@
     {
         case "leaderboard":
             @if (participants.Count > 0 || rule is null) { <h3>@L["Comp.Participants", total]</h3> }
-            @if (participants.Count == 0) { <p>@L[rule is null ? "Comp.NoResults" : "Comp.BoardEmpty"]</p> }
+            @if (participants.Count == 0) { <p class="empty">@L[rule is null ? "Comp.NoResults" : "Comp.BoardEmpty"]</p> }
             else
             {
                 @if (rule is not null && d.Position is { } mine && participants.All(p => p.Position != mine)) { <p class="mine"><a href="@(root + Id + "/leaderboard/" + ((mine - 1) / ICompetitionsService.ParticipantsPageSize + 1))">@L["Comp.ShowMine", mine]</a></p> }
@@ -67,10 +67,10 @@
                     @foreach (var p in participants)
                     {
                         <tr class="@(IsOwn(p) ? "own" : "")" aria-current="@(IsOwn(p) ? "true" : null)">
-                            <td>@p.Position</td>
-                            <td><a href="/profile/@p.Handle">@if (rule is not null) { <AssetSlot Name="@p.Avatar" Width="30" Height="30" Class="avatar" Alt="" /> }@p.Handle</a></td>
-                            <td>@if (p.Kill > 0) { <a href="/profile/@p.Handle/score/@p.Kill">@p.Result</a> } else { @p.Result }</td>
-                            @if (rule is not null) { <td>@(p.When is { } at ? Fmt.Clock(at.UtcDateTime, Zone, DateFormat, TimeFormat) : "")</td> }
+                            <td class="pos">@if (rule is not null && p.Position <= 3) { <span class="medal m@(p.Position)">@p.Position</span> } else { @p.Position }</td>
+                            <td class="who"><a href="/profile/@p.Handle">@if (rule is not null) { <AssetSlot Name="@p.Avatar" Width="30" Height="30" Class="avatar" Alt="" /> }@p.Handle</a></td>
+                            <td class="res">@if (p.Kill > 0) { <a href="/profile/@p.Handle/score/@p.Kill">@p.Result</a> } else { @p.Result }</td>
+                            @if (rule is not null) { <td class="when">@(p.When is { } at ? Fmt.Clock(at.UtcDateTime, Zone, DateFormat, TimeFormat) : "")</td> }
                         </tr>
                     }
                     </tbody>
@@ -97,7 +97,8 @@
                 <p class="rule">@L["Comp.Species", L.Term("species", r.Species, r.SpeciesName)]@if (r.ClientSpecies is not null) { <text> (@L["Comp.Variant"])</text> }<br />
                     @L["Comp.Reserves", L.AnyOf(r.Reserves)]
                     @if (r.Coats.Count > 0) { <br />@L["Comp.Coats", string.Join(", ", r.Coats.Select(x => x.Name))] }
-                    @if (r.Gender is { } gender) { <br />@L["Comp.Gender", L.Gender(gender)] }</p>
+                    @if (r.Gender is { } gender) { <br />@L["Comp.Gender", L.Gender(gender)] }
+                    @if (c.OpenEntry && !upcoming) { <br />@L["Comp.OpenEntry"] }</p>
                 <h4>@L["Comp.Weapons"]</h4><p>@L.Weapons(r)</p>
                 <h4>@L["Comp.Scoring"]</h4><p>@L.Scoring(r)</p>
             }
@@ -162,7 +163,7 @@
     string state => d!.Competition is { Start: { } s, End: { } e } ? DateTime.UtcNow < s ? L[rule is null ? "Comp.StateSignUp" : "Comp.StatusUpcoming"] : DateTime.UtcNow < e ? L["Comp.StateOngoing"] : L["Comp.StateEnded"] : L["Comp.StateEnded"];
 
     /// <summary>Where the player stands, against the podium (the first page's third row): the server's competitions have no sign-up, so it also says how to get on the board.</summary>
-    string Standing => upcoming ? L["Comp.AutoEntry"] : d!.Position switch
+    string Standing => upcoming ? d!.Competition.OpenEntry ? L["Comp.OpenEntry"] : "" : d!.Position switch
     {
         <= 3 => L[ended ? "Comp.FinishedOnPodium" : "Comp.OnPodium"],
         { } => top.FirstOrDefault(p => p.Position == 3) is { } third ? L["Comp.PodiumAt", third.Result] : "",
@@ -179,7 +180,7 @@
                 {
                     var (prize, place) = (d.Prizes[i], d.Prizes[i].Place > 0 ? d.Prizes[i].Place : i + 1);
                     if (rule is not null && prize is { Ems: 0, Gms: 0, Trophy: false }) continue;  // a place that wins nothing is not listed
-                    <li class="@(rule is not null && d.Position == place ? "own" : "")"><span class="medal m@(place)">@place</span> @PrizeText(prize)@if (prize.Image is { } trophy) { <AssetSlot Name="@trophy" Width="64" Height="64" Class="trophy" Alt="@L["Comp.Trophy"]" /> }</li>
+                    <li class="@(rule is not null && d.Position == place ? "own" : "")"><span><span class="medal m@(place)">@place</span> @PrizeText(prize)</span>@if (prize.Image is { } trophy) { <AssetSlot Name="@trophy" Width="64" Height="64" Class="trophy" Alt="@L["Comp.Trophy"]" /> }</li>
                 }
             </ul>
         }

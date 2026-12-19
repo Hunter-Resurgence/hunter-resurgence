@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Nessun risultato da mostrare</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competizioni in corso e in arrivo</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Non ci sono ancora competizioni.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Niente da iscrivere: ogni abbattimento che rispetta le regole di una competizione conta da solo.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Partecipazione illimitata: ogni abbattimento che rispetta le regole conta da solo.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Partecipazione libera</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Nessuna competizione è ancora terminata.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Non classificato</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Non sei ancora in classifica. Un abbattimento che rispetta le regole ti ci porta.</value></data>

@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Geen resultaten om weer te geven</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Lopende en komende wedstrijden</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Er zijn nog geen wedstrijden.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Je hoeft je niet aan te melden: elk geschoten dier dat past bij de regels van een wedstrijd telt vanzelf mee.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Onbeperkt meedoen: elk geschoten dier dat past bij de regels telt vanzelf mee.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Vrije deelname</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Er is nog geen wedstrijd afgelopen.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Niet gerangschikt</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Je staat nog niet in de ranglijst. Een geschoten dier dat past bij de regels zet je erop.</value></data>

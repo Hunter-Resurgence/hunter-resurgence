@@ -2,7 +2,9 @@
 th { padding: 8px; line-height: 20px; }
 td { padding: 10px 8px; vertical-align: top; line-height: 20px; }
 .name { text-align: left; }
-.s { font-size: 12px; white-space: nowrap; }
+.s { font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lbl { color: var(--text-3); }
+.rank { font-size: 14px; font-weight: 700; color: var(--text-1); }
 .auto { table-layout: fixed; }
 .auto th:nth-child(2) { width: 26%; }
 .auto th:nth-child(3) { width: 22%; }
@@ -11,6 +13,7 @@ td { padding: 10px 8px; vertical-align: top; line-height: 20px; }
 .what ::deep .asset-slot { flex: none; }
 .what a { font-size: 14px; }
 .tags { margin: 4px 0 0; }
+.tags .open { border: 1px solid var(--line-3); background: transparent; }
 .tags span { display: inline-block; margin: 0 4px 0 0; padding: 0 4px; border-radius: var(--r-2); background: var(--surface-4); font-size: 12px; line-height: 16px; color: var(--text-4); }
 .desc { margin: 6px 0 0; text-align: left; font-size: 14px; color: var(--text-2); }
 .action .btn { padding: 4px 12px; font-size: 14px; line-height: 20px; }

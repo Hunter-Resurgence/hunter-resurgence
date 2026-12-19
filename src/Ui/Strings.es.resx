@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>No hay resultados que mostrar</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competiciones en curso y próximas</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Todavía no hay competiciones.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>No hay que apuntarse: cada captura que cumple las reglas de una competición cuenta por sí sola.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participación ilimitada: cada captura que cumple las reglas cuenta por sí sola.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participación abierta</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Todavía no ha terminado ninguna competición.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Sin clasificar</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Todavía no estás clasificado. Una captura que cumpla las reglas te pone en la clasificación.</value></data>

@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>No results to display</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Running and upcoming competitions</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>No competitions yet.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Nothing to join: every harvest that fits a competition's rules counts by itself.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Unlimited entries: every harvest that fits the rules counts by itself.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Open entry</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>No competition has ended yet.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Not ranked</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>You are not ranked yet. A harvest that fits the rules puts you on the board.</value></data>

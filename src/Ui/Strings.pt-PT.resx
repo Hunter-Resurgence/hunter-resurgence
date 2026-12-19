@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Sem resultados para apresentar</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competições a decorrer e futuras</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Ainda não há competições.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Não é preciso inscrever-te: cada abate que cumpre as regras de uma competição conta automaticamente.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participação ilimitada: cada abate que cumpre as regras conta automaticamente.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participação aberta</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Nenhuma competição terminou ainda.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Sem classificação</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Ainda não estás classificado. Um abate que cumpra as regras coloca-te na classificação.</value></data>

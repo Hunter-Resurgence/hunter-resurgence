@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Ni rezultatov za prikaz</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Potekajoča in prihajajoča tekmovanja</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Tekmovanj še ni.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Prijava ni potrebna: vsak ulov, ki ustreza pravilom tekmovanja, se šteje sam.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Neomejeno sodelovanje: vsak ulov, ki ustreza pravilom, se šteje sam.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Odprto sodelovanje</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Nobeno tekmovanje se še ni končalo.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Brez uvrstitve</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Še nimaš uvrstitve. Ulov, ki ustreza pravilom, te uvrsti na lestvico.</value></data>

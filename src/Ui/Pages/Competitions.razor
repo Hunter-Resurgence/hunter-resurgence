@@ -10,7 +10,6 @@
 <div class="page-min">
 @if (main.Count > 1) { <Tabs Items="main" Active="/competitions" /> }
 <h2 class="page-title">@L["Comp.Title"]</h2>
-@if (Service.Automatic) { <p class="intro">@L["Comp.AutoEntry"]</p> }
 
 @if (!Service.Automatic)
 {
@@ -40,7 +39,7 @@ else if (Service.Automatic && !previous)
     {
         var list = group.ToList();
         if (list.Count == 0) continue;
-        <h3 class="group">@L[title]</h3>
+        <h3 class="group @(title == "Comp.StateOngoing" ? "ongoing" : "")">@L[title]</h3>
         <CompetitionTable Rows="list" Automatic="true" />
     }
 }

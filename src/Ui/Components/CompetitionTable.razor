@@ -31,7 +31,7 @@
                     @if (Automatic)
                     {
                         <td class="s">@When(c)</td>
-                        <td class="s">@(c.Own is { } o ? $"{o.Rank} ({o.Value})" : c.Start > DateTime.UtcNow ? "" : L["Comp.NotRanked"].Value)</td>
+                        <td class="s">@if (c.Own is { } o) { <b class="rank">@o.Rank</b><text> (@o.Value)</text> } else if (c.Start <= DateTime.UtcNow) { @L["Comp.NotRanked"] }</td>
                     }
                     else
                     {
@@ -67,7 +67,7 @@
     string Date(DateTime? d) => d is { } v ? Fmt.Clock(v, Zone, DateFormat, TimeFormat) : "";
 
     // what the player wants to know of a server competition: when it ends, when it starts, when it ended
-    RenderFragment When(Competition c) => @<text>@L[c.Status switch { "Started" => "Comp.Ends", "Upcoming" => "Comp.Starts", _ => "Comp.StateEnded" }]<br />@Date(c.Status == "Upcoming" ? c.Start : c.End)</text>;
+    RenderFragment When(Competition c) => @<text><span class="lbl">@L[c.Status switch { "Started" => "Comp.Ends", "Upcoming" => "Comp.Starts", _ => "Comp.StateEnded" }]</span><br />@Date(c.Status == "Upcoming" ? c.Start : c.End)</text>;
 
     // the server's English status words, shown in the player's language
     string Status(Competition c) => c.Status switch { "Started" => L["Comp.StatusStarted"], "Finished" => L["Comp.StatusFinished"], "Signup" => L["Comp.StatusSignup"], "Upcoming" => L["Comp.StatusUpcoming"], var s => s ?? "" };
@@ -76,7 +76,7 @@
         @if (c.Rule is null) { <AssetSlot Name="@("competition-" + c.Icon)" Width="45" Height="45" /> }
         <div>
             <a href="@(Details + c.Id)">@c.Name</a>
-            <div class="tags">@foreach (var t in c.Tags) { <span>@(c.Rule is { } ru ? L.Term("species", ru.Species, t) : L.Term(t))</span> }</div>
+            <div class="tags">@foreach (var t in c.Tags) { <span>@(c.Rule is { } ru ? L.Term("species", ru.Species, t) : L.Term(t))</span> }@if (c.Rule is not null && c.OpenEntry) { <span class="open" title="@L["Comp.OpenEntry"]">@L["Comp.OpenEntryTag"]</span> }</div>
             @if (c.Rule is { } rule) { <div class="desc">@L.Scoring(rule)</div> }
             @if (c.Description.Length > 0 && Enrolled is null) { <div class="desc">@c.Description</div> }
             @if (c.Requirements is { } r && Enrolled is null) { <div class="desc"><b>@L["Comp.Requirements"]</b> @r</div> }

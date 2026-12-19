@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Ingen resultater å vise</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Pågående og kommende konkurranser</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Ingen konkurranser ennå.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Ingen påmelding: hver felling som passer til reglene i en konkurranse teller av seg selv.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Ubegrenset deltakelse: hver felling som passer til reglene teller av seg selv.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Åpen deltakelse</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Ingen konkurranse er avsluttet ennå.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Uten plassering</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du har ingen plassering ennå. En felling som passer til reglene setter deg på listen.</value></data>

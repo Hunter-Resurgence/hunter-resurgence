@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Ei näytettäviä tuloksia</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Käynnissä olevat ja tulevat kilpailut</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Kilpailuja ei ole vielä.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Ilmoittautua ei tarvitse: jokainen kilpailun sääntöihin sopiva saalis lasketaan automaattisesti.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Rajaton osallistuminen: jokainen sääntöihin sopiva saalis lasketaan automaattisesti.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Avoin osallistuminen</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Yksikään kilpailu ei ole vielä päättynyt.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Ei sijoitusta</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Sinulla ei ole vielä sijoitusta. Sääntöihin sopiva saalis tuo sinut tulostaululle.</value></data>

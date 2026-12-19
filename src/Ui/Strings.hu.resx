@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Nincs megjeleníthető eredmény</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Folyamatban lévő és közelgő versenyek</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Még nincs verseny.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Nem kell jelentkezni: minden, a verseny szabályainak megfelelő zsákmány magától számít.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Korlátlan részvétel: minden, a szabályoknak megfelelő zsákmány magától számít.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Nyílt részvétel</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Még egy verseny sem ért véget.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Nincs helyezés</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Még nincs helyezésed. A szabályoknak megfelelő zsákmány felvisz a ranglistára.</value></data>

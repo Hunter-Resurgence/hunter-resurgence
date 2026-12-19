@@ -542,7 +542,8 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Žádné výsledky k zobrazení</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Probíhající a nadcházející soutěže</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Zatím tu nejsou žádné soutěže.</value></data>
-  <data name="Comp.AutoEntry" xml:space="preserve"><value>Nic se nepřihlašuje: každý úlovek, který odpovídá pravidlům soutěže, se počítá sám.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Neomezený počet pokusů: každý úlovek, který odpovídá pravidlům, se počítá sám.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Otevřená účast</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Zatím žádná soutěž neskončila.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Bez umístění</value></data>
   <data name="Comp.NotRankedHint" xml:space="preserve"><value>Zatím nejsi v pořadí. Úlovek, který odpovídá pravidlům, tě do něj zařadí.</value></data>

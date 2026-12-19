@@ -7,9 +7,10 @@ public sealed record Species(int Id, string Name, int Competitions);
 /// <param name="Enrolled">The player has activated it: the lists show Deactivate instead of Activate.</param>
 /// <param name="Rule">Set for the server's competitions (<see cref="ICompetitionsService.Automatic"/>), which have no sign-up, players count or attempts.</param>
 /// <param name="Own">The player's place; null when not ranked, and for the mock's.</param>
+/// <param name="OpenEntry">Every harvest that fits the rules counts by itself, with no limit on entries. True for every server competition today (the server has no entry limit); a competition with limited entries will need its own opt-in and set this false.</param>
 /// <remarks>Finished competitions of the mock have no dates and no status.</remarks>
 public sealed record Competition(long Id, string Name, string Icon, IReadOnlyList<string> Tags, string Description, string? Requirements, int Players, DateTime? Start, DateTime? End, string? Status, bool Joinable, bool Enrolled = false,
-    CompetitionRule? Rule = null, Standing? Own = null);
+    CompetitionRule? Rule = null, Standing? Own = null, bool OpenEntry = true);
 
 /// <summary>A place on a board and its value with the unit (<see cref="CompetitionValue.Format"/>).</summary>
 public sealed record Standing(int Rank, string Value);
