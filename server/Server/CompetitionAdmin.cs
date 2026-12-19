@@ -144,6 +144,8 @@ public static class CompetitionCheck
             stored = [.. con.Rows("SELECT competition, account_id, kill, value, ts FROM competition_entries").Select(r => Line((long)r[0], (long)r[1], (long)r[2], Convert.ToDouble(r[3], CultureInfo.InvariantCulture), (long)r[4]))];
         }
         output.WriteLine($"{list.Count} competitions; rows made again from every account's harvests in {timer.ElapsedMilliseconds} ms");
+        foreach (var c in list.OrderBy(c => c.Id))
+            output.WriteLine($"competition {c.Id} {c.Name}: from {RewardEvents.Iso(c.From)} until {RewardEvents.Iso(c.Until)} visible_from {(c.VisibleFrom is { } v ? RewardEvents.Iso(v) : "-")}");
         var different = counted.Except(stored).Select(l => "only in the recount: " + l).Concat(stored.Except(counted).Select(l => "only in competition_entries: " + l)).ToList();
         output.WriteLine($"{counted.Count} rows recounted, {stored.Count} in competition_entries, {different.Count} differ");
         foreach (var line in different.Take(20))

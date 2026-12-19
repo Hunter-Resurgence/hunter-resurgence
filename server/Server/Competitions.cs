@@ -20,13 +20,15 @@ public sealed record WeaponPick(string? Category, long? Item);
 public sealed record CompetitionRule(long Species, long? ClientSpecies, long[] Coats, long? Gender, long[] Reserves, WeaponPick[] Include, WeaponPick[] Exclude, string Metric, bool Lowest, int Take, bool Sum);
 
 /// <summary>A competition of settings.json `competitions`: `From` and `Until` are Unix seconds (`Until` excluded), `RuleJson` the rule as it is in the file. <see cref="Included"/> and <see cref="Excluded"/> are the weapon
-/// item ids the rule's weapons stand for, set by <see cref="State.LoadCompetitions"/> (Included null: any weapon).</summary>
+/// item ids the rule's weapons stand for, set by <see cref="State.LoadCompetitions"/> (Included null: any weapon). <see cref="VisibleFrom"/> (Unix seconds, null: always) hides it from every read, the event panel and the game's notice
+/// until that time; it does not shape the rows, so it is not in the <see cref="Fingerprint"/>.</summary>
 public sealed record Competition(long Id, string Name, long From, long Until, CompetitionRule Rule, CompetitionPrize[] Prizes, string RuleJson)
 {
     public const long MinId = 1_000_000;
 
     public static readonly string[] Categories = ["bow", "crossbow", "rifle", "shotgun", "handgun", "muzzleloader"];
 
+    public long? VisibleFrom { get; init; }
     public HashSet<long>? Included { get; init; }
     public HashSet<long> Excluded { get; init; } = [];
 
@@ -42,7 +44,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
         {
             var where = $"competitions[{n}]";
             var o = rows[n] as JsonObject ?? throw new InvalidDataException($"{where}: an object");
-            Keys(o, where, "id", "name", "from", "until", "rule", "prizes");
+            Keys(o, where, "id", "name", "from", "until", "visible_from", "rule", "prizes");
             var id = Whole(o["id"]) is { } i && i >= MinId ? i : throw new InvalidDataException($"{where}.id: a whole number, at least {MinId}");
             where = $"competitions[{n}] (id {id})";
             if (list.Any(c => c.Id == id)) throw new InvalidDataException($"{where}.id: used by another competition");
@@ -51,6 +53,8 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
             var from = Time(o, "from", where);
             var until = Time(o, "until", where);
             if (until <= from) throw new InvalidDataException($"{where}.until: must be after from");
+            var visibleFrom = o["visible_from"] is null ? (long?)null : VisibleFromTime(o["visible_from"], where, from);
+            if (visibleFrom > until) throw new InvalidDataException($"{where}.visible_from: must not be after until");
             var r = o["rule"] as JsonObject ?? throw new InvalidDataException($"{where}.rule: an object");
             var rw = $"{where}.rule";
             Keys(r, rw, "species", "client_species", "coats", "gender", "reserves", "weapons", "metric", "order", "pick");
@@ -103,7 +107,8 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
             }
             list.Add(new(id, name, from, until,
                 new(species, client, r["coats"] is null ? [] : Ids(r["coats"], $"{rw}.coats"), gender, r["reserves"] is null ? [] : Ids(r["reserves"], $"{rw}.reserves"), include, exclude, metric, lowest, take, sum),
-                [.. prizes.OrderBy(p => p.Place)], r.ToJsonString()));
+                [.. prizes.OrderBy(p => p.Place)], r.ToJsonString())
+            { VisibleFrom = visibleFrom });
         }
         return [.. list];
     }
@@ -114,6 +119,20 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
     }
 
     static long? Whole(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var l) ? l : n is JsonValue d && d.TryGetValue<double>(out var x) && x == Math.Floor(x) && Math.Abs(x) < 1e15 ? (long)x : null;
+
+    static readonly Regex Before = new("^(0|([0-9]{1,6})([dhm]))\\z", RegexOptions.CultureInvariant);
+
+    /// <summary>`visible_from`: an ISO time, or how long before `from` it shows: "2d", "36h", "90m" (whole numbers), "0" for the start.</summary>
+    static long VisibleFromTime(JsonNode? n, string where, long from)
+    {
+        if (n is JsonValue v && v.TryGetValue<string>(out var t))
+        {
+            if (Before.Match(t) is { Success: true } m)
+                return from - (m.Groups[3].Value switch { "d" => 86400L, "h" => 3600L, "m" => 60L, _ => 0L }) * (m.Groups[2].Success ? long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) : 0);
+            if (DateTimeOffset.TryParseExact(t, "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)) return at.ToUnixTimeSeconds();
+        }
+        throw new InvalidDataException($"{where}.visible_from: an ISO time such as \"2026-12-20T13:00:00Z\", or how long before from it shows: \"2d\", \"36h\", \"90m\", \"0\" for the start");
+    }
 
     static long Time(JsonObject o, string key, string where) =>
         o[key] is JsonValue v && v.TryGetValue<string>(out var t) && RewardEvents.ParseTime(t) is { } at ? at : throw new InvalidDataException($"{where}.{key}: an ISO time such as \"2026-12-20T13:00:00Z\"");
@@ -129,6 +148,9 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
                                 : Whole(x) is >= 0 and var id ? new WeaponPick(null, id)
                                 : throw new InvalidDataException($"{where}: a list of categories ({string.Join(", ", Categories)}) and item ids"))];
     }
+
+    /// <summary>False before <see cref="VisibleFrom"/>: the competition counts its harvests but no player sees it.</summary>
+    public bool VisibleAt(double now) => VisibleFrom is not { } v || now >= v;
 
     /// <summary>upcoming, running or ended at <paramref name="now"/>.</summary>
     public string StateAt(double now) => now < From ? "upcoming" : now < Until ? "running" : "ended";
@@ -202,8 +224,10 @@ sealed class CompetitionEntriesTable : IAggregate
         foreach (var c in list)
             if (!voided.Contains((c.Id, 0)) && !voided.Contains((c.Id, kill)) && c.Value(h) is { } value)
             {
-                var before = server.CompetitionPlace(con, c);
+                var shown = c.VisibleAt(server.Now);
+                var before = shown ? server.CompetitionPlace(con, c) : null;
                 con.Exec("INSERT OR REPLACE INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", con.Account, c.Id, kill, value, h.Ts);
+                if (!shown) continue;  // hidden: counted, not told
                 var after = server.CompetitionPlace(con, c);
                 var text = $"Harvest counted for competition {c.Name}" + (after is { } place && place != before ? $": you are now in place {place}" : "");
                 con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(server.Toast(text)));
@@ -297,6 +321,8 @@ public sealed partial class State
     public IReadOnlyList<Competition> Competitions => competitions ?? [];
 
     IReadOnlyList<Competition>? ICampaignCount.Competitions => competitions;
+
+    double ICampaignCount.Now => Clock();
 
     long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c).FindIndex(s => s.Account == con.Account) is >= 0 and var i ? i + 1 : null;
 
@@ -434,13 +460,13 @@ public sealed partial class State
     public JsonObject CompetitionsList(long account)
     {
         using var con = Store.Open();
-        return new() { ["competitions"] = new JsonArray([.. Competitions.OrderByDescending(c => c.From).ThenBy(c => c.Id).Select(c => (JsonNode?)CompetitionJson(c, Own(c, CompetitionBoard(con, c), account)))]) };
+        return new() { ["competitions"] = new JsonArray([.. Competitions.Where(c => c.VisibleAt(Clock())).OrderByDescending(c => c.From).ThenBy(c => c.Id).Select(c => (JsonNode?)CompetitionJson(c, Own(c, CompetitionBoard(con, c), account)))]) };
     }
 
     /// <summary>`GET /account/competitions/<id>?page=`: the competition and `{page, pages, total, rows: [{rank, handle, avatar, value, kill, ts}]}`, <see cref="CompetitionPageSize"/> a page; null for no such competition.</summary>
     public JsonObject? CompetitionDetails(long id, long account, int page, string site)
     {
-        if (Competitions.FirstOrDefault(c => c.Id == id) is not { } c) return null;
+        if (Competitions.FirstOrDefault(c => c.Id == id && c.VisibleAt(Clock())) is not { } c) return null;
         List<Competition.Standing> board;
         using (var con = Store.Open())
             board = CompetitionBoard(con, c);
@@ -462,7 +488,7 @@ public sealed partial class State
     {
         var now = Clock();
         using var con = Store.Open();
-        return new([.. Competitions.Where(c => now < c.Until).OrderBy(c => c.From).ThenBy(c => c.Id).Select(c =>
+        return new([.. Competitions.Where(c => now < c.Until && c.VisibleAt(now)).OrderBy(c => c.From).ThenBy(c => c.Id).Select(c =>
         {
             var running = now >= c.From;
             var board = running ? CompetitionBoard(con, c) : [];
