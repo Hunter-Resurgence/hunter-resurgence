@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>o troféu não é dado: um nível mais alto foi alcançado</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} abates</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Cada abate é avaliado pela munição permitida para a própria espécie.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Encontre os presentes!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Pegue os presentes espalhados pelas reservas do evento. Cada um paga gm$ (o dourado também em$), até {0} presentes pagos por dia. Encontre {1} seus para participar dos presentes que a comunidade desbloqueia; eles chegam a você na próxima vez que jogar.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Comunidade: {0} presentes encontrados - faltam {1} para o próximo presente</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Todos os presentes foram desbloqueados!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Seus presentes: {0} - faltam {1} para participar dos presentes</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Você participa de todos os presentes que a comunidade desbloqueia.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Cace Christmas Reindeer em Hemmeldal, sozinho ou com amigos. Cada rena conta para toda a comunidade. Alcance {0} renas para se qualificar para os prêmios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidade: {0} renas - faltam {1} para o próximo nível</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Abata o máximo de renas de Natal que puder!</value></data>

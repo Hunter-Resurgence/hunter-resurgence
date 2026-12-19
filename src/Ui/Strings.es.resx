@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>el trofeo no se entrega: se ha alcanzado un nivel superior</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} piezas</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Cada pieza se juzga según la munición permitida para su propia especie.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>¡Encuentra los regalos!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Recoge los regalos que hay por las reservas del evento. Cada uno paga gm$ (el dorado también em$), hasta {0} regalos pagados al día. Encuentra {1} por tu cuenta para compartir los regalos que desbloquea la comunidad; te llegan la próxima vez que juegues.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Comunidad: {0} regalos encontrados - faltan {1} para el siguiente regalo</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>¡Todos los regalos están desbloqueados!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tus regalos: {0} - faltan {1} para compartir los regalos</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Compartes cada regalo que desbloquea la comunidad.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Caza Christmas Reindeer en Hemmeldal, solo o con amigos. Cada reno cuenta para toda la comunidad. Consigue {0} renos para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidad: {0} renos - faltan {1} para el siguiente nivel</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>¡Abate tantos renos navideños como puedas!</value></data>

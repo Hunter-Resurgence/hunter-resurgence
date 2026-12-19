@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofæet gives ikke: et højere niveau er nået</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} nedlæggelser</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Hver nedlæggelse bedømmes efter den ammunition, der er tilladt for den pågældende art.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Find gaverne!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Saml de gaver op, der ligger rundt omkring på begivenhedens reservater. Hver giver gm$ (den gyldne også em$), op til {0} betalte gaver om dagen. Find {1} egne for at få del i de gaver, fællesskabet låser op; de når dig, næste gang du spiller.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Fællesskab: {0} gaver fundet - {1} til næste gave</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gaver er låst op!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} - {1} mere for at få del i gaverne</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Du får del i hver gave, fællesskabet låser op.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Nedlæg Christmas Reindeer i Hemmeldal, alene eller sammen med venner. Hvert rensdyr tæller for hele fællesskabet. Nå {0} rensdyr for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} rensdyr - {1} til næste niveau</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Nedlæg så mange julerensdyr, du kan!</value></data>

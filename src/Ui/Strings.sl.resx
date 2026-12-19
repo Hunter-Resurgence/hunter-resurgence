@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofeja se ne podeli: dosežena je višja raven</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} ulovov</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Vsak ulov se presoja glede na strelivo, dovoljeno za posamezno vrsto.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Poišči darila!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Pobiraj darila, ki ležijo po revirjih dogodka. Vsako plača gm$ (zlato tudi em$), do {0} plačanih daril na dan. Poišči {1} svojih, da dobiš delež pri darilih, ki jih odklene skupnost; prejmeš jih ob naslednji igri.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Skupnost: najdenih {0} daril - še {1} do naslednjega darila</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Vsa darila so odklenjena!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvoja darila: {0} - še {1}, da dobiš delež pri darilih</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Deležen si vsakega darila, ki ga odklene skupnost.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Lovi Christmas Reindeer v revirju Hemmeldal, sam ali s prijatelji. Vsak severni jelen šteje za vso skupnost. Doseži {0} severnih jelenov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Skupnost: {0} severnih jelenov - še {1} do naslednje ravni</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Ulovi čim več božičnih severnih jelenov!</value></data>

@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>kupa verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} av</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Her av, türün kendi izin verilen cephanesine göre değerlendirilir.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Hediyeleri bul!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Etkinliğin av sahalarında duran hediyeleri topla. Her biri gm$ öder (altın olan em$ de öder), günde en fazla {0} ödenen hediye. Topluluğun açtığı hediyelerden pay almak için kendin {1} tane bul; bir sonraki oyununda sana ulaşır.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Topluluk: {0} hediye bulundu - sonraki hediyeye {1} kaldı</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Tüm hediyeler açıldı!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Hediyelerin: {0} - hediyelerden pay almak için {1} daha</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Topluluğun açtığı her hediyeden pay alırsın.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Hemmeldal'de Christmas Reindeer'ları tek başına ya da arkadaşlarınla avla. Her ren geyiği tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ren geyiğine ulaş.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Topluluk: {0} ren geyiği - sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Elinden geldiğince çok Noel ren geyiği avla!</value></data>

@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>pokaalia ei anneta: korkeampi taso on saavutettu</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} saalista</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Jokainen saalis arvioidaan lajin oman sallitun ammuksen mukaan.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Löydä lahjat!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Poimi tapahtuman reserveillä lojuvat lahjat. Jokainen maksaa gm$ (kultainen myös em$), enintään {0} maksettua lahjaa päivässä. Löydä {1} omaa saadaksesi osuutesi yhteisön avaamista lahjoista; ne saapuvat sinulle seuraavalla pelikerralla.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Yhteisö: {0} lahjaa löydetty - {1} seuraavaan lahjaan</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Kaikki lahjat on avattu!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Sinun lahjasi: {0} - {1} lisää, jotta saat osuuden lahjoista</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Saat osuuden jokaisesta lahjasta, jonka yhteisö avaa.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Metsästä Christmas Reindeer -poroja Hemmeldalissa, yksin tai kavereiden kanssa. Jokainen poro lasketaan koko yhteisölle. Saavuta {0} poroa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} poroa - {1} seuraavaan tasoon</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Kaada niin monta jouluporoa kuin pystyt!</value></data>

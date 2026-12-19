@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofén delas inte ut: en högre nivå är nådd</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} fällningar</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Varje fällning bedöms efter den ammunition som är tillåten för arten.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Hitta presenterna!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Plocka upp presenterna som ligger runt på evenemangets reservat. Varje present ger gm$ (den gyllene även em$), upp till {0} betalda presenter per dag. Hitta {1} egna för att få del av de presenter som communityn låser upp; de når dig nästa gång du spelar.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} presenter hittade - {1} kvar till nästa present</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Alla presenter är upplåsta!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dina presenter: {0} - {1} kvar för att få del av presenterna</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Du får del av varje present som communityn låser upp.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Fäll Christmas Reindeer i Hemmeldal, själv eller med vänner. Varje ren räknas för hela communityn. Nå {0} renar för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} renar - {1} till nästa nivå</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Fäll så många julrenar du kan!</value></data>

@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofeet gis ikke: et høyere nivå er nådd</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} fellinger</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Hver felling bedømmes etter ammunisjonen som er tillatt for arten.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Finn gavene!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Plukk opp gavene som ligger rundt på arrangementets reservater. Hver gir gm$ (den gylne også em$), opptil {0} betalte gaver per dag. Finn {1} egne for å få del i gavene fellesskapet låser opp; de når deg neste gang du spiller.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Fellesskap: {0} gaver funnet - {1} igjen til neste gave</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gavene er låst opp!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} - {1} igjen for å få del i gavene</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Du får del i hver gave fellesskapet låser opp.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Fell Christmas Reindeer i Hemmeldal, alene eller sammen med venner. Hvert reinsdyr teller for hele fellesskapet. Nå {0} reinsdyr for å kvalifisere deg til fellesskapets premier, som deles ut når arrangementet er over.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} reinsdyr - {1} til neste nivå</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Fell så mange julereinsdyr du kan!</value></data>

@@ -71,6 +71,28 @@
                     <p class="note">@T("Ammo")@if (status is { Locked: false }) { @(" " + L["Events.AmmoOff"].Value) }</p>
                 </section>
             }
+            @if (panel.Presents is { } presents)
+            {
+                <section class="own presents" aria-labelledby="event-presents">
+                    <h2 id="event-presents">@L["Events.PresentsTitle"]</h2>
+                    <p class="note">@L["Events.PresentsRule", presents.DailyCap.ToString("N0"), presents.Qualify.ToString("N0")]</p>
+                    <ol class="gifts">
+                        @foreach (var t in presents.Tiers)
+                        {
+                            <li class="gift @(t.Reached ? "reached" : "")">
+                                <span class="min">@t.Min.ToString("N0")</span>
+                                <span class="what">@string.Join(", ", t.Items.Select(i => i.Name))</span>
+                                @if (t.Reached) { <span class="visually-hidden">(@L["Events.TierReached"])</span> }
+                            </li>
+                        }
+                    </ol>
+                    <div class="bar" role="progressbar" aria-valuenow="@(Fmt.Num(PresentFill(presents), "0.##"))" aria-valuemin="0" aria-valuemax="100">
+                        <i style="width:@(Fmt.Num(PresentFill(presents), "0.##"))%"></i>
+                        <p class="line">@(presents.Tiers.FirstOrDefault(t => !t.Reached) is { } next ? L["Events.PresentsLine", presents.Community.ToString("N0"), (next.Min - presents.Community).ToString("N0")] : L["Events.PresentsAll"])</p>
+                    </div>
+                    <p class="note">@(presents.Qualified ? L["Events.PresentsQualified"] : L["Events.PresentsOwn", presents.Own.ToString("N0"), (presents.Qualify - presents.Own).ToString("N0")])</p>
+                </section>
+            }
             @if (status is { Locked: true }) { <EventSwitch State="status" Line="false" /> }  @* also for an event without a campaign *@
             @if (panel.Missions.Count > 0)
             {
@@ -232,6 +254,9 @@
         var from = reached > 0 ? c.Tiers[reached - 1].Min : 0;
         return reached * share + share * Math.Clamp((double)(c.Community - from) / (next.Min - from), 0, 1);
     }
+
+    /// <summary>The presents bar in percent: the community's count against the last gift's.</summary>
+    static double PresentFill(EventPresents p) => p.Tiers.Length == 0 ? 0 : Math.Clamp(100.0 * p.Community / p.Tiers[^1].Min, 0, 100);
 
     static int Own(EventCampaign c) => Math.Clamp((int)Math.Round(100.0 * c.Own / c.Qualify, MidpointRounding.AwayFromZero), 1, 100);
 

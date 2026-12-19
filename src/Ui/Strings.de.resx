@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>Trophäe wird nicht vergeben: eine höhere Stufe ist erreicht</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} Abschüsse</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Jeder Abschuss wird nach der Munition beurteilt, die für die jeweilige Art erlaubt ist.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Finde die Geschenke!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Sammle die Geschenke ein, die auf den Revieren des Events herumliegen. Jedes zahlt gm$ (das goldene auch em$), bis zu {0} bezahlte Geschenke pro Tag. Finde {1} eigene, um an den Geschenken teilzuhaben, welche die Community freischaltet; sie erreichen dich beim nächsten Spielen.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} Geschenke gefunden - noch {1} bis zum nächsten Geschenk</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Alle Geschenke sind freigeschaltet!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Deine Geschenke: {0} - noch {1}, um an den Geschenken teilzuhaben</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Du erhältst jedes Geschenk, das die Community freischaltet.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Erlege Christmas Reindeer in Hemmeldal, allein oder mit Freunden. Jedes Rentier zählt für die ganze Community. Erreiche {0} Rentiere, um dich für die Community-Preise zu qualifizieren, die am Ende des Events vergeben werden.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} Rentiere - noch {1} bis zur nächsten Stufe</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Erlege so viele Weihnachtsrentiere wie möglich!</value></data>

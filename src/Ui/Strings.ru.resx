@@ -131,6 +131,12 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>трофей не выдаётся: достигнут более высокий уровень</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} зверей</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Каждая добыча оценивается по патронам, разрешённым для самого вида.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Найдите подарки!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Подбирайте подарки, лежащие на угодьях события. Каждый приносит gm$ (золотой ещё и em$), не более {0} оплачиваемых подарков в день. Найдите {1} своих, чтобы получить долю в подарках, которые открывает сообщество; они придут к вам при следующей игре.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Сообщество: найдено подарков - {0}, до следующего подарка осталось {1}</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Все подарки открыты!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ваши подарки: {0} - осталось {1}, чтобы получить долю в подарках</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Вы получаете каждый подарок, который открывает сообщество.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Охотьтесь на Christmas Reindeer на угодьях Hemmeldal, в одиночку или с друзьями. Каждый олень идёт в зачёт всему сообществу. Добудьте {0} оленей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Сообщество: {0} оленей - ещё {1} до следующего уровня</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Добудьте как можно больше рождественских оленей!</value></data>

@@ -3,7 +3,8 @@ namespace Resurgence.Services.Mocks;
 /// <summary>The setting is kept in memory. Mock "events:running" has a Halloween 2026 event on the game's reserves 0, 1, 2, 8 and 9, "event:qualified" the same event with a player who has reached the 30 hogs,
 /// "events:locked" is "events:running" with an event that has no opt-out: the box shows ticked and cannot be changed,
 /// "events:evening" a Christmas event on the game's reserve 5 with the start hours 18:00 to 00:00 (no panel),
-/// "events:christmas" a Christmas event on that reserve with the reindeer campaign (10 to qualify, levels 100 to 1,000, the community has 140, the player 6).</summary>
+/// "events:christmas" a Christmas event on that reserve with the reindeer campaign (10 to qualify, levels 100 to 1,000, the community has 140, the player 6)
+/// and the presents (the community has 7,420 of the levels 6,000 to 30,000, the player 12 of the 10 that qualify).</summary>
 public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEventsService
 {
     static readonly string[] Lanterns = ["turquoise", "hematite", "bronze", "silver", "gold"];
@@ -53,7 +54,9 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
         int[] mins = [100, 200, 400, 700, 1000];
         var tiers = Lanterns.Select((l, i) => new CampaignTier(i + 1, mins[i], Ems[i], $"trophy-christmas-2026-campaign-{l}", 140 >= mins[i])).ToArray();
         return new("christmas", "Christmas 2026", new(2026, 12, 20, 13, 0, 0, TimeSpan.Zero), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero), [], [new(971, "Santa Hat")],
-            new(10, 6, false, 140, tiers, new(4, rows), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero)), "event-christmas-banner", "event-christmas-background");
+            new(10, 6, false, 140, tiers, new(4, rows), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero)), "event-christmas-banner", "event-christmas-background",
+            new(10, 12, true, 7420, 120, [new(1, 6000, true, [new(1176, "Holiday Beanie")]), new(2, 12000, false, [new(383, "Holiday Sweater")]),
+                new(3, 20000, false, [new(1170, "Classicly Ugly Sweater"), new(581, "Holiday Mittens")]), new(4, 30000, false, [new(1200, "Happy Camper Heated Tent")])]));
     }
 
     public Task<Result> SetAsync(bool value)
