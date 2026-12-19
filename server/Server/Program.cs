@@ -438,19 +438,20 @@ void Admin(string[] a)
                 huntStored = j.HuntStored,
                 context = j.Context,
             }));
-        var lost = judged.Where(j => j.Change == "disqualify").ToList();
+        var written = judged.Where(j => !j.HuntStored).ToList();  // the totals are what --apply writes: a kill judged by its stored hunt is listed, counted only in huntStored
+        var lost = written.Where(j => j.Change == "disqualify").ToList();
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
         {
-            changes = Count(judged, j => j.Change),
-            flags = Count(judged, j => j.Flag),
+            changes = Count(written, j => j.Change),
+            flags = Count(written, j => j.Flag),
             reasons = Count(lost, j => j.Reason),
             lostScore = lost.Sum(j => j.Score),
             boards = lost.Count(j => j.Board),
             boardRows = lost.Sum(j => j.BoardRows),
             top10 = lost.Sum(j => j.Top10),
-            unscored = judged.Count(j => j.Change == "unscored"),
+            unscored = written.Count(j => j.Change == "unscored"),
             gmsKept = lost.Sum(j => j.Gms),
-            gmsPaid = judged.Where(j => j.Change == "requalify").Sum(j => j.Gms),
+            gmsPaid = written.Where(j => j.Change == "requalify").Sum(j => j.Gms),
             recountHunts = loaded.Recounted.Hunts,
             recountAccounts = loaded.Recounted.Accounts,
             huntStored = judged.Count(j => j.HuntStored),

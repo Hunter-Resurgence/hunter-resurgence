@@ -1121,6 +1121,9 @@ public class SeasonalEventTests : StateTestBase
         Assert.Equal(0, rescoredAccount.Rescored);  // listed, but in no count: it is never written
         var rescored = Assert.Single(rescoredAccount.Harvests);
         Assert.True(rescored.HuntStored);
+        List<(long, long, double)> bounds = [];
+        s.Rescore(ME, dryRun: true, scores: bounds);
+        Assert.Empty(bounds);  // the bounds report is of what a rescore writes
         Assert.Equal((a, 1.0, was, "halloween_2026"), (rescored.Kill, rescored.OldScore, rescored.NewScore, (string?)rescored.Context!["hunt"]!["event"]));
 
         // the same kill without a stored hunt: judged by the hunt row, which has none: a normal animal hit by silver, disqualified, and rescore skips it

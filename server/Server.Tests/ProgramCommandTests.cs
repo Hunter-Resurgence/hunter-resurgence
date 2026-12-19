@@ -325,6 +325,15 @@ public class ProgramCommandTests : IDisposable
         Assert.Contains("\"verdict\":{\"disqualified\":true,\"reason\":\"not_permitted\",\"ammo\":10", dry[0]);  // what the kill stored at its harvest, beside today's "requalify"
         Assert.Contains("\"changes\":{\"requalify\":1}", dry[1]);
         Assert.Equal("dry run: nothing written; add --apply to write", dry[2]);
+        using (var con = state.Store.Open(Alice))
+            con.Exec("UPDATE kills SET context = json_set(context, '$.hunt', json('{\"event\": \"no_such_event\"}')) WHERE account_id = $a");  // its hunt row has no decision: the stored hunt stands in
+        var stored = Ok("admin", "ethics");
+        Assert.Contains("\"huntStored\":true", stored[0]);
+        Assert.Contains("\"changes\":{},", stored[1]);  // listed, but the totals are what --apply writes
+        Assert.Contains("\"gmsPaid\":0,", stored[1]);
+        Assert.Contains("\"huntStored\":1,", stored[1]);
+        using (var con = state.Store.Open(Alice))
+            con.Exec("UPDATE kills SET context = json_remove(context, '$.hunt') WHERE account_id = $a");
         Eq("15000.0", Wallet(Alice)["gm"]);
 
         var applied = Ok("admin", "ethics", "--apply");

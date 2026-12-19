@@ -2612,7 +2612,7 @@ public sealed partial class State
                 var scored = Py.Truthy(score);
                 if (disqualified || !scored && Num(page["score"]) <= 0)
                     continue;
-                if (scored)
+                if (scored && !huntStored)  // the bounds report is of what a rescore writes
                     scores?.Add((Py.L(page["species"]), Py.L(G(e7, "gender", 0)), Num(score)));
                 var reward = $"CSS Reward (Animal Id: {killId})";
                 var differs = !Py.Eq(page["score"], scored ? score : 0) || !Py.Eq(page["score_type"], type ?? "");
