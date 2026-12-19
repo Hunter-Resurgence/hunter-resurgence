@@ -2263,4 +2263,28 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Navštívit</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Vyzvednuto</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Další odměna: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Informace</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Stáhnout s informacemi</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Upravit kartu</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Pole a jejich pořadí</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Vzdálenost výstřelu</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Zasažené orgány</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Posunout nahoru</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Posunout dolů</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Umístění</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Vlevo dole</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Vpravo dole</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Vlevo nahoře</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Vpravo nahoře</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Pruh nahoře</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Pruh dole</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Velikost textu</value></data>
+  <data name="Card.Size.small" xml:space="preserve"><value>Malá</value></data>
+  <data name="Card.Size.large" xml:space="preserve"><value>Velká</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Barva pozadí</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Barva textu</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Barva zvýraznění</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Neprůhlednost pozadí</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Zobrazit značku serveru</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Obnovit výchozí</value></data>
 </root>

@@ -279,3 +279,93 @@ export function panZoom(map, ref) {
         sync(150);
     });
 }
+
+// The harvest card (#1961): one painter draws it on the canvas over the picture in the viewer and, at the picture's own size, into the file of "Download with info", so the two look the same.
+// card = the player's settings (fields are already in `lines`), lines = [{key, label, value}] in their order, mark = the server mark's text or null. Sizes are fractions of the width.
+const CARD_FONT = 'Roboto, "Open Sans", Arial, sans-serif';
+const CARD_SIZE = { small: .0155, medium: .0195, large: .025 };
+
+function rgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16}, ${n >> 8 & 255}, ${n & 255}, ${a})`;
+}
+
+function paintCard(ctx, W, H, card, lines, mark) {
+    const u = W * (CARD_SIZE[card.size] ?? CARD_SIZE.medium), pad = u * .8, margin = u * .9, line = u * 1.4;
+    const band = card.place.endsWith('band'), maxW = band ? W - 2 * pad : W * .62 - 2 * pad;
+    const label = `400 ${u}px ${CARD_FONT}`, value = `500 ${u}px ${CARD_FONT}`, head = `500 ${u * 1.25}px ${CARD_FONT}`, small = `400 ${u * .8}px ${CARD_FONT}`;
+    // an item is [label, value] with its widths; the species stands without its label, bigger, in the accent colour
+    const items = lines.map(l => {
+        const species = l.key === 'species';
+        ctx.font = label; const lw = species ? 0 : ctx.measureText(l.label).width + u * .4;
+        ctx.font = species ? head : value; const vw = Math.min(ctx.measureText(l.value).width, maxW - lw);
+        return { species, text: species ? '' : l.label, value: l.value, lw, w: lw + vw, vw, h: species ? line * 1.25 : line };
+    });
+    if (mark) { ctx.font = small; items.push({ mark: true, value: mark, lw: 0, vw: ctx.measureText(mark).width, w: ctx.measureText(mark).width, h: line * .8 }); }
+    const draw = (it, x, y) => {
+        ctx.textBaseline = 'alphabetic';
+        if (it.text) { ctx.font = label; ctx.globalAlpha = .8; ctx.fillStyle = card.colors.fg; ctx.fillText(it.text, x, y); ctx.globalAlpha = 1; }
+        ctx.font = it.mark ? small : it.species ? head : value;
+        ctx.fillStyle = it.species || it.mark ? card.colors.accent : card.colors.fg;
+        ctx.fillText(it.value, x + it.lw, y, it.vw);
+    };
+    if (!items.length) return;
+    if (band) {
+        // the items flow across the band and wrap; the mark ends the last row
+        const rows = [[]];
+        let x = 0;
+        for (const it of items) {
+            if (x > 0 && x + it.w > maxW) { rows.push([]); x = 0; }
+            rows.at(-1).push(it); x += it.w + u * 1.4;
+        }
+        const h = rows.reduce((s, r) => s + Math.max(...r.map(i => i.h)), 0) + 2 * pad;
+        const top = card.place === 'top-band' ? 0 : H - h;
+        ctx.fillStyle = rgba(card.colors.bg, card.opacity); ctx.fillRect(0, top, W, h);
+        let y = top + pad;
+        for (const r of rows) {
+            const rh = Math.max(...r.map(i => i.h));
+            let px = pad;
+            for (const it of r) { draw(it, px, y + rh * .75); px += it.w + u * 1.4; }
+            y += rh;
+        }
+    } else {
+        const w = Math.max(...items.map(i => i.w)) + 2 * pad, h = items.reduce((s, i) => s + i.h, 0) + 2 * pad;
+        const x = card.place.endsWith('left') ? margin : W - margin - w, y = card.place.startsWith('top') ? margin : H - margin - h;
+        ctx.fillStyle = rgba(card.colors.bg, card.opacity);
+        ctx.beginPath(); ctx.roundRect(x, y, w, h, u * .5); ctx.fill();
+        let py = y + pad;
+        for (const it of items) { draw(it, x + pad, py + it.h * .75); py += it.h; }
+    }
+}
+
+async function cardFonts() {
+    await Promise.all(['400', '500'].map(w => document.fonts.load(`${w} 20px Roboto`)));
+}
+
+// Draws the card on its canvas at the canvas's displayed size (the canvas is as big as the picture it lies on).
+export async function drawCard(canvas, card, lines, mark) {
+    await cardFonts();
+    const r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    paintCard(ctx, canvas.width, canvas.height, card, lines, mark);
+}
+
+// Saves the picture at its full size with the card drawn in, as a JPEG; the picture is read again from its link (a display link is public and allows any origin), the stored one is never changed.
+export async function downloadCard(url, name, card, lines, mark) {
+    await cardFonts();
+    const response = await fetch(url, { credentials: 'omit' });
+    if (!response.ok) throw new Error(`picture ${response.status}`);
+    const picture = await createImageBitmap(await response.blob());
+    const canvas = document.createElement('canvas');
+    canvas.width = picture.width; canvas.height = picture.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(picture, 0, 0);
+    paintCard(ctx, canvas.width, canvas.height, card, lines, mark);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await new Promise(done => canvas.toBlob(done, 'image/jpeg', .92)));
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+}

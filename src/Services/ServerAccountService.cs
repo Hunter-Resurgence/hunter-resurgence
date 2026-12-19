@@ -135,6 +135,29 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
 
     public Task<Result> SetTimeFormatAsync(string format) => PostAsync(ServerAccountApi.Settings, "time_format", format);
 
+    /// <summary><c>GET /account/harvest-card</c>; the default card without a session or an answer.</summary>
+    public async Task<HarvestCardSettings> HarvestCardAsync()
+    {
+        if (cookie.Value is null) return HarvestCardSettings.Default;
+        try
+        {
+            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.HarvestCard);
+            using var response = await http.SendAsync(request);
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<HarvestCardSettings>() is { } card) return card;
+            log.LogWarning("The server answered {Path} with {Status}: the default harvest card", ServerAccountApi.HarvestCard, (int)response.StatusCode);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            log.LogWarning("The server did not answer {Path} ({Reason}): the default harvest card", ServerAccountApi.HarvestCard, e.Message);
+        }
+        return HarvestCardSettings.Default;
+    }
+
+    public Task<Result> SetHarvestCardAsync(HarvestCardSettings? card) =>
+        card is null ? PostAsync(ServerAccountApi.HarvestCard, "reset", "1", announce: false) : PostAsync(ServerAccountApi.HarvestCard, "card", System.Text.Json.JsonSerializer.Serialize(card, CardJson), announce: false);
+
+    static readonly System.Text.Json.JsonSerializerOptions CardJson = new(System.Text.Json.JsonSerializerDefaults.Web);
+
     /// <summary>A one-field form to the server as the signed-in player; <see cref="Changed"/> after it was accepted (the bar and the pages take the new avatar, units, time zone, date format or time format).</summary>
     async Task<Result> PostAsync(string path, string field, string value, bool announce = true)
     {
