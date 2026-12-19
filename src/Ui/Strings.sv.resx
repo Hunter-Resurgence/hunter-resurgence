@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Dela denna Trofé bilden</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Kopiera webbadressen eller BBCode för att dela den här trofébilden med dina vänner i ett forum eller på sociala medier.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>bild URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Visa mitt fällningskort på bilden</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Bild BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Loggar in...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Inloggningen är klar!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Dina uppgifter</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Vad den här servern sparar om dig och hur du blir av med det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Vad som lagras</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Ditt konto och dina speldata (jakter, poäng, meddelanden), dina bilder, de backup-zip och problemrapporter du skickar, ditt Discord-id om du länkar det och anslutningsdata. Andra jägare ser ditt handle, dina jakter, poäng och bilder.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Ditt konto och dina speldata (jakter, poäng, meddelanden), dina bilder (och kopior av dem med ditt fällningskort för delningslänkar, raderade från vår lagring tillsammans med bilden; förhandsvisningar som andra webbplatser har cachat går ut där av sig själva), de backup-zip och problemrapporter du skickar, ditt Discord-id om du länkar det och anslutningsdata. Andra jägare ser ditt handle, dina jakter, poäng och bilder.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Radera dina uppgifter</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Logga in, öppna Återställ din säkerhetskopia och använd Radera mina uppgifter. Det raderar ditt konto, dina speldata, bilder och zip, och loggar ut dig. Några få poster finns kvar en kort tid eller av säkerhetsskäl (till exempel en avstängning), och dina uppgifter försvinner ur våra säkerhetskopior när gamla raderas.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Användarvillkor</value></data>

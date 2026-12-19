@@ -187,4 +187,6 @@ public sealed class KnownNamesPhotoStore(IPhotoStore inner, Func<long>? ticks = 
     public int DeleteAccount(long account) => Changed(account, () => inner.DeleteAccount(account), null);
 
     public IEnumerable<long> Accounts() => inner.Accounts();
+
+    public IEnumerable<long> CardFolders() => inner.CardFolders();
 }

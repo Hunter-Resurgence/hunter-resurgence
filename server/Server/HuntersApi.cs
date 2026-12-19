@@ -1,5 +1,6 @@
 // The hunterscore board, the hunters' profiles and the minigames' boards, on the website's host: every /hunters/ route for a signed-in player only (the session cookie; a hunt page also shows his own taxidermy offers), but the organ pictures of the kill cards.
 // No board lists every player: each shows its top 100 and his own window (docs/server.md#who-sees-whom). The website's server calls them over SERVER_URL, the launcher on the public domain: the reverse proxy routes /hunters/ and the boards under /leaderboards/ here. Online only.
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using static Resurgence.Server.Replay;
@@ -199,37 +200,40 @@ public static class HuntersApi
             .Produces(200, contentType: "application/json").Produces(404, contentType: "application/json");
         Reply Refuse(int status, string kind, string message) => Json(status, new JsonObject { ["status"] = kind, ["message"] = message, ["report"] = null });
         group.MapGet("/{handle}/gallery", (string handle, HttpContext ctx) => SignedIn(ctx) is not { } viewer ? SignedOut
-                : state.PublicAccount(handle) is { } id ? Json(200, state.PublicGallery(id, int.TryParse(ctx.Request.Query["page"], out var p) ? p : 1, $"https://{game.Web}", viewer))
+                : state.PublicAccount(handle) is { } id ? Json(200, state.PublicGallery(id, int.TryParse(ctx.Request.Query["page"], out var p) ? p : 1, $"https://{game.Web}", viewer, ctx.Request.Query["lang"].FirstOrDefault()))
                 : Json(404, new JsonObject { ["error"] = "not found" }))
             .WithName("HunterGallery").WithSummary("One page of a hunter's gallery")
             .WithDescription($"`{{page, pages, total, rows: [{{id, type, url, thumbnail, label, animal, kill, hunter, share, imported, reserve, date}}]}}`, {State.GalleryPageSize} rows a page, newest first by the pictures' time (an imported picture at its file's date, read as UTC): the photos of `Gallery/list` "
                              + "(`url` the signed-in player's link of the picture (`/photos/...`: the original, on every gallery), `thumbnail` the same link, for the tile, `animal` the species of the kill it shows, `label` that kill's score (empty on an imported picture), `kill` its id when `/hunters/<handle>/score/<kill>` answers, else null; "
                              + "`hunter`, on a trophy shot the hunter took of another member's kill in a multiplayer hunt only, that member's handle: the photo and `kill` are his; "
                              + "`imported` (true), `reserve` and `date` (the PC's local `YYYY-MM-DD HH:MM`), on an imported picture only: a trophy shot an operator put in the gallery with no kill (`kill` null, no score sheet, empty `label`); "
-                             + "`share`, on the player's own rows only, the bare link of the original, which anyone opens, for the Share window). 401 `signed_out` without a session; 404 for a handle that is unknown or banned.")
-            .QueryParams(("page", "1 for the first"))
+                             + "`share`, on the player's own rows only, the bare link of the original, which anyone opens, for the Share window; `cardShare`, on the player's own rows that are a kill's picture, the bare link of the same picture with his harvest card drawn on it, named with the `lang` of the request (#1962)). 401 `signed_out` without a session; 404 for a handle that is unknown or banned.")
+            .QueryParams(("page", "1 for the first"), ("lang", "the language of the card links: `en` or a language code of the website; any other is `en`"))
             .Produces(200, contentType: "application/json").Produces(401, contentType: "application/json").Produces(404, contentType: "application/json");
 
         // the photos of the gallery tab are on the website's own domain: the game's host is not one a browser can reach
-        app.MapGet(State.PHOTO_PREFIX + "{**name}", (string name, HttpContext ctx) =>
+        app.MapGet(State.PHOTO_PREFIX + "{**name}", async (string name, HttpContext ctx) =>
             {
                 // a display link with a query (the keyed links of before, or a made-up `?n=1`) goes to the bare link, so a made-up query never reruns the lookup past the cache (#1573)
-                if (ctx.Request.QueryString.HasValue && name.Contains("/display-", StringComparison.Ordinal))
+                if (ctx.Request.QueryString.HasValue && (name.Contains("/display-", StringComparison.Ordinal) || name.Contains("/card-", StringComparison.Ordinal)))
                     return new Reply(301, [("Location", ctx.Request.Path.ToUriComponent()), ("Cache-Control", "public, max-age=14400")], [], "state");
-                var (status, bytes, isPublic) = state.WebPhoto(name, SignedIn(ctx));
+                var (status, bytes, isPublic) = await state.WebPhotoAsync(name, SignedIn(ctx));
                 // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (docs/deploy.md, #1290)
+                if (status == 302 && bytes is not null)  // a card link of an older key: the current one, which a later change of the settings can make another: kept by nobody
+                    return new Reply(302, [("Location", Encoding.UTF8.GetString(bytes)), ("Cache-Control", "no-store")], [], "state");
                 return bytes is not null
                     ? new Reply(200, [("Content-Type", "image/jpeg"), ("Cache-Control", isPublic ? "public, max-age=14400" : "no-store"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox"), .. isPublic ? new[] { ("Access-Control-Allow-Origin", "*") } : []], bytes, "state")
                     : status switch
                     {
                         401 => SignedOut,
                         429 => Refuse(429, "rate_limited", "Too many reads: wait a minute."),
+                        503 => new Reply(503, [("Cache-Control", "no-store"), ("Retry-After", "10")], [], "state"),
                         _ => new Reply(404, [], [], "state"),
                     };
             })
             .RequireHost(game.Web).WithGroupName("game").WithTags("Hunters (web_host)")
             .WithName("WebPhoto").WithSummary("A stored photo, on the website's host")
-            .WithDescription("The photos of `GET /hunters/<handle>/gallery`: `<account id>/<name>`. A picture's display link (`display-<hex>.jpg`, the row's `url` and `share`) opens for anyone who has it, signed out too (#1573): the original, `Cache-Control: public, max-age=14400`, so a link preview such as Discord's embeds it; 404 for a deleted picture, a wrong name or a banned owner; a display link with a query (an older keyed link, `?n=1`) answers 301 to the bare link. "
+            .WithDescription("The photos of `GET /hunters/<handle>/gallery`: `<account id>/<name>`. A picture's card link (`card-<photo id>-<mac>-<lang>-<key>.jpg`, the row's `cardShare`) opens the same way and serves the picture with the owner's harvest card drawn on it (copies kept in the picture store, #1962, `max-age=14400`; a query string goes to the bare link, 301, and an older key to the current link, 302 `no-store`; 404 for a picture with no kill; 503 `no-store` with `Retry-After` when the draw cannot run now; a picture the server cannot read as a JPEG is served as it is, `no-store`). A picture's display link (`display-<hex>.jpg`, the row's `url` and `share`) opens for anyone who has it, signed out too (#1573): the original, `Cache-Control: public, max-age=14400`, so a link preview such as Discord's embeds it; 404 for a deleted picture, a wrong name or a banned owner; a display link with a query (an older keyed link, `?n=1`) answers 301 to the bare link. "
                              + "A signed-in read of another player's stored file counts in the account's picture limit (600 a minute, separate from the profile reads; 429 `rate_limited`); a display-link read is not counted. The other names (the stored files) need the `hr_session` cookie: 401 `signed_out` without, `Cache-Control: no-store`. "
                              + "Everything served to anyone also sends `Access-Control-Allow-Origin: *`, so the launcher's page can read a display link's pixels for the harvest card's download (#1961). The imported avatar (`avatar.jpg`) is served to anyone, with `Cache-Control: public, max-age=14400`; so is the in-game one (`avatar-game-<photo id>.jpg`) while it is the account's avatar, else only to the account itself (`no-store`; 404 for anyone else). The game's host serves the originals to the game as before, the in-game picture too only while it is the avatar.")
             .Produces(200, contentType: "image/jpeg").Produces(401, contentType: "application/json").Produces(429, contentType: "application/json").Produces(404);

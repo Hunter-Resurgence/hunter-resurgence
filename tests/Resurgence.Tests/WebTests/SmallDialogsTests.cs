@@ -101,6 +101,18 @@ public sealed class SmallDialogsTests : UiPageContext
     }
 
     [Fact]
+    public void ShareGivesTheCardLinkUntilTheBoxIsClearedAndNoBoxWithoutACard()
+    {
+        Modal.Show<ShareImageModal>();
+        var cut = Render<ShareImageModal>(p => p.Add(d => d.Url, "https://example.test/pic.jpg").Add(d => d.CardUrl, "https://example.test/card.jpg"));
+        Assert.True(cut.Find("label.card input").HasAttribute("checked"));  // on by default
+        Assert.Equal(["https://example.test/card.jpg", "[bigimg]https://example.test/card.jpg[/bigimg]"], cut.FindAll("input[readonly]").Select(i => i.GetAttribute("value")!));
+        cut.Find("label.card input").Change(false);
+        Assert.Equal(["https://example.test/pic.jpg", "[bigimg]https://example.test/pic.jpg[/bigimg]"], cut.FindAll("input[readonly]").Select(i => i.GetAttribute("value")!));
+        Assert.Empty(Render<ShareImageModal>(p => p.Add(d => d.Url, "https://example.test/pic.jpg")).FindAll("label.card"));  // a picture with no kill has the plain link only
+    }
+
+    [Fact]
     public void TheSentDialogClosesOnOk()
     {
         Modal.Show<MessageDialog>();

@@ -673,7 +673,7 @@ public sealed class Uploads(State state, string dataDir)
             decided ??= KeepEvidence(account);
             try
             {
-                lock (state.PhotoLock(account)) state.Photos.DeleteAccount(account);
+                lock (state.PhotoLock(account)) state.DeleteAllPictures(account);
             }
             catch (Exception e)
             {
@@ -684,13 +684,13 @@ public sealed class Uploads(State state, string dataDir)
             Store.DeleteAccount(account, (long)state.Clock());
             try
             {
-                lock (state.PhotoLock(account)) state.Photos.DeleteAccount(account);  // a writer that waited on the lock sees no account when it gets in
+                lock (state.PhotoLock(account)) state.DeleteAllPictures(account);  // a writer that waited on the lock sees no account when it gets in
             }
             catch (Exception e)
             {
                 gone = false;
                 Log($"account {account} deleted but its pictures remain: {e.GetType().Name}: {e.Message}");
-                Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ once the store is back");
+                Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ and photos/-{account}/ once the store is back");
             }
             foreach (var dir in new[] { "restores", "refused", "reports" })
             {

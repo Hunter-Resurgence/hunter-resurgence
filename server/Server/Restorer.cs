@@ -111,9 +111,9 @@ public static class Restorer
             }
             throw;
         }
-        state.Unpack(id, kept, PicturesZip(kept), pictures);
+        var cleanup = state.Unpack(id, kept, PicturesZip(kept), pictures);  // a card sweep that fails is a warning in the report: the restore is committed
         state.RematchShots(id);  // the trophy shots kept for the operator may fit the kills the zip brought
-        return (pictures.Report, avatar);
+        return (cleanup is null ? pictures.Report : $"{pictures.Report}\n{cleanup}", avatar);
     }
 
     /// <summary>The zip of the pictures fetched from the links of a kept backup zip (<see cref="PictureLinks"/>), beside it: `restores/&lt;account&gt;/&lt;sha256&gt;.pictures.zip`.</summary>
@@ -263,10 +263,10 @@ public static class Restorer
                 File.Move(file, Path.Combine(target, Path.GetFileName(file).Replace($"p{current}-", $"p{finalId}-")), overwrite: true);
             Directory.Delete(reports);
         }
-        if (finalId != current) state.MovePhotos(current, finalId);  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
-        state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
+        var cardNote = finalId != current ? state.MovePhotos(current, finalId) : null;  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
+        var cleanup = state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
         state.RematchShots(finalId);  // the trophy shots kept for the operator may fit the kills the restore brought
-        return new(finalId, !exists, sha, report);
+        return new(finalId, !exists, sha, string.Join("\n", new[] { report, cardNote, cleanup }.Where(n => !string.IsNullOrEmpty(n))));
     }
 
     /// <summary>The saved replies a merge adds: the hunt list and details, the gallery lists and the competition replies (by their names in `extras`). Every other reply (the profiles, friends, missions, ...) is the claim's or the account's own.</summary>

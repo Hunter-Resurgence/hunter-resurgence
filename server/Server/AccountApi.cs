@@ -581,6 +581,7 @@ public static class AccountApi
                 if (form.TryGetValue("reset", out var reset) && reset[0] == "1") state.Store.SetHarvestCard(account, null);
                 else if (form.TryGetValue("card", out var card) && HarvestCardSettings.Parse(card[0]) is { } settings) state.Store.SetHarvestCard(account, settings);
                 else return Refuse(400, "invalid", "This needs card=<the settings as JSON>, or reset=1.");
+                state.DropCardCopies(account);  // the share links' server-drawn cards (#1962) were drawn from the old settings
                 return Json(200, state.Store.HarvestCardOf(account).ToJson());
             })
             .WithName("AccountHarvestCardSet").WithSummary("Save the harvest card (form `card`: the settings as JSON) or go back to the default one (form `reset=1`)")
