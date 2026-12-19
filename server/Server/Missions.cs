@@ -587,6 +587,8 @@ public sealed partial class State
         if (kind == Kind.Other || (missions.Count == 0 && dailies.Count == 0 && community.Count == 0))
             return;
         var eventId = LastEvent(con);  // the event itself: the missions it meets are those activated before it
+        if (kind == Kind.Harvest && Flagged(con, eventId))
+            return;  // a flagged harvest (HarvestChecks.cs) counts for no mission until the operator clears it
         EnsureMissions(con, eventId - 1);
         long? animalSpecies = null, gender = null;
         Kill? kill = null;
@@ -630,7 +632,7 @@ public sealed partial class State
     /// events have no harvest that meets them. update 15 goes into `updates`, the toasts into `pending`.</summary>
     void HarvesterEvent(Db con, Db theirs, JsonObject e3, JsonObject e7, long shot, long eventId, JsonArray updates)
     {
-        if (missions.Count == 0)
+        if (missions.Count == 0 || Flagged(theirs, shot))
             return;
         EnsureMissions(con, eventId - 1);
         var animal = SpawnBefore(theirs, e3["individual"], shot) is { Count: > 0 } seen ? seen : e7;

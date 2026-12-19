@@ -248,7 +248,7 @@ public sealed partial class State
     /// weight in grams, and of the killing (last) hit its distance in cm, weapon and ammunition, and the number of hits.</summary>
     internal sealed record CompetitionHarvest(long Kill, long Species, long? ClientSpecies, long Coat, long? Gender, long? Reserve, long Ts, double Score, double Grams, double Cm, long? Weapon, long? Ammo, int Hits);
 
-    const string CompetitionHarvestSql = "SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND h.hidden = 0";
+    const string CompetitionHarvestSql = "SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND h.hidden = 0 AND " + Unflagged;
 
     /// <summary>The account's harvests a species board would count (not hidden, with a score) whose page passes <paramref name="page"/>, with their hits read; the one source of the rows.</summary>
     internal static IEnumerable<CompetitionHarvest> CompetitionHarvests(Db con, Func<CompetitionHarvest, bool> page, long? kill = null)

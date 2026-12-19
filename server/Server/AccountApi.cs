@@ -20,6 +20,9 @@ public static class AccountApi
 
     static Reply Refuse(int status, string kind, string message) => Outcome(new(status, kind, message));
 
+    /// <summary>The reply of a write route past the account's cap (<see cref="State.WriteAllowed"/>).</summary>
+    static Reply WriteLimited => Refuse(429, "rate_limited", "Too many requests: wait a minute.");
+
     /// <summary>The request is logged with an empty body, so an upload is never buffered for the log (a refused one is never read at all).</summary>
     internal static void NoBody(HttpContext ctx)
     {
@@ -250,6 +253,7 @@ public static class AccountApi
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
                 string One(string key, string missing) => form.TryGetValue(key, out var v) ? v[0] : missing;
+                if (!state.WriteAllowed(account, State.Write.Store)) return WriteLimited;
                 if (!long.TryParse(One("id", ""), NumberStyles.None, CultureInfo.InvariantCulture, out var id)
                     || !int.TryParse(One("count", "1"), NumberStyles.None, CultureInfo.InvariantCulture, out var count))
                     return Refuse(400, "invalid", "Buying needs a number id and count.");
@@ -270,6 +274,7 @@ public static class AccountApi
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
+                if (!state.WriteAllowed(account, State.Write.Store)) return WriteLimited;
                 if (!form.TryGetValue("guid", out var guids) || !long.TryParse(guids[0], NumberStyles.None, CultureInfo.InvariantCulture, out var guid))
                     return Refuse(400, "invalid", "Selling needs the number guid of a copy.");
                 var (offer, balance, why) = state.WebSell(account, guid);
@@ -287,6 +292,7 @@ public static class AccountApi
             {
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                if (!state.WriteAllowed(account, State.Write.Store)) return WriteLimited;
                 if (ctx.Request.ContentLength is null or > 1024) return Json(400, new JsonObject { ["error"] = "invalid" });
                 JsonObject? body = null;
                 try { body = JsonNode.Parse(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync()) as JsonObject; }
@@ -659,6 +665,7 @@ public static class AccountApi
                 try { code = (JsonNode.Parse(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync()) as JsonObject)?["code"]?.GetValue<string>(); }
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { code = null; }
                 if (code is null) return Refuse(400, "invalid", "This needs a JSON body {\"code\": \"ABCD2345\"}.");
+                if (!state.WriteAllowed(account, State.Write.Reward)) return WriteLimited;
                 var (status, recruiter, reward) = state.EnterReferralCode(account, code);
                 return status == "ok"
                     ? Json(200, new JsonObject { ["status"] = "ok", ["recruiter"] = recruiter, ["reward"] = state.RewardJson(reward) })
@@ -684,6 +691,7 @@ public static class AccountApi
                 try { key = (JsonNode.Parse(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync()) as JsonObject)?["key"]?.GetValue<string>(); }
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { key = null; }
                 if (key is null) return Refuse(400, "invalid", "This needs a JSON body {\"key\": \"profile\"}.");
+                if (!state.WriteAllowed(account, State.Write.Reward)) return WriteLimited;
                 return state.ClaimDailyLink(account, key) is { } url ? Json(200, new JsonObject { ["url"] = url }) : Refuse(404, "unknown", "No such link.");
             })
             .WithName("AccountDailyLinksClaim").WithSummary("Claim a link's daily reward (JSON `{key}`)")
@@ -934,6 +942,7 @@ public static class AccountApi
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 if (!MissionCalls.Contains(call)) return Refuse(404, "invalid", "This is not a missions call.");
+                if (!state.WriteAllowed(account, State.Write.Mission)) return WriteLimited;
                 using var body = new MemoryStream();
                 await ctx.Request.Body.CopyToAsync(body);
                 return state.MissionCall(account, call, body.ToArray()) switch
@@ -957,6 +966,7 @@ public static class AccountApi
 
         group.MapPost("/missions/daily/activate", (HttpContext ctx) => !OwnPost(ctx) ? Refuse(400, "invalid", "This request is not from a page of this server.")
                 : Account(ctx) is not { } account ? Refuse(401, "signed_out", "Sign in first.")
+                : !state.WriteAllowed(account, State.Write.Mission) ? WriteLimited
                 : state.DailyActivate(account) is true ? Json(200, new JsonObject { ["status"] = "ok" }) : Refuse(404, "invalid", "This server has no daily missions."))
             .WithName("AccountDailyActivate").WithSummary("Start the daily mission streak, as Daily_Mission/activate_user_progress")
             .WithDescription("`{status: ok}`: a streak frozen after a break becomes active at day 1 today (any other streak starts by itself); 404 `invalid` when the server has no daily missions.")
@@ -964,6 +974,7 @@ public static class AccountApi
 
         group.MapPost("/missions/daily/resume", (HttpContext ctx) => !OwnPost(ctx) ? Refuse(400, "invalid", "This request is not from a page of this server.")
                 : Account(ctx) is not { } account ? Refuse(401, "signed_out", "Sign in first.")
+                : !state.WriteAllowed(account, State.Write.Mission) ? WriteLimited
                 : state.DailyResume(account) is not { } resumed ? Refuse(404, "invalid", "This server has no daily missions.")
                 : resumed ? Json(200, new JsonObject { ["status"] = "ok" }) : Refuse(409, "refused", "The streak is not broken, or you own no Resume Streak card."))
             .WithName("AccountDailyResume").WithSummary("Resume the broken daily mission streak with a Resume Streak card (the game's Inventory/activate of item 1051)")
