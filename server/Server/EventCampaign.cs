@@ -25,7 +25,7 @@ public sealed partial class State : ICampaignCount
         if (content?["campaign"] is not JsonObject c)
             return null;
         var species = Py.L(c["species"]);
-        return new(species, Ids(content["coats"]?[species.ToString()]?["possessed"]), Py.L(c["qualify"]),
+        return new(species, Ids(c["coats"] ?? content["coats"]?[species.ToString()]?["possessed"]), Py.L(c["qualify"]),
                    [.. Arr(c["tiers"]).OfType<JsonObject>().Select(t => new TierDef(Py.L(t["level"]), (Py.L(t["min"]) + CommunityDivisor - 1) / CommunityDivisor, Py.L(t["em"]), Py.Str(t["name"]), Py.Str(t["image"]), Py.IsNum(t["trophy_id"]) ? Py.L(t["trophy_id"]) : null))
                          .OrderBy(t => t.Level)]);
     }

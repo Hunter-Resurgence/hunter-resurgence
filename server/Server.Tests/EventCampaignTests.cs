@@ -229,6 +229,25 @@ public class EventCampaignTests : StateTestBase
            new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => (JsonNode?)((string)t!["image"]!).Replace("halloween_2026_campaign_", ""))]));
     }
 
+    // the shipped Christmas 2026 entry (#1978): reindeer with any of the five event coats, no `ethical` rule, tiers 100 to 1,000 at divisor 20
+    [Fact]
+    public void TestTheShippedChristmasCampaignCountsReindeerOfTheEventCoatsAndPaysTheTiers()
+    {
+        var shipped = Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"));
+        state = New(facts: shipped, season: new("christmas_2026", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));
+        foreach (var coat in new long[] { 83, 84, 85, 86, 90 })
+            Hogs(A, 2, species: 18, coat: coat);
+        Hogs(A, 3, species: 18, coat: 0);  // a normal reindeer
+        Hogs(A, 3, species: 8, coat: 83);  // another species
+        Hogs(B, 100, species: 18, coat: 90);
+        var campaign = Campaign();
+        Eq("[10, 110, 10, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
+        Eq("[100, 200, 400, 700, 1000]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["min"]!.DeepClone())]));
+        Eq("[150, 300, 350, 400, 500]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["em"]!.DeepClone())]));
+        state.Clock = () => End;
+        Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 110: tier 1 only
+    }
+
     // ---- admin event-prizes
 
     /// <summary>Divisor 40: the tiers are 10, 20 and 30. A and B qualify (12 each), C opted out (10), D has too few (3): the community made 37, so all three tiers.</summary>
