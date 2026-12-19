@@ -38,7 +38,8 @@ public class PresentsTests : StateTestBase
         titles ??= ["Find 2 Red presents", "Find a Golden Present", "Find three presents"];
         app["missions"] = JsonNode.Parse($$"""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": [{"text": "50 gm$"}], "objectives": [{{string.Join(", ", titles.Select((t, i) => $$"""{"id": {{i}}, "title": "{{t}}"}"""))}}]}]""");
         var s = new State(Path.Combine(tmp, db), Py.DumpBytes(Connect()), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: EventFacts, missionRules: rules,
-                          seasonal: new("season", "SEASON", reserves ?? [1], Start, Start.AddDays(10))) { CommunityDivisor = divisor };
+                          seasonal: new("season", "SEASON", reserves ?? [1], Start, Start.AddDays(10)))
+        { CommunityDivisor = divisor };
         s.Clock = () => Start.ToUnixTimeSeconds() + (started ? 3600 : -3600);
         s.CreateAccount(B, "second");
         s.CreateAccount(C, "third");
@@ -224,6 +225,7 @@ public class PresentsTests : StateTestBase
         Assert.True((bool)presents["qualified"]!);
         Eq("[{\"level\": 1, \"min\": 3, \"reached\": false, \"items\": [{\"id\": 901, \"name\": \"Test Beanie\"}]}, {\"level\": 2, \"min\": 5, \"reached\": false, \"items\": [{\"id\": 901, \"name\": \"Test Beanie\"}]}]", presents["tiers"]!);
         Assert.Equal(1L, (long)new State(Path.Combine(tmp, "divided.db"), Py.DumpBytes(Connect()), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: EventFacts,
-                          seasonal: new("season", "SEASON", [1], Start, Start.AddDays(10))) { CommunityDivisor = 3, Clock = () => Start.ToUnixTimeSeconds() + 3600 }.EventPanel(ME)!["presents"]!["tiers"]![0]!["min"]!);  // 3 / 3: the divisor applies
+                          seasonal: new("season", "SEASON", [1], Start, Start.AddDays(10)))
+        { CommunityDivisor = 3, Clock = () => Start.ToUnixTimeSeconds() + 3600 }.EventPanel(ME)!["presents"]!["tiers"]![0]!["min"]!);  // 3 / 3: the divisor applies
     }
 }
