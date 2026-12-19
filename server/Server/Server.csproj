@@ -21,8 +21,8 @@
     <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="fonts\*" LogicalName="fonts/%(Filename)%(Extension)" />
     <EmbeddedResource Include="leaflet\**" LogicalName="leaflet/%(Filename)%(Extension)" />
-    <!-- the organs' texts of the harvest card (ShareCard.cs) -->
-    <EmbeddedResource Include="card-organs.json" LogicalName="card-organs.json" />
+    <!-- the labels, species and organs texts of the harvest card (ShareCard.cs) -->
+    <EmbeddedResource Include="card-texts.json" LogicalName="card-texts.json" />
     <!-- error tracking, shared with the website (docs/server.md#error-tracking) -->
     <Compile Include="..\..\src\Shared\ErrorReports.cs" Link="ErrorReports.cs" />
   </ItemGroup>

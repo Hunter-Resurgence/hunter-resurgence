@@ -156,7 +156,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var link = CardLink(photo);
         var bottomLeft = (await Get(link!)).Body;
         var copy = Assert.Single(Copies());
-        state.CardSettingsOf = _ => HarvestCardSettings.Default with { Place = "top-right", Colors = new HarvestCardColors("#ffffff", "#000000", "#ff0000"), Opacity = 1 };
+        state.Store.SetHarvestCard(ME, HarvestCardSettings.Default with { Place = "top-right", Colors = new HarvestCardColors("#ffffff", "#000000", "#ff0000"), Opacity = 1 });
         var changed = CardLink(photo);
         Assert.NotEqual(link, changed);  // a chat that remembers the old link's picture asks again
         var moved = await Get(link!);  // and the old link goes to the new one, never to a card drawn for it
@@ -293,35 +293,70 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var sheet = state.PublicSheet(ME, 1)!;
         var all = new HarvestCardSettings([.. HarvestCardSettings.FieldKeys, "nonsense"], "bottom-left", HarvestCardSettings.Default.Colors, 0.6, "medium", true);
         sheet["when"] = 0;
-        // this kill has no score and (here) no harvest time: those fields are left out, and so is a field nobody knows
-        Assert.Equal(["Test Deer (Typical) (M)", "Test Rifle · Test Bullet", "82.50m (270.67ft)", "Poumon droit, Omoplate", state.Store.HandleOf(ME)!, "Test Reserve", "64.350 kg (141.9 lbs)"],
-                     state.CardLines(ME, sheet, all, "fr"));
+        // this kill has no score and (here) no harvest time: those fields are left out, and so is a field nobody knows; the labels are the language's
+        var fr = state.CardLines(ME, sheet, all, "fr");
+        Assert.Equal(["Test Deer (Typical) (M)", "Test Rifle / Test Bullet", "82.5 m", "Poumon droit, Omoplate", state.Store.HandleOf(ME)!, "Test Reserve", "64.4 kg"], fr.Select(l => l.Value));
+        Assert.Equal(["Espèces", "Arme", "Distance du tir", "Organes touchés", "Chasseur", "Réserve", "Poids"], fr.Select(l => l.Label));
+        Assert.Equal(["species", "weapon", "distance", "organs", "shooter", "reserve", "weight"], fr.Select(l => l.Key));
 
         sheet["hasScore"] = true;
         sheet["score"] = 123.4567;
         sheet["when"] = 1700000500;
         state.Store.SetUsesImperial(ME, true);
         state.Store.SetDateFormat(ME, "dd/MM/yyyy");
-        Assert.Equal(["Test Deer (Typical) (M)", "123.4567", "Test Rifle · Test Bullet", "90.22yd (82.50m)", "Right Lung, Shoulder Blade", state.Store.HandleOf(ME)!, "Test Reserve", "14/11/2023", "141.9 lbs (64.350 kg)"],
-                     state.CardLines(ME, sheet, all, "en"));
+        Assert.Equal(["Test Deer (Typical) (M)", "123.4567", "Test Rifle / Test Bullet", "90.2 yd", "Right Lung, Shoulder Blade", state.Store.HandleOf(ME)!, "Test Reserve", "14/11/2023", "141.9 lbs"],
+                     state.CardLines(ME, sheet, all, "en").Select(l => l.Value));
         state.Store.SetDateFormat(ME, "yyyy-MM-dd");
         state.Store.SetTimeZone(ME, "Asia/Tokyo");  // 22:21 UTC is the next day there; a machine without the IANA zones (Windows with invariant globalization) keeps UTC
-        Assert.Equal(TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Tokyo", out _) ? "2023-11-15" : "2023-11-14", state.CardLines(ME, sheet, HarvestCardSettings.Default with { Fields = ["date"] }, "en").Single());
+        Assert.Equal(TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Tokyo", out _) ? "2023-11-15" : "2023-11-14", state.CardLines(ME, sheet, HarvestCardSettings.Default with { Fields = ["date"] }, "en").Single().Value);
     }
 
     [Fact]
-    public void TheOrgansTextsEqualTheWebsitesInEveryLanguage()
+    public void ASpeciesIsTranslatedAndAnOrganWithANumberHasItInItsText()
+    {
+        var sheet = state.PublicSheet(ME, 1)!;
+        sheet["species"] = "Alpine Ibex";
+        ((JsonArray)((JsonObject)((JsonArray)sheet["shotRows"]!)[0]!)["organKeys"]!).Add("animal_organ_spine:3");
+        var lines = state.CardLines(ME, sheet, HarvestCardSettings.Default with { Fields = ["species", "organs"] }, "fr");
+        Assert.Equal("Bouquetin des Alpes (M)", lines[0].Value);
+        Assert.EndsWith("Colonne vertébrale 3", lines[1].Value);
+    }
+
+    [Fact]
+    public async Task SavingTheCardDropsTheCopiesOfTheOldOneThroughTheSettingsEndpoint()
+    {
+        var photo = Photo(Picture());
+        Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+        var copy = Assert.Single(Copies());
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var own = ("X-Requested-With", "XMLHttpRequest");
+        Task<Reply> Post(string form) => server.SendAsync("POST", "web.test", "/account/harvest-card", [cookie, own], Encoding.ASCII.GetBytes(form));
+        Assert.Equal(400, (await Post("nonsense=1")).Status);
+        Assert.Equal(copy, Assert.Single(Copies()));  // a refused save changes nothing
+        var card = HarvestCardSettings.Default with { Place = "top-band" };
+        Assert.Equal(200, (await Post("card=" + Uri.EscapeDataString(card.ToJson().ToJsonString()))).Status);
+        Assert.Empty(Copies());
+        Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+        Assert.Single(Copies());
+        Assert.Equal(200, (await Post("reset=1")).Status);  // and so does going back to the default
+        Assert.Empty(Copies());
+    }
+
+    [Fact]
+    public void TheTextsEqualTheWebsitesInEveryLanguage()
     {
         var root = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(root, "hunter-resurgence.slnx"))) root = Path.GetDirectoryName(root)!;
+        var resx = CardTexts.Table.Keys.ToDictionary(lang => lang, lang =>
+            System.Xml.Linq.XDocument.Load(Path.Combine(root, "src", "Ui", lang == "en" ? "Strings.resx" : $"Strings.{lang}.resx")).Descendants("data").ToDictionary(d => (string)d.Attribute("name")!, d => (string)d.Element("value")!));
+        var english = CardTexts.Table["en"];
+        Assert.Equal(19, CardTexts.Table.Count);
+        Assert.Equal(resx["en"].Keys.Where(k => k.StartsWith("Term.species.")).Count() + 12 + 9, english.Count);  // every species, the 12 organ texts, the 9 labels
         foreach (var (lang, texts) in CardTexts.Table)
         {
-            var path = Path.Combine(root, "src", "Ui", lang == "en" ? "Strings.resx" : $"Strings.{lang}.resx");
-            var resx = System.Xml.Linq.XDocument.Load(path).Descendants("data").ToDictionary(d => (string)d.Attribute("name")!, d => (string)d.Element("value")!);
-            Assert.Equal(12, texts.Count);
-            foreach (var (key, text) in texts)
-                Assert.Equal(resx["Sheet." + key], text);
+            // each key of the English table has the language's text when its resx has one, and exactly that
+            foreach (var key in english.Keys)
+                Assert.Equal(resx[lang].GetValueOrDefault(key), texts.GetValueOrDefault(key));
         }
-        Assert.Equal(19, CardTexts.Table.Count);
     }
 }

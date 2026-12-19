@@ -17,9 +17,6 @@ public sealed partial class State
     // when the card does, so a chat that remembers a link's picture asks again; an old one is redirected to the current link.
     static readonly Regex CardName = new(@"\Acard-([0-9a-f]{32})-([A-Za-z]{2}(?:-[A-Za-z]{2})?)-([0-9a-f]{8})\.jpg\z", RegexOptions.ECMAScript);
 
-    /// <summary>The settings of the owner's card. ponytail: the default card until #1961's `Store.HarvestCardOf` replaces this.</summary>
-    internal Func<long, HarvestCardSettings> CardSettingsOf { get; set; } = _ => HarvestCardSettings.Default;
-
     /// <summary>The language of the card's texts a request asks for (`lang`: the launcher's code or the game's): a code of <see cref="MissionTexts.Languages"/>, else `en`.</summary>
     static string CardLanguage(string? tag) => MissionTexts.Code(tag) ?? "en";
 
@@ -29,9 +26,9 @@ public sealed partial class State
 
     /// <summary>What the card of the account's pictures is made of besides the picture: its settings, the language, the owner's handle, units, time zone and date format. 16 hex digits; a change of any of them is a new key, so a copy
     /// made under the old one is never served.</summary>
-    string CardKey(long account, string lang) =>
+    string CardKey(long account, string lang, HarvestCardSettings settings) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{CardSettingsOf(account).ToJson().ToJsonString()}|{lang}|{Store.HandleOf(account)}|{Store.UsesImperial(account)}|{Store.DateFormatOf(account)}|{Store.TimeZoneOf(account)}|1")))[..16];
+            $"{settings.ToJson().ToJsonString()}|{lang}|{Store.HandleOf(account)}|{Store.UsesImperial(account)}|{Store.DateFormatOf(account)}|{Store.TimeZoneOf(account)}|2")))[..16];
 
     static string CardLinkName(string mac, string lang, string key) => $"{CardPrefix}{mac}-{lang}-{key[..8]}.jpg";
 
@@ -56,12 +53,12 @@ public sealed partial class State
         var id = hit.Id;
         // a picture whose kill is gone from the gallery (rescored out, disqualified) has no card, whatever copy is stored
         if (OwnRows(owner, null, kills: true, thumbnails: false).FirstOrDefault(r => (long)r.Row["id"]! == id).Row?["kill"] is not JsonValue killId) return (404, null);
-        var key = CardKey(owner, lang);
+        var settings = Store.HarvestCardOf(owner);
+        var key = CardKey(owner, lang, settings);
         if (m.Groups[3].Value != key[..8]) return (301, Encoding.UTF8.GetBytes($"{PHOTO_PREFIX}{owner}/{CardLinkName(m.Groups[1].Value, lang, key)}"));
         var copy = $"{CardPrefix}{id}-{lang}-{key}.jpg";
         if (Photos.Read(owner, copy) is { } kept) return (200, kept);
         if (PublicSheet(owner, (long)killId) is not { } sheet || Photos.Read(owner, file) is not { } original) return (404, null);
-        var settings = CardSettingsOf(owner);
         var drawn = HarvestCardPainter.Draw(original, settings, CardLines(owner, sheet, settings, lang), out var retry);
         if (retry) return (503, null);
         if (drawn is null) return (200, original);
@@ -83,27 +80,30 @@ public sealed partial class State
             Photos.Delete(account, name);
     }
 
-    /// <summary>The card's texts of a kill's sheet (<see cref="PublicSheet"/>), in the order of the settings' fields, in the owner's language and units; a field the kill has nothing for (no score, no organ hit) is left out. The words are the website's: the species, the reserve and
-    /// the items in English as the sheet has them, the organs in the language.</summary>
-    internal List<string> CardLines(long owner, JsonObject sheet, HarvestCardSettings settings, string lang)
+    [GeneratedRegex(@"\s*\([^()]*\)\s*$")]
+    private static partial Regex ShotCoordinates();
+
+    /// <summary>The lines of a kill's sheet (<see cref="PublicSheet"/>), in the order of the settings' fields, in the owner's language and units: the website's `HarvestCardLines` (the viewer's card, #1961) with the same labels and value formats. A field the kill has
+    /// nothing for (no score, no organ hit) is left out. The species and the labels are the website's texts in the language, the weapon, the ammunition and the reserve the sheet's English.</summary>
+    internal List<CardLine> CardLines(long owner, JsonObject sheet, HarvestCardSettings settings, string lang)
     {
         var imperial = Store.UsesImperial(owner);
-        string Number(double v, string format) => v.ToString(format, CultureInfo.InvariantCulture);
+        static string N(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
         double Real(string key) => Py.IsNum(sheet[key]) ? Py.D(sheet[key]) : 0;
         string Text(string key) => sheet[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
-        string? Field(string field)
+        string? Value(string field)
         {
             switch (field)
             {
                 case "species":
-                    return Text("species") + (Text("gender") switch { "male" => " (M)", "female" => " (F)", _ => "" });
+                    return CardTexts.Species(lang, Text("species")) + (Text("gender") switch { "male" => " (M)", "female" => " (F)", _ => "" });
                 case "score":
-                    return sheet["hasScore"]?.GetValue<bool>() == true ? Number(Real("score"), "0.0000") : null;
+                    return sheet["hasScore"]?.GetValue<bool>() == true ? Real("score").ToString("0.0000", CultureInfo.InvariantCulture) : null;
                 case "weapon":
-                    return Text("weapon") is { Length: > 0 } weapon ? weapon + (Text("ammo") is { Length: > 0 } ammo ? " · " + ammo : "") : null;
+                    return Text("weapon") is { Length: > 0 } weapon ? Text("ammo") is { Length: > 0 } ammo ? $"{weapon} / {ammo}" : weapon : null;
                 case "distance":
                     var m = Real("distanceM");
-                    return m <= 0 ? null : imperial ? $"{Number(m * 1.09361, "0.00")}yd ({Number(m, "0.00")}m)" : $"{Number(m, "0.00")}m ({Number(m * 3.28084, "0.00")}ft)";
+                    return m <= 0 ? null : imperial ? $"{N(m * Yards)} yd" : $"{N(m)} m";
                 case "organs":
                     var organs = (sheet["shotRows"] as JsonArray ?? []).OfType<JsonObject>().SelectMany(r => r["organKeys"] as JsonArray ?? []).Select(k => (string)k!).Distinct()
                         .Select(k => CardTexts.Organ(lang, k)).Where(t => t is not null).ToList();
@@ -111,19 +111,21 @@ public sealed partial class State
                 case "shooter":
                     return Store.HandleOf(owner);
                 case "reserve":
-                    var place = Text("shotLocation");  // "<reserve> (<x>, <z>)"
-                    return place.LastIndexOf(" (", StringComparison.Ordinal) is > 0 and var at ? place[..at] : place is "" ? null : place;
+                    return ShotCoordinates().Replace(Text("shotLocation"), "");  // "<reserve> (<x>, <z>)"
                 case "date":
                     return Real("when") > 0 ? CardDate((long)Real("when"), Store.TimeZoneOf(owner)).ToString(Store.DateFormatOf(owner), CultureInfo.InvariantCulture) : null;
                 case "weight":
                     var kg = Real("weightKg");
-                    return kg <= 0 ? null : imperial ? $"{Number(kg * 2.20462, "0.0")} lbs ({Number(kg, "0.000")} kg)" : $"{Number(kg, "0.000")} kg ({Number(kg * 2.20462, "0.0")} lbs)";
+                    return kg <= 0 ? null : imperial ? $"{N(kg * Pounds)} lbs" : $"{N(kg)} kg";
                 default:
                     return null;
             }
         }
-        return [.. settings.Fields.Select(Field).OfType<string>().Where(t => t != "")];
+        return [.. settings.Fields.Select(k => new CardLine(k, CardTexts.Label(lang, k), Value(k) ?? "")).Where(l => l.Value.Length > 0)];
     }
+
+    // the client's conversions (`Fmt.Yards`, `Fmt.Pounds`)
+    const double Yards = 1.09361, Pounds = 2.20462;
 
     /// <summary>The moment in the owner's time zone; UTC for the browser's (empty) and for a name this machine has no zone for.</summary>
     static DateTime CardDate(long unix, string zone)
@@ -140,22 +142,53 @@ public sealed partial class State
     }
 }
 
-/// <summary>The words of the card the server has in the owner's language: the organs, as the website's `Sheet.animal_organ_*` texts (`card-organs.json`, made from `src/Ui/Strings*.resx`; a test keeps them equal).</summary>
+/// <summary>The words of the card the server has in the owner's language: the field labels, the species and the organs, as the website's `src/Ui/Strings*.resx` texts under their keys (`card-texts.json`; a test keeps them equal).</summary>
 static class CardTexts
 {
     static readonly Lazy<Dictionary<string, Dictionary<string, string>>> All = new(() =>
     {
-        using var stream = typeof(CardTexts).Assembly.GetManifestResourceStream("card-organs.json")!;
+        using var stream = typeof(CardTexts).Assembly.GetManifestResourceStream("card-texts.json")!;
         return JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream)!;
     });
 
+    // the species' English name -> its key, like the website's `Terms.Term(english)`
+    static readonly Lazy<Dictionary<string, string>> SpeciesKeys = new(() =>
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, text) in All.Value["en"])
+            if (key.StartsWith("Term.species.", StringComparison.Ordinal)) map.TryAdd(text, key);  // two species can share a name: the first wins, as the website's
+        return map;
+    });
+
     internal static Dictionary<string, Dictionary<string, string>> Table => All.Value;
+
+    // English where the language has none, as the website's localizer
+    static string? Get(string lang, string key) => All.Value.GetValueOrDefault(lang)?.GetValueOrDefault(key) ?? All.Value["en"].GetValueOrDefault(key);
+
+    /// <summary>The species in the language, as the sheet's English when it is no known species.</summary>
+    public static string Species(string lang, string english) => SpeciesKeys.Value.TryGetValue(english, out var key) ? Get(lang, key)! : english;
+
+    /// <summary>The name of a card field in the language (the card draws none before the species); the sheet's labels without their closing colon.</summary>
+    public static string Label(string lang, string field) => field switch
+    {
+        "species" => Get(lang, "Stat.Species")!,
+        "score" => Bare(Get(lang, "Sheet.trophy_score")!),
+        "weapon" => Get(lang, "Stat.Weapon")!,
+        "distance" => Get(lang, "Card.Distance")!,
+        "organs" => Get(lang, "Card.Organs")!,
+        "shooter" => Bare(Get(lang, "Sheet.score_hunter")!),
+        "reserve" => Get(lang, "Stat.Reserve")!,
+        "date" => Bare(Get(lang, "Sheet.score_harvest_time")!),
+        _ => Get(lang, "Stat.Weight")!,
+    };
+
+    static string Bare(string label) => label.TrimEnd(':', '\uFF1A', ' ', '\u00A0');
 
     /// <summary>The text of an organ key of the score sheet (`animal_organ_heart`; `animal_organ_spine:3` puts its number in the text) in the language, English where the language has none; null for a key that is none.</summary>
     public static string? Organ(string lang, string key)
     {
         var parts = key.Split(':');
-        var text = All.Value.GetValueOrDefault(lang)?.GetValueOrDefault(parts[0]) ?? All.Value["en"].GetValueOrDefault(parts[0]);
+        var text = Get(lang, "Sheet." + parts[0]);
         return text is null ? null : parts.Length > 1 ? text.Replace("{0}", parts[1], StringComparison.Ordinal) : text;
     }
 }

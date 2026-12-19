@@ -211,7 +211,7 @@ public sealed partial class State
             r["thumbnail"] = link;
             if (viewer != owner) continue;
             r["share"] = link;
-            if (r["kill"] is not null) r["cardShare"] = CardLink(owner, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(owner, cardLang));
+            if (r["kill"] is not null) r["cardShare"] = CardLink(owner, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(owner, cardLang, Store.HarvestCardOf(owner)));
         }
         return new JsonObject { ["page"] = page, ["pages"] = pages, ["total"] = all.Count, ["rows"] = new JsonArray([.. rows.Select(r => (JsonNode?)r.Row)]) };
     }

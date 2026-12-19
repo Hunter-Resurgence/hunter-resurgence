@@ -4,6 +4,9 @@ using SkiaSharp;
 
 namespace Resurgence.Server;
 
+/// <summary>One line of the card: its field's key, its label (empty for the species) and its value.</summary>
+internal readonly record struct CardLine(string Key, string Label, string Value);
+
 static class HarvestCardPainter
 {
     /// <summary>A picture larger than this is never decoded.</summary>
@@ -13,7 +16,7 @@ static class HarvestCardPainter
     /// <summary>The card's picture is at most this long: a share preview is shown small, and a 50-megapixel decode into a bitmap is not held for it.</summary>
     public const int MaxOutput = 2048;
 
-    /// <summary>The mark of a card that shows it (the client-side card's text, #1961).</summary>
+    /// <summary>The mark of a card that shows it (the website's, `HarvestCardLines.Mark`).</summary>
     const string MarkText = "Hunter Resurgence";
 
     // the upright Roboto subsets in the order a character is looked for: the first one that has its glyph draws it
@@ -27,8 +30,8 @@ static class HarvestCardPainter
     static readonly SemaphoreSlim Draws = new(2);
     static readonly TimeSpan WaitForADraw = TimeSpan.FromSeconds(10);
 
-    /// <summary>The picture with the card on it, a JPEG; null for bytes that are no JPEG this reads (not a JPEG, a side over 12,000 px, over 50 megapixels), and with `retry` for a draw that had to wait over 10 seconds for its turn or could not allocate (not the picture's fault: nothing is stored). `lines` are the card's texts in order (the first is the species); the settings' mark adds the server's name.</summary>
-    public static byte[]? Draw(byte[] jpeg, HarvestCardSettings settings, IReadOnlyList<string> lines, out bool retry)
+    /// <summary>The picture with the card on it, a JPEG; null for bytes that are no JPEG this reads (not a JPEG, a side over 12,000 px, over 50 megapixels), and with `retry` for a draw that had to wait over 10 seconds for its turn or could not allocate (not the picture's fault: nothing is stored). `lines` are the card's items in order; the settings' mark adds the server's name.</summary>
+    public static byte[]? Draw(byte[] jpeg, HarvestCardSettings settings, IReadOnlyList<CardLine> lines, out bool retry)
     {
         retry = false;
         if (jpeg.Length < 3 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF) return null;  // nothing else is decoded
@@ -70,91 +73,123 @@ static class HarvestCardPainter
         }
     }
 
-    static readonly Dictionary<string, float> Sizes = new() { ["small"] = 0.022f, ["medium"] = 0.03f, ["large"] = 0.042f };  // of the shorter side of the picture
+    // The layout of the website's card (`layoutCard` and `paintCard` of `shell.js`, #1961), item for item: sizes are fractions of the picture's width.
+    static readonly Dictionary<string, float> Sizes = new() { ["small"] = 0.0155f, ["medium"] = 0.0195f, ["large"] = 0.025f };
 
-    static void Paint(SKCanvas canvas, int width, int height, HarvestCardSettings s, IReadOnlyList<string> lines)
+    // an item of the card: a label and its value (the species has no label, is bigger and in the accent colour), or the mark; Lw the label's width with its gap, Vw the value's, squeezed to fit the card's width
+    sealed record Item(string Label, string Value, bool Species, bool Mark, float Lw, float Vw, float H)
     {
-        var mark = s.Mark ? MarkText : "";
-        if (lines.Count == 0 && mark == "") return;
-        var size = Math.Min(width, height) * Sizes.GetValueOrDefault(s.Size, Sizes["medium"]);
-        var (pad, gap, rowHeight) = (size * 0.6f, size * 0.8f, size * 1.35f);
-        var band = s.Place is "top-band" or "bottom-band";
-        var items = lines.Select((l, n) => (Text: l, Width: Width(l, size, bold: n == 0))).ToList();
-        var accent = Color(s.Colors.Accent);
-        var markWidth = mark != "" ? Width(mark, size * 0.8f, bold: false) : 0;
+        public float W => Lw + Vw;
+    }
 
-        // rows: a corner card has one field a row; a band flows its fields along the row and wraps
-        var rows = new List<List<(string Text, float Width)>>();
-        if (band)
-        {
-            var room = width - 2 * pad - markWidth - gap;
-            foreach (var item in items)
-            {
-                if (rows.Count == 0 || rows[^1].Sum(i => i.Width + gap) + item.Width > room) rows.Add([]);
-                rows[^1].Add(item);
-            }
-        }
-        else
-            rows.AddRange(items.Select(i => new List<(string, float)> { i }));
-        var markOnOwnRow = markWidth > 0 && !band;
-        var rowCount = rows.Count + (markOnOwnRow ? 1 : 0);
-        if (rowCount == 0) rowCount = 1;  // the mark alone, on a band
-        var innerWidth = band ? width - 2 * pad : Math.Max(items.Select(i => i.Width).DefaultIfEmpty(0).Max(), markOnOwnRow ? markWidth : 0);
-        var boxWidth = band ? width : innerWidth + 2 * pad;
-        var boxHeight = rowCount * rowHeight + 2 * pad - (rowHeight - size);
-        var margin = band ? 0 : size * 0.6f;
-        var left = s.Place.EndsWith("right", StringComparison.Ordinal) ? width - margin - boxWidth : margin;
-        var top = s.Place.StartsWith("top", StringComparison.Ordinal) ? margin : height - margin - boxHeight;
+    sealed record Layout(float U, float Pad, List<Item> Items, List<List<Item>>? Rows, float W, float H);
 
-        using (var fill = new SKPaint { Color = Color(s.Colors.Bg).WithAlpha((byte)Math.Round(255 * Math.Clamp(s.Opacity, 0, 1))), IsAntialias = true })
-            canvas.DrawRoundRect(left, top, boxWidth, boxHeight, band ? 0 : size * 0.4f, band ? 0 : size * 0.4f, fill);
-        var y = top + pad + size * 0.95f;  // the baseline of the first row
-        var first = true;
-        foreach (var row in rows)
+    static Layout Measure(int width, HarvestCardSettings s, IReadOnlyList<CardLine> lines, bool mark, float u)
+    {
+        var (pad, line) = (u * 0.8f, u * 1.4f);
+        var band = IsBand(s);
+        var maxW = band ? width - 2 * pad : width * 0.62f - 2 * pad;
+        var items = lines.Select(l =>
         {
-            var x = left + pad;
-            foreach (var (text, w) in row)
-            {
-                // the species, the first field, is the accent colour and heavier
-                Text(canvas, text, x, y, size, first ? accent : Color(s.Colors.Fg), bold: first);
-                first = false;
-                x += w + gap;
-            }
-            y += rowHeight;
+            var species = l.Key == "species";
+            var lw = species ? 0 : Width(l.Label, u) + u * 0.4f;
+            return new Item(species ? "" : l.Label, l.Value, species, false, lw, Math.Max(1, Math.Min(Width(l.Value, species ? u * 1.25f : u), maxW - lw)), species ? line * 1.25f : line);
+        }).ToList();
+        if (mark) items.Add(new Item("", MarkText, false, true, 0, Width(MarkText, u * 0.8f), line * 0.8f));
+        if (!band) return new Layout(u, pad, items, null, items.Max(i => i.W) + 2 * pad, items.Sum(i => i.H) + 2 * pad);
+        // the items flow across the band and wrap; the mark ends the last row
+        var rows = new List<List<Item>> { new() };
+        var x = 0f;
+        foreach (var item in items)
+        {
+            if (x > 0 && x + item.W > maxW) { rows.Add([]); x = 0; }
+            rows[^1].Add(item);
+            x += item.W + u * 1.4f;
         }
-        if (markWidth > 0)
+        return new Layout(u, pad, items, rows, width, rows.Sum(r => r.Max(i => i.H)) + 2 * pad);
+    }
+
+    static bool IsBand(HarvestCardSettings s) => s.Place.EndsWith("band", StringComparison.Ordinal);
+
+    static void Paint(SKCanvas canvas, int width, int height, HarvestCardSettings s, IReadOnlyList<CardLine> lines)
+    {
+        if (lines.Count == 0 && !s.Mark) return;
+        // the size is a fraction of the picture's width, then made smaller until the card fits the picture's height too (a very wide picture)
+        var u = width * Sizes.GetValueOrDefault(s.Size, Sizes["medium"]);
+        var layout = Measure(width, s, lines, s.Mark, u);
+        for (var i = 0; i < 8 && layout.H > height * 0.9f; i++)
         {
-            var markY = markOnOwnRow || rows.Count == 0 ? y : y - rowHeight;
-            Text(canvas, mark, band ? left + boxWidth - pad - markWidth : left + pad, markY, size * 0.8f, accent, bold: false);
+            u *= Math.Max(0.5f, height * 0.9f / layout.H * 0.98f);
+            layout = Measure(width, s, lines, s.Mark, u);
+        }
+        var (fg, accent) = (Color(s.Colors.Fg), Color(s.Colors.Accent));
+        void Draw(Item it, float x, float baseline)
+        {
+            if (it.Label != "") Text(canvas, it.Label, x, baseline, u, fg.WithAlpha(204), float.MaxValue);
+            Text(canvas, it.Value, x + it.Lw, baseline, it.Mark ? u * 0.8f : it.Species ? u * 1.25f : u, it.Species || it.Mark ? accent : fg, it.Vw);
+        }
+        using var fill = new SKPaint { Color = Color(s.Colors.Bg).WithAlpha((byte)Math.Round(255 * Math.Clamp(s.Opacity, 0, 1))), IsAntialias = true };
+        if (layout.Rows is { } rows)
+        {
+            var top = s.Place == "top-band" ? 0 : height - layout.H;
+            canvas.DrawRect(0, top, width, layout.H, fill);
+            var y = top + layout.Pad;
+            foreach (var row in rows)
+            {
+                var rowHeight = row.Max(i => i.H);
+                var x = layout.Pad;
+                foreach (var it in row)
+                {
+                    Draw(it, x, y + rowHeight * 0.75f);
+                    x += it.W + u * 1.4f;
+                }
+                y += rowHeight;
+            }
+            return;
+        }
+        var margin = u * 0.9f;
+        var left = s.Place.EndsWith("left", StringComparison.Ordinal) ? margin : width - margin - layout.W;
+        var boxTop = s.Place.StartsWith("top", StringComparison.Ordinal) ? margin : height - margin - layout.H;
+        canvas.DrawRoundRect(left, boxTop, layout.W, layout.H, u * 0.5f, u * 0.5f, fill);
+        var py = boxTop + layout.Pad;
+        foreach (var it in layout.Items)
+        {
+            Draw(it, left + layout.Pad, py + it.H * 0.75f);
+            py += it.H;
         }
     }
 
     // `#rrggbb` is checked where the settings are saved; a value that is none is the default's, never an exception on a public route
     static SKColor Color(string hex) => SKColor.TryParse(hex, out var c) ? c.WithAlpha(255) : SKColors.White;
 
-    static float Width(string text, float size, bool bold)
+    static float Width(string text, float size)
     {
         var total = 0f;
         foreach (var (run, face) in Runs(text))
         {
-            using var font = Font(face, size, bold);
+            using var font = Font(face, size);
             total += font.MeasureText(run);
         }
         return total;
     }
 
-    static void Text(SKCanvas canvas, string text, float x, float baseline, float size, SKColor color, bool bold)
+    // the text at `size`, squeezed horizontally to `maxWidth` when it is wider (the canvas does the same with `fillText`'s fourth argument)
+    static void Text(SKCanvas canvas, string text, float x, float baseline, float size, SKColor color, float maxWidth)
     {
+        var width = Width(text, size);
+        var scale = width > maxWidth ? maxWidth / width : 1f;
         using var paint = new SKPaint { Color = color, IsAntialias = true };
         foreach (var (run, face) in Runs(text))
         {
-            using var font = Font(face, size, bold);
+            using var font = Font(face, size);
+            var advance = font.MeasureText(run) * scale;
+            font.ScaleX = scale;
             canvas.DrawText(run, x, baseline, SKTextAlign.Left, font, paint);
-            x += font.MeasureText(run);
+            x += advance;
         }
     }
 
-    static SKFont Font(SKTypeface face, float size, bool bold) => new(face, size) { Embolden = bold, Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
+    static SKFont Font(SKTypeface face, float size) => new(face, size) { Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
 
     /// <summary>The text cut into runs, each in the first Roboto subset that has the glyphs of all its characters (a character no subset has stays in the run before it, drawn as that font's missing glyph).</summary>
     internal static IEnumerable<(string Run, SKTypeface Face)> Runs(string text)
