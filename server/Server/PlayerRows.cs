@@ -17,12 +17,12 @@ public static class PlayerRows
     /// <summary>Delete the account's profile rows (<see cref="ModelTables"/>: items, wallet, skills, profile, statistics, achievements, trophies,
     /// lodges, extras, loadouts, missions, challenges, and what was recorded as given: <see cref="GivenTables"/>) before a restore writes them again. keepPrizes: the caller keeps the wallet (writes it again), so
     /// `event_prizes` stays: the em$ it paid are in that wallet, and a second `admin event-prizes --apply` must not pay them again (it gives back a missing trophy only). Hunt history (events, expeditions, kills, harvests, photos,
-    /// messages, pending) and restore_audit stay, and so do the days of daily missions completed here (the calendar and streak are made again).</summary>
+    /// messages, pending) and restore_audit stay, and so do the days of daily missions completed here and the days counted for an event (the calendar and streak are made again).</summary>
     public static void ClearModel(Db con, bool keepPrizes = false)
     {
         foreach (var table in ModelTables.Concat(keepPrizes ? GivenTables.Where(t => t != "event_prizes") : GivenTables))
             con.Exec($"DELETE FROM {table} WHERE account_id = $a");
-        con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days')) WHERE account_id = $a");
+        con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days'), 'events', json_extract(body, '$.events')) WHERE account_id = $a");
     }
 
     /// <summary>guid comes from the zip; the client sees it as is. metadata carries anything else the item row has.</summary>
