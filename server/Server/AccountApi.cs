@@ -536,6 +536,28 @@ public static class AccountApi
             .WithDescription("Stored with the account, so it follows the player to another PC. The game's next connect carries `account.use_imperial` (1 or 0: it shows yards and pounds when non-zero), and `GET /auth/me` says it as `imperial`, the time zone as `timeZone` (empty: the browser's) and the date format as `dateFormat` (`yyyy-MM-dd`, `dd/MM/yyyy` or `MM/dd/yyyy`; the first until one is chosen) and the time format as `timeFormat` (`HH:mm` or `h:mm tt`, the first until one is chosen). Answers `{use_imperial, time_zone, date_format, time_format}`.")
             .Produces(200, contentType: "application/json");
 
+        group.MapGet("/harvest-card", (HttpContext ctx) => Account(ctx) is { } account
+                ? Json(200, state.Store.HarvestCardOf(account).ToJson())
+                : Refuse(401, "signed_out", "Sign in first."))
+            .WithName("AccountHarvestCard").WithSummary("The player's harvest card settings")
+            .WithDescription("`{fields, place, colors: {bg, fg, accent}, opacity, size, mark}` (docs/server.md, Harvest card): the default card until the player saved one.")
+            .Produces(200, contentType: "application/json");
+
+        group.MapPost("/harvest-card", async (HttpContext ctx) =>
+            {
+                if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync(), keepBlank: true);
+                if (form.TryGetValue("reset", out var reset) && reset[0] == "1") state.Store.SetHarvestCard(account, null);
+                else if (form.TryGetValue("card", out var card) && HarvestCardSettings.Parse(card[0]) is { } settings) state.Store.SetHarvestCard(account, settings);
+                else return Refuse(400, "invalid", "This needs card=<the settings as JSON>, or reset=1.");
+                return Json(200, state.Store.HarvestCardOf(account).ToJson());
+            })
+            .WithName("AccountHarvestCardSet").WithSummary("Save the harvest card (form `card`: the settings as JSON) or go back to the default one (form `reset=1`)")
+            .WithDescription("`card` is `{fields, place, colors: {bg, fg, accent}, opacity, size, mark}` with exactly these keys: `fields` the shown fields in their order (any of `species`, `score`, `weapon`, `distance`, `organs`, `shooter`, `reserve`, `date`, `weight`, none twice), "
+                             + "`place` (`bottom-left`, `bottom-right`, `top-left`, `top-right`, `top-band`, `bottom-band`), `colors` each `#rrggbb`, `opacity` 0 to 1, `size` (`small`, `medium`, `large`), `mark` true or false. Anything else is 400 `invalid` and nothing is stored. Answers like `GET /account/harvest-card`.")
+            .Produces(200, contentType: "application/json");
+
         group.MapGet("/rename", (HttpContext ctx) =>
             {
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
