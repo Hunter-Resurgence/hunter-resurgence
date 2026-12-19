@@ -108,23 +108,41 @@
   <data name="Events.Open" xml:space="preserve"><value>Öppna eventet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Öppna</value></data>
   <data name="Events.Until" xml:space="preserve"><value>till {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Fäll Halloween Feral Hogs i vilket reservat som helst, själv eller med vänner. Varje svin räknas för hela communityn. Nå {0} svin för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Fäll Halloween Feral Hogs i vilket reservat som helst, själv eller med vänner. Varje svin räknas för hela communityn. Nå {0} svin för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Communitymål</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} svin - {1} kvar till nästa nivå</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} svin - {1} kvar till nästa nivå</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Alla priser är nådda! De delas ut när eventet slutar.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} svin, totalt +{2} em$, lykta</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} svin, totalt +{2} em$, lykta</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>nådd</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lyktan ges inte: en högre nivå är nådd</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Fäll så många svin du kan!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} svin - {1} kvar för att kvalificera dig</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lyktan ges inte: en högre nivå är nådd</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Fäll så många svin du kan!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} svin - {1} kvar för att kvalificera dig</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificerad för communityns priser!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Topplista</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Din placering: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Du har ingen placering än.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Tävlingar</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Slutar {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Startar {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Uppdrag</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Fäll eventets djur i vilket av dess reservat som helst, själv eller med vänner. Varje fällning räknas för hela communityn. Nå {0} fällningar för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} fällningar - {1} till nästa nivå</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Fäll så många av eventets djur du kan!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} fällningar - {1} kvar för att kvalificera dig</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} fällningar, totalt +{2} em$, trofé</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>trofén delas inte ut: en högre nivå är nådd</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} fällningar</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Varje fällning bedöms efter den ammunition som är tillåten för arten.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Fäll Christmas Reindeer i Hemmeldal, själv eller med vänner. Varje ren räknas för hela communityn. Nå {0} renar för att kvalificera dig för communityns priser, som delas ut när eventet slutar.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} renar - {1} till nästa nivå</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Fäll så många julrenar du kan!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} renar - {1} kvar för att kvalificera dig</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} renar, totalt +{2} em$, trofé</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} renar</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Eventets butiksartiklar</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>I händelsens reservat är djuren besatta: de anfaller dig, och vanlig ammunition skrapar dem bara. Använd händelsens silverammunition. Där gör en enda träff med annan ammunition fällningen oetisk (diskvalificerad), även om silvret avslutar den, och det gäller alla besatta djur, även småvilt. Prärievargen och svartsvanshjorten i händelsens päls räknas också som besatta: de är inte segare, men bara silver är tillåtet på dem.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>I händelsens reservat är djuren besatta: de anfaller dig, och vanlig ammunition skrapar dem bara. Använd händelsens silverammunition. Där gör en enda träff med annan ammunition fällningen oetisk (diskvalificerad), även om silvret avslutar den, och det gäller alla besatta djur, även småvilt. Prärievargen och svartsvanshjorten i händelsens päls räknas också som besatta: de är inte segare, men bara silver är tillåtet på dem.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Stäng av ”Spela säsongshändelser” för att jaga de vanliga djuren från din nästa jakt. I flerspelarläge gäller värdens inställning.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Händelse pågår: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alla reservat</value></data>
@@ -503,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Priser</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofé</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ och en trofé</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ och {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ och en trofé</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ och en trofé</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Regler och villkor</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Arter: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Jaktområden: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>endast händelsevarianten</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Beskrivning</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Vapen</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Poängräkning</value></data>
@@ -519,6 +540,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Spelare</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Inga resultat att visa</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Pågående och kommande tävlingar</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Det finns inga tävlingar ännu.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Obegränsat deltagande: varje fällt djur som passar reglerna räknas av sig självt.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Öppet deltagande</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Ingen tävling har avslutats ännu.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Ej placerad</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du är inte placerad ännu. Ett fällt djur som passar reglerna sätter dig på listan.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Du deltog inte.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Du är på pallen.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du slutade på pallen.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Pallen börjar vid {0} (plats 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ingen har något resultat ännu. Det första fällda djuret som passar reglerna tar förstaplatsen.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ingen deltog.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Du</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Visa min plats ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommande</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Ditt resultat</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultat (lägst vinner)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Datum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Alla</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Pälsar: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Kön: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Hane</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Hona</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Alla vapen</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Endast {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Inga {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>bågar</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>armborst</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>gevär</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>hagelgevär</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistoler</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>mynningsladdare</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Högsta poäng</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Lägsta poäng</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Tyngsta djur</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Lättaste djur</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Längsta skott</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Närmaste skott</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Summan av dina {0} bästa fällda djur.</value></data>
   <data name="League.Title" xml:space="preserve"><value>COMMUNITY LEAGUE</value></data>
   <data name="League.P1" xml:space="preserve"><value>Välkommen till Hunter Resurgence Community League, som ersätter vårt nuvarande upplägg med helgtävlingar.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Varje fredag jagar du ett nytt djur i det angivna jaktområdet (djur som fälls utanför området räknas inte). Du har en hel vecka och 7 försök på dig att lämna in ett bidrag. Tävlingen aktiveras och inaktiveras som vanligt. Under veckan som ett djur jagas pausas alla ordinarie tävlingar för just det djuret. Och ja, rean pågår numera i en hel vecka. Belöningarna per ligatävling motsvarar de helgtävlingar de ersätter.</value></data>

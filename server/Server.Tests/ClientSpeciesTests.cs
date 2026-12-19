@@ -349,7 +349,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Rejects("[]");
         Rejects("[-1]");
         Rejects("\"5\"");
-        Assert.Equal([4, 5, 7], EventFacts().ClientSpecies[64].Reserves);
+        var shipped = EventFacts().ClientSpecies;  // the game's reserve numbers (catalogue id minus 1)
+        Assert.Equal("5,9 4,5,7 -", string.Join(" ", new[] { 63, 64, 62 }.Select(id => shipped[id].Reserves is { } r ? string.Join(",", r) : "-")));
     }
 
     string hostSession = "";  // the session token of the last host

@@ -140,24 +140,27 @@ public static class ServerApp
         // the account's own pages (/account/) keep and delete files in the work folder; offline or without one they are off
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
-            var up = o.Game.Cfg;
             state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
-            var uploads = new Uploads(state, o.WorkDir)
-            {
-                Alert = text => Alerts.Review(up, text), Pictures = PictureLinks.FromCfg(up),
-                AccountFiles = (int?)(long?)up["upload_account_files"] ?? Uploads.AccountFilesDefault,
-                AccountBytes = (long?)up["upload_account_bytes"] ?? Uploads.AccountBytesDefault,
-                TotalBytes = (long?)up["upload_total_bytes"] ?? Uploads.TotalBytesDefault,
-                MinFreeBytes = (long?)up["upload_min_free_bytes"] ?? Uploads.MinFreeBytesDefault,
-            };
+            var uploads = new Uploads(state, o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text) };
             builder.Services.AddSingleton(uploads);
-            builder.Services.AddSingleton(new ProblemReports(state, o.WorkDir)
+            var reports = new ProblemReports(state, o.WorkDir)
             {
-                Alert = (account, handle, reference, trigger, bytes) => Alerts.ProblemReport(up, account, handle, reference, trigger, bytes),
-                MinFreeBytes = uploads.MinFreeBytes, FreeBytes = uploads.FreeBytes,
-            });
+                Alert = (account, handle, reference, trigger, bytes) => Alerts.ProblemReport(o.Game.Cfg, account, handle, reference, trigger, bytes), FreeBytes = uploads.FreeBytes,
+            };
+            builder.Services.AddSingleton(reports);
             // the operator's archive of public profiles to claim (Settings sets archive_db; tests leave it out and put archive.db in the work folder)
-            builder.Services.AddSingleton(new Claims(state, new Archive((string?)o.Game.Cfg["archive_db"] ?? Path.Combine(o.WorkDir, "archive.db")), o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text), Signup = text => Alerts.Signup(o.Game.Cfg, text), Pictures = PictureLinks.FromCfg(o.Game.Cfg) });
+            var claims = new Claims(state, new Archive((string?)o.Game.Cfg["archive_db"] ?? Path.Combine(o.WorkDir, "archive.db")), o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text), Signup = text => Alerts.Signup(o.Game.Cfg, text) };
+            builder.Services.AddSingleton(claims);
+            void Limits(System.Text.Json.Nodes.JsonObject up)  // at the start and at every change of the file
+            {
+                uploads.AccountFiles = (int?)(long?)up["upload_account_files"] ?? Uploads.AccountFilesDefault;
+                uploads.AccountBytes = (long?)up["upload_account_bytes"] ?? Uploads.AccountBytesDefault;
+                uploads.TotalBytes = (long?)up["upload_total_bytes"] ?? Uploads.TotalBytesDefault;
+                reports.MinFreeBytes = uploads.MinFreeBytes = (long?)up["upload_min_free_bytes"] ?? Uploads.MinFreeBytesDefault;
+                (uploads.Pictures, claims.Pictures) = (PictureLinks.FromCfg(up), PictureLinks.FromCfg(up));
+            }
+            Limits(o.Game.Cfg);
+            o.Game.Reloaded += Limits;
         }
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi("game", d =>

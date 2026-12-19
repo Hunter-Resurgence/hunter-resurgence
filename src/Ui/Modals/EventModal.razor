@@ -32,8 +32,8 @@
             <button type="button" class="close" aria-label="@L["Alert.Close"]" @onclick="Modal.Close">&times;</button>
             <div class="intro">
                 <h1 id="event-title" class="visually-hidden">@panel.Title</h1>
-                <p class="until">@L["Events.Until", Fmt.Date(Fmt.Local(panel.End.UtcDateTime, Zone), DateFormat)]</p>
-                @if (panel.Campaign is { } c) { <p>@L["Events.Rule", c.Qualify.ToString("N0")]</p> }
+                <p class="until">@L["Events.Until", Fmt.Zoned(panel.End.UtcDateTime, Zone, DateFormat, TimeFormat)]</p>
+                @if (panel.Campaign is { } c) { <p>@T("Rule", c.Qualify.ToString("N0"))</p> }
             </div>
         </header>
         <div class="content">
@@ -46,9 +46,9 @@
                         {
                             total += t.Em;  // what the player gets when the community reaches this level: the em$ of every level up to it (the lantern is the highest level's only)
                             var replaced = t.Reached && i < top - 1;
-                            var tip = L["Events.TierTip", t.Level, t.Min.ToString("N0"), total.ToString("N0")].Value;
+                            var tip = T("TierTip", t.Level, t.Min.ToString("N0"), total.ToString("N0")).Value;
                             var label = t.Reached ? $"{tip} ({L["Events.TierReached"]})" : tip;
-                            if (replaced) label += $" ({L["Events.TierReplaced"]})";
+                            if (replaced) label += $" ({T("TierReplaced")})";
                             <li class="tier @(t.Reached ? "reached" : "") @(replaced ? "replaced" : "")" data-tip="@tip">
                                 <AssetSlot Name="@t.Trophy" Width="128" Height="128" />
                                 <span class="min">@t.Min.ToString("N0")</span>
@@ -59,16 +59,16 @@
                     </ol>
                     <div class="bar" role="progressbar" aria-valuenow="@(Fmt.Num(Fill(campaign), "0.##"))" aria-valuemin="0" aria-valuemax="100">
                         <i style="width:@(Fmt.Num(Fill(campaign), "0.##"))%"></i>
-                        <p class="line">@(Next(campaign) is { } next ? L["Events.CommunityLine", campaign.Community.ToString("N0"), (next.Min - campaign.Community).ToString("N0")] : L["Events.AllReached"])</p>
+                        <p class="line">@(Next(campaign) is { } next ? T("CommunityLine", campaign.Community.ToString("N0"), (next.Min - campaign.Community).ToString("N0")) : L["Events.AllReached"])</p>
                     </div>
                 </section>
                 <section class="own" aria-labelledby="event-bring">
-                    <h2 id="event-bring">@L["Events.Bring"]</h2>
+                    <h2 id="event-bring">@T("Bring")</h2>
                     <div class="bar" role="progressbar" aria-valuenow="@Own(campaign)" aria-valuemin="0" aria-valuemax="100">
                         <i style="width:@(Own(campaign))%"></i>
-                        <p class="line">@(campaign.Qualified ? L["Events.Qualified"] : L["Events.OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")])</p>
+                        <p class="line">@(campaign.Qualified ? L["Events.Qualified"] : T("OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")))</p>
                     </div>
-                    <p class="note">@L["Events.Ammo"]@if (status is { Locked: false }) { <text> @L["Events.AmmoOff"]</text> }</p>
+                    <p class="note">@T("Ammo")@if (status is { Locked: false }) { @(" " + L["Events.AmmoOff"].Value) }</p>
                 </section>
             }
             @if (status is { Locked: true }) { <EventSwitch State="status" Line="false" /> }  @* also for an event without a campaign *@
@@ -98,6 +98,38 @@
                     }
                 </section>
             }
+            @if (panel.Competitions is { Count: > 0 } competitions)
+            {
+                <section class="comps" aria-labelledby="event-comps">
+                    <h2 id="event-comps" class="title">@L["Events.Competitions"]</h2>
+                    @foreach (var comp in competitions)
+                    {
+                        <article class="comp">
+                            <h3><a href="/competitions/details/@comp.Id" @onclick="Modal.Close">@comp.Name</a></h3>
+                            @if (comp.Running)
+                            {
+                                <p class="desc">@L["Events.CompEnds", Fmt.ClockLong(comp.Until.UtcDateTime, Zone, DateFormat, TimeFormat)]</p>
+                                <p class="place">@(comp.Own is { } mine ? L["Events.CompOwn", mine.Rank, mine.Value] : L["Events.NoRank"])</p>
+                                @if (comp.Top.Count > 0)
+                                {
+                                    <ol class="top">
+                                        @foreach (var t in comp.Top)
+                                        {
+                                            <li value="@t.Rank">
+                                                <span class="n">@t.Rank</span>
+                                                <AssetSlot Name="@t.Avatar" Width="40" Height="40" Class="avatar" Alt="" />
+                                                <a href="/profile/@t.Handle" @onclick="Modal.Close">@t.Handle</a>
+                                                <span class="count">@t.Value</span>
+                                            </li>
+                                        }
+                                    </ol>
+                                }
+                            }
+                            else { <p class="desc">@L["Events.CompStarts", Fmt.ClockLong(comp.From.UtcDateTime, Zone, DateFormat, TimeFormat)]</p> }
+                        </article>
+                    }
+                </section>
+            }
             @if (panel.Campaign is { } c2)
             {
                 <section class="board" aria-labelledby="event-board">
@@ -111,7 +143,7 @@
                                     <span class="n">@row.Rank</span>
                                     <AssetSlot Name="@(row.Avatar ?? "avatar-default")" Width="50" Height="50" Class="avatar" />
                                     <a href="/profile/@row.Handle" @onclick="Modal.Close">@row.Handle</a>
-                                    <span class="count">@L["Events.Hogs", row.Count.ToString("N0")]</span>
+                                    <span class="count">@T("Count", row.Count.ToString("N0"))</span>
                                 </li>
                             }
                         </ol>
@@ -135,7 +167,10 @@
     /// <summary>The zone the times are shown in (<see cref="Fmt.Zone"/>, cascaded by the shell); UTC without one.</summary>
     [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
     [CascadingParameter(Name = "DateFormat")] string? DateFormat { get; set; }
-    EventPanelData? panel;
+    [CascadingParameter(Name = "TimeFormat")] string? TimeFormat { get; set; }
+    EventPanelData? panel { get => shown; set { shown = value; eventKey = value is null ? "" : System.Text.RegularExpressions.Regex.Replace(value.Name, @"_\d+$", ""); } }
+    EventPanelData? shown;
+    string eventKey = "";  // the event's name without its trailing year, read once per panel
     SeasonalEvents? off;  // the setting of a player who does not play events
     bool boardOpen = true;
 
@@ -164,6 +199,13 @@
         if (disposed) return;
         status = read;
         await InvokeAsync(StateHasChanged);
+    }
+
+    /// <summary>A text of the running event: <c>Events.&lt;event&gt;.&lt;key&gt;</c> (the event's name without its year, "halloween_2026" is "halloween"), else the neutral <c>Events.&lt;key&gt;</c> (no species, no silver).</summary>
+    LocalizedString T(string key, params object[] args)
+    {
+        var own = L[$"Events.{eventKey}.{key}", args];
+        return own.ResourceNotFound ? L[$"Events.{key}", args] : own;
     }
 
     /// <summary>"halloween_2026" reads "Halloween 2026".</summary>
@@ -213,7 +255,7 @@
 
     static CampaignTier? Next(EventCampaign c) => c.Tiers.FirstOrDefault(t => !t.Reached);
 
-    /// <summary>The community bar in percent: each level reached is one equal share of the bar, plus the part of the next share the hogs between the last level and the next one make.</summary>
+    /// <summary>The community bar in percent: each level reached is one equal share of the bar, plus the part of the next share the kills between the last level and the next one make.</summary>
     static double Fill(EventCampaign c)
     {
         var reached = c.Tiers.Count(t => t.Reached);

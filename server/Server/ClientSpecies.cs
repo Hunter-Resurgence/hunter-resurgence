@@ -30,6 +30,9 @@ public sealed partial class State
     /// <summary>Whether the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>) is a launch whose game the launcher reported to have the client-side species.</summary>
     public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.TryGetValue((account, launch), out var report) && report.Ok;
 
+    /// <summary>Whether the account's newest launch report says its game has the client-side species: what a page that belongs to no launch (the daily mission's pick) can ask.</summary>
+    public bool AccountHasSpeciesContent(long account) => speciesContent.Where(r => r.Key.Account == account).OrderByDescending(r => r.Value.At).Select(r => r.Value.Ok).FirstOrDefault();
+
     /// <summary>The content packages' folder (`<data_dir>/content`), where <see cref="ContentRecord"/> reads the list the server published; null where the server has none.</summary>
     public ContentFolder? Content { get; set; }
 
@@ -103,9 +106,9 @@ public sealed partial class State
         return true;
     }
 
-    /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> hands the game the event's content: the event runs and has content, and covers the reserve or draws one of its client species there.</summary>
-    bool SendsContent(string sent, int reserve) =>
-        Seasonal is { } e && e.Name == sent && facts.NeedsContent(sent) && (e.Covers(reserve) || facts.ClientSpecies.Values.Any(v => v.Event == sent && Shows(e, v, reserve)));
+    /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> (the hunt's, <see cref="EventOf"/>) hands the game the event's content: the event has content and covers the reserve or draws one of its client species there.</summary>
+    bool SendsContent(SeasonalEvent? sent, int reserve) =>
+        sent is not null && facts.NeedsContent(sent.Name) && (sent.Covers(reserve) || facts.ClientSpecies.Values.Any(v => v.Event == sent.Name && Shows(sent, v, reserve)));
 
     /// <summary>Whether the client species <paramref name="v"/> of the event <paramref name="e"/> is drawn on the game's reserve number <paramref name="reserve"/>: its own list (`reserves`), else the event's reserves.</summary>
     static bool Shows(SeasonalEvent e, Facts.Variant v, int reserve) => v.Reserves is { } own ? own.Contains(reserve) : e.Covers(reserve);
@@ -113,11 +116,9 @@ public sealed partial class State
     /// <summary>What the connect of a game that has the species of the event <paramref name="sent"/> (the event the hunt sent, `EventDecision.Sent`) on the game's reserve number <paramref name="reserve"/> adds: per species of
     /// <see cref="Facts.ClientSpecies"/> of that event drawn on that reserve (<see cref="Shows"/>), the entries of its base species in every per-species list (licences, senses, skills, permitted ammunition, the species row), and the base species' populations as its own type's.
     /// The lists up to its id are filled with the base's entry (the ids between are species the game does not spawn).</summary>
-    void AddClientSpecies(JsonObject reply, string sent, int reserve)
+    void AddClientSpecies(JsonObject reply, SeasonalEvent sent, int reserve)
     {
-        if (Seasonal is not { } seasonal || seasonal.Name != sent)
-            return;
-        foreach (var v in facts.ClientSpecies.Values.Where(v => v.Event == sent && Shows(seasonal, v, reserve)))
+        foreach (var v in facts.ClientSpecies.Values.Where(v => v.Event == sent.Name && Shows(sent, v, reserve)))
         {
             var (slot, source) = ((int)v.Id, (int)v.Base);
             foreach (var list in new[] { reply["ethical"], reply["global"]?["hearing"], reply["global"]?["smell"], reply["global"]?["vision"], reply["skills"]?["spotting"], reply["skills"]?["tracking"] })

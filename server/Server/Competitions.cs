@@ -1,0 +1,503 @@
+// The operator's competitions (docs/server.md#competitions): settings.json `competitions`, read again within 5 s of a change of the file (GmBonusWatch). Every harvest that the species boards count and that fits a
+// competition's rule and window counts for its hunter, with no sign-up: the rows are kept in `competition_entries` by the aggregate mechanism (Aggregates.cs), so a rescore, a disqualification, hiding a harvest, a ban, a
+// multiplayer credit, a restore or a claim keep them right. The board, the reads and the event panel are queries over that table; `admin competition-prizes` pays the places after the end.
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Resurgence.Server;
+
+/// <summary>What a place wins: em$, gm$ and the name of its trophy picture (null: no trophy).</summary>
+public sealed record CompetitionPrize(int Place, long Em, long Gm, string? Trophy);
+
+/// <summary>One weapon of a rule's `weapons` list: a category (<see cref="Competition.Categories"/>) or an item id.</summary>
+public sealed record WeaponPick(string? Category, long? Item);
+
+/// <summary>What counts: the base species (a non-typical rack, species + 100, counts for it), the client-side species of the harvest's content record (null: any, none included), the coats, the gender (0 male, 1 female),
+/// the reserves (empty: any), the weapons of the killing hit to include (empty: any) and to exclude, the metric (`score`, `weight` in kg, `distance` in m), the order (lowest first or highest first) and how many of a hunter's
+/// best kills are summed (1: the best one).</summary>
+public sealed record CompetitionRule(long Species, long? ClientSpecies, long[] Coats, long? Gender, long[] Reserves, WeaponPick[] Include, WeaponPick[] Exclude, string Metric, bool Lowest, int Take, bool Sum);
+
+/// <summary>A competition of settings.json `competitions`: `From` and `Until` are Unix seconds (`Until` excluded), `RuleJson` the rule as it is in the file. <see cref="Included"/> and <see cref="Excluded"/> are the weapon
+/// item ids the rule's weapons stand for, set by <see cref="State.LoadCompetitions"/> (Included null: any weapon). <see cref="VisibleFrom"/> (Unix seconds, null: always) hides it from every read, the event panel and the game's notice
+/// until that time; it does not shape the rows, so it is not in the <see cref="Fingerprint"/>.</summary>
+public sealed record Competition(long Id, string Name, long From, long Until, CompetitionRule Rule, CompetitionPrize[] Prizes, string RuleJson)
+{
+    public const long MinId = 1_000_000;
+
+    public static readonly string[] Categories = ["bow", "crossbow", "rifle", "shotgun", "handgun", "muzzleloader"];
+
+    public long? VisibleFrom { get; init; }
+    public HashSet<long>? Included { get; init; }
+    public HashSet<long> Excluded { get; init; } = [];
+
+    static readonly Regex TrophyName = new("^[a-z0-9_]{1,64}$", RegexOptions.CultureInvariant);
+
+    /// <summary>`competitions` of settings.json: none for null; InvalidDataException says what is wrong, naming the competition.</summary>
+    public static Competition[] Parse(JsonNode? node)
+    {
+        if (node is null) return [];
+        var rows = node as JsonArray ?? throw new InvalidDataException("competitions: a list of competitions");
+        var list = new List<Competition>();
+        for (var n = 0; n < rows.Count; n++)
+        {
+            var where = $"competitions[{n}]";
+            var o = rows[n] as JsonObject ?? throw new InvalidDataException($"{where}: an object");
+            Keys(o, where, "id", "name", "from", "until", "visible_from", "rule", "prizes");
+            var id = Whole(o["id"]) is { } i && i >= MinId ? i : throw new InvalidDataException($"{where}.id: a whole number, at least {MinId}");
+            where = $"competitions[{n}] (id {id})";
+            if (list.Any(c => c.Id == id)) throw new InvalidDataException($"{where}.id: used by another competition");
+            var name = o["name"] is JsonValue nv && nv.TryGetValue<string>(out var text) && text.Trim().Length is > 0 and <= 80 ? text.Trim() : throw new InvalidDataException($"{where}.name: a text of 1 to 80 characters");
+            if (list.Any(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase))) throw new InvalidDataException($"{where}.name: used by another competition");
+            var from = Time(o, "from", where);
+            var until = Time(o, "until", where);
+            if (until <= from) throw new InvalidDataException($"{where}.until: must be after from");
+            var visibleFrom = o["visible_from"] is null ? (long?)null : VisibleFromTime(o["visible_from"], where, from);
+            if (visibleFrom > until) throw new InvalidDataException($"{where}.visible_from: must not be after until");
+            var r = o["rule"] as JsonObject ?? throw new InvalidDataException($"{where}.rule: an object");
+            var rw = $"{where}.rule";
+            Keys(r, rw, "species", "client_species", "coats", "gender", "reserves", "weapons", "metric", "order", "pick");
+            var species = Whole(r["species"]) is { } s && s is >= 0 and < 100 ? s : throw new InvalidDataException($"{rw}.species: a base species id (0 to 99)");
+            long? client = r["client_species"] is null ? null : Whole(r["client_species"]) is { } cs && cs is >= 0 and < 100 ? cs : throw new InvalidDataException($"{rw}.client_species: a species id (0 to 99)");
+            long? gender = r["gender"] switch
+            {
+                null => null,
+                JsonValue g when g.TryGetValue<string>(out var gt) && gt is "male" or "female" => gt == "male" ? 0 : 1,
+                _ => throw new InvalidDataException($"{rw}.gender: \"male\" or \"female\""),
+            };
+            WeaponPick[] include = [], exclude = [];
+            if (r["weapons"] is { } wn)
+            {
+                var w = wn as JsonObject ?? throw new InvalidDataException($"{rw}.weapons: an object {{\"include\": [...], \"exclude\": [...]}}");
+                Keys(w, $"{rw}.weapons", "include", "exclude");
+                include = Weapons(w["include"], $"{rw}.weapons.include");
+                exclude = Weapons(w["exclude"], $"{rw}.weapons.exclude");
+            }
+            var metric = r["metric"] is JsonValue mv && mv.TryGetValue<string>(out var m) && m is "score" or "weight" or "distance" ? m : throw new InvalidDataException($"{rw}.metric: \"score\", \"weight\" or \"distance\"");
+            var lowest = r["order"] switch
+            {
+                null => false,
+                JsonValue ov when ov.TryGetValue<string>(out var ot) && ot is "highest" or "lowest" => ot == "lowest",
+                _ => throw new InvalidDataException($"{rw}.order: \"highest\" or \"lowest\""),
+            };
+            var (take, sum) = r["pick"] switch
+            {
+                null => (1, false),
+                JsonObject { Count: 1 } p when Whole(p["best"]) == 1 => (1, false),
+                JsonObject { Count: 1 } p when Whole(p["sum"]) is { } k && k is >= 1 and <= 50 => ((int)k, true),
+                _ => throw new InvalidDataException($"{rw}.pick: {{\"best\": 1}} or {{\"sum\": N}} (N from 1 to 50)"),
+            };
+            var prizes = new List<CompetitionPrize>();
+            if (o["prizes"] is { } pn)
+            {
+                var pa = pn as JsonArray ?? throw new InvalidDataException($"{where}.prizes: a list of places");
+                foreach (var (p, k) in pa.Select((p, k) => (p, k)))
+                {
+                    var pw = $"{where}.prizes[{k}]";
+                    var po = p as JsonObject ?? throw new InvalidDataException($"{pw}: an object");
+                    Keys(po, pw, "place", "em", "gm", "trophy");
+                    var place = Whole(po["place"]) is { } pl && pl is >= 1 and <= 3 ? (int)pl : throw new InvalidDataException($"{pw}.place: 1, 2 or 3");
+                    if (prizes.Any(x => x.Place == place)) throw new InvalidDataException($"{pw}.place: given twice");
+                    long Amount(string key) => po[key] is null ? 0 : Whole(po[key]) is { } a && a >= 0 ? a : throw new InvalidDataException($"{pw}.{key}: a whole number, 0 or more");
+                    string? trophy = po["trophy"] is null ? null
+                        : po["trophy"] is JsonValue tv && tv.TryGetValue<string>(out var t) && TrophyName.IsMatch(t) ? t : throw new InvalidDataException($"{pw}.trophy: a picture name of lower-case letters, digits and _");
+                    prizes.Add(new(place, Amount("em"), Amount("gm"), trophy));
+                }
+            }
+            list.Add(new(id, name, from, until,
+                new(species, client, r["coats"] is null ? [] : Ids(r["coats"], $"{rw}.coats"), gender, r["reserves"] is null ? [] : Ids(r["reserves"], $"{rw}.reserves"), include, exclude, metric, lowest, take, sum),
+                [.. prizes.OrderBy(p => p.Place)], r.ToJsonString())
+            { VisibleFrom = visibleFrom });
+        }
+        return [.. list];
+    }
+
+    static void Keys(JsonObject o, string where, params string[] known)
+    {
+        if (o.Select(kv => kv.Key).FirstOrDefault(k => !known.Contains(k)) is { } unknown) throw new InvalidDataException($"{where}.{unknown}: not a key of it ({string.Join(", ", known)})");
+    }
+
+    static long? Whole(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var l) ? l : n is JsonValue d && d.TryGetValue<double>(out var x) && x == Math.Floor(x) && Math.Abs(x) < 1e15 ? (long)x : null;
+
+    static readonly Regex Before = new("^(0|([0-9]{1,6})([dhm]))\\z", RegexOptions.CultureInvariant);
+
+    /// <summary>`visible_from`: an ISO time, or how long before `from` it shows: "2d", "36h", "90m" (whole numbers), "0" for the start.</summary>
+    static long VisibleFromTime(JsonNode? n, string where, long from)
+    {
+        if (n is JsonValue v && v.TryGetValue<string>(out var t))
+        {
+            if (Before.Match(t) is { Success: true } m)
+                return from - (m.Groups[3].Value switch { "d" => 86400L, "h" => 3600L, "m" => 60L, _ => 0L }) * (m.Groups[2].Success ? long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) : 0);
+            if (DateTimeOffset.TryParseExact(t, "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)) return at.ToUnixTimeSeconds();
+        }
+        throw new InvalidDataException($"{where}.visible_from: an ISO time such as \"2026-12-20T13:00:00Z\", or how long before from it shows: \"2d\", \"36h\", \"90m\", \"0\" for the start");
+    }
+
+    static long Time(JsonObject o, string key, string where) =>
+        o[key] is JsonValue v && v.TryGetValue<string>(out var t) && RewardEvents.ParseTime(t) is { } at ? at : throw new InvalidDataException($"{where}.{key}: an ISO time such as \"2026-12-20T13:00:00Z\"");
+
+    static long[] Ids(JsonNode? n, string where) =>
+        n is JsonArray a && a.All(x => Whole(x) is >= 0) ? [.. a.Select(x => Whole(x)!.Value)] : throw new InvalidDataException($"{where}: a list of ids");
+
+    static WeaponPick[] Weapons(JsonNode? n, string where)
+    {
+        if (n is null) return [];
+        if (n is not JsonArray a) throw new InvalidDataException($"{where}: a list of categories ({string.Join(", ", Categories)}) and item ids");
+        return [.. a.Select(x => x is JsonValue v && v.TryGetValue<string>(out var c) && Categories.Contains(c) ? new WeaponPick(c, null)
+                                : Whole(x) is >= 0 and var id ? new WeaponPick(null, id)
+                                : throw new InvalidDataException($"{where}: a list of categories ({string.Join(", ", Categories)}) and item ids"))];
+    }
+
+    /// <summary>False before <see cref="VisibleFrom"/>: the competition counts its harvests but no player sees it.</summary>
+    public bool VisibleAt(double now) => VisibleFrom is not { } v || now >= v;
+
+    /// <summary>upcoming, running or ended at <paramref name="now"/>.</summary>
+    public string StateAt(double now) => now < From ? "upcoming" : now < Until ? "running" : "ended";
+
+    /// <summary>The value the harvest <paramref name="h"/> scores in this competition, or null when it does not count: its time is in the window, its species, client-side species, coat, gender, reserve and weapon fit the rule,
+    /// and the metric has a value above 0 (a missing or 0 value is no value, in either order).</summary>
+    internal double? Value(State.CompetitionHarvest h)
+    {
+        if (!FitsPage(h)) return null;
+        var rule = Rule;
+        if ((Included is not null || Excluded.Count > 0) && (h.Weapon is not { } weapon || Included is not null && !Included.Contains(weapon) || Excluded.Contains(weapon)))
+            return null;
+        var value = rule.Metric switch { "score" => h.Score, "weight" => h.Grams / 1000, _ => h.Cm / 100 };
+        return value > 0 && double.IsFinite(value) ? value : null;
+    }
+
+    /// <summary>The part of the rule the harvest page alone decides (the hits are read only for a harvest that passes it).</summary>
+    internal bool FitsPage(State.CompetitionHarvest h) =>
+        h.Ts >= From && h.Ts < Until && h.Species >= 0 && h.Species % 100 == Rule.Species
+        && (Rule.ClientSpecies is not { } client || h.ClientSpecies is { } hc && hc % 100 == client)
+        && (Rule.Coats.Length == 0 || Rule.Coats.Contains(h.Coat))
+        && (Rule.Gender is not { } gender || h.Gender == gender)
+        && (Rule.Reserves.Length == 0 || h.Reserve is { } reserve && Rule.Reserves.Contains(reserve));
+
+    /// <summary>The fingerprint of a list of competitions (<see cref="IAggregate.Fingerprint"/>): what shapes the rows, so a new, changed or removed definition refills `competition_entries`. Raise the version when what counts changes.</summary>
+    public static string Fingerprint(IEnumerable<Competition> list) =>
+        "competitions-1;" + string.Join('|', list.OrderBy(c => c.Id).Select(c => string.Join(';', c.Id, c.From, c.Until, c.RuleJson,
+            c.Included is null ? "any" : string.Join(',', c.Included.Order()), string.Join(',', c.Excluded.Order()))));
+
+    /// <summary>One hunter on a board: his value (the best, or the sum of his best N), the kill shown (the best) and the time the value was reached (the latest of the kills summed).</summary>
+    public sealed record Standing(long Account, string Handle, double Value, long Kill, long Ts);
+
+    /// <summary>The board of the rows (account, handle, kill, value, ts): per hunter the best kill, or the sum of the best N, by the rule's order (a tie of two kills goes to the earlier); then the hunters by value, a tie to the
+    /// earlier time, then to the lower account id.</summary>
+    public List<Standing> Board(IEnumerable<(long Account, string Handle, long Kill, double Value, long Ts)> rows)
+    {
+        var standings = rows.GroupBy(r => r.Account).Select(g =>
+        {
+            var picked = (Rule.Lowest ? g.OrderBy(r => r.Value) : g.OrderByDescending(r => r.Value)).ThenBy(r => r.Ts).ThenBy(r => r.Kill).Take(Rule.Take).ToList();
+            return new Standing(g.Key, picked[0].Handle, picked.Sum(r => r.Value), picked[0].Kill, picked.Max(r => r.Ts));
+        });
+        return [.. (Rule.Lowest ? standings.OrderBy(s => s.Value) : standings.OrderByDescending(s => s.Value)).ThenBy(s => s.Ts).ThenBy(s => s.Account)];
+    }
+}
+
+/// <summary>`competition_entries` (#1976): one row per (competition, account, kill) for every harvest that counts for a competition, with its value and time; the board ranks them (<see cref="Competition.Board"/>). A banned account
+/// has no rows, and neither has a kill or an account the operator voided (`competition_voids`, kill 0: the whole account). The rule is <see cref="Competition.Value"/>, through the definitions the running server gives every
+/// connection (<see cref="ICampaignCount.Competitions"/>). A store opened before the definitions were read (or without a server state) has no fingerprint: the table is left alone, and a rebuild of a live account then removes
+/// the table's mark (`aggregate_marks`), so the next read of the definitions fills it again.</summary>
+sealed class CompetitionEntriesTable : IAggregate
+{
+    public static readonly CompetitionEntriesTable Instance = new();
+
+    public string Table => "competition_entries";
+
+    public string Schema => """
+        CREATE TABLE IF NOT EXISTS competition_entries (
+            account_id INTEGER NOT NULL, competition INTEGER NOT NULL, kill INTEGER NOT NULL, value REAL NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (competition, account_id, kill)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS competition_entries_account ON competition_entries (account_id);
+        """;
+
+    public string? Fingerprint(Db con) => con.Campaign?.Competitions is { } list ? Competition.Fingerprint(list) : null;
+
+    /// <summary>Adds the kill to each competition it counts for and queues the `update 3` notice of each for the account's next heartbeat (with the new place when it changed).</summary>
+    public void OnHarvest(Db con, long kill)
+    {
+        if (con.Campaign is not { Competitions: { Count: > 0 } list } server) return;
+        if (State.CompetitionHarvests(con, h => list.Any(c => c.FitsPage(h)), kill).FirstOrDefault() is not { } h) return;  // a harvest outside every rule's page: its hits are not read
+        var voided = Voided(con);
+        foreach (var c in list)
+            if (!voided.Contains((c.Id, 0)) && !voided.Contains((c.Id, kill)) && c.Value(h) is { } value)
+            {
+                var shown = c.VisibleAt(server.Now);
+                var before = shown ? server.CompetitionPlace(con, c) : null;
+                con.Exec("INSERT OR REPLACE INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", con.Account, c.Id, kill, value, h.Ts);
+                if (!shown) continue;  // hidden: counted, not told
+                var after = server.CompetitionPlace(con, c);
+                var text = $"Harvest counted for competition {c.Name}" + (after is { } place && place != before ? $": you are now in place {place}" : "");
+                con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(server.Toast(text)));
+            }
+    }
+
+    public void Rebuild(Db con)
+    {
+        var account = con.Account!.Value;
+        con.Exec("DELETE FROM competition_entries WHERE account_id = ?", account);
+        if (con.Scalar("SELECT banned FROM accounts WHERE id = ?", account) is not 0L) return;  // deleted or banned: no rows
+        if (con.Campaign?.Competitions is not { } list)
+        {
+            con.Exec("DELETE FROM aggregate_marks WHERE name = ?", Table);  // the rows cannot be made here: the next read of the definitions fills the table again
+            return;
+        }
+        foreach (var (competition, kill, value, ts) in Entries(con, list))
+            con.Exec("INSERT INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", account, competition, kill, value, ts);
+    }
+
+    /// <summary>The rows of the account of <paramref name="con"/>, made from its harvests: what <see cref="Rebuild"/> writes and `admin competition-check` compares the table with.</summary>
+    internal static List<(long Competition, long Kill, double Value, long Ts)> Entries(Db con, IReadOnlyList<Competition> list)
+    {
+        var rows = new List<(long, long, double, long)>();
+        if (list.Count == 0) return rows;
+        var voided = Voided(con);
+        foreach (var h in State.CompetitionHarvests(con, h => list.Any(c => c.FitsPage(h))))
+            foreach (var c in list)
+                if (!voided.Contains((c.Id, 0)) && !voided.Contains((c.Id, h.Kill)) && c.Value(h) is { } value)
+                    rows.Add((c.Id, h.Kill, value, h.Ts));
+        return rows;
+    }
+
+    /// <summary>The (competition, kill) pairs the operator voided for the account of <paramref name="con"/>; kill 0 is the whole account.</summary>
+    static HashSet<(long, long)> Voided(Db con) =>
+        [.. con.Rows("SELECT competition, kill FROM competition_voids WHERE account_id = ?", con.Account).Select(r => ((long)r[0], (long)r[1]))];
+}
+
+public sealed partial class State
+{
+    /// <summary>What a competition reads of one harvest: the kill, the page's species (a non-typical rack's 100 and up kept), the content record's client-side species, coat, gender, reserve, time (Unix seconds), score and
+    /// weight in grams, and of the killing (last) hit its distance in cm, weapon and ammunition, and the number of hits.</summary>
+    internal sealed record CompetitionHarvest(long Kill, long Species, long? ClientSpecies, long Coat, long? Gender, long? Reserve, long Ts, double Score, double Grams, double Cm, long? Weapon, long? Ammo, int Hits);
+
+    const string CompetitionHarvestSql = "SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND h.hidden = 0";
+
+    /// <summary>The account's harvests a species board would count (not hidden, with a score) whose page passes <paramref name="page"/>, with their hits read; the one source of the rows.</summary>
+    internal static IEnumerable<CompetitionHarvest> CompetitionHarvests(Db con, Func<CompetitionHarvest, bool> page, long? kill = null)
+    {
+        foreach (var r in kill is { } k ? con.Rows(CompetitionHarvestSql + " AND k.kill_id = ?", k) : con.Rows(CompetitionHarvestSql + " ORDER BY k.kill_id"))
+            if (CompetitionHarvestOf(con, r, page) is { } h)
+                yield return h;
+    }
+
+    /// <summary>One harvest of the account of <paramref name="con"/> as <see cref="CompetitionHarvests"/> reads it; null when it does not count on a board.</summary>
+    internal static CompetitionHarvest? CompetitionHarvestOf(Db con, long kill) => CompetitionHarvests(con, _ => true, kill).FirstOrDefault();
+
+    static CompetitionHarvest? CompetitionHarvestOf(Db con, object[] r, Func<CompetitionHarvest, bool> page)
+    {
+        try
+        {
+            var p = Parse(r[2]);
+            if (Num(p["score"]) <= 0 || !Py.IsNum(p["species"])) return null;  // hidden ones are not read; a harvest without a score (refused or disqualified) is on no board
+            long? Opt(JsonNode? n) => Py.IsNum(n) ? Py.L(n) : null;
+            var ts = new DateTimeOffset(DateTime.ParseExact((string)p["timestamp"]!, "yyyy-MM-dd'T'HH:mm:ss'Z'", null, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal)).ToUnixTimeSeconds();
+            var h = new CompetitionHarvest((long)r[3], Py.L(p["species"]), Opt((p[ContentKey] as JsonObject)?["species"]), Opt(p["texture_id"]) ?? 0, Opt(p["gender"]), Opt(p["reserve_id"]), ts, Num(p["score"]), Num(p["weight"]), 0, null, null, 0);
+            if (!page(h)) return null;
+            var hits = KillHits(con, Py.FromSql(r[0]), (string)r[1]);
+            var last = hits.Count > 0 ? hits[^1] : null;
+            return h with { Cm = Num(last?["distance_cms"]), Weapon = Opt(last?["weapon_id"]), Ammo = Opt(last?["ammunition_id"]), Hits = hits.Count };
+        }
+        catch (Exception ex) when (ex is not Microsoft.Data.Sqlite.SqliteException)  // a value a player sent, of any kind: the kill is not counted
+        {
+            Console.WriteLine($"competitions: a kill of account {con.Account} is not counted: {ex.Message}");
+            return null;
+        }
+    }
+}
+
+public sealed partial class State
+{
+    /// <summary>A board page's rows (`GET /account/competitions/<id>`).</summary>
+    public const int CompetitionPageSize = 20;
+
+    volatile Competition[]? competitions;
+
+    /// <summary>The `competitions` setting in force as it is in the file (what <see cref="GmBonusWatch"/> compares the next read with), null for none.</summary>
+    public string? CompetitionsJson { get; private set; }
+
+    /// <summary>The competitions in force, none before <see cref="LoadCompetitions"/>.</summary>
+    public IReadOnlyList<Competition> Competitions => competitions ?? [];
+
+    IReadOnlyList<Competition>? ICampaignCount.Competitions => competitions;
+
+    double ICampaignCount.Now => Clock();
+
+    long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c).FindIndex(s => s.Account == con.Account) is >= 0 and var i ? i + 1 : null;
+
+    JsonObject ICampaignCount.Toast(string text) => new()
+    {
+        ["text"] = MissionTexts.ToastLetters(text), ["colour"] = COLOUR, ["destination"] = iconUrl, ["update"] = 3, ["timer"] = -1, ["type"] = 100,
+    };
+
+    /// <summary>Sets the competitions from settings.json `competitions` (Settings.cs checked their shape): a species that is not in the catalogue, a client-side species that is not one of the rule's species (facts `client_species`), a coat
+    /// or reserve the server does not know, an item id that is no weapon or a category no weapon of the catalogue is in is refused (InvalidDataException, naming the competition) and what is in force stays. Then, with
+    /// <paramref name="fill"/>, `competition_entries` is filled again from every account's harvests when the definitions changed what counts (<see cref="FillCompetitions"/>), so a kill made before a definition counts.</summary>
+    public void LoadCompetitions(JsonNode? cfg, bool fill = true)
+    {
+        var previous = competitions;
+        competitions = [.. Competition.Parse(cfg).Select(Resolve)];
+        try
+        {
+            if (fill) FillCompetitions(false);  // fills under the new list (the hook points read it from this state)
+        }
+        catch
+        {
+            competitions = previous;  // the fill was rolled back: the table and the list in force stay the previous ones, as the watcher's log says
+            throw;
+        }
+        CompetitionsJson = cfg?.ToJsonString();
+    }
+
+    Competition Resolve(Competition c)
+    {
+        var where = $"competitions: {c.Name} (id {c.Id})";
+        var r = c.Rule;
+        if (!species.ContainsKey(r.Species)) throw new InvalidDataException($"{where}: species {r.Species} is not in the catalogue");
+        if (r.ClientSpecies is { } cs && !(facts.ClientSpecies.TryGetValue(cs, out var variant) && variant.Base == r.Species))
+            throw new InvalidDataException($"{where}: client species {cs} is no client-side species of species {r.Species} (facts client_species)");
+        if (r.Coats.Where(x => !textures.ContainsKey(x)).ToList() is { Count: > 0 } coats) throw new InvalidDataException($"{where}: coat {string.Join(", ", coats)} is not known to the server (facts textures)");
+        if (r.Reserves.Where(x => !facts.Reserves.Contains((int)x)).ToList() is { Count: > 0 } reserves) throw new InvalidDataException($"{where}: reserve {string.Join(", ", reserves)} is not known to the server (facts reserves)");
+        HashSet<long> Weapons(WeaponPick[] picks, bool include)
+        {
+            var ids = new HashSet<long>();
+            foreach (var p in picks)
+                if (p.Item is { } id)
+                    ids.Add(items.TryGetValue(id, out var item) && Py.IsNum(item["cat"]) && Py.L(item["cat"]) == WeaponCategory ? id : throw new InvalidDataException($"{where}: item {id} is no weapon of the catalogue"));
+                else
+                {
+                    var of = items.Where(i => CompetitionWeapon(i.Value) == p.Category).Select(i => i.Key).ToList();
+                    if (of.Count == 0 && include) throw new InvalidDataException($"{where}: no weapon of the catalogue is a {p.Category}");
+                    ids.UnionWith(of);
+                }
+            return ids;
+        }
+        return c with { Included = r.Include.Length == 0 ? null : Weapons(r.Include, true), Excluded = Weapons(r.Exclude, false) };
+    }
+
+    /// <summary>The category of a weapon of the catalogue (<see cref="Competition.Categories"/>) by its sub-category, a weapon of `Bows & Crossbows` being a crossbow when its name says so and a bow otherwise; null for any other item.
+    /// ponytail: a weapon filed under an event's sub-category is in no category; a rule names it by its item id.</summary>
+    static string? CompetitionWeapon(JsonObject item) =>
+        !(Py.IsNum(item["cat"]) && Py.L(item["cat"]) == WeaponCategory) ? null
+        : Py.Str((item["subcat"] as JsonObject)?["name"]) switch
+        {
+            "Rifles" => "rifle",
+            "Shotguns" => "shotgun",
+            "Handguns" => "handgun",
+            "Muzzleloaders" => "muzzleloader",
+            "Bows & Crossbows" => Py.Str(item["name"]).Contains("crossbow", StringComparison.OrdinalIgnoreCase) ? "crossbow" : "bow",
+            _ => null,
+        };
+
+    /// <summary>`competition_entries` filled again from every account's harvests under the definitions in force, in one transaction (it holds the write lock for that time), when its fingerprint differs from the one it was filled
+    /// under, or always with <paramref name="force"/>. Returns the milliseconds it took, null when nothing changed; logs one line.</summary>
+    public long? FillCompetitions(bool force)
+    {
+        using var con = Store.Open();
+        var fingerprint = CompetitionEntriesTable.Instance.Fingerprint(con)!;
+        if (!force && con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table) is string mark && mark == fingerprint)
+            return null;
+        var timer = Stopwatch.StartNew();
+        con.Begin();
+        Aggregates.Fill(con, CompetitionEntriesTable.Instance, fingerprint);
+        con.Commit();
+        if (Competitions.Count > 0)  // emptying the table of a server without competitions is not worth a line
+            Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
+        return timer.ElapsedMilliseconds;
+    }
+
+    /// <summary>The board of <paramref name="c"/> from `competition_entries` (<see cref="Competition.Board"/>), banned accounts and the recorded player's account left out.
+    /// ponytail: ranks every row of the competition in memory on each read; a table of standings if a board grows past some thousands of hunters.</summary>
+    List<Competition.Standing> CompetitionBoard(Db con, Competition c) =>
+        c.Board(con.Rows("SELECT e.account_id, a.handle, e.kill, e.value, e.ts FROM competition_entries e JOIN accounts a ON a.id = e.account_id WHERE e.competition = ? AND a.banned = 0 AND a.id IS NOT ?", c.Id, LocalAccount)
+            .Select(r => ((long)r[0], (string)r[1], (long)r[2], Convert.ToDouble(r[3], CultureInfo.InvariantCulture), (long)r[4])));
+
+    internal List<Competition.Standing> CompetitionBoard(Competition c)
+    {
+        using var con = Store.Open();
+        return CompetitionBoard(con, c);
+    }
+
+    /// <summary>A value as the reads send it: a score to 4 decimals, kg to 3, metres to 2.</summary>
+    static double ShownValue(Competition c, double value) => Math.Round(value, c.Rule.Metric switch { "score" => 4, "weight" => 3, _ => 2 });
+
+    static JsonObject? Own(Competition c, List<Competition.Standing> board, long account) =>
+        board.FindIndex(s => s.Account == account) is >= 0 and var i ? new JsonObject { ["rank"] = i + 1, ["value"] = ShownValue(c, board[i].Value) } : null;
+
+    static string Title(string name) => string.Join(' ', name.Split('_').Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
+
+    /// <summary>A competition as the reads send it: `{id, name, from, until, state, rule, prizes, own}` (times Unix seconds).</summary>
+    JsonObject CompetitionJson(Competition c, JsonObject? own)
+    {
+        var r = c.Rule;
+        JsonArray Picks(WeaponPick[] picks) => new([.. picks.Select(p => (JsonNode?)(p.Item is { } id
+            ? new JsonObject { ["id"] = id, ["name"] = items.TryGetValue(id, out var item) ? Py.Str(item["name"]) : "" }
+            : new JsonObject { ["category"] = p.Category }))]);
+        var reserveNames = facts.ReserveSpecies.ToDictionary(x => x.Id, x => x.Name);
+        return new()
+        {
+            ["id"] = c.Id, ["name"] = c.Name, ["from"] = c.From, ["until"] = c.Until, ["state"] = c.StateAt(Clock()),
+            ["rule"] = new JsonObject
+            {
+                ["species"] = r.Species, ["species_name"] = SpeciesName(JsonValue.Create(r.Species)) ?? "", ["client_species"] = r.ClientSpecies,
+                ["coats"] = new JsonArray([.. r.Coats.Select(x => (JsonNode?)new JsonObject { ["id"] = x, ["name"] = textures.TryGetValue(x, out var t) ? Title(t) : "" })]),
+                ["gender"] = r.Gender switch { 0 => "male", 1 => "female", _ => null },
+                ["reserves"] = new JsonArray([.. r.Reserves.Select(x => (JsonNode?)new JsonObject { ["id"] = x, ["name"] = reserveNames.GetValueOrDefault(x, "") })]),
+                ["weapons"] = new JsonObject { ["include"] = Picks(r.Include), ["exclude"] = Picks(r.Exclude) },
+                ["metric"] = r.Metric, ["order"] = r.Lowest ? "lowest" : "highest",
+                ["pick"] = r.Sum ? new JsonObject { ["sum"] = r.Take } : new JsonObject { ["best"] = 1 },
+            },
+            ["prizes"] = new JsonArray([.. c.Prizes.Select(p => (JsonNode?)new JsonObject
+            {
+                ["place"] = p.Place, ["em"] = p.Em, ["gm"] = p.Gm, ["trophy"] = p.Trophy is { } t ? $"trophy-{t.Replace('_', '-')}" : null,
+            })]),
+            ["own"] = own,
+        };
+    }
+
+    /// <summary>`GET /account/competitions`: `{competitions: [competition]}`, the latest start first, each with the player's own place (<see cref="CompetitionJson"/>).</summary>
+    public JsonObject CompetitionsList(long account)
+    {
+        using var con = Store.Open();
+        return new() { ["competitions"] = new JsonArray([.. Competitions.Where(c => c.VisibleAt(Clock())).OrderByDescending(c => c.From).ThenBy(c => c.Id).Select(c => (JsonNode?)CompetitionJson(c, Own(c, CompetitionBoard(con, c), account)))]) };
+    }
+
+    /// <summary>`GET /account/competitions/<id>?page=`: the competition and `{page, pages, total, rows: [{rank, handle, avatar, value, kill, ts}]}`, <see cref="CompetitionPageSize"/> a page; null for no such competition.</summary>
+    public JsonObject? CompetitionDetails(long id, long account, int page, string site)
+    {
+        if (Competitions.FirstOrDefault(c => c.Id == id && c.VisibleAt(Clock())) is not { } c) return null;
+        List<Competition.Standing> board;
+        using (var con = Store.Open())
+            board = CompetitionBoard(con, c);
+        var pages = Math.Max(1, (board.Count + CompetitionPageSize - 1) / CompetitionPageSize);
+        page = Math.Clamp(page, 1, pages);
+        var o = CompetitionJson(c, Own(c, board, account));
+        o["page"] = page;
+        o["pages"] = pages;
+        o["total"] = board.Count;
+        o["rows"] = new JsonArray([.. board.Select((s, i) => (s, i)).Skip((page - 1) * CompetitionPageSize).Take(CompetitionPageSize).Select(x => (JsonNode?)new JsonObject
+        {
+            ["rank"] = x.i + 1, ["handle"] = x.s.Handle, ["avatar"] = AvatarUrl(x.s.Account, site), ["value"] = ShownValue(c, x.s.Value), ["kill"] = x.s.Kill, ["ts"] = x.s.Ts,
+        })]);
+        return o;
+    }
+
+    /// <summary>The event panel's `competitions`: the running and upcoming ones, the earliest start first, `{id, name, state, from, until, metric, order, own, top}`, `top` the best 3 of a running one (`{rank, handle, avatar, value}`).</summary>
+    JsonArray CompetitionsPanel(long account, string site)
+    {
+        var now = Clock();
+        using var con = Store.Open();
+        return new([.. Competitions.Where(c => now < c.Until && c.VisibleAt(now)).OrderBy(c => c.From).ThenBy(c => c.Id).Select(c =>
+        {
+            var running = now >= c.From;
+            var board = running ? CompetitionBoard(con, c) : [];
+            return (JsonNode?)new JsonObject
+            {
+                ["id"] = c.Id, ["name"] = c.Name, ["state"] = c.StateAt(now), ["from"] = c.From, ["until"] = c.Until, ["metric"] = c.Rule.Metric, ["order"] = c.Rule.Lowest ? "lowest" : "highest",
+                ["own"] = Own(c, board, account),
+                ["top"] = new JsonArray([.. board.Take(3).Select((s, i) => (JsonNode?)new JsonObject { ["rank"] = i + 1, ["handle"] = s.Handle, ["avatar"] = AvatarUrl(s.Account, site), ["value"] = ShownValue(c, s.Value) })]),
+            };
+        })]);
+    }
+}

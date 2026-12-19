@@ -108,23 +108,41 @@
   <data name="Events.Open" xml:space="preserve"><value>Otwórz wydarzenie {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otwórz</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Poluj na Halloween Feral Hogs w dowolnym rezerwacie, sam lub ze znajomymi. Każda świnia liczy się dla całej społeczności. Zdobądź {0} świń, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Poluj na Halloween Feral Hogs w dowolnym rezerwacie, sam lub ze znajomymi. Każda świnia liczy się dla całej społeczności. Zdobądź {0} świń, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Cel społeczności</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Społeczność: {0} świń - {1} do następnego poziomu</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Społeczność: {0} świń - {1} do następnego poziomu</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Wszystkie nagrody osiągnięte! Zostaną przyznane po zakończeniu wydarzenia.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} świń, łącznie +{2} em$, lampion</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} świń, łącznie +{2} em$, lampion</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>osiągnięty</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lampion nie jest przyznawany: osiągnięto wyższy poziom</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Upoluj jak najwięcej świń!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Twój wynik: {0} świń - {1} do kwalifikacji</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lampion nie jest przyznawany: osiągnięto wyższy poziom</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Upoluj jak najwięcej świń!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Twój wynik: {0} świń - {1} do kwalifikacji</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Zakwalifikowano do nagród społeczności!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Ranking</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Twoje miejsce: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Nie ma Cię jeszcze w rankingu.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Konkursy</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Kończy się {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Zaczyna się {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Twoje miejsce: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misje</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} świń</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} świń</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Poluj na zwierzęta wydarzenia w dowolnym z jego rezerwatów, sam lub ze znajomymi. Każde upolowane zwierzę liczy się dla całej społeczności. Upoluj {0} zwierząt, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Społeczność: {0} zwierząt - {1} do następnego poziomu</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Upoluj jak najwięcej zwierząt wydarzenia!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Twój wynik: {0} zwierząt - {1} do kwalifikacji</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} zwierząt, łącznie +{2} em$, trofeum</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>trofeum nie jest przyznawane: osiągnięto wyższy poziom</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} zwierząt</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Każde upolowane zwierzę jest oceniane według amunicji dozwolonej dla jego gatunku.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Poluj na Christmas Reindeer w rezerwacie Hemmeldal, sam lub ze znajomymi. Każdy renifer liczy się dla całej społeczności. Zdobądź {0} reniferów, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Społeczność: {0} reniferów - {1} do następnego poziomu</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Upoluj jak najwięcej świątecznych reniferów!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Twój wynik: {0} reniferów - {1} do kwalifikacji</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} reniferów, łącznie +{2} em$, trofeum</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reniferów</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Przedmioty wydarzenia w sklepie</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>W rezerwatach wydarzenia zwierzęta są opętane: szarżują na ciebie, a zwykła amunicja tylko je drasnie. Używaj srebrnej amunicji wydarzenia. Tam jedno trafienie inną amunicją czyni odstrzał nieetycznym (zdyskwalifikowanym), nawet jeśli srebro go dobije, i dotyczy to każdego opętanego zwierzęcia, także drobnej zwierzyny. Kojot i jeleń czarnoogonowy w szacie wydarzenia też są uznawane za opętane: nie są bardziej wytrzymałe, ale wolno na nie używać tylko srebra.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>W rezerwatach wydarzenia zwierzęta są opętane: szarżują na ciebie, a zwykła amunicja tylko je drasnie. Używaj srebrnej amunicji wydarzenia. Tam jedno trafienie inną amunicją czyni odstrzał nieetycznym (zdyskwalifikowanym), nawet jeśli srebro go dobije, i dotyczy to każdego opętanego zwierzęcia, także drobnej zwierzyny. Kojot i jeleń czarnoogonowy w szacie wydarzenia też są uznawane za opętane: nie są bardziej wytrzymałe, ale wolno na nie używać tylko srebra.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Wyłącz „Graj w wydarzenia sezonowe”, aby od następnego polowania polować na zwykłe zwierzęta. W grze wieloosobowej obowiązuje ustawienie gospodarza.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Trwa wydarzenie: {0}, w: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>wszystkie rezerwaty</value></data>
@@ -503,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Nagrody</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofeum</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ i trofeum</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ i {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ i trofeum</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ i trofeum</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Zasady i warunki</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Gatunki: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezerwaty: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>tylko wariant wydarzenia</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Opis</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Bronie</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Punktacja</value></data>
@@ -519,6 +540,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Gracz</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Wynik</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Brak wyników do wyświetlenia</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Trwające i nadchodzące konkursy</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Nie ma jeszcze konkursów.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Nieograniczony udział: każda zdobycz zgodna z zasadami liczy się sama.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Otwarty udział</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Żaden konkurs jeszcze się nie zakończył.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Bez miejsca</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nie masz jeszcze miejsca w rankingu. Zdobycz zgodna z zasadami wprowadzi Cię do niego.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nie brałeś udziału.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Jesteś na podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Zakończyłeś na podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Podium zaczyna się od {0} (miejsce 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nikt nie ma jeszcze wyniku. Pierwsza zdobycz zgodna z zasadami zajmie pierwsze miejsce.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nikt nie wziął udziału.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Ty</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Pokaż moje miejsce ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Nadchodzący</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Twój wynik</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Wynik (wygrywa najniższy)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Data</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Dowolne</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Umaszczenia: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Płeć: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Samiec</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Samica</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Dowolna broń</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Tylko: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Zabronione: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>łuki</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>kusze</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>karabiny</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>strzelby</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistolety</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>broń czarnoprochowa</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Najwyższy wynik</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Najniższy wynik</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Najcięższe zwierzę</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Najlżejsze zwierzę</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Najdalszy strzał</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Najbliższy strzał</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Suma Twoich {0} najlepszych zdobyczy.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA SPOŁECZNOŚCI</value></data>
   <data name="League.P1" xml:space="preserve"><value>Witaj w Lidze Społeczności Hunter Resurgence, która zastąpi obecny format weekendowych konkursów.</value></data>
   <data name="League.P2" xml:space="preserve"><value>W każdy piątek poluj na inne zwierzę w wyznaczonym rezerwacie (zwierzęta upolowane poza tym rezerwatem się nie liczą). Masz cały tydzień i 7 prób na zgłoszenie wyniku. Konkurs aktywuje się i dezaktywuje jak zwykle. W tygodniu, w którym poluje się na dane zwierzę, wszystkie zwykłe konkursy poświęcone temu zwierzęciu są zawieszone. I tak, wyprzedaże będą teraz trwać cały tydzień. Nagrody za każdy konkurs Ligi będą takie same jak w zastępowanych weekendowych konkursach.</value></data>

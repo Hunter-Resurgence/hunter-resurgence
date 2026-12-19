@@ -495,10 +495,34 @@ public static class AccountApi
                 return Json(200, panel) with { Note = $"{timer.Elapsed.TotalMilliseconds:F1} ms" };  // the panel's own time, in the log line (#1141)
             })
             .WithName("AccountEventPanel").WithSummary("The running event's panel: community missions, the player's event missions, store items")
-            .WithDescription("For a player who plays seasonal events while an event runs: `{name, title, start, end, community, contributors, missions, items, campaign, banner, background}` (`start` and `end` unix seconds; `community` `[{id, title, progress, target, gm, em}]` "
+            .WithDescription("For a player who plays seasonal events while an event runs: `{name, title, start, end, community, contributors, missions, items, campaign, competitions, banner, background}` (`start` and `end` unix seconds; `community` `[{id, title, progress, target, gm, em}]` "
                              + "with the divided target, `contributors` the top 10 `[{handle, count}]`, `missions` the player's `[{id, title, state, objectives: [{title, done}], rewards: [{kind: gm|em|item|trophy, amount, item_id, name, slot}]}]`, `items` `[{id, name}]`, "
-                             + "`campaign` `{qualify, own, qualified, community, tiers: [{level, min, em, trophy, reached}], leaderboard: {rank, rows: [{rank, handle, avatar, count}]}, ends}` or null (docs/server.md, Seasonal events), `banner` and `background` the names of the event's picture slots). Otherwise `{event: null}`. Optional query `lang`: the mission texts in that language (`fr`, `pt-BR`), English where it has none.")
+                             + "`campaign` `{qualify, own, qualified, community, tiers: [{level, min, em, trophy, reached}], leaderboard: {rank, rows: [{rank, handle, avatar, count}]}, ends}` or null (docs/server.md, Seasonal events), "
+                             + "`competitions` the running and upcoming competitions (those past their `visible_from`) `[{id, name, state, from, until, metric, order, own: {rank, value} | null, top: [{rank, handle, avatar, value}]}]` (`top` the best 3 of a running one; docs/server.md, Competitions), "
+                             + "`banner` and `background` the names of the event's picture slots). Otherwise `{event: null}`. Optional query `lang`: the mission texts in that language (`fr`, `pt-BR`), English where it has none.")
             .Produces(200, contentType: "application/json");
+
+        group.MapGet("/competitions", (HttpContext ctx) => Account(ctx) is { } account
+                ? Json(200, state.CompetitionsList(account))
+                : Refuse(401, "signed_out", "Sign in first."))
+            .WithName("AccountCompetitions").WithSummary("The operator's competitions, with the player's own place")
+            .WithDescription("`{competitions: [Competition]}`, the latest start first, without those before their `visible_from`. `Competition` is `{id, name, from, until, state, rule, prizes, own}`: `from` and `until` Unix seconds (`until` excluded), `state` `upcoming`, `running` or `ended`, "
+                             + "`rule` `{species, species_name, client_species, coats: [{id, name}], gender: male|female|null, reserves: [{id, name}], weapons: {include: [W], exclude: [W]}, metric: score|weight|distance, order: highest|lowest, pick: {best: 1}|{sum: N}}` "
+                             + "(an empty list: any; `W` `{category}` or `{id, name}`), `prizes` `[{place, em, gm, trophy}]` (`trophy` the picture slot or null), `own` the player's `{rank, value}` or null. Values: the score, kg or metres. "
+                             + "Every hunter enters by himself: a harvest that fits the rule counts (docs/server.md, Competitions).")
+            .Produces(200, contentType: "application/json");
+
+        group.MapGet("/competitions/{id:long}", (long id, HttpContext ctx) =>
+            {
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                return state.CompetitionDetails(id, account, int.TryParse(ctx.Request.Query["page"], out var p) ? p : 1, site) is { } details
+                    ? Json(200, details) : Refuse(404, "no_competition", "No such competition.");
+            })
+            .WithName("AccountCompetition").WithSummary("One competition and a page of its board")
+            .WithDescription($"The `Competition` of `GET /account/competitions` with `{{page, pages, total, rows: [{{rank, handle, avatar, value, kill, ts}}]}}`, {State.CompetitionPageSize} rows a page (`kill` the hunter's best kill, `ts` the time his value was reached, "
+                             + "Unix seconds). A tie goes to the earlier time, then to the lower account id. 404 `no_competition` for an id that is not in settings.json or is still before its `visible_from`.")
+            .QueryParams(("page", "1 for the first"))
+            .Produces(200, contentType: "application/json").Produces(404, contentType: "application/json");
 
         group.MapPost("/events", async (HttpContext ctx) =>
             {

@@ -1,0 +1,153 @@
+// The operator's commands of the competitions (docs/server.md#competitions): `admin competition-prizes [--apply]` pays the places of the ended competitions once, `admin competition-void` takes a kill or a hunter off a
+// board, `admin competition-check` compares `competition_entries` with the rows made again from every account's harvests.
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace Resurgence.Server;
+
+public sealed partial class State
+{
+    static string Ordinal(int place) => place switch { 1 => "1st", 2 => "2nd", 3 => "3rd", _ => $"{place}th" };
+
+    /// <summary>`admin competition-prizes [--apply]`: for each competition that has ended, each prize place with a hunter on the board and no recorded payment (`competition_prizes`) gets its em$ and gm$ (wallet row `<name> prize`,
+    /// `update 15`), its trophy on the profile's trophies tab (with the competition's id and name) and an inbox message, once. A dry run prints the same, and per winner each kill that made the value (its id, species,
+    /// client-side species, coat, value, weapon, ammunition, distance, hits and the flags of the ammunition rule) for the operator to review; it only reads. A competition that has not ended is refused.</summary>
+    public List<string> CompetitionPrizes(bool apply)
+    {
+        var lines = new List<string>();
+        if (Competitions.Count == 0) return ["no competitions in settings.json: nothing to give"];
+        var now = Clock();
+        using (var marks = Store.Open())
+            if (!Equals(marks.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table), CompetitionEntriesTable.Instance.Fingerprint(marks)))
+                lines.Add("competition_entries was not filled under these definitions: the boards below are the last fill's (start the server with this settings.json first)");
+        foreach (var c in Competitions.OrderBy(c => c.Until).ThenBy(c => c.Id))
+        {
+            var head = $"{c.Id} {c.Name}";
+            if (now < c.Until)
+            {
+                lines.Add($"{head}: ends at {RewardEvents.Iso(c.Until)}: its prizes are given after that");
+                continue;
+            }
+            if (c.Prizes.Length == 0)
+            {
+                lines.Add($"{head}: no prizes");
+                continue;
+            }
+            var board = CompetitionBoard(c);
+            foreach (var p in c.Prizes)
+            {
+                var at = $"{head}: place {p.Place}";
+                if (board.Count < p.Place)
+                {
+                    lines.Add($"{at}: nobody");
+                    continue;
+                }
+                var w = board[p.Place - 1];
+                using var con = Con(w.Account);
+                con.Begin(apply);  // a dry run only reads: it never holds the write lock
+                if (con.Rows("SELECT account_id FROM competition_prizes WHERE competition = ? AND place = ?", c.Id, p.Place).FirstOrDefault() is { } paid)
+                {
+                    lines.Add($"{at}: paid already (account {paid[0]})");
+                    continue;
+                }
+                var what = string.Join(", ", new[] { p.Em > 0 ? $"{p.Em} em$" : null, p.Gm > 0 ? $"{p.Gm} gm$" : null, p.Trophy is { } t ? $"the trophy {t}" : null }.OfType<string>());
+                var winner = $"{at}: {w.Account} {w.Handle}, {ShownValue(c, w.Value).ToString(CultureInfo.InvariantCulture)} ({c.Rule.Metric})";
+                var wallet = new[] { (p.Em, "em"), (p.Gm, "gm") }.All(x => x.Item1 <= 0 || con.Scalar("SELECT 1 FROM wallet WHERE account_id = $a AND currency = ?", x.Item2) is not null);
+                if (!apply && !wallet)
+                    lines.Add($"{winner}: would NOT be given, the account has no wallet");
+                else if (!apply)
+                    lines.Add($"{winner}: would give {(what == "" ? "nothing" : what)}");
+                if (!apply)
+                {
+                    lines.AddRange(PrizeKills(con, c, w.Account));
+                    continue;
+                }
+                JsonNode? em = null, gm = null;
+                if (!wallet || p.Em > 0 && (em = AddCurrency(con, "em", p.Em, $"{c.Name} prize")) is null || p.Gm > 0 && (gm = AddCurrency(con, "gm", p.Gm, $"{c.Name} prize")) is null)
+                {
+                    con.Rollback();  // no wallet row: nothing is given or recorded, the place can be paid once the account has one
+                    lines.Add($"{winner}: NOT given, the account has no wallet");
+                    continue;
+                }
+                foreach (var (balance, type) in new[] { (em, "em"), (gm, "gm") })
+                    if (balance is not null)
+                        con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = balance.DeepClone(), ["type"] = type, ["update"] = 15 }));
+                if (p.Trophy is { } image)
+                    AddEventTrophy(con, $"{c.Name}: {Ordinal(p.Place)} place", image, null, competition: c);
+                Uploads.Notify(con, $"Congratulations: you took {Ordinal(p.Place)} place in the competition {c.Name}." + (what == "" ? "" : $" Your prize: {what}."));
+                con.Exec("INSERT INTO competition_prizes (competition, place, account_id, kill, value, em, gm, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", c.Id, p.Place, w.Account, w.Kill, w.Value, p.Em, p.Gm, (long)now);
+                con.Commit();
+                lines.Add($"{winner}: gave {(what == "" ? "nothing" : what)}");
+            }
+        }
+        lines.Add(apply ? "applied" : "dry run: nothing written; add --apply to give (stop the server and take a backup first)");
+        return lines;
+    }
+
+    /// <summary>The kills that made the winner's value (the best one, or the best N summed), one line each, for the review of the dry run.</summary>
+    List<string> PrizeKills(Db con, Competition c, long account)
+    {
+        var rows = con.Rows("SELECT kill, value, ts FROM competition_entries WHERE competition = ? AND account_id = ?", c.Id, account)
+            .Select(r => (Kill: (long)r[0], Value: Convert.ToDouble(r[1], CultureInfo.InvariantCulture), Ts: (long)r[2]));
+        var picked = (c.Rule.Lowest ? rows.OrderBy(r => r.Value) : rows.OrderByDescending(r => r.Value)).ThenBy(r => r.Ts).ThenBy(r => r.Kill).Take(c.Rule.Take);
+        string Name(long? id) => id is { } i && items.TryGetValue(i, out var item) ? $"{i} {Py.Str(item["name"])}" : id?.ToString(CultureInfo.InvariantCulture) ?? "none";
+        return [.. picked.Select(r =>
+        {
+            var flags = con.Rows("SELECT kind, reason FROM unethical_kills WHERE account_id = $a AND kill_id = ?", r.Kill).Select(f => $"{f[0]} {f[1]}").ToList();
+            return CompetitionHarvestOf(con, r.Kill) is not { } h ? $"  kill {r.Kill}: value {r.Value.ToString(CultureInfo.InvariantCulture)}, the harvest is no longer on a board (hidden or no score)"
+                : string.Create(CultureInfo.InvariantCulture, $"  kill {h.Kill} at {RewardEvents.Iso(h.Ts)}: species {h.Species}, client species {h.ClientSpecies?.ToString(CultureInfo.InvariantCulture) ?? "none"}, coat {h.Coat}, value {ShownValue(c, r.Value)}, ")
+                  + string.Create(CultureInfo.InvariantCulture, $"weapon {Name(h.Weapon)}, ammunition {Name(h.Ammo)}, distance {h.Cm / 100:0.##} m, hits {h.Hits}, flags: {(flags.Count == 0 ? "none" : string.Join("; ", flags))}");
+        })];
+    }
+
+    /// <summary>`admin competition-void <competition id> <account> [--kill <kill id>] [reason]`: takes one kill of the account (or, without a kill, the account) off the competition's board, at once and for every later rebuild
+    /// (`competition_voids`). Returns the line to print, or the error.</summary>
+    public (bool Ok, string Line) CompetitionVoid(long competition, string who, long? kill, string reason)
+    {
+        if (Competitions.FirstOrDefault(c => c.Id == competition) is not { } c) return (false, $"no competition {competition} in settings.json");
+        if (AdminApi.ResolveAccount(this, who) is not { } account) return (false, $"no account {who}");
+        using var con = Con(account);
+        con.Begin();
+        if (kill is { } k && con.Scalar("SELECT 1 FROM harvests WHERE account_id = $a AND kill_id = ?", k) is null)
+        {
+            con.Rollback();
+            return (false, $"account {account} has no kill {k}");
+        }
+        con.Exec("INSERT OR REPLACE INTO competition_voids (competition, account_id, kill, reason, ts) VALUES (?, $a, ?, ?, ?)", c.Id, kill ?? 0, reason, (long)Clock());
+        Aggregates.Rebuild(con, account);
+        con.Commit();
+        return (true, $"{c.Id} {c.Name}: {(kill is { } v ? $"kill {v} of account {account}" : $"account {account}")} is off the board{(reason == "" ? "" : $" ({reason})")}");
+    }
+}
+
+/// <summary>`admin competition-check`: `competition_entries` against the rows made again from every account's harvests (<see cref="CompetitionEntriesTable.Entries"/>).</summary>
+public static class CompetitionCheck
+{
+    /// <summary>Prints how long the recount took, the lines on which the table and the recount differ (at most 20) and the time of a fill; 0 when none differ.</summary>
+    public static int Run(State state, TextWriter output)
+    {
+        var list = state.Competitions;
+        var timer = Stopwatch.StartNew();
+        var counted = new List<string>();
+        List<string> stored;
+        using (var con = state.Store.Open())
+        {
+            foreach (var (id, banned) in con.Rows("SELECT id, banned FROM accounts ORDER BY id").Select(r => ((long)r[0], (long)r[1] != 0)).ToList())
+                if (!banned)
+                    counted.AddRange(CompetitionEntriesTable.Entries(con.Sharing(id), list).Select(e => Line(e.Competition, id, e.Kill, e.Value, e.Ts)));
+            stored = [.. con.Rows("SELECT competition, account_id, kill, value, ts FROM competition_entries").Select(r => Line((long)r[0], (long)r[1], (long)r[2], Convert.ToDouble(r[3], CultureInfo.InvariantCulture), (long)r[4]))];
+        }
+        output.WriteLine($"{list.Count} competitions; rows made again from every account's harvests in {timer.ElapsedMilliseconds} ms");
+        foreach (var c in list.OrderBy(c => c.Id))
+            output.WriteLine($"competition {c.Id} {c.Name}: from {RewardEvents.Iso(c.From)} until {RewardEvents.Iso(c.Until)} visible_from {(c.VisibleFrom is { } v ? RewardEvents.Iso(v) : "-")}");
+        var different = counted.Except(stored).Select(l => "only in the recount: " + l).Concat(stored.Except(counted).Select(l => "only in competition_entries: " + l)).ToList();
+        output.WriteLine($"{counted.Count} rows recounted, {stored.Count} in competition_entries, {different.Count} differ");
+        foreach (var line in different.Take(20))
+            output.WriteLine(line);
+        output.WriteLine($"fill of competition_entries from every account's harvests (run again): {state.FillCompetitions(true)} ms");
+        return different.Count == 0 ? 0 : 1;
+    }
+
+    static string Line(long competition, long account, long kill, double value, long ts) => string.Create(CultureInfo.InvariantCulture, $"{competition} {account} {kill} {value:R} {ts}");
+}

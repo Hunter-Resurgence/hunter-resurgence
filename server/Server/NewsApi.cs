@@ -37,7 +37,8 @@ public static class NewsApi
         catch (NewsException e) { return Problem(e); }
     }
 
-    public static void MapNewsAdmin(this RouteGroupBuilder admin, News news, JsonObject cfg)
+    /// <summary><paramref name="cfg"/>: the settings in force at each post (`news_webhook` is read again without a restart).</summary>
+    public static void MapNewsAdmin(this RouteGroupBuilder admin, News news, Func<JsonObject> cfg)
     {
         admin.MapGet("/news", () => TypedResults.Ok(news.List()))
             .WithName("GetNews").WithSummary("Every news post, newest first, with its texts")
@@ -49,7 +50,7 @@ public static class NewsApi
                 {
                     var made = news.Get(news.Add(post))!;
                     if (discord != true) return TypedResults.Ok(made);
-                    return await NewsCommand.Announce(made, cfg, (long)Store.Now()) is { } why
+                    return await NewsCommand.Announce(made, cfg(), (long)Store.Now()) is { } why
                         ? TypedResults.Problem($"post {made.Id} is saved, but not posted to Discord: {why}", statusCode: 502, title: "Not posted to Discord")
                         : TypedResults.Ok(made);
                 }

@@ -38,5 +38,6 @@
   "sentry_environment": "production",
   "bug_bounty": null,
   "donate_min_hours": 12,
-  "daily_links": []
+  "daily_links": [],
+  "competitions": []
 }

@@ -108,23 +108,41 @@
   <data name="Events.Open" xml:space="preserve"><value>Avaa tapahtuma {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Avaa</value></data>
   <data name="Events.Until" xml:space="preserve"><value>{0} asti</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Metsästä Halloween Feral Hogs -sikoja millä tahansa metsästysalueella, yksin tai kavereiden kanssa. Jokainen sika lasketaan koko yhteisölle. Saavuta {0} sikaa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Metsästä Halloween Feral Hogs -sikoja millä tahansa metsästysalueella, yksin tai kavereiden kanssa. Jokainen sika lasketaan koko yhteisölle. Saavuta {0} sikaa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Yhteisön tavoite</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} sikaa - {1} seuraavaan tasoon</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} sikaa - {1} seuraavaan tasoon</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Kaikki palkinnot saavutettu! Ne jaetaan tapahtuman päättyessä.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} sikaa, yhteensä +{2} em$, lyhty</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} sikaa, yhteensä +{2} em$, lyhty</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>saavutettu</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lyhtyä ei anneta: korkeampi taso on saavutettu</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Kaada niin monta sikaa kuin pystyt!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} sikaa - {1} kelpoisuuteen</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lyhtyä ei anneta: korkeampi taso on saavutettu</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Kaada niin monta sikaa kuin pystyt!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} sikaa - {1} kelpoisuuteen</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Pääsit yhteisön palkintojen piiriin!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Tulostaulukko</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Sijoituksesi: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Et ole vielä sijoituksilla.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Kilpailut</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Päättyy {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Alkaa {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Sijoituksesi: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Tehtävät</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} sikaa</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} sikaa</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Metsästä tapahtuman eläimiä millä tahansa sen metsästysalueella, yksin tai kavereiden kanssa. Jokainen saalis lasketaan koko yhteisölle. Saavuta {0} saalista päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} saalista - {1} seuraavaan tasoon</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Kaada niin monta tapahtuman eläintä kuin pystyt!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} saalista - {1} kelpoisuuteen</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} saalista, yhteensä +{2} em$, pokaali</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>pokaalia ei anneta: korkeampi taso on saavutettu</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} saalista</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Jokainen saalis arvioidaan lajin oman sallitun ammuksen mukaan.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Metsästä Christmas Reindeer -poroja Hemmeldalissa, yksin tai kavereiden kanssa. Jokainen poro lasketaan koko yhteisölle. Saavuta {0} poroa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} poroa - {1} seuraavaan tasoon</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Kaada niin monta jouluporoa kuin pystyt!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} poroa - {1} kelpoisuuteen</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} poroa, yhteensä +{2} em$, pokaali</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} poroa</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Tapahtuman kauppatuotteet</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>Tapahtuman alueilla eläimet ovat riivattuja: ne hyökkäävät kimppuusi, ja tavallinen ammus vain raapaisee niitä. Käytä tapahtuman hopea-ammuksia. Siellä yksikin osuma muulla ammuksella tekee saaliista epäeettisen (hylätty), vaikka hopea lopettaisi sen, ja tämä koskee kaikkia riivattuja eläimiä, myös pienriistaa. Tapahtuman turkin kantavat kojootti ja mustahäntäpeura lasketaan myös riivatuiksi: ne eivät ole sitkeämpiä, mutta niihin sallitaan vain hopea.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Tapahtuman alueilla eläimet ovat riivattuja: ne hyökkäävät kimppuusi, ja tavallinen ammus vain raapaisee niitä. Käytä tapahtuman hopea-ammuksia. Siellä yksikin osuma muulla ammuksella tekee saaliista epäeettisen (hylätty), vaikka hopea lopettaisi sen, ja tämä koskee kaikkia riivattuja eläimiä, myös pienriistaa. Tapahtuman turkin kantavat kojootti ja mustahäntäpeura lasketaan myös riivatuiksi: ne eivät ole sitkeämpiä, mutta niihin sallitaan vain hopea.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Poista ”Pelaa kausitapahtumia” käytöstä, niin metsästät tavallisia eläimiä seuraavasta metsästyksestäsi alkaen. Moninpelissä isännän asetus on voimassa.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Tapahtuma käynnissä: {0}. Alueet: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>kaikki</value></data>
@@ -503,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Palkinnot</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Pokaali</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ ja palkinto</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ ja {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ ja palkinto</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ ja palkinto</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Säännöt ja ehdot</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Lajit: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Alueet: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>vain tapahtumaversio</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Kuvaus</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Aseet</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Pisteytys</value></data>
@@ -519,6 +540,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Pelaaja</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Tulos</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Ei näytettäviä tuloksia</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Käynnissä olevat ja tulevat kilpailut</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Kilpailuja ei ole vielä.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Rajaton osallistuminen: jokainen sääntöihin sopiva saalis lasketaan automaattisesti.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Avoin osallistuminen</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Yksikään kilpailu ei ole vielä päättynyt.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Ei sijoitusta</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Sinulla ei ole vielä sijoitusta. Sääntöihin sopiva saalis tuo sinut tulostaululle.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Et osallistunut.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Olet palkintopallilla.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Sijoituit palkintopallille.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Palkintopallin raja on {0} (sija 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Kenelläkään ei ole vielä tulosta. Ensimmäinen sääntöihin sopiva saalis voittaa ensimmäisen sijan.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Kukaan ei osallistunut.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Sinä</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Näytä oma sijani ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Tuleva</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Tuloksesi</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Tulos (pienin voittaa)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Päivämäärä</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Mikä tahansa</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Turkit: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Sukupuoli: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Uros</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Naaras</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Mikä tahansa ase</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Vain: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Ei sallittu: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>jouset</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>jousipyssyt</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>kiväärit</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>haulikot</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>käsiaseet</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>kuonolatausaseet</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Suurin pistemäärä</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Pienin pistemäärä</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Painavin eläin</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Kevein eläin</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Pisin ammunta</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Lyhin ammunta</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>{0} parhaan saaliisi summa.</value></data>
   <data name="League.Title" xml:space="preserve"><value>YHTEISÖLIIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Tervetuloa Hunter Resurgencen yhteisöliigaan, joka korvaa nykyisen viikonloppukilpailumme.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Joka perjantai metsästät eri eläintä määrätyllä alueella (muualla metsästetyt eläimet eivät lasketa). Sinulla on kokonainen viikko ja 7 yritystä osallistua. Kilpailu aktivoidaan ja poistetaan käytöstä tavalliseen tapaan. Sinä viikkona, kun tiettyä eläintä metsästetään, kaikki kyseiselle eläimelle omistetut tavalliset kilpailut keskeytetään. Ja kyllä, alennusmyynnit kestävät nyt kokonaisen viikon. Liigakilpailujen palkinnot vastaavat korvaamiensa viikonloppukilpailujen palkintoja.</value></data>

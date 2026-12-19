@@ -314,6 +314,27 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
         Assert.Equal("DE " + title, Py.Str(daily.WebDaily(ME, "de")!["missions"]!.AsArray().Single(m => Py.Str(m!["title"]).Length > 0)!["title"]));
     }
 
+    /// <summary>`mission_texts_dir` and `item_texts_dir` changed in settings.json while the server runs (#1974): the next catalogue request of a language already asked is in the new texts.</summary>
+    [Fact]
+    public async Task TestAnEditOfTheTextFoldersReachesTheNextCatalogueRequest()
+    {
+        async Task<JsonNode> German() => JsonNode.Parse((await server.SendAsync("POST", "api.test", Replay.APPLICATION, [("Content-Type", "application/x-www-form-urlencoded")], Encoding.ASCII.GetBytes("oauth_consumer_key=k&lang=de_DE"))).Body)!;
+        Assert.Equal("Erlege einen Testhirsch", Py.Str((await German())["missions"]![0]!["title"]));
+        var (missions, items, file) = (Path.Combine(tmp, "mt"), Path.Combine(tmp, "it"), Path.Combine(tmp, "settings.json"));
+        Directory.CreateDirectory(missions);
+        Directory.CreateDirectory(items);
+        File.WriteAllText(Path.Combine(missions, "de.mt.json"), """{"m11.title": "Neuer Titel"}""");
+        File.WriteAllText(Path.Combine(items, "de.mt.json"), """{"i9001.name": "Neue Büchse"}""");
+        var watch = new GmBonusWatch(state, file) { Log = _ => { } };
+        File.WriteAllText(file, SettingsJson("{}"));
+        watch.Check();
+        File.WriteAllText(file, SettingsJson($$"""{"mission_texts_dir": {{JsonValue.Create(missions).ToJsonString()}}, "item_texts_dir": {{JsonValue.Create(items).ToJsonString()}}}"""));
+        watch.Check();
+        Assert.Equal("Neuer Titel", Py.Str((await German())["missions"]![0]!["title"]));
+        var catalogue = """{"items": [{"id": 9001, "name": "Rifle"}]}"""u8.ToArray();
+        Assert.Equal("Neue Büchse", Py.Str(JsonNode.Parse(state.Localized(catalogue, "de_DE"))!["items"]![0]!["name"]));  // what the catalogue route answers from
+    }
+
     [Fact]
     public async Task TestTheGamesCatalogueIsInTheLanguageItAsksForOnEveryRoute()
     {

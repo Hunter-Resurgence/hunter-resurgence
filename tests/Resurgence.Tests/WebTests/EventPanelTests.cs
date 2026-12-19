@@ -498,12 +498,12 @@ public sealed class EventPanelTests : UiContext
     }
 
     [Fact]
-    public async Task TheEndIsTheDayInTheViewersZone()
+    public async Task TheEndIsTheTimeInTheViewersZone()
     {
         Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", true));
         var cut = Render<EventModal>(p => p.AddCascadingValue("Zone", TimeZoneInfo.FindSystemTimeZoneById("America/New_York")));   // the end is 2026-12-15 00:00 UTC
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        Assert.Contains("until 2026-12-14", cut.Find(".until").TextContent);
+        Assert.Contains("until 2026-12-14 19:00", cut.Find(".until").TextContent);
     }
 
     [Fact]
@@ -512,11 +512,32 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(await Service("events:running", true));
 
         Assert.Equal("Halloween 2026", cut.Find("#event-title").TextContent);
-        Assert.Contains("until 2026-12-15", cut.Find(".until").TextContent);
+        Assert.Contains("until 2026-12-15 00:00", cut.Find(".until").TextContent);
         Assert.Contains("30 hogs to qualify", cut.Find(".intro").TextContent);
         Assert.Contains("silver ammunition", cut.Find(".note").TextContent);  // the event's rule for the kills
         Assert.Equal("event-halloween_2026-background", cut.Find(".hero .art").GetAttribute("aria-label"));  // the picture is the header only
         Assert.Single(cut.FindAll(".asset-slot.art"));
+    }
+
+    // the texts follow the event's name without its year: the Halloween ones, the reindeer ones, and the neutral ones (no species, no silver) for a name without texts of its own
+    [Theory]
+    [InlineData("events:christmas", "christmas", "Hunt Christmas Reindeer in Hemmeldal", "Community: 140 reindeer - 60 until next level", "Bring down as many Christmas reindeer as you can!", "Level 2 reward: 200 reindeer, +450 em$ in all, trophy", "6 reindeer", "Each kill is judged by the species' own permitted ammunition.")]
+    [InlineData("events:running", "halloween", "Hunt Halloween Feral Hogs", "Community: 1,240 hogs - 260 until next level", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, +450 em$ in all, lantern", "18 hogs", "Use the event's silver ammunition.")]
+    [InlineData("events:running", "halloween_2026", "Hunt Halloween Feral Hogs", "Community: 1,240 hogs - 260 until next level", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, +450 em$ in all, lantern", "18 hogs", "Use the event's silver ammunition.")]
+    [InlineData("events:running", "easter_2027", "Hunt the event's animals", "Community: 1,240 kills - 260 until next level", "Bring down as many of the event's animals as you can!", "Level 2 reward: 1,000 kills, +450 em$ in all, trophy", "18 kills", "Each kill is judged by the species' own permitted ammunition.")]
+    public async Task TheWindowsTextsFollowTheRunningEvent(string mock, string name, string rule, string community, string bring, string tip, string count, string ammo)
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(new Fake((await Data(mock)) with { Name = name }));
+
+        Assert.StartsWith(rule, cut.Find(".intro p:not(.until)").TextContent);
+        Assert.Equal(community, cut.Find(".community .line").TextContent);
+        Assert.Equal(bring, cut.Find(".own h2").TextContent);
+        Assert.Equal(tip, cut.FindAll(".tier")[1].GetAttribute("data-tip"));
+        Assert.Contains(count, cut.Find(".board .row.own .count").TextContent);
+        Assert.Contains(ammo, cut.Find(".own .note").TextContent);
+        cut.WaitForAssertion(() => Assert.Contains(". Turn off \"Play seasonal events\"", cut.Find(".own .note").TextContent));  // a space between the two sentences
+        if (name == "christmas") Assert.DoesNotContain("silver", cut.Find(".own .note").TextContent);
     }
 
     [Fact]
@@ -693,5 +714,28 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(new Fake(data with { Missions = [data.Missions[0] with { Rewards = rewards }] }));
 
         Assert.Equal(["store-item-1227", "trophy-halloween-2026-mission"], cut.FindAll(".rewards .asset-slot").Select(s => s.GetAttribute("aria-label")));
+    }
+
+    [Fact]
+    public async Task TheWindowHasACompetitionsBlockWithTheRunningOnesPlaceAndTopThreeAndTheUpcomingOnesStart()
+    {
+        var cut = Window(new Fake(await Data()));
+
+        var items = cut.FindAll("section.comps article.comp");
+        Assert.Equal(["Top Reindeer", "Moose of the Week 2", "Yule Cat"], items.Select(a => a.QuerySelector("h3 a")!.TextContent));
+        Assert.Equal("/competitions/details/1000001", items[0].QuerySelector("h3 a")!.GetAttribute("href"));
+        Assert.Equal("Your place: 4 (830.8)", items[0].QuerySelector(".place")!.TextContent);
+        Assert.Equal(["Nightfall", "OldTom", "Ironside"], items[0].QuerySelectorAll("ol.top a").Select(a => a.TextContent));
+        Assert.Equal("You are not ranked yet.", items[1].QuerySelector(".place")!.TextContent);
+        Assert.StartsWith("Starts ", items[2].QuerySelector(".desc")!.TextContent);
+        Assert.Empty(items[2].QuerySelectorAll(".place, ol.top"));  // an upcoming one has only its start
+    }
+
+    [Fact]
+    public async Task AnEventWithoutCompetitionsHasNoBlock()
+    {
+        var cut = Window(new Fake((await Data()) with { Competitions = [] }));
+
+        Assert.Empty(cut.FindAll("section.comps"));
     }
 }
