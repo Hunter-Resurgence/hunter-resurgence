@@ -24,6 +24,9 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
 
     public Action<string> Log { get; set; } = Console.WriteLine;
 
+    /// <summary>Told the line of a refused file too (Program.cs: the review webhook): the file stays on disk and stops the next start, so the operator must fix it at once.</summary>
+    public Action<string>? Alert { get; set; }
+
     (DateTime Time, long Length)? seen;  // none yet: the first look reads the file, so an edit made during the start is not missed
     Settings? start = loaded, inForce = loaded;  // the start's values of RestartKeys; the settings in force
     string? applied = loaded?.Cfg["harvest_gm_bonus"]?.ToJsonString(), appliedMissions = loaded?.Cfg["mission_reward_bonus"]?.ToJsonString(), appliedSales = loaded?.Cfg["store_sales"]?.ToJsonString(),
@@ -66,6 +69,8 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                 }
             }
             var directHost = (string?)start.Cfg["game_direct_host"];
+            if (!Same(inForce?.Raw?["event"], root["event"]))
+                state.SetSeasonal(SeasonalEvent.Parse(cfg["event"]));  // before the sales, which name it; new hunts only; refills event_counts when the campaign's rule changed
             Apply("harvest_gm_bonus", "bonuses", cfg, state.LoadHarvestGmBonuses, ref applied);
             Apply("mission_reward_bonus", "mission bonuses", cfg, state.LoadMissionBonuses, ref appliedMissions);
             Apply("store_sales", "sales", cfg, n => { foreach (var line in state.LoadStoreSales(n)) Log(line); }, ref appliedSales);
@@ -100,7 +105,9 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         }
         catch (InvalidDataException e) when (e.InnerException is null or JsonException)
         {
-            Log($"settings: not applied, every setting in force stays: {e.Message}");
+            var line = $"settings: not applied, every setting in force stays: {e.Message}";
+            Log(line);
+            Alert?.Invoke(line);
         }
         catch (Exception e)
         {
@@ -119,7 +126,6 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         foreach (var key in changed) Log($"{key}: changed, read from {file}");
         var texts = new StringWriter();
         if (changed.Count > 0) Replay.Configure(state, cfg);  // the same values again when only other keys changed
-        if (changed.Contains("event")) state.SetSeasonal(SeasonalEvent.Parse(cfg["event"]));  // new hunts only; refills event_counts when the campaign's rule changed
         if (changed.Contains("mission_texts_dir")) state.Texts = MissionTexts.Load((string)cfg["mission_texts_dir"]!, texts);
         if (changed.Contains("item_texts_dir")) state.ItemTexts = ItemTexts.Load((string)cfg["item_texts_dir"]!, texts);
         if (changed.Contains("page_texts_dir") && game is not null) game.PageTexts = PageTexts.Load((string)cfg["page_texts_dir"]!, texts);

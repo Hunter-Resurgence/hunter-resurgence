@@ -122,6 +122,26 @@ public class GmBonusWatchTests : StateTestBase
         }
     }
 
+    // a refused file stays on disk and stops the next start: the operator is told at once (Program.cs: the review webhook), once per refused file
+    [Fact]
+    public void ARefusedFileIsAlertedOnceAndAReadThatFailedIsNot()
+    {
+        var watch = Start(0);
+        var alerts = new List<string>();
+        watch.Alert = alerts.Add;
+        watch.Check();
+        Write("{ not json");
+        watch.Check();
+        watch.Check();
+        Write("""{"rename_cooldown_days": -2}""");
+        using (new FileStream(SettingsFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            watch.Check();  // not read: no verdict on the file
+        Assert.Single(alerts);
+        watch.Check();
+        Assert.Equal(2, alerts.Count);
+        Assert.StartsWith("settings: not applied, every setting in force stays: rename_cooldown_days: ", alerts[1]);
+    }
+
     // an edit made between the start's read of the file and the watch's first look is not missed: the first look reads the file whatever its stamp
     [Fact]
     public void AnEditMadeBeforeTheFirstLookIsApplied()

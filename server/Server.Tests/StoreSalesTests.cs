@@ -239,6 +239,24 @@ public class StoreSalesTests : StateTestBase
         Assert.Equal(140, Prices(4).Ems);
     }
 
+    /// <summary>An event and its themed sale added in one edit of settings.json: the event is in force before the sales are read, so the sale is not logged as unknown and runs.</summary>
+    [Fact]
+    public void AThemedSaleAddedWithItsEventInOneEditKnowsTheEvent()
+    {
+        at = Friday;
+        state = Open();
+        Write("{}");
+        var watch = new GmBonusWatch(state, SettingsFile, null) { Log = log.Add };
+        watch.Check();
+        Write("""
+            {"event": {"name": "halloween_2026", "define": "HALLOWEEN", "reserves": [], "start": "2026-11-01T00:00:00Z", "end": "2026-12-02T00:00:00Z"},
+             "store_sales": [{"name": "Spooky", "event": "halloween_2026", "percent": 30, "items": [9004]}]}
+            """);
+        watch.Check();
+        Assert.DoesNotContain(log, l => l.Contains("unknown", StringComparison.Ordinal));
+        Assert.Equal(98, Prices(4).Ems);
+    }
+
     [Fact]
     public void ASaleTiedToAnEventRunsOnlyWhileTheEventRunsInsideItsOwnTimes()
     {
