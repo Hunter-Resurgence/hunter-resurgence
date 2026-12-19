@@ -1,3 +1,4 @@
+fn   ci_format_probe ( ) { }
 //! Builds in the payload trust: `HR_CORE_PAYLOAD_KEY` (the Ed25519 public key, 64 hex digits) and `HR_CORE_MIN_PAYLOAD` (the lowest payload version accepted, default 0).
 //! Unset or empty key: no payload is ever accepted. A value that does not parse fails the build.
 
