@@ -157,8 +157,7 @@ public sealed partial class State
     /// never reaches the stored text). A name that then has a control character (a repair can make U+0080) stays as it is: nothing that parsed is made to fail.</summary>
     internal static string RepairStoredName(string name) => CleanShotName(name) is var cleaned && !cleaned.Any(char.IsControl) ? cleaned : name;
 
-    /// <summary>The single-byte code pages of the game's languages, in the order they are tried: 1252 (Western), 1250 (Czech, Hungarian, Polish, Romanian, Slovenian), 1251 (Russian), 1254 (Turkish: it differs from 1252 only where
-    /// a Turkish letter's UTF-8 byte has no 1252 character, such as the `Ş` of `Şahin`). A real garble holds characters of its own code page that an earlier one cannot encode, so the order does not matter for real text.</summary>
+    /// <summary>The single-byte code pages of the game's languages, in the order they are tried: 1252 (Western), 1250 (Czech, Hungarian, Polish, Romanian, Slovenian), 1251 (Russian), 1254 (Turkish: byte 9E hex is undefined in 1254, so the garble of `Ş` and `Ğ` holds U+009E, which no earlier page encodes; every other Turkish letter garbles as in 1252). A real garble holds characters of its own code page that an earlier one cannot encode, so the order does not matter for real text.</summary>
     static readonly Encoding[] GarbleCodePages = new[] { 1252, 1250, 1251, 1254 }.Select(n => CodePagesEncodingProvider.Instance.GetEncoding(n, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!).ToArray();
 
     /// <summary>The name repaired (<see cref="RepairShotName"/>, before anything is removed: a soft hyphen of the bytes is a format character) without its format characters (zero width and direction marks, which can make a name read as another) and line or paragraph separators; letters, digits and the rest stay.</summary>

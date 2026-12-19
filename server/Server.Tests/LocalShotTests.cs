@@ -1234,4 +1234,27 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
         Assert.Equal(["""{"shots":0,"photos":0,"skipped":0,"applied":false}"""], state.RepairShotNames(false, out _));
         Assert.Equal([1L, 1L], state.ListShots(null).Select(Proposed));
     }
+
+    [Fact]
+    public void TestTheAdminRepairFixesAnImportedPictureGarbledInCyrillicAndGivesItItsSpecies()
+    {
+        Assert.Equal((200, "review"), Send(A, Name(Dog, "Chien"), Jpeg(fill: 1)));
+        Assert.Null(ApproveGallery());
+        using (var con = state.Store.Open(A))
+            con.Exec("UPDATE photos SET saved = json_remove(json_set(saved, '$.animal', ?, '$.reserve', ?), '$.species') WHERE account_id = $a", Garbled("Кролик", 1251), Garbled("Тестовый заповедник", 1251));
+        var dry = state.RepairShotNames(false, out _);
+        Assert.Equal(["""{"shots":0,"photos":1,"skipped":0,"applied":false}"""], dry[^1..]);
+        Assert.Equal(dry, state.RepairShotNames(true, out _).Select(l => l.Replace("\"applied\":true", "\"applied\":false")).ToList());
+        using (var con = state.Store.Open(A))
+            Assert.Equal(("Кролик", "Тестовый заповедник", "cottontail"), ((string?)con.Scalar("SELECT json_extract(saved, '$.animal') FROM photos WHERE account_id = $a"), (string?)con.Scalar("SELECT json_extract(saved, '$.reserve') FROM photos WHERE account_id = $a"), (string?)con.Scalar("SELECT json_extract(saved, '$.species') FROM photos WHERE account_id = $a")));
+        Assert.Equal(["""{"shots":0,"photos":0,"skipped":0,"applied":true}"""], state.RepairShotNames(true, out _));
+    }
+
+    [Fact]
+    public void TestAnUploadWhoseGarbleHoldsAControlCharacterIsAcceptedAndRepaired()
+    {
+        foreach (var (right, page, fill) in new[] { ("Łoś", 1250, (byte)1), ("Иволга", 1251, (byte)2) })
+            Assert.Equal((200, "review"), Send(A, Name(Rabbit, Garbled(right, page)), Jpeg(fill: fill)));
+        Assert.Equal([Name(Rabbit, "Łoś"), Name(Rabbit, "Иволга")], state.ListShots(null).Select(r => r.Name));
+    }
 }
