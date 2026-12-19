@@ -61,7 +61,9 @@ else if (photos is not null)
     void Open(int at) => Modal.Show<VideoModal>(new Dictionary<string, object?>
     {
         ["Title"] = "", ["Index"] = at, ["Titles"] = photos!.Rows.Select(p => Caption(p, ": ")).ToList(), ["Slots"] = photos!.Rows.Select(p => $"photo-{p.Id}").ToList(),
-        ["Urls"] = photos!.Rows.All(p => p.Thumbnail is not null) ? photos.Rows.Select(p => p.Url).ToList() : new List<string>()
+        ["Urls"] = photos!.Rows.All(p => p.Thumbnail is not null) ? photos.Rows.Select(p => p.Url).ToList() : new List<string>(),
+        // the harvest card of the kill a picture shows: the kill's own hunter (a multiplayer shot is his), none for a gallery-only picture (#1961)
+        ["Kills"] = photos.Rows.Select(p => (p.Hunter ?? Handle, p.Kill ?? 0L)).ToList()
     });
 
     // the tile's title and alt text: the caption, and for an imported picture what its file's name said of the reserve and the date

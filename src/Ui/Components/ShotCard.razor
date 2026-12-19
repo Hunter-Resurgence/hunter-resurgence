@@ -1,0 +1,184 @@
+@* The harvest card of a trophy shot's kill (#1961), in the picture viewer: an Info switch that draws the card over the picture (off until pressed), the download of the picture with the card in it, and the editor of the player's card, which is
+   saved on the account at every change. The card is drawn on a canvas by shell.js (drawCard), which the download uses at the picture's own size, so both look the same. The stored picture is never changed. *@
+@implements IAsyncDisposable
+@inject IProfileService Profile
+@inject IAccountService Account
+@inject ISessionService Sessions
+@inject IJSRuntime JS
+
+@if (lines is not null)
+{
+    <canvas @ref="canvas" class="card" aria-hidden="true" hidden="@(!Shown)"></canvas>
+    <div class="bar">
+        <button type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button>
+        <button type="button" class="btn btn-inverse" disabled="@busy" @onclick="Download"><Icon Name="download" /> @L["Card.Download"]</button>
+        @if (signedIn) { <button @ref="customizeButton" type="button" class="btn btn-inverse" aria-expanded="@(editing ? "true" : "false")" aria-controls="card-editor" @onclick="ToggleEditor">@L["Card.Customize"]</button> }
+    </div>
+    @* the card as text, for a screen reader (the canvas is only a picture) *@
+    <ul class="sr" aria-live="polite">@if (Shown) { foreach (var line in lines) { <li>@(line.Key == "species" ? line.Value : line.Label + ": " + line.Value)</li> } }</ul>
+    @if (failed) { <p class="failed" role="alert">@L["Card.Failed"]</p> }
+    @if (editing)
+    {
+        <section id="card-editor" class="editor" aria-labelledby="card-editor-title" @onkeydown="EditorKey" @onkeydown:stopPropagation>
+            <header>
+                <h2 id="card-editor-title">@L["Card.Customize"]</h2>
+                <button type="button" class="btn btn-inverse" @onclick="Reset">@L["Card.Reset"]</button>
+                <button type="button" class="btn btn-inverse x" aria-label="@L["Store.Close"]" @onclick="CloseEditor">&times;</button>
+            </header>
+            <fieldset>
+                <legend>@L["Card.Fields"]</legend>
+                <ul class="fields">
+                    @foreach (var (key, at) in card.Fields.Select((k, i) => (k, i)))
+                    {
+                        <li @key="key">
+                            <label><input type="checkbox" checked @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label>
+                            <button type="button" class="move up" aria-label="@(L["Card.Up"] + ": " + HarvestCardLines.Label(L, key))" disabled="@(at == 0)" @onclick="() => Move(at, -1)"><Icon Name="chevron-down" /></button>
+                            <button type="button" class="move" aria-label="@(L["Card.Down"] + ": " + HarvestCardLines.Label(L, key))" disabled="@(at == card.Fields.Count - 1)" @onclick="() => Move(at, 1)"><Icon Name="chevron-down" /></button>
+                        </li>
+                    }
+                    @foreach (var key in HarvestCardSettings.FieldKeys.Except(card.Fields))
+                    {
+                        <li @key="key"><label><input type="checkbox" @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label></li>
+                    }
+                </ul>
+            </fieldset>
+            <label class="row">@L["Card.Place"]
+                <select @onchange="e => Change(card with { Place = (string)e.Value! })">
+                    @foreach (var p in HarvestCardSettings.Places) { <option value="@p" selected="@(p == card.Place)">@L["Card.Place." + p]</option> }
+                </select>
+            </label>
+            <label class="row">@L["Card.Size"]
+                <select @onchange="e => Change(card with { Size = (string)e.Value! })">
+                    @foreach (var s in HarvestCardSettings.Sizes) { <option value="@s" selected="@(s == card.Size)">@(s == "medium" ? L["GameSettings.Medium"] : L["Card.Size." + s])</option> }
+                </select>
+            </label>
+            <label class="row">@L["Card.Bg"]<input type="color" value="@card.Colors.Bg" @oninput="e => Preview(card with { Colors = card.Colors with { Bg = (string)e.Value! } })" @onchange="Save" /></label>
+            <label class="row">@L["Card.Fg"]<input type="color" value="@card.Colors.Fg" @oninput="e => Preview(card with { Colors = card.Colors with { Fg = (string)e.Value! } })" @onchange="Save" /></label>
+            <label class="row">@L["Card.Accent"]<input type="color" value="@card.Colors.Accent" @oninput="e => Preview(card with { Colors = card.Colors with { Accent = (string)e.Value! } })" @onchange="Save" /></label>
+            <label class="row">@L["Card.Opacity"]<input type="range" min="0" max="1" step="0.05" value="@Num(card.Opacity)" @oninput="e => Preview(card with { Opacity = double.Parse((string)e.Value!, System.Globalization.CultureInfo.InvariantCulture) })" @onchange="Save" /></label>
+            <label class="row"><span><input type="checkbox" checked="@card.Mark" @onchange="e => Change(card with { Mark = (bool)e.Value! })" /> @L["Card.Mark"]</span></label>
+        </section>
+    }
+}
+
+@code {
+    ElementReference canvas, customizeButton;
+    Task<IJSObjectReference>? module;
+    ScoreSheet? sheet;
+    List<CardLine>? lines;
+    HarvestCardSettings card = HarvestCardSettings.Default;
+    bool on, editing, busy, failed, signedIn, gone;
+    (string Hunter, long Kill) loaded;
+    bool imperial;
+
+    /// <summary>The handle of the kill's hunter: the card names him, also when another player took the picture.</summary>
+    [Parameter, EditorRequired] public string Hunter { get; set; } = "";
+    [Parameter, EditorRequired] public long Kill { get; set; }
+    /// <summary>The picture's own link, which the download reads at its full size.</summary>
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    /// <summary>The editor opened or closed: the viewer makes room beside the picture.</summary>
+    [Parameter] public EventCallback<bool> OnEdit { get; set; }
+
+    /// <summary>The zone and the date format the pages show times in (cascaded by the shell, as the score sheet reads them).</summary>
+    [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
+    [CascadingParameter(Name = "DateFormat")] string? DateFormat { get; set; }
+
+    bool Shown => on || editing;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var key = (Hunter, Kill);  // ids are per account: a kill is its hunter's and its number
+        if (loaded == key) { Compose(); return; }  // the zone or the date format may be new
+        loaded = key;
+        var (hunter, kill) = key;
+        sheet = null;
+        lines = null;
+        if (editing) await ToggleEditor();  // the editor is for the picture it was opened on
+        var session = await Sessions.CurrentAsync();
+        var mine = session is null ? card : await Account.HarvestCardAsync();
+        // a picture whose kill has no score sheet has no card, so no switch
+        var found = await Profile.SheetAsync(hunter, "score", kill);
+        if (loaded != key) return;  // the viewer moved on while this was loading: the latest picture's load is the one that shows
+        signedIn = session is not null;
+        imperial = session?.Imperial == true;
+        card = mine;
+        sheet = found;
+        Compose();
+    }
+
+    void Compose() => lines = sheet is null ? null : HarvestCardLines.Lines(L, sheet, Hunter, card, imperial, Zone, DateFormat);
+
+    async Task<IJSObjectReference> Module() => await (module ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js").AsTask());
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (lines is null || !Shown || gone) return;
+        try
+        {
+            var shell = await Module();
+            if (gone) return;  // the viewer was closed while the script loaded: the canvas is gone
+            await shell.InvokeVoidAsync("drawCard", canvas, card, lines, card.Mark ? HarvestCardLines.Mark : null);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { }  // a picture without its card, not a broken viewer
+    }
+
+    async Task ToggleEditor() { editing = !editing; await OnEdit.InvokeAsync(editing); }
+
+    // Escape and the editor's own close button close the editor alone; the focus goes back to the Customize button so that Escape and the arrows reach the viewer again
+    async Task CloseEditor()
+    {
+        await ToggleEditor();
+        await customizeButton.FocusAsync();
+    }
+
+    Task EditorKey(KeyboardEventArgs e) => e.Key == "Escape" ? CloseEditor() : Task.CompletedTask;
+
+    // the preview follows at once; the change is kept on the account when the control is let go (a colour or a slider moves through many values)
+    void Preview(HarvestCardSettings next) { card = next; Compose(); }
+
+    async Task Change(HarvestCardSettings next) { Preview(next); await Save(); }
+
+    async Task Save() => failed = !(await Account.SetHarvestCardAsync(card)).Ok;
+
+    Task Toggle(string key) => Change(card with { Fields = card.Fields.Contains(key) ? [.. card.Fields.Where(k => k != key)] : [.. card.Fields, key] });
+
+    Task Move(int at, int by)
+    {
+        var fields = card.Fields.ToList();
+        (fields[at], fields[at + by]) = (fields[at + by], fields[at]);
+        return Change(card with { Fields = fields });
+    }
+
+    async Task Reset()
+    {
+        card = HarvestCardSettings.Default;
+        Compose();
+        failed = !(await Account.SetHarvestCardAsync(null)).Ok;
+    }
+
+    async Task Download()
+    {
+        // what was clicked, before the script loads: Next may move the viewer on while it does
+        var (url, kill, shown, rows, surface) = (Url, Kill, card, lines, canvas);
+        failed = false;
+        busy = true;
+        try
+        {
+            var shell = await Module();
+            if (gone) return;
+            await shell.InvokeVoidAsync("downloadCard", url, $"harvest-card-{kill}.jpg", shown, rows, shown.Mark ? HarvestCardLines.Mark : null, surface);
+        }
+        catch (JSException) { failed = true; }  // the picture could not be read
+        busy = false;
+    }
+
+    static string Num(double v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    public async ValueTask DisposeAsync()
+    {
+        gone = true;
+        if (module is null) return;
+        try { await (await module).DisposeAsync(); }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { }  // the circuit is gone, or the script never loaded (the download said so)
+    }
+}

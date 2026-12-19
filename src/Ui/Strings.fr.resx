@@ -2263,4 +2263,29 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Visiter</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Récupérée</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Prochaine récompense : {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Infos</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Télécharger avec les infos</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Personnaliser la carte</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Champs et leur ordre</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Distance du tir</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Organes touchés</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Monter</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Descendre</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Emplacement</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>En bas à gauche</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>En bas à droite</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>En haut à gauche</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>En haut à droite</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Bandeau en haut</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bandeau en bas</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Taille du texte</value></data>
+  <data name="Card.Size.small" xml:space="preserve"><value>Petite</value></data>
+  <data name="Card.Size.large" xml:space="preserve"><value>Grande</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Couleur du fond</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Couleur du texte</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Couleur d'accent</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Opacité du fond</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Afficher la marque du serveur</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Rétablir par défaut</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>La carte n’a pas pu être enregistrée ou téléchargée. Réessayez.</value></data>
 </root>

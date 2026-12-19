@@ -2263,4 +2263,29 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Перейти</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Получено</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Следующая награда: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Инфо</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Скачать с информацией</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Настроить карточку</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Поля и их порядок</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Дистанция выстрела</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Задетые органы</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Вверх</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Вниз</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Расположение</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Внизу слева</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Внизу справа</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Вверху слева</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Вверху справа</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Полоса сверху</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Полоса снизу</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Размер текста</value></data>
+  <data name="Card.Size.small" xml:space="preserve"><value>Маленький</value></data>
+  <data name="Card.Size.large" xml:space="preserve"><value>Большой</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Цвет фона</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Цвет текста</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Цвет акцента</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Непрозрачность фона</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Показывать знак сервера</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Сбросить по умолчанию</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Не удалось сохранить или скачать карточку. Попробуйте ещё раз.</value></data>
 </root>

@@ -71,7 +71,7 @@ public class PhotoServingTests : StateTestBase, IAsyncLifetime
         var open = await Web(link);
         Assert.Equal(200, open.Status);
         Assert.Equal(Jpeg, open.Body);
-        Assert.Equal(["Content-Type: image/jpeg", "Cache-Control: public, max-age=14400", "X-Content-Type-Options: nosniff", "Content-Security-Policy: sandbox"], Names(open));
+        Assert.Equal(["Content-Type: image/jpeg", "Cache-Control: public, max-age=14400", "X-Content-Type-Options: nosniff", "Content-Security-Policy: sandbox", "Access-Control-Allow-Origin: *"], Names(open));  // readable by the viewer's canvas (#1961)
         Assert.Equal(401, (await Web($"/photos/{Owner}/{file}")).Status);
         var own = await Web($"/photos/{Owner}/{file}", Owner);
         Assert.Equal(["Content-Type: image/jpeg", "Cache-Control: no-store", "X-Content-Type-Options: nosniff", "Content-Security-Policy: sandbox"], Names(own));

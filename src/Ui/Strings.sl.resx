@@ -2263,4 +2263,29 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Obišči</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Prevzeto</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Naslednja nagrada: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Prenesi z informacijami</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Prilagodi kartico</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Polja in njihov vrstni red</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Razdalja strela</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Zadeti organi</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Premakni navzgor</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Premakni navzdol</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Postavitev</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Spodaj levo</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Spodaj desno</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Zgoraj levo</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Zgoraj desno</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Pas zgoraj</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Pas spodaj</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Velikost besedila</value></data>
+  <data name="Card.Size.small" xml:space="preserve"><value>Majhna</value></data>
+  <data name="Card.Size.large" xml:space="preserve"><value>Velika</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Barva ozadja</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Barva besedila</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Barva poudarka</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Prekrivnost ozadja</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Pokaži znak strežnika</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Ponastavi na privzeto</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Kartice ni bilo mogoče shraniti ali prenesti. Poskusi znova.</value></data>
 </root>

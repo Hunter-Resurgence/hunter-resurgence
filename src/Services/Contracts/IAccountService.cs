@@ -56,6 +56,10 @@ public interface IAccountService
     Task<Result> SetDateFormatAsync(string format);
     /// <summary>Saves how the pages write a time (one of <see cref="DisplayFormats.Times"/>) on the account; raises <see cref="Changed"/> (<see cref="Session.TimeFormat"/>).</summary>
     Task<Result> SetTimeFormatAsync(string format);
+    /// <summary>The player's harvest card, the default one until they saved another (also without a session, or when the server does not answer).</summary>
+    Task<HarvestCardSettings> HarvestCardAsync();
+    /// <summary>Saves the player's harvest card on the account; null goes back to the default card.</summary>
+    Task<Result> SetHarvestCardAsync(HarvestCardSettings? card);
     /// <summary>The state of the rename control; null without a session or when the server does not answer.</summary>
     Task<NameChange?> NameChangeAsync();
     /// <summary>Renames the signed-in player to <paramref name="handle"/> (the sign-up rule, free, not reserved, at most one in the cooldown, the first free), or with <paramref name="check"/> only says whether it could be done; raises <see cref="Changed"/> once renamed (the bar and the pages take the new handle).</summary>
