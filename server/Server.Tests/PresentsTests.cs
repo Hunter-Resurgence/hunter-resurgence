@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -9,7 +10,7 @@ public class PresentsTests : StateTestBase
 {
     const long B = 8, C = 9;
 
-    // made-up numbers: 3 paid pickups a day, 2 to qualify, two tiers at 3 and 5 paid pickups of the community (the divisor is 1 here); item 901 may be owned once
+    // made-up numbers: 2 to qualify, two tiers at 3 and 5 pickups of the community (the divisor is 1 here); item 901 may be owned once
     static readonly Facts EventFacts = Facts.Parse("""
         {"format": 1,
          "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [],
@@ -31,16 +32,28 @@ public class PresentsTests : StateTestBase
         return connect;
     }
 
-    State New(int[]? reserves = null, int divisor = 1, string db = "state.db", bool started = true, string[]? titles = null, JsonObject? rules = null)
+    /// <summary>The same facts with the first tier's item changed to one the catalogue lacks (902).</summary>
+    static readonly Facts MissingGift = Facts.Parse("""
+        {"format": 1,
+         "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [],
+           "presents": {"label": "Test present", "qualify": 2,
+             "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}},
+             "tiers": [{"level": 1, "min": 3, "items": [902]}, {"level": 2, "min": 5, "items": [901]}]}}}}
+        """);
+
+    // moved: the event setting of the server is none (the next event's switch), on the database of an earlier State
+    State New(int[]? reserves = null, int divisor = 1, string db = "state.db", bool started = true, string[]? titles = null, JsonObject? rules = null, Facts? facts = null, bool moved = false)
     {
         var app = APP;
         app["items"]!.AsArray().Add(JsonNode.Parse("""{"id": 901, "name": "Test Beanie", "description": "Warm.", "define": "TEST_BEANIE", "type": 4, "group": 13, "cat": 4, "client_type": 4, "image": "test_beanie", "variationname": null, "units": null, "fit": {}, "inventory": {"slots": [0, 1, 11], "capacity": 0, "weight": 500}, "price": 10, "silver_price": 1000, "notbuyable": 0, "ownLimit": 1}"""));
         titles ??= ["Find 2 Red presents", "Find a Golden Present", "Find three presents"];
         app["missions"] = JsonNode.Parse($$"""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": [{"text": "50 gm$"}], "objectives": [{{string.Join(", ", titles.Select((t, i) => $$"""{"id": {{i}}, "title": "{{t}}"}"""))}}]}]""");
-        var s = new State(Path.Combine(tmp, db), Py.DumpBytes(Connect()), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: EventFacts, missionRules: rules,
-                          seasonal: new("season", "SEASON", reserves ?? [1], Start, Start.AddDays(10)))
+        var s = new State(Path.Combine(tmp, db), Py.DumpBytes(Connect()), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? EventFacts, missionRules: rules,
+                          seasonal: moved ? null : new("season", "SEASON", reserves ?? [1], Start, Start.AddDays(10)))
         { CommunityDivisor = divisor };
         s.Clock = () => Start.ToUnixTimeSeconds() + (started ? 3600 : -3600);
+        if (moved)
+            return s;
         s.CreateAccount(B, "second");
         s.CreateAccount(C, "third");
         return s;
@@ -114,13 +127,13 @@ public class PresentsTests : StateTestBase
         Hb(ME, Pickup(3, 1034));
         Assert.Equal(gm + 78, Gm(ME));
         for (var n = 4; n <= 121; n++) Hb(ME, Pickup(n, 1034));  // the 121st pickup of the day pays like the first
-        Assert.Equal(gm + 78 + 118 * 8, Gm(ME));
+        Assert.Equal(gm + 78 + 118 * 8 + 400, Gm(ME));  // the 121 pickups also open the second tier, whose beanie ME owns already: 400 gm$
         Hb(ME, Pickup(121, 1034));  // and only once
-        Assert.Equal(gm + 78 + 118 * 8, Gm(ME));
+        Assert.Equal(gm + 78 + 118 * 8 + 400, Gm(ME));
     }
 
     [Fact]
-    public void TestAPickupOfATypeTheConnectDidNotPlaceOrOutsideTheEventPaysNothing()
+    public void TestAPickupOfATypeTheConnectDidNotPlaceOrInAHuntWithoutThePresentsPaysNothing()
     {
         state = New();
         var gm = Gm(ME);
@@ -130,9 +143,17 @@ public class PresentsTests : StateTestBase
         Hb(ME, Pickup(2, 1033));  // blue: the event does not list it
         Hb(ME, O("""{"event": 24, "collectable_id": 3, "type": 9, "x": 1, "y": 2, "z": 3, "scale": 100}"""));  // another collectable
         Assert.Equal(gm, Gm(ME));
-        state.Clock = () => Start.AddDays(11).ToUnixTimeSeconds();  // the event is over
+        state.Clock = () => Start.AddDays(11).ToUnixTimeSeconds();  // the event is over: the hunt that was placed while it ran still pays until it ends
         Hb(ME, Pickup(4, 1032));
-        Assert.Equal(gm, Gm(ME));
+        Assert.Equal(gm + 10, Gm(ME));
+    }
+
+    [Fact]
+    public void TestAConnectAfterTheEventsEndPlacesNoPresent()
+    {
+        state = New();
+        state.Clock = () => Start.AddDays(11).ToUnixTimeSeconds();
+        Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Counts(ME));
     }
 
     [Fact]
@@ -221,6 +242,141 @@ public class PresentsTests : StateTestBase
         foreach (var a in new[] { ME, B, C }) { Hb(a); Hb(a); }  // a second pass gives nothing
         Assert.Equal((me, b, c), (Gm(ME), Gm(B), Gm(C)));
         Assert.Equal(1L, Owned(ME, 901));
+    }
+
+    [Fact]
+    public void TestAGuestAndHisHostEachPayTheirOwnPickupOnce()
+    {
+        state = New();
+        state.Store.SetPlaysEvents(B, false);  // the guest follows the host's decision, whatever his own setting is
+        var session = state.Store.CreateToken(ME, launch: Store.NewLaunch());
+        const string Start101 = "start=101&loctype=LODGE";
+        state.HostGame(ME, session, Encoding.UTF8.GetBytes($"{Start101}&name=Camp&max_players=3"));
+        state.ConnectReply(ME, session, "203.0.113.1");
+        state.HeartbeatReply(ME, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        var join = state.JoinGame(B, Encoding.UTF8.GetBytes($"{Start101}&network_id={game}&loadout_id=0"));
+        Assert.Null(join.Error);
+        var guestCounts = string.Join(",", Reply(state.ConnectReply(B, join.Session, "203.0.113.2"))["collectables"]!.AsArray().Select(c => $"{c!["id"]}={c["extra"]!["count_per_area"]}"));
+        Assert.Equal("1032=100,1033=0,1034=200,1037=50,2000=75", guestCounts);
+        var (host, guest) = (Gm(ME), Gm(B));
+        Hb(B, Pickup(1, 1032));  // the guest's pickup pays the guest only
+        Assert.Equal((host, guest + 10), (Gm(ME), Gm(B)));
+        Hb(B, Pickup(1, 1032));
+        Hb(ME, Pickup(1, 1034));  // the same collectable id in the host's hunt is the host's own present
+        Hb(ME, Pickup(1, 1034));
+        Assert.Equal((host + 8, guest + 10), (Gm(ME), Gm(B)));
+        Assert.Equal(2L, (long)state.EventPanel(ME)!["presents"]!["community"]!);
+    }
+
+    [Fact]
+    public void TestARestoreGivesTheGiftsBackOnceAndAKeptWalletKeepsAGiftPaidBackInGm()
+    {
+        state = New();
+        foreach (var a in new[] { ME, B, C }) state.ConnectReply(a);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));  // tier 1: the beanie
+        Hb(C, Pickup(1, 1032), Pickup(2, 1032));  // tier 2: ME owns the beanie, so it pays 40 % of its price in gm$
+        Hb(ME);
+        Assert.Equal(1, Owned(ME, 901));
+        Assert.Equal(1, Rows(ME, "Test present gift (Test Beanie)"));
+        void Reset(bool keepWallet)
+        {
+            using var con = state.Store.Open(ME);
+            con.Begin();
+            state.ResetToStart(con, ME, state.Store.HandleOf(ME)!, keepWallet);
+            con.Commit();
+        }
+        long Prizes(string where) { using var con = state.Store.Open(ME); return (long)con.Scalar($"SELECT COUNT(*) FROM present_prizes WHERE account_id = $a {where}")!; }
+
+        Reset(keepWallet: true);  // an archive claim: the wallet stays, with the 40 % in it
+        Assert.Equal(1, Prizes(""));  // only the tier paid in gm$ is kept
+        var gm = Gm(ME);
+        Hb(ME);
+        Hb(ME);
+        Assert.Equal(1, Owned(ME, 901));  // the first tier's beanie is given back, once
+        Assert.Equal(gm, Gm(ME));  // the second tier is not paid again
+        Assert.Equal(2, Prizes(""));
+
+        Reset(keepWallet: false);  // a backup that replaces the wallet: both tiers are given again
+        Assert.Equal(0, Prizes(""));
+        gm = Gm(ME);
+        Hb(ME);
+        Hb(ME);
+        Assert.Equal(1, Owned(ME, 901));
+        Assert.Equal(2, Prizes(""));
+        Assert.Equal(gm + 400, Gm(ME));  // the second beanie pays 40 % of its price again
+    }
+
+    [Fact]
+    public void TestAnAdoptedAccountKeepsItsPickupsAndItsGifts()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));
+        Assert.Equal(1, Owned(ME, 901));
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            Restorer.Adopt(con, ME, 99);
+            con.Commit();
+        }
+        using (var con = state.Store.Open(99))
+            Assert.Equal((3L, 1L, 1L), ((long)con.Scalar("SELECT COUNT(*) FROM present_pickups WHERE account_id = $a")!, (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = $a")!,
+                                        (long)con.Scalar("SELECT COUNT(*) FROM present_hunts WHERE account_id = $a")!));
+        var gm = Gm(99);
+        Hb(99, Pickup(1, 1032));  // the same pickup under the new id is no second one
+        Hb(99);
+        Assert.Equal(gm, Gm(99));
+        Assert.Equal(1, Owned(99, 901));
+        Assert.Equal(3L, (long)state.EventPanel(99)!["presents"]!["own"]!);
+    }
+
+    [Fact]
+    public void TestABannedAccountIsLeftOutOfTheCommunityTotal()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        state.ConnectReply(B);
+        Hb(ME, Pickup(1, 1032));
+        Hb(B, Pickup(1, 1032), Pickup(2, 1032));
+        Assert.Equal(3L, (long)state.EventPanel(ME)!["presents"]!["community"]!);
+        using (var con = state.Store.Open(B))
+            con.Exec("UPDATE accounts SET banned = 1 WHERE id = ?", B);
+        Assert.Equal(1L, (long)state.EventPanel(ME)!["presents"]!["community"]!);
+    }
+
+    [Fact]
+    public void TestAGiftOfAnEarlierEventIsGivenAfterTheServerMovedOn()
+    {
+        state = New();
+        foreach (var a in new[] { ME, B, C }) state.ConnectReply(a);
+        Hb(B, Pickup(1, 1032), Pickup(2, 1032));
+        Hb(C, Pickup(1, 1032));  // 3 in all: tier 1; B is qualified but has no heartbeat since
+        Assert.Equal(0, Owned(B, 901));
+        state = New(db: "state.db", moved: true);  // the server's event setting is none now
+        Hb(B);
+        Assert.Equal(1, Owned(B, 901));
+        Hb(B);
+        Assert.Equal(1, Owned(B, 901));
+    }
+
+    [Fact]
+    public void TestATierWithAnItemTheCatalogueLacksIsRecordedForNobody()
+    {
+        state = New(facts: MissingGift);
+        state.ConnectReply(ME);
+        var log = ConsoleLines(() => Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1032)), mayBeEmpty: true);
+        Assert.Single(log, l => l.Contains("item 902 is not in the catalogue"));
+        Assert.Equal(0L, Prizes());
+        Assert.Equal(0, Owned(ME, 901));
+        Assert.DoesNotContain(ConsoleLines(() => Hb(ME), mayBeEmpty: true), l => l.Contains("item 902"));  // said once
+        Assert.Equal(0L, Prizes());
+
+        long Prizes()
+        {
+            using var con = state.Store.Open(ME);
+            return (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = $a")!;
+        }
     }
 
     [Fact]
