@@ -21,7 +21,8 @@ public sealed class HarvestRules(JsonObject json)
     static readonly Dictionary<string, string> Defaults = new() { ["range"] = "flag", ["distance"] = "flag", ["hits"] = "off", ["timing"] = "flag", ["duplicates"] = "flag", ["pickups"] = "flag" };
     static readonly string[] Ceilings = ["max_hits", "harvests_per_hunt", "harvests_per_hour"];
 
-    public static readonly HarvestRules Default = new(Normalize(null, null));
+    /// <summary>Every check off: what a <see cref="State"/> holds until the settings are applied (<see cref="Replay.LoadState"/> and <see cref="GmBonusWatch"/> do, with the defaults of <see cref="Normalize"/>).</summary>
+    public static readonly HarvestRules Off = new(Normalize(JsonNode.Parse("""{"range": "off", "distance": "off", "hits": "off", "timing": "off", "duplicates": "off", "pickups": "off"}"""), null));
 
     /// <summary>The settings in force as one value: `{checks: {check: off|flag|refuse}, max_hits?, harvests_per_hunt?, harvests_per_hour?, distance_margin_m, bounds}`.</summary>
     public JsonObject Json { get; } = json;
@@ -69,7 +70,7 @@ public sealed class HarvestRules(JsonObject json)
 public sealed partial class State
 {
     /// <summary>The harvest checks in force (settings `harvest_checks` and `harvest_bounds`, read again by <see cref="GmBonusWatch"/>).</summary>
-    public HarvestRules HarvestRules { get; set; } = HarvestRules.Default;
+    public HarvestRules HarvestRules { get; set; } = HarvestRules.Off;
 
     /// <summary>The SQL condition that a harvest `h` counts: it has no flag that the operator has not cleared (boards, competitions, the campaign).</summary>
     internal const string Unflagged = "NOT EXISTS (SELECT 1 FROM harvest_flags f WHERE f.account_id = h.account_id AND f.kill_id = h.kill_id AND f.state <> 'cleared')";

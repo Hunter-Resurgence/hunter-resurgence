@@ -31,6 +31,7 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         connect["collectables"] = JsonNode.Parse("""[{"id": 3, "extra": {"count_per_area": 2}}]""");
         state = new State(Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, itemDefs: defs, offline: false) { Clock = () => now };
         state.CreateAccount(P, "player");
+        state.HarvestRules = new(HarvestRules.Normalize(null, null));  // the defaults of the settings
         using (var con = state.Store.Open(P))
             con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata, units) VALUES ($a, 900, 5, 1, '{}', NULL)");  // the rifle the kills are made with
         state.NoteLaunch(P, Encoding.UTF8.GetBytes(Launch));
@@ -327,7 +328,7 @@ public class HarvestCheckMissionTests : StateTestBase
         state.HeartbeatReply(ME, Events(AccountIsolationTests.Harvest(1, 72270)));
         Assert.Equal("0", Count());
         Assert.Single(state.HarvestFlagList());
-        state.HarvestRules = HarvestRules.Default;
+        state.HarvestRules = new(HarvestRules.Normalize(null, null));
         state.HeartbeatReply(ME, Events(AccountIsolationTests.Harvest(2, 72270)));
         Assert.Equal("1", Count());
         using var con = state.Store.Open(ME);

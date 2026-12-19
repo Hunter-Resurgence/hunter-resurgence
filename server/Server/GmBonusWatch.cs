@@ -19,7 +19,7 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
         appliedMinLauncher = state.GameDirectMinLauncher is { } min ? JsonValue.Create(min.ToString(3)).ToJsonString() : null,
         appliedMinHunt = state.MinLauncher is { } minHunt ? JsonValue.Create(minHunt.ToString(3)).ToJsonString() : null, appliedCompression = state.GameCompression ? "true" : "false", appliedDonation = state.Donation.ToJsonString(),
         appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedGuard = GuardJson(state.Guard.Config).ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture);
-    string? appliedLinks = state.DailyLinksJson, appliedCompetitions = state.CompetitionsJson, appliedChecks = state.HarvestRules.Json.ToJsonString(), appliedWriteLimits = state.WriteLimits.ToJsonString();
+    string? appliedLinks = state.DailyLinksJson, appliedCompetitions = state.CompetitionsJson, appliedChecks = (ReferenceEquals(state.HarvestRules, HarvestRules.Off) ? HarvestRules.Normalize(null, null) : state.HarvestRules.Json).ToJsonString()  /* a State not given the settings: a file without them changes nothing */, appliedWriteLimits = state.WriteLimits.ToJsonString();
     string? lastError;
 
     /// <summary>The session guard's settings as one value: the rules and the website's addresses are read, compared and published together (a request never sees the new peers with the old rules).</summary>
