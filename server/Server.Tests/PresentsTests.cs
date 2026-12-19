@@ -74,7 +74,7 @@ public class PresentsTests : StateTestBase
 
     JsonArray Hb(long account, params JsonNode[] events) => Reply(state.HeartbeatReply(account, Events(events)))["updates"]!.AsArray();
 
-    static JsonNode Pickup(int id, int type, int x = 1) => O($$"""{"event": 24, "collectable_id": {{id}}, "type": {{type}}, "x": {{x}}, "y": 2, "z": 3, "scale": 100}""");
+    static JsonNode Pickup(int id, int type, int x = 1, int z = 3) => O($$"""{"event": 24, "collectable_id": {{id}}, "type": {{type}}, "x": {{x}}, "y": 2, "z": {{z}}, "scale": 100}""");
 
     string Counts(long account) => string.Join(",", Reply(state.ConnectReply(account))["collectables"]!.AsArray().Select(c => $"{c!["id"]}={c["extra"]!["count_per_area"]}"));
 
@@ -197,6 +197,28 @@ public class PresentsTests : StateTestBase
         Hb(ME, Pickup(1, 1032, x: 50));  // and a resend of it pays nothing
         Assert.Equal(gm + 20, Gm(ME));
         Assert.Equal(2L, (long)state.EventPanel(ME)!["presents"]!["own"]!);
+    }
+
+    [Fact]
+    public void TestThePickupsOfTheGamesRestartsAndRecreatedPresentsPayOnceEach()
+    {
+        // what the live game does (checked on the installed client): ids restart from 0 after a restart inside the hunt, with a new seed and new positions; walking away and back
+        // makes the presents nobody picked again with new ids at the same places; positions are whole metres
+        state = New();
+        state.ConnectReply(ME);
+        var gm = Gm(ME);
+        Hb(ME, Pickup(3, 1032, x: 8411, z: -3692), Pickup(6, 1034, x: 8300, z: -3794));  // the first run: 10 + 8
+        Assert.Equal(gm + 18, Gm(ME));
+        state.ConnectReply(ME);  // restart in the same hunt
+        Hb(ME, Pickup(3, 1037, x: 8366, z: -3815), Pickup(6, 1032, x: 8500, z: -3500));  // the same ids, other types and places: 60 + 10
+        Assert.Equal(gm + 88, Gm(ME));
+        Hb(ME, Pickup(3, 1037, x: 8366, z: -3815));  // a resend of one: nothing
+        Assert.Equal(gm + 88, Gm(ME));
+        Hb(ME, Pickup(26, 1034, x: 8478, z: -3619));  // a present that was re-created by walking away and back (ids 8, 26, 47 at one place), picked as id 26: paid once
+        Assert.Equal(gm + 96 + 400, Gm(ME));  // the fifth pickup opens the second tier too, whose beanie ME owns already: 400 gm$
+        Hb(ME, Pickup(26, 1034, x: 8478, z: -3619));
+        Assert.Equal(gm + 96 + 400, Gm(ME));
+        Assert.Equal(5L, (long)state.EventPanel(ME)!["presents"]!["own"]!);
     }
 
     [Fact]
