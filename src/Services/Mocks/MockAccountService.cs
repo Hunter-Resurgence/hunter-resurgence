@@ -38,6 +38,11 @@ public sealed class MockAccountService : IAccountService
     public Task<Result> SetDateFormatAsync(string format) { Changed?.Invoke(); return Task.FromResult(Result.Success); }
     public Task<Result> SetTimeFormatAsync(string format) { Changed?.Invoke(); return Task.FromResult(Result.Success); }
 
+    // the visitor's own card, as the avatar is
+    HarvestCardSettings card = HarvestCardSettings.Default;
+    public Task<HarvestCardSettings> HarvestCardAsync() => Task.FromResult(card);
+    public Task<Result> SetHarvestCardAsync(HarvestCardSettings? value) { card = value ?? HarvestCardSettings.Default; return Task.FromResult(Result.Success); }
+
     // the rename control: a name starting with "taken" is in use, anything not 3 to 30 letters, digits, - or _ is invalid; the first rename is free, the next waits 30 days
     string name = "Hunter01";
     string? formerly;

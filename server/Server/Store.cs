@@ -873,6 +873,9 @@ public sealed class Store
         // additive column (#1497), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: how the pages write a time (NULL is the default, 24-hour)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'time_format'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN time_format TEXT");
+        // additive column (#1961), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the player's harvest card as JSON (NULL is the default card)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'harvest_card'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN harvest_card TEXT");
         // schema 38, every start and guarded by its own IF NOT EXISTS (not by the version): what the pass at start removed, and the mark that it has run
         con.Script(OwnLimitRemovals);
         con.Script(HandleHistoryTable);  // #1268, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the table, so `Version` stays
@@ -1276,6 +1279,20 @@ public sealed class Store
     {
         using var con = Open();
         con.Exec("UPDATE accounts SET time_format = ? WHERE id = ?", format, id);
+    }
+
+    /// <summary>The account's harvest card (#1961), <see cref="HarvestCardSettings.Default"/> until one is saved. The website's and the launcher's viewers and the share link's server-drawn card (#1962) read it here.</summary>
+    public HarvestCardSettings HarvestCardOf(long id)
+    {
+        using var con = Open();
+        return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string) ?? HarvestCardSettings.Default;
+    }
+
+    /// <summary>Keeps the account's card; null goes back to the default one. The one place a card is written: whatever caches a drawn copy of it drops it here.</summary>
+    public void SetHarvestCard(long id, HarvestCardSettings? card)
+    {
+        using var con = Open();
+        con.Exec("UPDATE accounts SET harvest_card = ? WHERE id = ?", card?.ToJson().ToJsonString(), id);
     }
 
     /// <summary>The file name of the profile header picture the account chose (<see cref="State.SetHeaderPicture"/>); empty for the default one.</summary>

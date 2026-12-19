@@ -1,6 +1,6 @@
 @inject ModalService Modal
 
-<div class="video" role="dialog" aria-modal="true" tabindex="0" @onkeydown="Key" @ref="box">
+<div class="video @(HasCard ? "with-card" : "") @(editing ? "editing" : "")" role="dialog" aria-modal="true" tabindex="0" @onkeydown="Key" @ref="box">
     <button type="button" class="close" aria-label="@L["Store.Close"]" @onclick="Modal.Close">&times;</button>
     <div class="frame">
         @if (Index < Urls.Count) { <img class="asset-slot has-image" src="@Urls[Index]" style="width:900px;height:506px" width="900" height="506" alt="" /> }
@@ -12,6 +12,8 @@
         <button type="button" class="nav next" aria-label="@L["Pager.Next"]" @onclick="Next"><Icon Name="chevron-right" /></button>
     }
     <p>@(Titles.Count > 0 ? Titles[Index] : Title)</p>
+    @* a trophy shot of a kill: the harvest card, on or off over the picture, its download and its editor (#1961) *@
+    @if (HasCard) { <ShotCard Hunter="@Kills[Index].Hunter" Kill="@Kills[Index].Kill" Url="@Urls[Index]" OnEdit="e => editing = e" /> }
 </div>
 
 @code {
@@ -26,10 +28,15 @@
     [Parameter] public IReadOnlyList<string> Slots { get; set; } = [];
     /// <summary>The address of each of <see cref="Titles"/>' pictures when they are not the old interface's: they take the place of <see cref="Slots"/>.</summary>
     [Parameter] public IReadOnlyList<string> Urls { get; set; } = [];
+    /// <summary>The kill each of <see cref="Titles"/>' pictures shows: its hunter's handle and its id (0: none, no harvest card).</summary>
+    [Parameter] public IReadOnlyList<(string Hunter, long Kill)> Kills { get; set; } = [];
     [Parameter] public int Index { get; set; }
 
-    void Prev() => Index = (Index + Titles.Count - 1) % Titles.Count;
-    void Next() => Index = (Index + 1) % Titles.Count;
+    bool editing;
+    bool HasCard => Index < Kills.Count && Kills[Index].Kill > 0 && Index < Urls.Count;
+
+    void Prev() { Index = (Index + Titles.Count - 1) % Titles.Count; editing = false; }
+    void Next() { Index = (Index + 1) % Titles.Count; editing = false; }
 
     // Escape closes the video, as in the old app
     void Key(KeyboardEventArgs e)
