@@ -1326,6 +1326,16 @@ public sealed partial class State
         con.Scalar("SELECT CASE WHEN event IS NULL THEN NULL WHEN ?1 <= COALESCE(event_until, ?1) THEN COALESCE(event_sent, event) ELSE '' END"
                    + " FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?1 ORDER BY id DESC LIMIT 1", eventId) as string;
 
+    /// <summary>What the hunt <paramref name="expeditionId"/> recorded of its event decision (#1964): <c>null</c> when there is no such hunt; otherwise <c>Event</c> null while the hunt has no decision (no connect arrived: "no record"),
+    /// else the decision (`event`, '' for none; `Sent`; `Undecided`, the event a backfilled hunt may have had), the <c>Source</c> that made it (`connect`, `host`, `backfill`) and its <c>At</c> time (unix seconds); both null for a hunt decided
+    /// before they were recorded (unknown), also those the schema-41 step left as they were. Unlike <see cref="HuntEvent"/>, `event_until` is not applied: this is what was decided, not what judges a row.</summary>
+    public static HuntDecision? HuntDecisionOf(Db con, long expeditionId) =>
+        con.Rows("SELECT event, COALESCE(event_sent, event), event_undecided, event_source, event_at FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault() is { } r
+            ? new(r[0] as string, r[1] as string, r[2] as string, r[3] as string, r[4] as double?) : null;
+
+    /// <summary>A hunt's recorded event decision (<see cref="HuntDecisionOf"/>).</summary>
+    public readonly record struct HuntDecision(string? Event, string? Sent, string? Undecided, string? Source, double? At);
+
     /// <summary>The <see cref="HuntEvent"/> of a harvest by its stored event 3 JSON (the latest row of it); none when it has none. The row's `individual` is its body's, so the lookup names it: one
     /// `events_individual` range, not a walk back through every event of the account since the harvest (#1159).</summary>
     public static HuntRule HarvestEvent(Db con, string harvest) =>
@@ -2002,7 +2012,8 @@ public sealed partial class State
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
             if (decision.Sent != "" && Seasonal is { } seasonal && seasonal.Name == decision.Sent)
                 AddSeasonal(reply, seasonal, clientReserve, hasContent);
-            con.Exec("UPDATE expeditions SET event = ?, event_sent = ? WHERE account_id = $a AND id = ? AND event IS NULL", decision.Event, decision.Sent, expeditionId);
+            con.Exec("UPDATE expeditions SET event = ?, event_sent = ?, event_source = ?, event_at = ? WHERE account_id = $a AND id = ? AND event IS NULL",
+                     decision.Event, decision.Sent, mpSession is { } guesting && guesting.Game.Host != account ? "host" : "connect", Clock(), expeditionId);
             if (con.Scalar("SELECT event FROM expeditions WHERE account_id = $a AND id = ? AND event_until IS NULL", expeditionId) is string huntEvent && facts.EventEthical(huntEvent) is { } list
                 && reply["ethical"] is JsonArray ethical)
                 foreach (var sp in list.Species)

@@ -102,6 +102,23 @@ public class SeasonalEventGameTests : StateTestBase
     }
 
     [Fact]
+    public void TestAGuestsHuntRecordsTheHostsDecisionAsItsSourceAndTheHostsOwnAConnect()
+    {
+        var s = Server();
+        Game(s, hostPlays: true, guestPlays: false);
+        GuestConnects(s);
+        var (host, guest) = (Decision(s, HOST), Decision(s, GUEST));
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", at), host);
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "host", at), guest);
+    }
+
+    static State.HuntDecision Decision(State s, long account)
+    {
+        using var con = s.Store.Open(account);
+        return State.HuntDecisionOf(con, (long)con.Scalar("SELECT MAX(id) FROM expeditions WHERE account_id = $a")!)!.Value;
+    }
+
+    [Fact]
     public void TestAGuestWithTheEventOnGetsNoEventFromAHostWhoDoesNotPlayIt()
     {
         var s = Server();

@@ -875,6 +875,11 @@ public sealed class Store
             con.Script("ALTER TABLE expeditions ADD COLUMN event TEXT; UPDATE expeditions SET event = ''");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'event_until'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN event_until INTEGER");
+        // #1964, guarded by the columns and not by the version (every start; before the schema-41 step, which writes them): where a hunt's event decision came from (`connect`, `host`, `backfill`) and when it was made (unix seconds);
+        // NULL: unknown, every hunt decided before these columns (State.HuntDecisionOf)
+        foreach (var column in (string[])["event_source TEXT", "event_at REAL"])
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE expeditions ADD COLUMN {column}");
         con.Script(DiscordTables);  // schema 40, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // schema 41 (#582), guarded by the table and not by the version (every start; it runs once): the kills are judged per animal from now on. The closed hunts recorded without an event ('', every hunt
         // from before schema 39 among them) get the event their own sightings prove (marked `event_backfilled`, so a hunt whose event its first connect recorded can be told apart), or are marked undecided
@@ -1035,7 +1040,7 @@ public sealed class Store
                         proved ??= p == "" ? null : p;
                     }
                 if (proved is not null && !mixed)
-                    mine.Exec("UPDATE expeditions SET event = ?, event_backfilled = 1 WHERE account_id = $a AND id = ?", proved, hunt[0]);
+                    mine.Exec("UPDATE expeditions SET event = ?, event_backfilled = 1, event_source = 'backfill', event_at = ? WHERE account_id = $a AND id = ?", proved, Now(), hunt[0]);
                 else if (!decided)
                     nothing.Add((account, (long)hunt[0], (long)hunt[4], Convert.ToDouble(hunt[5])));
             }
@@ -1044,7 +1049,7 @@ public sealed class Store
         {
             var first = accounts.Select(a => con.Sharing(a).Scalar("SELECT MIN(start_ts) FROM expeditions WHERE account_id = $a AND event = ?", name)).OfType<double>().DefaultIfEmpty(double.MaxValue).Min();
             foreach (var (account, hunt, reserve, end) in nothing.Where(h => h.End >= first && facts.Event(name, (int)h.Reserve) is not null))
-                con.Sharing(account).Exec("UPDATE expeditions SET event_undecided = ? WHERE account_id = $a AND id = ? AND event_undecided IS NULL", name, hunt);
+                con.Sharing(account).Exec("UPDATE expeditions SET event_undecided = ?, event_source = 'backfill', event_at = ? WHERE account_id = $a AND id = ? AND event_undecided IS NULL", name, Now(), hunt);
         }
     }
 
