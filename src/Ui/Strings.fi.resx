@@ -147,6 +147,17 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Avattu</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Saatu</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Jokainen metsästäjä, jolla on {0} omaa lahjaa, saa jokaisen lahjan, jonka yhteisö avaa.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} jäljellä</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Viimeinen päivä: päättyy {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Missä: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Metsästys voi alkaa kello {0}–{1} välillä.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Joka päivä uusi päivittäinen tehtävä. Joulun aikana sen omat tehtävät Hemmeldalissa tulevat mukaan valikoimaan.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Punainen</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Vihreä</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Sininen</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Hopea</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Violetti</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Kulta</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Metsästä Christmas Reindeer -poroja Hemmeldalissa, yksin tai kavereiden kanssa. Jokainen poro lasketaan koko yhteisölle. Saavuta {0} poroa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} poroa - {1} seuraavaan tasoon</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Kaada niin monta jouluporoa kuin pystyt!</value></data>

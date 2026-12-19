@@ -147,6 +147,17 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Desbloqueado</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Recebido</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Todo caçador com {0} presentes próprios recebe cada presente que a comunidade desbloqueia.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Faltam {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Último dia: termina {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Onde: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>A caçada pode começar entre {0} e {1}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Uma nova missão diária todos os dias. Enquanto o Natal durar, as missões próprias dele em Hemmeldal entram no sorteio.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Vermelho</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Azul</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Prata</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Roxo</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Dourado</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Cace Christmas Reindeer em Hemmeldal, sozinho ou com amigos. Cada rena conta para toda a comunidade. Alcance {0} renas para se qualificar para os prêmios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidade: {0} renas - faltam {1} para o próximo nível</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Abata o máximo de renas de Natal que puder!</value></data>

@@ -147,6 +147,17 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Låst opp</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Mottatt</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Hver jeger med {0} egne gaver får hver gave fellesskapet låser opp.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} igjen</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Siste dag: slutter {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Hvor: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Jakten kan starte mellom {0} og {1}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Et nytt daglig oppdrag hver dag. Mens julen pågår, kommer dens egne oppdrag i Hemmeldal med i utvalget.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rød</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Grønn</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blå</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Sølv</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Lilla</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Gull</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Fell Christmas Reindeer i Hemmeldal, alene eller sammen med venner. Hvert reinsdyr teller for hele fellesskapet. Nå {0} reinsdyr for å kvalifisere deg til fellesskapets premier, som deles ut når arrangementet er over.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} reinsdyr - {1} til neste nivå</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Fell så mange julereinsdyr du kan!</value></data>

@@ -147,6 +147,17 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Ontgrendeld</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Ontvangen</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Elke jager met {0} eigen cadeaus krijgt elk cadeau dat de community ontgrendelt.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Nog {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Laatste dag: eindigt {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Waar: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>De jacht kan beginnen tussen {0} en {1}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Elke dag een nieuwe dagelijkse missie. Zolang Kerstmis loopt, komen de eigen missies in Hemmeldal in de pool.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rood</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Groen</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blauw</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Zilver</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Paars</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Goud</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Jaag op Christmas Reindeer in Hemmeldal, alleen of met vrienden. Elk rendier telt mee voor de hele community. Haal {0} rendieren om je te kwalificeren voor de communityprijzen, die worden uitgereikt als het evenement eindigt.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} rendieren - nog {1} tot het volgende niveau</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Schiet zoveel kerstrendieren als je kunt!</value></data>

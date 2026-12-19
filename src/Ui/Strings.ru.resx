@@ -147,6 +147,17 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Открыто</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Получено</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Каждый охотник, нашедший {0} своих подарков, получает каждый подарок, который открывает сообщество.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Осталось {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Последний день: завершится {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Где: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Охота может начаться между {0} и {1}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Каждый день — новая ежедневная миссия. Пока идёт Рождество, в набор попадают его собственные миссии на угодьях Hemmeldal.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Красный</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Зелёный</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Синий</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Серебряный</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Фиолетовый</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Золотой</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Охотьтесь на Christmas Reindeer на угодьях Hemmeldal, в одиночку или с друзьями. Каждый олень идёт в зачёт всему сообществу. Добудьте {0} оленей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Сообщество: {0} оленей - ещё {1} до следующего уровня</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Добудьте как можно больше рождественских оленей!</value></data>

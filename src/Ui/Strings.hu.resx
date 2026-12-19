@@ -147,6 +147,17 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Feloldva</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Megkapva</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Minden vadász, akinek {0} saját ajándéka van, megkap minden ajándékot, amelyet a közösség feloldott.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} van hátra</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Utolsó nap: vége {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Hol: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>A vadászat {0} és {1} között indulhat.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Minden nap új napi küldetés. Amíg a karácsony tart, a saját hemmeldali küldetései is bekerülnek a készletbe.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Piros</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Zöld</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Kék</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Ezüst</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Lila</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Arany</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Vadássz Christmas Reindeer rénszarvasokra a Hemmeldal rezervátumban, egyedül vagy barátokkal. Minden rénszarvas az egész közösségnek számít. Érj el {0} rénszarvast, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Közösség: {0} rénszarvas - még {1} a következő szintig</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Ejts el minél több karácsonyi rénszarvast!</value></data>

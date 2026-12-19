@@ -147,6 +147,17 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Freigeschaltet</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Erhalten</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Jeder Jäger mit {0} eigenen Geschenken erhält jedes Geschenk, das die Community freischaltet.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Noch {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Letzter Tag: endet {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Wo: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Jagden können zwischen {0} und {1} beginnen.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Jeden Tag eine neue Tagesmission. Solange Weihnachten läuft, kommen seine eigenen Missionen in Hemmeldal in den Pool.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rot</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Grün</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blau</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Silber</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Lila</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Gold</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Erlege Christmas Reindeer in Hemmeldal, allein oder mit Freunden. Jedes Rentier zählt für die ganze Community. Erreiche {0} Rentiere, um dich für die Community-Preise zu qualifizieren, die am Ende des Events vergeben werden.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} Rentiere - noch {1} bis zur nächsten Stufe</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Erlege so viele Weihnachtsrentiere wie möglich!</value></data>

@@ -147,6 +147,17 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Sbloccato</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Ricevuto</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Ogni cacciatore con {0} regali propri riceve ogni regalo che la comunità sblocca.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Mancano {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Ultimo giorno: termina {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Dove: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>La caccia può iniziare tra le {0} e le {1}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Una nuova missione giornaliera ogni giorno. Finché dura il Natale, le sue missioni a Hemmeldal entrano nel gruppo.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rosso</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blu</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Argento</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Viola</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Oro</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Caccia le Christmas Reindeer a Hemmeldal, da solo o con gli amici. Ogni renna conta per tutta la comunità. Raggiungi {0} renne per qualificarti ai premi della comunità, che vengono assegnati alla fine dell'evento.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunità: {0} renne - {1} al livello successivo</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Abbatti quante più renne di Natale puoi!</value></data>
