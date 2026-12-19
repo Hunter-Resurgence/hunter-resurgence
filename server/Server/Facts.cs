@@ -474,9 +474,6 @@ public sealed class Facts
 
     readonly Dictionary<string, PresentsDef> Presents = [];
 
-    /// <summary>Every event that has presents, by name.</summary>
-    public IEnumerable<KeyValuePair<string, PresentsDef>> PresentEvents => Presents;
-
     /// <summary>The presents of the event <paramref name="name"/>; null for an event without.</summary>
     public PresentsDef? PresentsOf(string name) => Presents.GetValueOrDefault(name);
 

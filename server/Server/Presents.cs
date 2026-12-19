@@ -7,6 +7,15 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
+    /// <summary>What every `event` column of the present tables holds: the event's name and its start (`christmas@1766275200`), so an event that comes back under the same name next year counts from zero.</summary>
+    static string PresentKey(SeasonalEvent e) => $"{e.Name}@{e.Start.ToUnixTimeSeconds()}";
+
+    static string PresentName(string key) => key[..key.IndexOf('@')];
+
+    /// <summary>What identifies a pickup: the game's id of the object, its type and its place. The same pickup resent after a reconnect (another hunt) is the same key; a new present that takes an id used before at another place is another.</summary>
+    static string PickupKey(JsonObject e, long type) =>
+        Py.Dumps(new JsonArray(e["collectable_id"]?.DeepClone(), JsonValue.Create(type), e["x"]?.DeepClone(), e["y"]?.DeepClone(), e["z"]?.DeepClone()));
+
     /// <summary>The connect of a hunt that plays <paramref name="e"/> on a reserve it covers: every present row of the reply (`collectables`, `extra.count_per_area`: the install's sample has 0) gets the event's count, and the hunt is recorded
     /// (`present_hunts`) as one whose connect placed them: only a pickup in such a hunt pays. The row of a type the event does not list stays as it came.</summary>
     void PlacePresents(Db con, JsonObject reply, SeasonalEvent e, long hunt)
@@ -21,7 +30,7 @@ public sealed partial class State
                 placed++;
             }
         if (placed > 0)
-            con.Exec("INSERT OR IGNORE INTO present_hunts (account_id, hunt, event) VALUES ($a, ?, ?)", hunt, e.Name);
+            con.Exec("INSERT OR IGNORE INTO present_hunts (account_id, hunt, event) VALUES ($a, ?, ?)", hunt, PresentKey(e));
     }
 
     /// <summary>The hunt the event row <paramref name="eventId"/> belongs to: the latest one that started before it.</summary>
@@ -29,19 +38,20 @@ public sealed partial class State
         con.Scalar("SELECT MAX(id) FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?", eventId) as long?;
 
     /// <summary>A pickup (event 24, just stored as the event row `LastEvent`) of a present of the running event: judged once, in the heartbeat's transaction. It counts only in a hunt whose connect placed that type and that the event decided
-    /// for (`present_hunts`, the hunt's recorded decision, a tutorial's rows excluded; the connect places presents only while the event runs, and a hunt placed then pays until it ends); the game repeats the event until update 7 answers it, so a pickup id of the hunt counts once. Paid by colour (the wallet row
+    /// for (`present_hunts`, the hunt's recorded decision, a tutorial's rows excluded; the connect places presents only while the event runs, and a hunt placed then pays until it ends, by the event it was placed with, whatever the setting says now);
+    /// the game repeats the event until update 7 answers it, so a pickup (<see cref="PickupKey"/>) of the event counts once, in whichever hunt it is resent. Paid by colour (the wallet row
     /// `<label> (<colour>)`, update 15, a toast), with no limit per day.</summary>
     void PresentEvent(Db con, JsonObject e, JsonArray updates)
     {
-        if (!Is(e["event"], 24) || Seasonal is not { } ev || facts.PresentsOf(ev.Name) is not { } p
-            || PickupType(e, false) is not { } type || !p.Types.TryGetValue(type, out var present) || present.Count == 0 || e["collectable_id"] is null)
+        if (!Is(e["event"], 24) || e["collectable_id"] is null || PickupType(e, false) is not { } type)
             return;
         var eventId = LastEvent(con);
-        if (HuntEventSent(con, eventId) != ev.Name || HuntOf(con, eventId) is not { } hunt
-            || con.Scalar("SELECT 1 FROM present_hunts WHERE account_id = $a AND hunt = ? AND event = ?", hunt, ev.Name) is null)
+        if (HuntOf(con, eventId) is not { } hunt || con.Scalar("SELECT event FROM present_hunts WHERE account_id = $a AND hunt = ?", hunt) is not string key
+            || HuntEventSent(con, eventId) != PresentName(key) || facts.PresentsOf(PresentName(key)) is not { } p
+            || !p.Types.TryGetValue(type, out var present) || present.Count == 0)
             return;
         if (con.Exec("INSERT OR IGNORE INTO present_pickups (account_id, hunt, collectable, event, type, event_id) VALUES ($a, ?, ?, ?, ?, ?)",
-                     hunt, Py.Dumps(e["collectable_id"]), ev.Name, type, eventId) == 0)
+                     hunt, PickupKey(e, type), key, type, eventId) == 0)
             return;
         var lines = new List<string>();
         foreach (var (currency, amount) in new[] { ("gm", present.Gm), ("em", present.Em) })
@@ -52,7 +62,7 @@ public sealed partial class State
             }
         if (lines.Count == 0)
             return;
-        var (own, qualify) = (PresentOwn(con, ev.Name), p.Qualify);  // where the player stands, so the game says it too
+        var (own, qualify) = (PresentOwn(con, key), p.Qualify);  // where the player stands, so the game says it too
         var standing = own < qualify ? $" Your presents: {own} of {qualify}." : own == qualify ? $" Your presents: {own} - you share in the community gifts now!" : $" Your presents: {own}.";
         Toast(con, $"{present.Colour} present: {string.Join(" and ", lines)}.{standing}");
     }
@@ -60,8 +70,8 @@ public sealed partial class State
     /// <summary>The type of the present pickup the event row <paramref name="eventId"/> carries, when <see cref="PresentEvent"/> judged it (one row per pickup of its hunt, the row that first carried it: a resend is another
     /// event row and counts nowhere); null for any other pickup.</summary>
     static long? JudgedPickup(Db con, JsonObject e, long eventId) =>
-        HuntOf(con, eventId) is { } hunt && e["collectable_id"] is not null
-            ? con.Scalar("SELECT type FROM present_pickups WHERE account_id = $a AND hunt = ? AND collectable = ? AND event_id = ?", hunt, Py.Dumps(e["collectable_id"]), eventId) as long? : null;
+        e["collectable_id"] is not null && PickupType(e, false) is { } type
+            ? con.Scalar("SELECT type FROM present_pickups WHERE account_id = $a AND collectable = ? AND event_id = ?", PickupKey(e, type), eventId) as long? : null;
 
     /// <summary>Does the pickup of a present of type <paramref name="type"/> (event row <paramref name="eventId"/>) meet a pickup objective: its type is one the rule lists and, for `Min` presents, that many judged pickups of those types
     /// were made since the mission's `after` (every hunt, a repeat of a pickup counted once).</summary>
@@ -90,7 +100,7 @@ public sealed partial class State
             if (words.TryGetValue(w, out var type)) types.Add(type);
             else if (long.TryParse(w, out var n) && n >= 1) count = n;
             else if (Array.IndexOf(CountWords, w) is var i and >= 1) count = i;
-            else if (w is not ("a" or "an" or "the" or "up" or "present" or "presents" or "christmas"))
+            else if (w is not ("a" or "an" or "the" or "and" or "up" or "present" or "presents" or "christmas"))
                 left.Add(w);
         return ([new(Check.Pickup, count, Ids: types.Count > 0 ? types : PresentTypes().Select(t => t.Type).ToHashSet())], string.Join(' ', left));
     }
@@ -114,22 +124,23 @@ public sealed partial class State
 
     long PresentMin(Facts.PresentTier t) => (t.Min + CommunityDivisor - 1) / CommunityDivisor;
 
-    static long PresentTotal(Db con, string eventName) =>
-        (long)con.Scalar("SELECT COUNT(*) FROM present_pickups p JOIN accounts a ON a.id = p.account_id WHERE p.event = ? AND a.banned = 0", eventName)!;
+    static long PresentTotal(Db con, string key) =>
+        (long)con.Scalar("SELECT COUNT(*) FROM present_pickups p JOIN accounts a ON a.id = p.account_id WHERE p.event = ? AND a.banned = 0", key)!;
 
-    static long PresentOwn(Db con, string eventName) =>
-        (long)con.Scalar("SELECT COUNT(*) FROM present_pickups WHERE event = ? AND account_id = $a", eventName)!;
+    static long PresentOwn(Db con, string key) =>
+        (long)con.Scalar("SELECT COUNT(*) FROM present_pickups WHERE event = ? AND account_id = $a", key)!;
 
-    /// <summary>The gifts of the tiers the community has reached (each tier's `min` over `event_community_divisor`, rounded up, of pickups), of every event that has presents, not only the running one (a contributor who plays after the event
-    /// was switched is given what it earned), given at the heartbeat of every account with at least `qualify` pickups of its own in that event that has not had them (`present_prizes`: one row per account and tier, so a second pass gives nothing):
-    /// each item lands in the lodge inventory like a mission's item (<see cref="Give"/>); one the account owns up to its limit pays <see cref="SellBackPercent"/> % of its gm$ list price instead (the row keeps that gm$). A tier with an item
+    /// <summary>The gifts of the tiers the community has reached (each tier's `min` over `event_community_divisor`, rounded up, of pickups), of every event the account has had a hunt with presents in, not only the running one (a contributor who plays after the event
+    /// was switched is given what it earned), given at the heartbeat of every account with at least `qualify` pickups of its own in that event that has not had them (`present_prizes`: one row per account, tier and item, so a second pass gives nothing):
+    /// each item lands in the lodge inventory like a mission's item (<see cref="Give"/>); one the account owns up to its limit pays <see cref="SellBackPercent"/> % of its gm$ list price instead (the item's row keeps that gm$). A tier with an item
     /// the catalogue lacks is given to nobody and recorded for nobody until it is there (one line in the log). A toast says what came. Live, as the tier is passed: every contributor is given theirs at their own next heartbeat, like a
     /// community mission's reward (<see cref="CommunityPay"/>).
     /// ponytail: per event with presents, one COUNT of the event's rows per heartbeat of a qualified account that still has a tier to wait for or to take.</summary>
     void PresentPrizes(Db con, JsonArray updates)
     {
-        foreach (var (name, p) in facts.PresentEvents)
-            PresentPrizes(con, updates, name, p);
+        foreach (var r in con.Rows("SELECT DISTINCT event FROM present_hunts WHERE account_id = $a"))
+            if ((string)r[0]! is var key && facts.PresentsOf(PresentName(key)) is { } p)
+                PresentPrizes(con, updates, key, p);
     }
 
     readonly System.Collections.Concurrent.ConcurrentDictionary<(string, long), byte> giftsMissing = new();
@@ -137,7 +148,7 @@ public sealed partial class State
     void PresentPrizes(Db con, JsonArray updates, string eventName, Facts.PresentsDef p)
     {
         if (p.Tiers.Length == 0
-            || (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE event = ? AND account_id = $a", eventName)! >= p.Tiers.Length
+            || (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE event = ? AND account_id = $a", eventName)! >= p.Tiers.Sum(t => t.Items.Length)
             || PresentOwn(con, eventName) < Math.Max(p.Qualify, 1))
             return;
         var total = PresentTotal(con, eventName);
@@ -153,12 +164,11 @@ public sealed partial class State
                     Console.WriteLine($"present gift: {eventName} level {tier.Level}: item {string.Join(", ", missing)} is not in the catalogue, the tier is given to nobody until it is");
                 continue;
             }
-            if (con.Exec("INSERT OR IGNORE INTO present_prizes (event, account_id, level, gm, ts) VALUES (?, $a, ?, 0, ?)", eventName, tier.Level, (long)Clock()) == 0)
-                continue;
             var got = new List<string>();
-            long refunded = 0;
             foreach (var id in tier.Items)
             {
+                if (con.Exec("INSERT OR IGNORE INTO present_prizes (event, account_id, level, item, gm, ts) VALUES (?, $a, ?, ?, 0, ?)", eventName, tier.Level, id, (long)Clock()) == 0)
+                    continue;  // this item was given: a restore that kept the wallet keeps the rows of the items it paid back, and gives the others again
                 var item = items[id];
                 var name = Py.Str(G(item, "name", "")).Split(" (")[0];
                 if (Room(con, id) > 0)
@@ -170,11 +180,9 @@ public sealed partial class State
                 {
                     Into(updates)(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
                     got.Add($"{refund} gm$ for {name}, which you own already");
-                    refunded += refund;
+                    con.Exec("UPDATE present_prizes SET gm = ? WHERE event = ? AND account_id = $a AND level = ? AND item = ?", refund, eventName, tier.Level, id);
                 }
             }
-            if (refunded > 0)
-                con.Exec("UPDATE present_prizes SET gm = ? WHERE event = ? AND account_id = $a AND level = ?", refunded, eventName, tier.Level);
             if (got.Count > 0)
                 Toast(con, $"{p.Label} gift {tier.Level}: {string.Join(", ", got)}.");
         }
@@ -187,8 +195,10 @@ public sealed partial class State
     {
         if (facts.PresentsOf(e.Name) is not { } p)
             return null;
-        var (own, community) = (PresentOwn(con, e.Name), PresentTotal(con, e.Name));
-        var given = con.Rows("SELECT level FROM present_prizes WHERE event = ? AND account_id = $a", e.Name).Select(r => Convert.ToInt64(r[0], System.Globalization.CultureInfo.InvariantCulture)).ToHashSet();
+        var key = PresentKey(e);
+        var (own, community) = (PresentOwn(con, key), PresentTotal(con, key));
+        var given = con.Rows("SELECT level, COUNT(*) FROM present_prizes WHERE event = ? AND account_id = $a GROUP BY level", key)
+            .ToDictionary(r => Convert.ToInt64(r[0], System.Globalization.CultureInfo.InvariantCulture), r => Convert.ToInt64(r[1], System.Globalization.CultureInfo.InvariantCulture));
         return new JsonObject
         {
             ["label"] = p.Label, ["qualify"] = p.Qualify, ["own"] = own, ["qualified"] = own >= p.Qualify, ["community"] = community,
@@ -196,7 +206,7 @@ public sealed partial class State
                 .Select(t => (JsonNode?)new JsonObject { ["colour"] = t.Colour, ["gm"] = t.Gm, ["em"] = t.Em })]),
             ["tiers"] = new JsonArray([.. p.Tiers.Select(t => (JsonNode?)new JsonObject
             {
-                ["level"] = t.Level, ["min"] = PresentMin(t), ["reached"] = community >= PresentMin(t), ["given"] = given.Contains(t.Level),
+                ["level"] = t.Level, ["min"] = PresentMin(t), ["reached"] = community >= PresentMin(t), ["given"] = given.GetValueOrDefault(t.Level) >= t.Items.Length,
                 ["items"] = new JsonArray([.. t.Items.Where(items.ContainsKey).Select(i => (JsonNode?)new JsonObject { ["id"] = i, ["name"] = Py.Str(G(items[i], "name", "")).Split(" (")[0] })]),
             })]),
         };

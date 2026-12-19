@@ -32,6 +32,15 @@ public class PresentsTests : StateTestBase
         return connect;
     }
 
+    /// <summary>The same facts with a second tier of two items (901 and 903), as the real third tier has.</summary>
+    static readonly Facts TwoItems = Facts.Parse("""
+        {"format": 1,
+         "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [],
+           "presents": {"label": "Test present", "qualify": 2,
+             "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}, "1034": {"colour": "Red", "count": 200, "gm": 8}},
+             "tiers": [{"level": 1, "min": 3, "items": [901]}, {"level": 2, "min": 5, "items": [901, 903]}]}}}}
+        """);
+
     /// <summary>The same facts with the first tier's item changed to one the catalogue lacks (902).</summary>
     static readonly Facts MissingGift = Facts.Parse("""
         {"format": 1,
@@ -42,26 +51,30 @@ public class PresentsTests : StateTestBase
         """);
 
     // moved: the event setting of the server is none (the next event's switch), on the database of an earlier State
-    State New(int[]? reserves = null, int divisor = 1, string db = "state.db", bool started = true, string[]? titles = null, JsonObject? rules = null, Facts? facts = null, bool moved = false)
+    // yearOffset: the event comes back that many days later under the same name
+    State New(int[]? reserves = null, int divisor = 1, string db = "state.db", bool started = true, string[]? titles = null, JsonObject? rules = null, Facts? facts = null, bool moved = false, int yearOffset = 0)
     {
         var app = APP;
+        app["items"]!.AsArray().Add(JsonNode.Parse("""{"id": 903, "name": "Test Mittens", "description": "Warm.", "define": "TEST_MITTENS", "type": 4, "group": 13, "cat": 4, "client_type": 4, "image": "test_mittens", "variationname": null, "units": null, "fit": {}, "inventory": {"slots": [0, 1, 11], "capacity": 0, "weight": 500}, "price": 10, "silver_price": 1000, "notbuyable": 0, "ownLimit": 1}"""));
         app["items"]!.AsArray().Add(JsonNode.Parse("""{"id": 901, "name": "Test Beanie", "description": "Warm.", "define": "TEST_BEANIE", "type": 4, "group": 13, "cat": 4, "client_type": 4, "image": "test_beanie", "variationname": null, "units": null, "fit": {}, "inventory": {"slots": [0, 1, 11], "capacity": 0, "weight": 500}, "price": 10, "silver_price": 1000, "notbuyable": 0, "ownLimit": 1}"""));
         titles ??= ["Find 2 Red presents", "Find a Golden Present", "Find three presents"];
         app["missions"] = JsonNode.Parse($$"""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": [{"text": "50 gm$"}], "objectives": [{{string.Join(", ", titles.Select((t, i) => $$"""{"id": {{i}}, "title": "{{t}}"}"""))}}]}]""");
         var s = new State(Path.Combine(tmp, db), Py.DumpBytes(Connect()), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? EventFacts, missionRules: rules,
-                          seasonal: moved ? null : new("season", "SEASON", reserves ?? [1], Start, Start.AddDays(10)))
+                          seasonal: moved ? null : new("season", "SEASON", reserves ?? [1], Start.AddDays(yearOffset), Start.AddDays(yearOffset + 10)))
         { CommunityDivisor = divisor };
-        s.Clock = () => Start.ToUnixTimeSeconds() + (started ? 3600 : -3600);
+        s.Clock = () => Start.AddDays(yearOffset).ToUnixTimeSeconds() + (started ? 3600 : -3600);
         if (moved)
             return s;
-        s.CreateAccount(B, "second");
-        s.CreateAccount(C, "third");
+        if (!s.Store.AccountExists(B))
+            s.CreateAccount(B, "second");
+        if (!s.Store.AccountExists(C))
+            s.CreateAccount(C, "third");
         return s;
     }
 
     JsonArray Hb(long account, params JsonNode[] events) => Reply(state.HeartbeatReply(account, Events(events)))["updates"]!.AsArray();
 
-    static JsonNode Pickup(int id, int type) => O($$"""{"event": 24, "collectable_id": {{id}}, "type": {{type}}, "x": 1, "y": 2, "z": 3, "scale": 100}""");
+    static JsonNode Pickup(int id, int type, int x = 1) => O($$"""{"event": 24, "collectable_id": {{id}}, "type": {{type}}, "x": {{x}}, "y": 2, "z": 3, "scale": 100}""");
 
     string Counts(long account) => string.Join(",", Reply(state.ConnectReply(account))["collectables"]!.AsArray().Select(c => $"{c!["id"]}={c["extra"]!["count_per_area"]}"));
 
@@ -147,6 +160,111 @@ public class PresentsTests : StateTestBase
         state.Clock = () => Start.AddDays(11).ToUnixTimeSeconds();  // the event is over: the hunt that was placed while it ran still pays until it ends
         Hb(ME, Pickup(4, 1032));
         Assert.Equal(gm + 10, Gm(ME));
+    }
+
+    [Fact]
+    public void TestAResentPickupPaysNothingEvenWhenTheReconnectOpenedAnotherHunt()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        var gm = Gm(ME);
+        Hb(ME, Pickup(1, 1032));  // paid, but the reply never reached the game
+        Assert.Equal(gm + 10, Gm(ME));
+        var now = state.Clock();
+        state.Clock = () => now + 600;  // the next connect is after the heartbeat timeout: it closes that hunt and opens another, placed again
+        state.ConnectReply(ME);
+        Assert.Equal(2L, Hunts());  // another hunt, placed again
+        Hb(ME, Pickup(1, 1032));  // the game sends the same event again
+        Assert.Equal(gm + 10, Gm(ME));
+        Assert.Equal(1, Rows(ME, "Test present (Green)"));
+        Assert.Equal(1L, (long)state.EventPanel(ME)!["presents"]!["own"]!);
+
+        long Hunts() { using var con = state.Store.Open(ME); return (long)con.Scalar("SELECT COUNT(*) FROM present_hunts WHERE account_id = $a")!; }
+    }
+
+    [Fact]
+    public void TestANewPresentThatTakesAnIdUsedBeforeAtAnotherPlacePaysAfterARestartInTheHunt()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        var gm = Gm(ME);
+        Hb(ME, Pickup(1, 1032));
+        state.ConnectReply(ME);  // the game restarted inside the hunt and numbers its pickups from the start
+        using (var con = state.Store.Open(ME))
+            Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM present_hunts WHERE account_id = $a"));  // the same hunt
+        Hb(ME, Pickup(1, 1032, x: 50));
+        Assert.Equal(gm + 20, Gm(ME));
+        Hb(ME, Pickup(1, 1032, x: 50));  // and a resend of it pays nothing
+        Assert.Equal(gm + 20, Gm(ME));
+        Assert.Equal(2L, (long)state.EventPanel(ME)!["presents"]!["own"]!);
+    }
+
+    [Fact]
+    public void TestAHuntPlacedBeforeTheSettingMovedOnKeepsPayingByItsOwnEvent()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        state = New(db: "state.db", moved: true);  // the operator switched the event setting to none, the hunt goes on
+        var gm = Gm(ME);
+        Hb(ME, Pickup(1, 1032));
+        Assert.Equal(gm + 10, Gm(ME));
+        Assert.Contains("Green present: 10 gm$.", Toasts(ME));
+    }
+
+    [Fact]
+    public void TestTheEventComingBackNextYearUnderTheSameNameCountsFromZero()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1032));  // the first tier, given at the next heartbeat
+        Hb(ME);
+        Assert.Equal(1, Owned(ME, 901));
+        state = New(db: "state.db", yearOffset: 365);
+        var panel = state.EventPanel(ME)!["presents"]!;
+        Assert.Equal((0L, 0L), ((long)panel["own"]!, (long)panel["community"]!));
+        state.ConnectReply(ME);
+        var gm = Gm(ME);
+        Hb(ME, Pickup(1, 1032));  // the same id at the same place: another year's present
+        Assert.Equal(gm + 10, Gm(ME));
+        Assert.Equal(1L, (long)state.EventPanel(ME)!["presents"]!["own"]!);
+        Hb(ME);
+        Assert.Equal(1, Owned(ME, 901));  // below qualify: nothing is given from the first year's tiers again
+    }
+
+    [Fact]
+    public void TestAnObjectiveWithAndBetweenTwoColoursIsReadAndMet()
+    {
+        state = New(titles: ["Pick up 2 Red and Green presents"]);
+        state.ConnectReply(ME);
+        Assert.Contains(state.RuleLines(), l => l.EndsWith("=> pickup; presents: Green, Red x2"));
+        state.MissionCall(ME, "activate_all_available", []);
+        string Done() => string.Join(",", state.WebMissions(ME)!["missions"]![0]!["objectives_done"]!.AsArray().Select(d => (bool)d!));
+        Hb(ME, Pickup(1, 1037));
+        Assert.Equal("False", Done());  // a golden one is no red or green
+        Hb(ME, Pickup(2, 1034));
+        Assert.Equal("False", Done());
+        Hb(ME, Pickup(3, 1032));
+        Assert.Equal("True", Done());
+    }
+
+    [Fact]
+    public void TestThePresentTablesHaveNoForeignKeyAndAStartAndADeletionDropTheRowsOfAnIdNoAccountHas()
+    {
+        state = New();
+        state.ConnectReply(B);
+        Hb(B, Pickup(1, 1032));
+        using (var con = state.Store.Open(ME))
+        {
+            foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+                Assert.Equal(0L, con.Scalar($"SELECT COUNT(*) FROM pragma_foreign_key_list('{table}')"));  // an older server after a rollback does not know them, and its restore would fail at commit
+            con.Exec("INSERT INTO present_pickups (account_id, hunt, collectable, event, type, event_id) VALUES (987654321, 1, '[1,1032,1,2,3]', 'season@1', 1032, 1)");  // an older server's restore moved the account
+        }
+        _ = new Store(Path.Combine(tmp, "state.db"), null, upkeep: false);
+        using (var con = state.Store.Open(ME))
+            Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM present_pickups"));
+        state.Store.DeleteAccount(B);
+        using (var con = state.Store.Open(ME))
+            Assert.Equal((0L, 0L), ((long)con.Scalar("SELECT COUNT(*) FROM present_pickups")!, (long)con.Scalar("SELECT COUNT(*) FROM present_hunts")!));
     }
 
     [Fact]
@@ -320,8 +438,12 @@ public class PresentsTests : StateTestBase
         var gm = Gm(ME);
         Assert.Equal(2L, Prizes());
 
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO event_prizes (event, account_id, level, em, ts) VALUES ('campaign', $a, 1, 150, 1)");  // the campaign's prize, in the wallet the restore keeps
         Restorer.Import(state, TestZip.Public("1001").Write(tmp, "public.zip"), ME, tmp);  // no wallet in it: the account's stays
         Assert.Equal(gm, Gm(ME));
+        using (var con = state.Store.Open(ME))
+            Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM event_prizes WHERE account_id = $a"));  // its row stays: a second `admin event-prizes --apply` must not pay the em$ again
         Assert.Equal(1L, Prizes());  // the tier paid in gm$ is still recorded
         Hb(ME);
         Hb(ME);
@@ -329,6 +451,29 @@ public class PresentsTests : StateTestBase
         Assert.Equal(2L, Prizes());
 
         long Prizes() { using var con = state.Store.Open(ME); return (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = $a")!; }
+    }
+
+    [Fact]
+    public void TestAKeptWalletKeepsOnlyTheItemsThatWerePaidBackInGm()
+    {
+        state = New(facts: TwoItems);
+        foreach (var a in new[] { ME, B, C }) state.ConnectReply(a);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));
+        Hb(C, Pickup(1, 1032), Pickup(2, 1032));
+        Hb(ME);  // tier 1: the beanie
+        Hb(ME);  // tier 2: the beanie is owned (40 % of its price in gm$), the mittens are given
+        Assert.Equal((1L, 1L), (Owned(ME, 901), Owned(ME, 903)));
+        var gm = Gm(ME);
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            state.ResetToStart(con, ME, state.Store.HandleOf(ME)!, keepWallet: true);
+            con.Commit();
+        }
+        Hb(ME);
+        Hb(ME);
+        Assert.Equal((1L, 1L), (Owned(ME, 901), Owned(ME, 903)));  // the mittens, which were given, are given again; the beanie's gm$ is not paid again
+        Assert.Equal(gm, Gm(ME));
     }
 
     [Fact]
