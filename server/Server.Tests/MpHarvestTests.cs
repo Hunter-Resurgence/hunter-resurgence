@@ -618,6 +618,36 @@ public class MpHarvestTests : StateTestBase
         Assert.True(Rows(GUEST) > 0);
         Assert.Equal(BoardCheck.Lines(BoardCheck.Scan(state.Store, state.LocalAccount)), BoardCheck.Lines(state.Boards.All()));
     }
+
+    [Fact]
+    public void TestAHarvestTheGameSentAgainIsRefusedAndALaterRescorePaysItNothing()
+    {
+        Past();
+        state.HarvestRules = new(HarvestRules.Normalize(null, null));  // the defaults: `duplicates` refuses
+        Beat(HOST, Skinned(460));
+        var paid = Gm(HOST);
+        Beat(HOST, Skinned(460, spawn: false));  // the same harvest again
+        Assert.Contains("\trefused\t", Assert.Single(state.HarvestFlagList()));
+        Assert.Equal(paid, Gm(HOST));
+        state.Rescore(HOST, dryRun: false);
+        Assert.Equal(paid, Gm(HOST));  // its 0 row tells the rescore it is settled
+    }
+
+    [Fact]
+    public void TestMovingAFlaggedHarvestToItsShooterMovesItsFlagWithIt()
+    {
+        Past();
+        state.HarvestRules = new(HarvestRules.Normalize(JsonNode.Parse("""{"range": "flag"}"""),
+            new JsonObject(Enumerable.Range(0, 100).Select(i => KeyValuePair.Create($"{i}", (JsonNode?)JsonNode.Parse("""{"weight_kg": [0, 0]}"""))))));
+        Beat(GUEST, Shot(460));
+        Beat(HOST, Skinned(460));
+        Assert.StartsWith($"{HOST} ", Assert.Single(state.HarvestFlagList()));
+        Assert.Contains(state.MoveMpHarvests(apply: true), l => l.StartsWith("moved 1 harvests"));
+        var line = Assert.Single(state.HarvestFlagList());  // the shooter's now, on his kill: still out of the boards
+        Assert.StartsWith($"{GUEST} ", line);
+        using var con = state.Store.Open(GUEST);
+        Assert.Equal((long)con.Scalar("SELECT kill_id FROM kills WHERE account_id = $a")!, (long)con.Scalar("SELECT kill_id FROM harvest_flags WHERE account_id = $a")!);
+    }
 }
 
 /// <summary>The mission rollback of a moved harvest reopens only what that harvest finished.</summary>

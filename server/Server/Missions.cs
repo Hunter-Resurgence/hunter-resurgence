@@ -588,18 +588,22 @@ public sealed partial class State
     /// place entered (101) finishes the first objective of each active mission that it meets. update 15 goes into `updates` (this heartbeat's reply),
     /// the toasts into `pending` (the next one's: after the trophy score update 6 of the harvest). `inSession`: was the account a member of a multiplayer session when the event came (its heartbeat's; null: the event's row already says,
     /// as a harvest another member picked up that <see cref="CreditHarvest"/> stored as this account's does); it is stored with the event (`events.hand`), so the replays judge it as this does (<see cref="HandOf"/>).
-    /// A pick's mission objectives are the picker's (<see cref="HarvesterEvent"/>, #2000) and get no progress here; the daily mission and the community missions count it. An event of a session finishes no objective of a single-player mission.</summary>
-    void MissionEvent(Db con, JsonObject e, JsonArray updates, Func<bool>? inSession = null)
+    /// A pick's mission objectives are the picker's (<see cref="HarvesterEvent"/>, #2000) and get no progress here; the daily mission and the community missions count it. An event of a session finishes no objective of a single-player mission.
+    /// `cleared`: the event row of a harvest the operator just cleared (<see cref="HarvestFlagDecide"/>): only the daily mission (a harvest of today) and the community missions count it now, the active missions are confirmed apart.</summary>
+    void MissionEvent(Db con, JsonObject e, JsonArray updates, Func<bool>? inSession = null, long? cleared = null)
     {
         var kind = Is(e["event"], 3) ? Kind.Harvest : Is(e["event"], 11) ? Kind.Spot : Is(e["event"], 12) ? Kind.Track : Is(e["event"], 101) ? Kind.Arrive : Kind.Other;
         if (kind == Kind.Other)
             return;
-        var eventId = LastEvent(con);  // the event itself: the missions it meets are those activated before it
+        var eventId = cleared ?? LastEvent(con);  // the event itself: the missions it meets are those activated before it
         if (inSession is not null)
             con.Exec("UPDATE events SET hand = ? WHERE account_id = $a AND id = ?", inSession() ? 1 : 0, eventId);
         if (missions.Count == 0 && dailies.Count == 0 && community.Count == 0)
             return;
-        EnsureMissions(con, eventId - 1);
+        if (kind == Kind.Harvest && Flagged(con, eventId))
+            return;  // a flagged harvest (HarvestChecks.cs) counts for no mission until the operator clears it
+        if (cleared is null)
+            EnsureMissions(con, eventId - 1);
         long? animalSpecies = null, gender = null;
         Kill? kill = null;
         if (kind != Kind.Arrive)
@@ -616,7 +620,7 @@ public sealed partial class State
         Advance(con, kind, (rule, after) =>
             kind == Kind.Arrive ? arrival is not null && ArrivesAt(rule, arrival)
             : (rule.Species is null || rule.Species == animalSpecies) && (rule.Gender is null || rule.Gender == gender) && (kill is null || Meets(rule, kill, after)),
-            Into(updates), eventId, hand);
+            Into(updates), eventId, hand, cleared: cleared is not null);
     }
 
     /// <summary>Whose mission objectives an event (a harvest, a spot, a clue, a place entered, a hunt's start) finishes (#2000, docs/server.md, Multiplayer › Harvests): `Own`, one made in no multiplayer session, or stored by a server
@@ -670,7 +674,7 @@ public sealed partial class State
     /// events have no harvest that meets them. update 15 goes into `updates`, the toasts into `pending`.</summary>
     void HarvesterEvent(Db con, Db theirs, JsonObject e3, JsonObject e7, long shot, long eventId, JsonArray updates)
     {
-        if (missions.Count == 0)
+        if (missions.Count == 0 || Flagged(theirs, shot))
             return;
         EnsureMissions(con, eventId - 1);
         var animal = SpawnBefore(theirs, e3["individual"], shot) is { Count: > 0 } seen ? seen : e7;
@@ -721,11 +725,11 @@ public sealed partial class State
     /// <summary>For each active mission that was activated before the event `eventId`, finish its first unfinished objective of this kind that `meets` accepts (and the ones it finishes together with it); then the same
     /// for today's daily mission, and the community missions count it. `hand`: whose a harvest's mission objectives are (<see cref="Counts"/>); `Harvester`, a harvest of an animal another member shot (<see cref="HarvesterEvent"/>):
     /// only the missions, each objective kept (<see cref="Mark"/>). `missionsOnly`: the missions only, not the daily mission and the community missions (a lodge entered: <see cref="StartedBy"/>).</summary>
-    void Advance(Db con, Kind kind, Func<Rule, long, bool> meets, Action<JsonObject> now, long eventId, Hand hand = Hand.Own, bool missionsOnly = false)
+    void Advance(Db con, Kind kind, Func<Rule, long, bool> meets, Action<JsonObject> now, long eventId, Hand hand = Hand.Own, bool missionsOnly = false, bool cleared = false)
     {
         var credited = hand == Hand.Harvester;
         var marks = Marks(con);
-        foreach (var (id, (state, done)) in MissionRows(con))
+        foreach (var (id, (state, done)) in MissionRows(con).Where(_ => !cleared))
         {
             if (state != 2 || !missions.TryGetValue(id, out var m) || marks[id].Seen >= eventId)
                 continue;
@@ -750,7 +754,8 @@ public sealed partial class State
         }
         if (credited || missionsOnly)  // a start entered is no hunt start: the daily mission and the community missions count the hunt's starts only
             return;
-        DailyAdvance(con, kind, meets, now, eventId);
+        if (!cleared || con.Scalar("SELECT ts FROM events WHERE account_id = $a AND id = ?", eventId) is double at && DayOf(at) == DayOf(Clock()))  // a cleared harvest of an earlier day is not today's
+            DailyAdvance(con, kind, meets, now, eventId);
         CommunityCount(con, kind, rule => meets(rule, 0), eventId);
     }
 
