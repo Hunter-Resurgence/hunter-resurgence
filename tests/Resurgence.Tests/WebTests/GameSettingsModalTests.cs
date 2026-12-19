@@ -290,16 +290,18 @@ public sealed class GameSettingsModalTests : UiContext
     [InlineData(true, "False", "use_imperial=0")]
     [InlineData(true, "True", null)]
     [InlineData(false, "False", null)]
-    public void TheUnitsChoiceIsSentOnSaveOnlyWhenChanged(bool stored, string chosen, string? sent)
+    public async Task TheUnitsChoiceIsSentOnSaveOnlyWhenChanged(bool stored, string chosen, string? sent)
     {
         var posts = new Posts();
         Services.AddSingleton<ISessionService>(new Signed(stored));
         Services.AddSingleton<IAccountService>(new ServerAccountService(new HttpClient(posts) { BaseAddress = new Uri("http://server.test") }, new ServerCookie { Value = "abc" }, new Resurgence.Services.Mocks.MockAccountService(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerAccountService>.Instance));
-        var cut = Render<GameSettingsModal>();
+        var done = new TaskCompletionSource<bool>();
+        var cut = Render<GameSettingsModal>(p => p.Add(m => m.Done, done));
+        Assert.Equal(stored.ToString(), cut.Find("#units").GetAttribute("value"));  // the dialog shows the stored choice
         cut.Find("#units").Change(chosen);
         cut.Find(".btn-primary").Click();
-        cut.WaitForAssertion(() => Assert.Equal(sent is null ? 0 : 1, posts.Bodies.Count));
-        if (sent is not null) Assert.Contains(sent, posts.Bodies[0]);
+        Assert.True(await done.Task.WaitAsync(TimeSpan.FromSeconds(10)));  // Save has finished: a post would have been sent
+        Assert.Equal(sent is null ? [] : [sent], posts.Bodies);
     }
 
     // the time zone of the pages' times: "Automatic (browser)" then the browser's zones, saved on the account only when it was changed
