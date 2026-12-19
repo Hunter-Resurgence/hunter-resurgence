@@ -2,7 +2,7 @@ use crate::game::{Game, Outcome, check_all, d, h};
 
 /// A guest's game pulls its hour toward the hour the host broadcasts, but only when the broadcast hour is above its own: the pull is a plain compare of the two hours. Across midnight the compare is wrong
 /// either way: when the host has wrapped to 0.1 first, the guest at 23.95 sees a broadcast far below its own and is never pulled, so it stays at 23.95 until its own clock wraps; when the guest wraps first,
-/// the broadcast it still holds (23.97) is far above its 0.02 and it is pulled back to the evening, its day counter unchanged. The first five bytes of the pull are pointed at a routine in a page of the game's memory
+/// the broadcast it still holds (23.97) is far above its 0.02 and it is pulled back to the evening (its day was already counted and is not taken back, so each repeat adds a day). The first five bytes of the pull are pointed at a routine in a page of the game's memory
 /// which takes the difference of the two hours modulo 24 (a difference below -12 gets 24 added, one above 12 gets 24 taken off) and pulls forward only when that difference is positive, through the game's own
 /// hour setter, which wraps past 24 and counts the day like the guest's own tick.
 /// The routine is built for any base (its constants are in its own page); the jump back is relative. Every place is checked before anything is written; on any other exe or any other value nothing is written.
@@ -23,7 +23,7 @@ impl GuestClock {
         back: 1964353,
         setter: 147216,
         checks: &[
-            // the guest's update: the broadcast hour's load and compare with its limit, the host's hour record (null: no pull), the pull itself with its multiplier and the call of the hour setter
+            // the guest's update: the broadcast hour's load and compare with its limit, the game's clock (a missing one only calls a handler that does nothing), the pull itself with its multiplier and the call of the hour setter
             (
                 1964266,
                 "F3 0F 10 46 0C 0F 2F 05 @10666164 0F 86 92 00 00 00 A1 @16311904 85 C0 75 0D 68 @10762532 E8 91 02 2B 00 83 C4 04 F3 0F 10 48 20 0F 2F C1 F3 0F 10 54 24 04 76 1F F3 0F 59 15 @10759808 F3 0F 5C C1 F3 0F 59 C2 F3 0F 58 C1 E8 D5 45 E4 FF F3 0F 10 54 24 04",
@@ -135,6 +135,7 @@ mod tests {
             (4194304, 536870912),
             (134217728, 536870912),
             (4194304, 83886080),
+            (134217728, 83886080),
         ] {
             let code = KNOWN.code(image, page);
             assert_eq!(GuestClock::SIZE, code.len());
@@ -196,6 +197,9 @@ mod tests {
         let at = (KNOWN.site - start) as usize;
         assert_eq!("F30F104820", hex(&all[at..at + 5]));
         assert_eq!(start + all.len() as u32, KNOWN.back);
+        // the game's own "no pull" jump after the frame-time load (jbe, 54 bytes into the check) lands on the same join
+        assert_eq!(0x76, all[54]);
+        assert_eq!(KNOWN.back, start + 54 + 2 + u32::from(all[55]));
         // the call of the hour setter inside the pull, from its relative displacement: the last call before the join
         let call = all.len() - 6 - 5;
         assert_eq!(0xE8, all[call]);
