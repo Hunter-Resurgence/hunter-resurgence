@@ -177,6 +177,15 @@ public class CompetitionTests : StateTestBase
         Assert.Equal([1_000_001L], state.Competitions.Select(c => c.Id));
         Assert.Contains(log, l => l.StartsWith("competitions: not applied") && l.Contains("at least 1000000"));
         Assert.Contains(log, l => l.StartsWith("competitions: not applied") && l.Contains("coat 12345 is not known"));
+        using (var con = state.Store.Open())
+            con.Exec("ALTER TABLE competition_voids RENAME TO voids_away");  // the refill of the next edit fails halfway
+        Write($$"""{"competitions": [{{Def(1_000_003, """{"species": 18, "metric": "score"}""", "Refill fails")}}]}""");
+        watch.Check();
+        Assert.Contains(log, l => l.StartsWith("settings: not applied") && l.Contains("tried again at the next look"));
+        Assert.Equal([1_000_001L], state.Competitions.Select(c => c.Id));  // the list in force is the one the table was filled under, as the log says
+        Assert.Equal("alpha:100", Board(1_000_001));  // the fill was rolled back
+        using (var con = state.Store.Open())
+            con.Exec("ALTER TABLE voids_away RENAME TO competition_voids");
         Write("{}");
         watch.Check();
         Assert.Empty(state.Competitions);
@@ -206,15 +215,21 @@ public class CompetitionTests : StateTestBase
         Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer", prizes: Prizes));
         Kill(A, 100);
         Kill(B, 90);
+        Kill(C, 80);
+        using (var con = state.Store.Open(C))
+            con.Exec("DELETE FROM wallet WHERE account_id = $a");  // no wallet row: not paid, in the dry run as with --apply
         double Em(long account) => Py.D(state.Wallet(account)["em"]);
         var (emA, emB) = (Em(A), Em(B));
 
         Assert.Contains("ends at", Assert.Single(state.CompetitionPrizes(true), l => l.StartsWith("1000001")));
         state.Clock = () => W1;
+        state.Store.ReadOnly();  // as `admin competition-prizes` opens the database for a dry run
         var dry = state.CompetitionPrizes(false);
         Assert.Contains("1000001 Top Reindeer: place 1: 12 alpha, 100 (score): would give 400 em$, the trophy test_comp_gold", dry);
         Assert.Contains(dry, l => l.StartsWith("  kill 1 at ") && l.Contains("weapon 50 Test Carbine, ammunition 52 Test Round, distance 50 m, hits 1, flags: none"));
-        Assert.Contains("1000001 Top Reindeer: place 3: nobody", dry);
+        Assert.Contains("1000001 Top Reindeer: place 3: 9 charlie, 80 (score): would NOT be given, the account has no wallet", dry);
+        Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => state.CompetitionPrizes(true));  // the dry run's database cannot be written
+        state.Store.ReadOnly(false);
         Assert.Equal(emA, Em(A));
 
         var applied = state.CompetitionPrizes(true);
@@ -228,7 +243,8 @@ public class CompetitionTests : StateTestBase
             Assert.Contains(con.Rows("SELECT body FROM pending WHERE account_id = $a").Select(r => JsonNode.Parse((string)r[0])!), u => Py.Eq(u["update"], 15) && Py.Eq(u["type"], "em"));
             Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND summary = 'Top Reindeer prize'"));
         }
-        Assert.Equal(["1000001 Top Reindeer: place 1: paid already (account 12)", "1000001 Top Reindeer: place 2: paid already (account 8)", "1000001 Top Reindeer: place 3: nobody", "applied"],
+        Assert.Contains("1000001 Top Reindeer: place 3: 9 charlie, 80 (score): NOT given, the account has no wallet", applied);
+        Assert.Equal(["1000001 Top Reindeer: place 1: paid already (account 12)", "1000001 Top Reindeer: place 2: paid already (account 8)", "1000001 Top Reindeer: place 3: 9 charlie, 80 (score): NOT given, the account has no wallet", "applied"],
                      state.CompetitionPrizes(true));
         Assert.Equal((emA + 400, emB + 200), (Em(A), Em(B)));
     }

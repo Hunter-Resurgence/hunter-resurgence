@@ -637,10 +637,14 @@ void Admin(string[] a)
     if (a.Length > 0 && a[0] == "competition-prizes")
     {
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
-        Directory.CreateDirectory(settings.DataDir);
-        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        var applyPrizes = a.Contains("--apply");
+        State? loaded;
+        // the dry run is safe on the live database: nothing is created, migrated or filled, and no write lock is taken
+        try { loaded = applyPrizes ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }
+        catch (InvalidOperationException e) { Die(e.Message); return; }
         if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
-        foreach (var line in loaded.CompetitionPrizes(a.Contains("--apply"))) Console.WriteLine(line);
+        if (!applyPrizes) loaded.Store.ReadOnly();
+        foreach (var line in loaded.CompetitionPrizes(applyPrizes)) Console.WriteLine(line);
         return;
     }
     if (a is ["competition-void", var voidCompetition, var voidWho, .. var voidRest])

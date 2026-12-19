@@ -597,7 +597,7 @@ public sealed class Store
         CREATE INDEX restore_audit_account ON restore_audit (account_id, ts);
         """;
 
-    readonly string connectionString;
+    string connectionString;
 
     readonly string path;
 
@@ -615,6 +615,10 @@ public sealed class Store
 
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
     public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign };
+
+    /// <summary>Every connection opened after this one is read-only (SQLite's read-only mode), or writable again: a dry run on the live database that cannot write by mistake.</summary>
+    public void ReadOnly(bool on = true) =>
+        connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true, Mode = on ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate }.ToString();
 
     internal ICampaignCount? Campaign { get; }
 

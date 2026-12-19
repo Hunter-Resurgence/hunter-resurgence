@@ -197,7 +197,7 @@ sealed class CompetitionEntriesTable : IAggregate
     public void OnHarvest(Db con, long kill)
     {
         if (con.Campaign is not { Competitions: { Count: > 0 } list } server) return;
-        if (State.CompetitionHarvestOf(con, kill) is not { } h) return;
+        if (State.CompetitionHarvests(con, h => list.Any(c => c.FitsPage(h)), kill).FirstOrDefault() is not { } h) return;  // a harvest outside every rule's page: its hits are not read
         var voided = Voided(con);
         foreach (var c in list)
             if (!voided.Contains((c.Id, 0)) && !voided.Contains((c.Id, kill)) && c.Value(h) is { } value)
@@ -310,9 +310,18 @@ public sealed partial class State
     /// <paramref name="fill"/>, `competition_entries` is filled again from every account's harvests when the definitions changed what counts (<see cref="FillCompetitions"/>), so a kill made before a definition counts.</summary>
     public void LoadCompetitions(JsonNode? cfg, bool fill = true)
     {
+        var previous = competitions;
         competitions = [.. Competition.Parse(cfg).Select(Resolve)];
+        try
+        {
+            if (fill) FillCompetitions(false);  // fills under the new list (the hook points read it from this state)
+        }
+        catch
+        {
+            competitions = previous;  // the fill was rolled back: the table and the list in force stay the previous ones, as the watcher's log says
+            throw;
+        }
         CompetitionsJson = cfg?.ToJsonString();
-        if (fill) FillCompetitions(false);
     }
 
     Competition Resolve(Competition c)

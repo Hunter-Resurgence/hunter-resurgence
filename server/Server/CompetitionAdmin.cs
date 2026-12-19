@@ -18,6 +18,9 @@ public sealed partial class State
         var lines = new List<string>();
         if (Competitions.Count == 0) return ["no competitions in settings.json: nothing to give"];
         var now = Clock();
+        using (var marks = Store.Open())
+            if (!Equals(marks.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table), CompetitionEntriesTable.Instance.Fingerprint(marks)))
+                lines.Add("competition_entries was not filled under these definitions: the boards below are the last fill's (start the server with this settings.json first)");
         foreach (var c in Competitions.OrderBy(c => c.Until).ThenBy(c => c.Id))
         {
             var head = $"{c.Id} {c.Name}";
@@ -50,14 +53,18 @@ public sealed partial class State
                 }
                 var what = string.Join(", ", new[] { p.Em > 0 ? $"{p.Em} em$" : null, p.Gm > 0 ? $"{p.Gm} gm$" : null, p.Trophy is { } t ? $"the trophy {t}" : null }.OfType<string>());
                 var winner = $"{at}: {w.Account} {w.Handle}, {ShownValue(c, w.Value).ToString(CultureInfo.InvariantCulture)} ({c.Rule.Metric})";
+                var wallet = new[] { (p.Em, "em"), (p.Gm, "gm") }.All(x => x.Item1 <= 0 || con.Scalar("SELECT 1 FROM wallet WHERE account_id = $a AND currency = ?", x.Item2) is not null);
+                if (!apply && !wallet)
+                    lines.Add($"{winner}: would NOT be given, the account has no wallet");
+                else if (!apply)
+                    lines.Add($"{winner}: would give {(what == "" ? "nothing" : what)}");
                 if (!apply)
                 {
-                    lines.Add($"{winner}: would give {(what == "" ? "nothing" : what)}");
                     lines.AddRange(PrizeKills(con, c, w.Account));
                     continue;
                 }
                 JsonNode? em = null, gm = null;
-                if (p.Em > 0 && (em = AddCurrency(con, "em", p.Em, $"{c.Name} prize")) is null || p.Gm > 0 && (gm = AddCurrency(con, "gm", p.Gm, $"{c.Name} prize")) is null)
+                if (!wallet || p.Em > 0 && (em = AddCurrency(con, "em", p.Em, $"{c.Name} prize")) is null || p.Gm > 0 && (gm = AddCurrency(con, "gm", p.Gm, $"{c.Name} prize")) is null)
                 {
                     con.Rollback();  // no wallet row: nothing is given or recorded, the place can be paid once the account has one
                     lines.Add($"{winner}: NOT given, the account has no wallet");
