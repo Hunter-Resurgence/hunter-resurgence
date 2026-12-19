@@ -542,6 +542,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Gösterilecek sonuç yok</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Süren ve yaklaşan yarışmalar</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Henüz yarışma yok.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Sınırsız katılım: kurallara uyan her av kendiliğinden sayılır.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Serbest katılım</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Henüz sona eren yarışma yok.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Sıralamada yok</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Henüz sıralamada değilsin. Kurallara uyan bir av seni sıralamaya sokar.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Katılmadın.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Podyumdasın.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Podyumda bitirdin.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Podyum {0} değerinde başlar (3. sıra).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Henüz kimsenin sonucu yok. Kurallara uyan ilk av birinciliği alır.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Kimse katılmadı.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Sen</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Yerimi göster ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Yaklaşan</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Sonucun</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Sonuç (en düşük kazanır)</value></data>

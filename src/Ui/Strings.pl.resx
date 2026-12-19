@@ -542,6 +542,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Brak wyników do wyświetlenia</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Trwające i nadchodzące konkursy</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Nie ma jeszcze konkursów.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Nieograniczony udział: każda zdobycz zgodna z zasadami liczy się sama.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Otwarty udział</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Żaden konkurs jeszcze się nie zakończył.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Bez miejsca</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nie masz jeszcze miejsca w rankingu. Zdobycz zgodna z zasadami wprowadzi Cię do niego.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nie brałeś udziału.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Jesteś na podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Zakończyłeś na podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Podium zaczyna się od {0} (miejsce 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nikt nie ma jeszcze wyniku. Pierwsza zdobycz zgodna z zasadami zajmie pierwsze miejsce.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nikt nie wziął udziału.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Ty</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Pokaż moje miejsce ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Nadchodzący</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Twój wynik</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Wynik (wygrywa najniższy)</value></data>

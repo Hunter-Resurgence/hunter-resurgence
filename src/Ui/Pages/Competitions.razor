@@ -31,7 +31,18 @@
         </div>
     </div>
 }
-@if (rows.Count == 0 && loaded) { <p class="none">@L[Service.Automatic ? "Comp.NoneYet" : "Comp.NoneFound"]</p> }
+@if (rows.Count == 0 && loaded) { <p class="none">@L[!Service.Automatic ? "Comp.NoneFound" : previous ? "Comp.NonePrevious" : "Comp.NoneYet"]</p> }
+else if (Service.Automatic && !previous)
+{
+    // the server's competitions: those that run come first, the ones to come after
+    foreach (var (title, group) in new[] { ("Comp.StateOngoing", rows.Where(c => c.Status == "Started")), ("Comp.StatusUpcoming", rows.Where(c => c.Status != "Started")) })
+    {
+        var list = group.ToList();
+        if (list.Count == 0) continue;
+        <h3 class="group @(title == "Comp.StateOngoing" ? "ongoing" : "")">@L[title]</h3>
+        <CompetitionTable Rows="list" Automatic="true" />
+    }
+}
 else { <CompetitionTable Rows="rows" Automatic="Service.Automatic" OnJoin="Join" /> }
 @if (previous) { <Paginator Page="page" Pages="pages" Href='n => "/competitions/previous/" + n' /> }
 </div>
