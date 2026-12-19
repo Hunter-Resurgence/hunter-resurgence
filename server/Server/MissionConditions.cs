@@ -41,7 +41,7 @@ public sealed partial class State
         public const string Class = "class", Name = "named weapon", NameAndClass = "named weapon + class", AllBut = "any weapon but", Finish = "named finish";
     }
 
-    /// <summary>An event of a sequence: its id, when the server received it (null before schema 14), its kill, the first event of the hunt it is in and, for a harvest, its <see cref="Hand"/>.</summary>
+    /// <summary>An event of a sequence: its id, when the server received it (null before schema 14), its kill, the first event of the hunt it is in and its <see cref="Hand"/>.</summary>
     sealed record Step(long Id, double? Ts, Kill Kill, long Hunt, Hand Hand = Hand.Own);
 
     /// <summary>A kill as the conditions see it: its harvest (event 3) and spawn (event 7), its hits (event 1, in order; a spot's own event 11), the reserve of the hunt it
@@ -267,17 +267,13 @@ public sealed partial class State
     /// <summary>The harvests (`ev` 3) or the clues (12) of the hunt that event `eventId` is in (`across`: of every hunt), after event `after` and up to `eventId`, in order, each with when the
     /// server received it, its kill and its hunt.
     /// ponytail: each event of a hunt reloads the hunt's earlier ones (quadratic in a hunt's harvests, only for an objective with a sequence; across hunts, in the mission's), a per-hunt cache if a replay gets slow.</summary>
-    List<Step> StepsOf(Db con, long ev, long eventId, long after, bool across)
-    {
-        var step = ev == 3 ? MissionStep(con) : 0;
-        return [.. con.Rows("SELECT id, body, ts, COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < events.id ORDER BY id DESC LIMIT 1), 0), picked FROM events"
+    List<Step> StepsOf(Db con, long ev, long eventId, long after, bool across) =>
+        [.. con.Rows("SELECT id, body, ts, COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < events.id ORDER BY id DESC LIMIT 1), 0), picked, hand FROM events"
             + " WHERE account_id = $a AND event = ?1 AND id <= ?2 AND id > ?3 AND id > " + (across ? "0" : HuntFrom) + " ORDER BY id", ev, eventId, after).Select(r =>
         {
             var (id, e) = ((long)r[0], Parse(r[1]));
-            return new Step(id, r[2] as double?, ev == 3 ? KillOf(con, e, id) : ev == 11 ? SpotOf(con, e, id, SpawnBefore(con, e["individual"], id)) : ClueOf(con, id, e, SpawnBefore(con, e["individual"], id)), (long)r[3],
-                            ev == 3 ? HandOf(con, id, r[4] is 1L, (string)r[1], e["individual"], step) : Hand.Own);
+            return new Step(id, r[2] as double?, ev == 3 ? KillOf(con, e, id) : ev == 11 ? SpotOf(con, e, id, SpawnBefore(con, e["individual"], id)) : ClueOf(con, id, e, SpawnBefore(con, e["individual"], id)), (long)r[3], HandOf(r[4], r[5]));
         })];
-    }
 
     /// <summary>The kinds of clue a title names; `Other` (rooting, water bubbles) no title names, and only a trail takes it.</summary>
     enum ClueKind { Blood, Footprints, Droppings, Call, Bedding, Other }

@@ -872,12 +872,12 @@ public sealed partial class State
         var now = Clock();
         if (e22.Count > 0)
             theirs.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 22, ?, ?)", Py.Dumps(e22), now);
-        var id = theirs.Insert("INSERT INTO events (account_id, event, body, ts, picked) VALUES ($a, 3, ?, ?, 1)", Py.Dumps(e3), now);
+        var id = theirs.Insert("INSERT INTO events (account_id, event, body, ts, picked, hand) VALUES ($a, 3, ?, ?, 1, 1)", Py.Dumps(e3), now);
         void Pending(JsonNode update) => theirs.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(update));
         var gm = GmDecision(now);
         var score = StoreHarvest(theirs, e3, Trophy, AmmoCheck, HarvestPage, gm.Multiplier, gm.Event, gold => Pending(gold), e7, queue: false, record: (c, e, kill, o) => RecordKill(c, e, kill, o, game, credited: true), settings: gm.Settings, spawnRow: e7Row);
         var updates = new JsonArray();
-        CountedBy(theirs, Py.L(score["kill_id"]), () => MissionEvent(theirs, e3, updates, picked: true));
+        CountedBy(theirs, Py.L(score["kill_id"]), () => MissionEvent(theirs, e3, updates));
         ChallengeEvent(theirs, e3);
         foreach (var update in updates)
             Pending(update!);

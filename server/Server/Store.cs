@@ -561,7 +561,8 @@ public sealed class Store
         CREATE TABLE events (
             id INTEGER PRIMARY KEY, {A}, event INTEGER, body TEXT NOT NULL, ts REAL,  -- ts: when the server received it (NULL before schema 14)
             individual GENERATED ALWAYS AS (json_extract(body, '$.individual')) VIRTUAL,
-            picked INTEGER);  -- schema 53 (#1124): 1 for a harvest another member picked up that State.CreditHarvest stored for the member who shot the animal; last, as the step that adds it to an older database puts it
+            picked INTEGER,   -- schema 53 (#1124): 1 for a harvest another member picked up that State.CreditHarvest stored for the member who shot the animal
+            hand INTEGER);    -- #2000: a harvest, spot, clue or place entered stored by a server that has #2000: 1 made in a multiplayer session (and every pick), 0 not; NULL stored before (State.HandOf). picked and hand last, as the steps that add them to an older database put them
         CREATE INDEX events_account ON events (account_id, id);
         CREATE INDEX events_individual ON events (account_id, event, individual, id);
         CREATE TABLE pending (id INTEGER PRIMARY KEY, {A}, body TEXT NOT NULL);
@@ -957,6 +958,9 @@ public sealed class Store
         // animal; the missions' objectives never count it (before #2000: those that ask for a harvest), when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column; State.HandOf)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'")! == 0)
             con.Script("ALTER TABLE events ADD COLUMN picked INTEGER");
+        // #2000, the same: `hand` (State.HandOf), written by this server on the events the missions judge; an older server neither writes nor reads it, so an event it stored (NULL) keeps the rule it was counted under, whenever it was stored
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'hand'")! == 0)
+            con.Script("ALTER TABLE events ADD COLUMN hand INTEGER");
         // schema 51 (#1032), guarded by the column and not by the version (every start): the event the hunt's first connect sent as `ingame_event` ('' none; NULL: decided before this column, then it is `event`'s), so that
         // every later connect of the hunt sends the same; `event` stays the event whose content was sent
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'event_sent'")! == 0)
@@ -1035,9 +1039,6 @@ public sealed class Store
             con.Exec("INSERT INTO schema_marks VALUES (1402, ?, 0)", Now());  // last_event is the schema-41 mark's; unused here
             if (rows > 0) Console.WriteLine($"loadouts: {rows} empty loadouts added for {accounts} accounts that own more loadout slots than loadouts");
         }
-        // #2000, once, keyed and guarded like #1402: the last event row stored before a multiplayer harvest's mission objectives became the harvester's, every kind (State.HandOf). A harvest stored up to it keeps the rule it was
-        // counted under (#1124), so no finished objective is judged again by the new one; nothing is rewritten. An older server ignores the mark.
-        con.Script($"INSERT OR IGNORE INTO schema_marks SELECT 2000, {Now()}, COALESCE(MAX(id), 0) FROM events");
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
             Console.WriteLine($"photo times set: {photoTimes} ({photoTimesImported} imported)");
