@@ -20,7 +20,7 @@ public sealed partial class State
     /// <summary>Records what a kill was judged and paid by (<see cref="StoreHarvest"/> calls it with its kill, inside the heartbeat's transaction).</summary>
     public delegate void KillRecorder(Db con, JsonObject e3, long killId, KillOutcome outcome);
 
-    /// <summary>The settings the server runs under, as <see cref="SettingsHash"/> of the settings file: at the start (<see cref="Replay.LoadState"/>), then again each time <see cref="GmBonusWatch"/> applies a change, so a kill records the settings in force
+    /// <summary>The settings the server runs under, as <see cref="SettingsHash"/> of the settings file: at the start (<see cref="Settings.Raw"/>, set when the server starts to serve), then again each time <see cref="GmBonusWatch"/> applies a change, so a kill records the settings in force
     /// when it was decided (empty for a state made by a test).</summary>
     public string SettingsVersion { get; set; } = "";
 

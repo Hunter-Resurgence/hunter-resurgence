@@ -128,6 +128,23 @@ public class JudgingContextTests : StateTestBase
     }
 
     [Fact]
+    public void TestAnUnchangedSettingsFileHasTheSameVersionAtStartAndAfterTheWatcherAppliedIt()
+    {
+        var o = new JsonObject();
+        foreach (var k in Replay.HostKeys) o[k] = k[..^"_host".Length] + ".test";
+        o["install_dir"] = "game-copy";
+        o["listeners"] = new JsonArray(new JsonObject { ["address"] = "127.0.0.1", ["port"] = 80 });
+        o["harvest_gm_bonus"] = JsonNode.Parse("""{"multiplier": 2, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}""");
+        var file = Path.Combine(tmp, "settings.json");
+        File.WriteAllText(file, o.ToJsonString());
+        var s = Hunt(5);
+        s.SettingsVersion = State.SettingsHash(Settings.Load(file).Raw!);  // as the server's start sets it
+        var atStart = s.SettingsVersion;
+        new GmBonusWatch(s, file, null) { Log = _ => { } }.Check();  // the file's bonus is not in force yet: applied, and the version taken again
+        Assert.Equal(atStart, s.SettingsVersion);
+    }
+
+    [Fact]
     public void TestTheConnectsClientVersionIsReadFromTheGamesNumberAndFromAShortText()
     {
         Assert.Equal("1", GameApi.ClientVersion("""{"client_version": 1, "g_data": {}, "suspicious_dll": 0}"""u8.ToArray()));

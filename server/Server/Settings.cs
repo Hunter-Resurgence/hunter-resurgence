@@ -18,6 +18,8 @@ public sealed class Settings
 
     /// <summary>The host keys of Replay.HostKeys and install_dir, as Replay.Game, ArchiveFile and Scoring read them.</summary>
     public required JsonObject Cfg { get; init; }
+    /// <summary>The settings file as it was read, before anything was worked out of it: what <see cref="State.SettingsVersion"/> is hashed from (the file is what <see cref="GmBonusWatch"/> reads and hashes again).</summary>
+    public JsonObject? Raw { get; init; }
     public required string DataDir { get; init; }
     public required string MirrorDir { get; init; }
     public string? VariantsFile { get; init; }
@@ -208,6 +210,7 @@ public sealed class Settings
         return new Settings
         {
             Cfg = cfg,
+            Raw = root,
             DataDir = dataDir,
             MirrorDir = mirrorDir,
             VariantsFile = Text(root, "variants_file") is { } v ? Path.GetFullPath(v, baseDir) : null,
