@@ -11,6 +11,8 @@ COPY src/Shared ./src/Shared
 # portable (no runtime identifier), so the committed lock file applies as it is
 RUN dotnet restore server/Server/Server.csproj --locked-mode
 RUN dotnet publish server/Server/Server.csproj -c Release --no-restore -o /out
+# the portable publish holds the native libraries (SkiaSharp, SQLite) of every platform; the image is glibc x64 and loads only that folder
+RUN find /out/runtimes -mindepth 1 -maxdepth 1 ! -name linux-x64 -exec rm -rf {} +
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.16
 WORKDIR /app
