@@ -554,6 +554,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>No results to display</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Running and upcoming competitions</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>No competitions yet.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Unlimited entries: every harvest that fits the rules counts by itself.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Open entry</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>No competition has ended yet.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Not ranked</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>You are not ranked yet. A harvest that fits the rules puts you on the board.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>You did not take part.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>You are on the podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>You finished on the podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>The podium starts at {0} (place 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nobody has a result yet. The first harvest that fits the rules takes first place.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nobody took part.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>You</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Show my place ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Upcoming</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Your result</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Result (lowest wins)</value></data>

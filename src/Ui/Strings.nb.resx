@@ -554,6 +554,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Ingen resultater å vise</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Pågående og kommende konkurranser</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Ingen konkurranser ennå.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Ubegrenset deltakelse: hver felling som passer til reglene teller av seg selv.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Åpen deltakelse</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Ingen konkurranse er avsluttet ennå.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Uten plassering</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du har ingen plassering ennå. En felling som passer til reglene setter deg på listen.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Du deltok ikke.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Du er på pallen.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du endte på pallen.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Pallen starter på {0} (plass 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ingen har resultat ennå. Den første fellingen som passer til reglene tar førsteplassen.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ingen deltok.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Du</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Vis min plassering ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommende</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Ditt resultat</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultat (lavest vinner)</value></data>

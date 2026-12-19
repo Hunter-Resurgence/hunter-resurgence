@@ -554,6 +554,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Nessun risultato da mostrare</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competizioni in corso e in arrivo</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Non ci sono ancora competizioni.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Partecipazione illimitata: ogni abbattimento che rispetta le regole conta da solo.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Partecipazione libera</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Nessuna competizione è ancora terminata.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Non classificato</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Non sei ancora in classifica. Un abbattimento che rispetta le regole ti ci porta.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Non hai partecipato.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Sei sul podio.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Hai concluso sul podio.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Il podio inizia da {0} (3º posto).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nessuno ha ancora un risultato. Il primo abbattimento che rispetta le regole prende il primo posto.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nessuno ha partecipato.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Tu</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Mostra il mio posto ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>In arrivo</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Il tuo risultato</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Risultato (vince il più basso)</value></data>

@@ -554,6 +554,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Нет результатов для показа</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Текущие и предстоящие соревнования</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Соревнований пока нет.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Участие без ограничений: каждый трофей, подходящий под правила, засчитывается сам.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Свободное участие</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Ни одно соревнование ещё не закончилось.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Без места</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>У вас пока нет места в таблице. Трофей, подходящий под правила, поместит вас в неё.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Вы не участвовали.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Вы на подиуме.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Вы финишировали на подиуме.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Подиум начинается с {0} (3-е место).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Пока ни у кого нет результата. Первый трофей, подходящий под правила, займёт первое место.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Никто не участвовал.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Вы</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Показать моё место ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Предстоит</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Ваш результат</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Результат (побеждает наименьший)</value></data>

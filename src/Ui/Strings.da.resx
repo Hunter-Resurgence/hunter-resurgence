@@ -554,6 +554,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Ingen resultater at vise</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Igangværende og kommende konkurrencer</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Der er ingen konkurrencer endnu.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Ubegrænset deltagelse: hvert nedlagt dyr, der passer til reglerne, tæller automatisk.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Åben deltagelse</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Ingen konkurrence er slut endnu.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Ikke placeret</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du er ikke placeret endnu. Et nedlagt dyr, der passer til reglerne, sætter dig på listen.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Du deltog ikke.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Du er på podiet.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du sluttede på podiet.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Podiet starter ved {0} (plads 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ingen har et resultat endnu. Det første nedlagte dyr, der passer til reglerne, tager førstepladsen.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ingen deltog.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Du</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Vis min placering ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommende</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Dit resultat</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultat (laveste vinder)</value></data>

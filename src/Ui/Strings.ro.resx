@@ -554,6 +554,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Niciun rezultat de afișat</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competiții în desfășurare și viitoare</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Încă nu există competiții.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participare nelimitată: fiecare captură care respectă regulile se numără automat.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participare liberă</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Nicio competiție nu s-a încheiat încă.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Fără clasare</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nu ești încă clasat. O captură care respectă regulile te pune în clasament.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nu ai participat.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Ești pe podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Ai terminat pe podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Podiumul începe de la {0} (locul 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Încă nimeni nu are un rezultat. Prima captură care respectă regulile ia primul loc.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nimeni nu a participat.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Tu</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Arată-mi locul ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Viitoare</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Rezultatul tău</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Rezultat (câștigă cel mai mic)</value></data>

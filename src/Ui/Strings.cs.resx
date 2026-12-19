@@ -554,6 +554,19 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Žádné výsledky k zobrazení</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Probíhající a nadcházející soutěže</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Zatím tu nejsou žádné soutěže.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Neomezený počet pokusů: každý úlovek, který odpovídá pravidlům, se počítá sám.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Otevřená účast</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Zatím žádná soutěž neskončila.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Bez umístění</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Zatím nejsi v pořadí. Úlovek, který odpovídá pravidlům, tě do něj zařadí.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nezúčastnil ses.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Jsi na stupních vítězů.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Skončil jsi na stupních vítězů.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Stupně vítězů začínají na {0} (3. místo).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Zatím nemá nikdo výsledek. První úlovek, který odpovídá pravidlům, získá první místo.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nikdo se nezúčastnil.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Ty</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Ukázat moje umístění ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Nadcházející</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Tvůj výsledek</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Výsledek (vyhrává nejnižší)</value></data>
