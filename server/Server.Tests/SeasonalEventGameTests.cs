@@ -106,10 +106,12 @@ public class SeasonalEventGameTests : StateTestBase
     {
         var s = Server();
         Game(s, hostPlays: true, guestPlays: false);
+        var hostAt = at;
+        at += 30;  // the guest connects later: his adoption time is his own
         GuestConnects(s);
         var (host, guest) = (Decision(s, HOST), Decision(s, GUEST));
-        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", at), host);
-        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "host", at), guest);
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", hostAt), host);
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "host", hostAt + 30), guest);
     }
 
     static State.HuntDecision Decision(State s, long account)

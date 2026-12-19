@@ -2010,10 +2010,14 @@ public sealed partial class State
         if (tutorial is null)
         {
             using var con = Con(account);
-            var decidedAt = Clock();  // read once: the event's window is checked at the instant `event_at` records (a guest adopting his host's decision records his own)
             long? host = mpSession is { } game && game.Game.Host != account ? game.Game.Host : null;  // a guest's first connect takes his host's decision
-            var decision = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault())
-                           ?? (host is { } h ? HostDecision(h, clientReserve, decidedAt) : Decide(PlaysEvent(account), clientReserve, decidedAt));
+            // what decides first (the hunt's own record, the host's, the player's or the host's setting), then one clock reading: the event's window is checked at the instant `event_at` records, which for a guest
+            // adopting his host's decision is his own adoption time, never before the host's
+            var recorded = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault());
+            var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
+            var plays = recorded is null && hostRecorded is null && PlaysEvent(host ?? account);
+            var decidedAt = Clock();
+            var decision = recorded ?? hostRecorded ?? Decide(plays, clientReserve, decidedAt);
             sent = decision.Sent;
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
