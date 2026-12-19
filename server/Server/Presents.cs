@@ -29,11 +29,11 @@ public sealed partial class State
         con.Scalar("SELECT MAX(id) FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?", eventId) as long?;
 
     /// <summary>A pickup (event 24, just stored as the event row `LastEvent`) of a present of the running event: judged once, in the heartbeat's transaction. It counts only in a hunt whose connect placed that type and that the event decided
-    /// for (`present_hunts`, the hunt's recorded decision, a tutorial's rows excluded), and while the event runs; the game repeats the event until update 7 answers it, so a pickup id of the hunt counts once. Paid by colour (the wallet row
+    /// for (`present_hunts`, the hunt's recorded decision, a tutorial's rows excluded; the connect places presents only while the event runs, and a hunt placed then pays until it ends); the game repeats the event until update 7 answers it, so a pickup id of the hunt counts once. Paid by colour (the wallet row
     /// `<label> (<colour>)`, update 15, a toast), with no limit per day.</summary>
     void PresentEvent(Db con, JsonObject e, JsonArray updates)
     {
-        if (!Is(e["event"], 24) || Seasonal is not { } ev || facts.PresentsOf(ev.Name) is not { } p || !ev.Running(Clock())
+        if (!Is(e["event"], 24) || Seasonal is not { } ev || facts.PresentsOf(ev.Name) is not { } p
             || PickupType(e, false) is not { } type || !p.Types.TryGetValue(type, out var present) || present.Count == 0 || e["collectable_id"] is null)
             return;
         var eventId = LastEvent(con);
@@ -117,33 +117,46 @@ public sealed partial class State
     static long PresentOwn(Db con, string eventName) =>
         (long)con.Scalar("SELECT COUNT(*) FROM present_pickups WHERE event = ? AND account_id = $a", eventName)!;
 
-    /// <summary>The gifts of the event's tiers the community has reached (each tier's `min` over `event_community_divisor`, rounded up, of paid pickups), given at the heartbeat of every account with at least `qualify` paid pickups of its own that
-    /// has not had them (`present_prizes`: one row per account and tier, so a second pass gives nothing): each item lands in the lodge inventory like a mission's item (<see cref="Give"/>); one the account owns up to its limit pays
-    /// <see cref="SellBackPercent"/> % of its gm$ list price instead. A toast says what came. Live, as the tier is passed: every contributor is given theirs at their own next heartbeat, like a community mission's reward (<see cref="CommunityPay"/>).
-    /// ponytail: one COUNT of the event's rows per heartbeat of a qualified account that still has a tier to wait for or to take.</summary>
+    /// <summary>The gifts of the tiers the community has reached (each tier's `min` over `event_community_divisor`, rounded up, of pickups), of every event that has presents, not only the running one (a contributor who plays after the event
+    /// was switched is given what it earned), given at the heartbeat of every account with at least `qualify` pickups of its own in that event that has not had them (`present_prizes`: one row per account and tier, so a second pass gives nothing):
+    /// each item lands in the lodge inventory like a mission's item (<see cref="Give"/>); one the account owns up to its limit pays <see cref="SellBackPercent"/> % of its gm$ list price instead (the row keeps that gm$). A tier with an item
+    /// the catalogue lacks is given to nobody and recorded for nobody until it is there (one line in the log). A toast says what came. Live, as the tier is passed: every contributor is given theirs at their own next heartbeat, like a
+    /// community mission's reward (<see cref="CommunityPay"/>).
+    /// ponytail: per event with presents, one COUNT of the event's rows per heartbeat of a qualified account that still has a tier to wait for or to take.</summary>
     void PresentPrizes(Db con, JsonArray updates)
     {
-        if (Seasonal is not { } e || facts.PresentsOf(e.Name) is not { } p || p.Tiers.Length == 0
-            || (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE event = ? AND account_id = $a", e.Name)! >= p.Tiers.Length
-            || PresentOwn(con, e.Name) < Math.Max(p.Qualify, 1))
+        foreach (var (name, p) in facts.PresentEvents)
+            PresentPrizes(con, updates, name, p);
+    }
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(string, long), byte> giftsMissing = new();
+
+    void PresentPrizes(Db con, JsonArray updates, string eventName, Facts.PresentsDef p)
+    {
+        if (p.Tiers.Length == 0
+            || (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE event = ? AND account_id = $a", eventName)! >= p.Tiers.Length
+            || PresentOwn(con, eventName) < Math.Max(p.Qualify, 1))
             return;
-        var total = PresentTotal(con, e.Name);
+        var total = PresentTotal(con, eventName);
         var due = p.Tiers.Where(t => total >= PresentMin(t)).ToList();
         if (due.Count == 0)
             return;
         con.Begin();
         foreach (var tier in due)
         {
-            if (con.Exec("INSERT OR IGNORE INTO present_prizes (event, account_id, level, ts) VALUES (?, $a, ?, ?)", e.Name, tier.Level, (long)Clock()) == 0)
+            if (tier.Items.Where(id => !items.ContainsKey(id)).ToList() is { Count: > 0 } missing)
+            {
+                if (giftsMissing.TryAdd((eventName, tier.Level), 0))
+                    Console.WriteLine($"present gift: {eventName} level {tier.Level}: item {string.Join(", ", missing)} is not in the catalogue, the tier is given to nobody until it is");
+                continue;
+            }
+            if (con.Exec("INSERT OR IGNORE INTO present_prizes (event, account_id, level, gm, ts) VALUES (?, $a, ?, 0, ?)", eventName, tier.Level, (long)Clock()) == 0)
                 continue;
             var got = new List<string>();
+            long refunded = 0;
             foreach (var id in tier.Items)
             {
-                if (!items.TryGetValue(id, out var item))
-                {
-                    Console.WriteLine($"present gift: account {con.Account} level {tier.Level}: item {id} is not in the catalogue, not given");
-                    continue;
-                }
+                var item = items[id];
                 var name = Py.Str(G(item, "name", "")).Split(" (")[0];
                 if (Room(con, id) > 0)
                 {
@@ -154,8 +167,11 @@ public sealed partial class State
                 {
                     Into(updates)(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
                     got.Add($"{refund} gm$ for {name}, which you own already");
+                    refunded += refund;
                 }
             }
+            if (refunded > 0)
+                con.Exec("UPDATE present_prizes SET gm = ? WHERE event = ? AND account_id = $a AND level = ?", refunded, eventName, tier.Level);
             if (got.Count > 0)
                 Toast(con, $"{p.Label} gift {tier.Level}: {string.Join(", ", got)}.");
         }

@@ -11,17 +11,17 @@ public static class PlayerRows
     public static readonly string[] ModelTables = ["items", "purchases", "wallet", "skills", "profile", "statistics", "achievements", "trophies", "lodges", "extras", "loadouts", "missions", "mission_prefs", "challenges"];
 
     /// <summary>The shared tables that record what an account was given and is made again by a restore: `mission_rewards` (#1356), `event_prizes` (#962) and `present_prizes` (#1977) go with the items, wallet and trophies they gave, so a completion after the restore gives them once more.
-    /// Except `event_prizes` when <see cref="ClearModel"/> keeps the wallet: its em$ are still in it.</summary>
+    /// Except, when <see cref="ClearModel"/> keeps the wallet, `event_prizes` (its em$ are still in it) and the `present_prizes` rows that paid gm$ (a gift paid back as gm$ must not be paid twice; one given as items is given again, as the items are).</summary>
     static readonly string[] GivenTables = ["mission_rewards", "event_prizes", "present_prizes"];
 
     /// <summary>Delete the account's profile rows (<see cref="ModelTables"/>: items, wallet, skills, profile, statistics, achievements, trophies,
     /// lodges, extras, loadouts, missions, challenges, and what was recorded as given: <see cref="GivenTables"/>) before a restore writes them again. keepPrizes: the caller keeps the wallet (writes it again), so
-    /// `event_prizes` stays: the em$ it paid are in that wallet, and a second `admin event-prizes --apply` must not pay them again (it gives back a missing trophy only). Hunt history (events, expeditions, kills, harvests, photos,
+    /// `event_prizes` stays: the em$ it paid are in that wallet, and a second `admin event-prizes --apply` must not pay them again (it gives back a missing trophy only); so do the `present_prizes` rows that paid gm$. Hunt history (events, expeditions, kills, harvests, photos,
     /// messages, pending) and restore_audit stay, and so do the days of daily missions completed here (the calendar and streak are made again).</summary>
     public static void ClearModel(Db con, bool keepPrizes = false)
     {
         foreach (var table in ModelTables.Concat(keepPrizes ? GivenTables.Where(t => t != "event_prizes") : GivenTables))
-            con.Exec($"DELETE FROM {table} WHERE account_id = $a");
+            con.Exec($"DELETE FROM {table} WHERE account_id = $a" + (keepPrizes && table == "present_prizes" ? " AND gm = 0" : ""));
         con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days')) WHERE account_id = $a");
     }
 

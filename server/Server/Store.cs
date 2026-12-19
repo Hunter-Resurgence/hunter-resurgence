@@ -444,7 +444,7 @@ public sealed class Store
 
     // #1977, the Christmas presents (docs/server.md, "Presents"): `present_hunts` the hunts whose connect placed an event's presents (a pickup pays only in one), `present_pickups` one row per pickup the server judged (`collectable` the game's id of the
     // pickup inside the hunt, `event_id` its first event row, which the repeat check, the missions and the community total read, `present_prizes` the gift of each tier an account
-    // was given (a second pass gives nothing). Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged: an older server ignores them).
+    // was given (a second pass gives nothing; `gm` the gm$ of an item it paid back instead, which a restore that keeps the wallet keeps). Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged: an older server ignores them).
     const string PresentTables = $"""
         CREATE TABLE IF NOT EXISTS present_hunts (
             {A}, hunt INTEGER NOT NULL, event TEXT NOT NULL, PRIMARY KEY (account_id, hunt)) WITHOUT ROWID;
@@ -453,7 +453,7 @@ public sealed class Store
             PRIMARY KEY (account_id, hunt, collectable)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS present_pickups_event ON present_pickups (event, account_id);
         CREATE TABLE IF NOT EXISTS present_prizes (
-            event TEXT NOT NULL, {A}, level INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (event, account_id, level)) WITHOUT ROWID;
+            event TEXT NOT NULL, {A}, level INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (event, account_id, level)) WITHOUT ROWID;
         """;
 
     // the event missions an account was given the items and trophy of (#1356), at `ts`: one row each, so a second completion or the catch-up gives nothing; shared, not in PlayerTables

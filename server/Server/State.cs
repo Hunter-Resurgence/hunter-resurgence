@@ -2111,7 +2111,7 @@ public sealed partial class State
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
             if (decision.Sent != "" && Seasonal is { } seasonal && seasonal.Name == decision.Sent)
                 AddSeasonal(reply, seasonal, clientReserve, hasContent);
-            if (decision.Sent != "" && Seasonal is { } presents && presents.Name == decision.Sent && presents.Covers(clientReserve))  // the event's presents (#1977): by what the hunt sent, as its animals are
+            if (decision.Sent != "" && Seasonal is { } presents && presents.Name == decision.Sent && presents.Covers(clientReserve) && presents.Running(decidedAt))  // the event's presents (#1977): by what the hunt sent, as its animals are, and only while the event runs (a pickup after its end pays nothing)
                 PlacePresents(con, reply, presents, Py.L(expeditionId));
             con.Exec("UPDATE expeditions SET event = ?, event_sent = ?, event_source = ?, event_at = ? WHERE account_id = $a AND id = ? AND event IS NULL",
                      decision.Event, decision.Sent, host is null ? "connect" : "host", decidedAt, expeditionId);
