@@ -230,17 +230,17 @@ public class DailyLinksTests : StateTestBase
     {
         var a = Account("alice");
         var watch = new GmBonusWatch(state, SettingsFile, null) { Log = log.Add };
-        File.WriteAllText(SettingsFile, $$"""{"daily_links": {{Two}}}""");
+        File.WriteAllText(SettingsFile, SettingsJson($$"""{"daily_links": {{Two}}}"""));
         watch.Check();
         Assert.Equal(["profile", "site"], Status(a).Select(l => (string)l!["key"]!));
 
-        File.WriteAllText(SettingsFile, """{"daily_links": [{"key": "a", "url": "http://example.com/", "label": "A", "reward": {"gm": 1}}]}""");
+        File.WriteAllText(SettingsFile, SettingsJson("""{"daily_links": [{"key": "a", "url": "http://example.com/", "label": "A", "reward": {"gm": 1}}]}"""));
         File.SetLastWriteTimeUtc(SettingsFile, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc));
         watch.Check();
         Assert.Equal(["profile", "site"], Status(a).Select(l => (string)l!["key"]!));
-        Assert.Contains(log, l => l.StartsWith("daily_links: not applied, the daily links in force stay: daily_links[0].url", StringComparison.Ordinal));
+        Assert.Contains(log, l => l.StartsWith("settings: not applied, every setting in force stays: daily_links[0].url", StringComparison.Ordinal));
 
-        File.WriteAllText(SettingsFile, "{}");
+        File.WriteAllText(SettingsFile, SettingsJson("{}"));
         File.SetLastWriteTimeUtc(SettingsFile, new DateTime(2026, 11, 2, 0, 0, 0, DateTimeKind.Utc));
         watch.Check();
         Assert.Empty(Status(a));

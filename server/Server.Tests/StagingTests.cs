@@ -242,7 +242,7 @@ public class StagingWatchTests : StateTestBase
         void Replace(JsonObject o)
         {
             var next = SettingsFile + ".new";
-            File.WriteAllText(next, o.ToJsonString());
+            File.WriteAllText(next, SettingsJson(o.ToJsonString()));
             File.SetLastWriteTimeUtc(next, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
             File.Move(next, SettingsFile, overwrite: true);
         }
@@ -255,7 +255,7 @@ public class StagingWatchTests : StateTestBase
         Replace(new() { ["staging"] = true, ["offline_mode"] = false, ["rename_cooldown_days"] = 9, ["cloudflare_api_token"] = "secret-value" });
         watch.Check();
         Assert.Equal(3, state.RenameCooldownDays);
-        Assert.Equal("settings: not applied, the bonuses and sales in force stay: staging: cloudflare_api_token is set; a staging server never holds it", Assert.Single(log));
+        Assert.Equal("settings: not applied, every setting in force stays: staging: cloudflare_api_token is set; a staging server never holds it", Assert.Single(log));
 
         log.Clear();
         Replace(new() { ["staging"] = true, ["offline_mode"] = false, ["rename_cooldown_days"] = 9, ["bug_bounty"] = new JsonObject() });

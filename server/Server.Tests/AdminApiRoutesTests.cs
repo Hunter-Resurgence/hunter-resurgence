@@ -15,12 +15,13 @@ public class AdminApiRoutesTests : IAsyncLifetime
     readonly string tmp = Directory.CreateTempSubdirectory("adminroutes").FullName;
     State state = null!;
     Loopback server = null!, stateless = null!;
+    Replay.Game game = null!;
 
     public async ValueTask InitializeAsync()
     {
         state = new State(Path.Combine(tmp, "state.db"), Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES);
         state.Clock = () => 1_800_000_000;
-        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        server = await Loopback.StartAsync(game = new Replay.Game(Cfg, state, tmp), tmp);
         Directory.CreateDirectory(Path.Combine(tmp, "none"));
         stateless = await Loopback.StartAsync(new Replay.Game(Cfg, null, Path.Combine(tmp, "none")));
     }
@@ -191,5 +192,11 @@ public class AdminApiRoutesTests : IAsyncLifetime
         Assert.Contains("is saved, but not posted to Discord: news_webhook: not set", reply.Item3);
         var posts = JsonNode.Parse(await server.Http.GetStringAsync("http://localhost/admin/news"))!.AsArray();
         Assert.Single(posts, p => (string?)p!["texts"]!["en"]!["title"] == "Maintenance");
+
+        // the settings in force at the post, not the start's: an edit of settings.json swaps them (GmBonusWatch)
+        var edited = (JsonObject)game.Cfg.DeepClone();
+        edited["news_webhook"] = "http://hooks.test/not-https";
+        game.Cfg = edited;
+        Assert.Contains("not an https URL", (await Seen(await Post(server, "/admin/news?discord=true", new { title = "Later", body = "Soon." }))).Item3);
     }
 }

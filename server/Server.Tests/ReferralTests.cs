@@ -1024,12 +1024,12 @@ public class ReferralTests : StateTestBase
     [Fact]
     public void TheSettingsAreReadAgainWithoutARestartAndAWrongOneChangesNothing()
     {
-        File.WriteAllText(SettingsFile, "{}");
+        File.WriteAllText(SettingsFile, SettingsJson("{}"));
         var watch = new GmBonusWatch(state, SettingsFile, null) { Log = log.Add };
         var (a, b, c, d) = (Account("alice"), Account("bob"), Account("carol"), Account("dave"));
         void Write(string json)
         {
-            File.WriteAllText(SettingsFile, json);
+            File.WriteAllText(SettingsFile, SettingsJson(json));
             File.SetLastWriteTimeUtc(SettingsFile, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
         }
 
@@ -1044,7 +1044,7 @@ public class ReferralTests : StateTestBase
         Write("""{"referral": {"recruit_reward": {"gm": 10}, "weekly_cap": 0}}""");
         watch.Check();
         Assert.Single(log);
-        Assert.Contains("referral: not applied, the referral settings in force stay: referral.weekly_cap", log[0]);
+        Assert.Contains("settings: not applied, every setting in force stays: referral.weekly_cap", log[0]);
         gm = Gm(c);
         Recruit(c, a);
         Assert.Equal(gm + 10, Gm(c));  // the reward in force stays
