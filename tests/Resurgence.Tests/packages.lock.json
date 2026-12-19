@@ -630,8 +630,8 @@
       },
       "QRCoder": {
         "type": "Transitive",
-        "resolved": "1.9.0",
-        "contentHash": "5hLj/PNkFnIcSk9VOJzhBgspByhSkBtF0tAJpWyLOXqZ0c2WE2H8YTWEEOArLkjwXZh5LHfpoqjDwomrJq0mGA=="
+        "resolved": "1.10.0",
+        "contentHash": "y8TWCkL9pa0vQs/kPxqc/SRhhjIUicgI4qtqKiYF4lQgw8+BDyysTZtTddGrrYT4A4gF9W3wk5QBXvPgwgFiKQ=="
       },
       "Sentry": {
         "type": "Transitive",
@@ -797,7 +797,7 @@
         "dependencies": {
           "Microsoft.AspNetCore.Components.Web": "[10.0.16, )",
           "Microsoft.Extensions.Localization": "[11.0.1, )",
-          "QRCoder": "[1.9.0, )",
+          "QRCoder": "[1.10.0, )",
           "Resurgence.Services": "[1.0.0, )"
         }
       },
