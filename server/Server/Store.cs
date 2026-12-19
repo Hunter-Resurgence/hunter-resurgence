@@ -545,7 +545,7 @@ public sealed class Store
             last_x REAL, last_z REAL,   -- the horizontal position (metres) of the hunt's latest heartbeat (NULL: none yet)
             walked REAL,          -- the metres between consecutive heartbeats so far, a jump no one walks or drives left out (NULL: no position came); the hunt's distance when the game's disconnect brings none
             event TEXT,           -- the seasonal event of the hunt, decided by its first connect ('': none; NULL: not decided yet): the fallback of its kills whose coat proves nothing (State.HuntEvent, State.KindOf)
-            event_until INTEGER); -- the last event row that event judges: a tutorial started after it (NULL: every row of the hunt). Schema 41 adds event_undecided and event_backfilled (BackfillHuntEvents)
+            event_until INTEGER); -- the last event row that event judges: a tutorial started after it (NULL: every row of the hunt). Schema 41 adds event_undecided and event_backfilled (BackfillHuntEvents); #1964 adds event_source and event_at (where and when the decision was made)
         CREATE INDEX expeditions_account ON expeditions (account_id, end_ts);
         CREATE TABLE events (
             id INTEGER PRIMARY KEY, {A}, event INTEGER, body TEXT NOT NULL, ts REAL,  -- ts: when the server received it (NULL before schema 14)
@@ -887,6 +887,11 @@ public sealed class Store
             con.Script("ALTER TABLE expeditions ADD COLUMN event TEXT; UPDATE expeditions SET event = ''");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'event_until'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN event_until INTEGER");
+        // #1964, guarded by the columns and not by the version (every start): where a hunt's event decision came from (`connect`, `host`; the connect writes them) and when it was made (unix seconds);
+        // NULL: every hunt decided before these columns, which State.HuntDecisionOf reads as `backfill` when the schema-41 step set the hunt's event, else unknown
+        foreach (var column in (string[])["event_source TEXT", "event_at REAL"])
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE expeditions ADD COLUMN {column}");
         con.Script(DiscordTables);  // schema 40, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // schema 41 (#582), guarded by the table and not by the version (every start; it runs once): the kills are judged per animal from now on. The closed hunts recorded without an event ('', every hunt
         // from before schema 39 among them) get the event their own sightings prove (marked `event_backfilled`, so a hunt whose event its first connect recorded can be told apart), or are marked undecided
