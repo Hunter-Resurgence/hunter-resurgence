@@ -165,4 +165,24 @@ public class MockCompetitionsServiceTests
         Assert.Equal([true, true, false, false, false, false], league.Select(c => c.Joinable));
         Assert.Equal([true, true, false, false, false, false], league.Select(c => c.Status == "Started"));
     }
+
+    [Fact]
+    public async Task TheAutoStateIsTheServersKindOfCompetitionWithNoSignUp()
+    {
+        var service = new MockCompetitionsService("competitions:auto");
+        Assert.True(service.Automatic);
+        Assert.False(new MockCompetitionsService().Automatic);
+
+        var current = await service.UpcomingAsync(null);
+        Assert.All(current, c => Assert.NotNull(c.Rule));
+        Assert.DoesNotContain(current, c => c.Status == "Finished");
+        Assert.Single((await service.PreviousAsync(1)).Rows);
+
+        var d = (await service.DetailsAsync(1000001))!;
+        Assert.Equal((3, 4), (d.Prizes.Count, d.Position));
+        Assert.All(d.Prizes, p => Assert.NotNull(p.Image));
+        var second = await service.ParticipantsAsync(1000001, 2);
+        Assert.Equal((2, 5, 25), (second.Number, second.Rows.Count, second.Total));
+        Assert.Equal("MockHunter", (await service.ParticipantsAsync(1000001, 1)).Rows[3].Handle);  // the player's own place
+    }
 }

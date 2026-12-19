@@ -11,11 +11,14 @@
 @if (main.Count > 1) { <Tabs Items="main" Active="/competitions" /> }
 <h2 class="page-title">@L["Comp.Title"]</h2>
 
-<h4 class="enrolled">@L["Comp.Enrolled"] (@enrolled.Count)</h4>
-<CompetitionTable Enrolled="enrolled" OnLeave="Leave" />
+@if (!Service.Automatic)
+{
+    <h4 class="enrolled">@L["Comp.Enrolled"] (@enrolled.Count)</h4>
+    <CompetitionTable Enrolled="enrolled" OnLeave="Leave" />
+}
 
 <Tabs Kind="sub" Items="sub" Active="@(previous ? "/competitions/previous" : "/competitions/upcoming")" />
-@if (!previous)
+@if (!previous && !Service.Automatic)
 {
     <div class="filter">
         <p>@L["Comp.Filter"]</p>
@@ -28,8 +31,8 @@
         </div>
     </div>
 }
-@if (rows.Count == 0 && loaded) { <p class="none">@L["Comp.NoneFound"]</p> }
-else { <CompetitionTable Rows="rows" OnJoin="Join" /> }
+@if (rows.Count == 0 && loaded) { <p class="none">@L[Service.Automatic ? "Comp.NoneYet" : "Comp.NoneFound"]</p> }
+else { <CompetitionTable Rows="rows" Automatic="Service.Automatic" OnJoin="Join" /> }
 @if (previous) { <Paginator Page="page" Pages="pages" Href='n => "/competitions/previous/" + n' /> }
 </div>
 
@@ -51,14 +54,15 @@ else { <CompetitionTable Rows="rows" OnJoin="Join" /> }
 
     protected override void OnInitialized()
     {
-        main = [(L["Comp.Tab.Competitions"], "/competitions"), (L["Comp.Tab.League"], "/community-league")];
-        sub = [(L["Comp.Upcoming"], "/competitions/upcoming"), (L["Comp.Previous"], "/competitions/previous")];
+        // the league has no server side: its tab is the mock's
+        main = Service.Automatic ? [] : [(L["Comp.Tab.Competitions"], "/competitions"), (L["Comp.Tab.League"], "/community-league")];
+        sub = [(L[Service.Automatic ? "Comp.Current" : "Comp.Upcoming"], "/competitions/upcoming"), (L["Comp.Previous"], "/competitions/previous")];
     }
 
     protected override async Task OnParametersSetAsync()
     {
         loaded = false;
-        enrolled = await Service.EnrolledAsync();
+        if (!Service.Automatic) enrolled = await Service.EnrolledAsync();
         if (previous)
         {
             var p = await Service.PreviousAsync(PageNo ?? 1);
@@ -67,16 +71,16 @@ else { <CompetitionTable Rows="rows" OnJoin="Join" /> }
         else
         {
             // the filter is in alphabetical order of the names shown
-            species = [.. (await Service.SpeciesAsync()).Alphabetical(Chip)];
+            if (!Service.Automatic) species = [.. (await Service.SpeciesAsync()).Alphabetical(Chip)];
             rows = await Service.UpcomingAsync(Species);
         }
         loaded = true;
     }
 
     // the lists are read again after the change
-    async Task Join(int id) => await Change(await Service.JoinAsync(id));
+    async Task Join(long id) => await Change(await Service.JoinAsync(id));
 
-    async Task Leave(int id) => await Change(await Service.LeaveAsync(id));
+    async Task Leave(long id) => await Change(await Service.LeaveAsync(id));
 
     async Task Change(Result r)
     {

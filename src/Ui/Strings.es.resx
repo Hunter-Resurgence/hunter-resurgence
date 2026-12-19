@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Clasificación</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Tu puesto: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Aún no tienes puesto.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Competiciones</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Termina el {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Empieza el {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Tu puesto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misiones</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} cerdos</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Caza los animales del evento en cualquiera de sus reservas, solo o con amigos. Cada pieza cuenta para toda la comunidad. Consigue {0} piezas para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
@@ -517,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Premios</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofeo</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ y un trofeo</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ y {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ y un trofeo</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ y un trofeo</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Reglas y condiciones</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Especies: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Reservas: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>solo la variante del evento</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Descripción</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Armas</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Puntuación</value></data>
@@ -533,6 +540,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Jugador</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultado</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>No hay resultados que mostrar</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Competiciones en curso y próximas</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Todavía no hay competiciones.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Próxima</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Tu resultado</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultado (gana el más bajo)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Fecha</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Cualquiera</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Pelajes: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Sexo: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Macho</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Hembra</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Cualquier arma</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Solo {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Sin {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>arcos</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>ballestas</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>rifles</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>escopetas</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistolas</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>armas de avancarga</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Mayor puntuación</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Menor puntuación</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Animal más pesado</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Animal más ligero</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Disparo más lejano</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Disparo más cercano</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>La suma de tus {0} mejores capturas.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA DE LA COMUNIDAD</value></data>
   <data name="League.P1" xml:space="preserve"><value>Te damos la bienvenida a la Liga de la Comunidad de Hunter Resurgence, que sustituirá al formato actual de competiciones de fin de semana.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Cada viernes, caza un animal distinto en la reserva asignada (los animales cazados fuera de esa reserva no cuentan). Tienes una semana completa y 7 intentos para participar. La competición se activa y se desactiva como siempre. Durante la semana en que se caza un animal, se suspenden todas las competiciones habituales dedicadas a ese animal. Y sí, las ofertas ahora durarán una semana completa. Las recompensas de cada competición de la Liga serán las mismas que las de las competiciones de fin de semana a las que sustituyen.</value></data>
