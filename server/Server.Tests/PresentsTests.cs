@@ -333,8 +333,6 @@ public class PresentsTests : StateTestBase
 
     [Fact]
     public void TestAnAdoptedAccountKeepsItsPickupsAndItsGifts()
-    [Fact]
-    public void TestAnAdoptedAccountKeepsItsPickupsAndItsGifts()
     {
         state = New();
         state.ConnectReply(ME);
