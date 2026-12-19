@@ -87,6 +87,7 @@ const string AdminUsage = """
     made since its mission was activated, and one that no harvest or clue meets is reopened (one with words the server does not read stays finished and is counted as `kept: not understood` in the total line) (a completed mission that loses one is active again, and the missions it had made available are activated so nobody is locked out). gm$, em$ and items already paid are not taken back;
     missions completed before a restore are never touched. Without --apply it only prints one line per account with a change and a total, and writes nothing; --apply changes the rows and keeps a record per account (table mission_rollbacks).
     Run it once, with the server stopped, after `backup`.
+    admin card-copies [--account <id or handle>] (#1962) deletes every drawn harvest card copy of the account (or of every account) from the picture store, those no picture row names too, and clears the rows' names: the next share link draws its card again. Run it with the server stopped or running (it is safe in the running container); the way to settle after a database restore, a failed delete ("the card copies of account N were not dropped") or before an old image runs again (docs/deploy.md#rollback).
     admin mp-harvests [--apply] moves the harvests of multiplayer games that were credited to the player who harvested the animal to the player who shot it last (the rule the server applies now): for each stored harvest it looks for another account's hit on the same animal (same reserve,
     same individual and species, in the ten minutes before the harvest, in a hunt that overlapped and was still running; both hunts must hold a network event, 29, and both players' records of the animal must agree) newer than the harvester's own last hit. A moved harvest takes its page (a taxidermy or skull bought with it too), kill row and events to the shooter, and a mounted trophy is taken
     off the harvester's lodge; the gm$ are NOT moved (what the harvester was paid stays his, the shooter gets none for it; the shooter's missions checked again may pay their own rewards); each move is one transaction (a failed one is undone and counted); the harvester's missions lose only the objectives that harvest finished (listed in the dry run), the shooter's are checked again, the hunterscore of both is made again, and a record per account and move is kept (table mission_rollbacks).
@@ -909,6 +910,18 @@ void Admin(string[] a)
         long? only = null;
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
         foreach (var line in loaded.RollbackMissions(apply, only)) Console.WriteLine(line);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "card-copies")
+    {
+        if (a[1..] is not ([] or ["--account", _])) Die(AdminUsage);
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        long? only = null;
+        if (a.Length == 3 && (only = AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
+        foreach (var id in only is { } one ? [one] : loaded.Store.AccountIds())
+            Console.WriteLine($"account {id}: {loaded.PurgeCardCopies(id)} card copies removed");
         return;
     }
     if (a.Length > 0 && a[0] == "mp-harvests")

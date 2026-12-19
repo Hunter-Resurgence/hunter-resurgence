@@ -55,13 +55,13 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     string? CardLink(long photo, string? lang = null) =>
         Rows(lang).Single(r => (long)r!["id"]! == photo)!["cardShare"] is { } link ? new Uri((string)link!).AbsolutePath : null;
 
-    string[] Copies() => [.. memory.List(ME, "card-").Select(p => p.Name)];
+    string[] Copies() => [.. memory.List(-ME, "card-").Select(p => p.Name)];  // the copies are in a folder of their own (State.CardFolder)
 
     string CardName(long photo, string lang = "en", string settings = "00000000")
     {
         using var con = state.Store.Open(ME);
         var file = (string)con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photo)!;
-        return "card-" + Convert.ToHexStringLower(HMACSHA256.HashData(state.Store.JwtKey, Encoding.UTF8.GetBytes($"photo-card:{ME}/{file}")))[..32] + $"-{lang}-{settings}.jpg";
+        return $"card-{photo}-" + Convert.ToHexStringLower(HMACSHA256.HashData(state.Store.JwtKey, Encoding.UTF8.GetBytes($"photo-card:{ME}/{file}")))[..32] + $"-{lang}-{settings}.jpg";
     }
 
     static SKColor PixelAt(byte[] jpeg, int x, int y)
@@ -76,7 +76,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var original = Picture();
         var photo = Photo(original);
         var link = CardLink(photo);
-        Assert.Matches($@"\A/photos/{ME}/card-[0-9a-f]{{32}}-en-[0-9a-f]{{8}}\.jpg\z", link);
+        Assert.Matches($@"\A/photos/{ME}/card-\d+-[0-9a-f]{{32}}-en-[0-9a-f]{{8}}\.jpg\z", link);
         var reply = await Get(link!);
         Assert.Equal(200, reply.Status);
         Assert.Contains(("Content-Type", "image/jpeg"), reply.Headers);
@@ -106,7 +106,8 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     {
         var (gone, kept) = (Photo(Picture()), Photo(Picture()));
         var (goneLink, keptLink) = (CardLink(gone), CardLink(kept));
-        Assert.Equal(404, (await Get($"/photos/{ME}/card-{new string('0', 32)}-en-00000000.jpg")).Status);  // a valid-looking name nobody was given
+        Assert.Equal(404, (await Get($"/photos/{ME}/card-{kept}-{new string('0', 32)}-en-00000000.jpg")).Status);  // a valid-looking name nobody was given: the right picture, a MAC nobody made
+        Assert.Equal(404, (await Get($"/photos/{ME}/{CardName(kept).Replace($"card-{kept}-", "card-99999-")}")).Status);  // a picture that is not there
         Assert.Equal(404, (await Get($"/photos/{ME}/card-zz.jpg")).Status);
         Assert.Equal(404, (await Get(keptLink!.Replace($"/photos/{ME}/", "/photos/8/"))).Status);  // another account's folder
         Assert.Equal(404, (await Get($"/photos/{ME}/{CardName(kept, lang: "xx")}")).Status);  // a language the server has no texts for
@@ -138,8 +139,8 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var first = (await Get(link!)).Body;
         var copy = Assert.Single(Copies());
         Assert.Matches($@"\Acard-{photo}-en-[0-9a-f]{{16}}\.jpg\z", copy);
-        Assert.Equal(first, state.Photos.Read(ME, copy));
-        state.Photos.Write(ME, copy, [1, 2, 3]);  // what is stored is what the next read gets: no second draw
+        Assert.Equal(first, memory.Read(-ME, copy));
+        memory.Write(-ME, copy, [1, 2, 3]);  // what is stored is what the next read gets: no second draw
         Assert.Equal([1, 2, 3], (await Get(link!)).Body);
         Assert.Equal(200, (await Get(otherLink!)).Status);
         Assert.Equal(2, Copies().Length);
@@ -162,9 +163,9 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var changed = CardLink(photo);
         Assert.NotEqual(link, changed);  // a chat that remembers the old link's picture asks again
         var moved = await Get(link!);  // and the old link goes to the new one, never to a card drawn for it
-        Assert.Equal(301, moved.Status);
+        Assert.Equal(302, moved.Status);
         Assert.Equal(changed, moved.Headers.Single(h => h.Name == "Location").Value);
-        Assert.Contains(("Cache-Control", "public, max-age=14400"), moved.Headers);
+        Assert.Contains(("Cache-Control", "no-store"), moved.Headers);  // the settings can come back to the old key: nobody keeps the redirect
         var topRight = (await Get(changed!)).Body;
         Assert.True(PixelAt(bottomLeft, 60, 860).Red < 120);
         Assert.InRange(PixelAt(topRight, 60, 860).Red, 198, 202);  // nothing bottom left any more
@@ -191,6 +192,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var reply = await Get(link!);
         Assert.Equal(200, reply.Status);
         Assert.Equal(junk, reply.Body);
+        Assert.Contains(("Cache-Control", "no-store"), reply.Headers);  // under the card's name it is not the card: kept by nobody
         Assert.Empty(Copies());
     }
 
@@ -210,7 +212,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var (fr, en) = (CardLink(photo, "fr")!, CardLink(photo)!);
         Assert.Equal(200, (await Get(fr)).Status);
         var frCopy = Assert.Single(Copies());
-        state.Photos.Write(ME, frCopy, [1, 2, 3]);
+        memory.Write(-ME, frCopy, [1, 2, 3]);
         Assert.Equal(200, (await Get(en)).Status);
         Assert.Equal(2, Copies().Length);
         Assert.Equal([1, 2, 3], (await Get(fr)).Body);  // the French copy stayed: a walk through the languages redraws nothing
@@ -224,7 +226,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var photo = Photo(Picture());
         Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
         var copy = Assert.Single(Copies());
-        Assert.Null(state.PhotoBytes($"/photos/{ME}/{copy}", knownOnly: true));
+        Assert.Null(state.PhotoBytes($"/photos/{ME}/{copy}", knownOnly: true));  // the folder of the copies is not the account's own
         Assert.Null(state.PhotoBytes($"/photos/{ME}/{copy}"));
         var named = await server.SendAsync("GET", "gameserver.test", $"/photos/{ME}/{copy}", []);  // the game host answers it as it does a name nobody stored: no picture
         Assert.DoesNotContain(("Content-Type", "image/jpeg"), named.Headers);
@@ -240,7 +242,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         using (var con = state.Store.Open())
             con.Exec("UPDATE accounts SET handle = 'renamed' WHERE id = ?", ME);
         Assert.NotEqual(link, CardLink(photo));
-        Assert.Equal(301, (await Get(link!)).Status);
+        Assert.Equal(302, (await Get(link!)).Status);
     }
 
     /// <summary>The picture's JPEG with its frame header rewritten to another size (the decoder reads that header first).</summary>
@@ -265,6 +267,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var reply = await Get(CardLink(Photo(huge))!);
         Assert.Equal(200, reply.Status);
         Assert.Equal(huge, reply.Body);
+        Assert.Contains(("Cache-Control", "no-store"), reply.Headers);
         Assert.Empty(Copies());
     }
 
@@ -306,33 +309,215 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         Assert.Empty(Copies());
     }
 
-    [Fact]
-    public async Task ARequestWithAWrongKeyCostsTheStoreNothingAndAValidOneOfARestoredPictureOneListing()
+    /// <summary>The picture's `card` column: what the row names of its copies.</summary>
+    string? Column(long photo)
     {
-        var photo = Photo(Picture());
-        var link = CardLink(photo)!;
-        var (lists, calls) = (memory.Calls("List"), memory.Calls("Read") + memory.Calls("Stat") + memory.Calls("Write"));
-        for (var i = 0; i < 30; i++)
+        using var con = state.Store.Open(ME);
+        return con.Scalar("SELECT card FROM photos WHERE account_id = $a AND id = ?", photo) as string;
+    }
+
+    /// <summary>Wait (for at most 10 s) until `done`.</summary>
+    static async Task Until(Func<bool> done)
+    {
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (!done())
         {
-            var wrong = link[..^12] + RandomNumberGenerator.GetHexString(8, lowercase: true) + ".jpg";
-            if (wrong == link) continue;
-            Assert.Equal(301, (await Get(wrong)).Status);
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), "it did not happen");
+            await Task.Delay(10);
         }
-        Assert.Equal(calls, memory.Calls("Read") + memory.Calls("Stat") + memory.Calls("Write"));
-        Assert.Equal(lists, memory.Calls("List"));
-        // a restored picture whose kill is not here has its kill from the saved score pages: found in the name list, one listing however many requests
-        var restored = Photo(Picture(), kill: false, restored: true);
-        using (var con = state.Store.Open(ME))
-            con.Exec("UPDATE photos SET saved = ? WHERE account_id = $a AND id = ?", """{"kill_id": "900", "animal": "Test Deer", "label": "1"}""", restored);
-        state.Photos.Write(ME, "kills_score_900.html", [1]);
-        var restoredLink = CardLink(restored)!;
-        for (var i = 0; i < 20; i++)
-            Assert.Equal(404, (await Get(restoredLink)).Status);  // no sheet of that kill here: no card
-        Assert.True(memory.Calls("List") - lists <= 1);
+    }
+
+    /// <summary>Both draw turns taken for the test, given back (and the limits set back) by Dispose.</summary>
+    sealed class Turns : IDisposable
+    {
+        readonly (TimeSpan Wait, int Most) was = (HarvestCardPainter.WaitForADraw, HarvestCardPainter.MaxWaiting);
+
+        public Turns()
+        {
+            HarvestCardPainter.Draws.Wait();
+            HarvestCardPainter.Draws.Wait();
+        }
+
+        bool released;
+
+        public void Release()
+        {
+            if (released) return;
+            released = true;
+            HarvestCardPainter.Draws.Release(2);
+        }
+
+        public void Dispose()
+        {
+            Release();
+            (HarvestCardPainter.WaitForADraw, HarvestCardPainter.MaxWaiting) = was;
+        }
     }
 
     [Fact]
-    public async Task ARestoreThatReplacesOrIsRevokedRemovesTheCopiesOfTheRestoredPicturesAndOnlyThose()
+    public async Task ALinkWithAWrongIdMacOrKeyCostsTheStoreNothing()
+    {
+        var photo = Photo(Picture());
+        var link = CardLink(photo)!;
+        var calls = () => new[] { "List", "Read", "Stat", "Write", "Delete" }.Sum(memory.Calls);
+        var before = calls();
+        for (var i = 0; i < 30; i++)
+        {
+            var random = RandomNumberGenerator.GetHexString(8, lowercase: true);
+            if (link.EndsWith(random + ".jpg", StringComparison.Ordinal)) continue;
+            var wrongKey = await Get(link[..^12] + random + ".jpg");
+            Assert.Equal(302, wrongKey.Status);
+            Assert.Contains(("Cache-Control", "no-store"), wrongKey.Headers);
+            var parts = link.Split('-');
+            parts[2] = RandomNumberGenerator.GetHexString(32, lowercase: true);
+            Assert.Equal(404, (await Get(string.Join('-', parts))).Status);  // the right picture, a MAC nobody made
+            parts = link.Split('-');
+            parts[1] = (photo + 1000 + i).ToString();
+            Assert.Equal(404, (await Get(string.Join('-', parts))).Status);  // a picture that is not there
+        }
+        Assert.Equal(before, calls());
+    }
+
+    [Fact]
+    public async Task ARestoredPictureHasACardLinkOnlyWhenASavedHuntHasItsKillAndItsCardIsReadFromItsCopyNotRebuilt()
+    {
+        var page = Photo(Picture(), kill: false, restored: true);  // the backup saved this kill's score page, and no hunt of it
+        var hunt = Photo(Picture(), kill: false, restored: true);
+        using (var con = state.Store.Open(ME))
+        {
+            con.Exec("UPDATE photos SET saved = ? WHERE account_id = $a AND id = ?", """{"kill_id": "900", "animal": "Test Deer", "label": "1"}""", page);
+            con.Exec("UPDATE photos SET saved = ? WHERE account_id = $a AND id = ?", """{"kill_id": "901", "animal": "Test Deer", "label": "1"}""", hunt);
+            con.Exec("INSERT INTO extras (account_id, path, body) VALUES ($a, 'Public_user_expedition__id=5.json', ?)", """{"expedition": {"id": 5, "reserve": 2}, "kills": [{"id": 901, "speciesName": "Test Deer"}]}""");
+        }
+        memory.Write(ME, "kills_score_900.html", [1]);
+        memory.Write(ME, "kills_score_901.html", [1]);
+        Assert.Null(CardLink(page));  // a page alone is no sheet: the plain link only
+        var link = CardLink(hunt)!;
+        Assert.Equal(200, (await Get(link)).Status);
+        var (lists, calls) = (memory.Calls("List"), memory.Calls("Read") + memory.Calls("Write") + memory.Calls("Stat"));
+        for (var i = 0; i < 20; i++)
+            Assert.Equal(200, (await Get(link)).Status);
+        Assert.Equal(lists, memory.Calls("List"));
+        Assert.Equal(calls + 20, memory.Calls("Read") + memory.Calls("Write") + memory.Calls("Stat"));  // one read of the copy each: no sheet, no original, no listing
+    }
+
+    [Fact]
+    public async Task SeveralRequestsForOneMissingCopyDrawItOnceAndReadTheOriginalOnce()
+    {
+        var link = CardLink(Photo(Picture()))!;
+        var (reads, writes) = (memory.Calls("Read"), memory.Calls("Write"));
+        List<Task<Reply>> asks;
+        using (var turns = new Turns())
+        {
+            asks = [.. Enumerable.Range(0, 6).Select(_ => Get(link))];
+            await Until(() => HarvestCardPainter.Waiting == 1);  // one fill waits for its turn; the others wait for that fill
+            await Task.Delay(300);
+            Assert.All(asks, t => Assert.False(t.IsCompleted));
+            Assert.Equal(reads, memory.Calls("Read"));  // nothing was read before the turn
+            turns.Release();
+        }
+        var replies = await Task.WhenAll(asks);
+        Assert.All(replies, r => Assert.Equal(200, r.Status));
+        Assert.All(replies, r => Assert.Equal(replies[0].Body, r.Body));
+        Assert.Equal(reads + 1, memory.Calls("Read"));  // the original
+        Assert.Equal(writes + 1, memory.Calls("Write"));  // the copy
+    }
+
+    [Fact]
+    public async Task WhenNoTurnIsFreeARequestAnswers503WithoutReadingAnythingAndTooManyWaitingAnswerAtOnce()
+    {
+        var photo = Photo(Picture());
+        var links = new[] { "en", "fr", "de", "ru", "es" }.Select(l => CardLink(photo, l)!).ToList();
+        var calls = () => new[] { "List", "Read", "Stat", "Write", "Delete" }.Sum(memory.Calls);
+        var before = calls();
+        using (var turns = new Turns())
+        {
+            HarvestCardPainter.WaitForADraw = TimeSpan.FromMilliseconds(200);
+            var late = await Get(links[0]);
+            Assert.Equal(503, late.Status);
+            Assert.Contains(("Cache-Control", "no-store"), late.Headers);
+            Assert.Contains(late.Headers, h => h.Name == "Retry-After");
+            HarvestCardPainter.WaitForADraw = TimeSpan.FromMinutes(1);
+            HarvestCardPainter.MaxWaiting = 0;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var link in links)
+                Assert.Equal(503, (await Get(link)).Status);
+            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), "it did not wait for a turn");
+            Assert.Equal(before, calls());  // not the copy, not the original, no listing: the refusal came before any of the work
+            Assert.Empty(Copies());
+        }
+        Assert.Equal(200, (await Get(links[0])).Status);  // the turns are back
+        Assert.Single(Copies());
+    }
+
+    [Fact]
+    public async Task ADrawThatWaitedForItsTurnPublishesNothingAfterTheCopiesWereDroppedAndTheNextRequestDrawsAgain()
+    {
+        var photo = Photo(Picture());
+        var link = CardLink(photo)!;
+        Task<Reply> pending;
+        using (var turns = new Turns())
+        {
+            pending = Get(link);
+            await Until(() => HarvestCardPainter.Waiting == 1);
+            state.DropCardCopies(ME);  // a rescore, a reset or an admin command, while the draw waits
+            turns.Release();
+        }
+        var stale = await pending;
+        Assert.Equal(503, stale.Status);
+        Assert.Contains(("Cache-Control", "no-store"), stale.Headers);
+        Assert.Empty(Copies());
+        Assert.Null(Column(photo));
+        Assert.Equal(200, (await Get(link)).Status);
+        Assert.Single(Copies());
+    }
+
+    [Fact]
+    public async Task ADropByAnotherProcessBetweenTheRowAndTheCopyLeavesNoCopyBehind()
+    {
+        var photo = Photo(Picture());
+        var link = CardLink(photo)!;
+        var gate = memory.Hold("Write");
+        var writes = memory.Calls("Write");
+        var pending = Get(link);
+        await Until(() => memory.Calls("Write") == writes + 1);  // the row names the copy, the store has not got it yet
+        Assert.NotNull(Column(photo));
+        state.Store.BumpCardGeneration(ME);  // what the admin command's drop does in its own process: the generation first, the rows after
+        using (var con = state.Store.Open(ME))
+            con.Exec("UPDATE photos SET card = NULL WHERE account_id = $a");
+        gate.Set();
+        Assert.Equal(503, (await pending).Status);
+        Assert.Empty(Copies());  // written, seen to be out of date, deleted
+        Assert.Null(Column(photo));
+    }
+
+    [Fact]
+    public async Task ACopyThatCannotBeDeletedStaysNamedForANewTryWhetherItWentOnADropARotationOrADelete()
+    {
+        var photo = Photo(Picture());
+        Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+        var first = Assert.Single(Copies());
+        // a rotation: the settings changed without a drop (a rename), the old copy's delete fails after the new one is stored
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE accounts SET handle = 'renamed' WHERE id = ?", ME);
+        memory.Fail("Delete", new IOException("bucket down"));
+        Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+        Assert.Equal(2, Copies().Length);
+        Assert.Contains(first, Column(photo)!);  // not served any more, still named
+        // a drop that cannot delete: nothing is served from the row, the names stay
+        Assert.Throws<IOException>(() => state.DropCardCopies(ME));
+        Assert.Equal(2, Copies().Length);
+        Assert.DoesNotContain("\"c\":{\"", Column(photo)!.Replace(" ", ""));
+        // a delete of the picture that cannot delete its copies fails before the row goes: it can be tried again
+        Assert.Throws<IOException>(() => state.DeletePhoto(ME, photo));
+        Assert.NotNull(Column(photo));
+        memory.Heal("Delete");
+        Assert.True(state.DeletePhoto(ME, photo));
+        Assert.Empty(Copies());
+    }
+
+    [Fact]
+    public async Task ARestoreThatIsRevokedRemovesTheCopiesOfTheRestoredPicturesAndOnlyThose()
     {
         var (restored, own) = (Photo(Picture(), restored: true), Photo(Picture()));
         Assert.Equal(200, (await Get(CardLink(restored)!)).Status);
@@ -352,33 +537,29 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public async Task ADrawThatHasNoTurnAnswers503WithNothingStoredAndTooManyWaitingAnswerAtOnce()
+    public async Task ThePurgeRemovesEveryCopyOfTheAccountNamedOrNotAndAStaleDrawIsRefused()
     {
-        var link = CardLink(Photo(Picture()))!;
-        var (wait, most) = (HarvestCardPainter.WaitForADraw, HarvestCardPainter.MaxWaiting);
-        HarvestCardPainter.Draws.Wait();
-        HarvestCardPainter.Draws.Wait();  // both turns are taken
-        try
+        var photo = Photo(Picture());
+        Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+        memory.Write(-ME, "card-77-en-0123456789abcdef.jpg", [1]);  // a copy no row names (a restored database, a delete that failed in an older server)
+        Assert.Equal(2, state.PurgeCardCopies(ME));
+        Assert.Empty(Copies());
+        Assert.Null(Column(photo));
+        Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+    }
+
+    [Fact]
+    public async Task ANameThatStartsWithCardInAnyCaseIsNeverServedOnEitherHost()
+    {
+        foreach (var name in new[] { "CARD-1-en-0123456789abcdef.jpg", "Card-1-en-0123456789abcdef.jpg" })
         {
-            HarvestCardPainter.WaitForADraw = TimeSpan.FromMilliseconds(200);
-            var late = await Get(link);
-            Assert.Equal(503, late.Status);
-            Assert.Contains(("Cache-Control", "no-store"), late.Headers);
-            Assert.Contains(late.Headers, h => h.Name == "Retry-After");
-            HarvestCardPainter.WaitForADraw = TimeSpan.FromMinutes(1);
-            HarvestCardPainter.MaxWaiting = 0;
-            var clock = System.Diagnostics.Stopwatch.StartNew();
-            Assert.Equal(503, (await Get(link)).Status);
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), "it did not wait for a turn");
-            Assert.Empty(Copies());
+            state.Photos.Write(ME, name, Picture());  // a disk store opens a name without regard to case
+            Assert.Null(state.PhotoBytes($"/photos/{ME}/{name}", knownOnly: true));
+            var game = await server.SendAsync("GET", "gameserver.test", $"/photos/{ME}/{name}", []);
+            Assert.DoesNotContain(("Content-Type", "image/jpeg"), game.Headers);
+            var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+            Assert.Equal(404, (await server.SendAsync("GET", "web.test", $"/photos/{ME}/{name}", [cookie])).Status);  // even the owner's own session
         }
-        finally
-        {
-            HarvestCardPainter.Draws.Release(2);
-            (HarvestCardPainter.WaitForADraw, HarvestCardPainter.MaxWaiting) = (wait, most);
-        }
-        Assert.Equal(200, (await Get(link)).Status);  // the turns are back
-        Assert.Single(Copies());
     }
 
     [Fact]

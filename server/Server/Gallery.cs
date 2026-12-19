@@ -3,6 +3,7 @@
 // whatever its saved type), are gallery pictures; the game's other photos (its automatic screenshots, the avatar picture) are stored and never listed or linked, and every file name carries a token nobody can guess.
 // On the website's host a picture's link (its opaque display name) opens for anyone who has it, signed in or not (<see cref="WebPhoto"/>, #1573); the original file names are served to a signed-in player only.
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -203,6 +204,7 @@ public sealed partial class State
         page = Math.Clamp(page, 1, pages);
         var rows = all.Skip((page - 1) * GalleryPageSize).Take(GalleryPageSize).ToList();
         string? cardLang = null, cardKey = null;  // made for the first row that has a card
+        var sheets = new Dictionary<long, HashSet<long>>();  // by owner: the kills of the page's rows that have a score sheet
         foreach (var (owner, r, _) in rows)  // the game's square crop is not the tile: the page scales the picture, as for a restored one
         {
             var file = Path.GetFileName((string)r["url"]!);
@@ -211,9 +213,21 @@ public sealed partial class State
             r["thumbnail"] = link;
             if (viewer != owner) continue;
             r["share"] = link;
-            if (r["kill"] is not null) r["cardShare"] = CardLink(owner, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(owner, cardLang, Store.HarvestCardOf(owner)));
+            if (r["kill"] is JsonValue kill && (sheets.TryGetValue(owner, out var have) ? have : sheets[owner] = KillsWithSheet(owner, rows.Where(x => x.Owner == owner && x.Row["kill"] is JsonValue).Select(x => (long)x.Row["kill"]!))).Contains((long)kill))
+                r["cardShare"] = CardLink(owner, (long)r["id"]!, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(owner, cardLang, Store.HarvestCardOf(owner)));
         }
         return new JsonObject { ["page"] = page, ["pages"] = pages, ["total"] = all.Count, ["rows"] = new JsonArray([.. rows.Select(r => (JsonNode?)r.Row)]) };
+    }
+
+    /// <summary>Of the kills `ids` of an account's gallery rows, those that have a score sheet to draw a card from: a kill made here (its harvest is stored), or one of a saved hunt of a restore (<see cref="PlayerRows.RestoredKillIds"/>). A restored picture's `kill` is
+    /// that of its saved score page, which does not say a saved hunt has it. Two reads for the whole page, never one per tile.</summary>
+    HashSet<long> KillsWithSheet(long account, IEnumerable<long> ids)
+    {
+        var wanted = ids.Distinct().ToList();
+        using var con = Con(account);
+        var have = wanted.Count == 0 ? [] : con.Rows($"SELECT k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND k.kill_id IN ({string.Join(',', wanted)})").Select(r => (long)r[0]).ToHashSet();
+        have.UnionWith(PlayerRows.RestoredKillIds(con, wanted.Where(k => !have.Contains(k))));
+        return have;
     }
 
     /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
@@ -223,16 +237,22 @@ public sealed partial class State
         lock (PhotoLock(account))
         {
             using var con = Con(account);
-            con.Begin();
             var row = con.Rows("SELECT file, photo_type, card FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+            // the drawn copies (#1962) are named in the row and go first: a store that fails here fails the request with the row still there, so the delete can be tried again with every name
+            if (row is not null)
+            {
+                var copies = CardRow.Parse(row[2]).Names(photoId);
+                if (DeleteCards(CardFolder(account), copies) is { } failure) ExceptionDispatchInfo.Throw(failure);
+            }
+            con.Begin();
             var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
             con.Commit();
             if (row is null) return found;
             // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
             string[] names = row[0] is string file ? [file, ThumbName(file)]
                 : row[1] is long type ? [.. Photos.List(account, $"{photoId}-{type}-").Select(p => p.Name).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n))] : [];
-            foreach (var name in names.Concat(CardNames(photoId, CardCopies(row[2]))))
-                Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes. The drawn card copies (#1962) are named in the row: found with no listing
+            foreach (var name in names)
+                Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes
             return found;
         }
     }
@@ -275,8 +295,8 @@ public sealed partial class State
         // the card version of a trophy shot (#1962): the same rules as the display link; its draw waits for its turn without holding a thread
         if (name.IndexOf('/') is var slash and >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out var owner) && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))
         {
-            var (status, card) = Store.Listed(owner, null) is not null ? await CardPictureAsync(owner, name[(slash + 1)..]) : (404, null);
-            return (status, card, status is 200 or 301);  // 301: the body is the current link's path; 503: asked again later, kept by nobody
+            var reply = Store.Listed(owner, null) is not null ? await CardPictureAsync(owner, name[(slash + 1)..]) : new CardReply(404, null);
+            return (reply.Status, reply.Body, reply.Cache);  // 302: the body is the current link's path
         }
         return WebPhoto(name, viewer);
     }

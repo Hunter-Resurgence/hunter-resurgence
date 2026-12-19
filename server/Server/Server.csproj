@@ -19,6 +19,9 @@
     <Content Include="..\facts\facts.json" Link="facts\facts.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- the licence notices of the bundled libraries (Sentry's MIT permission notice among them) ship with the app -->
     <Content Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
+    <!-- the native package's own notices ship with its binary: Skia's and the libraries linked into libSkiaSharp.so (HarfBuzz, FreeType, libjpeg-turbo, libpng, libwebp, expat, zlib), whose licences ask for them with a binary redistribution (the Dockerfile checks they arrived) -->
+    <Content Include="$(PkgSkiaSharp_NativeAssets_Linux_NoDependencies)\THIRD-PARTY-NOTICES.txt" Link="licences\SkiaSharp-THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(PkgSkiaSharp_NativeAssets_Linux_NoDependencies)\LICENSE.txt" Link="licences\SkiaSharp-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="fonts\*" LogicalName="fonts/%(Filename)%(Extension)" />
     <EmbeddedResource Include="leaflet\**" LogicalName="leaflet/%(Filename)%(Extension)" />
     <!-- the labels, species and organs texts of the harvest card (ShareCard.cs) -->
@@ -32,7 +35,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageReference Include="Sentry.AspNetCore" Version="7.1.0" />
     <PackageReference Include="SkiaSharp" Version="3.119.1" />
-    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.1" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.1" GeneratePathProperty="true" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="11.0.1" />
   </ItemGroup>
 

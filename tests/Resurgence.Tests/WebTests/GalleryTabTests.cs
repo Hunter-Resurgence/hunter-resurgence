@@ -96,6 +96,21 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
+    public void ShareGivesTheCardLinkThePageHasNowNotTheOneItWasReadWith()
+    {
+        // the card's settings changed in the lightbox since the page was read: the card's link names its settings, so the old one would show the old card
+        Profile();
+        var mock = new MockProfileService("profile:photos", new MockFriendsService(), new MockWalletState());
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+        spy!.Replace[nameof(IProfileService.GalleryAsync)] = a => mock.GalleryAsync((string)a[0]!, (int)a[1]!)
+            .ContinueWith(t => t.Result with { Rows = [.. t.Result.Rows.Select(r => r.CardShare is null ? r : r with { CardShare = r.CardShare + "?after-edit" })] });
+
+        cut.FindAll("button.share")[0].Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("https://example.test/gallery/card-5000000.jpg?after-edit", Modal.Parameters![nameof(ShareImageModal.CardUrl)]), Wait);
+    }
+
+    [Fact]
     public void DeletingAsksFirstThenRemovesThePictureAndReadsThePageAgain()
     {
         Profile();

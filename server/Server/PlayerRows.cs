@@ -133,6 +133,15 @@ public static class PlayerRows
             .Select(r => (JsonNode.Parse((string)r[0]) as JsonObject)?["kills"] as JsonArray).OfType<JsonArray>().SelectMany(k => k).OfType<JsonObject>()
             .FirstOrDefault(k => Py.IsNum(k["id"]) && Py.L(k["id"]) == killId);
 
+    /// <summary>Which of the kills `ids` a saved hunt (`Public_user/expedition`) lists: read in SQLite (`json_each`), none of the bodies is parsed or held here.</summary>
+    public static HashSet<long> RestoredKillIds(Db con, IEnumerable<long> ids)
+    {
+        var wanted = ids.ToList();
+        return wanted.Count == 0 ? [] : con.Rows("SELECT DISTINCT CAST(json_extract(k.value, '$.id') AS INTEGER) FROM extras e, json_each(e.body, '$.kills') k"
+                                                 + " WHERE e.account_id = $a AND e.path LIKE 'Public!_user!_expedition%' ESCAPE '!' AND json_valid(e.body)"
+                                                 + $" AND CAST(json_extract(k.value, '$.id') AS INTEGER) IN ({string.Join(',', wanted)})").Select(r => (long)r[0]).ToHashSet();
+    }
+
     /// <summary>The saved hunt (`Public_user/expedition`, with its `expedition.id`) that lists the shed antler `antlerId` as an `antler_collectables` entry; null when no saved hunt has it.</summary>
     public static JsonObject? RestoredAntlerHunt(Db con, long antlerId) =>
         con.Rows("SELECT body FROM extras WHERE account_id = $a AND path LIKE 'Public!_user!_expedition%' ESCAPE '!'")

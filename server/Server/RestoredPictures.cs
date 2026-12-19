@@ -2,6 +2,7 @@
 // account's pictures in `State.Photos` (the ones of the photos taken here, served at the same links), and a restored hunt's kill is linked to its
 // picture and its saved score sheet page. Layer A only names them (<see cref="MediaFile"/>); the bytes are read from the zip here.
 using System.IO.Compression;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Text.Json.Nodes;
@@ -13,7 +14,7 @@ public sealed partial class State
 {
     /// <summary>What a restore puts on disk once its rows are committed: Files (stored name, entry, and whether the entry is in the zip of fetched pictures (<see cref="PictureLinks"/>) instead of the backup zip),
     /// Stale (the gallery files of the pictures an earlier restore unpacked), the report line, and Replace: a restore replaces the account's earlier pictures, `import pictures` only adds what is missing.</summary>
-    internal sealed record Unpacking(List<(string Name, string Entry, bool Linked)> Files, List<string> Stale, string Report, bool Replace);
+    internal sealed record Unpacking(List<(string Name, string Entry, bool Linked)> Files, List<string> Stale, string Report, bool Replace, List<string>? StaleCards = null);
 
     // a saved file is stored under its path in the zip with every `/` and other odd character as `_` (`kills/score_5.html` is `kills_score_5.html`): Importer.CleanName
 
@@ -99,9 +100,9 @@ public sealed partial class State
     /// is the returned value: the restored pictures, the kill and image files and the imported avatar. The photos taken here stay.</summary>
     internal Unpacking DropRestoredPictures(Db con)
     {
-        var stale = StaleNames(con);
+        var (stale, cards) = StaleNames(con);
         con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
-        return new([], stale, "", true);
+        return new([], stale, "", true, cards);
     }
 
     /// <summary>Inside the restore's transaction: with `replace`, delete the account's restored gallery rows; then add one per saved gallery entry whose picture the zip holds, or the fetched pictures
@@ -110,7 +111,7 @@ public sealed partial class State
     /// Nothing is stored here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's pictures have already is not written again (an archive claim over a backup restore).</summary>
     internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false)
     {
-        List<string> stale = replace ? StaleNames(con) : [];
+        var (stale, cards) = replace ? StaleNames(con) : ([], []);
         if (replace) con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
         var have = hashes.Have;
         var media = MediaByPath(read);
@@ -147,7 +148,7 @@ public sealed partial class State
                      + (missing > 0 ? $"; pictures from links: {fetched} of {missing}" : "")
                      + (already > 0 ? $"; {already} gallery picture{(already == 1 ? "" : "s")} already in the gallery" : "");
         if (keepFiles) files.RemoveAll(f => hashes.Stored.Contains(f.Item1));  // listed before the transaction: no store call under the write lock
-        return new(files, stale, report, replace);
+        return new(files, stale, report, replace, cards);
     }
 
     /// <summary>What a gallery entry keeps in `photos.saved`: `animal` the species, `label` the entry's label else its kill's score (as saved, text), `kill_id` the entry's else its kill's id. In a real `Gallery/list` the entry's
@@ -216,9 +217,13 @@ public sealed partial class State
         lock (PhotoLock(account))  // a delete of the account holds it around its picture passes (see Uploads.Delete)
         {
             if (!Store.AccountExists(account)) return;  // deleted since the restore committed: nothing is written for it
+            Exception? cardFailure = null;
             if (u.Replace)
             {
-                foreach (var name in u.Stale.SelectMany(f => f.StartsWith(CardPrefix, StringComparison.Ordinal) ? [f] : new[] { f, ThumbName(f) }))
+                // the restored pictures' drawn copies (#1962) first, every one tried; a store that fails leaves them in their folder, no row names them any more and the account's `admin card-copies` removes them
+                var cards = u.StaleCards ?? [];
+                cardFailure = DeleteCards(CardFolder(account), cards);
+                foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
                     Photos.Delete(account, name);
                 foreach (var folder in StoredFolders)
                     foreach (var p in Photos.List(account, folder + "_"))
@@ -226,7 +231,10 @@ public sealed partial class State
                 Photos.Delete(account, ImportedAvatar);
             }
             if (u.Files.Count == 0)
+            {
+                if (cardFailure is not null) ExceptionDispatchInfo.Throw(cardFailure);
                 return;
+            }
             using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
             using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
             foreach (var (name, entry, link) in u.Files)
@@ -243,6 +251,7 @@ public sealed partial class State
                 }
                 Photos.Write(account, name, held.ToArray());
             }
+            if (cardFailure is not null) ExceptionDispatchInfo.Throw(cardFailure);
         }
     }
 
@@ -255,7 +264,11 @@ public sealed partial class State
         var (first, second) = from < to ? (from, to) : (to, from);
         lock (PhotoLock(first))
             lock (PhotoLock(second))  // lower id first: two moves in opposite directions cannot wait on each other
+            {
                 MoveUnderLock(from, to);
+                Cards.DeleteAccount(CardFolder(from));  // the drawn copies (#1962) are not moved: the rows move with their names, which are dropped, and the next link draws them again
+                PurgeCardCopies(to);
+            }
     }
 
     void MoveUnderLock(long from, long to)
@@ -296,10 +309,12 @@ public sealed partial class State
     /// (a bucket answers each lookup in about 120 ms, so a gallery of 64 restored pictures took 8 s). Test a kill with <c>.Contains(SavedPageName(killId))</c>.</summary>
     HashSet<string> SavedPages(long account) => [.. PhotoNames(account, Importer.CleanName("kills/score_"))];
 
-    /// <summary>The files of the account's restored pictures (their rows are about to be deleted): each picture's file and its drawn card copies (<see cref="CardNames"/>, #1962), which `Unpack` removes with them.</summary>
-    static List<string> StaleNames(Db con) =>
-        [.. con.Rows("SELECT id, file, card FROM photos WHERE account_id = $a AND saved IS NOT NULL AND (file IS NOT NULL OR card IS NOT NULL)")
-            .SelectMany(r => (r[1] is string file ? new[] { file } : []).Concat(CardNames((long)r[0], CardCopies(r[2]))))];
+    /// <summary>The files of the account's restored pictures (their rows are about to be deleted), and the names of their drawn card copies (<see cref="CardRow"/>, #1962), which `Unpack` removes with them.</summary>
+    static (List<string> Files, List<string> Cards) StaleNames(Db con)
+    {
+        var rows = con.Rows("SELECT id, file, card FROM photos WHERE account_id = $a AND saved IS NOT NULL AND (file IS NOT NULL OR card IS NOT NULL)");
+        return ([.. rows.Select(r => r[1] as string).OfType<string>()], [.. rows.SelectMany(r => CardRow.Parse(r[2]).Names((long)r[0]))]);
+    }
 
     /// <summary>The page the game's score sheet link of a restored kill opens: the page its backup saved, as saved; null for a kill made here (<see cref="ScorePageReply"/> renders that) or without a saved page.
     /// The page comes from a zip: the caller sends it with a sandbox policy, so no script in it runs.</summary>

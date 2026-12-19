@@ -1,6 +1,7 @@
 // The share link of a trophy shot with the owner's harvest card on it (#1962), the card version of the plain share link (<see cref="State.DisplayLink"/>, #1573): `/photos/<account>/card-<mac>-<language>-<settings>.jpg`.
 // The server draws it the first time the link is read (<see cref="HarvestCardPainter"/>) and keeps the JPEG in the photo store, `card-<photo id>-<language>-<key>.jpg` next to the picture, named in the picture's row (`photos.card`), where <see cref="State.DropCardCopies"/> and the picture's and the account's deletes remove it.
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -13,9 +14,9 @@ public sealed partial class State
 {
     const string CardPrefix = "card-";
 
-    // `<mac>` is the opaque part (<see cref="CardMac"/>); the language names the card's texts (`en` or a code of <see cref="MissionTexts.Languages"/>); the last eight digits of the settings key (<see cref="CardKey"/>) change the link
-    // when the card does, so a chat that remembers a link's picture asks again; an old one is redirected to the current link.
-    static readonly Regex CardName = new(@"\Acard-([0-9a-f]{32})-([A-Za-z]{2}(?:-[A-Za-z]{2})?)-([0-9a-f]{8})\.jpg\z", RegexOptions.ECMAScript);
+    // `<photo id>` and `<mac>` are the opaque part (<see cref="CardMac"/>): the id finds the picture's row, the MAC proves the link was made by this server for that picture; the language names the card's texts (`en` or a code of
+    // <see cref="MissionTexts.Languages"/>); the last eight digits of the settings key (<see cref="CardKey"/>) change the link when the card does, so a chat that remembers a link's picture asks again; an old one is redirected to the current link.
+    static readonly Regex CardName = new(@"\Acard-([0-9]{1,18})-([0-9a-f]{32})-([A-Za-z]{2}(?:-[A-Za-z]{2})?)-([0-9a-f]{8})\.jpg\z", RegexOptions.ECMAScript);
 
     /// <summary>The language of the card's texts a request asks for (`lang`: the launcher's code or the game's): a code of <see cref="MissionTexts.Languages"/>, else `en`.</summary>
     static string CardLanguage(string? tag) => MissionTexts.Code(tag) ?? "en";
@@ -25,66 +26,181 @@ public sealed partial class State
         Convert.ToHexStringLower(HMACSHA256.HashData(Store.JwtKey, Encoding.UTF8.GetBytes($"photo-card:{account}/{file}")))[..32];
 
     /// <summary>What the card of the account's pictures is made of besides the picture: its settings, the language, the owner's handle, units, time zone and date format. 16 hex digits; a change of any of them is a new key, so a copy
-    /// made under the old one is never served.</summary>
+    /// made under the old one is never served. What the kill's facts are is not in it: a command that changes them drops the copies (<see cref="DropCardCopies"/>).</summary>
     string CardKey(long account, string lang, HarvestCardSettings settings) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{settings.ToJson().ToJsonString()}|{lang}|{Store.HandleOf(account)}|{Store.UsesImperial(account)}|{Store.DateFormatOf(account)}|{Store.TimeZoneOf(account)}|2")))[..16];
 
-    static string CardLinkName(string mac, string lang, string key) => $"{CardPrefix}{mac}-{lang}-{key[..8]}.jpg";
+    static string CardLinkName(long photo, string mac, string lang, string key) => $"{CardPrefix}{photo}-{mac}-{lang}-{key[..8]}.jpg";
 
     /// <summary>The card link of a picture on the website's host `site`, in the language `lang` (<see cref="CardLanguage"/>); `key` is the account's <see cref="CardKey"/>.</summary>
-    string CardLink(long account, string file, string site, string lang, string key) =>
-        PhotoUrl(account, CardLinkName(CardMac(account, file), lang, key), site);
+    string CardLink(long account, long photo, string file, string site, string lang, string key) =>
+        PhotoUrl(account, CardLinkName(photo, CardMac(account, file), lang, key), site);
 
-    /// <summary>The answer to a read of the card link `name` (the part after the account): 200 with the card, the copy in the photo store or else drawn now and stored; 301 with the current link's path as the body when the key part of the name is not the
-    /// current one (the settings, the handle or the units changed since the link was made: the CDN keeps the redirect); 503 when the draw could not run (too many at once or waiting, no memory), nothing stored; 404 for a name that is no card link of one of
-    /// the account's gallery pictures, and for a picture with no kill (it has no card version). A picture <see cref="HarvestCardPainter.DrawAsync"/> cannot read (no JPEG, too large) is served as it is, never stored. The caller has checked the owner
-    /// (<see cref="Store.Listed"/>). One copy per picture and language: `card-&lt;photo id&gt;-&lt;lang&gt;-&lt;key&gt;.jpg`, named in the picture's row (`photos.card`). The route is public and uncounted: a name with a wrong key or no such picture
-    /// costs database reads only, never a store call, and the kill is looked up for the one picture, after the key is right.</summary>
-    async Task<(int Status, byte[]? Body)> CardPictureAsync(long owner, string name)
+    /// <summary>The drawn copies live in a folder of their own in the photo store, the account's id negated: no route of this server or of an older one serves a name from it (a stored name is looked up in the account's own folder),
+    /// the account's name list never holds them, and nothing that lists, moves or sweeps the players' folders (`admin photos-move`, the evidence archive) sees them. Beside the name list: a copy's write or delete is no change of the account's pictures.</summary>
+    internal IPhotoStore Cards => Photos is KnownNamesPhotoStore known ? known.Inner : Photos;
+
+    internal static long CardFolder(long account) => -account;
+
+    /// <summary>What a share link answers (<see cref="CardPictureAsync"/>): 200 with the card, or with the plain picture of one that cannot be drawn (`Cache` false); 302 with the current link's path as the body when the key part of the name is
+    /// not the current one; 404; 503 for a draw that could not run. `Cache`: the answer may be kept by anyone for a while (a card of the current settings); a redirect, a plain picture and a 503 never.</summary>
+    internal readonly record struct CardReply(int Status, byte[]? Body, bool Cache = false);
+
+    static readonly CardReply Busy = new(503, null);
+
+    /// <summary>The names of a picture's drawn copies, as its row (`photos.card`) keeps them: `Live`, the copy of each language that is served, by its key; `Gone`, the store names of copies that are not served any more and whose delete failed, tried again
+    /// by the next draw, drop or delete of the picture.</summary>
+    internal sealed class CardRow
     {
-        if (CardName.Match(name) is not { Success: true } m) return (404, null);
-        var lang = m.Groups[2].Value;
-        if (lang != "en" && Array.IndexOf(MissionTexts.Languages, lang) < 0) return (404, null);
-        (long Id, string? File) hit;
-        using (var con = Con(owner))
-            hit = con.Rows($"SELECT id, file FROM photos WHERE account_id = $a AND file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL)")
-                .Select(r => ((long)r[0], (string?)(string)r[1])).FirstOrDefault(r => CardMac(owner, r.Item2!) == m.Groups[1].Value);
-        if (hit.File is not { } file) return (404, null);
-        var id = hit.Id;
-        var settings = Store.HarvestCardOf(owner);
-        var key = CardKey(owner, lang, settings);
-        if (m.Groups[3].Value != key[..8]) return (301, Encoding.UTF8.GetBytes($"{PHOTO_PREFIX}{owner}/{CardLinkName(m.Groups[1].Value, lang, key)}"));
-        // a picture whose kill is gone from the gallery (rescored out, disqualified) has no card, whatever copy is stored
-        if (OwnRows(owner, null, kills: true, thumbnails: false, only: id).FirstOrDefault().Row?["kill"] is not JsonValue killId) return (404, null);
-        var copy = CardCopyName(id, lang, key);
-        if (Photos.Read(owner, copy) is { } kept) return (200, kept);
-        if (PublicSheet(owner, (long)killId) is not { } sheet || Photos.Read(owner, file) is not { } original) return (404, null);
-        var (drawn, retry) = await HarvestCardPainter.DrawAsync(original, settings, CardLines(owner, sheet, settings, lang));
-        if (retry) return (503, null);
-        if (drawn is null) return (200, original);
-        lock (PhotoLock(owner))  // a delete of the picture holds it: a copy is not written for a picture that is gone
+        public readonly Dictionary<string, string> Live = [];
+        public readonly List<string> Gone = [];
+
+        public static CardRow Parse(object? column)
         {
-            using var con = Con(owner);
-            if (con.Rows("SELECT card FROM photos WHERE account_id = $a AND id = ?", id).FirstOrDefault() is not { } row) return (200, drawn);
-            var copies = CardCopies(row[0]);
-            var older = copies[lang] is JsonValue v && v.TryGetValue<string>(out var was) && was != key ? CardCopyName(id, lang, was) : null;
-            copies[lang] = key;
-            con.Exec("UPDATE photos SET card = ? WHERE account_id = $a AND id = ?", copies.ToJsonString(), id);  // the row first: a copy is never in the store without the row naming it
-            Photos.Write(owner, copy, drawn);
-            if (older is not null) Photos.Delete(owner, older);  // one copy a picture and language: the one of other settings goes
+            var row = new CardRow();
+            if (column is string s && JsonNode.Parse(s) is JsonObject o)
+            {
+                if (o["c"] is JsonObject c)
+                    foreach (var (lang, key) in c)
+                        if (key is JsonValue k && k.TryGetValue<string>(out var text)) row.Live[lang] = text;
+                if (o["x"] is JsonArray x)
+                    foreach (var n in x)
+                        if (n is JsonValue v && v.TryGetValue<string>(out var name)) row.Gone.Add(name);
+            }
+            return row;
         }
-        return (200, drawn);
+
+        /// <summary>The column's value; null when there is nothing to keep.</summary>
+        public string? ToColumn() => Live.Count == 0 && Gone.Count == 0 ? null
+            : new JsonObject { ["c"] = new JsonObject(Live.Select(c => KeyValuePair.Create(c.Key, (JsonNode?)c.Value))), ["x"] = new JsonArray([.. Gone.Select(n => (JsonNode?)n)]) }.ToJsonString();
+
+        /// <summary>Every store name the row holds for the picture `photo`, served or not.</summary>
+        public List<string> Names(long photo) => [.. Live.Select(c => CardCopyName(photo, c.Key, c.Value)).Concat(Gone)];
     }
 
     static string CardCopyName(long photo, string lang, string key) => $"{CardPrefix}{photo}-{lang}-{key}.jpg";
 
-    /// <summary>The copies a picture's `card` column names: `{"<language>": "<key>"}`; none for NULL.</summary>
-    internal static JsonObject CardCopies(object? column) => column is string s && JsonNode.Parse(s) is JsonObject o ? o : [];
+    // the copies being drawn now, by picture, language and key: a request for one of them waits for the draw that runs instead of drawing again
+    readonly System.Collections.Concurrent.ConcurrentDictionary<string, Task<CardReply>> cardFills = new();
 
-    /// <summary>The store names of the copies <paramref name="copies"/> (<see cref="CardCopies"/>) names for the picture `photo`.</summary>
-    internal static IEnumerable<string> CardNames(long photo, JsonObject copies) =>
-        copies.Select(c => c.Value is JsonValue v && v.TryGetValue<string>(out var key) ? CardCopyName(photo, c.Key, key) : null).OfType<string>();
+    /// <summary>The answer to a read of the card link `name` (the part after the account), see <see cref="CardReply"/>. The caller has checked the owner (<see cref="Store.Listed"/>). The route is public and uncounted, so the work a request costs is
+    /// bounded by what it has proved: a name that is not a link of this server costs one row read and one HMAC; a link of an older key a redirect; a copy the row names one read of the store. A copy that is not there is drawn, once however many ask at
+    /// the same time, and only by a request that has a turn (<see cref="HarvestCardPainter.EnterAsync"/>: two at a time, a few waiting, the others 503 at once): the kill, the score sheet, the original and the draw are all behind it.
+    /// A draw is published only if the account's card generation (<see cref="Store.CardGeneration"/>) is still the one it began under: a rescore, a settings change or an admin command that dropped the copies meanwhile makes it 503, never a copy.</summary>
+    async Task<CardReply> CardPictureAsync(long owner, string name)
+    {
+        if (CardName.Match(name) is not { Success: true } m) return new(404, null);
+        var (mac, lang) = (m.Groups[2].Value, m.Groups[3].Value);
+        if (lang != "en" && Array.IndexOf(MissionTexts.Languages, lang) < 0 || !long.TryParse(m.Groups[1].Value, NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return new(404, null);
+        string file;
+        CardRow copies;
+        using (var con = Con(owner))
+        {
+            if (con.Rows($"SELECT file, card FROM photos WHERE account_id = $a AND id = ? AND file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL)", id).FirstOrDefault() is not { } row
+                || !CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(CardMac(owner, (string)row[0])), Encoding.ASCII.GetBytes(mac)))
+                return new(404, null);
+            (file, copies) = ((string)row[0], CardRow.Parse(row[1]));
+        }
+        var generation = Store.CardGeneration(owner);  // before the settings and everything else the card is made of is read
+        var settings = Store.HarvestCardOf(owner);
+        var key = CardKey(owner, lang, settings);
+        if (m.Groups[4].Value != key[..8]) return new(302, Encoding.UTF8.GetBytes($"{PHOTO_PREFIX}{owner}/{CardLinkName(id, mac, lang, key)}"));
+        if (Served(owner, id, lang, key, copies) is { } kept) return new(200, kept, true);
+        var fill = $"{owner}/{id}/{lang}/{key}";
+        var mine = new TaskCompletionSource<CardReply>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = cardFills.GetOrAdd(fill, mine.Task);
+        if (!ReferenceEquals(running, mine.Task)) return await running;
+        CardReply reply;
+        try
+        {
+            reply = await FillCard(owner, id, file, lang, key, settings, generation);
+        }
+        catch (Exception e)
+        {
+            cardFills.TryRemove(fill, out _);
+            mine.SetException(e);
+            _ = mine.Task.Exception;  // seen, whether or not another request waited
+            throw;
+        }
+        cardFills.TryRemove(fill, out _);
+        mine.SetResult(reply);
+        return reply;
+    }
+
+    /// <summary>The stored copy the row names for the language under exactly this key; null when the row names another or the store has none.</summary>
+    byte[]? Served(long owner, long photo, string lang, string key, CardRow copies) =>
+        copies.Live.GetValueOrDefault(lang) == key ? Cards.Read(CardFolder(owner), CardCopyName(photo, lang, key)) : null;
+
+    async Task<CardReply> FillCard(long owner, long id, string file, string lang, string key, HarvestCardSettings settings, long generation)
+    {
+        if (!await HarvestCardPainter.EnterAsync()) return Busy;
+        try
+        {
+            using (var con = Con(owner))
+            {
+                if (con.Rows("SELECT card FROM photos WHERE account_id = $a AND id = ?", id).FirstOrDefault() is not { } row) return new(404, null);  // deleted while this waited
+                if (Served(owner, id, lang, key, CardRow.Parse(row[0])) is { } appeared) return new(200, appeared, true);  // made while this waited
+            }
+            // a picture whose kill is gone from the gallery (rescored out, disqualified) has no card
+            if (OwnRows(owner, null, kills: true, thumbnails: false, only: id).FirstOrDefault().Row?["kill"] is not JsonValue killId) return new(404, null);
+            if (PublicSheet(owner, (long)killId) is not { } sheet || Photos.Read(owner, file) is not { } original) return new(404, null);
+            var (drawn, outcome) = HarvestCardPainter.Draw(original, settings, CardLines(owner, sheet, settings, lang));
+            return outcome switch
+            {
+                CardDraw.Retry => Busy,
+                CardDraw.Plain => new(200, original),  // no JPEG this reads: the picture as it is, kept by nobody under the card's name
+                _ => Publish(owner, id, lang, key, generation, drawn!),
+            };
+        }
+        finally
+        {
+            HarvestCardPainter.Leave();
+        }
+    }
+
+    /// <summary>Store a drawn card and name it in the picture's row, in this order: the row names the copy before the store has it, so a drop finds it whenever it exists. Under <see cref="PhotoLock"/> (a delete of the picture and a drop hold it); the account's card
+    /// generation is read again before the row changes and after the copy is written, so a drop in this process or in an admin command's, at any point of it, leaves no copy behind: one that came between is deleted here and the draw is 503.</summary>
+    CardReply Publish(long owner, long id, string lang, string key, long generation, byte[] drawn)
+    {
+        var (folder, copy) = (CardFolder(owner), CardCopyName(id, lang, key));
+        lock (PhotoLock(owner))
+        {
+            using var con = Con(owner);
+            if (con.Rows("SELECT card FROM photos WHERE account_id = $a AND id = ?", id).FirstOrDefault() is not { } row) return new(404, null);
+            if (Store.CardGeneration(owner) != generation) return Busy;
+            var copies = CardRow.Parse(row[0]);
+            if (copies.Live.TryGetValue(lang, out var was) && was != key) copies.Gone.Add(CardCopyName(id, lang, was));  // one copy a picture and language: the one of other settings goes
+            copies.Live[lang] = key;
+            con.Exec("UPDATE photos SET card = ? WHERE account_id = $a AND id = ?", copies.ToColumn(), id);
+            Cards.Write(folder, copy, drawn);
+            if (copies.Gone.Count > 0)
+            {
+                DeleteCards(folder, copies.Gone);  // a failure leaves the names in the row: the next draw, drop or delete of the picture tries again
+                con.Exec("UPDATE photos SET card = ? WHERE account_id = $a AND id = ?", copies.ToColumn(), id);
+            }
+            if (Store.CardGeneration(owner) == generation) return new(200, drawn, true);
+            Cards.Delete(folder, copy);
+            return Busy;
+        }
+    }
+
+    /// <summary>Delete the copies `names` from the account's card folder, taking each name that is gone out of the list; the first failure (the store is down) is returned after every name was tried, the names it left stay in the list.</summary>
+    Exception? DeleteCards(long folder, List<string> names)
+    {
+        Exception? failed = null;
+        for (var i = names.Count - 1; i >= 0; i--)
+            try
+            {
+                Cards.Delete(folder, names[i]);
+                names.RemoveAt(i);
+            }
+            catch (Exception e)
+            {
+                failed ??= e;
+            }
+        return failed;
+    }
 
     /// <summary><see cref="DropCardCopies"/> after an operator command has committed: a store failure is the message returned (null: dropped), never an exception that stops the command or hides what it wrote.</summary>
     string? TryDropCardCopies(long account)
@@ -96,23 +212,46 @@ public sealed partial class State
         }
         catch (Exception e)
         {
-            return $"the card copies of account {account} were not dropped: {e.Message} (run the command again, or change the card's settings)";
+            return $"the card copies of account {account} were not dropped: {e.Message} (run the command again, or `admin card-copies --account {account}`)";
         }
     }
 
-    /// <summary>Remove the card copies of the account's pictures (its card settings changed, an admin command changed its kills). The copies are named in the rows (`photos.card`): no store listing, and no store call when there is none.
+    /// <summary>Remove the card copies of the account's pictures (its card settings changed, an admin command changed its kills) and make every draw that is running publish nothing (<see cref="Store.BumpCardGeneration"/>). The copies are named in the rows
+    /// (`photos.card`): no store listing, and no store call when there is none. A copy that cannot be deleted stays named in its row, no longer served, and is tried again; the failure is thrown after every row was handled.
     /// The delete of a picture removes its own (<see cref="DeletePhoto"/>), a restore its restored pictures' (<see cref="StaleNames"/>).</summary>
     public void DropCardCopies(long account)
     {
-        lock (PhotoLock(account))  // a draw writing a copy holds it
+        lock (PhotoLock(account))  // a draw publishing a copy holds it
         {
+            Store.BumpCardGeneration(account);
             using var con = Con(account);
+            Exception? failed = null;
             foreach (var r in con.Rows("SELECT id, card FROM photos WHERE account_id = $a AND card IS NOT NULL"))
             {
-                foreach (var name in CardNames((long)r[0], CardCopies(r[1])))
-                    Photos.Delete(account, name);
-                con.Exec("UPDATE photos SET card = NULL WHERE account_id = $a AND id = ?", (long)r[0]);
+                var names = CardRow.Parse(r[1]).Names((long)r[0]);
+                var failure = DeleteCards(CardFolder(account), names);
+                failed ??= failure;
+                var left = new CardRow();
+                left.Gone.AddRange(names);
+                con.Exec("UPDATE photos SET card = ? WHERE account_id = $a AND id = ?", left.ToColumn(), (long)r[0]);
             }
+            if (failed is not null) ExceptionDispatchInfo.Throw(failed);
+        }
+    }
+
+    /// <summary>Every picture of the account, the drawn card copies' folder included: what an account's deletion removes.</summary>
+    internal int DeleteAllPictures(long account) => Photos.DeleteAccount(account) + Cards.DeleteAccount(CardFolder(account));
+
+    /// <summary>`admin card-copies`: delete everything in the account's card folder, whether a row names it or not (copies a failed delete, an older server's delete or a restored database lost the names of), and clear the rows' names. How many were removed.</summary>
+    public int PurgeCardCopies(long account)
+    {
+        lock (PhotoLock(account))
+        {
+            Store.BumpCardGeneration(account);
+            var removed = Cards.DeleteAccount(CardFolder(account));
+            using var con = Con(account);
+            con.Exec("UPDATE photos SET card = NULL WHERE account_id = $a AND card IS NOT NULL");
+            return removed;
         }
     }
 

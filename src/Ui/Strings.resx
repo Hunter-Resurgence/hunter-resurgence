@@ -1586,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Your data</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>What this server keeps about you, and how to get rid of it.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Your account and game data (hunts, scores, messages), your pictures (and the copies of them with your harvest card for share links, deleted with the picture), the backup zips and problem reports you send, your Discord id if you link it, and connection data. Other hunters can see your handle, hunts, scores and pictures.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Your account and game data (hunts, scores, messages), your pictures (and the copies of them with your harvest card for share links, deleted from our storage with the picture; previews that other sites cached expire there on their own), the backup zips and problem reports you send, your Discord id if you link it, and connection data. Other hunters can see your handle, hunts, scores and pictures.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Deleting your data</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data. It deletes your account, game data, pictures and zips, and signs you out. A few records stay a short time or for security (for example a ban), and your data leaves our backups as old ones are deleted.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Terms of use</value></data>

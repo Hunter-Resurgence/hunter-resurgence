@@ -84,6 +84,47 @@ public class PhotoStoreRestoreTests : StateTestBase
         Assert.Null(state.SavedScorePage(1001, 777));
     }
 
+    /// <summary>Name `photo`'s drawn copy (#1962) in its row and store it in the card folder, as a draw does.</summary>
+    string Copy(long account, long photo)
+    {
+        var name = $"card-{photo}-en-0123456789abcdef.jpg";
+        using (var con = state.Store.Open(account))
+            con.Exec("UPDATE photos SET card = ? WHERE account_id = $a AND id = ?", """{"c": {"en": "0123456789abcdef"}}""", photo);
+        photos.Write(-account, name, [1]);
+        return name;
+    }
+
+    [Fact]
+    public void ARestoreWithReplaceRemovesTheDrawnCopiesOfTheEarlierPicturesAndNotThoseOfThePhotosTakenHere()
+    {
+        Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
+        using (var con = state.Store.Open(1001))
+            con.Exec("INSERT INTO photos (id, account_id, photo_type, file) VALUES (900, $a, 2, '900-2.jpg')");  // a photo taken here
+        photos.Write(1001, "900-2.jpg", TestZip.Jpeg("mine"));
+        long restored;
+        using (var con = state.Store.Open(1001))
+            restored = (long)con.Scalar("SELECT MIN(id) FROM photos WHERE account_id = $a AND saved IS NOT NULL")!;
+        var (gone, kept) = (Copy(1001, restored), Copy(1001, 900));
+        var other = TestZip.Own("\"ems\":1.0,\"gms\":2.0")
+            .Gallery("""[{"id":60,"type":2,"url":"https://photos.example/p/d.jpg","thumbnail":"","label":"","animal":""}]""").Media("photos/photos.example_p_d.jpg", TestZip.Jpeg("d"));
+        Restorer.Import(state, Zip(other, "again.zip"), null, tmp);  // PreparePictures with replace, then Unpack
+        Assert.Equal([kept], photos.List(-1001).Select(p => p.Name));
+        Assert.DoesNotContain(gone, photos.List(-1001).Select(p => p.Name));
+    }
+
+    [Fact]
+    public void AnAdoptedAccountsDrawnCopiesAreDroppedNotMovedAndTheOldFolderIsEmptied()
+    {
+        Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
+        long restored;
+        using (var con = state.Store.Open(1001))
+            restored = (long)con.Scalar("SELECT MIN(id) FROM photos WHERE account_id = $a AND saved IS NOT NULL")!;
+        Copy(1001, restored);
+        state.MovePhotos(1001, 1002);
+        Assert.Empty(photos.List(-1001));
+        Assert.Empty(photos.List(-1002));
+    }
+
     [Fact]
     public void ImportPicturesOnlyAddsAndAnotherRunAddsNothingMore()
     {
@@ -233,6 +274,7 @@ public class PhotoStoreRestoreTests : StateTestBase
 
         public int DeleteAccount(long account)
         {
+            if (account < 0) return inner.DeleteAccount(account);  // the folder of the drawn card copies (#1962), swept with the account's: not one of the pictures' passes these tests count
             var n = ++deletes;
             BeforeDeleteAccount?.Invoke(n, account);
             var removed = inner.DeleteAccount(account);
