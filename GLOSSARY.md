@@ -253,6 +253,9 @@ One collectable picked up; pickups count in the rank rows of their kind.
 **Trophy shot**:
 The photo a player takes of their harvest at its body.
 
+**Harvest card**:
+The card of facts about a kill (species, score, weapon, distance, organs hit, shooter, reserve, date, weight) that the picture viewer draws over a trophy shot on request, with the look the player chose; the stored picture is never changed.
+
 **Local trophy shot**:
 The picture of a trophy shot the game saved on the player's own PC; sent back from the restore page, it waits for an operator, who approves it as the picture of one of the player's own kills that has none, or puts it in the player's gallery with no kill and no score (an imported picture).
 

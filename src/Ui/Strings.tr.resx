@@ -2263,4 +2263,29 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Ziyaret et</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Alındı</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Sonraki ödül: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Bilgi</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Bilgilerle indir</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Kartı özelleştir</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Alanlar ve sıraları</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Atış mesafesi</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Vurulan organlar</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Yukarı taşı</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Aşağı taşı</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Yerleşim</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Sol alt</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Sağ alt</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Sol üst</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Sağ üst</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Üst şerit</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Alt şerit</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Metin boyutu</value></data>
+  <data name="Card.Size.small" xml:space="preserve"><value>Küçük</value></data>
+  <data name="Card.Size.large" xml:space="preserve"><value>Büyük</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Arka plan rengi</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Metin rengi</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Vurgu rengi</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Arka plan opaklığı</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Sunucu işaretini göster</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Varsayılana sıfırla</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Kart kaydedilemedi veya indirilemedi. Lütfen tekrar dene.</value></data>
 </root>

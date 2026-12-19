@@ -2263,4 +2263,29 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Bezoeken</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Opgehaald</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Volgende beloning: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Downloaden met info</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Kaart aanpassen</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Velden en hun volgorde</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Schotafstand</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Geraakte organen</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Omhoog</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Omlaag</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Plaatsing</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Linksonder</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Rechtsonder</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Linksboven</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Rechtsboven</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Balk boven</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Balk onder</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Tekstgrootte</value></data>
+  <data name="Card.Size.small" xml:space="preserve"><value>Klein</value></data>
+  <data name="Card.Size.large" xml:space="preserve"><value>Groot</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Achtergrondkleur</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Tekstkleur</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Accentkleur</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Dekking van de achtergrond</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Servermerk tonen</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Standaard herstellen</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>De kaart kon niet worden opgeslagen of gedownload. Probeer het opnieuw.</value></data>
 </root>

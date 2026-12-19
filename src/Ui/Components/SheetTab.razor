@@ -290,5 +290,5 @@
     /// <summary>The map shows only for a kill with a hit that has a place on its reserve's map picture.</summary>
     internal static bool HasMap(ScoreSheet s) => s.Reserve is not null && s.Hits is { Count: > 0 };
 
-    void OpenPhoto() => Modal.Show<VideoModal>(new Dictionary<string, object?> { ["Title"] = L.Term(sheet!.Species), ["Urls"] = new List<string> { sheet.Photo! } });
+    void OpenPhoto() => Modal.Show<VideoModal>(new Dictionary<string, object?> { ["Title"] = L.Term(sheet!.Species), ["Urls"] = new List<string> { sheet.Photo! }, ["Kills"] = new List<(string, long)> { (Handle, Id) } });
 }
