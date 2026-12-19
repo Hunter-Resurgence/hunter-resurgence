@@ -108,15 +108,15 @@
   <data name="Events.Open" xml:space="preserve"><value>Ouvrir l'événement {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Ouvrir</value></data>
   <data name="Events.Until" xml:space="preserve"><value>jusqu'au {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Chassez des Halloween Feral Hogs sur n'importe quelle réserve, seul ou entre amis. Chaque cochon compte pour toute la communauté. Atteignez {0} cochons pour vous qualifier aux récompenses communautaires, remises à la fin de l'événement.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Chassez des Halloween Feral Hogs sur n'importe quelle réserve, seul ou entre amis. Chaque cochon compte pour toute la communauté. Atteignez {0} cochons pour vous qualifier aux récompenses communautaires, remises à la fin de l'événement.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Objectif de la communauté</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Communauté : {0} cochons - encore {1} avant le niveau suivant</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Communauté : {0} cochons - encore {1} avant le niveau suivant</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Toutes les récompenses sont atteintes ! Elles sont remises à la fin de l'événement.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Récompense du niveau {0} : {1} cochons, +{2} em$ au total, lanterne</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Récompense du niveau {0} : {1} cochons, +{2} em$ au total, lanterne</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>atteint</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lanterne non donnée : un niveau supérieur est atteint</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Abattez le plus de cochons possible !</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Votre score : {0} cochons - encore {1} pour vous qualifier</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lanterne non donnée : un niveau supérieur est atteint</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Abattez le plus de cochons possible !</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Votre score : {0} cochons - encore {1} pour vous qualifier</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualifié pour les récompenses communautaires !</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Classement</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Votre rang : {0}</value></data>
@@ -126,9 +126,23 @@
   <data name="Events.CompStarts" xml:space="preserve"><value>Commence le {0}</value></data>
   <data name="Events.CompOwn" xml:space="preserve"><value>Votre place : {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missions</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} cochons</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} cochons</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Chassez les animaux de l'événement sur n'importe laquelle de ses réserves, seul ou entre amis. Chaque prise compte pour toute la communauté. Atteignez {0} prises pour vous qualifier aux récompenses communautaires, remises à la fin de l'événement.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Communauté : {0} prises - encore {1} avant le niveau suivant</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Abattez le plus possible d'animaux de l'événement !</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Votre score : {0} prises - encore {1} pour vous qualifier</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Récompense du niveau {0} : {1} prises, +{2} em$ au total, trophée</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>trophée non donné : un niveau supérieur est atteint</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} prises</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Chaque prise est jugée selon les munitions autorisées pour l'espèce concernée.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Chassez des Christmas Reindeer à Hemmeldal, seul ou entre amis. Chaque renne compte pour toute la communauté. Atteignez {0} rennes pour vous qualifier aux récompenses communautaires, remises à la fin de l'événement.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Communauté : {0} rennes - encore {1} avant le niveau suivant</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Abattez le plus de rennes de Noël possible !</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Votre score : {0} rennes - encore {1} pour vous qualifier</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Récompense du niveau {0} : {1} rennes, +{2} em$ au total, trophée</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} rennes</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Objets de l'événement en boutique</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>Sur les réserves de l'événement, les animaux sont possédés : ils vous chargent et les munitions normales ne font que les égratigner. Utilisez les munitions en argent de l'événement. Là-bas, un seul impact d'une autre munition rend le prélèvement non éthique (disqualifié), même si l'argent l'achève, et cela vaut pour tous les animaux possédés, petit gibier compris. Le coyote et le cerf à queue noire au pelage de l'événement comptent aussi comme possédés : ils ne sont pas plus résistants, mais seul l'argent est permis sur eux.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Sur les réserves de l'événement, les animaux sont possédés : ils vous chargent et les munitions normales ne font que les égratigner. Utilisez les munitions en argent de l'événement. Là-bas, un seul impact d'une autre munition rend le prélèvement non éthique (disqualifié), même si l'argent l'achève, et cela vaut pour tous les animaux possédés, petit gibier compris. Le coyote et le cerf à queue noire au pelage de l'événement comptent aussi comme possédés : ils ne sont pas plus résistants, mais seul l'argent est permis sur eux.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Désactivez « Jouer les événements saisonniers » pour chasser les animaux normaux à partir de votre prochaine chasse. En multijoueur, le paramètre de l'hôte s'applique.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Événement en cours : {0}, dans {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>toutes les réserves</value></data>

@@ -108,15 +108,15 @@
   <data name="Events.Open" xml:space="preserve"><value>Avaa tapahtuma {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Avaa</value></data>
   <data name="Events.Until" xml:space="preserve"><value>{0} asti</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Metsästä Halloween Feral Hogs -sikoja millä tahansa metsästysalueella, yksin tai kavereiden kanssa. Jokainen sika lasketaan koko yhteisölle. Saavuta {0} sikaa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Metsästä Halloween Feral Hogs -sikoja millä tahansa metsästysalueella, yksin tai kavereiden kanssa. Jokainen sika lasketaan koko yhteisölle. Saavuta {0} sikaa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Yhteisön tavoite</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} sikaa - {1} seuraavaan tasoon</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} sikaa - {1} seuraavaan tasoon</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Kaikki palkinnot saavutettu! Ne jaetaan tapahtuman päättyessä.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} sikaa, yhteensä +{2} em$, lyhty</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} sikaa, yhteensä +{2} em$, lyhty</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>saavutettu</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lyhtyä ei anneta: korkeampi taso on saavutettu</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Kaada niin monta sikaa kuin pystyt!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} sikaa - {1} kelpoisuuteen</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lyhtyä ei anneta: korkeampi taso on saavutettu</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Kaada niin monta sikaa kuin pystyt!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} sikaa - {1} kelpoisuuteen</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Pääsit yhteisön palkintojen piiriin!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Tulostaulukko</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Sijoituksesi: {0}</value></data>
@@ -126,9 +126,23 @@
   <data name="Events.CompStarts" xml:space="preserve"><value>Alkaa {0}</value></data>
   <data name="Events.CompOwn" xml:space="preserve"><value>Sijoituksesi: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Tehtävät</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} sikaa</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} sikaa</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Metsästä tapahtuman eläimiä millä tahansa sen metsästysalueella, yksin tai kavereiden kanssa. Jokainen saalis lasketaan koko yhteisölle. Saavuta {0} saalista päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} saalista - {1} seuraavaan tasoon</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Kaada niin monta tapahtuman eläintä kuin pystyt!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} saalista - {1} kelpoisuuteen</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} saalista, yhteensä +{2} em$, pokaali</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>pokaalia ei anneta: korkeampi taso on saavutettu</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} saalista</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Jokainen saalis arvioidaan lajin oman sallitun ammuksen mukaan.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Metsästä Christmas Reindeer -poroja Hemmeldalissa, yksin tai kavereiden kanssa. Jokainen poro lasketaan koko yhteisölle. Saavuta {0} poroa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} poroa - {1} seuraavaan tasoon</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Kaada niin monta jouluporoa kuin pystyt!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tuloksesi: {0} poroa - {1} kelpoisuuteen</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Tason {0} palkinto: {1} poroa, yhteensä +{2} em$, pokaali</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} poroa</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Tapahtuman kauppatuotteet</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>Tapahtuman alueilla eläimet ovat riivattuja: ne hyökkäävät kimppuusi, ja tavallinen ammus vain raapaisee niitä. Käytä tapahtuman hopea-ammuksia. Siellä yksikin osuma muulla ammuksella tekee saaliista epäeettisen (hylätty), vaikka hopea lopettaisi sen, ja tämä koskee kaikkia riivattuja eläimiä, myös pienriistaa. Tapahtuman turkin kantavat kojootti ja mustahäntäpeura lasketaan myös riivatuiksi: ne eivät ole sitkeämpiä, mutta niihin sallitaan vain hopea.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>Tapahtuman alueilla eläimet ovat riivattuja: ne hyökkäävät kimppuusi, ja tavallinen ammus vain raapaisee niitä. Käytä tapahtuman hopea-ammuksia. Siellä yksikin osuma muulla ammuksella tekee saaliista epäeettisen (hylätty), vaikka hopea lopettaisi sen, ja tämä koskee kaikkia riivattuja eläimiä, myös pienriistaa. Tapahtuman turkin kantavat kojootti ja mustahäntäpeura lasketaan myös riivatuiksi: ne eivät ole sitkeämpiä, mutta niihin sallitaan vain hopea.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Poista ”Pelaa kausitapahtumia” käytöstä, niin metsästät tavallisia eläimiä seuraavasta metsästyksestäsi alkaen. Moninpelissä isännän asetus on voimassa.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Tapahtuma käynnissä: {0}. Alueet: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>kaikki</value></data>

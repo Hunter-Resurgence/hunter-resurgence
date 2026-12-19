@@ -108,15 +108,15 @@
   <data name="Events.Open" xml:space="preserve"><value>Åbn begivenheden {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åbn</value></data>
   <data name="Events.Until" xml:space="preserve"><value>indtil {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Nedlæg Halloween Feral Hogs på et vilkårligt reservat, alene eller sammen med venner. Hvert svin tæller for hele fællesskabet. Nå {0} svin for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Nedlæg Halloween Feral Hogs på et vilkårligt reservat, alene eller sammen med venner. Hvert svin tæller for hele fællesskabet. Nå {0} svin for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Fællesskabets mål</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} svin - {1} til næste niveau</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} svin - {1} til næste niveau</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Alle præmier er nået! De uddeles, når begivenheden slutter.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Belønning for niveau {0}: {1} svin, i alt +{2} em$, lanterne</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belønning for niveau {0}: {1} svin, i alt +{2} em$, lanterne</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>nået</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lanternen gives ikke: et højere niveau er nået</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Nedlæg så mange svin, du kan!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Din score: {0} svin - {1} til kvalifikation</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lanternen gives ikke: et højere niveau er nået</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Nedlæg så mange svin, du kan!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Din score: {0} svin - {1} til kvalifikation</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificeret til fællesskabets præmier!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Rangliste</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Din placering: {0}</value></data>
@@ -126,9 +126,23 @@
   <data name="Events.CompStarts" xml:space="preserve"><value>Starter {0}</value></data>
   <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missioner</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Nedlæg begivenhedens dyr på et vilkårligt af dens reservater, alene eller sammen med venner. Hver nedlæggelse tæller for hele fællesskabet. Nå {0} nedlæggelser for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} nedlæggelser - {1} til næste niveau</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Nedlæg så mange af begivenhedens dyr, du kan!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Din score: {0} nedlæggelser - {1} til kvalifikation</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Belønning for niveau {0}: {1} nedlæggelser, i alt +{2} em$, trofæ</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>trofæet gives ikke: et højere niveau er nået</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} nedlæggelser</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Hver nedlæggelse bedømmes efter den ammunition, der er tilladt for den pågældende art.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Nedlæg Christmas Reindeer i Hemmeldal, alene eller sammen med venner. Hvert rensdyr tæller for hele fællesskabet. Nå {0} rensdyr for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} rensdyr - {1} til næste niveau</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Nedlæg så mange julerensdyr, du kan!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Din score: {0} rensdyr - {1} til kvalifikation</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belønning for niveau {0}: {1} rensdyr, i alt +{2} em$, trofæ</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} rensdyr</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Begivenhedens butiksvarer</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>I begivenhedens reservater er dyrene besatte: de angriber dig, og almindelig ammunition skraber dem kun. Brug begivenhedens sølvammunition. Dér gør et enkelt træf med anden ammunition nedlæggelsen uetisk (diskvalificeret), selv når sølv gør det af med dyret, og det gælder alle besatte dyr, også småvildt. Prærieulven og sorthalehjorten med begivenhedens pels regnes også for besatte: de er ikke sejere, men kun sølv er tilladt på dem.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>I begivenhedens reservater er dyrene besatte: de angriber dig, og almindelig ammunition skraber dem kun. Brug begivenhedens sølvammunition. Dér gør et enkelt træf med anden ammunition nedlæggelsen uetisk (diskvalificeret), selv når sølv gør det af med dyret, og det gælder alle besatte dyr, også småvildt. Prærieulven og sorthalehjorten med begivenhedens pels regnes også for besatte: de er ikke sejere, men kun sølv er tilladt på dem.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Slå "Spil sæsonbegivenheder" fra for at jage de normale dyr fra din næste jagt. I multiplayer gælder værtens indstilling.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Begivenhed i gang: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alle reservater</value></data>

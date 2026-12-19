@@ -32,7 +32,7 @@ public sealed record EventTop(int Rank, string Handle, string Avatar, string Val
 
 /// <summary>What the event window shows while an event runs for a player who plays events (<see cref="ServerAccountApi.EventPanel"/>). <paramref name="Banner"/> and <paramref name="Background"/> are picture slot
 /// names; <paramref name="Campaign"/> is null for an event without one.</summary>
-public sealed record EventPanelData(string Title, DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<EventMission> Missions, IReadOnlyList<EventItem> Items,
+public sealed record EventPanelData(string Name, string Title, DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<EventMission> Missions, IReadOnlyList<EventItem> Items,
     EventCampaign? Campaign, string Banner, string Background, IReadOnlyList<EventCompetition>? Competitions = null);
 
 public interface ISeasonalEventsService

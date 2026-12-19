@@ -108,15 +108,15 @@
   <data name="Events.Open" xml:space="preserve"><value>Otevřít událost {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otevřít</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Lov Halloween Feral Hogs na kterékoli rezervaci, sám nebo s přáteli: každé prase se počítá celé komunitě. Kdo uloví {0} prasat, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Lov Halloween Feral Hogs na kterékoli rezervaci, sám nebo s přáteli: každé prase se počítá celé komunitě. Kdo uloví {0} prasat, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Cíl komunity</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Komunita: {0} prasat - {1} do další úrovně</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Komunita: {0} prasat - {1} do další úrovně</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Všechny ceny jsou splněny! Udělují se na konci události.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} prasat, celkem +{2} em$, lucerna</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} prasat, celkem +{2} em$, lucerna</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>dosaženo</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lucerna se neuděluje: byla dosažena vyšší úroveň</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Ulov co nejvíc prasat!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} prasat - {1} do kvalifikace</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lucerna se neuděluje: byla dosažena vyšší úroveň</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Ulov co nejvíc prasat!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} prasat - {1} do kvalifikace</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Máš nárok na komunitní ceny!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Žebříček</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Tvé pořadí: {0}</value></data>
@@ -126,9 +126,23 @@
   <data name="Events.CompStarts" xml:space="preserve"><value>Začíná {0}</value></data>
   <data name="Events.CompOwn" xml:space="preserve"><value>Tvé umístění: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Mise</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} prasat</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} prasat</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Lov zvířat události na kterékoli její rezervaci, sám nebo s přáteli: každý úlovek se počítá celé komunitě. Kdo nasbírá {0} úlovků, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Komunita: {0} úlovků - {1} do další úrovně</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Ulov co nejvíc zvířat události!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} úlovků - {1} do kvalifikace</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} úlovků, celkem +{2} em$, trofej</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>trofej se neuděluje: byla dosažena vyšší úroveň</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} úlovků</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Každý úlovek se posuzuje podle munice povolené pro daný druh.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Lov Christmas Reindeer na rezervaci Hemmeldal, sám nebo s přáteli: každý sob se počítá celé komunitě. Kdo uloví {0} sobů, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Komunita: {0} sobů - {1} do další úrovně</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Ulov co nejvíc vánočních sobů!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} sobů - {1} do kvalifikace</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} sobů, celkem +{2} em$, trofej</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} sobů</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Předměty události v obchodě</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>V revírech události jsou zvířata posedlá: útočí na vás a běžná munice je jen škrábne. Použijte stříbrnou munici události. Jediný zásah jinou municí tam z úlovku udělá neetický (diskvalifikovaný), i když ho stříbro dorazí, a to platí pro všechna posedlá zvířata, i pro drobnou zvěř. Kojot a jelenec černoocasý se srstí události se také počítají za posedlé: nejsou odolnější, ale smí se na ně použít jen stříbro.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>V revírech události jsou zvířata posedlá: útočí na vás a běžná munice je jen škrábne. Použijte stříbrnou munici události. Jediný zásah jinou municí tam z úlovku udělá neetický (diskvalifikovaný), i když ho stříbro dorazí, a to platí pro všechna posedlá zvířata, i pro drobnou zvěř. Kojot a jelenec černoocasý se srstí události se také počítají za posedlé: nejsou odolnější, ale smí se na ně použít jen stříbro.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Chcete-li lovit běžná zvířata, vypněte „Hrát sezónní události“; platí to od vašeho příštího lovu. Ve hře pro více hráčů platí nastavení hostitele.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Probíhá událost: {0}, na: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>všechny revíry</value></data>
