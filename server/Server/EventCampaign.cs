@@ -1,4 +1,4 @@
-// The running event's campaign (facts `events.<name>.campaign`): every harvest of the event's animal with one of its possessed coats (`events.<name>.coats.<species>.possessed`) made between the event's
+// The running event's campaign (facts `events.<name>.campaign`): every harvest of the event's animal with one of its counted coats (`events.<name>.campaign.coats` when the campaign has it, else `events.<name>.coats.<species>.possessed`) made between the event's
 // start and end counts toward one community total, by any account on any reserve. The panel shows the total, the player's own count, the tiers reached and the board; `admin event-prizes` pays the
 // prizes after the end. docs/server.md, "Seasonal events".
 using System.Text.Json.Nodes;
@@ -25,7 +25,7 @@ public sealed partial class State : ICampaignCount
         if (content?["campaign"] is not JsonObject c)
             return null;
         var species = Py.L(c["species"]);
-        return new(species, Ids(content["coats"]?[species.ToString()]?["possessed"]), Py.L(c["qualify"]),
+        return new(species, Ids(c["coats"] ?? content["coats"]?[species.ToString()]?["possessed"]), Py.L(c["qualify"]),
                    [.. Arr(c["tiers"]).OfType<JsonObject>().Select(t => new TierDef(Py.L(t["level"]), (Py.L(t["min"]) + CommunityDivisor - 1) / CommunityDivisor, Py.L(t["em"]), Py.Str(t["name"]), Py.Str(t["image"]), Py.IsNum(t["trophy_id"]) ? Py.L(t["trophy_id"]) : null))
                          .OrderBy(t => t.Level)]);
     }

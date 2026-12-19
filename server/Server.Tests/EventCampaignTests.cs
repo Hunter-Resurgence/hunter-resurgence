@@ -32,13 +32,13 @@ public class EventCampaignTests : StateTestBase
     int kills;
     readonly Dictionary<long, long> em0 = [];  // each account's em$ when the state was made (the local account's wallet is the recording's)
 
-    State New(int divisor = 20, Facts? facts = null, string rewards = """[{"text": "50 gm$"}]""", string? db = null, SeasonalEvent? season = null)
+    State New(int divisor = 20, Facts? facts = null, string rewards = """[{"text": "50 gm$"}]""", string? db = null, SeasonalEvent? season = null, JsonObject? connect = null)
     {
         var app = APP;
         foreach (var (id, name) in new[] { (9001, "Unlimited Ammo Subscription"), (9002, "First Aid Kit"), (9003, "Camping Supplies"), (9004, "Scent Eliminator Mini"), (9005, "Wind Indicator"), (9006, "Face Paint") })
             app["items"]!.AsArray().Add(O($$"""{"id": {{id}}, "name": "{{name}}"}"""));
         app["missions"] = JsonNode.Parse($$"""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": {{rewards}}, "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]""");
-        var s = new State(db ?? Path.Combine(tmp, "state.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? CampaignFacts,
+        var s = new State(db ?? Path.Combine(tmp, "state.db"), Py.DumpBytes(connect ?? CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts ?? CampaignFacts,
                           seasonal: season ?? new("season", "SEASON", [], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())))
         { CommunityDivisor = divisor };
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
@@ -227,6 +227,31 @@ public class EventCampaignTests : StateTestBase
            new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => (JsonNode?)T(t!["level"], t["min"], t["em"]))]));
         Eq("""["turquoise", "hematite", "bronze", "silver", "gold"]""",
            new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => (JsonNode?)((string)t!["image"]!).Replace("halloween_2026_campaign_", ""))]));
+    }
+
+    // the shipped Christmas entry (#1978): every reindeer the event spawns (the cow 0, the rare 2, 5 and 16, the winter coats 83 to 86, Clarice 90), no `ethical` rule, tiers 100 to 1,000 at divisor 20
+    [Fact]
+    public void TestTheShippedChristmasCampaignCountsEveryReindeerOfTheEventAndPaysTheTiers()
+    {
+        var shipped = Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"));
+        var connect = CONNECT;  // the species' own permitted list: ammunition 1 only
+        var ethical = (JsonArray)connect["ethical"]!;
+        while (ethical.Count <= 18) ethical.Add(new JsonArray());
+        ethical[18] = new JsonArray(1);
+        state = New(facts: shipped, season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
+        foreach (var coat in new long[] { 0, 2, 5, 16, 83, 84, 85, 86, 90 })
+            Hogs(A, 1, species: 18, coat: coat);
+        Hogs(A, 3, species: 18, coat: 14);  // the red nose does not spawn
+        Hogs(A, 3, species: 8, coat: 83);  // another species
+        Hogs(B, 100, species: 18, coat: 90);
+        HogHitWith(A, 1, species: 18, coat: 0);  // the species' own list permits it: counts
+        HogHitWith(A, 99999, species: 18, coat: 0);  // ammunition outside the species' list: disqualified
+        var campaign = Campaign();
+        Eq("[10, 110, 10, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
+        Eq("[100, 200, 400, 700, 1000]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["min"]!.DeepClone())]));
+        Eq("[150, 300, 350, 400, 500]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["em"]!.DeepClone())]));
+        state.Clock = () => End;
+        Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 110: tier 1 only
     }
 
     // ---- admin event-prizes
@@ -437,16 +462,16 @@ public class EventCampaignTests : StateTestBase
     }
 
     /// <summary>A hog of the event whose kill has a hit of this ammunition (id 10 is not on the event's list, id 1 is); returns its kill id.</summary>
-    long HogHitWith(long account, long ammo)
+    long HogHitWith(long account, long ammo, long species = 5, long coat = 45)
     {
         using var con = state.Store.Open(account);
         var (kill, individual) = (++kills, 900 + kills);
-        var harvest = $$"""{"event": 3, "individual": {{individual}}, "extended_species": 5}""";
+        var harvest = $$"""{"event": 3, "individual": {{individual}}, "extended_species": {{species}}}""";
         con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 1, ?, 0)", $$"""{"event": 1, "individual": {{individual}}, "ammunition_id": {{ammo}}}""");
         con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 3, ?, 0)", harvest);
-        con.Exec("INSERT INTO kills (account_id, kill_id, individual, species, harvest) VALUES ($a, ?, ?, 5, ?)", kill, individual, harvest);
+        con.Exec("INSERT INTO kills (account_id, kill_id, individual, species, harvest) VALUES ($a, ?, ?, ?, ?)", kill, individual, species, harvest);
         con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, ?, ?)", kill,
-                 $$"""{"species": 5, "texture_id": 45, "timestamp": "{{Iso(Start.ToUnixTimeSeconds() + 86400)}}", "score": 1}""");
+                 $$"""{"species": {{species}}, "texture_id": {{coat}}, "timestamp": "{{Iso(Start.ToUnixTimeSeconds() + 86400)}}", "score": 1}""");
         Aggregates.OnHarvest(con, kill);
         return kill;
     }
