@@ -555,9 +555,9 @@ public class PhotoStoreWritesTests : StateTestBase
             con.Exec("UPDATE photos SET file = NULL WHERE account_id = $a AND id = ?", IdOf(b));
         var lists = memory.Calls("List");
         Assert.True(state.DeletePhoto(ME, IdOf(b)));
-        Assert.Equal(lists + 1, memory.Calls("List"));  // one listing finds both
+        Assert.Equal(lists + 2, memory.Calls("List"));  // one listing finds the picture's drawn copies (#1962), one finds both files
         Assert.False(state.DeletePhoto(ME, IdOf(b)));  // nothing left, nothing asked of the store
-        Assert.Equal(lists + 1, memory.Calls("List"));
+        Assert.Equal(lists + 2, memory.Calls("List"));
         Assert.Empty(Names(ME));
         Assert.Equal(["other.jpg"], Names(Other));
     }

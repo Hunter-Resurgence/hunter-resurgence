@@ -400,7 +400,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                     return new(500, false, e.Message, counts);
                 }
                 return new(200, true, $"Deleted account {account}. Its Steam id can claim again after {CooldownHours} hours."
-                                      + (picturesGone ? "" : $" WARNING: its pictures could not all be removed from the store: delete the objects under photos/{account}/ by hand."), counts);
+                                      + (picturesGone ? "" : $" WARNING: its pictures could not all be removed from the store: delete the objects under photos/{account}/ and photos/-{account}/ by hand."), counts);
             }
             var text = "The operator took back the old profile restored onto your account: it is back to the starting profile."
                        + (named != handle ? $" Your name is now {named}." : "") + (reason == "" ? "" : $" Reason: {reason}");

@@ -14,7 +14,7 @@ public sealed partial class State
 {
     /// <summary>What a restore puts on disk once its rows are committed: Files (stored name, entry, and whether the entry is in the zip of fetched pictures (<see cref="PictureLinks"/>) instead of the backup zip),
     /// Stale (the gallery files of the pictures an earlier restore unpacked), the report line, and Replace: a restore replaces the account's earlier pictures, `import pictures` only adds what is missing.</summary>
-    internal sealed record Unpacking(List<(string Name, string Entry, bool Linked)> Files, List<string> Stale, string Report, bool Replace, List<string>? StaleCards = null);
+    internal sealed record Unpacking(List<(string Name, string Entry, bool Linked)> Files, List<string> Stale, string Report, bool Replace);
 
     // a saved file is stored under its path in the zip with every `/` and other odd character as `_` (`kills/score_5.html` is `kills_score_5.html`): Importer.CleanName
 
@@ -100,9 +100,9 @@ public sealed partial class State
     /// is the returned value: the restored pictures, the kill and image files and the imported avatar. The photos taken here stay.</summary>
     internal Unpacking DropRestoredPictures(Db con)
     {
-        var (stale, cards) = StaleNames(con);
+        var stale = StaleNames(con);
         con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
-        return new([], stale, "", true, cards);
+        return new([], stale, "", true);
     }
 
     /// <summary>Inside the restore's transaction: with `replace`, delete the account's restored gallery rows; then add one per saved gallery entry whose picture the zip holds, or the fetched pictures
@@ -111,7 +111,7 @@ public sealed partial class State
     /// Nothing is stored here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's pictures have already is not written again (an archive claim over a backup restore).</summary>
     internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false)
     {
-        var (stale, cards) = replace ? StaleNames(con) : ([], []);
+        var stale = replace ? StaleNames(con) : [];
         if (replace) con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
         var have = hashes.Have;
         var media = MediaByPath(read);
@@ -148,7 +148,7 @@ public sealed partial class State
                      + (missing > 0 ? $"; pictures from links: {fetched} of {missing}" : "")
                      + (already > 0 ? $"; {already} gallery picture{(already == 1 ? "" : "s")} already in the gallery" : "");
         if (keepFiles) files.RemoveAll(f => hashes.Stored.Contains(f.Item1));  // listed before the transaction: no store call under the write lock
-        return new(files, stale, report, replace, cards);
+        return new(files, stale, report, replace);
     }
 
     /// <summary>What a gallery entry keeps in `photos.saved`: `animal` the species, `label` the entry's label else its kill's score (as saved, text), `kill_id` the entry's else its kill's id. In a real `Gallery/list` the entry's
@@ -203,7 +203,9 @@ public sealed partial class State
                 if (profile is { } p) PlayerRows.SetExtra(con, p.Path, p.Body);
                 con.Commit();
             }
-            lines.Add($"{account} {(string)Store.AccountJson(account)["handle"]!} {updates.Count} of {total} gallery pictures updated" + (profile is null ? "" : ", profile background restored"));
+            // a picture's saved kill decides whether it has a card, and what the card shows: the drawn copies (#1962) are dropped with it
+            var dropFailure = updates.Count > 0 ? TryDropCardCopies(account) : null;
+            lines.Add($"{account} {(string)Store.AccountJson(account)["handle"]!} {updates.Count} of {total} gallery pictures updated" + (profile is null ? "" : ", profile background restored") + (dropFailure is null ? "" : $"; {dropFailure}"));
         }
         return lines;
     }
@@ -220,9 +222,15 @@ public sealed partial class State
             Exception? cardFailure = null;
             if (u.Replace)
             {
-                // the restored pictures' drawn copies (#1962) first, every one tried; a store that fails leaves them in their folder, no row names them any more and the account's `admin card-copies` removes them
-                var cards = u.StaleCards ?? [];
-                cardFailure = DeleteCards(CardFolder(account), cards);
+                // the drawn copies (#1962) of the pictures that go: the account's copies are dropped (a failure is held until the pictures are restored, and then thrown: the copies are asked for by nobody, `admin card-copies` removes them)
+                try
+                {
+                    DropCardCopies(account);
+                }
+                catch (Exception e)
+                {
+                    cardFailure = e;
+                }
                 foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
                     Photos.Delete(account, name);
                 foreach (var folder in StoredFolders)
@@ -256,19 +264,27 @@ public sealed partial class State
     }
 
     /// <summary>A restore that adopted another user id: move the pictures of `from` to `to`, replacing one of the same name there. Each name is read, written under the new id and only then deleted from the old:
-    /// nothing is removed that was not copied. A picture that is gone by the time it is read is skipped. A failure throws an <see cref="IOException"/> naming both ids and the picture: the ones before it are moved,
+    /// nothing is removed that was not copied. A picture that is gone by the time it is read is skipped. Returns a note when the drawn copies (#1962) of either id could not be removed (null: removed). A failure throws an <see cref="IOException"/> naming both ids and the picture: the ones before it are moved,
     /// that one may be under both ids, the rest are still under `from`. The restore's rows are committed by then and nothing moves the rest later (the account has its new id, so a later restore does not call this):
     /// the error reaches the operator, and `from` holds pictures no link serves. The rows hold file names only, so the links (built from the account id) follow.</summary>
-    public void MovePhotos(long from, long to)
+    public string? MovePhotos(long from, long to)
     {
         var (first, second) = from < to ? (from, to) : (to, from);
+        string? cardNote = null;
         lock (PhotoLock(first))
             lock (PhotoLock(second))  // lower id first: two moves in opposite directions cannot wait on each other
             {
-                MoveUnderLock(from, to);
-                Cards.DeleteAccount(CardFolder(from));  // the drawn copies (#1962) are not moved: the rows move with their names, which are dropped, and the next link draws them again
-                PurgeCardCopies(to);
+                try
+                {
+                    MoveUnderLock(from, to);
+                }
+                finally
+                {
+                    // the drawn copies (#1962) are not moved: the pictures change owner, so both folders are dropped, whether the move went through or not; a store failure is the note returned, it never stops the restore
+                    cardNote = string.Join(" ", new[] { TryDropCardCopies(from), TryDropCardCopies(to) }.OfType<string>()) is { Length: > 0 } note ? note : null;
+                }
             }
+        return cardNote;
     }
 
     void MoveUnderLock(long from, long to)
@@ -309,12 +325,9 @@ public sealed partial class State
     /// (a bucket answers each lookup in about 120 ms, so a gallery of 64 restored pictures took 8 s). Test a kill with <c>.Contains(SavedPageName(killId))</c>.</summary>
     HashSet<string> SavedPages(long account) => [.. PhotoNames(account, Importer.CleanName("kills/score_"))];
 
-    /// <summary>The files of the account's restored pictures (their rows are about to be deleted), and the names of their drawn card copies (<see cref="CardRow"/>, #1962), which `Unpack` removes with them.</summary>
-    static (List<string> Files, List<string> Cards) StaleNames(Db con)
-    {
-        var rows = con.Rows("SELECT id, file, card FROM photos WHERE account_id = $a AND saved IS NOT NULL AND (file IS NOT NULL OR card IS NOT NULL)");
-        return ([.. rows.Select(r => r[1] as string).OfType<string>()], [.. rows.SelectMany(r => CardRow.Parse(r[2]).Names((long)r[0]))]);
-    }
+    /// <summary>The files of the account's restored pictures (their rows are about to be deleted), which `Unpack` removes.</summary>
+    static List<string> StaleNames(Db con) =>
+        [.. con.Rows("SELECT file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => (string)r[0])];
 
     /// <summary>The page the game's score sheet link of a restored kill opens: the page its backup saved, as saved; null for a kill made here (<see cref="ScorePageReply"/> renders that) or without a saved page.
     /// The page comes from a zip: the caller sends it with a sandbox policy, so no script in it runs.</summary>

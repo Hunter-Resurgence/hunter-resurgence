@@ -137,9 +137,10 @@ public static class PlayerRows
     public static HashSet<long> RestoredKillIds(Db con, IEnumerable<long> ids)
     {
         var wanted = ids.ToList();
-        return wanted.Count == 0 ? [] : con.Rows("SELECT DISTINCT CAST(json_extract(k.value, '$.id') AS INTEGER) FROM extras e, json_each(e.body, '$.kills') k"
-                                                 + " WHERE e.account_id = $a AND e.path LIKE 'Public!_user!_expedition%' ESCAPE '!' AND json_valid(e.body)"
-                                                 + $" AND CAST(json_extract(k.value, '$.id') AS INTEGER) IN ({string.Join(',', wanted)})").Select(r => (long)r[0]).ToHashSet();
+        // what <see cref="RestoredKill"/> accepts: `kills` an array, an entry an object, its `id` a number (a string id, or an entry that is no object, is not a kill); CASE does not evaluate the branch it does not take
+        return wanted.Count == 0 ? [] : con.Rows("SELECT DISTINCT kid FROM (SELECT CASE WHEN k.type = 'object' AND json_type(k.value, '$.id') IN ('integer', 'real') THEN CAST(json_extract(k.value, '$.id') AS INTEGER) END AS kid"
+                                                 + " FROM extras e, json_each(e.body, '$.kills') k WHERE e.account_id = $a AND e.path LIKE 'Public!_user!_expedition%' ESCAPE '!' AND json_valid(e.body) AND json_type(e.body, '$.kills') = 'array')"
+                                                 + $" WHERE kid IN ({string.Join(',', wanted)})").Select(r => (long)r[0]).ToHashSet();
     }
 
     /// <summary>The saved hunt (`Public_user/expedition`, with its `expedition.id`) that lists the shed antler `antlerId` as an `antler_collectables` entry; null when no saved hunt has it.</summary>

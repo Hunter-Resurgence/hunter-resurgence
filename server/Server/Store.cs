@@ -925,14 +925,10 @@ public sealed class Store
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('photos') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE photos ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS photos_taker ON photos (taker) WHERE taker IS NOT NULL");
-        // additive column (#1962), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the share link's drawn card copies of the picture, JSON
-        // `{"c": {"<language>": "<key>"}, "x": ["<store name>", ...]}` (State.CardRow; `x`: copies that are no longer served and whose delete failed), so a delete finds them without asking the bucket (NULL: none)
-        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('photos') WHERE name = 'card'")! == 0)
-            con.Script("ALTER TABLE photos ADD COLUMN card TEXT");
-        // additive column (#1962), guarded by the column (every start), older servers ignore it: the account's card generation, raised whenever its drawn card copies are dropped (State.DropCardCopies), so a draw that began before the drop
-        // (in this process or an admin command's) can tell at its publication that what it drew from is out of date
-        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'card_gen'")! == 0)
-            con.Script("ALTER TABLE accounts ADD COLUMN card_gen INTEGER NOT NULL DEFAULT 0");
+        // additive column (#1962), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the account's card token, a random value (NULL: none yet) that is part of the name of every
+        // drawn card copy of the share links and is replaced whenever the copies are dropped (State.DropCardCopies), so a copy of before is never served again and a draw that began before the drop can only store a name nothing asks for
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'card_token'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN card_token TEXT");
         // schema 53 (#1124), guarded by the column and not by the version (every start), like the steps above: `picked` is 1 on a harvest another member picked up that State.CreditHarvest stored for the member who shot the
         // animal; the missions' objectives that ask for a harvest never count it, when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'")! == 0)
@@ -1286,18 +1282,21 @@ public sealed class Store
         return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string) ?? HarvestCardSettings.Default;
     }
 
-    /// <summary>The account's card generation (<see cref="BumpCardGeneration"/>); 0 for an account that has none.</summary>
-    public long CardGeneration(long id)
+    /// <summary>The account's card token (<see cref="RotateCardToken"/>): "0" for an account that has none yet, null for an account that is not there.</summary>
+    public string? CardToken(long id)
     {
         using var con = Open();
-        return con.Scalar("SELECT card_gen FROM accounts WHERE id = ?", id) is long n ? n : 0;
+        return con.Rows("SELECT card_token FROM accounts WHERE id = ?", id).FirstOrDefault() is { } row ? row[0] as string ?? "0" : null;
     }
 
-    /// <summary>Raise the account's card generation: every draw of its cards that read it before is out of date and publishes nothing.</summary>
-    public void BumpCardGeneration(long id)
+    /// <summary>Give the account a new random card token: every drawn copy of its cards, which has the old one in its name, is no longer asked for. Random and not counted: a database restored to an older state brings back that state's token,
+    /// whose copies were drawn from the facts of that state (every change of them rotates it), never a token that later facts used.</summary>
+    public string RotateCardToken(long id)
     {
+        var token = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
         using var con = Open();
-        con.Exec("UPDATE accounts SET card_gen = card_gen + 1 WHERE id = ?", id);
+        con.Exec("UPDATE accounts SET card_token = ? WHERE id = ?", token, id);
+        return token;
     }
 
     /// <summary>Keeps the account's card; null goes back to the default one. The one place a card is written: whatever caches a drawn copy of it drops it here.</summary>

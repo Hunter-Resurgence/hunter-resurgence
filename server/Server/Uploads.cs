@@ -690,7 +690,7 @@ public sealed class Uploads(State state, string dataDir)
             {
                 gone = false;
                 Log($"account {account} deleted but its pictures remain: {e.GetType().Name}: {e.Message}");
-                Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ once the store is back");
+                Alert($"\u26A0 Account {account} was deleted but its pictures could not be: remove its objects under photos/{account}/ and photos/-{account}/ once the store is back");
             }
             foreach (var dir in new[] { "restores", "refused", "reports" })
             {

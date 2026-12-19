@@ -3,7 +3,6 @@
 // whatever its saved type), are gallery pictures; the game's other photos (its automatic screenshots, the avatar picture) are stored and never listed or linked, and every file name carries a token nobody can guess.
 // On the website's host a picture's link (its opaque display name) opens for anyone who has it, signed in or not (<see cref="WebPhoto"/>, #1573); the original file names are served to a signed-in player only.
 using System.Globalization;
-using System.Runtime.ExceptionServices;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -213,7 +212,7 @@ public sealed partial class State
             r["thumbnail"] = link;
             if (viewer != owner) continue;
             r["share"] = link;
-            if (r["kill"] is JsonValue kill && (sheets.TryGetValue(owner, out var have) ? have : sheets[owner] = KillsWithSheet(owner, rows.Where(x => x.Owner == owner && x.Row["kill"] is JsonValue).Select(x => (long)x.Row["kill"]!))).Contains((long)kill))
+            if (HasCards(owner) && r["kill"] is JsonValue kill && (sheets.TryGetValue(owner, out var have) ? have : sheets[owner] = KillsWithSheet(owner, rows.Where(x => x.Owner == owner && x.Row["kill"] is JsonValue).Select(x => (long)x.Row["kill"]!))).Contains((long)kill))
                 r["cardShare"] = CardLink(owner, (long)r["id"]!, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(owner, cardLang, Store.HarvestCardOf(owner)));
         }
         return new JsonObject { ["page"] = page, ["pages"] = pages, ["total"] = all.Count, ["rows"] = new JsonArray([.. rows.Select(r => (JsonNode?)r.Row)]) };
@@ -237,13 +236,8 @@ public sealed partial class State
         lock (PhotoLock(account))
         {
             using var con = Con(account);
-            var row = con.Rows("SELECT file, photo_type, card FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
-            // the drawn copies (#1962) are named in the row and go first: a store that fails here fails the request with the row still there, so the delete can be tried again with every name
-            if (row is not null)
-            {
-                var copies = CardRow.Parse(row[2]).Names(photoId);
-                if (DeleteCards(CardFolder(account), copies) is { } failure) ExceptionDispatchInfo.Throw(failure);
-            }
+            var row = con.Rows("SELECT file, photo_type FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+            if (row is not null) DeleteCardCopies(account, photoId);  // the drawn copies (#1962) go first: a store that fails here fails the request with the row still there, so the delete can be tried again
             con.Begin();
             var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
             con.Commit();
@@ -293,7 +287,7 @@ public sealed partial class State
     public async Task<(int Status, byte[]? Body, bool Public)> WebPhotoAsync(string name, long? viewer)
     {
         // the card version of a trophy shot (#1962): the same rules as the display link; its draw waits for its turn without holding a thread
-        if (name.IndexOf('/') is var slash and >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out var owner) && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))
+        if (name.IndexOf('/') is var slash and >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out var owner) && name[..slash] == owner.ToString(CultureInfo.InvariantCulture) && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))  // the account without leading zeros: one picture, one cached path (a spelling with them is a stored name, refused for its prefix)
         {
             var reply = Store.Listed(owner, null) is not null ? await CardPictureAsync(owner, name[(slash + 1)..]) : new CardReply(404, null);
             return (reply.Status, reply.Body, reply.Cache);  // 302: the body is the current link's path
