@@ -108,23 +108,37 @@
   <data name="Events.Open" xml:space="preserve"><value>Odpri dogodek {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Odpri</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Lovi Halloween Feral Hogs v katerem koli revirju, sam ali s prijatelji. Vsaka svinja šteje za vso skupnost. Doseži {0} svinj, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Lovi Halloween Feral Hogs v katerem koli revirju, sam ali s prijatelji. Vsaka svinja šteje za vso skupnost. Doseži {0} svinj, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Cilj skupnosti</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Skupnost: {0} svinj - še {1} do naslednje ravni</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Skupnost: {0} svinj - še {1} do naslednje ravni</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Vse nagrade so dosežene! Podelijo se ob koncu dogodka.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} svinj, skupaj +{2} em$, svetilka</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} svinj, skupaj +{2} em$, svetilka</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>doseženo</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>svetilka se ne podeli: dosežena je višja raven</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Ulovi čim več svinj!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} svinj - še {1} do kvalifikacije</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>svetilka se ne podeli: dosežena je višja raven</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Ulovi čim več svinj!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} svinj - še {1} do kvalifikacije</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificiran za nagrade skupnosti!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Lestvica</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Tvoje mesto: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Še nisi na lestvici.</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misije</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} svinj</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svinj</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Lovi živali dogodka v katerem koli njegovem revirju, sam ali s prijatelji. Vsak ulov šteje za vso skupnost. Doseži {0} ulovov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Skupnost: {0} ulovov - še {1} do naslednje ravni</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Ulovi čim več živali dogodka!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} ulovov - še {1} do kvalifikacije</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} ulovov, skupaj +{2} em$, trofeja</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>trofeja se ne podeli: dosežena je višja raven</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} ulovov</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Vsak ulov se presoja glede na strelivo, dovoljeno za posamezno vrsto.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Lovi Christmas Reindeer v revirju Hemmeldal, sam ali s prijatelji. Vsak severni jelen šteje za vso skupnost. Doseži {0} severnih jelenov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Skupnost: {0} severnih jelenov - še {1} do naslednje ravni</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Ulovi čim več božičnih severnih jelenov!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} severnih jelenov - še {1} do kvalifikacije</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} severnih jelenov, skupaj +{2} em$, trofeja</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} severnih jelenov</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Predmeti dogodka v trgovini</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>V revirjih dogodka so živali obsedene: napadajo vas, običajno strelivo pa jih le oprasne. Uporabite srebrno strelivo dogodka. Tam en sam zadetek z drugim strelivom naredi uplenitev neetično (diskvalificirano), tudi če jo srebro dokonča, in to velja za vse obsedene živali, tudi za malo divjad. Kojot in črnorepi jelen v kožuhu dogodka štejeta prav tako za obsedena: nista bolj žilava, vendar je nanju dovoljeno le srebro.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>V revirjih dogodka so živali obsedene: napadajo vas, običajno strelivo pa jih le oprasne. Uporabite srebrno strelivo dogodka. Tam en sam zadetek z drugim strelivom naredi uplenitev neetično (diskvalificirano), tudi če jo srebro dokonča, in to velja za vse obsedene živali, tudi za malo divjad. Kojot in črnorepi jelen v kožuhu dogodka štejeta prav tako za obsedena: nista bolj žilava, vendar je nanju dovoljeno le srebro.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Če želite loviti običajne živali, izklopite »Igraj sezonske dogodke«; to velja od vašega naslednjega lova. V skupinskem lovu velja nastavitev gostitelja.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Dogodek poteka: {0}, v: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>vseh revirjih</value></data>

@@ -108,23 +108,37 @@
   <data name="Events.Open" xml:space="preserve"><value>Open the {0} event</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Open</value></data>
   <data name="Events.Until" xml:space="preserve"><value>until {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Hunt Halloween Feral Hogs on any reserve, alone or with friends. Every hog counts for the whole community. Reach {0} hogs to qualify for the community prizes, which are given out when the event ends.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Hunt Halloween Feral Hogs on any reserve, alone or with friends. Every hog counts for the whole community. Reach {0} hogs to qualify for the community prizes, which are given out when the event ends.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Community goal</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} hogs - {1} until next level</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} hogs - {1} until next level</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>All prizes reached! They are awarded at the end of the event.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Level {0} reward: {1} hogs, +{2} em$ in all, lantern</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Level {0} reward: {1} hogs, +{2} em$ in all, lantern</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>reached</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lantern not given: a higher level is reached</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Bring down as many hogs as you can!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} hogs - {1} to qualify</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lantern not given: a higher level is reached</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Bring down as many hogs as you can!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Your score: {0} hogs - {1} to qualify</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualified for the community prizes!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Leaderboard</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Your rank: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>You are not ranked yet.</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missions</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} hogs</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} hogs</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Hunt the event's animals on any of its reserves, alone or with friends. Every kill counts for the whole community. Reach {0} kills to qualify for the community prizes, which are given out when the event ends.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} kills - {1} until next level</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Bring down as many of the event's animals as you can!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} kills - {1} to qualify</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Level {0} reward: {1} kills, +{2} em$ in all, trophy</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>trophy not given: a higher level is reached</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} kills</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Each kill is judged by the species' own permitted ammunition.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Hunt Christmas Reindeer in Hemmeldal, alone or with friends. Every reindeer counts for the whole community. Reach {0} reindeer to qualify for the community prizes, which are given out when the event ends.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} reindeer - {1} until next level</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Bring down as many Christmas reindeer as you can!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Your score: {0} reindeer - {1} to qualify</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Level {0} reward: {1} reindeer, +{2} em$ in all, trophy</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reindeer</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Event store items</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>On the event's reserves the animals are possessed: they charge at you, and normal ammunition only scratches them. Use the event's silver ammunition. There, a single hit with any other ammunition makes the kill unethical (disqualified), even when silver finishes it, and this applies to every possessed animal, small game too. The coyote and the blacktail deer in their event coat count as possessed too: they are no tougher, but only silver is permitted on them.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>On the event's reserves the animals are possessed: they charge at you, and normal ammunition only scratches them. Use the event's silver ammunition. There, a single hit with any other ammunition makes the kill unethical (disqualified), even when silver finishes it, and this applies to every possessed animal, small game too. The coyote and the blacktail deer in their event coat count as possessed too: they are no tougher, but only silver is permitted on them.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Turn off "Play seasonal events" to hunt the normal animals from your next hunt. In multiplayer, the host's setting applies.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Event running: {0}, on {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>every reserve</value></data>
