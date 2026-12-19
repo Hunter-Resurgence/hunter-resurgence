@@ -135,7 +135,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var (link, otherLink) = (CardLink(photo), CardLink(other));
         var first = (await Get(link!)).Body;
         var copy = Assert.Single(Copies());
-        Assert.Matches($@"\Acard-{photo}-[0-9a-f]{{16}}\.jpg\z", copy);
+        Assert.Matches($@"\Acard-{photo}-en-[0-9a-f]{{16}}\.jpg\z", copy);
         Assert.Equal(first, state.Photos.Read(ME, copy));
         state.Photos.Write(ME, copy, [1, 2, 3]);  // what is stored is what the next read gets: no second draw
         Assert.Equal([1, 2, 3], (await Get(link!)).Body);
@@ -159,6 +159,10 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         state.CardSettingsOf = _ => HarvestCardSettings.Default with { Place = "top-right", Colors = new HarvestCardColors("#ffffff", "#000000", "#ff0000"), Opacity = 1 };
         var changed = CardLink(photo);
         Assert.NotEqual(link, changed);  // a chat that remembers the old link's picture asks again
+        var moved = await Get(link!);  // and the old link goes to the new one, never to a card drawn for it
+        Assert.Equal(301, moved.Status);
+        Assert.Equal(changed, moved.Headers.Single(h => h.Name == "Location").Value);
+        Assert.Contains(("Cache-Control", "public, max-age=14400"), moved.Headers);
         var topRight = (await Get(changed!)).Body;
         Assert.True(PixelAt(bottomLeft, 60, 860).Red < 120);
         Assert.InRange(PixelAt(topRight, 60, 860).Red, 198, 202);  // nothing bottom left any more
@@ -195,6 +199,92 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var moved = await Get(link + "?n=2");
         Assert.Equal(301, moved.Status);
         Assert.Equal(link, moved.Headers.Single(h => h.Name == "Location").Value);
+    }
+
+    [Fact]
+    public async Task EachLanguageKeepsItsOwnCopyAndSwitchingBetweenThemDrawsNothingAgain()
+    {
+        var photo = Photo(Picture());
+        var (fr, en) = (CardLink(photo, "fr")!, CardLink(photo)!);
+        Assert.Equal(200, (await Get(fr)).Status);
+        var frCopy = Assert.Single(Copies());
+        state.Photos.Write(ME, frCopy, [1, 2, 3]);
+        Assert.Equal(200, (await Get(en)).Status);
+        Assert.Equal(2, Copies().Length);
+        Assert.Equal([1, 2, 3], (await Get(fr)).Body);  // the French copy stayed: a walk through the languages redraws nothing
+        state.DropCardCopies(ME, photo, "fr");
+        Assert.Single(Copies());
+        Assert.DoesNotContain(frCopy, Copies());
+    }
+
+    [Fact]
+    public async Task AStoredCopyIsNotReadableByItsGuessableNameOnTheGameHost()
+    {
+        var photo = Photo(Picture());
+        Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+        var copy = Assert.Single(Copies());
+        Assert.Null(state.PhotoBytes($"/photos/{ME}/{copy}", knownOnly: true));
+        Assert.Null(state.PhotoBytes($"/photos/{ME}/{copy}"));
+        var named = await server.SendAsync("GET", "gameserver.test", $"/photos/{ME}/{copy}", []);  // the game host answers it as it does a name nobody stored: no picture
+        Assert.DoesNotContain(("Content-Type", "image/jpeg"), named.Headers);
+        Assert.Equal(404, (await Get($"/photos/{ME}/{copy}")).Status);  // nor on the website's host, signed out or not
+    }
+
+    [Fact]
+    public async Task ARenameIsANewLinkAndANewCard()
+    {
+        var photo = Photo(Picture());
+        var link = CardLink(photo);
+        Assert.Equal(200, (await Get(link!)).Status);
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE accounts SET handle = 'renamed' WHERE id = ?", ME);
+        Assert.NotEqual(link, CardLink(photo));
+        Assert.Equal(301, (await Get(link!)).Status);
+    }
+
+    /// <summary>The picture's JPEG with its frame header rewritten to another size (the decoder reads that header first).</summary>
+    static byte[] Framed(byte[] jpeg, int width, int height)
+    {
+        var copy = (byte[])jpeg.Clone();
+        for (var i = 2; i < copy.Length - 9; i++)
+            if (copy[i] == 0xFF && copy[i + 1] is 0xC0 or 0xC2)
+            {
+                (copy[i + 5], copy[i + 6], copy[i + 7], copy[i + 8]) = ((byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width);
+                return copy;
+            }
+        throw new InvalidOperationException("no frame header");
+    }
+
+    [Theory]
+    [InlineData(13000, 100)]  // a side over 12000
+    [InlineData(9000, 9000)]  // over 50 megapixels
+    public async Task APictureOverTheDecodeLimitsIsServedAsItIsAndNothingIsStored(int width, int height)
+    {
+        var huge = Framed(Picture(), width, height);
+        var reply = await Get(CardLink(Photo(huge))!);
+        Assert.Equal(200, reply.Status);
+        Assert.Equal(huge, reply.Body);
+        Assert.Empty(Copies());
+    }
+
+    [Fact]
+    public async Task ALargePictureComesOutAtMostTwoThousandAndFortyEightPixelsOnItsLongestSide()
+    {
+        using var bitmap = new SKBitmap(4096, 2304);
+        bitmap.Erase(new SKColor(200, 200, 200));
+        using var image = SKImage.FromBitmap(bitmap);
+        var reply = await Get(CardLink(Photo(image.Encode(SKEncodedImageFormat.Jpeg, 90).ToArray()))!);
+        using var drawn = SKBitmap.Decode(reply.Body);
+        Assert.Equal((2048, 1152), (drawn.Width, drawn.Height));
+    }
+
+    [Fact]
+    public void CyrillicTextIsDrawnWithAFontThatHasItsGlyphs()
+    {
+        var (latin, cyrillic) = (HarvestCardPainter.Runs("Abc").Single().Face, HarvestCardPainter.Runs("Привет").Single().Face);
+        Assert.NotEqual(latin, cyrillic);
+        Assert.All("Привет", c => Assert.NotEqual((ushort)0, cyrillic.GetGlyph(c)));
+        Assert.Equal(2, HarvestCardPainter.Runs("Abc Привет").Count());
     }
 
     [Fact]

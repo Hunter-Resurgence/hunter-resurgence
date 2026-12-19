@@ -25,12 +25,18 @@ static class HarvestCardPainter
 
     // a draw holds the decoded picture in memory: two at a time, whatever the number of readers
     static readonly SemaphoreSlim Draws = new(2);
+    static readonly TimeSpan WaitForADraw = TimeSpan.FromSeconds(10);
 
-    /// <summary>The picture with the card on it, a JPEG; null for bytes that are no JPEG this reads (not a JPEG, a side over 12,000 px, over 50 megapixels). `lines` are the card's texts in order (the first is the species); the settings' mark adds the server's name.</summary>
-    public static byte[]? Draw(byte[] jpeg, HarvestCardSettings settings, IReadOnlyList<string> lines)
+    /// <summary>The picture with the card on it, a JPEG; null for bytes that are no JPEG this reads (not a JPEG, a side over 12,000 px, over 50 megapixels), and with `retry` for a draw that had to wait over 10 seconds for its turn or could not allocate (not the picture's fault: nothing is stored). `lines` are the card's texts in order (the first is the species); the settings' mark adds the server's name.</summary>
+    public static byte[]? Draw(byte[] jpeg, HarvestCardSettings settings, IReadOnlyList<string> lines, out bool retry)
     {
+        retry = false;
         if (jpeg.Length < 3 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF) return null;  // nothing else is decoded
-        Draws.Wait();
+        if (!Draws.Wait(WaitForADraw))
+        {
+            retry = true;
+            return null;
+        }
         try
         {
             using var codec = SKCodec.Create(new SKMemoryStream(jpeg));
@@ -53,8 +59,9 @@ static class HarvestCardPainter
             using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);  // a new encode carries none of the original's metadata
             return data?.ToArray();
         }
-        catch (Exception)  // SkiaSharp throws a plain Exception when it cannot allocate
+        catch (Exception e) when (e.GetType() == typeof(Exception))  // SkiaSharp throws a plain Exception when it cannot allocate: try again later; a missing native library or font is another type and reaches the error handler
         {
+            retry = true;
             return null;
         }
         finally
@@ -150,7 +157,7 @@ static class HarvestCardPainter
     static SKFont Font(SKTypeface face, float size, bool bold) => new(face, size) { Embolden = bold, Subpixel = true, Edging = SKFontEdging.SubpixelAntialias };
 
     /// <summary>The text cut into runs, each in the first Roboto subset that has the glyphs of all its characters (a character no subset has stays in the run before it, drawn as that font's missing glyph).</summary>
-    static IEnumerable<(string Run, SKTypeface Face)> Runs(string text)
+    internal static IEnumerable<(string Run, SKTypeface Face)> Runs(string text)
     {
         var faces = Faces.Value;
         SKTypeface FaceOf(int codepoint) => faces.FirstOrDefault(f => f.GetGlyph(codepoint) != 0) ?? faces[0];

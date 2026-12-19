@@ -3550,7 +3550,7 @@ public sealed partial class State
 
     /// <summary>GET &lt;PHOTO_PREFIX&gt;&lt;account id&gt;/&lt;name&gt; → the (account, name) to read, or null; the store is not asked. The URL names the account: a photo
     /// is a public picture, shown by its link without a token. Null as for a removed picture for a name the store refuses (<see cref="PhotoStores.ValidName"/>: a bad name is a 404 that reaches no store), and when that account is banned or locked (<see cref="Store.Hidden"/>),
-    /// and for an in-game avatar picture (#1782) that is not the account's avatar now, unless `viewer` is the account itself.</summary>
+    /// and for an in-game avatar picture (#1782) that is not the account's avatar now, unless `viewer` is the account itself, and for a stored harvest card copy (<see cref="CardPrefix"/>, #1962: its name is guessable; the card link opens it).</summary>
     public (long Account, string Name)? PhotoRef(string path, long? viewer = null)
     {
         var rest = path.StartsWith(PHOTO_PREFIX, StringComparison.Ordinal) ? path[PHOTO_PREFIX.Length..] : path;
@@ -3558,7 +3558,7 @@ public sealed partial class State
         if (slash < 0 || !long.TryParse(rest[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out var account))
             return null;
         var name = rest[(slash + 1)..];
-        return PhotoStores.ValidName(name) && !Store.Hidden(account) && (viewer == account || !GameAvatarName.IsMatch(name) || IsCurrentAvatar(account, name)) ? (account, name) : null;
+        return PhotoStores.ValidName(name) && !name.StartsWith(CardPrefix, StringComparison.Ordinal) && !Store.Hidden(account) && (viewer == account || !GameAvatarName.IsMatch(name) || IsCurrentAvatar(account, name)) ? (account, name) : null;
     }
 
     /// <summary>The bytes of <see cref="PhotoRef"/>'s picture; null for a refused name, a hidden or not-current one and a picture that is not stored. A store that fails throws: a failing bucket is a server error, never a missing picture.

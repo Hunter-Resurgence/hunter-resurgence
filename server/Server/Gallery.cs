@@ -231,9 +231,9 @@ public sealed partial class State
             // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
             string[] names = row[0] is string file ? [file, ThumbName(file)]
                 : row[1] is long type ? [.. Photos.List(account, $"{photoId}-{type}-").Select(p => p.Name).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n))] : [];
+            DropCardCopies(account, photoId);  // before the picture's own deletes: a delete empties the name list DropCardCopies reads
             foreach (var name in names)
                 Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes
-            DropCardCopies(account, photoId);
             return found;
         }
     }
@@ -283,7 +283,10 @@ public sealed partial class State
             return Store.Listed(owner, null) is not null && DisplayedPicture(owner, name[(slash + 1)..]) is { } original ? (200, original, true) : (404, null, false);
         }
         if (parsed && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))  // the card version of a trophy shot (#1962): the same rules as the display link
-            return Store.Listed(owner, null) is not null && CardPicture(owner, name[(slash + 1)..]) is { } card ? (200, card, true) : (404, null, false);
+        {
+            var (status, card) = Store.Listed(owner, null) is not null ? CardPicture(owner, name[(slash + 1)..]) : (404, null);
+            return (status, card, status is 200 or 301);  // 301: the body is the current link's path; 503: asked again later, kept by nobody
+        }
         if (viewer is not { } v) return (401, null, false);
         if (!parsed) return (404, null, false);
         if (owner != v && !PictureAllowed(v)) return (429, null, false);  // a refused or missing one counts too

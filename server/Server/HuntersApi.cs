@@ -1,5 +1,6 @@
 // The hunterscore board, the hunters' profiles and the minigames' boards, on the website's host: every /hunters/ route for a signed-in player only (the session cookie; a hunt page also shows his own taxidermy offers), but the organ pictures of the kill cards.
 // No board lists every player: each shows its top 100 and his own window (docs/server.md#who-sees-whom). The website's server calls them over SERVER_URL, the launcher on the public domain: the reverse proxy routes /hunters/ and the boards under /leaderboards/ here. Online only.
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using static Resurgence.Server.Replay;
@@ -218,18 +219,21 @@ public static class HuntersApi
                     return new Reply(301, [("Location", ctx.Request.Path.ToUriComponent()), ("Cache-Control", "public, max-age=14400")], [], "state");
                 var (status, bytes, isPublic) = state.WebPhoto(name, SignedIn(ctx));
                 // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (docs/deploy.md, #1290)
+                if (status == 301 && bytes is not null)  // a card link of an older key: the current one
+                    return new Reply(301, [("Location", Encoding.UTF8.GetString(bytes)), ("Cache-Control", "public, max-age=14400")], [], "state");
                 return bytes is not null
                     ? new Reply(200, [("Content-Type", "image/jpeg"), ("Cache-Control", isPublic ? "public, max-age=14400" : "no-store"), ("X-Content-Type-Options", "nosniff"), ("Content-Security-Policy", "sandbox")], bytes, "state")
                     : status switch
                     {
                         401 => SignedOut,
                         429 => Refuse(429, "rate_limited", "Too many reads: wait a minute."),
+                        503 => new Reply(503, [("Cache-Control", "no-store"), ("Retry-After", "10")], [], "state"),
                         _ => new Reply(404, [], [], "state"),
                     };
             })
             .RequireHost(game.Web).WithGroupName("game").WithTags("Hunters (web_host)")
             .WithName("WebPhoto").WithSummary("A stored photo, on the website's host")
-            .WithDescription("The photos of `GET /hunters/<handle>/gallery`: `<account id>/<name>`. A picture's card link (`card-<mac>-<lang>-<key>.jpg`, the row's `cardShare`) opens the same way and serves the picture with the owner's harvest card drawn on it (copies kept in the picture store, #1962; a query string goes to the bare link; 404 for a picture with no kill). A picture's display link (`display-<hex>.jpg`, the row's `url` and `share`) opens for anyone who has it, signed out too (#1573): the original, `Cache-Control: public, max-age=14400`, so a link preview such as Discord's embeds it; 404 for a deleted picture, a wrong name or a banned owner; a display link with a query (an older keyed link, `?n=1`) answers 301 to the bare link. "
+            .WithDescription("The photos of `GET /hunters/<handle>/gallery`: `<account id>/<name>`. A picture's card link (`card-<mac>-<lang>-<key>.jpg`, the row's `cardShare`) opens the same way and serves the picture with the owner's harvest card drawn on it (copies kept in the picture store, #1962; a query string goes to the bare link and an older key to the current link, 301; 404 for a picture with no kill; 503 when the draw cannot run now). A picture's display link (`display-<hex>.jpg`, the row's `url` and `share`) opens for anyone who has it, signed out too (#1573): the original, `Cache-Control: public, max-age=14400`, so a link preview such as Discord's embeds it; 404 for a deleted picture, a wrong name or a banned owner; a display link with a query (an older keyed link, `?n=1`) answers 301 to the bare link. "
                              + "A signed-in read of another player's stored file counts in the account's picture limit (600 a minute, separate from the profile reads; 429 `rate_limited`); a display-link read is not counted. The other names (the stored files) need the `hr_session` cookie: 401 `signed_out` without, `Cache-Control: no-store`. "
                              + "The imported avatar (`avatar.jpg`) is served to anyone, with `Cache-Control: public, max-age=14400`; so is the in-game one (`avatar-game-<photo id>.jpg`) while it is the account's avatar, else only to the account itself (`no-store`; 404 for anyone else). The game's host serves the originals to the game as before, the in-game picture too only while it is the avatar.")
             .Produces(200, contentType: "image/jpeg").Produces(401, contentType: "application/json").Produces(429, contentType: "application/json").Produces(404);
