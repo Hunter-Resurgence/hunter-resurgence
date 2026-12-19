@@ -659,11 +659,20 @@ void Admin(string[] a)
         if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
         var applyPrizes = a.Contains("--apply");
         State? loaded;
-        // the dry run is safe on the live database: nothing is created, migrated or filled, and no write lock is taken
+        // the dry run is safe on the live database: nothing is created, migrated or filled (loading may write the missing bonus-period row the server itself would write), and it is read-only from the prize step on
         try { loaded = applyPrizes ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }
         catch (InvalidOperationException e) { Die(e.Message); return; }
         if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
-        if (!applyPrizes) loaded.Store.ReadOnly();
+        if (!applyPrizes)
+        {
+            using (var con = loaded.Store.Open())
+                if (con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('competition_entries', 'competition_prizes')") is not 2L)
+                {
+                    Die("the database has no competition tables yet: start the server once with this version (it creates and fills them), then run the dry run again");
+                    return;
+                }
+            loaded.Store.ReadOnly();
+        }
         foreach (var line in loaded.CompetitionPrizes(applyPrizes)) Console.WriteLine(line);
         return;
     }
