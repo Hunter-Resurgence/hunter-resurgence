@@ -10,23 +10,26 @@ public sealed partial class State
     /// <summary>A community mission: its title is read like a mission objective's; <paramref name="Target"/> is the facts' number, before the divisor.</summary>
     sealed record CommunityDef(long Id, string Title, Rule Rule, long Target, long Gm, long Em);
 
-    readonly List<CommunityDef> community = [];
+    IReadOnlyList<CommunityDef> community = [];  // swapped whole when the event changes (SetSeasonal)
 
     /// <summary>settings.json `event_community_divisor` (at least 1): a community mission needs ceil(target / divisor).</summary>
-    public int CommunityDivisor { get; init; } = 20;
+    public int CommunityDivisor { get; set; } = 20;
 
     long Needed(CommunityDef c) => (c.Target + CommunityDivisor - 1) / CommunityDivisor;
 
-    /// <summary>The community missions of the configured event (none without an event or facts for it).</summary>
-    void LoadCommunity(Func<string, Rule> ruleOf)
+    Func<string, Rule>? communityRule;  // the mission reader's, kept from the start for an event read again (SetSeasonal)
+
+    /// <summary>The community missions of the configured event (none without an event or facts for it); <paramref name="ruleOf"/>: how a title is read, given once by <see cref="LoadMissions"/> (a local server reads no missions).</summary>
+    void LoadCommunity(Func<string, Rule>? ruleOf = null)
     {
-        if (Seasonal is null || facts.EventOf(Seasonal.Name)?["community"] is not JsonArray list)
-            return;
-        foreach (var c in list.OfType<JsonObject>())
+        if ((communityRule = ruleOf ?? communityRule) is not { } rule) return;
+        var list = new List<CommunityDef>();
+        foreach (var c in ((Seasonal is { } e ? facts.EventOf(e.Name)?["community"] as JsonArray : null) ?? []).OfType<JsonObject>())
         {
             var title = Py.Str(G(c, "title", ""));
-            community.Add(new(Py.L(c["id"]), title, ruleOf(title), Math.Max(1, (long)Num(c["target"])), (long)Num(c["gm"]), (long)Num(c["em"])));
+            list.Add(new(Py.L(c["id"]), title, rule(title), Math.Max(1, (long)Num(c["target"])), (long)Num(c["gm"]), (long)Num(c["em"])));
         }
+        community = list;
     }
 
     /// <summary>How many the players have counted together for this community mission of the event.</summary>

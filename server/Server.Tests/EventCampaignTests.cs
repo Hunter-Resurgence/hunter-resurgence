@@ -598,6 +598,22 @@ public class EventCampaignTests : StateTestBase
         Assert.Equal(change == "window" ? 7L : 5L, Campaign()["own"]!.GetValue<long>());
     }
 
+    /// <summary>The same change made in settings.json while the server runs (<see cref="State.SetSeasonal"/>) refills the table at once.</summary>
+    [Fact]
+    public void TestAWindowChangedWhileTheServerRunsRefillsTheTable()
+    {
+        state = New(40);
+        Hogs(A, 5);
+        Hogs(C, 4, at: End - 1000);
+        var before = state.CampaignLines(false)!;
+        state.SetSeasonal(new("season", "SEASON", [], Start, Start.AddSeconds(86400 + 1)));  // the end moves in: C's hogs are out
+        var after = state.CampaignLines(false)!;
+        Assert.NotEqual(before, after);
+        Assert.Equal(state.CampaignLines(true), after);
+        state.SetSeasonal(state.Seasonal);  // the same rule: no refill
+        Assert.Equal(after, state.CampaignLines(false));
+    }
+
     /// <summary>A change of the ammunition the event permits changes which hogs count: the next start refills the table without `admin ethics`.</summary>
     [Fact]
     public void TestAChangedAmmunitionListRefillsAtTheNextStart()

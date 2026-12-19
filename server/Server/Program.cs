@@ -1617,7 +1617,8 @@ async Task Serve()
     var certs = new List<X509Certificate2>();
     try
     {
-        var app = ServerApp.Build(new ServerOptions(new Replay.Game(settings.Cfg, state, settings.MirrorDir) { PageTexts = PageTexts.Load((string)settings.Cfg["page_texts_dir"]!, Console.Out) }, settings.DataDir,
+        var game = new Replay.Game(settings.Cfg, state, settings.MirrorDir) { PageTexts = PageTexts.Load((string)settings.Cfg["page_texts_dir"]!, Console.Out) };
+        var app = ServerApp.Build(new ServerOptions(game, settings.DataDir,
             Console: true, settings.TrustedProxies, settings.HostHeader, settings.MaxBodyBytes,
             AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers), k =>
         {
@@ -1642,7 +1643,7 @@ async Task Serve()
         {
             // LiveReferrals stays off until the start passes have decided and run
             state.SettingsStart = settings.Raw!.ToJsonString();  // with the bonuses in force at a decision, the settings version a kill records
-            var bonuses = new GmBonusWatch(state, settingsFile, settings.Cfg["harvest_gm_bonus"], settings.Cfg["store_sales"], settings.Cfg["referral"], (string?)settings.Cfg["game_direct_host"], settings.Cfg["mission_reward_bonus"], settings.Cfg["bug_bounty"]);
+            var bonuses = new GmBonusWatch(state, settingsFile, settings, game) { Alert = text => Alerts.Review(game.Cfg, text) };  // every setting again within 5 s of a change of the file (docs/server.md#settings-reload)
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
         }
         await app.StartAsync();

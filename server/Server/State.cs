@@ -959,14 +959,15 @@ public sealed partial class State
     /// <summary>Admin spawner entries (spawn.json), added to the connect reply.</summary>
     public readonly Spawner Spawns;
     readonly JsonArray ethicalAmmo;
-    /// <summary>The seasonal event the operator set (settings.json `event`); null: none.</summary>
-    public SeasonalEvent? Seasonal { get; }
+    /// <summary>The seasonal event the operator set (settings.json `event`); null: none. <see cref="SetSeasonal"/> changes it.</summary>
+    public SeasonalEvent? Seasonal => seasonal;
+    volatile SeasonalEvent? seasonal;
     /// <summary>settings.json `all_licenses`: every species is licensed on connect and every license item of the catalogue is owned without end
     /// (<see cref="UnlimitedLicenses"/>); it cannot be bought. Off: licenses are items like any other.</summary>
-    public bool AllLicenses { get; init; }
+    public bool AllLicenses { get; set; }
     /// <summary>settings.json `unlimited_ammo`: the connect carries the game's unlimited-ammo service, every hunt starts with every owned ammunition stack full
     /// (<see cref="RefillAmmo"/>), and no ammunition is sold (<see cref="OverOwnLimit"/>). Off: ammunition is an item like any other.</summary>
-    public bool UnlimitedAmmo { get; init; }
+    public bool UnlimitedAmmo { get; set; }
     /// <summary>A bonus period: harvests (or, for `mission_reward_bonus`, mission completions) made from `From` (Unix seconds, included) until `Until` (excluded) pay `Multiplier` times their gm$ (a mission's gm$ and em$). `Name` null: `Harvest gm$ x` (`Mission rewards x`) and the multiplier. `Community`: the event's community missions are multiplied too (a mission bonus only).</summary>
     public sealed record GmBonus(double Multiplier, double From, double Until, string? Name = null, bool Community = false);
 
@@ -1001,7 +1002,8 @@ public sealed partial class State
 
     string settingsStart = "";
 
-    /// <summary>The settings file as it was at the start (<see cref="Settings.Raw"/>, text), the part of a kill's settings version that only a restart changes; set when the server starts to serve (empty for a state made by a test). Setting it makes the version of the bonuses in force again.</summary>
+    /// <summary>The settings in force as the file's text (<see cref="Settings.Raw"/>), the part of a kill's settings version beside the bonuses: set when the server starts to serve (empty for a state made by a test) and again by
+    /// <see cref="GmBonusWatch"/> after each applied edit, with the start's values of the keys only a restart applies (the values in force, not the file's). Setting it makes the version of the bonuses in force again.</summary>
     public string SettingsStart
     {
         get => settingsStart;
@@ -1071,7 +1073,7 @@ public sealed partial class State
     /// <summary>The Increased Capacity item: each owned row adds its 10000 g to the capacity, so the connect sends one.</summary>
     const long BackpackItem = 92;
     /// <summary>settings.json `default_inventory_capacity`, in grams: what every account carries; the Increased Capacity item adds 10000 more.</summary>
-    public long InventoryCapacity { get; init; } = DefaultInventoryCapacity;
+    public long InventoryCapacity { get; set; } = DefaultInventoryCapacity;
     /// <summary>The weapon families: every weapon item of the catalogue is in exactly one, its weapon type (docs/server.md, "Weapon families"). A weapon type has one shooting skill.</summary>
     public WeaponFamilies Weapons { get; }
     /// <summary>An item's name as the mission reader compares names: lower case, no accents or apostrophes, `12GA` as `12 GA`.</summary>
@@ -1099,7 +1101,7 @@ public sealed partial class State
                  bool recount = true, bool migrate = true)
     {
         this.facts = facts ?? Facts.Default;
-        Seasonal = seasonal;
+        this.seasonal = seasonal;
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
@@ -2097,7 +2099,7 @@ public sealed partial class State
         // The decision's `Event` is the hunt's event, the fallback of its kills whose coat proves nothing (KindOf, HuntEvent): this reply's `ethical` carries that event's list (silver) for the species it names, its possessed
         // versions and its creatures, until a tutorial ends the hunt's judging by it; a species the event does not name (a roe deer) keeps its normal list, and without the event no species but the creatures
         // (`species_rules`) gets silver. So the game's hints agree with the fallback of its animals for the whole hunt
-        var sent = "";  // the event the hunt sent
+        SeasonalEvent? sent = null;  // the event the hunt sent
         var hasContent = HasSpeciesContent(account, session is null ? null : Store.LaunchOf(session));  // the launcher reported the game: it has the event's content (ClientSpecies.cs)
         if (tutorial is null)
         {
@@ -2105,16 +2107,17 @@ public sealed partial class State
             long? host = mpSession is { } game && game.Game.Host != account ? game.Game.Host : null;  // a guest's first connect takes his host's decision
             // what decides first (the hunt's own record, the host's, the player's or the host's setting), then one clock reading: the event's window is checked at the instant `event_at` records, which for a guest
             // adopting his host's decision is his own adoption time, never before the host's
-            var recorded = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault());
+            var recorded = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault(), huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
             var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
             var plays = recorded is null && hostRecorded is null && PlaysEvent(host ?? account);
             var decidedAt = Clock();
             var decision = recorded ?? hostRecorded ?? Decide(plays, clientReserve, decidedAt);
-            sent = decision.Sent;
+            sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
+            if (sent is not null) huntBlocks.TryAdd((account, Py.L(expeditionId)), sent);  // pinned at the first connect of this run that sends one: after a restart, the block in force then
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
-            if (decision.Sent != "" && Seasonal is { } seasonal && seasonal.Name == decision.Sent)
-                AddSeasonal(reply, seasonal, clientReserve, hasContent);
+            if (sent is not null)
+                AddSeasonal(reply, sent, clientReserve, hasContent);
             con.Exec("UPDATE expeditions SET event = ?, event_sent = ?, event_source = ?, event_at = ? WHERE account_id = $a AND id = ? AND event IS NULL",
                      decision.Event, decision.Sent, host is null ? "connect" : "host", decidedAt, expeditionId);
             if (con.Scalar("SELECT event FROM expeditions WHERE account_id = $a AND id = ? AND event_until IS NULL", expeditionId) is string huntEvent && facts.EventEthical(huntEvent) is { } list
@@ -2132,7 +2135,7 @@ public sealed partial class State
         if (tutorial is null)
             AddNamedAnimals(account, clientReserve + 1L, reply);
         Spawns.Apply(account, reply, TryKey(reserve, out var launched) && reserve is not null ? launched : null);
-        if (sent != "" && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
+        if (sent is not null && hasContent)  // only a game whose launcher reported the content (the connect of any other is the one without it)
             AddClientSpecies(reply, sent, clientReserve);
         return Py.DumpBytes(reply, utf8: true);  // the game draws item, lodge and location names from it, and reads a \uXXXX escape as nothing (#1395); the original sent UTF-8
     }

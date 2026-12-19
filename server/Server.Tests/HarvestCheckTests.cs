@@ -291,7 +291,7 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         var edits = 0;
         void Write(string json)
         {
-            File.WriteAllText(file, json);
+            File.WriteAllText(file, SettingsJson(json));
             File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
         }
         var log = new List<string>();
