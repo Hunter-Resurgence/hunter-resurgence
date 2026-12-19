@@ -86,6 +86,20 @@ public sealed partial class State
     internal static IEnumerable<string> CardNames(long photo, JsonObject copies) =>
         copies.Select(c => c.Value is JsonValue v && v.TryGetValue<string>(out var key) ? CardCopyName(photo, c.Key, key) : null).OfType<string>();
 
+    /// <summary><see cref="DropCardCopies"/> after an operator command has committed: a store failure is the message returned (null: dropped), never an exception that stops the command or hides what it wrote.</summary>
+    string? TryDropCardCopies(long account)
+    {
+        try
+        {
+            DropCardCopies(account);
+            return null;
+        }
+        catch (Exception e)
+        {
+            return $"the card copies of account {account} were not dropped: {e.Message} (run the command again, or change the card's settings)";
+        }
+    }
+
     /// <summary>Remove the card copies of the account's pictures (its card settings changed, an admin command changed its kills). The copies are named in the rows (`photos.card`): no store listing, and no store call when there is none.
     /// The delete of a picture removes its own (<see cref="DeletePhoto"/>), a restore its restored pictures' (<see cref="StaleNames"/>).</summary>
     public void DropCardCopies(long account)

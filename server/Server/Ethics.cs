@@ -48,6 +48,7 @@ public sealed partial class State
                 if (r[1] is long trophy)
                     mounts[trophy] = ((long)r[0], r[2] as long?);
             var cached = new Known(k => mounts.TryGetValue(k, out var m) ? m : null, k => paid.GetValueOrDefault($"CSS Reward (Animal Id: {k})"), k => paid.ContainsKey($"CSS Reward (Animal Id: {k})"));
+            var written = false;
             foreach (var killId in con.Rows("SELECT kill_id FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => (long)r[0]).ToList())
             {
                 if (JudgeKill(con, id, killId, places, cached, ruleStep, write: false) is not { } judged)
@@ -63,10 +64,12 @@ public sealed partial class State
                     con.Commit();
                     if (judged is null)
                         continue;
-                    DropCardCopies(id);  // the share link's card shows the kill's score and verdict
+                    written = true;
                 }
                 result.Add(judged);
             }
+            if (written && TryDropCardCopies(id) is { } dropFailure)
+                Console.Error.WriteLine(dropFailure);  // the share link's card shows the kill's score and verdict; the kills are committed: the run goes on
             // the closed hunts' statistics were stored under the rule of their time: a kill whose verdict flipped without a line (an unmounted doe, a kill with no score) moves them too
             if (dryRun)
                 recounted = Plus(recounted, RecountHunts(con, id, write: false));

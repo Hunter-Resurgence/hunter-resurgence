@@ -95,11 +95,7 @@ public sealed partial class State
             try
             {
                 if (apply)
-                {
                     (newKill, reopened, activated) = MoveMpHarvest(h, shooter, shooterHunt.Id, gms, gone[h.Account]);
-                    DropCardCopies(h.Account);  // the card of the picture shows the kill's hunter and facts: the harvester's pictures lose it, the shooter's get a new one
-                    DropCardCopies(shooter);
-                }
                 else
                     (reopened, activated) = MpReopened(h, gone[h.Account]);
             }
@@ -117,6 +113,11 @@ public sealed partial class State
             moved++;
             gmsStay += gms;
             yield return (apply ? "moved " : "would move ") + line + (apply ? $" (kill {newKill} of account {shooter})" : "");
+            if (apply)
+                // the move is committed: the card of the picture shows the kill's hunter and facts, so the harvester's pictures lose it and the shooter's get a new one; a store failure here is its own line, the move stands
+                foreach (var account in new[] { h.Account, shooter })
+                    if (TryDropCardCopies(account) is { } dropFailure)
+                        yield return $"  {dropFailure}";
             foreach (var (mission, was, objectives) in reopened)
             {
                 reopenedTotal += objectives.Count;

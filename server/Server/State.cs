@@ -2526,8 +2526,8 @@ public sealed partial class State
             if (!dryRun && changed.Count > 0)
                 Aggregates.Rebuild(con, id);
             con.Commit();
-            if (!dryRun && changed.Count > 0)
-                DropCardCopies(id);  // the share link's card shows the kill's score: drawn again from the new one
+            if (!dryRun && changed.Count > 0 && TryDropCardCopies(id) is { } dropFailure)
+                Console.Error.WriteLine(dropFailure);  // the share link's card shows the kill's score: drawn again from the new one; the rescore is committed, the run goes on
             result.Add((id, changed.Count, paid, gms, changed));
         }
         return result;
