@@ -542,6 +542,16 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>No hay resultados que mostrar</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competiciones en curso y próximas</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Todavía no hay competiciones.</value></data>
+  <data name="Comp.AutoEntry" xml:space="preserve"><value>No hay que apuntarse: cada captura que cumple las reglas de una competición cuenta por sí sola.</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Todavía no ha terminado ninguna competición.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Sin clasificar</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Todavía no estás clasificado. Una captura que cumpla las reglas te pone en la clasificación.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>No participaste.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Estás en el podio.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Terminaste en el podio.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>El podio empieza en {0} (puesto 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nadie tiene resultado todavía. La primera captura que cumpla las reglas se lleva el primer puesto.</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Mostrar mi puesto ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Próxima</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Tu resultado</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultado (gana el más bajo)</value></data>

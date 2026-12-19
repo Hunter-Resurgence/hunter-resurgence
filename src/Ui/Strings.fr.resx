@@ -542,6 +542,16 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Aucun résultat à afficher</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Compétitions en cours et à venir</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Aucune compétition pour le moment.</value></data>
+  <data name="Comp.AutoEntry" xml:space="preserve"><value>Rien à rejoindre : chaque récolte qui respecte les règles d'une compétition compte d'elle-même.</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Aucune compétition n'est encore terminée.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Non classé</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Vous n'êtes pas encore classé. Une récolte qui respecte les règles vous place au classement.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Vous n'avez pas participé.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Vous êtes sur le podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Vous avez terminé sur le podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Le podium commence à {0} (place 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Personne n'a encore de résultat. La première récolte qui respecte les règles prend la première place.</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Voir ma place ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>À venir</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Votre résultat</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Résultat (le plus bas gagne)</value></data>

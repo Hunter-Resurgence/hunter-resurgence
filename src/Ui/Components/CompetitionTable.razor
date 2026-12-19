@@ -3,8 +3,8 @@
         <tr>
             <th class="name">@L["Comp.Name"]</th>
             @if (Enrolled is not null) { <th>@L["Comp.Attempts"]</th><th>@L["Comp.Position"]</th> } else if (!Automatic) { <th>@L["Comp.Players"]</th> }
-            <th>@L["Comp.Starts"]</th><th>@L["Comp.Ends"]</th><th>@L["Comp.Status"]</th>
-            @if (Automatic) { <th>@L["Comp.YourPosition"]</th> } else { <th>@L["Comp.Action"]</th> }
+            @if (Automatic) { <th>@L["Comp.When"]</th><th>@L["Comp.YourPosition"]</th> }
+            else { <th>@L["Comp.Starts"]</th><th>@L["Comp.Ends"]</th><th>@L["Comp.Status"]</th><th>@L["Comp.Action"]</th> }
         </tr>
     </thead>
     <tbody>
@@ -28,10 +28,14 @@
                 <tr>
                     <td class="name">@Name(c)</td>
                     @if (!Automatic) { <td>@c.Players</td> }
-                    <td class="s">@Date(c.Start)</td><td class="s">@Date(c.End)</td><td class="s">@Status(c)</td>
-                    @if (Automatic) { <td class="s">@(c.Own is { } o ? $"{o.Rank} ({o.Value})" : c.Start > DateTime.UtcNow ? "" : L["Comp.NA"].Value)</td> }
+                    @if (Automatic)
+                    {
+                        <td class="s">@When(c)</td>
+                        <td class="s">@(c.Own is { } o ? $"{o.Rank} ({o.Value})" : c.Start > DateTime.UtcNow ? "" : L["Comp.NotRanked"].Value)</td>
+                    }
                     else
                     {
+                        <td class="s">@Date(c.Start)</td><td class="s">@Date(c.End)</td><td class="s">@Status(c)</td>
                         <td class="action">
                             @if (c.Enrolled) { <button type="button" class="btn leave" @onclick="() => OnLeave.InvokeAsync(c.Id)">@L["Comp.Deactivate"]</button> }
                             else if (c.Joinable) { <button type="button" class="btn btn-primary" @onclick="() => OnJoin.InvokeAsync(c.Id)">@L["Comp.Activate"]</button> }
@@ -61,6 +65,9 @@
     [Parameter] public EventCallback<long> OnLeave { get; set; }
 
     string Date(DateTime? d) => d is { } v ? Fmt.Clock(v, Zone, DateFormat, TimeFormat) : "";
+
+    // what the player wants to know of a server competition: when it ends, when it starts, when it ended
+    RenderFragment When(Competition c) => @<text>@L[c.Status switch { "Started" => "Comp.Ends", "Upcoming" => "Comp.Starts", _ => "Comp.StateEnded" }]<br />@Date(c.Status == "Upcoming" ? c.Start : c.End)</text>;
 
     // the server's English status words, shown in the player's language
     string Status(Competition c) => c.Status switch { "Started" => L["Comp.StatusStarted"], "Finished" => L["Comp.StatusFinished"], "Signup" => L["Comp.StatusSignup"], "Upcoming" => L["Comp.StatusUpcoming"], var s => s ?? "" };

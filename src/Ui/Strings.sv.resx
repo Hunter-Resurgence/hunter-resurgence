@@ -542,6 +542,16 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Inga resultat att visa</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Pågående och kommande tävlingar</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Det finns inga tävlingar ännu.</value></data>
+  <data name="Comp.AutoEntry" xml:space="preserve"><value>Ingen anmälan behövs: varje fällt djur som passar tävlingens regler räknas av sig självt.</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Ingen tävling har avslutats ännu.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Ej placerad</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du är inte placerad ännu. Ett fällt djur som passar reglerna sätter dig på listan.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Du deltog inte.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Du är på pallen.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du slutade på pallen.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Pallen börjar vid {0} (plats 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ingen har något resultat ännu. Det första fällda djuret som passar reglerna tar förstaplatsen.</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Visa min plats ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommande</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Ditt resultat</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultat (lägst vinner)</value></data>

@@ -542,6 +542,16 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Geen resultaten om weer te geven</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Lopende en komende wedstrijden</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Er zijn nog geen wedstrijden.</value></data>
+  <data name="Comp.AutoEntry" xml:space="preserve"><value>Je hoeft je niet aan te melden: elk geschoten dier dat past bij de regels van een wedstrijd telt vanzelf mee.</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Er is nog geen wedstrijd afgelopen.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Niet gerangschikt</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Je staat nog niet in de ranglijst. Een geschoten dier dat past bij de regels zet je erop.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Je deed niet mee.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Je staat op het podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Je eindigde op het podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Het podium begint bij {0} (plaats 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nog niemand heeft een resultaat. Het eerste geschoten dier dat past bij de regels pakt de eerste plaats.</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Mijn plaats tonen ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Komend</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Jouw resultaat</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultaat (laagste wint)</value></data>

@@ -3,6 +3,10 @@ th { padding: 8px; line-height: 20px; }
 td { padding: 10px 8px; vertical-align: top; line-height: 20px; }
 .name { text-align: left; }
 .s { font-size: 12px; white-space: nowrap; }
+.auto { table-layout: fixed; }
+.auto th:nth-child(2) { width: 26%; }
+.auto th:nth-child(3) { width: 22%; }
+.auto .s { white-space: normal; }
 .what { display: flex; gap: 14px; }
 .what ::deep .asset-slot { flex: none; }
 .what a { font-size: 14px; }

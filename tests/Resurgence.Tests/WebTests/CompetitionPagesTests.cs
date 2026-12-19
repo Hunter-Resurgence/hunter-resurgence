@@ -385,18 +385,21 @@ public sealed class CompetitionPagesTests : UiPageContext
         var cut = Render<Competitions>();
 
         Assert.Empty(cut.FindAll("h4.enrolled, .filter"));
+        Assert.Equal([T("Comp.StateOngoing"), T("Comp.StatusUpcoming")], cut.FindAll("h3.group").Select(h => h.TextContent));  // running first, the upcoming after
+        Assert.Contains(T("Comp.AutoEntry"), cut.Find("p.intro").TextContent);
         Assert.DoesNotContain(T("Comp.Tab.League"), cut.Markup);
         Assert.Contains(T("Comp.Current"), cut.Find("ul.tabs").TextContent);
-        var heads = cut.FindAll("table.all thead th").Select(h => h.TextContent);
+        var heads = cut.FindAll("table.all thead th").Select(h => h.TextContent).Distinct();
         Assert.DoesNotContain(T("Comp.Players"), heads);
         Assert.DoesNotContain(T("Comp.Action"), heads);
         Assert.Equal(T("Comp.YourPosition"), heads.Last());
         Assert.Empty(cut.FindAll("table.all button"));
         var rows = cut.FindAll("table.all tbody tr");
         Assert.Equal("4 (812.34)", rows[0].QuerySelectorAll("td").Last().TextContent);
-        Assert.Equal(T("Comp.NA"), rows[1].QuerySelectorAll("td").Last().TextContent);  // running, not ranked
-        Assert.Equal("", rows[2].QuerySelectorAll("td").Last().TextContent);            // upcoming
-        Assert.Contains(T("Comp.StatusUpcoming"), rows[2].TextContent);
+        Assert.Equal(T("Comp.NotRanked"), rows[1].QuerySelectorAll("td").Last().TextContent);  // running, not ranked
+        Assert.Equal("", rows[2].QuerySelectorAll("td").Last().TextContent);                   // upcoming
+        Assert.Contains(T("Comp.Starts"), rows[2].TextContent);
+        Assert.Contains(T("Comp.Ends"), rows[0].TextContent);
         Assert.Contains(T("Comp.Scoring.score.lowest"), rows[1].TextContent);
         Assert.Equal("/competitions/details/1000001", rows[0].QuerySelector("a")!.GetAttribute("href"));
     }
@@ -416,13 +419,15 @@ public sealed class CompetitionPagesTests : UiPageContext
         Assert.Empty(cut.FindAll("button.leave, .hero .art"));
         Assert.DoesNotContain(T("Comp.Attempts"), cut.Markup);
         Assert.DoesNotContain(T("Comp.Disclaimer"), cut.Markup);
-        Assert.Equal([T("Comp.Overview"), T("Comp.Leaderboard")], cut.FindAll("ul.tabs.pills li").Select(li => li.TextContent.Trim()));  // no history
+        Assert.Equal([T("Comp.Leaderboard"), T("Comp.Rules")], cut.FindAll("ul.tabs.pills li").Select(li => li.TextContent.Trim()));  // no history, the board first
         Assert.Contains(T("Comp.Scoring.distance.lowest"), cut.Find(".hero").TextContent);
         var stats = cut.Find("dl.stats").TextContent;
         Assert.Contains("13 m", stats);
         Assert.Contains(T("Comp.YourResult"), stats);
         Assert.DoesNotContain(T("Comp.Players"), stats);
         Assert.Single(cut.FindAll("ul.prizes img, ul.prizes .asset-slot"));  // one place has a trophy
+        Assert.DoesNotContain(T("Comp.Species", "Reindeer"), cut.Markup);   // the rules are on their own tab
+        cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000003).Add(c => c.Tab, "rules"));
         Assert.Contains(T("Comp.Species", "Reindeer"), cut.Markup);
         Assert.Contains(T("Comp.Reserves", "Hemmeldal"), cut.Markup);
         Assert.Contains(T("Comp.Coats", "Clarice"), cut.Markup);
@@ -461,7 +466,7 @@ public sealed class CompetitionPagesTests : UiPageContext
                 [new(600, 100, true, "trophy-gold", 1), new(0, 0, false, null, 2), new(0, 250, false, null, 3)], "", "", "", "", "", "", "");
         });
 
-        var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000001));
+        var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000001).Add(c => c.Tab, "rules"));
 
         var items = cut.FindAll("ul.prizes li");
         Assert.Equal(2, items.Count);  // the place that wins nothing is not listed
@@ -470,6 +475,55 @@ public sealed class CompetitionPagesTests : UiPageContext
         Assert.Equal(T("Comp.PrizeEmsGmsTrophy", 600, 100), items[0].TextContent.Trim()[1..].Trim());
         Assert.Equal(T("Comp.PrizeGms", 250), items[1].TextContent.Trim()[1..].Trim());
         Assert.Contains(T("Comp.Variant"), cut.Find("p.rule").TextContent);  // the variant of the species only
+    }
+
+    [Fact]
+    public void AnUpcomingServerCompetitionHasNoBoardAndOpensOnItsRulesWithTheEntryNote()
+    {
+        Fake(f =>
+        {
+            f.Auto = true;
+            f.Details = new(Live(1000004, "Yule Cat", "Upcoming"), false, "", null, "", 0, 0, [new(100, 0, false, null, 1)], "", "", "", "", "", "", "");
+        });
+
+        var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000004).Add(c => c.Tab, "leaderboard"));
+
+        Assert.Empty(cut.FindAll("ul.tabs.pills, table.board"));
+        Assert.Contains(T("Comp.StartsIn"), cut.Find("dl.stats").TextContent);
+        Assert.Equal(T("Comp.AutoEntry"), cut.Find("p.note").TextContent);
+        Assert.Contains(T("Comp.Species", "Reindeer"), cut.Markup);  // the rules
+    }
+
+    [Fact]
+    public void ARankedPlayerOutsideThePodiumSeesWhereTheThirdPlaceIsAndWhereTheirOwnPageIs()
+    {
+        var rows = Enumerable.Range(1, 3).Select(n => new Participant(n, "P" + n, (900 - n * 10).ToString())).ToArray();
+        Fake(f =>
+        {
+            f.Auto = true;
+            f.Participants = new(rows, 1, 3, 60);
+            f.Details = new(Live(1000001, "Top Reindeer", "Started", new(45, "500")), false, "", 45, "", 0, 0, [], "", "", "", "", "", "", "");
+        });
+
+        var far = Render<CompetitionView>(p => p.Add(c => c.Id, 1000001).Add(c => c.PageNo, 1));
+
+        Assert.Equal(T("Comp.PodiumAt", "870"), far.Find("p.note").TextContent);
+        Assert.Equal("/competitions/details/1000001/leaderboard/3", far.Find("p.mine a").GetAttribute("href"));  // place 45 is on page 3 of 20 a page
+    }
+
+    [Fact]
+    public void ARunningCompetitionWithNoRankedPlayerTellsHowToEnterAndHasAnEmptyBoard()
+    {
+        Fake(f =>
+        {
+            f.Auto = true;
+            f.Details = new(Live(1000002, "Clarice", "Started"), false, "", null, "", 0, 0, [], "", "", "", "", "", "", "");
+        });
+        var none = Render<CompetitionView>(p => p.Add(c => c.Id, 1000002));
+
+        Assert.Equal(T("Comp.NotRankedHint"), none.Find("p.note").TextContent);
+        Assert.Equal(T("Comp.BoardEmpty"), none.FindAll("p").Last().TextContent);
+        Assert.DoesNotContain(T("Comp.Participants", 0), none.Markup);
     }
 
     [Fact]

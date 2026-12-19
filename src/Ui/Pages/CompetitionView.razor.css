@@ -14,6 +14,8 @@ h4 { margin: 28px 0 8px; font-size: var(--fs-h4); line-height: 24px; font-weight
 p { margin: 0 0 6px; font-size: 14px; line-height: 20px; color: var(--text-2); }
 .prizes { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 14px; }
 .prizes li { flex: 1 1 200px; line-height: 24px; }
+.prizes li.own { padding: 4px 8px; background: var(--surface-4); color: var(--text-1); }
+.note { margin: 0 0 18px; padding: 0 26px; font-size: 14px; line-height: 20px; color: var(--text-1); }
 .medal { display: inline-block; width: 30px; margin-right: 6px; border-radius: var(--r-1); font-size: 12px; line-height: 18px; text-align: center; color: #333; background: linear-gradient(#ecc84f, #b78d1c); }
 .medal.m2 { background: linear-gradient(#ddd, #888); }
 .medal.m3 { background: linear-gradient(#b9a08f, #6e5a4c); }
@@ -35,3 +37,5 @@ p { margin: 0 0 6px; font-size: 14px; line-height: 20px; color: var(--text-2); }
 .prizes ::deep .trophy { display: block; margin: 4px 0 10px 36px; }
 .board ::deep .avatar { vertical-align: middle; margin-right: 8px; border-radius: 50%; }
 .board tr.own td { background: var(--surface-4); }
+/* the date of a result is the one thing a phone can do without */
+@media (max-width: 480px) { .board th:nth-child(4), .board td:nth-child(4) { display: none; } .board th:nth-child(1) { width: 20%; } .board th:nth-child(2) { width: 45%; } }

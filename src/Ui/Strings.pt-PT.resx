@@ -542,6 +542,16 @@
   <data name="Comp.NoResults" xml:space="preserve"><value>Sem resultados para apresentar</value></data>
   <data name="Comp.Current" xml:space="preserve"><value>Competições a decorrer e futuras</value></data>
   <data name="Comp.NoneYet" xml:space="preserve"><value>Ainda não há competições.</value></data>
+  <data name="Comp.AutoEntry" xml:space="preserve"><value>Não é preciso inscrever-te: cada abate que cumpre as regras de uma competição conta automaticamente.</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Nenhuma competição terminou ainda.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Sem classificação</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Ainda não estás classificado. Um abate que cumpra as regras coloca-te na classificação.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Não participaste.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Estás no pódio.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Terminaste no pódio.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>O pódio começa em {0} (3.º lugar).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ninguém tem resultado ainda. O primeiro abate que cumpra as regras fica com o primeiro lugar.</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Mostrar o meu lugar ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Próxima</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>O teu resultado</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultado (ganha o mais baixo)</value></data>
