@@ -35,4 +35,6 @@ public sealed class FallbackPhotoStore(IPhotoStore primary, IPhotoStore legacy) 
     }
 
     public IEnumerable<long> Accounts() => primary.Accounts().Union(legacy.Accounts());
+
+    public IEnumerable<long> CardFolders() => primary.CardFolders().Union(legacy.CardFolders());
 }

@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Partilha esta foto de troféu</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Copia o URL ou o BBCode para partilhares esta foto de troféu com os teus amigos num fórum ou nas redes sociais.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL da imagem</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Mostrar o meu cartão de abate na imagem</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>CódigoBB da imagem</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>A iniciar sessão…</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Sessão iniciada!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Os seus dados</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>O que este servidor guarda sobre si e como o eliminar.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>O que é guardado</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>A sua conta e os seus dados de jogo (caçadas, pontuações, mensagens), as suas imagens, os zips de cópia de segurança e os relatórios de problemas que envia, o seu id do Discord se o associar e dados de ligação. Os outros caçadores veem o seu nome, as suas caçadas, pontuações e imagens.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>A sua conta e os seus dados de jogo (caçadas, pontuações, mensagens), as suas imagens (e as cópias delas com o seu cartão de abate para as ligações de partilha, apagadas do nosso armazenamento com a imagem; as pré-visualizações que outros sites guardaram em cache expiram aí por si), os zips de cópia de segurança e os relatórios de problemas que envia, o seu id do Discord se o associar e dados de ligação. Os outros caçadores veem o seu nome, as suas caçadas, pontuações e imagens.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Eliminar os seus dados</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Inicie sessão, abra Restaurar a cópia de segurança e utilize Eliminar os meus dados. Elimina a sua conta, os dados de jogo, as imagens e os zips, e termina a sua sessão. Alguns registos ficam por pouco tempo ou por segurança (por exemplo, um banimento), e os seus dados saem das nossas cópias de segurança quando as antigas são eliminadas.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termos de utilização</value></data>

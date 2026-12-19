@@ -113,6 +113,11 @@ public sealed partial class State
             moved++;
             gmsStay += gms;
             yield return (apply ? "moved " : "would move ") + line + (apply ? $" (kill {newKill} of account {shooter})" : "");
+            if (apply)
+                // the move is committed: the card of the picture shows the kill's hunter and facts, so the harvester's pictures lose it and the shooter's get a new one; a store failure here is its own line, the move stands
+                foreach (var account in new[] { h.Account, shooter })
+                    if (TrySweepCards(account) is { } sweepFailure)
+                        yield return $"  {sweepFailure}";
             foreach (var (mission, was, objectives) in reopened)
             {
                 reopenedTotal += objectives.Count;
@@ -184,6 +189,8 @@ public sealed partial class State
         theirs.Exec("UPDATE harvests SET body = ? WHERE account_id = $a AND kill_id = ?", Py.Dumps(page), kill);
         Aggregates.Rebuild(con, h.Account);  // the harvester loses the kill, its shooter holds it
         Aggregates.Rebuild(con, to);
+        Store.RotateCardToken(con);  // the cards of both accounts' pictures show the kill's hunter and facts: invalid from this commit on
+        Store.RotateCardToken(theirs);
         var balance = theirs.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = 'gm'");
         theirs.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids) VALUES ($a, ?, 'gm', 0, ?, ?, '[]')",
                     (long)Clock(), balance is { } b && Dbl(b) is { } d ? d : 0.0, $"CSS Reward (Animal Id: {kill})");  // paid to the harvester: a 0 row, so that `rescore` does not pay it again

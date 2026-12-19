@@ -934,6 +934,10 @@ public sealed class Store
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('photos') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE photos ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS photos_taker ON photos (taker) WHERE taker IS NOT NULL");
+        // additive column (#1962), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the account's card token, a random value (NULL: none yet) that is part of the name of every
+        // drawn card copy of the share links and is replaced whenever the copies are dropped (State.DropCardCopies), so a copy of before is never served again and a draw that began before the drop can only store a name nothing asks for
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'card_token'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN card_token TEXT");
         // schema 53 (#1124), guarded by the column and not by the version (every start), like the steps above: `picked` is 1 on a harvest another member picked up that State.CreditHarvest stored for the member who shot the
         // animal; the missions' objectives that ask for a harvest never count it, when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'")! == 0)
@@ -1292,6 +1296,29 @@ public sealed class Store
         using var con = Open();
         return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string) ?? HarvestCardSettings.Default;
     }
+
+    /// <summary>The account's card token (<see cref="RotateCardToken"/>): "0" for an account that has none yet, null for an account that is not there.</summary>
+    public string? CardToken(long id)
+    {
+        using var con = Open();
+        return con.Rows("SELECT card_token FROM accounts WHERE id = ?", id).FirstOrDefault() is { } row ? row[0] as string ?? "0" : null;
+    }
+
+    /// <summary>Give the account a new random card token: every drawn copy of its cards, which has the old one in its name, is no longer asked for. Random and not counted: a database restored to an older state brings back that state's token,
+    /// whose copies were drawn from the facts of that state (every change of them rotates it), never a token that later facts used.</summary>
+    public string RotateCardToken(long id)
+    {
+        using var con = Open();
+        var token = NewCardToken();
+        con.Exec("UPDATE accounts SET card_token = ? WHERE id = ?", token, id);
+        return token;
+    }
+
+    /// <summary>The same inside the transaction of a command that changes what a card shows (a kill, its score, a picture's kill): the old token and the change end together, so no stop in between leaves a card of the old facts asked for.
+    /// `con` is the account's (`$a`).</summary>
+    public void RotateCardToken(Db con) => con.Exec("UPDATE accounts SET card_token = ? WHERE id = $a", NewCardToken());
+
+    static string NewCardToken() => Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
 
     /// <summary>Keeps the account's card; null goes back to the default one. The one place a card is written: whatever caches a drawn copy of it drops it here.</summary>
     public void SetHarvestCard(long id, HarvestCardSettings? card)
