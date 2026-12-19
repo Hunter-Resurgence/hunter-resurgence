@@ -109,7 +109,7 @@ public class JudgingContextTests : StateTestBase
     {
         var s = Hunt(5);
         var file = Path.Combine(tmp, "settings.json");
-        File.WriteAllText(file, """{"harvest_gm_bonus": {"multiplier": 2, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}}""");
+        File.WriteAllText(file, SettingsJson("""{"harvest_gm_bonus": {"multiplier": 2, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}}"""));
         Assert.Null(s.GmDecision(s.Clock()).Settings);
         var watch = new GmBonusWatch(s, file, null) { Log = _ => { } };
         watch.Check();
@@ -143,7 +143,7 @@ public class JudgingContextTests : StateTestBase
         s.LoadHarvestGmBonuses(loaded.Cfg["harvest_gm_bonus"]);
         var atStart = s.GmDecision(s.Clock()).Settings;
         Assert.NotNull(atStart);
-        new GmBonusWatch(s, file, loaded.Cfg["harvest_gm_bonus"]) { Log = _ => { } }.Check();  // the file the server started with: the bonus in force is the one it read
+        new GmBonusWatch(s, file, loaded) { Log = _ => { } }.Check();  // the file the server started with: the bonus in force is the one it read
         Assert.Equal(atStart, s.GmDecision(s.Clock()).Settings);
     }
 
@@ -301,12 +301,12 @@ public class JudgingContextTests : StateTestBase
         var file = Path.Combine(tmp, "settings.json");
         var watch = new GmBonusWatch(s, file, null) { Log = _ => { } };
         string? Stamp() => s.GmDecision(s.Clock()).Settings;
-        File.WriteAllText(file, """{"harvest_gm_bonus": {"multiplier": 2, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}, "mission_reward_bonus": {"multiplier": 0, "until": "2031-03-31T00:00:00Z"}}""");
-        watch.Check();  // the bonus is applied, the mission bonus (a multiplier of 0) refused
+        File.WriteAllText(file, SettingsJson("""{"harvest_gm_bonus": {"multiplier": 2, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}}"""));
+        watch.Check();  // the bonus is applied
         var applied = Stamp();
         Assert.NotNull(applied);
-        File.WriteAllText(file, """{"harvest_gm_bonus": {"multiplier": 0, "until": "2031-03-31T00:00:00Z"}, "mission_reward_bonus": {"multiplier": 3, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}}""");
-        watch.Check();  // the other way round: the mission bonus is applied, the harvest bonus refused and the one in force stays
+        File.WriteAllText(file, SettingsJson("""{"harvest_gm_bonus": {"multiplier": 0, "until": "2031-03-31T00:00:00Z"}, "mission_reward_bonus": {"multiplier": 3, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}}"""));
+        watch.Check();  // a wrong harvest bonus beside a good mission bonus: the file is refused whole, the version in force stays
         Assert.Equal(applied, Stamp());
         Kill(s, 401, "K1", 14);
         var kill = KillContext(s, 401)!;
