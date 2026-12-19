@@ -552,6 +552,8 @@
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Sijoituit palkintopallille.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Palkintopallin raja on {0} (sija 3).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Kenelläkään ei ole vielä tulosta. Ensimmäinen sääntöihin sopiva saalis voittaa ensimmäisen sijan.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Kukaan ei osallistunut.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Sinä</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Näytä oma sijani ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Tuleva</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Tuloksesi</value></data>

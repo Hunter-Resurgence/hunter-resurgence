@@ -15,6 +15,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         public Page<Competition> Previous = new([], 1, 1);
         public CompetitionDetails? Details;
         public Page<Participant> Participants = new([], 1, 1);
+        public Dictionary<int, Page<Participant>> ParticipantPages = [];  // a page asked for by number, else Participants
         public List<HistoryMonth> History = [];
         public List<Competition> League = [];
         public List<Enrolled> LeagueMine = [];
@@ -28,7 +29,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         public Task<IReadOnlyList<Competition>> UpcomingAsync(int? species) { Calls.Add("upcoming " + species); return Task.FromResult<IReadOnlyList<Competition>>(Upcoming); }
         public Task<Page<Competition>> PreviousAsync(int page) { Calls.Add("previous " + page); return Task.FromResult(Previous); }
         public Task<CompetitionDetails?> DetailsAsync(long id) => Task.FromResult(Details);
-        public Task<Page<Participant>> ParticipantsAsync(long id, int page) { Calls.Add("participants " + page); return Task.FromResult(Participants); }
+        public Task<Page<Participant>> ParticipantsAsync(long id, int page) { Calls.Add("participants " + page); return Task.FromResult(ParticipantPages.GetValueOrDefault(page) ?? Participants); }
         public Task<IReadOnlyList<HistoryMonth>> HistoryAsync(long id) => Task.FromResult<IReadOnlyList<HistoryMonth>>(History);
         public Task<Result> JoinAsync(long id) { Calls.Add("join " + id); return Task.FromResult(Answer); }
         public Task<Result> LeaveAsync(long id) { Calls.Add("leave " + id); return Task.FromResult(Answer); }
@@ -523,8 +524,78 @@ public sealed class CompetitionPagesTests : UiPageContext
         var none = Render<CompetitionView>(p => p.Add(c => c.Id, 1000002));
 
         Assert.Equal(T("Comp.NotRankedHint"), none.Find("p.note").TextContent);
-        Assert.Equal(T("Comp.BoardEmpty"), none.FindAll("p").Last().TextContent);
+        Assert.Equal(T("Comp.BoardEmpty"), none.Find("p.empty").TextContent);
         Assert.DoesNotContain(T("Comp.Participants", 0), none.Markup);
+    }
+
+    static Competition Over(long id, string name, Standing? own = null) =>
+        new(id, name, "board", ["Reindeer"], "", null, 0, DateTime.UtcNow.AddDays(-10), DateTime.UtcNow.AddDays(-1), "Finished", false, Rule: Rule(), Own: own);
+
+    [Fact]
+    public void AnEndedCompetitionShowsItsEndDateAndTheFinisherOnThePodium()
+    {
+        Fake(f =>
+        {
+            f.Auto = true;
+            f.Details = new(Over(1000006, "Fox Cup", new(2, "700")), false, "", 2, "700", 0, 0, [new(100, 0, false, null, 2)], "", "", "", "", "", "", "");
+        });
+        var podium = Render<CompetitionView>(p => p.Add(c => c.Id, 1000006));
+
+        Assert.Equal(T("Comp.FinishedOnPodium"), podium.Find("p.note").TextContent);
+        Assert.DoesNotContain(T("Comp.EndsIn"), podium.Find("dl.stats").TextContent);
+        Assert.Contains(T("Comp.StateEnded"), podium.Find("dl.stats dt").TextContent);
+        Assert.Equal("true", podium.Find("ul.prizes li.own").GetAttribute("aria-current"));
+        Assert.Equal(T("Comp.You"), podium.Find("ul.prizes li.own .you").TextContent);
+    }
+
+    [Fact]
+    public void AnEndedCompetitionTheNonEntrantDidNotTakePartInHasAnEndedEmptyBoardAndNoOwnPrize()
+    {
+        Fake(f =>
+        {
+            f.Auto = true;
+            f.Details = new(Over(1000009, "Moose Cup"), false, "", null, "", 0, 0, [new(100, 0, false, null, 1)], "", "", "", "", "", "", "");
+        });
+        var none = Render<CompetitionView>(p => p.Add(c => c.Id, 1000009));
+
+        Assert.Equal(T("Comp.DidNotTake"), none.Find("p.note").TextContent);
+        Assert.Equal(T("Comp.BoardEmptyEnded"), none.Find("p.empty").TextContent);
+        Assert.Empty(none.FindAll("ul.prizes li.own, ul.prizes .you"));
+    }
+
+    [Fact]
+    public void ARankedPlayerOnPageTwoSeesThePodiumFromPageOneAndNoLinkToThePageTheyAreOn()
+    {
+        var first = Enumerable.Range(1, 20).Select(n => new Participant(n, "P" + n, (900 - n * 10).ToString())).ToArray();
+        var second = Enumerable.Range(21, 5).Select(n => new Participant(n, n == 23 ? "Me" : "P" + n, (900 - n * 10).ToString())).ToArray();
+        var f = Fake(f =>
+        {
+            f.Auto = true;
+            f.ParticipantPages = new() { [1] = new(first, 1, 2, 25), [2] = new(second, 2, 2, 25) };
+            f.Details = new(Live(1000007, "Fox Sprint", "Started", new(23, "670")), false, "", 23, "670", 0, 0, [], "", "", "", "", "", "", "");
+        });
+
+        var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000007).Add(c => c.PageNo, 2));
+
+        Assert.Equal(T("Comp.PodiumAt", "870"), cut.Find("p.note").TextContent);
+        Assert.Equal(["participants 1", "participants 2"], f.Calls);  // two reads, the first of them the cached podium page
+        Assert.Empty(cut.FindAll("p.mine"));
+        Assert.Equal("own", cut.Find("table.board tr[aria-current]").ClassName);
+    }
+
+    [Fact]
+    public void AnUnknownTabOpensTheServersDefaultTabAndHighlightsIt()
+    {
+        Fake(f =>
+        {
+            f.Auto = true;
+            f.Details = new(Live(1000001, "Top Reindeer", "Started"), false, "", null, "", 0, 0, [], "", "", "", "", "", "", "");
+        });
+
+        var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000001).Add(c => c.Tab, "nonsense"));
+
+        Assert.Equal(T("Comp.Leaderboard"), cut.Find("ul.tabs.pills li.active").TextContent);
+        Assert.Contains(T("Comp.BoardEmpty"), cut.Markup);
     }
 
     [Fact]

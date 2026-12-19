@@ -552,6 +552,8 @@
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Skončil jsi na stupních vítězů.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Stupně vítězů začínají na {0} (3. místo).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Zatím nemá nikdo výsledek. První úlovek, který odpovídá pravidlům, získá první místo.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nikdo se nezúčastnil.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Ty</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Ukázat moje umístění ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Nadcházející</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Tvůj výsledek</value></data>

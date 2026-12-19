@@ -57,7 +57,7 @@
     {
         case "leaderboard":
             @if (participants.Count > 0 || rule is null) { <h3>@L["Comp.Participants", total]</h3> }
-            @if (participants.Count == 0) { <p class="empty">@L[rule is null ? "Comp.NoResults" : "Comp.BoardEmpty"]</p> }
+            @if (participants.Count == 0) { <p class="empty">@L[rule is null ? "Comp.NoResults" : ended ? "Comp.BoardEmptyEnded" : "Comp.BoardEmpty"]</p> }
             else
             {
                 @if (rule is not null && d.Position is { } mine && participants.All(p => p.Position != mine)) { <p class="mine"><a href="@(root + Id + "/leaderboard/" + ((mine - 1) / ICompetitionsService.ParticipantsPageSize + 1))">@L["Comp.ShowMine", mine]</a></p> }
@@ -145,7 +145,7 @@
     bool league => Nav.ToBaseRelativePath(Nav.Uri).StartsWith("community", StringComparison.OrdinalIgnoreCase);
     string root => league ? "/community-league/" : "/competitions/details/";
     // the server's competitions open on their board, or on the rules while nothing has started (there is no board yet)
-    string? tab => rule is not null && upcoming ? "rules" : Tab ?? (PageNo is not null || rule is not null ? "leaderboard" : null);
+    string? tab => rule is not null ? upcoming || Tab == "rules" ? "rules" : "leaderboard" : Tab ?? (PageNo is not null ? "leaderboard" : null);
 
     bool upcoming => d!.Competition.Start > DateTime.UtcNow;
     bool ended => rule is not null && d!.Competition.End is { } end && end <= DateTime.UtcNow;
@@ -180,7 +180,7 @@
                 {
                     var (prize, place) = (d.Prizes[i], d.Prizes[i].Place > 0 ? d.Prizes[i].Place : i + 1);
                     if (rule is not null && prize is { Ems: 0, Gms: 0, Trophy: false }) continue;  // a place that wins nothing is not listed
-                    <li class="@(rule is not null && d.Position == place ? "own" : "")"><span><span class="medal m@(place)">@place</span> @PrizeText(prize)</span>@if (prize.Image is { } trophy) { <AssetSlot Name="@trophy" Width="64" Height="64" Class="trophy" Alt="@L["Comp.Trophy"]" /> }</li>
+                    <li class="@(rule is not null && d.Position == place ? "own" : "")" aria-current="@(rule is not null && d.Position == place ? "true" : null)"><span><span class="medal m@(place)">@place</span> @PrizeText(prize)@if (rule is not null && d.Position == place) { <b class="you">@L["Comp.You"]</b> }</span>@if (prize.Image is { } trophy) { <AssetSlot Name="@trophy" Width="64" Height="64" Class="trophy" Alt="@L["Comp.Trophy"]" /> }</li>
                 }
             </ul>
         }
@@ -235,9 +235,9 @@
     async Task Load()
     {
         d = await Service.DetailsAsync(Id);
-        var p = await Service.ParticipantsAsync(Id, PageNo ?? 1);
-        (participants, page, pages, total) = (p.Rows, p.Number, p.Pages, p.Total);
-        top = p.Number == 1 ? p.Rows : (await Service.ParticipantsAsync(Id, 1)).Rows;
+        var first = await Service.ParticipantsAsync(Id, 1);  // the podium is read from page 1, which the service keeps; asking for it first makes every later page one read
+        var p = PageNo is > 1 ? await Service.ParticipantsAsync(Id, PageNo.Value) : first;
+        (participants, page, pages, total, top) = (p.Rows, p.Number, p.Pages, p.Total, first.Rows);
         history = await Service.HistoryAsync(Id);
     }
 

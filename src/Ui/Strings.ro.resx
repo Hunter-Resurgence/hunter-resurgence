@@ -552,6 +552,8 @@
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Ai terminat pe podium.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Podiumul începe de la {0} (locul 3).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Încă nimeni nu are un rezultat. Prima captură care respectă regulile ia primul loc.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nimeni nu a participat.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Tu</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Arată-mi locul ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Viitoare</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Rezultatul tău</value></data>

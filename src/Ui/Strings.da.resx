@@ -552,6 +552,8 @@
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du sluttede på podiet.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Podiet starter ved {0} (plads 3).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ingen har et resultat endnu. Det første nedlagte dyr, der passer til reglerne, tager førstepladsen.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ingen deltog.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Du</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Vis min placering ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommende</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Dit resultat</value></data>

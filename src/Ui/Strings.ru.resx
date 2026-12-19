@@ -552,6 +552,8 @@
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Вы финишировали на подиуме.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Подиум начинается с {0} (3-е место).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Пока ни у кого нет результата. Первый трофей, подходящий под правила, займёт первое место.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Никто не участвовал.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Вы</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Показать моё место ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Предстоит</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Ваш результат</value></data>

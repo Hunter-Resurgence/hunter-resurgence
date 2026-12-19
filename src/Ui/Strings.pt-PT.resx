@@ -552,6 +552,8 @@
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Terminaste no pódio.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>O pódio começa em {0} (3.º lugar).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ninguém tem resultado ainda. O primeiro abate que cumpra as regras fica com o primeiro lugar.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ninguém participou.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Tu</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Mostrar o meu lugar ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Próxima</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>O teu resultado</value></data>

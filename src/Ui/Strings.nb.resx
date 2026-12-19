@@ -552,6 +552,8 @@
   <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du endte på pallen.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Pallen starter på {0} (plass 3).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ingen har resultat ennå. Den første fellingen som passer til reglene tar førsteplassen.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ingen deltok.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Du</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Vis min plassering ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommende</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Ditt resultat</value></data>
