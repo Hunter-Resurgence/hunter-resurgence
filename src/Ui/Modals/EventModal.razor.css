@@ -67,3 +67,11 @@ h2.title { font-size: 28px; line-height: 1.3; text-align: center; }
 .row.own a, .row.own .count { font-weight: 700; color: #222; }
 .rank { margin: 8px 0 0; font-size: 14px; color: #444; }
 .items p { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }
+.comp { display: flex; flex-direction: column; gap: 6px; margin-block-start: 12px; }
+.comp h3 { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 400; }
+.comp .place { margin: 0; font-size: 14px; line-height: 1.45; font-weight: 700; color: #222; }
+.top { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.top li { display: grid; grid-template-columns: 3ch 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 0 8px; font-size: 14px; }
+.top .n { text-align: center; font-variant-numeric: tabular-nums; color: #444; }
+.top .count { text-align: end; font-variant-numeric: tabular-nums; color: #444; }
+.top ::deep .avatar { display: block; box-sizing: border-box; inline-size: 40px !important; block-size: 40px !important; border-radius: 50%; object-fit: cover; }

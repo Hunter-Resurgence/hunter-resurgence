@@ -3345,6 +3345,16 @@ public sealed partial class State
         return page;
     }
 
+    /// <summary>The coat number a harvest is stored with: the spawn's, except where the game's own layer table reports a wrong one (#1952), which its base texture corrects: the Dall sheep's normal look (`dall_sheep_dif.dds`) is
+    /// coat 0 and the look with no texture name 1 (the game swaps them); the wild boar's tset4 look is coat 3 (the game gives it tset2's 1). A sighting has no base texture and keeps the game's number; stored harvests are not migrated.</summary>
+    static JsonNode? CoatOf(JsonObject e3, JsonObject spawn) => (Py.IsNum(e3["extended_species"]) ? Py.L(e3["extended_species"]) : -1, e3["base_texture"] is JsonValue t && t.TryGetValue<string>(out var name) ? name.ToLowerInvariant() : null) switch
+    {
+        (41, "dall_sheep_dif.dds") => 0,
+        (41, "") => 1,
+        (10, "wild_boar_tset4_dif.dds") => 3,
+        _ => C(spawn["texture"]),
+    };
+
     JsonObject HarvestPageOf(JsonObject e3, JsonObject spawn, JsonNode? expeditionId, JsonNode? reserveId, JsonNode? score, string? scoreType) => new()
     {
         // ponytail: source of `holed` unknown
@@ -3355,7 +3365,7 @@ public sealed partial class State
         ["score"] = Py.Truthy(score) ? C(score) : 0, ["score_type"] = string.IsNullOrEmpty(scoreType) ? "" : scoreType,
         ["species"] = C(e3["extended_species"]),
         ["species_define"] = C(Lookup(species, e3["extended_species"])?["define"]), ["taxidermized"] = false,
-        ["texture_id"] = C(spawn["texture"]),
+        ["texture_id"] = CoatOf(e3, spawn),
         ["timestamp"] = DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"),
         ["weight"] = C(spawn["weight_grams"]),
     };

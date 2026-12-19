@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Lestvica</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Tvoje mesto: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Še nisi na lestvici.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Tekmovanja</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Konča se {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Začne se {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Tvoje mesto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misije</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svinj</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Lovi živali dogodka v katerem koli njegovem revirju, sam ali s prijatelji. Vsak ulov šteje za vso skupnost. Doseži {0} ulovov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
@@ -517,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Nagrade</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofeja</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ in trofeja</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ in {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ in trofeja</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ in trofeja</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Pravila in pogoji</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Živali: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezervati: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>samo različica dogodka</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Opis</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Orožje</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Točkovanje</value></data>
@@ -533,6 +540,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Igralec</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Rezultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Ni rezultatov za prikaz</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Potekajoča in prihajajoča tekmovanja</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Tekmovanj še ni.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Prihajajoče</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Tvoj rezultat</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Rezultat (zmaga najnižji)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Datum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Poljubno</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Dlaka: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Spol: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Samec</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Samica</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Poljubno orožje</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Samo: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Ni dovoljeno: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>loki</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>samostreli</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>puške</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>šibrenice</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pištole</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>kapsulne puške</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Najvišji rezultat</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Najnižji rezultat</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Najtežja žival</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Najlažja žival</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Najdaljši strel</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Najbližji strel</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Vsota tvojih {0} najboljših ulovov.</value></data>
   <data name="League.Title" xml:space="preserve"><value>SKUPNOSTNA LIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Dobrodošli v skupnostni ligi Hunter Resurgence, ki bo nadomestila naš dosedanji format vikend tekmovanj.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Vsak petek lovi drugo žival v določenem rezervatu (živali, uplenjene zunaj tega rezervata, se ne štejejo). Za oddajo rezultata imaš cel teden in 7 poskusov. Tekmovanje aktiviraš in deaktiviraš kot običajno. V tednu, ko se lovi določena žival, so vsa redna tekmovanja, namenjena tej živali, ustavljena. In ja, akcije zdaj trajajo cel teden. Nagrade posameznega ligaškega tekmovanja bodo enake nagradam vikend tekmovanj, ki jih nadomeščajo.</value></data>

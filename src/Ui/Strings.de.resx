@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Bestenliste</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Dein Rang: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Du hast noch keinen Rang.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Wettbewerbe</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Endet {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Beginnt {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Dein Platz: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missionen</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} Schweine</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Erlege die Tiere des Events in jedem seiner Reviere, allein oder mit Freunden. Jeder Abschuss zählt für die ganze Community. Erreiche {0} Abschüsse, um dich für die Community-Preise zu qualifizieren, die am Ende des Events vergeben werden.</value></data>
@@ -517,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Preise</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trophäe</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ und eine Trophäe</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ und {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ und eine Trophäe</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ und eine Trophäe</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Regeln und Bedingungen</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Wildart: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Reviere: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>nur die Event-Variante</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Beschreibung</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Waffen</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Bewertung</value></data>
@@ -533,6 +540,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Spieler</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Ergebnis</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Keine Ergebnisse vorhanden</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Laufende und kommende Wettbewerbe</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Es gibt noch keine Wettbewerbe.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Bevorstehend</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Dein Ergebnis</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Ergebnis (der niedrigste gewinnt)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Datum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Beliebig</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Fellfarben: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Geschlecht: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Männlich</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Weiblich</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Beliebige Waffe</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Nur {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Keine {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>Bögen</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>Armbrüste</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>Gewehre</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>Flinten</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>Handfeuerwaffen</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>Vorderlader</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Höchste Punktzahl</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Niedrigste Punktzahl</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Schwerstes Tier</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Leichtestes Tier</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Weitester Schuss</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Kürzester Schuss</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Summe deiner {0} besten Erlegungen.</value></data>
   <data name="League.Title" xml:space="preserve"><value>COMMUNITY-LIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Willkommen in der Hunter-Resurgence-Community-Liga, die unser bisheriges Wochenend-Wettbewerbsformat ersetzt.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Jeden Freitag wird im zugewiesenen Revier ein anderes Tier bejagt (Tiere, die außerhalb dieses Reviers erlegt werden, zählen nicht). Sie haben eine volle Woche und 7 Jagdrunden, um einen Beitrag einzureichen. Der Wettbewerb wird wie gewohnt aktiviert und deaktiviert. In der Woche, in der ein Tier bejagt wird, sind alle regulären Wettbewerbe zu diesem Tier ausgesetzt. Und ja, Angebote laufen jetzt eine volle Woche lang. Die Belohnungen pro Liga-Wettbewerb entsprechen denen der Wochenend-Wettbewerbe, die sie ersetzen.</value></data>

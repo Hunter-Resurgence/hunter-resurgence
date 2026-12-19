@@ -180,4 +180,26 @@ public class ServerSeasonalEventsServiceTests
         var result = await Make(new Fake(_ => Json(HttpStatusCode.BadRequest, "{}"))).SetAsync(false);
         Assert.Equal((false, "Events.Failed"), (result.Ok, result.Error));
     }
+
+    [Fact]
+    public async Task ThePanelsCompetitionsHaveTheOwnPlaceTheTopRowsAndTheirUnits()
+    {
+        const string body = """
+            {"name":"e","title":"E","start":1,"end":2,"missions":[],"items":[],"competitions":[
+              {"id":1000001,"name":"Heavy","state":"running","from":1700000000,"until":4000000000,"metric":"weight","order":"highest","own":{"rank":2,"value":612.4},
+               "top":[{"rank":1,"handle":"Ann","avatar":"https://site.test/images/avatars/256/12.png","value":655.1},{"rank":2,"handle":"Me","avatar":null,"value":612.4}]},
+              {"id":1000002,"name":"Later","state":"upcoming","from":3900000000,"until":4000000000,"metric":"distance","order":"lowest","own":null,"top":[]}]}
+            """;
+
+        var panel = (await Make(new Fake(_ => Json(HttpStatusCode.OK, body))).PanelAsync())!;
+
+        var (running, upcoming) = (panel.Competitions![0], panel.Competitions[1]);
+        Assert.Equal((true, new Standing(2, "612.4 kg")), (running.Running, running.Own));
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(4_000_000_000), running.Until);
+        Assert.Equal([new EventTop(1, "Ann", "avatar-12", "655.1 kg"), new EventTop(2, "Me", Avatars.Default, "612.4 kg")], running.Top);
+        Assert.False(upcoming.Running);
+        Assert.Null(upcoming.Own);
+        Assert.Empty(upcoming.Top);
+        Assert.Empty((await Make(new Fake(_ => Json(HttpStatusCode.OK, """{"name":"e","start":1,"end":2}"""))).PanelAsync())!.Competitions!);
+    }
 }
