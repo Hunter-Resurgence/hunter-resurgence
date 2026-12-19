@@ -1012,6 +1012,9 @@ public sealed class Store
         // joiner has none), so the hunt history names its start a tent as the host's does (NULL: every other hunt, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'host_tent'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN host_tent INTEGER");
+        // #2000, the same: `hand` of a hunt a launch opened, as `events.hand` (State.HandOf): 1 started in a multiplayer session, 0 not; NULL, a hunt the game opened itself, or one an older server stored (the rule before)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'hand'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN hand INTEGER");
         // additive column (#1447), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the launcher version (numeric core, `0.50.1`) of the User-Agent of the
         // `POST /auth/launch` that opened the hunt (NULL: a start the game made itself, a browser's or no User-Agent, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'launcher'")! == 0)

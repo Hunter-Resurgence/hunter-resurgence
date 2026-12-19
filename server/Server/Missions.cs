@@ -692,11 +692,11 @@ public sealed partial class State
 
     /// <summary>A hunt starts at location `lodge` (Launch/start, inside its transaction): what a single-hunt mission had done is forgotten, then the
     /// `Start at ...` objectives of the lodge are met (also by entering the lodge in a hunt: <see cref="StartedBy"/>). update 15 goes into `pending`.</summary>
-    void MissionLaunch(Db con, long? lodge)
+    void MissionLaunch(Db con, long? lodge, bool inSession)
     {
         if (missions.Count == 0 && dailies.Count == 0 && community.Count == 0)
             return;
-        var hand = con.Account is { } me && games.SnapshotOf(me) is not null ? Hand.Session : Hand.Own;  // a hunt that opens a session or joins one: no `Start at` objective of a single-player mission
+        var hand = inSession ? Hand.Session : Hand.Own;
         EnsureMissions(con);
         foreach (var (id, (state, done)) in MissionRows(con))
             if (state == 2 && done.Count > 0 && missions.TryGetValue(id, out var m) && m.SingleExpedition)

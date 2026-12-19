@@ -64,9 +64,9 @@ public sealed partial class State
 
     /// <summary>The hunts that began at event `from` or later, in order, with the first event of each and the lodge it started at: null for a hunt started from a tent (one's own or the host's), which is recorded at the
     /// reserve's first location, a lodge it did not start at (#1386).</summary>
-    static IEnumerable<(long At, long? Lodge)> LodgeHunts(Db con, long from) =>
-        con.Rows("SELECT first_event, CASE WHEN tent IS NULL AND host_tent IS NULL THEN location_id END FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) >= ? ORDER BY id", from)
-            .Select(r => (At: r[0] as long? ?? 0, Lodge: r[1] as long?));
+    static IEnumerable<(long At, long? Lodge, Hand Hand)> LodgeHunts(Db con, long from) =>
+        con.Rows("SELECT first_event, CASE WHEN tent IS NULL AND host_tent IS NULL THEN location_id END, hand FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) >= ? ORDER BY id", from)
+            .Select(r => (At: r[0] as long? ?? 0, Lodge: r[1] as long?, Hand: HandOf(null, r[2])));  // `expeditions.hand` as `events.hand`: a hunt started in a session (#2000)
 
     /// <summary>Does the rule wait for a `Start at ...` objective: is it ordered after one (every objective before it, or the one its `After` names)? The heartbeat holds it back until the start is met; no other objective, an
     /// unordered one or one that waits for an arrival only (`After visiting ...`), is held back by it.</summary>
@@ -83,7 +83,7 @@ public sealed partial class State
             var entered = events.Where(h => h.Id > after && h.Arrival is { } a && StartedBy(o.Rule, a) && Counts(o.Rule, h.Hand)).Select(h => (long?)h.Id).FirstOrDefault();
             if (entered is not { } at)
                 continue;
-            var started = LodgeHunts(con, after).Where(x => StartsAt(o.Rule, x.Lodge)).Select(x => (long?)x.At).FirstOrDefault();
+            var started = LodgeHunts(con, after).Where(x => StartsAt(o.Rule, x.Lodge) && Counts(o.Rule, x.Hand)).Select(x => (long?)x.At).FirstOrDefault();
             if (started is not { } hunt || at < hunt)
                 floor = Math.Max(floor, at);
         }
@@ -550,7 +550,7 @@ public sealed partial class State
                 Kind.Arrive => Entered(from).Where(e => ArrivesAt(p.Rule, e.Arrival) && Counts(p.Rule, e.Hand)).Select(e => (long?)e.Id).FirstOrDefault(),
                 Kind.Start => new[]  // the hunt that started at the lodge, or the lodge entered in a hunt, whichever came first
                 {
-                    LodgeHunts(con, from).Where(x => StartsAt(p.Rule, x.Lodge)).Select(x => (long?)x.At).FirstOrDefault(),
+                    LodgeHunts(con, from).Where(x => StartsAt(p.Rule, x.Lodge) && Counts(p.Rule, x.Hand)).Select(x => (long?)x.At).FirstOrDefault(),
                     Entered(from).Where(e => StartedBy(p.Rule, e.Arrival) && Counts(p.Rule, e.Hand)).Select(e => (long?)e.Id).FirstOrDefault(),
                 }.Min(),
                 _ => null,

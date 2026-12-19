@@ -913,6 +913,23 @@ public class MpHarvesterObjectiveTests : MissionTestBase
     }
 
     [Fact]
+    public void TestAHuntStartedInASessionIsNoStartOfASinglePlayerMissionWhenTheMissionsAreCheckedAgain()
+    {
+        Setup("""
+            {"missions": [{"id": 1, "title": "Travel", "singleplayer": true, "dependencies": [], "rewards": [{"text": "10 gm$"}], "objectives": [
+              {"id": 0, "title": "Start at Test Lodge."}, {"id": 1, "title": "Then arrive at the Test Pond"}]}]}
+            """, "solo-start-floor.db");
+        var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        Assert.Null(state.JoinGame(GUEST, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={game}&loadout_id=0")).Error);  // a hunt started at the lodge, in the game
+        state.NoteLaunch(GUEST, Encoding.UTF8.GetBytes("start=103&reserve=2"));  // then a hunt of his own, from another lodge
+        Beat(GUEST, [Enter("TEST_RESERVE_TEST_POND")]);  // before the start: held back
+        Beat(GUEST, [Enter("TEST_RESERVE_LODGE")]);  // the lodge entered on his own: the start
+        Assert.Equal(0, state.ConfirmMissions());  // the hunt started in the game is no earlier start: the arrival before the lodge stays unmet
+        using var con = state.Store.Open(GUEST);
+        Assert.Equal("[0]", con.Scalar("SELECT objectives FROM missions WHERE account_id = $a AND mission_id = 1"));
+    }
+
+    [Fact]
     public void TestAMissionOfAGroupTitledSinglePlayerIsASinglePlayerMission()
     {
         // the missions carry no mark: the group's title says it, as the catalogue's "... Travel Missions (Single Player)" (group 34)
