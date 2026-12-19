@@ -45,8 +45,11 @@ public sealed partial class State
             return;
         foreach (var c in community.Where(c => c.Rule.Kind == kind && meets(c.Rule)).ToList())
             if (Progress(con, e.Name, c) < Needed(c))
+            {
                 con.Exec("INSERT INTO community_progress (event, mission_id, account_id, count) VALUES (?, ?, ?, 1)"
                          + " ON CONFLICT (event, mission_id, account_id) DO UPDATE SET count = count + 1", e.Name, c.Id, con.Account);
+                con.Counted?.Add(new JsonObject { ["community"] = c.Id });
+            }
     }
 
     /// <summary>The player's reward of each done community mission they counted for and were not paid yet (a heartbeat, after its events): gm$ and em$ through

@@ -1516,6 +1516,7 @@ async Task Serve()
         if (state is not null)
         {
             // LiveReferrals stays off until the start passes have decided and run
+            state.SettingsStart = settings.Raw!.ToJsonString();  // with the bonuses in force at a decision, the settings version a kill records
             var bonuses = new GmBonusWatch(state, settingsFile, settings.Cfg["harvest_gm_bonus"], settings.Cfg["store_sales"], settings.Cfg["referral"], (string?)settings.Cfg["game_direct_host"], settings.Cfg["mission_reward_bonus"], settings.Cfg["bug_bounty"]);
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
         }
