@@ -377,9 +377,31 @@ public class ProgramCommandTests : IDisposable
         Assert.Null(read["context"]);
         Assert.Null(Assert.Single(read["hits"]!.AsArray())!["context"]);
 
-        Assert.Equal("no kill 99 of account alice", Fails("admin", "kill", "alice", "99"));
-        Assert.Equal("no account nobody", Fails("admin", "kill", "nobody", "1"));
+        Assert.EndsWith("no kill 99 of account alice", Fails("admin", "kill", "alice", "99"));  // after the start-up's diagnostics, which go to stderr for this read
+        Assert.EndsWith("no account nobody", Fails("admin", "kill", "nobody", "1"));
         Assert.StartsWith("Server-side admin:", Fails("admin", "kill", "alice"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void KillReadsACopyMadeBeforeTheContextAndTheDecisionSourceWereStoredAsNull()
+    {
+        var state = Seed();
+        state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
+        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81)));
+        using (var all = state.Store.Open())
+        {
+            all.Exec("ALTER TABLE kills DROP COLUMN context");  // a copy of this schema from before #1965 and #1964: the read opens it without adding them
+            all.Exec("DROP TABLE hit_context");
+            all.Exec("ALTER TABLE expeditions DROP COLUMN event_source");
+            all.Exec("ALTER TABLE expeditions DROP COLUMN event_at");
+            all.Exec("ALTER TABLE expeditions DROP COLUMN client_version");
+        }
+        var read = JsonNode.Parse(Assert.Single(Ok("admin", "kill", "alice", "1")))!;
+        Assert.Equal((1, 17), ((int)read["kill"]!, (int)read["species"]!));
+        Assert.Null(read["context"]);
+        Assert.Null(read["hunt"]);
+        Assert.Null(Assert.Single(read["hits"]!.AsArray())!["context"]);
     }
 
     [Fact]
@@ -391,6 +413,11 @@ public class ProgramCommandTests : IDisposable
         state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81)));
         var dry = Ok("admin", "rescore");
         Assert.Equal(["dry run: nothing written; add --apply to write"], dry);
+        using (var con = state.Store.Open(Alice))
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 1) WHERE account_id = $a");  // a stale score: a changed line
+        var changed = JsonNode.Parse(Ok("admin", "rescore")[0])!;
+        Assert.Equal((1.0, 1200.0, false), ((double)changed["oldScore"]!, (double)changed["newScore"]!, (bool)changed["huntStored"]!));
+        Assert.Equal(1200.0, (double)changed["context"]!["score"]!["value"]!);  // what it was paid by, beside the old and new score
         Assert.Equal("applied (the boards of a running server show it at once)", Ok("admin", "rescore", "--apply", "--account", "alice")[^1]);
         Assert.Equal("no account nobody", Fails("admin", "rescore", "--account", "nobody"));
         Assert.StartsWith("Server-side admin:", Fails("admin", "rescore", "--kill", "1"));  // a kill id is per account

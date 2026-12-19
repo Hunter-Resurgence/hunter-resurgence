@@ -1160,33 +1160,120 @@ public class SeasonalEventTests : StateTestBase
 
         // ethics: a page with no score that the stored hunt reads as ethical is a "requalify", listed with its context and never written
         Page(0, "");
-        var untouched = Stored(s);
+        using (var con = s.Store.Open(ME))
+        {
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", $"CSS Reward (Animal Id: {a})");  // not paid yet: a requalify would pay it
+            con.Exec("INSERT INTO unethical_kills (account_id, kill_id, kind, species, reason, ammo, basis, lost_score, ts) VALUES ($a, ?, 'kept', 17, 'silver_on_normal', 962, 'hunt', 0, 0)", a);  // and a flag its requalify would remove
+        }
+        var untouched = Written(s);
         var line = Assert.Single(s.JudgeKills(ME, dryRun: true));
         Assert.Equal((a, "requalify", true), (line.Kill, line.Change, line.HuntStored));
         Assert.Equal("halloween_2026", (string?)line.Context!["hunt"]!["event"]);
-        Assert.Equal(untouched, Stored(s));
+        Assert.Equal(untouched, Written(s));
         Assert.Equal(a, Assert.Single(s.JudgeKills(ME, dryRun: false)).Kill);
-        Assert.Equal(untouched, Stored(s));  // --apply: no score, no gm$ row, no wallet change
+        Assert.Equal(untouched, Written(s));  // --apply: no score, no gm$ row, the flag stays, no new card token
         Assert.Equal(a, Assert.Single(s.JudgeKills(ME, dryRun: false)).Kill);  // and a second --apply lists it again
 
         // rescore: a stale score is listed, not rescored
         Page(1, type);
-        untouched = Stored(s);
+        untouched = Written(s);
         var account = Assert.Single(s.Rescore(ME, dryRun: false));
         Assert.Equal((0, 0), (account.Rescored, account.Paid));
         Assert.Equal((a, true, 1.0, was), (Assert.Single(account.Harvests).Kill, account.Harvests[0].HuntStored, account.Harvests[0].OldScore, account.Harvests[0].NewScore));
-        Assert.Equal(untouched, Stored(s));
+        Assert.Equal(untouched, Written(s));
 
         // rescore: only a missing payment: still a line, and nothing is paid
         Page(was, type);
         using (var con = s.Store.Open(ME))
             con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", $"CSS Reward (Animal Id: {a})");
-        untouched = Stored(s);
+        untouched = Written(s);
         account = Assert.Single(s.Rescore(ME, dryRun: false));
         Assert.Equal((0, 0, 0L), (account.Rescored, account.Paid, account.Gms));
         var unpaid = Assert.Single(account.Harvests);
         Assert.Equal((a, true, was, was), (unpaid.Kill, unpaid.HuntStored, unpaid.OldScore, unpaid.NewScore));
-        Assert.Equal(untouched, Stored(s));
+        Assert.Equal(untouched, Written(s));
+    }
+
+    /// <summary>The pages, the wallet, the flags and the card token of the account: what the admin commands write.</summary>
+    static string Written(State s)
+    {
+        using var con = s.Store.Open(ME);
+        return Stored(s) + "|" + string.Join(",", con.Rows("SELECT kill_id, kind, reason, lost_score FROM unethical_kills WHERE account_id = $a ORDER BY kill_id").Select(r => $"{r[0]}:{r[1]}:{r[2]}:{r[3]}")) + "|" + s.Store.CardToken(ME);
+    }
+
+    [Fact]
+    public void TestAKillWhoseHuntRowIsGoneIsJudgedByItsStoredHuntNotByTheHuntBeforeIt()
+    {
+        var s = Hunt(1);
+        Launch(s, false);  // a plain hunt: decided to have no event
+        Launch(s, true);
+        Harvest(s, 401, 962);  // the event's silver on a possessed rabbit
+        var a = KillId(s, 401);
+        using (var con = s.Store.Open(ME))
+            con.Exec("DELETE FROM expeditions WHERE account_id = $a AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");  // the kill's own hunt is gone; the one before it says "no event"
+        var before = Written(s);
+        Assert.Empty(s.JudgeKills(ME, dryRun: true));
+        Assert.Empty(s.JudgeKills(ME, dryRun: false));  // not disqualified by the hunt before
+        Assert.Equal(before, Written(s));
+        Assert.Null(s.KillRead(ME, a)!["hunt"]);  // the read names the kill's own hunt, which is gone
+
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE kills SET context = json_remove(context, '$.hunt') WHERE account_id = $a");  // without a stored hunt, main's rule: the hunt before it
+        var control = Assert.Single(s.JudgeKills(ME, dryRun: true));
+        Assert.Equal(("disqualify", false), (control.Change, control.HuntStored));
+    }
+
+    [Fact]
+    public void TestTheJudgingInsideTheWriteDecidesAKillJudgedByItsStoredHuntIsNotWritten()
+    {
+        var s = Hunt(1);
+        Launch(s, true);
+        Harvest(s, 401, 962);
+        var a = KillId(s, 401);
+        using (var con = s.Store.Open(ME))
+        {
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 0, '$.score_type', '') WHERE account_id = $a AND kill_id = ?", a);
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", $"CSS Reward (Animal Id: {a})");
+        }
+        var before = Written(s);
+        Assert.Equal(("requalify", false), (s.JudgeKills(ME, dryRun: true).Single().Change, s.JudgeKills(ME, dryRun: true).Single().HuntStored));  // its hunt decides: an ordinary requalify
+        var hooked = false;
+        var lines = s.JudgeKills(ME, dryRun: false, beforeWrite: _ =>
+        {
+            hooked = true;
+            using var con = s.Store.Open(ME);
+            con.Exec("UPDATE expeditions SET event = NULL WHERE account_id = $a AND event = 'halloween_2026'");  // the decision goes between the read and the write
+        });
+        Assert.True(hooked);
+        Assert.True(Assert.Single(lines).HuntStored);  // the second judging read the stored hunt: listed, not written
+        Assert.Equal(before, Written(s));  // no page, no gm$, no flag, no new card token
+    }
+
+    [Fact]
+    public void TestAdminKillReadsEachOfTwoKillsWithTheSameHarvestBodyByItsOwnHitsAndHunt()
+    {
+        var s = Hunt(1);
+        Launch(s, false);
+        Harvest(s, 401, 14);
+        Launch(s, false);
+        Harvest(s, 401, 15);  // the same individual and species: the same event 3 body
+        List<long> kills;
+        using (var con = s.Store.Open(ME))
+            kills = con.Rows("SELECT kill_id FROM kills WHERE account_id = $a AND individual = 401 ORDER BY kill_id").Select(r => (long)r[0]).ToList();
+        Assert.Equal(2, kills.Count);
+        var hunts = new List<long>();
+        foreach (var (kill, ammo) in kills.Zip(new[] { 14, 15 }))
+        {
+            var read = s.KillRead(ME, kill)!;
+            var hit = Assert.Single(read["hits"]!.AsArray())!;
+            Assert.Equal(ammo, (int)hit["context"]!["ammunition"]!);
+            Assert.Equal((long)read["context"]!["hits"]!["first"]!, (long)hit["event"]!);
+            hunts.Add((long)read["hunt"]!["id"]!);
+        }
+        Assert.Equal(2, hunts.Distinct().Count());  // each kill's own hunt, by its page
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE kills SET context = NULL WHERE account_id = $a");  // with no context the body is all there is to find the hits by: two kills share it
+        Assert.All(kills, k => Assert.Null(s.KillRead(ME, k)!["hits"]));
     }
 
     static double PaidFor(State s, long kill)

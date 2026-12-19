@@ -57,17 +57,18 @@ public sealed partial class State
                 if (!dryRun && !judged.HuntStored)  // a kill judged by its stored hunt is reported, never written (<see cref="AdminHunt"/>)
                 {
                     beforeWrite?.Invoke(killId);
-                    // judged again inside the write, with the mounts and payments read again: a heartbeat may have changed the kill (a taxidermy, a mount) since the read
+                    // judged again inside the write, with the mounts and payments read again: a heartbeat may have changed the kill (a taxidermy, a mount, its hunt's decision) since the read; the second judging decides what is written
                     con.Begin();
                     judged = JudgeKill(con, id, killId, places, Live(con), ruleStep, write: true);
-                    if (judged?.Change is "disqualify" or "requalify")
+                    var wrote = judged is { HuntStored: false };
+                    if (wrote && judged!.Change is "disqualify" or "requalify")
                         Aggregates.Rebuild(con, id);
-                    if (judged is not null)
+                    if (wrote)
                         Store.RotateCardToken(con);  // the share link's card shows the kill's score and verdict: in the kill's transaction, so a stop never leaves a card of the old verdict asked for  // in the kill's transaction: a kill that left the boards, or came back to them, never stays on the wrong side of a failure or a stop
                     con.Commit();
                     if (judged is null)
                         continue;
-                    written = true;
+                    written |= wrote;
                 }
                 result.Add(judged);
             }
@@ -138,6 +139,7 @@ public sealed partial class State
         var scored = stored != 0 || Py.Truthy(page["score_type"]);
         var (rows, top10) = places.GetValueOrDefault((id, killId));
         var (hunt, context, huntStored) = AdminHunt(con, harvest, killId);
+        write &= !huntStored;  // a kill judged by its stored hunt is never written, whatever the caller asks
         if (KindOf(sp, coat, hunt) is ({ } maybe, "undecided"))
         {
             // the kill keeps the verdict it was made under (its species' list and the event's silver); flagged when the rule, judging it as a normal or as a possessed animal, could say otherwise
@@ -202,25 +204,18 @@ public sealed partial class State
         return new(id, killId, species, requalify ? "requalify" : "unflag", null, null, null, null, coatId, requalify ? Num(score) : stored, rows, top10, false, null, null, false, amount, Context: context, HuntStored: huntStored);
     }
 
-    /// <summary>The id of the event 3 row of the harvest (null: none).</summary>
-    static long? HarvestRow(Db con, string harvest) =>
-        con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?1, '$.individual') AND body = ?1", harvest) as long?;
-
-    /// <summary>The hunt the event row <paramref name="eventId"/> belongs to, as <see cref="HuntEvent"/> picks it (null: none).</summary>
-    static long? HuntAt(Db con, long eventId) =>
-        con.Scalar("SELECT id FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ? ORDER BY id DESC LIMIT 1", eventId) as long?;
-
     /// <summary>What `admin ethics` and `admin rescore` judge the stored kill <paramref name="killId"/> by (#1966): the hunt rule (<see cref="HarvestEvent"/>), its stored context (<see cref="StoredKillContext"/>), and whether the rule
-    /// came from that context: when the hunt has no event decision (<see cref="HuntDecisionOf"/>: no record, or no such hunt), the `hunt` the kill stored when it was made stands in; with a decision the hunt row is the rule, as it is
-    /// everywhere else. The rest of the server (kill page, taxidermy, hunterscore, the recount) never reads the context, so a kill judged this way is only reported: the commands never write it.</summary>
+    /// came from that context: when the kill's own hunt (`expedition_id` of its page, not the hunt before the harvest row) has no event decision (<see cref="HuntDecisionOf"/>: no record, or the row is gone), the `hunt` the kill
+    /// stored when it was made stands in; with a decision the hunt row is the rule, as it is everywhere else, and a kill whose page names no hunt keeps that rule. The rest of the server (kill page, taxidermy, hunterscore, the
+    /// recount) never reads the context, so a kill judged this way is only reported: the commands never write it.</summary>
     static (HuntRule Hunt, JsonObject? Context, bool Stored) AdminHunt(Db con, string harvest, long killId)
     {
-        var context = StoredKillContext(con, killId);
-        if (HarvestRow(con, harvest) is not { } row)
-            return (default, context, false);
-        if (context?["hunt"] is JsonObject stored && (HuntAt(con, row) is not { } id || HuntDecisionOf(con, id)?.Event is null))
+        var (hunt, context) = (HarvestEvent(con, harvest), StoredKillContext(con, killId));
+        if (context?["hunt"] is JsonObject stored
+            && con.Scalar("SELECT json_extract(body, '$.expedition_id') FROM harvests WHERE account_id = $a AND kill_id = ?", killId) is long own
+            && HuntDecisionOf(con, own)?.Event is null)
             return (new((string?)stored["event"], (string?)stored["undecided"]), context, true);
-        return (HuntEvent(con, row), context, false);
+        return (hunt, context, false);
     }
 
     /// <summary>Whether an unethical kill with no stored score is one this change turned unethical: harvested before the schema-41 step (its harvest's event row at most <paramref name="ruleStep"/>, `schema_marks`;
