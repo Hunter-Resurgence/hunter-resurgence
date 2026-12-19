@@ -55,8 +55,8 @@ public class CompetitionTests : StateTestBase
         return kill;
     }
 
-    static string Def(long id, string rule, string name = "Test Cup", long? from = null, long? until = null, string prizes = "[]") =>
-        $$"""{"id": {{id}}, "name": "{{name}}", "from": "{{Iso(from ?? W0)}}", "until": "{{Iso(until ?? W1)}}", "rule": {{rule}}, "prizes": {{prizes}}}""";
+    static string Def(long id, string rule, string name = "Test Cup", long? from = null, long? until = null, string prizes = "[]", string? visibleFrom = null) =>
+        $$"""{"id": {{id}}, "name": "{{name}}", "from": "{{Iso(from ?? W0)}}", "until": "{{Iso(until ?? W1)}}", {{(visibleFrom is null ? "" : $"\"visible_from\": \"{visibleFrom}\", ")}}"rule": {{rule}}, "prizes": {{prizes}}}""";
 
     void Load(params string[] defs) => state.LoadCompetitions(JsonNode.Parse("[" + string.Join(",", defs) + "]"));
 
@@ -264,6 +264,54 @@ public class CompetitionTests : StateTestBase
         Assert.Equal("alpha:60", Board(1_000_001));
         Assert.False(state.CompetitionVoid(1_000_009, "alpha", null, "").Ok);
         Assert.Equal(0, CompetitionCheck.Run(state, new StringWriter()));
+    }
+
+    [Fact]
+    public async Task TestAHiddenCompetitionCountsButIsNotShownOrToldUntilItsVisibleFromByTimeAlone()
+    {
+        var reveal = W0 + 7200;
+        state = New(new("season", "SEASON", [], DateTimeOffset.FromUnixTimeSeconds(W0), DateTimeOffset.FromUnixTimeSeconds(W1)));
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Open Cup"), Def(1_000_002, """{"species": 18, "metric": "score"}""", "Hidden Cup", visibleFrom: Iso(reveal)));
+        JsonNode[] Notices(long account) => [.. Reply(state.HeartbeatReply(account, "{\"events\": []}"u8.ToArray()))["updates"]!.AsArray()
+            .Where(u => Py.Eq(u!["update"], 3) && ((string?)u["text"])?.Contains("competition") == true).Select(u => u!)];
+        Kill(B, 100);
+        Kill(A, 50);
+        Assert.Equal("Harvest counted for competition Open Cup: you are now in place 2", (string?)Assert.Single(Notices(A))["text"]);  // nothing of the hidden one
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, state, tmp), tmp);
+        Task<Reply> Get(string path) => server.SendAsync("GET", "web.test", path, [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(A, TimeSpan.FromHours(1))}")]);
+        async Task<string> Shown() => string.Join(" ", JsonNode.Parse((await Get("/account/competitions")).Body)!["competitions"]!.AsArray().Select(c => (long)c!["id"]!))
+                                      + " / " + string.Join(" ", state.EventPanel(A, null, "https://web.test")!["competitions"]!.AsArray().Select(c => (long)c!["id"]!));
+        Assert.Equal("1000001 / 1000001", await Shown());
+        var hidden = await Get("/account/competitions/1000002");
+        Assert.Equal(404, hidden.Status);
+        Assert.Contains("no_competition", System.Text.Encoding.UTF8.GetString(hidden.Body));
+
+        state.Clock = () => reveal;  // by time alone: no reload
+        Assert.Equal("1000001 1000002 / 1000001 1000002", await Shown());
+        Assert.Equal(200, (await Get("/account/competitions/1000002")).Status);
+        Assert.Equal("bravo:100 alpha:50", Board(1_000_002));  // counted while hidden
+        Kill(A, 70);
+        Assert.Contains("Hidden Cup", string.Join(" ", Notices(A).Select(n => (string?)n["text"])));
+        Assert.Equal(0, CompetitionCheck.Run(state, new StringWriter()));
+    }
+
+    [Fact]
+    public void TestVisibleFromIsATimeOrAnAmountOfTimeBeforeFromAndAWrongOneIsRefusedWithTheCompetitionNamed()
+    {
+        long At(string visible) => Competition.Parse(JsonNode.Parse("[" + Def(1_000_001, """{"species": 18, "metric": "score"}""", visibleFrom: visible) + "]")).Single().VisibleFrom!.Value;
+        Assert.Equal(W0 - 2 * 86400, At("2d"));
+        Assert.Equal(W0 - 36 * 3600, At("36h"));
+        Assert.Equal(W0 - 90 * 60, At("90m"));
+        Assert.Equal(W0, At("0"));
+        Assert.Equal(W0, At("0h"));
+        Assert.Equal(W0 + 5, At(Iso(W0 + 5)));
+        Assert.Null(Competition.Parse(JsonNode.Parse("[" + Def(1_000_001, """{"species": 18, "metric": "score"}""") + "]")).Single().VisibleFrom);
+        foreach (var (bad, why) in new[] { ("2 days", "visible_from"), ("1.5h", "visible_from"), ("-2d", "visible_from"), ("2w", "visible_from"), ("", "visible_from"), (Iso(W1 + 1), "must not be after until") })
+        {
+            var message = Assert.Throws<InvalidDataException>(() => Settings.ParseCompetitions(JsonNode.Parse("[" + Def(1_000_077, """{"species": 18, "metric": "score"}""", visibleFrom: bad) + "]"))).Message;
+            Assert.Contains(why, message);
+            Assert.Contains("1000077", message);
+        }
     }
 
     [Theory]

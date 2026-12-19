@@ -40,6 +40,9 @@ public interface ICampaignCount
     /// <summary>How many of the harvests of the account of <paramref name="con"/> count for <see cref="Event"/>: all of them, or only the kill <paramref name="kill"/>.</summary>
     long Count(Db con, long? kill);
 
+    /// <summary>The server's clock (Unix seconds): a competition before its `visible_from` is not told to the player.</summary>
+    double Now { get; }
+
     /// <summary>The competitions of settings.json in force (<see cref="CompetitionEntriesTable"/>); null until the state has read them.</summary>
     IReadOnlyList<Competition>? Competitions { get; }
 
