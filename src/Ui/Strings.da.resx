@@ -2264,4 +2264,29 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Besøg</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Hentet</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Næste belønning: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Download med info</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Tilpas kort</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Felter og deres rækkefølge</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Skudafstand</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Ramte organer</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Flyt op</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Flyt ned</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Placering</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Nederst til venstre</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Nederst til højre</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Øverst til venstre</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Øverst til højre</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Bånd øverst</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bånd nederst</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Tekststørrelse</value></data>
+  <data name="Card.Size.small" xml:space="preserve"><value>Lille</value></data>
+  <data name="Card.Size.large" xml:space="preserve"><value>Stor</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Baggrundsfarve</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Tekstfarve</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Accentfarve</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Baggrundens uigennemsigtighed</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Vis servermærket</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Nulstil til standard</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Kortet kunne ikke gemmes eller downloades. Prøv igen.</value></data>
 </root>

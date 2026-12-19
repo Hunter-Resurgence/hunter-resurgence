@@ -69,6 +69,20 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
+    public void TheLightboxKnowsTheKillOfEachPictureAndItsOwnersHandle()
+    {
+        Profile();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+
+        cut.FindAll("ul.grid > li > a")[0].Click();
+
+        var kills = (List<(string, long)>)Modal.Parameters!["Kills"]!;
+        Assert.Equal(24, kills.Count);
+        Assert.Equal(("Hunter01", 0), kills[0]);  // a gallery-only picture: no kill, no card
+        Assert.Equal(("Hunter02", 1107254527), kills[1]);  // another member's kill that this player photographed: the card names its hunter
+    }
+
+    [Fact]
     public void ShareOpensTheShareDialogWithThePicturesLink()
     {
         Profile();

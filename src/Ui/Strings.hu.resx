@@ -2264,4 +2264,29 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Megnyitás</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Átvéve</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Következő jutalom: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Infó</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Letöltés infókkal</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Kártya testreszabása</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Mezők és sorrendjük</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Lövés távolsága</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Eltalált szervek</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Feljebb</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Lejjebb</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Elhelyezés</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Bal alsó</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Jobb alsó</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Bal felső</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Jobb felső</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Felső sáv</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Alsó sáv</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Szövegméret</value></data>
+  <data name="Card.Size.small" xml:space="preserve"><value>Kicsi</value></data>
+  <data name="Card.Size.large" xml:space="preserve"><value>Nagy</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Háttérszín</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Szövegszín</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Kiemelőszín</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>A háttér átlátszatlansága</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Szervermárka megjelenítése</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Alaphelyzet</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>A kártyát nem sikerült elmenteni vagy letölteni. Próbáld újra.</value></data>
 </root>
