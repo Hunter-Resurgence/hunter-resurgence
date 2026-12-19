@@ -53,10 +53,18 @@ public sealed partial class State
     /// <summary>The gm$ of the streak's day: the difficulty's reward, 10 % more for each completed cycle, up to 10 cycles.</summary>
     long DailyReward(long day) => DifficultyAt(day).Reward * (10 + Math.Min(day / facts.DailyCycle.Length, MaxBonusCycles)) / 10;
 
-    /// <summary>The mission of a date and difficulty: the templates of the difficulty in the file's order, one per day in turn; null when it has none.</summary>
-    Daily? DailyOf(DateOnly date, long difficulty)
+    /// <summary>Does the event run on the calendar day `today` (UTC): from the day it starts on to the day it ends on, both included. A day, not the instant, so every player of a day has the same pool.</summary>
+    bool EventDay(string name, DateOnly today) =>
+        Seasonal is { } e && e.Name == name && DateOnly.FromDateTime(e.Start.UtcDateTime) <= today && today <= DateOnly.FromDateTime(e.End.UtcDateTime.AddTicks(-1));
+
+    /// <summary>The event whose daily templates the account is offered on `today`: the server's seasonal event on a day it runs, for an account that plays events; else null.</summary>
+    string? EventDailies(Db con, DateOnly today) => Seasonal is { } e && EventDay(e.Name, today) && PlaysEvent(con.Account!.Value) ? e.Name : null;
+
+    /// <summary>The mission of a date and difficulty: the templates of the difficulty in the file's order (the year-round ones, and the account's event's while it runs on `today`), one per day in turn; null when it has none.</summary>
+    Daily? DailyOf(Db con, DateOnly today, DateOnly date, long difficulty)
     {
-        var pool = dailies.Where(d => d.Template.Difficulty == difficulty).ToList();
+        var running = dailies.Any(d => d.Template.Event is not null) ? EventDailies(con, today) : null;
+        var pool = dailies.Where(d => d.Template.Difficulty == difficulty && (d.Template.Event is null || d.Template.Event == running)).ToList();
         return pool.Count == 0 ? null : pool[date.DayNumber % pool.Count];
     }
 
@@ -91,7 +99,7 @@ public sealed partial class State
 
     /// <summary>The account's daily state, brought to today and saved when that changed it: `frozen` (only while the account waits after a broken streak for a Resume Streak
     /// card or ACTIVATE: any other streak starts by itself, here, at its first read), `day` (the streak's day today's mission belongs to, 0 first),
-    /// `date` (that day's date; a frozen account's is the stale one), `mission` (the template of the day: picked by the date when the day begins, and kept while the
+    /// `date` (that day's date; a frozen account's is the stale one), `mission` (the template of the day: picked by the date when the day begins from the year-round templates and those of the event running that day, and kept while the
     /// account is frozen and when it starts), `done` and the finished `objectives`, `has_broken` and `larger` (the broken streak), `days` (the days completed
     /// here by difficulty id), `protected` and `protected_day` (the date of the last protected day and its streak day). A completed day is followed by the next one on the next date.
     /// One date missed (the last one the account read ended undone, or it read nothing on the day after a completed one) is a protected day when none was within the 14 days
@@ -153,8 +161,8 @@ public sealed partial class State
             if (running)
                 s["since"] = s["from"]!.DeepClone();
         }
-        if (MissionOf(s) is null)
-            s["mission"] = DailyOf(DateOf(s), DifficultyAt(Py.L(s["day"])).Id)?.Template.Id;
+        if (MissionOf(s) is not { } shown || shown.Template.Event is { } ev && !EventDay(ev, today))  // an event's template is never kept past the event's last day, a frozen account's included
+            s["mission"] = DailyOf(con, today, DateOf(s), DifficultyAt(Py.L(s["day"])).Id)?.Template.Id;
         if (Py.Dumps(s) != text)
             SaveDaily(con, s);
         return s;
@@ -236,8 +244,22 @@ public sealed partial class State
                 now(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
             now(new JsonObject { ["update"] = 17, ["mission_id"] = d.Template.Id, ["difficulty_id"] = difficulty.Id });
             Toast(con, lang => MissionTexts.DailyDone(lang, Texts.Text(lang, $"d{d.Template.Id}.title", d.Template.Title)));
+            CountForEvent(con, s, paidAt ?? Clock());
         }
         SaveDaily(con, s);
+    }
+
+    /// <summary>A day completed at `at` (Unix seconds) counts for the event that runs then (`daily_missions.event_trophies` of the facts), in the row's `events` (event name to days). The day that makes `count` gives the event's daily trophy,
+    /// a `Trophy/list` row, once (a day is completed once, and a restore or claim clears the row with the trophies); only an account that plays events is counted. Call inside the transaction that saves the row.</summary>
+    void CountForEvent(Db con, JsonObject s, double at)
+    {
+        if (Seasonal is not { } e || !e.Running(at) || !facts.DailyTrophies.TryGetValue(e.Name, out var trophy) || !PlaysEvent(con.Account!.Value))
+            return;
+        var counts = s["events"] as JsonObject ?? (JsonObject)(s["events"] = new JsonObject())!;
+        var days = Py.IsNum(counts[e.Name]) ? Py.L(counts[e.Name]) + 1 : 1;
+        counts[e.Name] = days;
+        if (days == trophy.Count)
+            AddEventTrophy(con, trophy.Name, trophy.Image, null);
     }
 
     /// <summary>A new streak at its first day, today, with no broken one to resume and no protected day (the date of the last one stays for the 14 days): the mission it shows stays.</summary>
@@ -311,7 +333,7 @@ public sealed partial class State
             s["frozen"] = false;
             s["day"] = day;
             s["date"] = DayOf(now).ToString(DateFormat);
-            s["mission"] = DailyOf(DayOf(now), DifficultyAt(day).Id)?.Template.Id;
+            s["mission"] = DailyOf(con, DayOf(now), DayOf(now), DifficultyAt(day).Id)?.Template.Id;
             s["done"] = false;
             s["objectives"] = new JsonArray();
             s["has_broken"] = false;

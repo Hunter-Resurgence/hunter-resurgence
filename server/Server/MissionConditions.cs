@@ -1111,7 +1111,7 @@ public sealed partial class State
 
     /// <summary>The coverage report of the catalogue's missions: how many objectives the server understands (its kind, species, gender and conditions), how many it does not,
     /// and the objectives it does not, with their mission ids (those objectives are never met); with `rules` every objective's rule in words (<see cref="RuleLines"/>), then the warnings (<see cref="RuleWarnings"/>) when there are any.
-    /// The `coverage` command prints it.</summary>
+    /// With daily templates in the facts file it also counts those the server reads (and, with `rules`, prints their rules). The `coverage` command prints it.</summary>
     public IEnumerable<string> MissionCoverage(bool rules = false)
     {
         if (missions.Count == 0)
@@ -1126,6 +1126,8 @@ public sealed partial class State
         yield return $"missions: {missions.Count}, objectives: {all.Count}";
         yield return $"understood: {all.Count - not.Count}, not understood: {not.Count} (never met until a version reads them)";
         yield return $"missions fully readable: {missions.Count - not.Select(x => x.Mission).Distinct().Count()} of {missions.Count}";
+        if (facts.DailyTemplates.Length > 0)
+            yield return $"daily templates read: {dailies.Count} of {facts.DailyTemplates.Length} (an event's: {dailies.Count(d => d.Template.Event is not null)} of {facts.DailyTemplates.Count(t => t.Event is not null)})";
         yield return "understood by kind: " + string.Join(", ", byKind);
         yield return "conditions read: " + string.Join(", ", all.SelectMany(x => x.Objective.Rule.Tests ?? []).GroupBy(t => t.Check).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}"));
         yield return "not understood: of a kind the server does not read " + not.Count(x => x.Objective.Rule.Kind == Kind.Other) + ", with a condition it does not read " + not.Count(x => x.Objective.Rule.Kind != Kind.Other);
@@ -1150,6 +1152,10 @@ public sealed partial class State
             yield return "rules:";
             foreach (var line in RuleLines())
                 yield return line;
+            yield return "daily rules:";  // the templates' objectives, by template id (the event's tagged with its name)
+            foreach (var d in dailies.OrderBy(d => d.Template.Id))
+                foreach (var o in d.Def.Objectives)
+                    yield return RuleLine(d.Def, o) + (d.Template.Event is { } ev ? $" [event {ev}]" : "");
         }
         var warnings = RuleWarnings().ToList();
         if (warnings.Count > 0)
