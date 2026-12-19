@@ -177,6 +177,15 @@ public sealed class Store
             PRIMARY KEY (account_id, kill_id));
         """;
 
+    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.RecordHit, docs/server.md,
+    // "What a kill and its hits recorded"), keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. Not in PlayerTables (the account's own `Db` binds `$a` all the same); it goes with its account (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of the version before, after a rollback, does not know the table, and a restore that gives an account another user id would fail at its commit on rows that stay with the old id.
+    const string HitContextTable = $"""
+        CREATE TABLE IF NOT EXISTS hit_context (
+            account_id INTEGER NOT NULL, event_id INTEGER NOT NULL, pop_key INTEGER, body TEXT NOT NULL,
+            PRIMARY KEY (account_id, event_id)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS hit_context_pop ON hit_context (account_id, pop_key);
+        """;
+
     // schema 44 (#1041): a multiplayer harvest State.TryCredit gave the member who shot the animal last (`owner`, its kill `kill_id`), noted on the harvester's side (account_id) by the animal as the
     // harvester's game knows it (`individual`, `spawn` its latest event 7 then), so the trophy shot the harvester takes of it afterwards is that kill's (State.Heartbeat, event 4). Restorer.Adopt moves both ids
     const string HarvestLinks = $"""
@@ -1016,6 +1025,12 @@ public sealed class Store
         // #1573, every start and guarded by its own IF NOT EXISTS (not by the version): `photo_counter` is the highest photo id ever handed out (State.NextPhotoId), seeded from the photos there are. `photos.id` is a bare
         // rowid, so without it deleting the newest photo lets the next one take its id, and with it the name (a name is made of the account and the id): the deleted photo's public link would open the new picture. An older server ignores the table
         con.Script("CREATE TABLE IF NOT EXISTS photo_counter (last INTEGER NOT NULL); INSERT INTO photo_counter SELECT COALESCE((SELECT MAX(id) FROM photos), 0) WHERE NOT EXISTS (SELECT 1 FROM photo_counter);");
+        // #1965, every start and guarded by the table and the column (not by the version): the context of each hit and miss, and of each kill (`kills.context`, JSON: State.RecordKill; NULL on the kills made before it), and the game's version a hunt connected with (`expeditions.client_version`, the connect's `client_version`; NULL: none)
+        con.Script(HitContextTable);
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('kills') WHERE name = 'context'")! == 0)
+            con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
@@ -1351,6 +1366,7 @@ public sealed class Store
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
+        con.Exec("DELETE FROM hit_context WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM devices WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)

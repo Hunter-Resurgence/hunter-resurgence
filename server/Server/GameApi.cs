@@ -28,6 +28,21 @@ public static class GameApi
     static readonly Regex UserProfile = new(@"\A(?:/v1)?/game/user/(\d+)/profile\z", RegexOptions.ECMAScript | RegexOptions.IgnoreCase);
     static readonly Regex UserRanks = new(@"\A(?:/v1)?/game/user/(\d+)/ranks\z", RegexOptions.ECMAScript | RegexOptions.IgnoreCase);
     static readonly byte[] IdleHeartbeat = "{\"updates\": [], \"err\": 0}"u8.ToArray();
+
+    static readonly Regex ClientVersionText = new(@"\A[A-Za-z0-9._+-]{1,32}\z", RegexOptions.ECMAScript);
+
+    /// <summary>The connect's `client_version` (the game sends a whole number, `{"client_version": 1, ...}`) as text, or a short text of letters, digits and `._+-` (the hunt keeps it, `expeditions.client_version`); null for a body that is no JSON object (a duplicate name at any depth or a wrong escape included), a missing key or anything else.</summary>
+    internal static string? ClientVersion(byte[] body)
+    {
+        try
+        {
+            return (JsonNode.Parse(body, documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject)?["client_version"] is { } v && (Py.IsInt(v) || Py.IsStr(v)) && Py.Str(v) is var text && ClientVersionText.IsMatch(text) ? text : null;
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)  // a body that is no valid JSON, or a text the parser cannot decode (an unpaired surrogate escape, bytes that are no UTF-8)
+        {
+            return null;
+        }
+    }
     static readonly byte[] NoError = "{\"err\": 0}"u8.ToArray();
 
     public static void MapGame(this WebApplication app, Game game)
@@ -69,7 +84,7 @@ public static class GameApi
                     s.Ips.Seen(a, r.Ip);
                     log.Seen(r, a);
                     if (s.RefuseUnreportedJoin(a, r.Header("X-Hun-Session"))) return Denied(game, r);  // a joiner that declared the content and did not report it
-                    return new(200, Json(), s.ConnectReply(a, r.Header("X-Hun-Session"), r.Ip, r.DirectHost is null ? "kit" : "direct", r.Country, r.Asn), "state");
+                    return new(200, Json(), s.ConnectReply(a, r.Header("X-Hun-Session"), r.Ip, r.DirectHost is null ? "kit" : "direct", r.Country, r.Asn, ClientVersion(r.Body)), "state");
                 }))
               .WithName("Connect").WithSummary("Start a hunt session")
               .WithDescription("The connect template (the install's sample) with the saved inventory, wallet, skills and the open expedition "

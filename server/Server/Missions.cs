@@ -691,6 +691,10 @@ public sealed partial class State
             if (Meet(m, done, kind, meets, marks[id].Seen, credited, picked) is not { Count: > 0 } finished)
                 continue;
             Stamp(con, m, finished);
+            con.Counted?.Add(new JsonObject
+            {
+                ["mission"] = m.Id, ["objectives"] = new JsonArray([.. finished.Select(o => (JsonNode?)o.Id)]), ["done"] = m.Objectives.All(x => done.Contains(x.Id)),
+            });
             if (credited)
                 foreach (var o in finished)
                     con.Exec("UPDATE missions SET kept = json_insert(kept, '$[#]', ?) WHERE account_id = $a AND mission_id = ?", o.Id, m.Id);

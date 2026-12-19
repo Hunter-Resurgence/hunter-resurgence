@@ -506,7 +506,7 @@ public sealed class Games
 
 public sealed partial class State
 {
-    readonly Games games = new();
+    internal readonly Games games = new();
 
     static long? Num(string s) => Py.IsDigit(s) && long.TryParse(s, out var n) ? n : null;
 
@@ -742,9 +742,9 @@ public sealed partial class State
     /// same species (a hit names the catalogue number plus one) when it names one, after that member joined, however long before this event, as the original did); (_, true), a second harvest of an animal
     /// a member already harvested since its last hit, which counts for nobody. When the spawn records (event 7) of that earlier harvest and of this one both exist and differ (<see cref="SameSpawn"/>), the earlier
     /// one was of another animal that had the same `individual` number: the hits before it were on that animal, so nobody in the session hit this one and it is the harvester's.</summary>
-    (long Account, bool Ignore)? CreditOf(Db con, JsonObject e3, long eventId)
+    (long Account, bool Ignore)? CreditOf(Db con, Games.Game? game, JsonObject e3, long eventId)
     {
-        if (con.Account is not { } me || games.SnapshotOf(me) is not { } game)
+        if (con.Account is not { } me || game is null)
             return null;
         var (individual, variant) = (e3["individual"], e3["extended_species"]);
         var members = game.Members.Select(m => (m.Account, Since: m.Joined, Db: m.Account == me ? con : Con(m.Account))).ToList();
@@ -814,24 +814,26 @@ public sealed partial class State
     /// amount is only in that reply, and nothing reads an update 6 back (the wallet follows update 15, which only the shooter gets, from <see cref="CreditHarvest"/>). `screen` is told, for every harvest, the account of the shooter it is credited to, null when it is not (<see cref="NoteHarvestScreen"/>, after the commit).
     /// When writing it for the shooter fails, that write is undone (a savepoint) with the harvester's objectives, the failure is logged
     /// and the harvest stays the harvester's (false): it is never lost, and nothing else of the heartbeat, the harvester's queued updates included, is undone; nothing of the undone write reaches the reply.</summary>
-    bool TryCredit(Db con, JsonObject e3, long eventId, JsonArray updates, List<long> shooters, Action<long?> screen)
+    bool TryCredit(Db con, JsonObject e3, long eventId, JsonArray updates, List<long> shooters, Action<long?> screen, Action<Games.Game?> sessionRead)
     {
         screen(null);
-        if (CreditOf(con, e3, eventId) is not { } credit)
+        var game = con.Account is { } me ? games.SnapshotOf(me) : null;  // a fresh read for each harvest: a member who left or was banned since an earlier event of the heartbeat is not credited
+        sessionRead(game);
+        if (CreditOf(con, game, e3, eventId) is not { } credit)
             return false;
         if (credit.Ignore)
             return true;
         if (Store.Hidden(credit.Account))
             return false;  // locked or banned since the session was read: nothing is written to it, and the harvest stays the harvester's
-        var (e7, e22) = KillEvents(con, e3["individual"], Py.Dumps(e3));
+        var ((e7Row, e7), (_, e22)) = KillEventRows(con, e3["individual"], Py.Dumps(e3));
         var mine = new JsonArray();
         con.Exec("SAVEPOINT credit");
         try
         {
             var theirs = con.Sharing(credit.Account);
-            var (shot, score) = CreditHarvest(theirs, e3, e7, e22);
+            var (shot, score) = CreditHarvest(theirs, e3, e7, e22, game, e7Row);
             LinkHarvest(con, theirs, e3, Py.L(score["kill_id"]));  // the shooter's kill, before the harvester's copy of the update loses it
-            HarvesterEvent(con, theirs, e3, e7, shot, eventId, mine);
+            CountedBy(theirs, Py.L(score["kill_id"]), () => HarvesterEvent(con, theirs, e3, e7, shot, eventId, mine), collector: con, key: "counted_harvester");
             con.Exec("RELEASE credit");
             shooters.Add(credit.Account);
             foreach (var u in mine.OfType<JsonObject>().ToList())
@@ -855,17 +857,17 @@ public sealed partial class State
     /// game never opened a confirm-kill screen for it, and the update's `kill_id` would become its taxidermy target, so a screen of its own harvest open at that moment would buy for this kill. `theirs` is the shooter's
     /// view (<see cref="Db.Sharing"/>) of the harvester's connection, so the harvest and its credit are one transaction. `e7` stands in for the animal's spawn event when the shooter's own events have none.
     /// Returns the harvest's event id in this account and its update 6 (the score), for the harvester.</summary>
-    (long Id, JsonObject Score) CreditHarvest(Db theirs, JsonObject e3, JsonObject e7, JsonObject e22)
+    (long Id, JsonObject Score) CreditHarvest(Db theirs, JsonObject e3, JsonObject e7, JsonObject e22, Games.Game? game, long e7Row)
     {
         var now = Clock();
         if (e22.Count > 0)
             theirs.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 22, ?, ?)", Py.Dumps(e22), now);
         var id = theirs.Insert("INSERT INTO events (account_id, event, body, ts, picked) VALUES ($a, 3, ?, ?, 1)", Py.Dumps(e3), now);
         void Pending(JsonNode update) => theirs.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(update));
-        var gm = GmAt(now);
-        var score = StoreHarvest(theirs, e3, Trophy, AmmoCheck, HarvestPage, gm.Multiplier, gm.Event, gold => Pending(gold), e7, queue: false);
+        var gm = GmDecision(now);
+        var score = StoreHarvest(theirs, e3, Trophy, AmmoCheck, HarvestPage, gm.Multiplier, gm.Event, gold => Pending(gold), e7, queue: false, record: (c, e, kill, o) => RecordKill(c, e, kill, o, game, credited: true), settings: gm.Settings, spawnRow: e7Row);
         var updates = new JsonArray();
-        MissionEvent(theirs, e3, updates, picked: true);
+        CountedBy(theirs, Py.L(score["kill_id"]), () => MissionEvent(theirs, e3, updates, picked: true));
         ChallengeEvent(theirs, e3);
         foreach (var update in updates)
             Pending(update!);

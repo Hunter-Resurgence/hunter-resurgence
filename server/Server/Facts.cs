@@ -13,6 +13,9 @@ public sealed class Facts
 
     readonly JsonObject root;
 
+    /// <summary>The first 8 hex digits of the SHA-256 of the file's text: which facts a kill was judged and scored by (<see cref="State.RecordKill"/>).</summary>
+    public string Version { get; private init; } = "";
+
     Facts(JsonObject root)
     {
         this.root = root;
@@ -234,7 +237,7 @@ public sealed class Facts
     public static Facts Parse(string json)
     {
         var root = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("facts: not a JSON object");
-        return root["format"] is JsonValue f && Py.Eq(f, JsonValue.Create(1)) ? new Facts(root) : throw new InvalidDataException("facts: unknown format");
+        return root["format"] is JsonValue f && Py.Eq(f, JsonValue.Create(1)) ? new Facts(root) { Version = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(json)))[..8] } : throw new InvalidDataException("facts: unknown format");
     }
 
     JsonObject Obj(string key) => root[key] as JsonObject ?? [];

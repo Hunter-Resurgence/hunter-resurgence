@@ -161,7 +161,7 @@ public sealed partial class State
         page["expedition_id"] = toHunt;
         var e22 = con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 22 AND individual = ?1 AND id < ?2 AND id > COALESCE("
                              + "(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2), 0)", h.Individual, h.EventId) as long?;
-        con.Exec("UPDATE kills SET account_id = ?1, kill_id = ?2 WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);
+        con.Exec("UPDATE kills SET account_id = ?1, kill_id = ?2, context = NULL WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);  // its context names the harvester's hits, wallet row and missions: it has none here (#1965)
         con.Exec("UPDATE harvests SET account_id = ?1, kill_id = ?2, body = ?3 WHERE account_id = $a AND kill_id = ?4", to, kill, Py.Dumps(page), h.Kill);
         con.Exec("UPDATE events SET account_id = ?1 WHERE account_id = $a AND id IN (?2, ?3)", to, h.EventId, e22 ?? h.EventId);  // the trophy measurement goes with the harvest
         foreach (var l in con.Rows("SELECT n, node FROM lodges WHERE account_id = $a"))  // a mounted trophy is taken down
