@@ -40,8 +40,8 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
             new(30, own, own >= 30, 1240, tiers, new(rank, rows), new(2026, 12, 15, 0, 0, 0, TimeSpan.Zero)),
             "event-halloween_2026-banner", "event-halloween_2026-background",
             [
-                new(1000001, "Top Reindeer", true, now.AddDays(-2), now.AddDays(19), new(4, "812.3400"), [new(1, "Nightfall", "avatar-2", "889.2000"), new(2, "OldTom", "avatar-3", "871.9000"), new(3, "Ironside", "avatar-5", "840.1000")]),
-                new(1000002, "Moose of the Week 2", true, now.AddDays(-2), now.AddDays(5), null, [new(1, "BigFoot", "avatar-4", "655.10 kg"), new(2, "RidgeRunner", "avatar-6", "640.80 kg"), new(3, "Hollow", "avatar-8", "611.00 kg")]),
+                new(1000001, "Top Reindeer", true, now.AddDays(-2), now.AddDays(19), new(4, "812.34"), [new(1, "Nightfall", "avatar-2", "889.2"), new(2, "OldTom", "avatar-3", "871.9"), new(3, "Ironside", "avatar-5", "840.1")]),
+                new(1000002, "Moose of the Week 2", true, now.AddDays(-2), now.AddDays(5), null, [new(1, "BigFoot", "avatar-4", "655.1 kg"), new(2, "RidgeRunner", "avatar-6", "640.8 kg"), new(3, "Hollow", "avatar-8", "611.0 kg")]),
                 new(1000004, "Yule Cat", false, now.AddDays(5), now.AddDays(12), null, []),
             ]));
     }

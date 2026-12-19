@@ -21,14 +21,14 @@ public sealed record Standing(int Rank, string Value);
 public sealed record CompetitionRule(int Species, string SpeciesName, IReadOnlyList<string> Coats, string? Gender, IReadOnlyList<string> Reserves, IReadOnlyList<string> WeaponsOnly, IReadOnlyList<string> WeaponsNot,
     string Metric, bool Lowest, int Best);
 
-/// <summary>How a board's values are shown: metric units, as the species boards of the server do.</summary>
+/// <summary>How a board's values are shown: metric units, trimmed: a score to 2 decimals without trailing zeros, a weight to 1 decimal, a distance in whole metres (1 decimal under 10 m).</summary>
 public static class CompetitionValue
 {
     public static string Format(string metric, double v) => metric switch
     {
-        "weight" => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " kg",
-        "distance" => v.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m",
-        _ => v.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture),
+        "weight" => v.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " kg",
+        "distance" => v.ToString(Math.Abs(v) < 10 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture) + " m",
+        _ => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture),
     };
 }
 

@@ -194,9 +194,9 @@ public class ServerSeasonalEventsServiceTests
         var panel = (await Make(new Fake(_ => Json(HttpStatusCode.OK, body))).PanelAsync())!;
 
         var (running, upcoming) = (panel.Competitions![0], panel.Competitions[1]);
-        Assert.Equal((true, new Standing(2, "612.40 kg")), (running.Running, running.Own));
+        Assert.Equal((true, new Standing(2, "612.4 kg")), (running.Running, running.Own));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(4_000_000_000), running.Until);
-        Assert.Equal([new EventTop(1, "Ann", "avatar-12", "655.10 kg"), new EventTop(2, "Me", Avatars.Default, "612.40 kg")], running.Top);
+        Assert.Equal([new EventTop(1, "Ann", "avatar-12", "655.1 kg"), new EventTop(2, "Me", Avatars.Default, "612.4 kg")], running.Top);
         Assert.False(upcoming.Running);
         Assert.Null(upcoming.Own);
         Assert.Empty(upcoming.Top);

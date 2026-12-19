@@ -47,12 +47,12 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
     // the first Christmas definitions: one ended, three running, two upcoming
     static readonly Competition[] LiveList =
     [
-        Live(1000001, "Top Reindeer", "Reindeer", "score", false, -2, 19, new(4, "812.3400")),
-        Live(1000002, "Moose of the Week 2", "Moose", "weight", false, -2, 5, new(2, "612.40 kg"), gender: "male"),
+        Live(1000001, "Top Reindeer", "Reindeer", "score", false, -2, 19, new(4, "812.34")),
+        Live(1000002, "Moose of the Week 2", "Moose", "weight", false, -2, 5, new(2, "612.4 kg"), gender: "male"),
         Live(1000003, "Clarice", "Reindeer", "score", true, -2, 5, null, coats: ["Clarice"]),
         Live(1000004, "Yule Cat", "Eurasian Lynx", "distance", true, 5, 12, null, coats: ["Yule Cat"]),
         Live(1000005, "Christmas Fox", "Red Fox", "score", false, 12, 19, null, only: ["bow"], not: ["crossbow"], coats: ["Snow", "Holly", "Candy"]),
-        Live(1000006, "Moose of the Week 1", "Moose", "weight", false, -9, -2, new(1, "655.10 kg"), gender: "male"),
+        Live(1000006, "Moose of the Week 1", "Moose", "weight", false, -9, -2, new(1, "655.1 kg"), gender: "male"),
     ];
 
     static readonly Prize[] LivePrizes = [new(600, 0, true, "trophy-christmas-2026-comp-gold"), new(400, 0, true, "trophy-christmas-2026-comp-silver"), new(300, 0, true, "trophy-christmas-2026-comp-bronze")];

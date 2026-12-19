@@ -379,7 +379,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         Fake(f =>
         {
             f.Auto = true;
-            f.Upcoming = [Live(1000001, "Top Reindeer", "Started", new(4, "812.3400")), Live(1000002, "Clarice", "Started", rule: Rule(lowest: true)), Live(1000003, "Yule Cat", "Upcoming")];
+            f.Upcoming = [Live(1000001, "Top Reindeer", "Started", new(4, "812.34")), Live(1000002, "Clarice", "Started", rule: Rule(lowest: true)), Live(1000003, "Yule Cat", "Upcoming")];
         });
 
         var cut = Render<Competitions>();
@@ -393,7 +393,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         Assert.Equal(T("Comp.YourPosition"), heads.Last());
         Assert.Empty(cut.FindAll("table.all button"));
         var rows = cut.FindAll("table.all tbody tr");
-        Assert.Equal("4 (812.3400)", rows[0].QuerySelectorAll("td").Last().TextContent);
+        Assert.Equal("4 (812.34)", rows[0].QuerySelectorAll("td").Last().TextContent);
         Assert.Equal(T("Comp.NA"), rows[1].QuerySelectorAll("td").Last().TextContent);  // running, not ranked
         Assert.Equal("", rows[2].QuerySelectorAll("td").Last().TextContent);            // upcoming
         Assert.Contains(T("Comp.StatusUpcoming"), rows[2].TextContent);
@@ -407,7 +407,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         Fake(f =>
         {
             f.Auto = true;
-            f.Details = new(Live(1000003, "Closest Cat", "Started", new(3, "12.50 m"), Rule(lowest: true, metric: "distance")), false, "", 3, "12.50 m", 0, 0,
+            f.Details = new(Live(1000003, "Closest Cat", "Started", new(3, "13 m"), Rule(lowest: true, metric: "distance")), false, "", 3, "13 m", 0, 0,
                 [new(400, 0, true, "trophy-gold"), new(200, 0, false)], "", "", "", "", "", "", "");
         });
 
@@ -419,7 +419,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         Assert.Equal([T("Comp.Overview"), T("Comp.Leaderboard")], cut.FindAll("ul.tabs.pills li").Select(li => li.TextContent.Trim()));  // no history
         Assert.Contains(T("Comp.Scoring.distance.lowest"), cut.Find(".hero").TextContent);
         var stats = cut.Find("dl.stats").TextContent;
-        Assert.Contains("12.50 m", stats);
+        Assert.Contains("13 m", stats);
         Assert.Contains(T("Comp.YourResult"), stats);
         Assert.DoesNotContain(T("Comp.Players"), stats);
         Assert.Single(cut.FindAll("ul.prizes img, ul.prizes .asset-slot"));  // one place has a trophy
@@ -436,8 +436,8 @@ public sealed class CompetitionPagesTests : UiPageContext
         Fake(f =>
         {
             f.Auto = true;
-            f.Details = new(Live(1000003, "Closest Cat", "Started", new(2, "20.00 m"), Rule(lowest: true, metric: "distance")), false, "", 2, "20.00 m", 0, 0, [], "", "", "", "", "", "", "");
-            f.Participants = new([new(1, "Ann", "10.00 m", "avatar-3", 99, DateTimeOffset.UtcNow), new(2, "Me", "20.00 m", Avatars.Default, 0, null)], 1, 1, 2);
+            f.Details = new(Live(1000003, "Closest Cat", "Started", new(2, "20 m"), Rule(lowest: true, metric: "distance")), false, "", 2, "20 m", 0, 0, [], "", "", "", "", "", "", "");
+            f.Participants = new([new(1, "Ann", "10 m", "avatar-3", 99, DateTimeOffset.UtcNow), new(2, "Me", "20 m", Avatars.Default, 0, null)], 1, 1, 2);
         });
 
         var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000003).Add(c => c.Tab, "leaderboard"));
@@ -446,7 +446,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         var rows = cut.FindAll("table.board tbody tr");
         Assert.Equal(["", "own"], rows.Select(r => r.ClassName ?? ""));
         Assert.Equal("/profile/Ann/score/99", rows[0].QuerySelectorAll("a")[1].GetAttribute("href"));
-        Assert.Equal("10.00 m", rows[0].QuerySelectorAll("a")[1].TextContent);
+        Assert.Equal("10 m", rows[0].QuerySelectorAll("a")[1].TextContent);
         Assert.Empty(rows[1].QuerySelectorAll("a").Where(a => a.GetAttribute("href")!.Contains("/score/")));  // no kill, no link
     }
 }

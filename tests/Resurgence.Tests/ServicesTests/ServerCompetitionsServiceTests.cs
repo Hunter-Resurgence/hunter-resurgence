@@ -51,7 +51,7 @@ public class ServerCompetitionsServiceTests
         Assert.Equal(("Started", "Upcoming", "Finished"), (current[0].Status, current[1].Status, ended.Rows[0].Status));
         Assert.False(current[0].Joinable);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).UtcDateTime, current[0].Start);
-        Assert.Equal(new Standing(4, "12.35 kg"), current[0].Own);  // the unit follows the metric
+        Assert.Equal(new Standing(4, "12.3 kg"), current[0].Own);  // the unit follows the metric
         Assert.Null(current[1].Own);
         var rule = current[0].Rule!;
         Assert.Equal((18, "Reindeer", true, "male", 1), (rule.Species, rule.SpeciesName, rule.Lowest, rule.Gender, rule.Best));
@@ -70,7 +70,7 @@ public class ServerCompetitionsServiceTests
 
         Assert.Equal(["/account/competitions/1?page=1"], fake.Seen.Select(s => s.PathAndQuery));
         Assert.Equal([new Prize(400, 0, true, "trophy-gold"), new Prize(200, 0, false)], d.Prizes);
-        Assert.Equal((2, "812.5000"), (d.Position, d.ScoreToBeat));
+        Assert.Equal((2, "812.5"), (d.Position, d.ScoreToBeat));
         Assert.Equal((0, 0), (d.Used, d.Max));
     }
 
@@ -88,7 +88,7 @@ public class ServerCompetitionsServiceTests
         Assert.Equal(["/account/competitions/1?page=1", "/account/competitions/1?page=2"], fake.Seen.Select(s => s.PathAndQuery));
         Assert.Equal((2, 3, 45), (page.Number, page.Pages, page.Total));
         Assert.Equal(new Participant(21, "Ann", "640.50 m", "avatar-12", 99, DateTimeOffset.FromUnixTimeSeconds(1_700_000_000)), page.Rows[0]);
-        Assert.Equal(new Participant(22, "Bob", "600.00 m", Avatars.Default, 0, null), page.Rows[1]);
+        Assert.Equal(new Participant(22, "Bob", "600 m", Avatars.Default, 0, null), page.Rows[1]);
     }
 
     [Fact]
