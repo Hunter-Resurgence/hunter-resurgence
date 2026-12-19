@@ -136,7 +136,9 @@
     [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
     [CascadingParameter(Name = "DateFormat")] string? DateFormat { get; set; }
     [CascadingParameter(Name = "TimeFormat")] string? TimeFormat { get; set; }
-    EventPanelData? panel;
+    EventPanelData? panel { get => shown; set { shown = value; eventKey = value is null ? "" : System.Text.RegularExpressions.Regex.Replace(value.Name, @"_\d+$", ""); } }
+    EventPanelData? shown;
+    string eventKey = "";  // the event's name without its trailing year, read once per panel
     SeasonalEvents? off;  // the setting of a player who does not play events
     bool boardOpen = true;
 
@@ -170,7 +172,7 @@
     /// <summary>A text of the running event: <c>Events.&lt;event&gt;.&lt;key&gt;</c> (the event's name without its year, "halloween_2026" is "halloween"), else the neutral <c>Events.&lt;key&gt;</c> (no species, no silver).</summary>
     LocalizedString T(string key, params object[] args)
     {
-        var own = L[$"Events.{System.Text.RegularExpressions.Regex.Replace(panel!.Name, @"_\d+$", "")}.{key}", args];
+        var own = L[$"Events.{eventKey}.{key}", args];
         return own.ResourceNotFound ? L[$"Events.{key}", args] : own;
     }
 
