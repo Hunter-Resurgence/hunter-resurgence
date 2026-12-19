@@ -135,8 +135,14 @@
   <data name="Events.PresentsRule" xml:space="preserve"><value>Tapahtuman alueilla on lahjoja. Poimi yksi, ja se maksaa heti värin mukaan.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Yhteisö: {0} lahjaa löydetty - {1} seuraavaan lahjaan</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Kaikki lahjat on avattu!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Sinun lahjasi: {0} - {1} lisää, jotta saat osuuden lahjoista</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Saat osuuden jokaisesta lahjasta, jonka yhteisö avaa.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Lahjasi: {0} / {1} - vielä {2}, jotta saat osuuden lahjoista</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Lahjasi: {0} - saat jokaisen lahjan, jonka yhteisö avaa!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Avatut lahjat lisätään varastoosi metsästäessäsi; peli näyttää viestin, kun lahja saapuu.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Lukittu</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Seuraava</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Avattu</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Saatu</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Jokainen metsästäjä, jolla on {0} omaa lahjaa, saa jokaisen lahjan, jonka yhteisö avaa.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Metsästä Christmas Reindeer -poroja Hemmeldalissa, yksin tai kavereiden kanssa. Jokainen poro lasketaan koko yhteisölle. Saavuta {0} poroa päästäksesi yhteisön palkintojen piiriin; ne jaetaan tapahtuman päättyessä.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Yhteisö: {0} poroa - {1} seuraavaan tasoon</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Kaada niin monta jouluporoa kuin pystyt!</value></data>

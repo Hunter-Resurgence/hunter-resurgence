@@ -135,8 +135,14 @@
   <data name="Events.PresentsRule" xml:space="preserve"><value>Gavebokse ligger rundt omkring på eventets reservater. Saml en op, og den betaler med det samme, efter farve.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Fællesskab: {0} gaver fundet - {1} til næste gave</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gaver er låst op!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} - {1} mere for at få del i gaverne</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Du får del i hver gave, fællesskabet låser op.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} af {1} - {2} mere for at få del i gaverne</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Dine gaver: {0} - du får del i hver gave, fællesskabet låser op!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Oplåste gaver lægges i dit lager, mens du jager; spillet viser en besked, når en ankommer.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Låst</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Næste</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Låst op</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Modtaget</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Hver jæger med {0} egne gaver får hver gave, fællesskabet låser op.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Nedlæg Christmas Reindeer i Hemmeldal, alene eller sammen med venner. Hvert rensdyr tæller for hele fællesskabet. Nå {0} rensdyr for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} rensdyr - {1} til næste niveau</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Nedlæg så mange julerensdyr, du kan!</value></data>

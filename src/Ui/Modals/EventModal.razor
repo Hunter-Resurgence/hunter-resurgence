@@ -57,15 +57,15 @@
                             </li>
                         }
                     </ol>
-                    <div class="bar" role="progressbar" aria-valuenow="@(Fmt.Num(Fill(campaign), "0.##"))" aria-valuemin="0" aria-valuemax="100">
-                        <i style="width:@(Fmt.Num(Fill(campaign), "0.##"))%"></i>
+                    <div class="bar" role="progressbar" aria-valuenow="@(Fmt.Num(Fill(campaign.Tiers.Select(t => (t.Min, t.Reached)), campaign.Community), "0.##"))" aria-valuemin="0" aria-valuemax="100">
+                        <i style="width:@(Fmt.Num(Fill(campaign.Tiers.Select(t => (t.Min, t.Reached)), campaign.Community), "0.##"))%"></i>
                         <p class="line">@(Next(campaign) is { } next ? T("CommunityLine", campaign.Community.ToString("N0"), (next.Min - campaign.Community).ToString("N0")) : L["Events.AllReached"])</p>
                     </div>
                 </section>
                 <section class="own" aria-labelledby="event-bring">
                     <h2 id="event-bring">@T("Bring")</h2>
-                    <div class="bar" role="progressbar" aria-valuenow="@Own(campaign)" aria-valuemin="0" aria-valuemax="100">
-                        <i style="width:@(Own(campaign))%"></i>
+                    <div class="bar" role="progressbar" aria-valuenow="@Own(campaign.Own, campaign.Qualify)" aria-valuemin="0" aria-valuemax="100">
+                        <i style="width:@(Own(campaign.Own, campaign.Qualify))%"></i>
                         <p class="line">@(campaign.Qualified ? L["Events.Qualified"] : T("OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")))</p>
                     </div>
                     <p class="note">@T("Ammo")@if (status is { Locked: false }) { @(" " + L["Events.AmmoOff"].Value) }</p>
@@ -76,21 +76,38 @@
                 <section class="own presents" aria-labelledby="event-presents">
                     <h2 id="event-presents">@L["Events.PresentsTitle"]</h2>
                     <p class="note">@L["Events.PresentsRule"]</p>
-                    <ol class="gifts">
+                    <ul class="rewards colours">
+                        @foreach (var t in presents.Types)
+                        {
+                            <li class="reward">
+                                <span class="dot @t.Colour.ToLowerInvariant()" aria-hidden="true"></span>
+                                <span>@t.Colour</span>
+                                <span class="pay">@t.Gm.ToString("N0") gm$@(t.Em > 0 ? $" + {t.Em:N0} em$" : "")</span>
+                            </li>
+                        }
+                    </ul>
+                    <div class="bar" role="progressbar" aria-valuenow="@Own(presents.Own, presents.Qualify)" aria-valuemin="0" aria-valuemax="100">
+                        <i style="width:@(Own(presents.Own, presents.Qualify))%"></i>
+                        <p class="line">@(presents.Qualified ? L["Events.PresentsQualified", presents.Own.ToString("N0")] : L["Events.PresentsOwn", presents.Own.ToString("N0"), presents.Qualify.ToString("N0"), (presents.Qualify - presents.Own).ToString("N0")])</p>
+                    </div>
+                    <p class="note lead">@L["Events.PresentsGifts", presents.Qualify.ToString("N0")]</p>
+                    @{ var next = presents.Tiers.FirstOrDefault(t => !t.Reached); }
+                    <ol class="tiers gifts">
                         @foreach (var t in presents.Tiers)
                         {
-                            <li class="gift @(t.Reached ? "reached" : "")">
+                            <li class="tier @(t.Reached ? "reached" : "") @(t == next ? "next" : "")">
+                                <span class="pics">@foreach (var i in t.Items) { <AssetSlot Name="@Mode.ItemSlot(i.Id)" Width="128" Height="128" /> }</span>
                                 <span class="min">@t.Min.ToString("N0")</span>
-                                <span class="what">@string.Join(", ", t.Items.Select(i => i.Name))</span>
-                                @if (t.Reached) { <span class="visually-hidden">(@L["Events.TierReached"])</span> }
+                                <span class="em">@string.Join(", ", t.Items.Select(i => i.Name))</span>
+                                <span class="status">@(t.Given ? L["Events.GiftReceived"] : t.Reached ? L["Events.GiftUnlocked"] : t == next ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span>
                             </li>
                         }
                     </ol>
-                    <div class="bar" role="progressbar" aria-valuenow="@(Fmt.Num(PresentFill(presents), "0.##"))" aria-valuemin="0" aria-valuemax="100">
-                        <i style="width:@(Fmt.Num(PresentFill(presents), "0.##"))%"></i>
-                        <p class="line">@(presents.Tiers.FirstOrDefault(t => !t.Reached) is { } next ? L["Events.PresentsLine", presents.Community.ToString("N0"), (next.Min - presents.Community).ToString("N0")] : L["Events.PresentsAll"])</p>
+                    <div class="bar" role="progressbar" aria-valuenow="@(Fmt.Num(Fill(presents.Tiers.Select(t => (t.Min, t.Reached)), presents.Community), "0.##"))" aria-valuemin="0" aria-valuemax="100">
+                        <i style="width:@(Fmt.Num(Fill(presents.Tiers.Select(t => (t.Min, t.Reached)), presents.Community), "0.##"))%"></i>
+                        <p class="line">@(next is not null ? L["Events.PresentsLine", presents.Community.ToString("N0"), (next.Min - presents.Community).ToString("N0")] : L["Events.PresentsAll"])</p>
                     </div>
-                    <p class="note">@(presents.Qualified ? L["Events.PresentsQualified"] : L["Events.PresentsOwn", presents.Own.ToString("N0"), (presents.Qualify - presents.Own).ToString("N0")])</p>
+                    <p class="note">@L["Events.PresentsDelivery"]</p>
                 </section>
             }
             @if (status is { Locked: true }) { <EventSwitch State="status" Line="false" /> }  @* also for an event without a campaign *@
@@ -245,20 +262,18 @@
 
     static CampaignTier? Next(EventCampaign c) => c.Tiers.FirstOrDefault(t => !t.Reached);
 
-    /// <summary>The community bar in percent: each level reached is one equal share of the bar, plus the part of the next share the kills between the last level and the next one make.</summary>
-    static double Fill(EventCampaign c)
+    /// <summary>The community bar in percent, for the tiles above it (one equal column each): each level reached is one equal share of the bar, plus the part of the next share the community's count between the last level and the next one makes.</summary>
+    static double Fill(IEnumerable<(int Min, bool Reached)> levels, int community)
     {
-        var reached = c.Tiers.Count(t => t.Reached);
-        var share = 100.0 / c.Tiers.Length;
-        if (Next(c) is not { } next) return 100;
-        var from = reached > 0 ? c.Tiers[reached - 1].Min : 0;
-        return reached * share + share * Math.Clamp((double)(c.Community - from) / (next.Min - from), 0, 1);
+        var all = levels.ToArray();
+        var reached = all.Count(t => t.Reached);
+        if (reached == all.Length) return 100;
+        var share = 100.0 / all.Length;
+        var from = reached > 0 ? all[reached - 1].Min : 0;
+        return reached * share + share * Math.Clamp((double)(community - from) / (all[reached].Min - from), 0, 1);
     }
 
-    /// <summary>The presents bar in percent: the community's count against the last gift's.</summary>
-    static double PresentFill(EventPresents p) => p.Tiers.Length == 0 ? 0 : Math.Clamp(100.0 * p.Community / p.Tiers[^1].Min, 0, 100);
-
-    static int Own(EventCampaign c) => Math.Clamp((int)Math.Round(100.0 * c.Own / c.Qualify, MidpointRounding.AwayFromZero), 1, 100);
+    static int Own(int own, int qualify) => Math.Clamp((int)Math.Round(100.0 * own / Math.Max(qualify, 1), MidpointRounding.AwayFromZero), 1, 100);
 
     /// <summary>An item is drawn with the host's own item slot (the store's and the inventory's, <see cref="HostMode.ItemSlot"/>), whatever slot the server names; the trophy has the server's.</summary>
     string? RewardSlot(MissionReward r) => r.Kind == "item" && r.ItemId is { } id ? Mode.ItemSlot(id) : r.Slot;

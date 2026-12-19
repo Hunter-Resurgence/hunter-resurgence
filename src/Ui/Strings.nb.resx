@@ -135,8 +135,14 @@
   <data name="Events.PresentsRule" xml:space="preserve"><value>Gaver ligger rundt omkring på arrangementets reservater. Plukk opp en, så betaler den med en gang, etter farge.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Fellesskap: {0} gaver funnet - {1} igjen til neste gave</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gavene er låst opp!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} - {1} igjen for å få del i gavene</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Du får del i hver gave fellesskapet låser opp.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Gavene dine: {0} av {1} - {2} til for å få del i gavene</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Gavene dine: {0} - du får del i hver gave fellesskapet låser opp!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Opplåste gaver legges i inventaret ditt mens du jakter; spillet viser en melding når en kommer.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Låst</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Neste</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Låst opp</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Mottatt</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Hver jeger med {0} egne gaver får hver gave fellesskapet låser opp.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Fell Christmas Reindeer i Hemmeldal, alene eller sammen med venner. Hvert reinsdyr teller for hele fellesskapet. Nå {0} reinsdyr for å kvalifisere deg til fellesskapets premier, som deles ut når arrangementet er over.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} reinsdyr - {1} til neste nivå</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Fell så mange julereinsdyr du kan!</value></data>

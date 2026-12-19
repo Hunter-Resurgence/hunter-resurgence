@@ -36,11 +36,25 @@ h2.title { font-size: 28px; line-height: 1.3; text-align: center; }
 .bar i { position: absolute; inset-block: 0; inset-inline-start: 0; display: block; background: var(--success); opacity: .85; }
 .bar .line { position: relative; margin: 0; padding: 6px 12px; text-align: center; font-size: 14px; line-height: 20px; color: #fff; text-shadow: 0 1px 2px #000, 0 0 4px #000; overflow-wrap: anywhere; }
 .own { display: flex; flex-direction: column; gap: 12px; }
-.gifts { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
-.gift { display: grid; grid-template-columns: 8ch minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 0 8px; font-size: 14px; color: #555; }
-.gift .min { text-align: end; font-variant-numeric: tabular-nums; }
-.gift.reached { color: #222; }
-.gift.reached .min { font-weight: 700; }
+/* the presents: what each colour pays, in the rewards' list style, then gift tiles like the lanterns' with a status under each */
+.colours { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 216px)); justify-content: start; gap: 4px 32px; padding-inline-start: 0; }
+.colours .pay { margin-inline-start: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dot.red { background: #c0392b; }
+.dot.green { background: #2e8b3d; }
+.dot.blue { background: #2f6fc0; }
+.dot.purple { background: #7b3fa0; }
+.dot.silver { background: #b4bac0; box-shadow: inset 0 0 0 1px #7d848a; }
+.dot.golden { background: #d4a017; }
+.presents .lead { margin-block-start: 8px; font-size: 13px; color: #444; }
+.gifts { align-items: start; }
+.gifts .pics { display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: 100%; max-width: 128px; aspect-ratio: 1; }
+.gifts .pics ::deep .asset-slot { flex: 1 1 0; min-width: 0; max-width: none; }
+.gifts .min { font-variant-numeric: tabular-nums; }
+.gifts .em { overflow-wrap: anywhere; }
+.gifts .status { margin-block-start: 2px; font-weight: 700; color: #666; }
+.gifts .reached .status { color: #2f6b1c; }
+.gifts .next .status { color: #a33a0a; }
+.gifts .tier.next ::deep .asset-slot { filter: grayscale(.5); opacity: .75; }
 .note { margin: 0; font-size: 12px; line-height: 1.45; color: #555; }
 .mission { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .mission h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; font-size: 22px; line-height: 1.3; font-weight: 400; }

@@ -111,7 +111,7 @@ public class PresentsTests : StateTestBase
         var first = Hb(ME, Pickup(1, 1032));
         Assert.Equal(gm + 10, Gm(ME));
         Assert.Contains(first, u => (long)u!["update"]! == 15 && (string)u["type"]! == "gm");
-        Assert.Contains("Green present: 10 gm$.", Toasts(ME));
+        Assert.Contains("Green present: 10 gm$. Your presents: 1 of 2.", Toasts(ME));
         Assert.Equal(1, Rows(ME, "Test present (Green)"));
 
         Hb(ME, Pickup(1, 1032));  // the game repeats an event until update 7 answers it: the same pickup counts once
@@ -119,7 +119,8 @@ public class PresentsTests : StateTestBase
         Assert.Equal(1, Rows(ME, "Test present (Green)"));
 
         var em = state.Wallet(ME)["em"]!.GetValue<double>();
-        Hb(ME, Pickup(2, 1037));  // a golden one pays gm$ and em$
+        Hb(ME, Pickup(2, 1037));  // a golden one pays gm$ and em$; it is the second present, which qualifies
+        Assert.Contains("Golden present: 60 gm$ and 2 em$. Your presents: 2 - you share in the community gifts now!", Toasts(ME));
         Assert.Equal(gm + 70, Gm(ME));
         Assert.Equal(em + 2, state.Wallet(ME)["em"]!.GetValue<double>());
         Assert.Equal(1, Rows(ME, "Test present (Golden)"));
@@ -389,7 +390,11 @@ public class PresentsTests : StateTestBase
         Assert.Equal(2L, (long)presents["own"]!);
         Assert.Equal(2L, (long)presents["community"]!);
         Assert.True((bool)presents["qualified"]!);
-        Eq("[{\"level\": 1, \"min\": 3, \"reached\": false, \"items\": [{\"id\": 901, \"name\": \"Test Beanie\"}]}, {\"level\": 2, \"min\": 5, \"reached\": false, \"items\": [{\"id\": 901, \"name\": \"Test Beanie\"}]}]", presents["tiers"]!);
+        Eq("[{\"level\": 1, \"min\": 3, \"reached\": false, \"given\": false, \"items\": [{\"id\": 901, \"name\": \"Test Beanie\"}]}, {\"level\": 2, \"min\": 5, \"reached\": false, \"given\": false, \"items\": [{\"id\": 901, \"name\": \"Test Beanie\"}]}]", presents["tiers"]!);
+        Eq("[{\"colour\": \"Red\", \"gm\": 8, \"em\": 0}, {\"colour\": \"Green\", \"gm\": 10, \"em\": 0}, {\"colour\": \"Golden\", \"gm\": 60, \"em\": 2}]", presents["types"]!);
+        Hb(ME, Pickup(3, 1034));  // 3 in all: the first tier is reached and given to ME
+        var after = state.EventPanel(ME)!["presents"]!["tiers"]!;
+        Assert.Equal((true, true, false, false), ((bool)after[0]!["reached"]!, (bool)after[0]["given"]!, (bool)after[1]!["reached"]!, (bool)after[1]["given"]!));
         Assert.Equal(1L, (long)new State(Path.Combine(tmp, "divided.db"), Py.DumpBytes(Connect()), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: EventFacts,
                           seasonal: new("season", "SEASON", [1], Start, Start.AddDays(10)))
         { CommunityDivisor = 3, Clock = () => Start.ToUnixTimeSeconds() + 3600 }.EventPanel(ME)!["presents"]!["tiers"]![0]!["min"]!);  // 3 / 3: the divisor applies

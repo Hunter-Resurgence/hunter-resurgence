@@ -135,8 +135,14 @@
   <data name="Events.PresentsRule" xml:space="preserve"><value>Gift boxes lie around on the event's reserves. Pick one up and it pays at once, by colour.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} presents found - {1} until the next gift</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Every gift is unlocked!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Your presents: {0} - {1} more to share in the gifts</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>You share in every gift the community unlocks.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Your presents: {0} of {1} - {2} more to share in the gifts</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Your presents: {0} - you share in every gift the community unlocks!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Unlocked gifts are added to your inventory while you hunt; the game shows a message when one arrives.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Next</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Unlocked</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Received</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Every hunter with {0} presents of their own receives each gift the community unlocks.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Hunt Christmas Reindeer in Hemmeldal, alone or with friends. Every reindeer counts for the whole community. Reach {0} reindeer to qualify for the community prizes, which are given out when the event ends.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} reindeer - {1} until next level</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Bring down as many Christmas reindeer as you can!</value></data>

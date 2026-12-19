@@ -135,8 +135,14 @@
   <data name="Events.PresentsRule" xml:space="preserve"><value>На угодьях события лежат подарки. Подберите один, и он сразу заплатит, в зависимости от цвета.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Сообщество: найдено подарков - {0}, до следующего подарка осталось {1}</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Все подарки открыты!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ваши подарки: {0} - осталось {1}, чтобы получить долю в подарках</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Вы получаете каждый подарок, который открывает сообщество.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ваши подарки: {0} из {1} - ещё {2}, чтобы получить долю в подарках</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Ваши подарки: {0} - вы получаете каждый подарок, который открывает сообщество!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Открытые подарки добавляются в ваш инвентарь во время охоты; игра покажет сообщение, когда подарок придёт.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Закрыто</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Следующий</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Открыто</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Получено</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Каждый охотник, нашедший {0} своих подарков, получает каждый подарок, который открывает сообщество.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Охотьтесь на Christmas Reindeer на угодьях Hemmeldal, в одиночку или с друзьями. Каждый олень идёт в зачёт всему сообществу. Добудьте {0} оленей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Сообщество: {0} оленей - ещё {1} до следующего уровня</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Добудьте как можно больше рождественских оленей!</value></data>

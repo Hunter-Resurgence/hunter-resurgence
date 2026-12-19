@@ -135,8 +135,14 @@
   <data name="Events.PresentsRule" xml:space="preserve"><value>Hay regalos por las reservas del evento. Recoge uno y paga al instante, según su color.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Comunidad: {0} regalos encontrados - faltan {1} para el siguiente regalo</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>¡Todos los regalos están desbloqueados!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tus regalos: {0} - faltan {1} para compartir los regalos</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Compartes cada regalo que desbloquea la comunidad.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tus regalos: {0} de {1} - faltan {2} para compartir los regalos</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Tus regalos: {0} - ¡compartes cada regalo que desbloquea la comunidad!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Los regalos desbloqueados se añaden a tu inventario mientras cazas; el juego muestra un mensaje cuando llega uno.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Bloqueado</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Siguiente</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Desbloqueado</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Recibido</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Cada cazador con {0} regalos propios recibe cada regalo que desbloquea la comunidad.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Caza Christmas Reindeer en Hemmeldal, solo o con amigos. Cada reno cuenta para toda la comunidad. Consigue {0} renos para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidad: {0} renos - faltan {1} para el siguiente nivel</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>¡Abate tantos renos navideños como puedas!</value></data>

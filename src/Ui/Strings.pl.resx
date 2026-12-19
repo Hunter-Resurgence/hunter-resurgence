@@ -135,8 +135,14 @@
   <data name="Events.PresentsRule" xml:space="preserve"><value>Na rewirach wydarzenia leżą prezenty. Podnieś jeden, a od razu zapłaci, zależnie od koloru.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Społeczność: znaleziono {0} prezentów - jeszcze {1} do następnego prezentu</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Wszystkie prezenty są odblokowane!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Twoje prezenty: {0} - jeszcze {1}, aby dostać prezenty</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Dostajesz każdy prezent odblokowany przez społeczność.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Twoje prezenty: {0} z {1} - jeszcze {2}, by dostać udział w prezentach</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Twoje prezenty: {0} - dostajesz każdy prezent, który odblokuje społeczność!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odblokowane prezenty trafiają do twojego ekwipunku podczas polowania; gra pokazuje komunikat, gdy któryś dotrze.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Zablokowany</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Następny</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odblokowany</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Odebrany</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Każdy łowca mający {0} własnych prezentów dostaje każdy prezent, który odblokuje społeczność.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Poluj na Christmas Reindeer w rezerwacie Hemmeldal, sam lub ze znajomymi. Każdy renifer liczy się dla całej społeczności. Zdobądź {0} reniferów, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Społeczność: {0} reniferów - {1} do następnego poziomu</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Upoluj jak najwięcej świątecznych reniferów!</value></data>

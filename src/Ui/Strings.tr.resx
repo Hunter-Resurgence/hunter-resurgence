@@ -135,8 +135,14 @@
   <data name="Events.PresentsRule" xml:space="preserve"><value>Etkinliğin avlaklarında hediyeler duruyor. Birini al, rengine göre hemen ödeme yapar.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Topluluk: {0} hediye bulundu - sonraki hediyeye {1} kaldı</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Tüm hediyeler açıldı!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Hediyelerin: {0} - hediyelerden pay almak için {1} daha</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Topluluğun açtığı her hediyeden pay alırsın.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Hediyelerin: {0} / {1} - hediyelerden pay almak için {2} tane daha</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Hediyelerin: {0} - topluluğun açtığı her hediyeden pay alırsın!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Açılan hediyeler avlanırken envanterine eklenir; biri geldiğinde oyun bir mesaj gösterir.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Kilitli</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Sıradaki</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Açıldı</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Alındı</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>{0} kendi hediyesi olan her avcı, topluluğun açtığı her hediyeyi alır.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Hemmeldal'de Christmas Reindeer'ları tek başına ya da arkadaşlarınla avla. Her ren geyiği tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ren geyiğine ulaş.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Topluluk: {0} ren geyiği - sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Elinden geldiğince çok Noel ren geyiği avla!</value></data>
