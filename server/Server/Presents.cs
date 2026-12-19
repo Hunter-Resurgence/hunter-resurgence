@@ -61,10 +61,11 @@ public sealed partial class State
             Toast(con, $"{present.Colour} present: {string.Join(" and ", lines)}.");
     }
 
-    /// <summary>The type of the present pickup the event row <paramref name="eventId"/> carries, when <see cref="PresentEvent"/> judged it (one row per pickup of its hunt); null for any other pickup.</summary>
+    /// <summary>The type of the present pickup the event row <paramref name="eventId"/> carries, when <see cref="PresentEvent"/> judged it (one row per pickup of its hunt, the row that first carried it: a resend is another
+    /// event row and counts nowhere); null for any other pickup.</summary>
     static long? JudgedPickup(Db con, JsonObject e, long eventId) =>
         HuntOf(con, eventId) is { } hunt && e["collectable_id"] is not null
-            ? con.Scalar("SELECT type FROM present_pickups WHERE account_id = $a AND hunt = ? AND collectable = ?", hunt, Py.Dumps(e["collectable_id"])) as long? : null;
+            ? con.Scalar("SELECT type FROM present_pickups WHERE account_id = $a AND hunt = ? AND collectable = ? AND event_id = ?", hunt, Py.Dumps(e["collectable_id"]), eventId) as long? : null;
 
     /// <summary>Does the pickup of a present of type <paramref name="type"/> (event row <paramref name="eventId"/>) meet a pickup objective: its type is one the rule lists and, for `Min` presents, that many judged pickups of those types
     /// were made since the mission's `after` (every hunt, a repeat of a pickup counted once).</summary>

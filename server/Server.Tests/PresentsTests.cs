@@ -165,6 +165,20 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void TestAResentPickupFinishesNoSecondObjective()
+    {
+        state = New(titles: ["Find a present", "Find a present"]);
+        state.ConnectReply(ME);
+        state.MissionCall(ME, "activate_all_available", []);
+        string Done() => string.Join(",", state.WebMissions(ME)!["missions"]![0]!["objectives_done"]!.AsArray().Select(d => (bool)d!));
+        Hb(ME, Pickup(1, 1032));
+        Hb(ME, Pickup(1, 1032));  // the game resends the event until update 7 answers it: another event row of the same pickup
+        Assert.Equal("True,False", Done());
+        Hb(ME, Pickup(2, 1032));
+        Assert.Equal("True,True", Done());
+    }
+
+    [Fact]
     public void TestThePickupRuleOfTheOperatorsFileReadsBackAndCountsLikeTheTitle()
     {
         var rules = JsonNode.Parse("""{"1/0": "pickup; presents: Green, Red x2"}""")!.AsObject();
