@@ -7,8 +7,8 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    /// <summary>What every `event` column of the present tables holds: the event's name and its start (`christmas@1766275200`), so an event that comes back under the same name next year counts from zero.</summary>
-    static string PresentKey(SeasonalEvent e) => $"{e.Name}@{e.Start.ToUnixTimeSeconds()}";
+    /// <summary>What every `event` column of the present tables holds: the event's name and the year of its start (`christmas@2026`), so an event that comes back under the same name next year counts from zero, and an operator's edit of `start` within the year changes nothing.</summary>
+    static string PresentKey(SeasonalEvent e) => $"{e.Name}@{e.Start.UtcDateTime.Year}";
 
     static string PresentName(string key) => key[..key.IndexOf('@')];
 

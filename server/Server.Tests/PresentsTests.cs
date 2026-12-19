@@ -523,6 +523,50 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void TestAStartMovesTheRowsAnOlderServersRestoreLeftUnderTheOldIdToTheHuntsOwner()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));
+        Assert.Equal(1, Owned(ME, 901));
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            Restorer.Adopt(con, ME, 99);
+            foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+                con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = 99", ME);  // the older server moves the account and its hunts, and knows nothing of these tables
+            con.Commit();
+        }
+        state.CreateAccount(ME, "newcomer");  // a new account takes the old id
+        _ = new Store(Path.Combine(tmp, "state.db"), null, upkeep: false);  // the roll-forward's start
+        var gm = Gm(99);
+        Hb(99);
+        Assert.Equal(gm, Gm(99));  // no gift again
+        Assert.Equal(1, Owned(99, 901));
+        Assert.Equal(3L, (long)state.EventPanel(99)!["presents"]!["own"]!);
+        Assert.Equal(0L, (long)state.EventPanel(ME)!["presents"]!["own"]!);  // the newcomer inherits nothing
+        using var check = state.Store.Open(ME);
+        Assert.Equal((0L, 1L), ((long)check.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = $a")!, (long)check.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = 99")!));
+    }
+
+    [Fact]
+    public void TestAnEditOfTheEventsStartWithinTheYearSplitsNothingAndGivesNothingAgain()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));
+        Assert.Equal(1, Owned(ME, 901));
+        var gm = Gm(ME);
+        state = New(db: "state.db", yearOffset: 1);  // the operator moved the start a day later, mid-event
+        var panel = state.EventPanel(ME)!["presents"]!;
+        Assert.Equal((3L, 3L), ((long)panel["own"]!, (long)panel["community"]!));
+        Assert.True((bool)panel["tiers"]![0]!["given"]!);
+        Hb(ME);
+        Assert.Equal(1, Owned(ME, 901));
+        Assert.Equal(gm, Gm(ME));
+    }
+
+    [Fact]
     public void TestABannedAccountIsLeftOutOfTheCommunityTotal()
     {
         state = New();
