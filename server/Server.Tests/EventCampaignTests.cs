@@ -234,7 +234,7 @@ public class EventCampaignTests : StateTestBase
     public void TestTheShippedChristmasCampaignCountsReindeerOfTheEventCoatsAndPaysTheTiers()
     {
         var shipped = Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"));
-        state = New(facts: shipped, season: new("christmas_2026", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));
+        state = New(facts: shipped, season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));
         foreach (var coat in new long[] { 83, 84, 85, 86, 90 })
             Hogs(A, 2, species: 18, coat: coat);
         Hogs(A, 3, species: 18, coat: 0);  // a normal reindeer
