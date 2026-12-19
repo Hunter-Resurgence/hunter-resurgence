@@ -43,6 +43,14 @@ public sealed class ServerSeasonalEventsService(HttpClient http, ServerCookie co
     // a read still on its way or answered is kept; one answered with nothing or failed is asked again
     static bool Keeps(Task<EventPanelData?> read) => !read.IsCompleted || read.IsCompletedSuccessfully && read.Result is not null;
 
+    static EventCompetition Competition(ServerEventCompetition c)
+    {
+        var format = CompetitionValue.Formatter(c.Metric, (c.Top ?? []).Select(t => t.Value).Concat(c.Own is { } own ? [own.Value] : []));
+        return new(c.Id, c.Name, c.State == "running", DateTimeOffset.FromUnixTimeSeconds(c.From), DateTimeOffset.FromUnixTimeSeconds(c.Until),
+            c.Own is { } o ? new Standing(o.Rank, format(o.Value)) : null,
+            [.. (c.Top ?? []).Select(t => new EventTop(t.Rank, t.Handle, Avatars.Slot(t.Avatar), format(t.Value)))]);
+    }
+
     async Task<EventPanelData?> ReadPanel()
     {
         try
@@ -53,7 +61,8 @@ public sealed class ServerSeasonalEventsService(HttpClient http, ServerCookie co
                 return new(p.Name, p.Title ?? p.Name, DateTimeOffset.FromUnixTimeSeconds(p.Start), DateTimeOffset.FromUnixTimeSeconds(p.End),
                     [.. (p.Missions ?? []).Select(m => new EventMission(new(m.Id, m.Title, m.State, m.Desc ?? "", [.. m.Objectives.Select(o => new MissionObjective(o.Title, o.Done))], "", "", "", ""), m.Objectives.Count(o => o.Done), m.Rewards ?? []))],
                     [.. (p.Items ?? []).Select(i => new EventItem(i.Id, i.Name))],
-                    p.Campaign, p.Banner ?? $"event-{p.Name}-banner", p.Background ?? $"event-{p.Name}-background", p.Presents);
+                    p.Campaign, p.Banner ?? $"event-{p.Name}-banner", p.Background ?? $"event-{p.Name}-background", p.Presents,
+                    [.. (p.Competitions ?? []).Select(c => Competition(c))]);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {

@@ -2070,8 +2070,27 @@
    {"id":381,"difficulty":2,"title":"ID tracks from two Rusa Deer","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["ID tracks from a male Rusa Deer","ID tracks from a female Rusa Deer in the same hunt"]},
    {"id":510,"difficulty":2,"title":"Harvest a female Black Bear","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["Harvest a female Black Bear"]},
    {"id":401,"difficulty":3,"title":"Hunt a male Moose","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["ID 5 tracks from a Moose","Then spot a Moose","Then harvest a male Moose"]},
-   {"id":402,"difficulty":3,"title":"Hunt a Black Bear","giver":{"id":16,"alias":"BUCK_WILLIAMS","image":"sheriff_buck_williams.jpg"},"objectives":["ID 4 tracks from a Black Bear","Then harvest a Black Bear"]}
-  ]
+   {"id":402,"difficulty":3,"title":"Hunt a Black Bear","giver":{"id":16,"alias":"BUCK_WILLIAMS","image":"sheriff_buck_williams.jpg"},"objectives":["ID 4 tracks from a Black Bear","Then harvest a Black Bear"]},
+   {"id":2101,"difficulty":1,"title":"Sleigh Tracks","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["ID tracks from a Reindeer in Hemmeldal"],"event":"christmas"},
+   {"id":2102,"difficulty":1,"title":"Moose Prints","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["ID tracks from a Moose in Hemmeldal"],"event":"christmas"},
+   {"id":2103,"difficulty":1,"title":"A Red Flash","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["Spot a Red Fox in Hemmeldal"],"event":"christmas"},
+   {"id":2104,"difficulty":1,"title":"Antlers at Dusk","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["Spot a male Reindeer in Hemmeldal"],"event":"christmas"},
+   {"id":2105,"difficulty":1,"title":"Little Droppings","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["ID droppings from a Willow Ptarmigan in Hemmeldal"],"event":"christmas"},
+   {"id":2106,"difficulty":1,"title":"A Fox Calls","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["ID an audio clue from a Red Fox in Hemmeldal"],"event":"christmas"},
+   {"id":2107,"difficulty":1,"title":"Cat Eyes","giver":{"id":17,"alias":"IGSIVALITAQ","image":"igsivalitaq.jpg"},"objectives":["Spot a Eurasian Lynx in Hemmeldal"],"event":"christmas"},
+   {"id":2108,"difficulty":1,"title":"Quiet Cow","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["Spot a female Moose in Hemmeldal"],"event":"christmas"},
+   {"id":2109,"difficulty":2,"title":"Bull of the Season","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["Harvest a male Reindeer in Hemmeldal"],"event":"christmas"},
+   {"id":2110,"difficulty":2,"title":"Follow the Herd","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["ID 3 tracks from a Moose in Hemmeldal"],"event":"christmas"},
+   {"id":2111,"difficulty":2,"title":"Far Off Roe","giver":{"id":16,"alias":"BUCK_WILLIAMS","image":"sheriff_buck_williams.jpg"},"objectives":["Harvest a Roe Deer from more than 50m (approx. 164ft) in Hemmeldal"],"event":"christmas"},
+   {"id":2112,"difficulty":2,"title":"The Hat Fox","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["Spot a Hearth Red Fox in Hemmeldal"],"event":"christmas","needs_content":true},
+   {"id":2113,"difficulty":2,"title":"Two Reindeer","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["ID tracks from a male Reindeer in Hemmeldal","ID tracks from a female Reindeer in Hemmeldal in the same hunt"],"event":"christmas"},
+   {"id":2114,"difficulty":2,"title":"Nordic Light","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["Harvest a Nordic Reindeer in Hemmeldal"],"event":"christmas","needs_content":true},
+   {"id":2115,"difficulty":3,"title":"Hunt a Bull Moose","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["ID 5 tracks from a Moose in Hemmeldal","Then spot a Moose in Hemmeldal","Then harvest a male Moose in Hemmeldal"],"event":"christmas"},
+   {"id":2116,"difficulty":3,"title":"Hunt a Reindeer","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["ID 4 tracks from a Reindeer in Hemmeldal","Then harvest a Reindeer from more than 40m (approx. 131ft) in Hemmeldal"],"event":"christmas"},
+   {"id":2117,"difficulty":3,"title":"The Fox in the Hat","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["ID an audio clue from a Red Fox in Hemmeldal","Then spot an Evergreen Red Fox in Hemmeldal","Then harvest a Red Fox in Hemmeldal"],"event":"christmas","needs_content":true},
+   {"id":2118,"difficulty":3,"title":"Lynx Hunt","giver":{"id":17,"alias":"IGSIVALITAQ","image":"igsivalitaq.jpg"},"objectives":["ID tracks from a Eurasian Lynx in Hemmeldal","Then spot a Eurasian Lynx in Hemmeldal","Then harvest a male Eurasian Lynx in Hemmeldal"],"event":"christmas"}
+  ],
+  "event_trophies": {"christmas": {"count":10,"name":"Christmas 2026 Daily","image":"christmas_2026_daily"}}
  },
  "store_avatars": [{"item":224,"id":1000024,"name":"Laura Francese","gender":"f"}],
  "trophy_lodge": {

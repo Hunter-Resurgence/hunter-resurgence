@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Sıralama</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Sıran: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Henüz sıralamada değilsin.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Yarışmalar</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Bitiş: {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Başlangıç: {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Sıran: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Görevler</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} domuz</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Etkinliğin hayvanlarını sahalarının herhangi birinde, tek başına ya da arkadaşlarınla avla. Her av tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ava ulaş.</value></data>
@@ -529,12 +533,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Ödüller</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Kupa</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ ve bir kupa</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ ve {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ ve bir kupa</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ ve bir kupa</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Kurallar ve Koşullar</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Türler: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezervler: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>yalnızca etkinlik çeşidi</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Açıklama</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Silahlar</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Puanlama</value></data>
@@ -545,6 +552,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Oyuncu</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Sonuç</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Gösterilecek sonuç yok</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Süren ve yaklaşan yarışmalar</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Henüz yarışma yok.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Yaklaşan</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Sonucun</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Sonuç (en düşük kazanır)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Tarih</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Herhangi</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Postlar: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Cinsiyet: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Erkek</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Dişi</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Herhangi bir silah</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Yalnızca: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>İzin verilmeyen: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>yaylar</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>arbaletler</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>tüfekler</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>av tüfekleri</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>tabancalar</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>ağızdan dolma silahlar</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>En yüksek puan</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>En düşük puan</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>En ağır hayvan</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>En hafif hayvan</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>En uzak atış</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>En yakın atış</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>En iyi {0} avının toplamı.</value></data>
   <data name="League.Title" xml:space="preserve"><value>TOPLULUK LİGİ</value></data>
   <data name="League.P1" xml:space="preserve"><value>Hunter Resurgence Topluluk Ligi'ne hoş geldiniz; bu lig, mevcut hafta sonu yarışma biçimimizin yerini alacak.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Her Cuma, belirlenen rezervde farklı bir hayvanı avlayın (o rezerv dışında avlanan hayvanlar sayılmaz). Katılım için tam bir haftanız ve 7 giriş hakkınız var. Yarışma her zamanki gibi etkinleştirilir ve devre dışı bırakılır. Bir hayvanın avlandığı hafta boyunca, o hayvana ayrılmış tüm normal yarışmalar askıya alınır. Ve evet, indirimler artık tam bir hafta sürecek. Lig yarışması başına ödüller, yerini aldıkları hafta sonu yarışmalarıyla aynı olacak.</value></data>

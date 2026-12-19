@@ -456,6 +456,17 @@ public sealed class Store
             event TEXT NOT NULL, {A}, level INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (event, account_id, level)) WITHOUT ROWID;
         """;
 
+    // #1976: the kills (kill 0: the whole account) the operator took off a competition's board (`admin competition-void`), and the places `admin competition-prizes --apply` paid (one row each, so a second run gives nothing;
+    // no foreign key: the record stays when the winner's account is deleted, so the place is never paid again). Shared, not in PlayerTables
+    const string CompetitionTables = $"""
+        CREATE TABLE IF NOT EXISTS competition_voids (
+            competition INTEGER NOT NULL, {A}, kill INTEGER NOT NULL, reason TEXT NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (account_id, competition, kill)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS competition_prizes (
+            competition INTEGER NOT NULL, place INTEGER NOT NULL, account_id INTEGER NOT NULL, kill INTEGER NOT NULL, value REAL NOT NULL, em INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (competition, place)) WITHOUT ROWID;
+        """;
+
     // the event missions an account was given the items and trophy of (#1356), at `ts`: one row each, so a second completion or the catch-up gives nothing; shared, not in PlayerTables
     const string MissionRewards = $"""
         CREATE TABLE IF NOT EXISTS mission_rewards (
@@ -600,7 +611,7 @@ public sealed class Store
         CREATE INDEX restore_audit_account ON restore_audit (account_id, ts);
         """;
 
-    readonly string connectionString;
+    string connectionString;
 
     readonly string path;
 
@@ -618,6 +629,10 @@ public sealed class Store
 
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
     public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign };
+
+    /// <summary>Every connection opened after this one is read-only (SQLite's read-only mode), or writable again: a dry run on the live database that cannot write by mistake.</summary>
+    public void ReadOnly(bool on = true) =>
+        connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true, Mode = on ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate }.ToString();
 
     internal ICampaignCount? Campaign { get; }
 
@@ -1006,6 +1021,7 @@ public sealed class Store
         con.Script(DailyLinkTables);  // #1563, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(CompetitionTables);  // #1976, the same
         con.Script(MissionRewards);  // #1356, the same
         con.Script(PresentTables);  // #1977, the same
         con.Script(RestoreKeeps);  // #1473, the same

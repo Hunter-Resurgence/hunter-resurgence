@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Classificação</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>A tua posição: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Ainda não estás classificado.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Competições</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Termina em {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Começa em {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>A tua posição: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missões</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} porcos</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Caça os animais do evento em qualquer uma das suas reservas, sozinho ou com amigos. Cada abate conta para toda a comunidade. Alcança {0} abates para te qualificares para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
@@ -529,12 +533,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Prémios</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Troféu</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ e um troféu</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ e {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ e um troféu</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ e um troféu</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Regras e condições</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Espécies: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Reservas: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>apenas a variante do evento</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Descrição</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Armas</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Pontuação</value></data>
@@ -545,6 +552,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Jogador</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultado</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Sem resultados para apresentar</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Competições a decorrer e futuras</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Ainda não há competições.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Próxima</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>O teu resultado</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultado (ganha o mais baixo)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Data</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Qualquer</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Pelagens: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Sexo: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Macho</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Fêmea</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Qualquer arma</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Apenas {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Sem {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>arcos</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>bestas</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>carabinas</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>caçadeiras</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistolas</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>armas de carregar pela boca</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Maior pontuação</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Menor pontuação</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Animal mais pesado</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Animal mais leve</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Tiro mais longo</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Tiro mais próximo</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>A soma dos teus {0} melhores abates.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA DA COMUNIDADE</value></data>
   <data name="League.P1" xml:space="preserve"><value>Bem-vindo à Liga da Comunidade do Hunter Resurgence, que vai substituir o nosso atual formato de competições de fim de semana.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Todas as sextas-feiras, caça um animal diferente na reserva designada (os animais caçados fora dessa reserva não contam). Tens uma semana inteira e 7 tentativas para fazeres a tua participação. A competição é ativada e desativada como de costume. Durante a semana em que um animal está a ser caçado, todas as competições regulares dedicadas a esse animal ficam suspensas. E sim, as promoções passam a durar uma semana inteira. As recompensas de cada Competição da Liga correspondem às das competições de fim de semana que estas substituem.</value></data>
