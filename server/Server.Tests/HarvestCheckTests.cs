@@ -144,6 +144,9 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         Assert.Empty(Judge(r, Page(), at: now));  // exactly the timeout after the end
         Assert.Equal(["timing"], Judge(r, Page(), at: now + 1));
         using (var con = state.Store.Open(P))
+            Assert.Empty(state.JudgeHarvest(con, r, _ => true, (long)con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a")! + 1, now + 1, O("""{"event": 3, "individual": 900}""").AsObject(),
+                O(Page()).AsObject(), null, [], credited: true));  // a harvest credited to this account's animal is never late: a stale close may have ended its hunt in the credit window
+        using (var con = state.Store.Open(P))
             con.Exec("UPDATE expeditions SET end_ts = NULL WHERE account_id = $a");
         Kill(2);
         Kill(3);
@@ -173,6 +176,63 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         Assert.NotEqual(first, again);
         using var con = state.Store.Open(P);
         Assert.Equal("flagged", con.Scalar("SELECT state FROM harvest_flags WHERE account_id = $a"));  // `flag`: impossible only refuses under `refuse`
+        Kill(1);  // the id spawned again (a new sighting): another animal
+        Assert.Single(state.HarvestFlagList());
+    }
+
+    [Fact]
+    public void TheDryRunCountsWhatLiveFlagsAndAnOffCheckApart()
+    {
+        Kill(1);
+        state.HeartbeatReply(P, Events(Harvest(1)));  // live flags this second harvest of the animal, not the first
+        Kill(2, weapon: 9999);  // a weapon not owned: `hits` is off by default
+        var lines = state.HarvestFlagDryRun().ToList();
+        var totals = JsonNode.Parse(lines[^2])!;
+        Assert.Equal(1, (int)totals["flagged_kills"]!);
+        Assert.Equal(1, (int)totals["per_check"]!["duplicates"]!);
+        Assert.Equal(0, (int)totals["per_check"]!["hits"]!);
+        Assert.Equal(1, (int)totals["off_checks"]!["hits"]!);
+        Assert.Equal(state.HarvestFlagList().Count, (int)totals["flagged_kills"]!);
+    }
+
+    [Fact]
+    public void AFlagMovesWithAnAdoptedAccountAndGoesWithADeletedOne()
+    {
+        state.HarvestRules = Rules("""{"range": "flag"}""", """{"1": {"weight_kg": [0, 10]}}""");
+        Kill(1);
+        long Flags(long account) { using var all = state.Store.Open(); return (long)all.Scalar("SELECT COUNT(*) FROM harvest_flags WHERE account_id = ?", account)!; }
+        Assert.Equal(1, Flags(P));
+        using (var con = state.Store.Open(P))
+        {
+            con.Begin();
+            Restorer.Adopt(con, P, 99);
+            con.Commit();
+        }
+        Assert.Equal((0L, 1L), (Flags(P), Flags(99)));
+        state.Store.DeleteAccount(99);
+        Assert.Equal(0, Flags(99));
+    }
+
+    [Fact]
+    public void ACreditedHarvestIsCheckedOnTheShooterAndIsNotLateAfterAStaleCloseOfHisHunt()
+    {
+        const long Host = 30;
+        state.CreateAccount(Host, "host");
+        state.HostGame(Host, "host-session", "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp&max_players=3"u8.ToArray());
+        state.HeartbeatReply(Host, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        Assert.Null(state.JoinGame(P, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={game}&loadout_id=0")).Error);
+        var kill = AccountIsolationTests.Harvest(36, 90000);
+        state.HeartbeatReply(Host, Events(kill[0], kill[1]));  // the host shoots
+        using (var con = state.Store.Open(Host))
+            con.Exec("UPDATE expeditions SET end_ts = last_seen WHERE account_id = $a AND end_ts IS NULL");  // the host loses the server: the stale close ends his hunt
+        now += 300;  // within the credit window
+        state.HarvestRules = Rules("""{"range": "flag", "timing": "flag"}""", """{"1": {"weight_kg": [0, 10]}}""");
+        state.HeartbeatReply(P, Events(kill[0], kill[2]));  // the guest harvests it: credited to the host
+        var line = Assert.Single(state.HarvestFlagList());
+        Assert.StartsWith($"{Host} ", line);
+        Assert.Contains("range: weight 90 kg outside 0 to 10", line);
+        Assert.DoesNotContain("timing", line);
     }
 
     [Fact]
@@ -190,18 +250,15 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
-    public void PickupsFlagsATypeTheConnectDoesNotPlaceAndMoreThanItsCountPerAreaOncePerCollectable()
+    public void PickupsFlagsATypeTheConnectDoesNotPlaceAndNoCount()
     {
         static JsonNode Pickup(int id, int type) => O($$"""{"event": 24, "collectable_id": {{id}}, "type": {{type}}, "x": 1, "y": 2, "z": 3, "scale": 1}""");
-        state.HeartbeatReply(P, Events(Pickup(1, 3), Pickup(2, 3)));  // two of the 2 placed
+        state.HeartbeatReply(P, Events(Pickup(1, 3), Pickup(2, 3), Pickup(3, 3)));  // more than its count_per_area: a hunt crosses many areas
         Assert.Empty(state.HarvestFlagList());
-        state.HeartbeatReply(P, Events(Pickup(2, 3)));  // the game repeats one until update 7: not counted again
-        Assert.Empty(state.HarvestFlagList());
-        state.HeartbeatReply(P, Events(Pickup(3, 3)));
-        Assert.Contains("pickup 3 of type 3 in the hunt, more than the 2 placed", Assert.Single(state.HarvestFlagList()));
         state.HeartbeatReply(P, Events(Pickup(4, 99)));
-        Assert.Equal(2, state.HarvestFlagList().Count);
-        Assert.Contains("pickup event", state.HarvestFlagList()[1]);
+        Assert.Contains("type 99 is not placed by the connect reply", Assert.Single(state.HarvestFlagList()));
+        state.HeartbeatReply(P, Events(Pickup(4, 99)));  // the game repeats one until update 7: judged once
+        Assert.Single(state.HarvestFlagList());
     }
 
     [Fact]
@@ -272,6 +329,10 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         var limited = await server.SendAsync("POST", "gameserver.test", Replay.HEARTBEAT, [("Authorization", "Bearer " + token)], "{\"events\": []}"u8.ToArray());
         Assert.Equal(429, limited.Status);
         Assert.Contains("rate_limited", Encoding.UTF8.GetString(limited.Body));
+        Assert.Contains(("Retry-After", "60"), limited.Headers);
+        Assert.Single(alerts);  // the refusal within the hour of the alert at half adds none
+        for (var i = 0; i < State.ReadAlertPerMinute; i++) state.ReadAllowed(P);
+        Assert.Equal(2, alerts.Count);  // the write alert does not silence the read limits' own
         now += 60;
         Assert.Equal(200, await Beat(token));  // the minute is over
     }
@@ -283,7 +344,10 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         var token = state.Store.CreateToken(P);
         now = Start - Start % 86400 + 80000;
         for (var i = 0; i < 3; i++) Assert.Equal(200, await Beat(token));
-        Assert.Equal(429, await Beat(token));
+        var limited = await server.SendAsync("POST", "gameserver.test", Replay.HEARTBEAT, [("Authorization", "Bearer " + token)], "{\"events\": []}"u8.ToArray());
+        Assert.Equal(429, limited.Status);
+        Assert.Contains("wait until 00:00 UTC", Encoding.UTF8.GetString(limited.Body));
+        Assert.Contains(("Retry-After", $"{86400 - 80000 + 1}"), limited.Headers);
         now += 7000;  // past midnight UTC
         Assert.Equal(200, await Beat(token));
     }
@@ -292,10 +356,10 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
     public void TheCapsAreOffAtZeroAndTheRoutesOfOneAccountDoNotCountForAnother()
     {
         state.WriteLimits = State.WriteLimitsOf(JsonNode.Parse("""{"store": {"minute": 0, "day": 0}, "mission": {"minute": 1, "day": 0}}"""));
-        for (var i = 0; i < 500; i++) Assert.True(state.WriteAllowed(P, State.Write.Store));
-        Assert.True(state.WriteAllowed(P, State.Write.Mission));
-        Assert.False(state.WriteAllowed(P, State.Write.Mission));
-        Assert.True(state.WriteAllowed(P + 1, State.Write.Mission));
+        for (var i = 0; i < 500; i++) Assert.Equal(0, state.WriteRetryAfter(P, State.Write.Store));
+        Assert.Equal(0, state.WriteRetryAfter(P, State.Write.Mission));
+        Assert.Equal(60, state.WriteRetryAfter(P, State.Write.Mission));
+        Assert.Equal(0, state.WriteRetryAfter(P + 1, State.Write.Mission));
         Assert.Throws<InvalidDataException>(() => State.WriteLimitsOf(JsonNode.Parse("""{"nope": {"minute": 1}}""")));
         Assert.Throws<InvalidDataException>(() => State.WriteLimitsOf(JsonNode.Parse("""{"store": {"minute": -1}}""")));
     }
@@ -331,9 +395,38 @@ public class HarvestCheckMissionTests : StateTestBase
         state.HarvestRules = new(HarvestRules.Normalize(null, null));
         state.HeartbeatReply(ME, Events(AccountIsolationTests.Harvest(2, 72270)));
         Assert.Equal("1", Count());
-        using var con = state.Store.Open(ME);
-        var kill = (long)con.Scalar("SELECT MIN(kill_id) FROM harvest_flags WHERE account_id = $a")!;
+        long kill;
+        using (var con = state.Store.Open(ME))
+            kill = (long)con.Scalar("SELECT MIN(kill_id) FROM harvest_flags WHERE account_id = $a")!;
         Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, true).Ok);
-        Assert.Equal("1", Count());  // the progress is counted as it came: a cleared kill does not join a community sum afterwards
+        Assert.Equal("2", Count());  // cleared: it counts now
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, false).Ok);
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, true).Ok);
+        Assert.Equal("2", Count());  // a kill counts once, whatever the operator decides after
     }
 }
+
+/// <summary>A flagged harvest is no step of an objective that needs several harvests, until the operator clears it.</summary>
+public class HarvestCheckSequenceTests : MissionTestBase
+{
+    [Fact]
+    public void AFlaggedHarvestIsNoStepOfATwoHarvestObjectiveUntilCleared()
+    {
+        var now = 1_800_000_000d;
+        state = New("flag.db", Catalogue(["Harvest two Test Foxes with 5 minutes of the first harvest."]));
+        state.Clock = () => now;
+        state.HarvestRules = new(HarvestRules.Normalize(JsonNode.Parse("""{"range": "flag", "distance": "off", "timing": "off", "duplicates": "off", "pickups": "off"}"""),
+            JsonNode.Parse("""{"5": {"weight_kg": [0, 10]}}""")));
+        ActivateAll();
+        Hb(Shot(1, species: 5, grams: 90000));  // over the bound: flagged
+        now += 60;
+        Hb(Shot(2, species: 5, grams: 5000));
+        Assert.Equal("", Completed());
+        long kill;
+        using (var con = state.Store.Open(ME))
+            kill = (long)con.Scalar("SELECT kill_id FROM harvest_flags WHERE account_id = $a")!;
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, true).Ok);
+        Assert.Equal("1", Completed());
+    }
+}
+
