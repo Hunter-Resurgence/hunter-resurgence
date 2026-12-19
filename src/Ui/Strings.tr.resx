@@ -507,6 +507,8 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Ödüller</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Kupa</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ ve bir kupa</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ ve {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ ve bir kupa</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ ve bir kupa</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>

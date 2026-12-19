@@ -467,7 +467,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         Assert.Equal(2, items.Count);  // the place that wins nothing is not listed
         Assert.Equal(["1", "3"], items.Select(li => li.QuerySelector(".medal")!.TextContent));
         Assert.Equal(["m1", "m3"], items.Select(li => li.QuerySelector(".medal")!.ClassList.Last()));
-        Assert.Equal(T("Comp.PrizeEms", 600) + ", " + T("Comp.PrizeGms", 100) + ", " + T("Comp.Trophy"), items[0].TextContent.Trim()[1..].Trim());
+        Assert.Equal(T("Comp.PrizeEmsGmsTrophy", 600, 100), items[0].TextContent.Trim()[1..].Trim());
         Assert.Equal(T("Comp.PrizeGms", 250), items[1].TextContent.Trim()[1..].Trim());
         Assert.Contains(T("Comp.Variant"), cut.Find("p.rule").TextContent);  // the variant of the species only
     }

@@ -38,7 +38,7 @@ public static class CompetitionValue
     /// <summary>The value with the decimals the server sent, for the times when <see cref="Format"/> would show two different values alike.</summary>
     public static string Exact(string metric, double v)
     {
-        var n = v.ToString(metric == "score" ? "0.####" : "0.##", System.Globalization.CultureInfo.InvariantCulture);
+        var n = v.ToString(metric == "score" ? "0.####" : "0.###", System.Globalization.CultureInfo.InvariantCulture);
         return metric switch { "weight" => n + " kg", "distance" => n + " m", _ => n };
     }
 

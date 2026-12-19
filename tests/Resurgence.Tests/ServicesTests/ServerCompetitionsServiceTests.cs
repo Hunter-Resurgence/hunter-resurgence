@@ -127,7 +127,7 @@ public class ServerCompetitionsServiceTests
     public async Task ThePrizesAndTheIdsAreLongAndTwoValuesThatTrimAlikeAreShownWithTheirDecimals()
     {
         const long id = 3_000_000_000;
-        var rows = """, "page": 1, "pages": 1, "total": 3, "rows": [{"rank": 1, "handle": "Ann", "avatar": null, "value": 612.44, "kill": 1, "ts": 1}, {"rank": 2, "handle": "Bob", "avatar": null, "value": 612.41, "kill": 2, "ts": 2}, {"rank": 3, "handle": "Cy", "avatar": null, "value": 600.1, "kill": 3, "ts": 3}]""";
+        var rows = """, "page": 1, "pages": 1, "total": 3, "rows": [{"rank": 1, "handle": "Ann", "avatar": null, "value": 612.441, "kill": 1, "ts": 1}, {"rank": 2, "handle": "Bob", "avatar": null, "value": 612.412, "kill": 2, "ts": 2}, {"rank": 3, "handle": "Cy", "avatar": null, "value": 600.1, "kill": 3, "ts": 3}]""";
         var body = One(1, "Big", "running", 1, 4_000_000_000, "weight", extra: rows).Replace("\"id\": 1,", $"\"id\": {id},").Replace("\"em\": 400", "\"em\": 5000000000");
         var fake = new Fake(_ => Json(HttpStatusCode.OK, body));
         var service = Make(fake);
@@ -137,6 +137,6 @@ public class ServerCompetitionsServiceTests
 
         Assert.Equal((id, 5_000_000_000L), (d.Competition.Id, d.Prizes[0].Ems));
         Assert.Equal(["/account/competitions/3000000000?page=1"], fake.Seen.Select(s => s.PathAndQuery));
-        Assert.Equal(["612.44 kg", "612.41 kg", "600.1 kg"], page.Rows.Select(r => r.Result));  // 612.4 would be shown twice
+        Assert.Equal(["612.441 kg", "612.412 kg", "600.1 kg"], page.Rows.Select(r => r.Result));  // 612.4 would be shown twice
     }
 }

@@ -507,6 +507,8 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Prizes</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trophy</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ and a trophy</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ and {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ and a trophy</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ and a trophy</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
