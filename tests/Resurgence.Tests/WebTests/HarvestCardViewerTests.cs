@@ -148,7 +148,13 @@ public sealed class HarvestCardViewerTests : UiPageContext
         var mock = Mock();
         var gates = new Dictionary<long, TaskCompletionSource> { [elk] = new(TaskCreationOptions.RunContinuationsAsynchronously), [moose] = new(TaskCreationOptions.RunContinuationsAsynchronously) };
         var spy = ServiceSpy<IProfileService>.Wrap(mock, out var calls);
-        calls.Replace[nameof(IProfileService.SheetAsync)] = a => gates[(long)a[2]!].Task.ContinueWith(_ => mock.SheetAsync((string)a[0]!, (string)a[1]!, (long)a[2]!)).Unwrap();
+        Task<ScoreSheet?>? elkLoad = null;
+        calls.Replace[nameof(IProfileService.SheetAsync)] = a =>
+        {
+            var load = gates[(long)a[2]!].Task.ContinueWith(_ => mock.SheetAsync((string)a[0]!, (string)a[1]!, (long)a[2]!)).Unwrap();
+            if ((long)a[2]! == elk) elkLoad = load;
+            return load;
+        };
         Services.AddSingleton(spy);
         var cut = Render<ShotCard>(p => p.Add(c => c.Hunter, "Hunter01").Add(c => c.Kill, elk).Add(c => c.Url, Link));
         cut.Render(p => p.Add(c => c.Kill, moose));
@@ -156,7 +162,8 @@ public sealed class HarvestCardViewerTests : UiPageContext
         gates[moose].SetResult();
         cut.WaitForElement(".bar", Wait);
         gates[elk].SetResult();
-        await Task.Delay(200);
+        await elkLoad!;  // the older sheet has arrived ...
+        await cut.InvokeAsync(() => { });  // ... and the component has handled it (the renderer runs its continuation before this)
 
         Click(cut, "button[role=switch]");
         Assert.StartsWith(Texts.Term("Moose"), cut.FindAll("ul.sr li").First().TextContent);
