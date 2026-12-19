@@ -203,13 +203,14 @@ public sealed partial class State : ICampaignCount
     JsonArray RewardList(JsonNode? rewards, string eventName, bool boosted = false) => new([.. RewardLines(rewards, eventName, boosted).Select(l => (JsonNode?)l.ToJson())]);
 
     /// <summary>A trophy of an event on the account's trophies tab: a `Trophy/list` row like the restored award rows, the picture on the game web host's award route (Facts.TrophyPicturePath, as Facts.FixTrophyPicture writes it for the
-    /// restored rows); `trophy_id` only where the original's id is known; `prizeOf`: the event whose campaign prize it is (`prize`). Call inside a transaction.</summary>
-    void AddEventTrophy(Db con, string name, string image, long? trophyId, string? prizeOf = null)
+    /// restored rows); `trophy_id` only where the original's id is known; `prizeOf`: the event whose campaign prize it is (`prize`); `competition`: the competition whose place it is (`competition_id`, `competition_name`).
+    /// Call inside a transaction.</summary>
+    void AddEventTrophy(Db con, string name, string image, long? trophyId, string? prizeOf = null, Competition? competition = null)
     {
         var row = new JsonObject
         {
             ["id"] = (long)con.Scalar("SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0) + 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'")!,
-            ["image"] = $"{baseUrl}{Facts.TrophyPicturePath}{image}.png", ["name"] = name, ["competition_id"] = null, ["competition_name"] = null, ["ts"] = (long)Clock(),
+            ["image"] = $"{baseUrl}{Facts.TrophyPicturePath}{image}.png", ["name"] = name, ["competition_id"] = competition?.Id, ["competition_name"] = competition?.Name, ["ts"] = (long)Clock(),
         };
         if (trophyId is { } id)
             row["trophy_id"] = id;

@@ -133,7 +133,7 @@ public sealed partial class State
             ["start"] = e.Start.ToUnixTimeSeconds(), ["end"] = e.End.ToUnixTimeSeconds(),
             ["community"] = new JsonArray([.. shared]), ["contributors"] = new JsonArray([.. contributors]),
             ["missions"] = new JsonArray([.. personal]), ["items"] = new JsonArray([.. storeItems]),
-            ["campaign"] = campaign, ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
+            ["campaign"] = campaign, ["competitions"] = CompetitionsPanel(account, site), ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
         };
     }
 }

@@ -103,6 +103,7 @@ public sealed class Settings
         cfg["referral"] = ParseReferral(root["referral"]);  // the referral codes' rules and rewards (docs/server.md#referrals), read again by State.LoadReferral and when the file changes
         cfg["bug_bounty"] = ParseBugBounty(root["bug_bounty"]);  // the bug bounty's levels, repository, forum, closers and secret (docs/server.md#bug-bounty), read again by State.LoadBugBounty and when the file changes
         cfg["daily_links"] = ParseDailyLinks(root["daily_links"]);  // the operator's links with a daily reward (docs/server.md#daily-links), read again by State.LoadDailyLinks and when the file changes
+        cfg["competitions"] = ParseCompetitions(root["competitions"]);  // the operator's competitions (docs/server.md#competitions), read again by State.LoadCompetitions and when the file changes
         // a seasonal event (docs/server.md#seasonal-events): checked here, read again from cfg by Replay.LoadState
         cfg["event"] = SeasonalEvent.Parse(root["event"]) is null ? null : root["event"]!.DeepClone();
         cfg["event_community_divisor"] = root["event_community_divisor"] switch
@@ -348,6 +349,14 @@ public sealed class Settings
     public static JsonNode? ParseDailyLinks(JsonNode? node)
     {
         DailyLinkEntry.Parse(node);
+        return node?.DeepClone();
+    }
+
+    /// <summary>`competitions`: checked as <see cref="Competition.Parse"/> does (InvalidDataException says what is wrong; the species, coats, reserves and weapons are checked by <see cref="State.LoadCompetitions"/>); returns the setting
+    /// as it is, absent: null.</summary>
+    public static JsonNode? ParseCompetitions(JsonNode? node)
+    {
+        Competition.Parse(node);
         return node?.DeepClone();
     }
 

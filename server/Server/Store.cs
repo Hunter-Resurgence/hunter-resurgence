@@ -442,6 +442,17 @@ public sealed class Store
             PRIMARY KEY (event, account_id)) WITHOUT ROWID;
         """;
 
+    // #1976: the kills (kill 0: the whole account) the operator took off a competition's board (`admin competition-void`), and the places `admin competition-prizes --apply` paid (one row each, so a second run gives nothing;
+    // no foreign key: the record stays when the winner's account is deleted, so the place is never paid again). Shared, not in PlayerTables
+    const string CompetitionTables = $"""
+        CREATE TABLE IF NOT EXISTS competition_voids (
+            competition INTEGER NOT NULL, {A}, kill INTEGER NOT NULL, reason TEXT NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (account_id, competition, kill)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS competition_prizes (
+            competition INTEGER NOT NULL, place INTEGER NOT NULL, account_id INTEGER NOT NULL, kill INTEGER NOT NULL, value REAL NOT NULL, em INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (competition, place)) WITHOUT ROWID;
+        """;
+
     // the event missions an account was given the items and trophy of (#1356), at `ts`: one row each, so a second completion or the catch-up gives nothing; shared, not in PlayerTables
     const string MissionRewards = $"""
         CREATE TABLE IF NOT EXISTS mission_rewards (
@@ -988,6 +999,7 @@ public sealed class Store
         con.Script(DailyLinkTables);  // #1563, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(CompetitionTables);  // #1976, the same
         con.Script(MissionRewards);  // #1356, the same
         con.Script(RestoreKeeps);  // #1473, the same
         con.Script(BundleSharesTable);  // #1729, the same

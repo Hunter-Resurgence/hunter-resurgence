@@ -1,0 +1,296 @@
+using System.Text.Json.Nodes;
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>The operator's competitions (#1976): the rule of what counts, the board, the aggregate kept right by the hook points, the reload of settings.json, the game's notice, the reads and `admin competition-prizes`.</summary>
+public class CompetitionTests : StateTestBase
+{
+    const long A = 12, B = 8, C = 9, D = 10, E = 11;  // E's id is lower than A's: of two equal values at the same time, E ranks first
+    const long Reindeer = 18, Moose = 8, Rifle = 50, Longbow = 62, Crossbow = 64, Hemmeldal = 6;
+    static readonly long W0 = RewardEvents.ParseTime("2031-03-10T00:00:00Z")!.Value, W1 = W0 + 7 * 86400;
+    static readonly JsonObject WebCfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+
+    int kills;
+
+    State New(SeasonalEvent? season = null)
+    {
+        var app = APP;
+        foreach (var species in new[] { """{"id": 18, "name": "Test Reindeer"}""", """{"id": 8, "name": "Test Moose"}""" })
+            app["species"]!.AsArray().Add(JsonNode.Parse(species));
+        foreach (var item in new[]
+                 {
+                     """{"id": 50, "name": "Test Carbine", "cat": 1, "subcat": {"name": "Rifles"}}""", """{"id": 62, "name": "Test Longbow", "cat": 1, "subcat": {"name": "Bows & Crossbows"}}""",
+                     """{"id": 64, "name": "Test Crossbow", "cat": 1, "subcat": {"name": "Bows & Crossbows"}}""", """{"id": 52, "name": "Test Round", "cat": 3}""",
+                 })
+            app["items"]!.AsArray().Add(JsonNode.Parse(item));
+        var s = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, new() { [2] = "albino", [90] = "clarice", [87] = "hearth" }, offline: false, seasonal: season);
+        s.Clock = () => W0 + 3600;
+        foreach (var (id, handle) in new[] { (A, "alpha"), (B, "bravo"), (C, "charlie"), (D, "delta"), (E, "echo") })
+            s.CreateAccount(id, handle);
+        return s;
+    }
+
+    static string Iso(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+
+    /// <summary>A harvest of this server stored as State.StoreHarvest stores it: the shot (`cm` away with `weapon`), the kill and the page, then the aggregates (unless not `counted`). Returns the kill id.</summary>
+    long Kill(long account, double score = 100, long? at = null, long species = Reindeer, long? client = null, long coat = 0, long gender = 0, long reserve = Hemmeldal, long grams = 100000, long cm = 5000,
+              long weapon = Rifle, bool counted = true)
+    {
+        var kill = ++kills;
+        var e3 = $$"""{"event": 3, "individual": {{kill}}, "extended_species": {{species}}}""";
+        using var con = state.Store.Open(account);
+        con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 1, ?)", $$"""{"event": 1, "individual": {{kill}}, "distance_cms": {{cm}}, "weapon_id": {{weapon}}, "ammunition_id": 52}""");
+        con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 3, ?)", e3);
+        con.Exec("INSERT INTO kills (account_id, kill_id, individual, species, harvest) VALUES ($a, ?, ?, ?, ?)", kill, kill, species, e3);
+        var page = JsonNode.Parse($$"""
+            {"score": {{score}}, "species": {{species}}, "timestamp": "{{Iso(at ?? W0 + 60)}}", "texture_id": {{coat}}, "gender": {{gender}}, "reserve_id": {{reserve}}, "weight": {{grams}}}
+            """)!;
+        if (client is { } cs)
+            page["content"] = new JsonObject { ["species"] = cs, ["event"] = "christmas" };
+        con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, ?, ?)", kill, page.ToJsonString());
+        if (counted)
+            Aggregates.OnHarvest(con, kill);
+        return kill;
+    }
+
+    static string Def(long id, string rule, string name = "Test Cup", long? from = null, long? until = null, string prizes = "[]") =>
+        $$"""{"id": {{id}}, "name": "{{name}}", "from": "{{Iso(from ?? W0)}}", "until": "{{Iso(until ?? W1)}}", "rule": {{rule}}, "prizes": {{prizes}}}""";
+
+    void Load(params string[] defs) => state.LoadCompetitions(JsonNode.Parse("[" + string.Join(",", defs) + "]"));
+
+    /// <summary>The board of a competition, "handle:value" in rank order.</summary>
+    string Board(long id) => string.Join(" ", state.CompetitionDetails(id, A, 1, "")!["rows"]!.AsArray().Select(r => $"{r!["handle"]}:{r["value"]!.GetValue<double>().ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+
+    [Fact]
+    public void TestTheBestScoreRanksHighestFirstTiesGoToTheEarlierKillThenTheLowerAccountAndTheWindowExcludesItsEnd()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        Kill(A, 100, at: W0);  // the window's first second counts
+        Kill(A, 90);
+        Kill(B, 100, at: W0 + 10);  // as good as A, later
+        Kill(E, 100, at: W0);  // as good as A, at the same time: the lower account id first
+        Kill(C, 150, at: W1);  // the window's end does not count
+        Kill(C, 120, at: W0 - 1);
+        Kill(D, 200, species: Moose);  // another species
+        Kill(D, 180, species: Reindeer + 100);  // a non-typical rack counts for its species
+        Assert.Equal("delta:180 echo:100 alpha:100 bravo:100", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestLowestLeavesOutAValueOf0AndTheMetricsReadWeightAndDistanceAndASumAddsTheBestN()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "distance", "order": "lowest"}""", "Closest"),
+             Def(1_000_002, """{"species": 18, "metric": "score", "order": "lowest"}""", "Smallest"),
+             Def(1_000_003, """{"species": 18, "metric": "weight", "pick": {"sum": 2}}""", "Heaviest two"));
+        Kill(A, 40, cm: 5000, grams: 100000);
+        Kill(A, 30, cm: 0, grams: 80000);  // no distance: on no distance board
+        Kill(A, 0, cm: 100, grams: 500000);  // no score (refused or disqualified): on no board at all
+        Kill(B, 50, cm: 3000, grams: 150000);
+        Assert.Equal("bravo:30 alpha:50", Board(1_000_001));
+        Assert.Equal("alpha:30 bravo:50", Board(1_000_002));
+        Assert.Equal("alpha:180 bravo:150", Board(1_000_003));
+    }
+
+    [Fact]
+    public void TestTheRuleLeavesOutAnotherClientSpeciesCoatGenderReserveAndWeaponAndACrossbowFromABowRule()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "client_species": 62, "coats": [90], "gender": "male", "reserves": [6], "weapons": {"include": ["bow"], "exclude": ["crossbow"]}, "metric": "score"}"""));
+        Kill(A, 10, client: 62, coat: 90, weapon: Longbow);
+        Kill(B, 20, client: 162, coat: 90, weapon: Longbow, species: Reindeer + 100);  // a non-typical rack of the client species
+        Kill(C, 99, client: 62, coat: 90, weapon: Crossbow);
+        Kill(C, 98, client: 62, coat: 90, weapon: Rifle);
+        Kill(C, 97, client: 62, coat: 2, weapon: Longbow);
+        Kill(C, 96, client: 62, coat: 90, weapon: Longbow, gender: 1);
+        Kill(C, 95, client: 62, coat: 90, weapon: Longbow, reserve: 2);
+        Kill(C, 94, coat: 90, weapon: Longbow);  // no content record: not the client species
+        Assert.Equal("bravo:20 alpha:10", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestAHiddenDisqualifiedBannedOrRescoredHarvestLeavesOrMovesAtOnceAndTheCheckFindsNoDifference()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        var ka = Kill(A, 100);
+        var kb = Kill(B, 90);
+        Kill(C, 80);
+        var kd = Kill(D, 70);
+        Assert.Equal("alpha:100 bravo:90 charlie:80 delta:70", Board(1_000_001));
+        void Change(long account, string sql, params object?[] args)
+        {
+            using var con = state.Store.Open(account);
+            con.Exec(sql, args);
+            Aggregates.Rebuild(con, account);  // as the hook point that made the change does
+        }
+        Change(A, "UPDATE harvests SET hidden = 1 WHERE account_id = $a AND kill_id = ?", ka);  // State.HideTrophy
+        Change(B, "UPDATE harvests SET body = json_set(body, '$.score', 0) WHERE account_id = $a AND kill_id = ?", kb);  // admin ethics --apply
+        Change(C, "UPDATE accounts SET banned = 1 WHERE id = $a");  // Store.Ban
+        Change(D, "UPDATE harvests SET body = json_set(body, '$.score', 75) WHERE account_id = $a AND kill_id = ?", kd);  // a rescore
+        Assert.Equal("delta:75", Board(1_000_001));
+        var output = new StringWriter();
+        Assert.Equal(0, CompetitionCheck.Run(state, output));
+        Assert.Contains("1 rows recounted, 1 in competition_entries, 0 differ", output.ToString());
+    }
+
+    [Fact]
+    public void TestAKillMadeBeforeTheDefinitionCountsOnceItIsReadAndAChangeOrRemovalRefillsTheBoard()
+    {
+        state = New();
+        Kill(A, 100);
+        Kill(B, 50, coat: 90);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        Assert.Equal("alpha:100 bravo:50", Board(1_000_001));
+        Load(Def(1_000_001, """{"species": 18, "coats": [90], "metric": "score"}"""));
+        Assert.Equal("bravo:50", Board(1_000_001));
+        Load();
+        Assert.Null(state.CompetitionDetails(1_000_001, A, 1, ""));
+        using var con = state.Store.Open();
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM competition_entries"));
+    }
+
+    [Fact]
+    public void TestAnEditOfSettingsJsonIsAppliedByTheWatchAndAWrongDefinitionKeepsThePreviousListAndSaysWhy()
+    {
+        state = New();
+        Kill(A, 100);
+        var file = Path.Combine(tmp, "settings.json");
+        var edits = 0;
+        void Write(string json)
+        {
+            File.WriteAllText(file, json);
+            File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
+        }
+        var log = new List<string>();
+        var watch = new GmBonusWatch(state, file, null) { Log = log.Add };
+        Write($$"""{"competitions": [{{Def(1_000_001, """{"species": 18, "metric": "score"}""")}}]}""");
+        watch.Check();
+        Assert.Equal("alpha:100", Board(1_000_001));
+        Write($$"""{"competitions": [{{Def(1_000_001, """{"species": 18, "metric": "score"}""")}}, {{Def(5, """{"species": 18, "metric": "score"}""", "Bad id")}}]}""");
+        watch.Check();
+        Write($$"""{"competitions": [{{Def(1_000_002, """{"species": 18, "coats": [12345], "metric": "score"}""", "Unknown coat")}}]}""");
+        watch.Check();
+        Assert.Equal([1_000_001L], state.Competitions.Select(c => c.Id));
+        Assert.Contains(log, l => l.StartsWith("competitions: not applied") && l.Contains("at least 1000000"));
+        Assert.Contains(log, l => l.StartsWith("competitions: not applied") && l.Contains("coat 12345 is not known"));
+        Write("{}");
+        watch.Check();
+        Assert.Empty(state.Competitions);
+    }
+
+    [Fact]
+    public void TestTheHeartbeatAfterACountedKillCarriesTheNoticeAndOneThatDoesNotCountNone()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer"));
+        JsonNode[] Notices(long account) => [.. Reply(state.HeartbeatReply(account, "{\"events\": []}"u8.ToArray()))["updates"]!.AsArray()
+            .Where(u => Py.Eq(u!["update"], 3) && ((string?)u["text"])?.Contains("competition") == true).Select(u => u!)];
+        Kill(B, 100);
+        Kill(A, 50);
+        Assert.Equal("Harvest counted for competition Top Reindeer: you are now in place 2", (string?)Assert.Single(Notices(A))["text"]);
+        Kill(A, 40);  // counted, the place stays
+        Assert.Equal("Harvest counted for competition Top Reindeer", (string?)Assert.Single(Notices(A))["text"]);
+        Kill(A, 40, species: Moose);
+        Assert.Empty(Notices(A));
+    }
+
+    [Fact]
+    public void TestThePrizesArePaidOnceAfterTheEndAndTheDryRunListsTheSame()
+    {
+        state = New();
+        const string Prizes = """[{"place": 1, "em": 400, "trophy": "test_comp_gold"}, {"place": 2, "em": 200, "gm": 50}, {"place": 3, "em": 100}]""";
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer", prizes: Prizes));
+        Kill(A, 100);
+        Kill(B, 90);
+        double Em(long account) => Py.D(state.Wallet(account)["em"]);
+        var (emA, emB) = (Em(A), Em(B));
+
+        Assert.Contains("ends at", Assert.Single(state.CompetitionPrizes(true), l => l.StartsWith("1000001")));
+        state.Clock = () => W1;
+        var dry = state.CompetitionPrizes(false);
+        Assert.Contains("1000001 Top Reindeer: place 1: 12 alpha, 100 (score): would give 400 em$, the trophy test_comp_gold", dry);
+        Assert.Contains(dry, l => l.StartsWith("  kill 1 at ") && l.Contains("weapon 50 Test Carbine, ammunition 52 Test Round, distance 50 m, hits 1, flags: none"));
+        Assert.Contains("1000001 Top Reindeer: place 3: nobody", dry);
+        Assert.Equal(emA, Em(A));
+
+        var applied = state.CompetitionPrizes(true);
+        Assert.Contains("1000001 Top Reindeer: place 1: 12 alpha, 100 (score): gave 400 em$, the trophy test_comp_gold", applied);
+        Assert.Contains("1000001 Top Reindeer: place 2: 8 bravo, 90 (score): gave 200 em$, 50 gm$", applied);
+        Assert.Equal((emA + 400, emB + 200), (Em(A), Em(B)));
+        using (var con = state.Store.Open(A))
+        {
+            var trophy = JsonNode.Parse((string)con.Scalar("SELECT node FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'")!)!;
+            Eq("""[1000001, "Top Reindeer", "Top Reindeer: 1st place"]""", T(trophy["competition_id"], trophy["competition_name"], trophy["name"]));
+            Assert.Contains(con.Rows("SELECT body FROM pending WHERE account_id = $a").Select(r => JsonNode.Parse((string)r[0])!), u => Py.Eq(u["update"], 15) && Py.Eq(u["type"], "em"));
+            Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM wallet_log WHERE account_id = $a AND summary = 'Top Reindeer prize'"));
+        }
+        Assert.Equal(["1000001 Top Reindeer: place 1: paid already (account 12)", "1000001 Top Reindeer: place 2: paid already (account 8)", "1000001 Top Reindeer: place 3: nobody", "applied"],
+                     state.CompetitionPrizes(true));
+        Assert.Equal((emA + 400, emB + 200), (Em(A), Em(B)));
+    }
+
+    [Fact]
+    public void TestAVoidedKillOrAccountLeavesTheBoardForGood()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        var ka = Kill(A, 100);
+        Kill(A, 60);
+        Kill(B, 90);
+        Assert.True(state.CompetitionVoid(1_000_001, "alpha", ka, "photo shows another animal").Ok);
+        Assert.Equal("bravo:90 alpha:60", Board(1_000_001));
+        Assert.True(state.CompetitionVoid(1_000_001, "bravo", null, "").Ok);
+        Kill(B, 95);  // a later kill of a voided account does not count either
+        Assert.Equal("alpha:60", Board(1_000_001));
+        Assert.False(state.CompetitionVoid(1_000_009, "alpha", null, "").Ok);
+        Assert.Equal(0, CompetitionCheck.Run(state, new StringWriter()));
+    }
+
+    [Theory]
+    [InlineData("""[{"id": 5, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 18, "metric": "score"}}]""", "at least 1000000")]
+    [InlineData("""[{"id": 1000001, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 18, "metric": "size"}}]""", "metric")]
+    [InlineData("""[{"id": 1000001, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 18, "metric": "score", "colour": 1}}]""", "colour: not a key")]
+    [InlineData("""[{"id": 1000001, "name": "x", "from": "2031-02-01T00:00:00Z", "until": "2031-01-01T00:00:00Z", "rule": {"species": 18, "metric": "score"}}]""", "must be after from")]
+    [InlineData("""[{"id": 1000001, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 18, "metric": "score", "pick": {"sum": 0}}}]""", "pick")]
+    public void TestAWrongDefinitionIsRefusedWithWhatIsWrong(string json, string why) =>
+        Assert.Contains(why, Assert.Throws<InvalidDataException>(() => Settings.ParseCompetitions(JsonNode.Parse(json))).Message);
+
+    [Fact]
+    public async Task TestTheReadsNeedASessionAndGiveTheListTheBoardAndTheEventPanelsBlock()
+    {
+        state = New(new("season", "SEASON", [], DateTimeOffset.FromUnixTimeSeconds(W0), DateTimeOffset.FromUnixTimeSeconds(W1)));
+        Load(Def(1_000_001, """{"species": 18, "client_species": 62, "coats": [90], "gender": "male", "weapons": {"include": ["bow"], "exclude": ["crossbow", 64]}, "metric": "distance", "order": "lowest"}""",
+                 "Closest", prizes: """[{"place": 1, "em": 400, "trophy": "test_comp_gold"}]"""),
+             Def(1_000_002, """{"species": 8, "metric": "weight"}""", "Later", from: W1, until: W1 + 86400));
+        Kill(A, 10, client: 62, coat: 90, weapon: Longbow, cm: 2550);
+        Kill(B, 10, client: 62, coat: 90, weapon: Longbow, cm: 3000);
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, state, tmp), tmp);
+        Task<Reply> Get(string path, params (string, string)[] headers) => server.SendAsync("GET", "web.test", path, headers);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(B, TimeSpan.FromHours(1))}");
+
+        Assert.Equal(401, (await Get("/account/competitions")).Status);
+        var list = JsonNode.Parse((await Get("/account/competitions", cookie)).Body)!["competitions"]!.AsArray();
+        Eq("""[1000002, 1000001]""", new JsonArray([.. list.Select(c => c!["id"]!.DeepClone())]));
+        var closest = list[1]!;
+        Eq($$$"""
+            {"id": 1000001, "name": "Closest", "from": {{{W0}}}, "until": {{{W1}}}, "state": "running",
+             "rule": {"species": 18, "species_name": "Test Reindeer", "client_species": 62, "coats": [{"id": 90, "name": "Clarice"}], "gender": "male", "reserves": [],
+                      "weapons": {"include": [{"category": "bow"}], "exclude": [{"category": "crossbow"}, {"id": 64, "name": "Test Crossbow"}]}, "metric": "distance", "order": "lowest", "pick": {"best": 1}},
+             "prizes": [{"place": 1, "em": 400, "gm": 0, "trophy": "trophy-test-comp-gold"}], "own": {"rank": 2, "value": 30}}
+            """, closest);
+        Assert.Equal("upcoming", (string?)list[0]!["state"]);
+
+        var details = JsonNode.Parse((await Get("/account/competitions/1000001?page=1", cookie)).Body)!;
+        Eq("""[1, 1, 2, "alpha", 25.5, 1, "bravo", 30]""", T(details["page"], details["pages"], details["total"], details["rows"]![0]!["handle"], details["rows"]![0]!["value"], details["rows"]![0]!["kill"],
+                                                         details["rows"]![1]!["handle"], details["rows"]![1]!["value"]));
+        Assert.Equal(404, (await Get("/account/competitions/1000009", cookie)).Status);
+
+        var block = state.EventPanel(B, null, "https://web.test")!["competitions"]!.AsArray();
+        Eq("""[[1000001, "running", {"rank": 2, "value": 30}, ["alpha", "bravo"]], [1000002, "upcoming", null, []]]""",
+           new JsonArray([.. block.Select(c => (JsonNode?)T(c!["id"], c["state"], c["own"], new JsonArray([.. c["top"]!.AsArray().Select(t => t!["handle"]!.DeepClone())])))]));
+    }
+}
