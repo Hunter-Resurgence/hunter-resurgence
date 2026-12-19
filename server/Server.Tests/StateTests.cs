@@ -263,6 +263,34 @@ public class InventoryTests : StateTestBase
         Assert.False(u11.AsObject().ContainsKey("thumb_url"));
     }
 
+    // #1952: the game reports the Dall sheep's two looks and the wild boar's tset4 look with wrong coat numbers; the harvest's base texture tells them apart
+    [Theory]
+    [InlineData(41, "dall_sheep_dif.dds", 1, 0)]
+    [InlineData(41, "", 0, 1)]
+    [InlineData(41, "dall_sheep_halloween_2024_dif.dds", 71, 71)]
+    [InlineData(10, "wild_boar_tset4_dif.dds", 1, 3)]
+    [InlineData(10, "wild_boar_tset2_dif.dds", 1, 1)]
+    [InlineData(10, "wild_boar_tset3_dif.dds", 2, 2)]
+    [InlineData(10, "", 0, 0)]
+    [InlineData(1, "dall_sheep_dif.dds", 1, 1)]
+    public void TestHarvestCoatRemap(int species, string baseTexture, int reported, int stored)
+    {
+        state.NoteLaunch(ME, "start=101&reserve=2&oauth_access_token=x"u8.ToArray());
+        Hb(O($$"""{"event": 7, "individual": 81, "species": {{species}}, "gender": 1, "weight_grams": 64350, "texture": {{reported}}}"""),
+           O($$"""{"event": 3, "individual": 81, "extended_species": {{species}}, "base_texture": "{{baseTexture}}", "fur_texture": "", "scale": 1, "trophy_integrity": 91250}"""));
+        Assert.Equal(stored, (int)Reply(state.HarvestReply(ME, 1)!)["texture_id"]!);
+    }
+
+    [Fact]
+    public void TestOldHarvestKeepsItsCoat()
+    {
+        state.NoteLaunch(ME, "start=101&reserve=2&oauth_access_token=x"u8.ToArray());
+        Hb(O("""{"event": 7, "individual": 81, "species": 41, "gender": 1, "weight_grams": 64350, "texture": 1}"""),
+           O("""{"event": 3, "individual": 81, "extended_species": 41, "base_texture": "dall_sheep_dif.dds", "fur_texture": "", "scale": 1, "trophy_integrity": 91250}"""));
+        using (var con = state.Store.Open(ME)) con.Exec("UPDATE harvests SET body = json_set(body, '$.texture_id', 1) WHERE account_id = $a");  // as stored before the remap
+        Assert.Equal(1, (int)Reply(state.HarvestReply(ME, 1)!)["texture_id"]!);
+    }
+
     [Fact]
     public void TestHarvestPageFromSpawnAndKill()
     {
