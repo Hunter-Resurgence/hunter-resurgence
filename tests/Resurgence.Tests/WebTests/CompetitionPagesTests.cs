@@ -27,11 +27,11 @@ public sealed class CompetitionPagesTests : UiPageContext
         public Task<IReadOnlyList<Species>> SpeciesAsync() => Task.FromResult<IReadOnlyList<Species>>(Species);
         public Task<IReadOnlyList<Competition>> UpcomingAsync(int? species) { Calls.Add("upcoming " + species); return Task.FromResult<IReadOnlyList<Competition>>(Upcoming); }
         public Task<Page<Competition>> PreviousAsync(int page) { Calls.Add("previous " + page); return Task.FromResult(Previous); }
-        public Task<CompetitionDetails?> DetailsAsync(int id) => Task.FromResult(Details);
-        public Task<Page<Participant>> ParticipantsAsync(int id, int page) { Calls.Add("participants " + page); return Task.FromResult(Participants); }
-        public Task<IReadOnlyList<HistoryMonth>> HistoryAsync(int id) => Task.FromResult<IReadOnlyList<HistoryMonth>>(History);
-        public Task<Result> JoinAsync(int id) { Calls.Add("join " + id); return Task.FromResult(Answer); }
-        public Task<Result> LeaveAsync(int id) { Calls.Add("leave " + id); return Task.FromResult(Answer); }
+        public Task<CompetitionDetails?> DetailsAsync(long id) => Task.FromResult(Details);
+        public Task<Page<Participant>> ParticipantsAsync(long id, int page) { Calls.Add("participants " + page); return Task.FromResult(Participants); }
+        public Task<IReadOnlyList<HistoryMonth>> HistoryAsync(long id) => Task.FromResult<IReadOnlyList<HistoryMonth>>(History);
+        public Task<Result> JoinAsync(long id) { Calls.Add("join " + id); return Task.FromResult(Answer); }
+        public Task<Result> LeaveAsync(long id) { Calls.Add("leave " + id); return Task.FromResult(Answer); }
         public Task<IReadOnlyList<Competition>> LeagueAsync() => Task.FromResult<IReadOnlyList<Competition>>(League);
         public Task<IReadOnlyList<Enrolled>> LeagueEnrolledAsync() => Task.FromResult<IReadOnlyList<Enrolled>>(LeagueMine);
         public Task<IReadOnlyList<Ranked>> LeagueBoardAsync(bool season) => Task.FromResult<IReadOnlyList<Ranked>>([new(1, season ? "SeasonLeader" : "MonthLeader", 10)]);
@@ -368,9 +368,9 @@ public sealed class CompetitionPagesTests : UiPageContext
         Assert.Single(other.FindAll("h3.prizes-title")); // the overview
     }
 
-    static CompetitionRule Rule(bool lowest = false, string metric = "score") => new(18, "Reindeer", ["Clarice"], "male", ["Hemmeldal"], ["bow"], ["crossbow"], metric, lowest, 1);
+    static CompetitionRule Rule(bool lowest = false, string metric = "score", long? client = null) => new(18, client, "Reindeer", [new(90, "Clarice")], "male", [new(6, "Hemmeldal")], ["bow"], ["crossbow"], metric, lowest, 1);
 
-    static Competition Live(int id, string name, string status, Standing? own = null, CompetitionRule? rule = null) =>
+    static Competition Live(long id, string name, string status, Standing? own = null, CompetitionRule? rule = null) =>
         new(id, name, "board", ["Reindeer"], "", null, 0, status == "Upcoming" ? Soon : DateTime.UtcNow.AddDays(-1), Later, status, false, Rule: rule ?? Rule(), Own: own);
 
     [Fact]
@@ -408,7 +408,7 @@ public sealed class CompetitionPagesTests : UiPageContext
         {
             f.Auto = true;
             f.Details = new(Live(1000003, "Closest Cat", "Started", new(3, "13 m"), Rule(lowest: true, metric: "distance")), false, "", 3, "13 m", 0, 0,
-                [new(400, 0, true, "trophy-gold"), new(200, 0, false)], "", "", "", "", "", "", "");
+                [new(400, 0, true, "trophy-gold", 1), new(200, 0, false, null, 2), new(0, 0, false, null, 3)], "", "", "", "", "", "", "");
         });
 
         var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000003));
@@ -445,8 +445,41 @@ public sealed class CompetitionPagesTests : UiPageContext
         Assert.Contains(T("Comp.ResultLowest"), cut.Find("table.board thead").TextContent);
         var rows = cut.FindAll("table.board tbody tr");
         Assert.Equal(["", "own"], rows.Select(r => r.ClassName ?? ""));
+        Assert.Equal([null, "true"], rows.Select(r => r.GetAttribute("aria-current")));
         Assert.Equal("/profile/Ann/score/99", rows[0].QuerySelectorAll("a")[1].GetAttribute("href"));
         Assert.Equal("10 m", rows[0].QuerySelectorAll("a")[1].TextContent);
         Assert.Empty(rows[1].QuerySelectorAll("a").Where(a => a.GetAttribute("href")!.Contains("/score/")));  // no kill, no link
+    }
+
+    [Fact]
+    public void ThePrizeSaysEveryCurrencyPaidAndTheMedalIsThePlaceNotTheListPosition()
+    {
+        Fake(f =>
+        {
+            f.Auto = true;
+            f.Details = new(Live(1000001, "Top Reindeer", "Started", null, Rule(client: 62)), false, "", null, "", 0, 0,
+                [new(600, 100, true, "trophy-gold", 1), new(0, 0, false, null, 2), new(0, 250, false, null, 3)], "", "", "", "", "", "", "");
+        });
+
+        var cut = Render<CompetitionView>(p => p.Add(c => c.Id, 1000001));
+
+        var items = cut.FindAll("ul.prizes li");
+        Assert.Equal(2, items.Count);  // the place that wins nothing is not listed
+        Assert.Equal(["1", "3"], items.Select(li => li.QuerySelector(".medal")!.TextContent));
+        Assert.Equal(["m1", "m3"], items.Select(li => li.QuerySelector(".medal")!.ClassList.Last()));
+        Assert.Equal(T("Comp.PrizeEms", 600) + ", " + T("Comp.PrizeGms", 100) + ", " + T("Comp.Trophy"), items[0].TextContent.Trim()[1..].Trim());
+        Assert.Equal(T("Comp.PrizeGms", 250), items[1].TextContent.Trim()[1..].Trim());
+        Assert.Contains(T("Comp.Variant"), cut.Find("p.rule").TextContent);  // the variant of the species only
+    }
+
+    [Fact]
+    public void LargeIdsOpenThePage()
+    {
+        const long id = 3_000_000_000;
+        Fake(f => { f.Auto = true; f.Details = new(Live(id, "Big Id", "Started"), false, "", null, "", 0, 0, [], "", "", "", "", "", "", ""); });
+
+        var cut = Render<CompetitionView>(p => p.Add(c => c.Id, id));
+
+        Assert.Equal("Big Id", cut.Find("h1").TextContent);
     }
 }

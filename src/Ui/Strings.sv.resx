@@ -513,6 +513,7 @@
   <data name="Comp.Rules" xml:space="preserve"><value>Regler och villkor</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Arter: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Jaktområden: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>endast händelsevarianten</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Beskrivning</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Vapen</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Poängräkning</value></data>

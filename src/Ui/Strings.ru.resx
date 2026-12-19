@@ -513,6 +513,7 @@
   <data name="Comp.Rules" xml:space="preserve"><value>Правила и условия</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Виды: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Охотугодья: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>только вариант события</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Описание</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Оружие</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Подсчёт очков</value></data>

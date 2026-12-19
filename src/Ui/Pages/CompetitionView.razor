@@ -1,12 +1,12 @@
-@page "/competitions/details/{Id:int}"
-@page "/competitions/details/{Id:int}/{Tab}"
-@page "/competitions/details/{Id:int}/leaderboard/{PageNo:int}"
-@page "/community-league/{Id:int}"
-@page "/community-league/{Id:int}/{Tab}"
-@page "/community-league/{Id:int}/leaderboard/{PageNo:int}"
-@page "/community_league/details/{Id:int}"
-@page "/community_league/details/{Id:int}/{Tab}"
-@page "/community_league/details/{Id:int}/leaderboard/{PageNo:int}"
+@page "/competitions/details/{Id:long}"
+@page "/competitions/details/{Id:long}/{Tab}"
+@page "/competitions/details/{Id:long}/leaderboard/{PageNo:int}"
+@page "/community-league/{Id:long}"
+@page "/community-league/{Id:long}/{Tab}"
+@page "/community-league/{Id:long}/leaderboard/{PageNo:int}"
+@page "/community_league/details/{Id:long}"
+@page "/community_league/details/{Id:long}/{Tab}"
+@page "/community_league/details/{Id:long}/leaderboard/{PageNo:int}"
 @implements IDisposable
 @inject ICompetitionsService Service
 @inject ModalService Modal
@@ -39,7 +39,7 @@
             <div><dt>@L["Comp.ScoreToBeat"]</dt><dd>@d.ScoreToBeat</dd></div>
             <div><dt>@L["Comp.Attempts"]</dt><dd>@d.Used/@d.Max</dd></div>
         }
-        else { <div><dt>@L["Comp.YourResult"]</dt><dd>@(d.ScoreToBeat.Length > 0 ? d.ScoreToBeat : L["Comp.NA"])</dd></div> }
+        else { <div><dt>@L["Comp.YourResult"]</dt><dd>@(c.Own?.Value ?? L["Comp.NA"])</dd></div> }
     </dl>
     <Tabs Kind="pills" Items="pills" Active="@active" />
 
@@ -55,7 +55,7 @@
                     <tbody>
                     @foreach (var p in participants)
                     {
-                        <tr class="@(rule is not null && p.Position == d.Position ? "own" : "")">
+                        <tr class="@(IsOwn(p) ? "own" : "")" aria-current="@(IsOwn(p) ? "true" : null)">
                             <td>@p.Position</td>
                             <td><a href="/profile/@p.Handle">@if (rule is not null) { <AssetSlot Name="@p.Avatar" Width="30" Height="30" Class="avatar" Alt="" /> }@p.Handle</a></td>
                             <td>@if (p.Kill > 0) { <a href="/profile/@p.Handle/score/@p.Kill">@p.Result</a> } else { @p.Result }</td>
@@ -83,15 +83,17 @@
             <ul class="prizes">
                 @for (var i = 0; i < d.Prizes.Count; i++)
                 {
-                    <li><span class="medal m@(i + 1)">@(i + 1)</span> @PrizeText(d.Prizes[i])@if (d.Prizes[i].Image is { } trophy) { <AssetSlot Name="@trophy" Width="64" Height="64" Class="trophy" Alt="@L["Comp.Trophy"]" /> }</li>
+                    var (prize, place) = (d.Prizes[i], d.Prizes[i].Place > 0 ? d.Prizes[i].Place : i + 1);
+                    if (rule is not null && prize is { Ems: 0, Gms: 0, Trophy: false }) continue;  // a place that wins nothing is not listed
+                    <li><span class="medal m@(place)">@place</span> @PrizeText(prize)@if (prize.Image is { } trophy) { <AssetSlot Name="@trophy" Width="64" Height="64" Class="trophy" Alt="@L["Comp.Trophy"]" /> }</li>
                 }
             </ul>
             <h3>@L["Comp.Rules"]</h3>
             @if (rule is { } r)
             {
-                <p class="rule">@L["Comp.Species", L.Term("species", r.Species, r.SpeciesName)]<br />
+                <p class="rule">@L["Comp.Species", L.Term("species", r.Species, r.SpeciesName)]@if (r.ClientSpecies is not null) { <text> (@L["Comp.Variant"])</text> }<br />
                     @L["Comp.Reserves", L.AnyOf(r.Reserves)]
-                    @if (r.Coats.Count > 0) { <br />@L["Comp.Coats", string.Join(", ", r.Coats)] }
+                    @if (r.Coats.Count > 0) { <br />@L["Comp.Coats", string.Join(", ", r.Coats.Select(x => x.Name))] }
                     @if (r.Gender is { } gender) { <br />@L["Comp.Gender", L.Gender(gender)] }</p>
                 <h4>@L["Comp.Weapons"]</h4><p>@L.Weapons(r)</p>
                 <h4>@L["Comp.Scoring"]</h4><p>@L.Scoring(r)</p>
@@ -130,9 +132,9 @@
     readonly CancellationTokenSource stop = new();
     IReadOnlyList<HistoryMonth> history = [];
     IReadOnlyList<(string Label, string Href)> pills = [];
-    (int, int?, bool) shown;  // what was last loaded for: the shell sets the parameters again whenever it renders
+    (long, int?, bool) shown;  // what was last loaded for: the shell sets the parameters again whenever it renders
 
-    [Parameter] public int Id { get; set; }
+    [Parameter] public long Id { get; set; }
     [Parameter] public string? Tab { get; set; }
     [Parameter] public int? PageNo { get; set; }
 
@@ -159,8 +161,12 @@
         }
     }
 
+    /// <summary>The player's own place: the server's competitions mark the row with the rank the details name.</summary>
+    bool IsOwn(Participant p) => rule is not null && p.Position == d?.Position;
+
     string PrizeText(Prize p) => (p.Ems, p.Gms, p.Trophy) switch
     {
+        ( > 0, > 0, _) => string.Join(", ", new[] { L["Comp.PrizeEms", p.Ems].Value, L["Comp.PrizeGms", p.Gms].Value, p.Trophy ? L["Comp.Trophy"].Value : null }.OfType<string>()),
         ( > 0, _, true) => L["Comp.PrizeEmsTrophy", p.Ems],
         (_, > 0, true) => L["Comp.PrizeGmsTrophy", p.Gms],
         ( > 0, _, _) => L["Comp.PrizeEms", p.Ems],

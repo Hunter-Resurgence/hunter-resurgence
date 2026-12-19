@@ -40,36 +40,38 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
 
     static int Sp(string name) => Names.Species.FirstOrDefault(s => s.Name == name).Id;
 
-    static Competition Live(int id, string name, string species, string metric, bool lowest, int from, int to, Standing? own, string[]? only = null, string[]? not = null, string[]? coats = null, string? gender = null) =>
+    static Competition Live(int id, string name, string species, string metric, bool lowest, int from, int to, int? ownRank, string[]? only = null, string[]? not = null, string[]? coats = null, string? gender = null) =>
         new(id, name, metric == "score" ? "board" : "weight", [species], "", null, 0, Now.AddDays(from), Now.AddDays(to), to < 0 ? "Finished" : from > 0 ? "Upcoming" : "Started", false,
-            Rule: new(Sp(species), species, coats ?? [], gender, ["Hemmeldal"], only ?? [], not ?? [], metric, lowest, 1), Own: own);
+            Rule: new(Sp(species), null, species, [.. (coats ?? []).Select((n, i) => new RuleItem(90 + i, n))], gender, [new(6, "Hemmeldal")], only ?? [], not ?? [], metric, lowest, 1), Own: ownRank is { } rank ? new Standing(rank, CompetitionValue.Format(metric, LiveValue(metric, lowest, rank))) : null);
 
     // the first Christmas definitions: one ended, three running, two upcoming
     static readonly Competition[] LiveList =
     [
-        Live(1000001, "Top Reindeer", "Reindeer", "score", false, -2, 19, new(4, "812.34")),
-        Live(1000002, "Moose of the Week 2", "Moose", "weight", false, -2, 5, new(2, "612.4 kg"), gender: "male"),
+        Live(1000001, "Top Reindeer", "Reindeer", "score", false, -2, 19, 4),
+        Live(1000002, "Moose of the Week 2", "Moose", "weight", false, -2, 5, 2, gender: "male"),
         Live(1000003, "Clarice", "Reindeer", "score", true, -2, 5, null, coats: ["Clarice"]),
         Live(1000004, "Yule Cat", "Eurasian Lynx", "distance", true, 5, 12, null, coats: ["Yule Cat"]),
         Live(1000005, "Christmas Fox", "Red Fox", "score", false, 12, 19, null, only: ["bow"], not: ["crossbow"], coats: ["Snow", "Holly", "Candy"]),
-        Live(1000006, "Moose of the Week 1", "Moose", "weight", false, -9, -2, new(1, "655.1 kg"), gender: "male"),
+        Live(1000006, "Moose of the Week 1", "Moose", "weight", false, -9, -2, 1, gender: "male"),
     ];
 
-    static readonly Prize[] LivePrizes = [new(600, 0, true, "trophy-christmas-2026-comp-gold"), new(400, 0, true, "trophy-christmas-2026-comp-silver"), new(300, 0, true, "trophy-christmas-2026-comp-bronze")];
+    static readonly Prize[] LivePrizes = [new(600, 0, true, "trophy-christmas-2026-comp-gold", 1), new(400, 100, true, "trophy-christmas-2026-comp-silver", 2), new(0, 300, true, "trophy-christmas-2026-comp-bronze", 3)];
+
+    // the value of a place on a mock board: the rows and the player's own place agree
+    static double LiveValue(string metric, bool lowest, int n) => metric == "score" ? (lowest ? 20 + n * 3.1 : 900 - n * 17.3) : metric == "weight" ? 700 - n * 9.7 : 4 + n * 3.3;
 
     static Participant[] LiveRows(Competition c) => [.. Enumerable.Range(1, 25).Select(n =>
     {
         var (metric, lowest) = (c.Rule!.Metric, c.Rule.Lowest);
-        var value = metric == "score" ? (lowest ? 20 + n * 3.1 : 900 - n * 17.3) : metric == "weight" ? 700 - n * 9.7 : 4 + n * 3.3;
-        return new Participant(n, n == c.Own?.Rank ? "MockHunter" : Names.Handle(n * 5 % 64), CompetitionValue.Format(metric, value), $"avatar-{n % 9 + 1}", 5000 + n, Now.AddHours(-n * 7));
+        return new Participant(n, n == c.Own?.Rank ? "MockHunter" : Names.Handle(n * 5 % 64), CompetitionValue.Format(metric, LiveValue(metric, lowest, n)), $"avatar-{n % 9 + 1}", 5000 + n, Now.AddHours(-n * 7));
     })];
     // activating and leaving move a competition in and out of this list (the mock lives as long as the host)
     readonly List<Competition> enrolled = [.. Active];
 
     // attempts left, attempts, position: fixed numbers per competition, so every id has other ones
-    static int Max(int id) => 5 + id % 6;
-    static int Left(int id) => id % (Max(id) + 1);
-    static int? Position(int id) => id % 4 == 0 ? null : 1 + id % 23;
+    static int Max(long id) => 5 + (int)(id % 6);
+    static int Left(long id) => (int)(id % (Max(id) + 1));
+    static int? Position(long id) => id % 4 == 0 ? null : 1 + (int)(id % 23);
 
     Competition Flag(Competition c) => c with { Enrolled = enrolled.Any(e => e.Id == c.Id) };
 
@@ -105,9 +107,9 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
         [new(0, 0, true), new(0, 300, true), new(50, 0, false)],
     ];
 
-    public Task<CompetitionDetails?> DetailsAsync(int id)
+    public Task<CompetitionDetails?> DetailsAsync(long id)
     {
-        if (Automatic) return Task.FromResult(LiveList.FirstOrDefault(c => c.Id == id) is { } live ? new CompetitionDetails(live, false, "", live.Own?.Rank, live.Own?.Value ?? "", 0, 0, LivePrizes, "", "", "", "", "", "", "") : null);
+        if (Automatic) return Task.FromResult(LiveList.FirstOrDefault(c => c.Id == id) is { } live ? new CompetitionDetails(live, false, "", live.Own?.Rank, "", 0, 0, LivePrizes, "", "", "", "", "", "", "") : null);
         var c = Active.Concat(Upcoming).Concat(Previous).Concat(League).FirstOrDefault(c => c.Id == id);
         if (c is null) return Task.FromResult<CompetitionDetails?>(null);
         var sp = c.Tags[0];
@@ -119,7 +121,7 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
     }
 
     // entrants in the order of their results
-    public Task<Page<Participant>> ParticipantsAsync(int id, int page)
+    public Task<Page<Participant>> ParticipantsAsync(long id, int page)
     {
         if (Automatic)
         {
@@ -136,17 +138,17 @@ public sealed class MockCompetitionsService(string? mock = null) : ICompetitions
     static readonly string[] Months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
     // one run a month, two now and then, newest first: 2026 up to September, then 2025
-    public Task<IReadOnlyList<HistoryMonth>> HistoryAsync(int id) => Task.FromResult<IReadOnlyList<HistoryMonth>>(
+    public Task<IReadOnlyList<HistoryMonth>> HistoryAsync(long id) => Task.FromResult<IReadOnlyList<HistoryMonth>>(
         Enumerable.Range(0, 15).Select(n => (Year: 2026 - (n + 3) / 12, Month: (8 - n % 12 + 12) % 12)).Select((m, n) =>
             new HistoryMonth(m.Year, Months[m.Month], n % 4 == 0 ? [(29 - n % 9, id - 100 * n), (5 + n % 7, id - 100 * n - 50)] : [(8 + n * 7 % 20, id - 100 * n)])).ToList());
 
-    public Task<Result> JoinAsync(int id)
+    public Task<Result> JoinAsync(long id)
     {
         if (Upcoming.Concat(League).FirstOrDefault(c => c.Id == id) is { } c && enrolled.All(e => e.Id != id)) enrolled.Add(c);
         return Task.FromResult(Result.Success);
     }
 
-    public Task<Result> LeaveAsync(int id)
+    public Task<Result> LeaveAsync(long id)
     {
         enrolled.RemoveAll(c => c.Id == id);
         return Task.FromResult(Result.Success);

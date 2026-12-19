@@ -513,6 +513,7 @@
   <data name="Comp.Rules" xml:space="preserve"><value>Pravidla a podmínky</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Druhy: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Obory: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>pouze eventová varianta</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Popis</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Zbraně</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Bodování</value></data>

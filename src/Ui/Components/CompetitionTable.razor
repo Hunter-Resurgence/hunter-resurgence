@@ -57,8 +57,8 @@
     [Parameter] public bool Automatic { get; set; }
     /// <summary>Where the name links to.</summary>
     [Parameter] public string Details { get; set; } = "/competitions/details/";
-    [Parameter] public EventCallback<int> OnJoin { get; set; }
-    [Parameter] public EventCallback<int> OnLeave { get; set; }
+    [Parameter] public EventCallback<long> OnJoin { get; set; }
+    [Parameter] public EventCallback<long> OnLeave { get; set; }
 
     string Date(DateTime? d) => d is { } v ? Fmt.Clock(v, Zone, DateFormat, TimeFormat) : "";
 

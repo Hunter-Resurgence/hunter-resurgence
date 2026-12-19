@@ -513,6 +513,7 @@
   <data name="Comp.Rules" xml:space="preserve"><value>Zasady i warunki</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Gatunki: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezerwaty: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>tylko wariant wydarzenia</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Opis</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Bronie</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Punktacja</value></data>

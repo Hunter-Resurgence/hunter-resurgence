@@ -25,7 +25,7 @@ public sealed record EventMission(Mission Mission, int Done, IReadOnlyList<Missi
 public sealed record EventItem(int Id, string Name);
 
 /// <summary>A competition of the event window (<see cref="Competition"/>): a running one has the player's place and the top three, an upcoming one only its start.</summary>
-public sealed record EventCompetition(int Id, string Name, bool Running, DateTimeOffset From, DateTimeOffset Until, Standing? Own, IReadOnlyList<EventTop> Top);
+public sealed record EventCompetition(long Id, string Name, bool Running, DateTimeOffset From, DateTimeOffset Until, Standing? Own, IReadOnlyList<EventTop> Top);
 
 /// <param name="Avatar">A picture slot or link (<see cref="Avatars.Slot"/>); <paramref name="Value"/> has its unit.</param>
 public sealed record EventTop(int Rank, string Handle, string Avatar, string Value);

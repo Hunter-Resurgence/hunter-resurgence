@@ -513,6 +513,7 @@
   <data name="Comp.Rules" xml:space="preserve"><value>Szabályok és feltételek</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Fajok: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Vadászterületek: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>csak az esemény változata</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Leírás</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Fegyverek</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Pontozás</value></data>

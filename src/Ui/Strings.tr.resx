@@ -513,6 +513,7 @@
   <data name="Comp.Rules" xml:space="preserve"><value>Kurallar ve Koşullar</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Türler: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezervler: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>yalnızca etkinlik çeşidi</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Açıklama</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Silahlar</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Puanlama</value></data>

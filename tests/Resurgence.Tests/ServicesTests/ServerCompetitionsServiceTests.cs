@@ -54,9 +54,9 @@ public class ServerCompetitionsServiceTests
         Assert.Equal(new Standing(4, "12.3 kg"), current[0].Own);  // the unit follows the metric
         Assert.Null(current[1].Own);
         var rule = current[0].Rule!;
-        Assert.Equal((18, "Reindeer", true, "male", 1), (rule.Species, rule.SpeciesName, rule.Lowest, rule.Gender, rule.Best));
-        Assert.Equal(["Clarice"], rule.Coats);
-        Assert.Equal(["Hemmeldal"], rule.Reserves);
+        Assert.Equal((18L, 62L, "Reindeer", true, "male", 1), (rule.Species, rule.ClientSpecies, rule.SpeciesName, rule.Lowest, rule.Gender, rule.Best));
+        Assert.Equal([new RuleItem(90, "Clarice")], rule.Coats);  // the ids stay in the model
+        Assert.Equal([new RuleItem(5, "Hemmeldal")], rule.Reserves);
         Assert.Equal(["bow", "Old Bow"], rule.WeaponsOnly);  // a category by its key, an item by its name
         Assert.Equal(["crossbow"], rule.WeaponsNot);
     }
@@ -69,8 +69,8 @@ public class ServerCompetitionsServiceTests
         var d = (await Make(fake).DetailsAsync(1))!;
 
         Assert.Equal(["/account/competitions/1?page=1"], fake.Seen.Select(s => s.PathAndQuery));
-        Assert.Equal([new Prize(400, 0, true, "trophy-gold"), new Prize(200, 0, false)], d.Prizes);
-        Assert.Equal((2, "812.5"), (d.Position, d.ScoreToBeat));
+        Assert.Equal([new Prize(400, 0, true, "trophy-gold", 1), new Prize(200, 0, false, null, 2)], d.Prizes);
+        Assert.Equal((2, new Standing(2, "812.5")), (d.Position, d.Competition.Own));
         Assert.Equal((0, 0), (d.Used, d.Max));
     }
 
@@ -121,5 +121,22 @@ public class ServerCompetitionsServiceTests
         Assert.Empty(await service.SpeciesAsync());
         Assert.False((await service.JoinAsync(1)).Ok);
         Assert.False((await service.LeaveAsync(1)).Ok);
+    }
+
+    [Fact]
+    public async Task ThePrizesAndTheIdsAreLongAndTwoValuesThatTrimAlikeAreShownWithTheirDecimals()
+    {
+        const long id = 3_000_000_000;
+        var rows = """, "page": 1, "pages": 1, "total": 3, "rows": [{"rank": 1, "handle": "Ann", "avatar": null, "value": 612.44, "kill": 1, "ts": 1}, {"rank": 2, "handle": "Bob", "avatar": null, "value": 612.41, "kill": 2, "ts": 2}, {"rank": 3, "handle": "Cy", "avatar": null, "value": 600.1, "kill": 3, "ts": 3}]""";
+        var body = One(1, "Big", "running", 1, 4_000_000_000, "weight", extra: rows).Replace("\"id\": 1,", $"\"id\": {id},").Replace("\"em\": 400", "\"em\": 5000000000");
+        var fake = new Fake(_ => Json(HttpStatusCode.OK, body));
+        var service = Make(fake);
+
+        var d = (await service.DetailsAsync(id))!;
+        var page = await service.ParticipantsAsync(id, 1);
+
+        Assert.Equal((id, 5_000_000_000L), (d.Competition.Id, d.Prizes[0].Ems));
+        Assert.Equal(["/account/competitions/3000000000?page=1"], fake.Seen.Select(s => s.PathAndQuery));
+        Assert.Equal(["612.44 kg", "612.41 kg", "600.1 kg"], page.Rows.Select(r => r.Result));  // 612.4 would be shown twice
     }
 }

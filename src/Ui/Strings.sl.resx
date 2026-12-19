@@ -513,6 +513,7 @@
   <data name="Comp.Rules" xml:space="preserve"><value>Pravila in pogoji</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Živali: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezervati: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>samo različica dogodka</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Opis</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Orožje</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Točkovanje</value></data>

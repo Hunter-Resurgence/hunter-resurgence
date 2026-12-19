@@ -78,9 +78,9 @@ else { <CompetitionTable Rows="rows" Automatic="Service.Automatic" OnJoin="Join"
     }
 
     // the lists are read again after the change
-    async Task Join(int id) => await Change(await Service.JoinAsync(id));
+    async Task Join(long id) => await Change(await Service.JoinAsync(id));
 
-    async Task Leave(int id) => await Change(await Service.LeaveAsync(id));
+    async Task Leave(long id) => await Change(await Service.LeaveAsync(id));
 
     async Task Change(Result r)
     {

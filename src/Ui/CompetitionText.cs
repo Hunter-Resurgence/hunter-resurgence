@@ -18,8 +18,8 @@ public static class CompetitionText
         return string.Join(" ", new[] { r.WeaponsOnly.Count > 0 ? l["Comp.WeaponsOnly", List(r.WeaponsOnly)].Value : null, r.WeaponsNot.Count > 0 ? l["Comp.WeaponsNot", List(r.WeaponsNot)].Value : null }.OfType<string>());
     }
 
-    /// <summary>The names of a list, "Any" for none.</summary>
-    public static string AnyOf(this IStringLocalizer l, IReadOnlyList<string> names) => names.Count == 0 ? l["Comp.Any"] : string.Join(", ", names);
+    /// <summary>The names of a rule's reserves or coats, "Any" for none.</summary>
+    public static string AnyOf(this IStringLocalizer l, IReadOnlyList<RuleItem> items) => items.Count == 0 ? l["Comp.Any"] : string.Join(", ", items.Select(i => i.Name));
 
     public static string Gender(this IStringLocalizer l, string gender) => l[gender == "female" ? "Comp.Female" : "Comp.Male"];
 
