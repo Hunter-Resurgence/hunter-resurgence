@@ -70,14 +70,15 @@ const string AdminUsage = """
     admin avatars --from-game [--account <id or handle>] [--apply] (#1782) gives every account (or one) whose avatar is one of the game's list (the default included) and that took a look-at-self picture in game its newest one as its avatar: dry run without --apply (one line per account and the counts: nothing is created, migrated or written; accounts with their own picture, imported or other, keep it; banned or locked ones are left alone).
     admin avatar reset <account: id or handle> (#1782) sets the account back to the default listed avatar (its head and body stay) and removes its imported and in-game pictures and its look-at-self photos, so the backfill does not give them back: moderation of a picture.
     admin rescore [--account <id or handle>] [--kill <id>] [--apply] scores the stored harvests again with today's rules (every account, one, or with --kill, that account's one harvest) and prints one JSON line per harvest whose score changes:
-    {account, kill, species, oldScore, newScore, gmsPaid}, then a line per account that changed or would be paid. Without --apply it writes nothing; --kill needs --account (kill ids are per account). gm$ already paid are not taken back.
+    {account, kill, species, oldScore, newScore, gmsPaid, context, huntStored} (context: what the kill stored when it was made, null for a kill from before it was stored; huntStored: the hunt row had no event decision, so the kill was judged by the hunt its context stored: it is listed, also for a payment with no score change, and never written or paid, nor counted in the account's line), then a line per account that changed or would be paid. Without --apply it writes nothing; --kill needs --account (kill ids are per account). gm$ already paid are not taken back.
     admin ethics [--account <id or handle>] [--apply] judges every stored kill again by today's ammunition rule (a possessed animal: the event's silver only; a normal one: its species' list, no silver) and prints one JSON line per kill that changes or is reported, in account and kill order:
-    {account, kill, species, change, flag, reason, ammo, basis, coat, score, board, boardRows, top10, taxidermied, lodge, slot, photo, gms, ifNormal, ifPossessed}. change: disqualify (unethical with a stored score: it loses the score and its leaderboard rows),
+    {account, kill, species, change, flag, reason, ammo, basis, coat, score, board, boardRows, top10, taxidermied, lodge, slot, photo, gms, ifNormal, ifPossessed, huntStored, context}. context: what the kill stored when it was made (its verdict beside today's); huntStored: the hunt row had no event decision, so the kill was judged by the hunt its context stored: the line is listed and --apply never writes it. change: disqualify (unethical with a stored score: it loses the score and its leaderboard rows),
     unscored (made before the schema-41 step, unethical now and ethical by the rule it was judged by then, no score stored: nothing to change, listed on every run so the list is complete), requalify (ethical, no score: scored and paid as rescore does), flag (only flagged), unflag (its flag goes: the cause is gone).
     flag: kept (unethical and taxidermied or mounted in a lodge, which it keeps) or undecided (a kill of a hunt the server could not decide: it keeps the verdict it was made under, ifNormal and ifPossessed give the rule's two verdicts).
     reason: silver_on_normal | not_silver_on_possessed | not_permitted | undecided; basis: coat | species | hunt | undecided. board: it holds a leaderboard row now (boardRows of them, top10 in a top 10). gm$ already paid, taxidermies, lodge mounts and trophy shots stay.
     Then a total line. Without --apply the judging writes nothing and takes no lock (the start-up takes the short write transactions of every admin command); --apply writes each change in its own short transaction (players may hunt meanwhile). A second --apply changes nothing (it prints the unscored lines again).
     admin ethics list [--account <id or handle>] [--kind kept|undecided] [--reason <reason>] [--species <id>] [--since <ISO date>] prints the flagged kills (table unethical_kills), one JSON line each, and a total line.
+    admin kill <account: id or handle> <kill> (#1966) prints one JSON line with what the server stored of that kill: {account, kill, species, context, hits: [{event, context}], hunt: {id, event, sent, undecided, source, at}}: the kill's context, its hits (the rows its context names; for a kill with no context the rows of its harvest, null when another kill has the same harvest) with their contexts, and the event decision of the kill's own hunt with its source (connect, host, backfill) and time (null: unknown; hunt null when that hunt is gone). A context, or a copy's missing columns, reads null. It opens an existing database of this schema without migrating it and writes nothing; the start-up's diagnostics go to stderr.
     admin gallery-details [--account <id or handle>] sets the species, score and kill of every restored gallery picture (or of one account's), and restores the saved profile background and ribbon an account lacks, from the zips the server kept (restores/<account>/): nothing is fetched, added or removed;
     it prints one line per account: id, handle, pictures updated of pictures restored.
     A running hunt receives them with its next heartbeat (update 10 / update 15); otherwise the next connect carries them.
@@ -313,7 +314,7 @@ void Admin(string[] a)
         foreach (var r in loaded.Rescore(only, !apply, kill, scores))
         {
             foreach (var h in r.Harvests)
-                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { account = r.Account, kill = h.Kill, species = h.Species, oldScore = h.OldScore, newScore = h.NewScore, gmsPaid = h.GmsPaid }));
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { account = r.Account, kill = h.Kill, species = h.Species, oldScore = h.OldScore, newScore = h.NewScore, gmsPaid = h.GmsPaid, huntStored = h.HuntStored, context = h.Context }));
             if (r.Rescored > 0 || r.Paid > 0)
                 Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { account = r.Account, rescored = r.Rescored, paid = r.Paid, gms = r.Gms, applied = apply }));
         }
@@ -434,25 +435,44 @@ void Admin(string[] a)
                 gms = j.Gms,
                 ifNormal = j.IfNormal,
                 ifPossessed = j.IfPossessed,
+                huntStored = j.HuntStored,
+                context = j.Context,
             }));
-        var lost = judged.Where(j => j.Change == "disqualify").ToList();
+        var written = judged.Where(j => !j.HuntStored).ToList();  // the totals are what --apply writes: a kill judged by its stored hunt is listed, counted only in huntStored
+        var lost = written.Where(j => j.Change == "disqualify").ToList();
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
         {
-            changes = Count(judged, j => j.Change),
-            flags = Count(judged, j => j.Flag),
+            changes = Count(written, j => j.Change),
+            flags = Count(written, j => j.Flag),
             reasons = Count(lost, j => j.Reason),
             lostScore = lost.Sum(j => j.Score),
             boards = lost.Count(j => j.Board),
             boardRows = lost.Sum(j => j.BoardRows),
             top10 = lost.Sum(j => j.Top10),
-            unscored = judged.Count(j => j.Change == "unscored"),
+            unscored = written.Count(j => j.Change == "unscored"),
             gmsKept = lost.Sum(j => j.Gms),
-            gmsPaid = judged.Where(j => j.Change == "requalify").Sum(j => j.Gms),
+            gmsPaid = written.Where(j => j.Change == "requalify").Sum(j => j.Gms),
             recountHunts = loaded.Recounted.Hunts,
             recountAccounts = loaded.Recounted.Accounts,
+            huntStored = judged.Count(j => j.HuntStored),
             applied = apply,
         }));
         Console.WriteLine(apply ? "applied (the boards of a running server show it at once)" : "dry run: nothing written; add --apply to write");
+        return;
+    }
+    if (a.Length > 0 && a[0] == "kill")
+    {
+        if (a.Length != 3 || !long.TryParse(a[2], out var killId)) { Die(AdminUsage); return; }
+        State? loaded;
+        var json = Console.Out;
+        Console.SetOut(Console.Error);  // the start-up's diagnostics (a refused settings block, an unknown sale) go to stderr: stdout is the one JSON line
+        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and nothing is written
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        finally { Console.SetOut(json); }
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
+        if (AdminApi.ResolveAccount(loaded, a[1]) is not { } owner) { Die($"no account {a[1]}"); return; }
+        if (loaded.KillRead(owner, killId) is not { } read) { Die($"no kill {killId} of account {a[1]}"); return; }
+        Console.WriteLine(read.ToJsonString());
         return;
     }
     if (a.Length > 0 && a[0] == "gallery-details")
