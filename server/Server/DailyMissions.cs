@@ -53,18 +53,26 @@ public sealed partial class State
     /// <summary>The gm$ of the streak's day: the difficulty's reward, 10 % more for each completed cycle, up to 10 cycles.</summary>
     long DailyReward(long day) => DifficultyAt(day).Reward * (10 + Math.Min(day / facts.DailyCycle.Length, MaxBonusCycles)) / 10;
 
-    /// <summary>Does the event run on the calendar day `today` (UTC): from the day it starts on to the day it ends on, both included. A day, not the instant, so every player of a day has the same pool.</summary>
+    /// <summary>Is the calendar day `today` (UTC) a whole day inside the event's window: from the first midnight at or after its start to the last midnight at or before its end (Christmas, 2026-12-20 13:00 to 2027-01-10 23:00: the
+    /// 21st to the 9th). A day that the window cuts is never an event day, so an event template is never on offer, or shown, outside the event.</summary>
     bool EventDay(string name, DateOnly today) =>
-        Seasonal is { } e && e.Name == name && DateOnly.FromDateTime(e.Start.UtcDateTime) <= today && today <= DateOnly.FromDateTime(e.End.UtcDateTime.AddTicks(-1));
+        Seasonal is { } e && e.Name == name && today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) is var begin && begin >= e.Start && begin.AddDays(1) <= e.End;
 
     /// <summary>The event whose daily templates the account is offered on `today`: the server's seasonal event on a day it runs, for an account that plays events; else null.</summary>
     string? EventDailies(Db con, DateOnly today) => Seasonal is { } e && EventDay(e.Name, today) && PlaysEvent(con.Account!.Value) ? e.Name : null;
 
+    /// <summary>The account's pool of a difficulty on `today`: the year-round templates and, while its event runs, the event's; a template that `needs_content` only for an account with a game that has the event's content.</summary>
+    List<Daily> DailyPool(Db con, DateOnly today, long difficulty)
+    {
+        var running = dailies.Any(d => d.Template.Event is not null) ? EventDailies(con, today) : null;
+        var content = running is not null && AccountHasSpeciesContent(con.Account!.Value);
+        return [.. dailies.Where(d => d.Template.Difficulty == difficulty && (d.Template.Event is null || d.Template.Event == running && (content || !d.Template.NeedsContent)))];
+    }
+
     /// <summary>The mission of a date and difficulty: the templates of the difficulty in the file's order (the year-round ones, and the account's event's while it runs on `today`), one per day in turn; null when it has none.</summary>
     Daily? DailyOf(Db con, DateOnly today, DateOnly date, long difficulty)
     {
-        var running = dailies.Any(d => d.Template.Event is not null) ? EventDailies(con, today) : null;
-        var pool = dailies.Where(d => d.Template.Difficulty == difficulty && (d.Template.Event is null || d.Template.Event == running)).ToList();
+        var pool = DailyPool(con, today, difficulty);
         return pool.Count == 0 ? null : pool[date.DayNumber % pool.Count];
     }
 
@@ -161,8 +169,13 @@ public sealed partial class State
             if (running)
                 s["since"] = s["from"]!.DeepClone();
         }
-        if (MissionOf(s) is not { } shown || shown.Template.Event is { } ev && !EventDay(ev, today))  // an event's template is never kept past the event's last day, a frozen account's included
+        var shown = MissionOf(s);
+        if (shown is null || shown.Template.Event is { } ev && !EventDay(ev, today))  // an event's template is never kept outside the event's whole days, a frozen account's included
+        {
+            if (shown is not null)
+                s["objectives"] = new JsonArray();  // the objectives done belong to the template that goes
             s["mission"] = DailyOf(con, today, DateOf(s), DifficultyAt(Py.L(s["day"])).Id)?.Template.Id;
+        }
         if (Py.Dumps(s) != text)
             SaveDaily(con, s);
         return s;
@@ -250,7 +263,8 @@ public sealed partial class State
     }
 
     /// <summary>A day completed at `at` (Unix seconds) counts for the event that runs then (`daily_missions.event_trophies` of the facts), in the row's `events` (event name to days). The day that makes `count` gives the event's daily trophy,
-    /// a `Trophy/list` row, once (a day is completed once, and a restore or claim clears the row with the trophies); only an account that plays events is counted. Call inside the transaction that saves the row.</summary>
+    /// a `Trophy/list` row, once: from `count` days on it is given when the account has no trophy of that name (a restore or claim clears the row with the trophies, so the count starts again). Only an account that plays events is counted.
+    /// Call inside the transaction that saves the row.</summary>
     void CountForEvent(Db con, JsonObject s, double at)
     {
         if (Seasonal is not { } e || !e.Running(at) || !facts.DailyTrophies.TryGetValue(e.Name, out var trophy) || !PlaysEvent(con.Account!.Value))
@@ -258,7 +272,7 @@ public sealed partial class State
         var counts = s["events"] as JsonObject ?? (JsonObject)(s["events"] = new JsonObject())!;
         var days = Py.IsNum(counts[e.Name]) ? Py.L(counts[e.Name]) + 1 : 1;
         counts[e.Name] = days;
-        if (days == trophy.Count)
+        if (days >= trophy.Count && con.Scalar("SELECT 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.name') = ?", trophy.Name) is null)
             AddEventTrophy(con, trophy.Name, trophy.Image, null);
     }
 

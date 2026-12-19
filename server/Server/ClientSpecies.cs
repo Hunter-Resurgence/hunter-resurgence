@@ -30,6 +30,9 @@ public sealed partial class State
     /// <summary>Whether the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>) is a launch whose game the launcher reported to have the client-side species.</summary>
     public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.TryGetValue((account, launch), out var report) && report.Ok;
 
+    /// <summary>Whether any launch of the account has a report that its game has the client-side species: what a page that belongs to no launch (the daily mission's pick) can ask.</summary>
+    public bool AccountHasSpeciesContent(long account) => speciesContent.Any(r => r.Key.Account == account && r.Value.Ok);
+
     /// <summary>The content packages' folder (`<data_dir>/content`), where <see cref="ContentRecord"/> reads the list the server published; null where the server has none.</summary>
     public ContentFolder? Content { get; set; }
 

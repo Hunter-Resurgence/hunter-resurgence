@@ -7,12 +7,12 @@ namespace Resurgence.Server.Tests;
 /// <summary>An event's daily templates (`event` of a template) are offered only on the days the event runs, to the players who play it, and its daily trophy (`daily_missions.event_trophies`) is given at the Nth day completed while it runs (#1986).</summary>
 public class EventDailyTests : StateTestBase
 {
-    // the event runs from 13:00 of the 14th to 23:00 of the 24th; the streak's cycle and the shipped pay are the real ones unless `cycle` says otherwise
+    // the event runs from 13:00 of the 14th to 23:00 of the 24th: its whole days are the 15th to the 23rd; the trophy counts by the instant
     static readonly DateTimeOffset Start = new(2031, 3, 14, 13, 0, 0, TimeSpan.Zero), End = new(2031, 3, 24, 23, 0, 0, TimeSpan.Zero);
     static readonly DateOnly D0 = new(2031, 3, 10);
 
     // easy: 11 spots a male deer, 12 and the event's 15 track a wolf; medium: 13 and the event's 16 harvest a female deer; hard: 14. `easy` lists the easy templates, so a pool can hold the event's alone.
-    static Facts FactsOf(string cycle, string easy) => Facts.Parse($$"""
+    static Facts FactsOf(string cycle, string easy, string hard = Hard, string extra = "") => Facts.Parse($$"""
         {"format": 1,
          "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}, {"id": 1, "name": "Alpha Reserve", "species": [1, 56]}],
          "daily_missions": {
@@ -23,7 +23,7 @@ public class EventDailyTests : StateTestBase
            {"id": 3, "title": "Hard", "alias": "HARD", "cooldown": 10, "color": "red", "reward_id": 132, "reward": 1000}],
           "templates": [{{easy}},
            {"id": 13, "difficulty": 2, "title": "Harvest a female Test Deer", "giver": {"id": 16, "alias": "OTHER_GIVER"}, "objectives": ["Harvest a female Test Deer"]},
-           {"id": 14, "difficulty": 3, "title": "Hunt a Test Deer", "giver": {"id": 15, "alias": "TEST_GIVER"}, "objectives": ["ID 2 tracks from a Test Deer", "Then spot a Test Deer"]},
+           {{hard}}{{extra}},
            {"id": 16, "difficulty": 2, "title": "Event Female Deer", "event": "xmas", "giver": {"id": 16, "alias": "OTHER_GIVER"}, "objectives": ["Harvest a female Test Deer"]}],
           "event_trophies": {"xmas": {"count": 10, "name": "Xmas Daily", "image": "xmas_daily"} } } }
         """);
@@ -35,14 +35,23 @@ public class EventDailyTests : StateTestBase
 
     const string EventEasy = """{"id": 15, "difficulty": 1, "title": "Event Wolf Prints", "event": "xmas", "giver": {"id": 16, "alias": "OTHER_GIVER"}, "objectives": ["ID tracks from a Test Wolf"]}""";
 
+    const string Hard = """{"id": 14, "difficulty": 3, "title": "Hunt a Test Deer", "giver": {"id": 15, "alias": "TEST_GIVER"}, "objectives": ["ID 2 tracks from a Test Deer", "Then spot a Test Deer"]}""";
+
+    const string EventHard = """{"id": 17, "difficulty": 3, "title": "Event Deer Hunt", "event": "xmas", "giver": {"id": 15, "alias": "TEST_GIVER"}, "objectives": ["ID 2 tracks from a Test Deer", "Then spot a Test Deer"]}""";
+
+    const string CoatEasy = """{"id": 18, "difficulty": 1, "title": "Event Coat Prints", "event": "xmas", "needs_content": true, "giver": {"id": 16, "alias": "OTHER_GIVER"}, "objectives": ["ID tracks from a Test Wolf"]}""";
+
     const string Full = "[1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 3]";
 
     int individual = 100;
 
-    State New(Facts facts)
+    string db = "";
+
+    State New(Facts facts, DateTimeOffset? end = null, string? file = null)
     {
-        state = new State(Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db"), Py.DumpBytes(CONNECT), BASE, ICON, DailyMissionTests.Application(), LOCALE, TEXTURES, offline: false, facts: facts,
-                          seasonal: new("xmas", "XMAS", [], Start, End));
+        db = file ?? Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db");
+        state = new State(db, Py.DumpBytes(CONNECT), BASE, ICON, DailyMissionTests.Application(), LOCALE, TEXTURES, offline: false, facts: facts,
+                          seasonal: new("xmas", "XMAS", [], Start, end ?? End));
         At(D0, 43200);
         return state;
     }
@@ -96,8 +105,8 @@ public class EventDailyTests : StateTestBase
             Assert.NotEqual(15, (long)Today(200 + i)["mission"]!["id"]!);  // an account that opted out of events never gets one
         }
         Assert.NotEmpty(offered);
-        Assert.All(offered, d => Assert.InRange(d, new DateOnly(2031, 3, 14), new DateOnly(2031, 3, 24)));  // from the day the event starts on to the day it ends on, never the day after
-        Assert.True(offered.Count >= 3);  // it comes up in turn with the two year-round ones, so at least every third day of the eleven
+        Assert.All(offered, d => Assert.InRange(d, new DateOnly(2031, 3, 15), new DateOnly(2031, 3, 23)));  // the whole days inside the window (13:00 of the 14th to 23:00 of the 24th), never a day it cuts
+        Assert.True(offered.Count >= 3);  // it comes up in turn with the two year-round ones, so at least every third day of the nine
     }
 
     [Fact]
@@ -116,6 +125,56 @@ public class EventDailyTests : StateTestBase
     }
 
     static JsonNode TodayOf(JsonNode calendar) => calendar["calendar"]!.AsArray().Single(e => (bool)e!["today"]!)!;
+
+    bool[] Completed() => [.. JsonNode.Parse((string)Today()["objectives"]!)!.AsArray().Select(o => o!["objective_data"]!["completed"] is not null)];
+
+    [Fact]
+    public void TestTheObjectivesDoneOfAnEventTemplateGoWithItWhenTheEventIsCutShortUnderTheRunningDay()
+    {
+        var facts = FactsOf("[3]", Global + EventEasy, Hard, "," + EventHard);  // the hard pool: the year-round 14 and the event's 17, one per date in turn
+        New(facts);
+        var day = Enumerable.Range(15, 8).Select(d => new DateOnly(2031, 3, d)).First(d => d.DayNumber % 2 == 1);
+        At(day, 43200);
+        Assert.Equal(17, (long)Today()["mission"]!["id"]!);
+        Hb(Spawn(1, 0), O($$"""{"event": 12, "individual": {{individual}}, "track_type": 2}"""), O($$"""{"event": 12, "individual": {{individual}}, "track_type": 2}"""));
+        Assert.Equal(new[] { true, false }, Completed());
+        New(facts, end: new DateTimeOffset(day.Year, day.Month, day.Day, 0, 0, 0, TimeSpan.Zero), file: db);  // the operator ended the event at the start of this very day
+        At(day, 50000);
+        Assert.Equal((14L, false), ((long)Today()["mission"]!["id"]!, Completed()[0]));
+    }
+
+    [Fact]
+    public void TestATemplateThatNeedsTheEventsContentIsOfferedOnlyToAnAccountWhoseGameReportedIt()
+    {
+        New(FactsOf("[1]", CoatEasy));
+        At(new DateOnly(2031, 3, 16), 43200);
+        Assert.Null(Today()["mission"]);  // no report: no template of the easy pool is left
+        var session = state.Store.CreateToken(ME, launch: Store.NewLaunch());
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ME, session, true));
+        Assert.Equal(18, (long)Today()["mission"]!["id"]!);
+        New(FactsOf("[1]", CoatEasy));
+        At(new DateOnly(2031, 3, 16), 43200);
+        Assert.Equal(State.SpeciesReport.Taken, state.SetSpeciesContent(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()), false));
+        Assert.Null(Today()["mission"]);  // a game that reported it has none
+        New(FactsOf("[1]", CoatEasy));
+        At(new DateOnly(2031, 3, 16), 43200);
+        state.SetSpeciesContent(ME, state.Store.CreateToken(ME, launch: Store.NewLaunch()), true);
+        state.Store.SetPlaysEvents(ME, false);
+        Assert.Null(Today()["mission"]);  // a game with the content, a player who does not play events
+    }
+
+    [Fact]
+    public void TestTheTrophyIsGivenFromTheThresholdOnWhenTheAccountHasNone()
+    {
+        New(FactsOf("[1]", Global + EventEasy));
+        for (var d = 14; d <= 23; d++)
+            DoDay(new DateOnly(2031, 3, d), d == 14 ? 50000 : 43200);
+        Assert.Single(Trophies());  // the 10th day
+        using (var con = state.Store.Open(ME))
+            con.Exec("DELETE FROM trophies WHERE account_id = $a");  // a restore or an operator took it
+        Assert.Equal(1, DoDay(new DateOnly(2031, 3, 24), 43200));  // the 11th day gives it again
+        Assert.Equal(1, DoDay(new DateOnly(2031, 3, 24), 43200 + 60));
+    }
 
     [Fact]
     public void TestTheStreakCycleAndTheDifficultyPayAreTheSameWhileTheEventRuns()
