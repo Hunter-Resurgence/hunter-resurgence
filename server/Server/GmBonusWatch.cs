@@ -21,7 +21,6 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
         appliedRename = state.RenameCooldownDays.ToString(System.Globalization.CultureInfo.InvariantCulture), appliedGuard = GuardJson(state.Guard.Config).ToJsonString(), appliedReadRefuse = state.ReadRefusePerDay.ToString(System.Globalization.CultureInfo.InvariantCulture);
     string? appliedLinks = state.DailyLinksJson;
     string? lastError;
-    bool changed;  // a setting of the file just read was applied: <see cref="State.SettingsVersion"/> follows
 
     /// <summary>The session guard's settings as one value: the rules and the website's addresses are read, compared and published together (a request never sees the new peers with the old rules).</summary>
     static JsonObject GuardJson(GuardConfig c) => new() { ["rules"] = c.Modes.ToJson(), ["peers"] = new JsonArray([.. c.Peers.Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]) };
@@ -36,7 +35,6 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
         {
             if (Stamp(file) is not { } stamp || stamp == seen) return;  // gone for a moment (an editor replacing it), or unchanged
             seen = stamp;
-            changed = false;
             var root = Settings.Read(file);
             Apply("harvest_gm_bonus", "bonuses", () => Settings.ParseHarvestGmBonus(root["harvest_gm_bonus"], (long)state.Clock()), state.LoadHarvestGmBonuses, ref applied);
             Apply("mission_reward_bonus", "mission bonuses", () => Settings.ParseMissionRewardBonus(root["mission_reward_bonus"], (long)state.Clock()), state.LoadMissionBonuses, ref appliedMissions);
@@ -74,8 +72,6 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
             var wasDonation = state.Donation;
             Apply("donate_*", "donate settings", () => Donate.Parse(root, new JsonObject()), n => state.Donation = (JsonObject)n!, ref appliedDonation,
                 n => $"donate: {Donate.Changes(wasDonation, (JsonObject)n!)}, read from {file}");
-            if (changed)
-                state.SettingsVersion = State.SettingsHash(root);  // the stamp of a kill is the settings in force when it was decided
             lastError = null;
         }
         catch (InvalidDataException e) when (e.InnerException is null or JsonException)
@@ -106,7 +102,6 @@ public sealed class GmBonusWatch(State state, string file, JsonNode? loaded, Jso
             var node = read();
             if (node?.ToJsonString() == inForce) return;  // else another setting changed
             load(node);
-            changed = true;
             inForce = node?.ToJsonString();
             Log(said?.Invoke(node) ?? $"{key}: {(node as JsonArray)?.Count ?? (node is null ? 0 : 1)} read from {file}");
         }

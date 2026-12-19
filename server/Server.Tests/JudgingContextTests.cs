@@ -26,7 +26,7 @@ public class JudgingContextTests : StateTestBase
              "price": 5, "silver_price": 100, "notbuyable": 0, "ownMultiple": true, "subcat": {"id": 0}, "hidden": 0}
             """));
         app["locations"] = new JsonArray([.. new[] { 0, 100, 200, 500 }.Select(l => (JsonNode?)O(
-            $$"""{"id": {{l}}, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": {{l / 100 + 1}}}"""))]);
+            $$"""{"id": {{l}}, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": {{l / 100 + 1}} }"""))]);
         var s = new State(Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db"), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES,
                           offline: false, facts: Facts.Default, seasonal: Halloween);
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
@@ -81,9 +81,9 @@ public class JudgingContextTests : StateTestBase
         kill["versions"]!.AsObject().Remove("facts");
         Eq($$"""
             {"species": 17, "kind": {"event": "halloween_2026", "basis": "hunt"}, "hunt": {"event": "halloween_2026"}, "allowed": [962, 963, 1142],
-             "verdict": {"disqualified": false}, "sighting": {{sighting}}, "hits": [{{hits[0]}}, {{hits[1]}}],
+             "verdict": {"disqualified": false}, "sighting": {{sighting}}, "hits": {"count": 2, "first": {{hits[0]}}, "last": {{hits[1]}} },
              "score": {"value": 1100.25, "text": "Score: 1100.2500", "variant": {"min": 600.0, "max": 1800.0, "multiplier": 0.9} },
-             "pay": {"base": 38, "multiplier": 1.0, "gm": 38, "wallet": 1},
+             "pay": {"base": 38, "due": 38, "multiplier": 1.0, "gm": 38, "wallet": 1},
              "versions": {"launcher": "1.2.3", "client": "1"} }
             """, kill);
     }
@@ -98,7 +98,7 @@ public class JudgingContextTests : StateTestBase
            Pick(HitContext(s, hits[1])!, "kind", "allowed", "ammo"));
         Eq("""{"ammo": {"permitted": true}, "fits": true}""", Pick(HitContext(s, hits[0])!, "ammo", "fits"));
         var kill = KillContext(s, 401)!;
-        Eq($$"""{"disqualified": true, "reason": "silver_on_normal", "ammo": 962, "hit": {{hits[1]}}}""", kill["verdict"]);
+        Eq($$"""{"disqualified": true, "reason": "silver_on_normal", "ammo": 962, "hit": {{hits[1]}} }""", kill["verdict"]);
         Assert.Equal("Disqualified ", (string)kill["score"]!["text"]!);
         Assert.Null(kill["pay"]!["wallet"]);
         Assert.Equal(0, (long)kill["pay"]!["gm"]!);
@@ -110,20 +110,20 @@ public class JudgingContextTests : StateTestBase
         var s = Hunt(5);
         var file = Path.Combine(tmp, "settings.json");
         File.WriteAllText(file, """{"harvest_gm_bonus": {"multiplier": 2, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}}""");
-        Assert.Equal("", s.SettingsVersion);
+        Assert.Null(s.GmDecision(s.Clock()).Settings);
         var watch = new GmBonusWatch(s, file, null) { Log = _ => { } };
         watch.Check();
-        var applied = s.SettingsVersion;
-        Assert.Equal(State.SettingsHash(JsonNode.Parse(File.ReadAllText(file))!), applied);
+        var applied = s.GmDecision(s.Clock()).Settings;
+        Assert.NotNull(applied);
         watch.Check();  // the file is unchanged: nothing is applied and the stamp stays
-        Assert.Equal(applied, s.SettingsVersion);
+        Assert.Equal(applied, s.GmDecision(s.Clock()).Settings);
         Kill(s, 401, "K1", 14);
         var kill = KillContext(s, 401)!;
         long bonus, wallet;
         using (var con = s.Store.Open(ME))
             (wallet, bonus) = ((long)con.Scalar("SELECT n FROM wallet_log WHERE account_id = $a AND summary = 'CSS Reward (Animal Id: 1)'")!,
                                (long)con.Scalar("SELECT bonus_event FROM wallet_log WHERE account_id = $a AND summary = 'CSS Reward (Animal Id: 1)'")!);
-        Eq($$"""{"base": 38, "multiplier": 2.0, "bonus": {{bonus}}, "gm": 75, "wallet": {{wallet}}}""", kill["pay"]);
+        Eq($$"""{"base": 38, "due": 75, "multiplier": 2.0, "bonus": {{bonus}}, "gm": 75, "wallet": {{wallet}} }""", kill["pay"]);
         Assert.Equal(applied, (string)kill["versions"]!["settings"]!);
     }
 
@@ -138,10 +138,13 @@ public class JudgingContextTests : StateTestBase
         var file = Path.Combine(tmp, "settings.json");
         File.WriteAllText(file, o.ToJsonString());
         var s = Hunt(5);
-        s.SettingsVersion = State.SettingsHash(Settings.Load(file).Raw!);  // as the server's start sets it
-        var atStart = s.SettingsVersion;
-        new GmBonusWatch(s, file, null) { Log = _ => { } }.Check();  // the file's bonus is not in force yet: applied, and the version taken again
-        Assert.Equal(atStart, s.SettingsVersion);
+        var loaded = Settings.Load(file);
+        s.SettingsStart = loaded.Raw!.ToJsonString();  // as the server's start sets them
+        s.LoadHarvestGmBonuses(loaded.Cfg["harvest_gm_bonus"]);
+        var atStart = s.GmDecision(s.Clock()).Settings;
+        Assert.NotNull(atStart);
+        new GmBonusWatch(s, file, loaded.Cfg["harvest_gm_bonus"]) { Log = _ => { } }.Check();  // the file the server started with: the bonus in force is the one it read
+        Assert.Equal(atStart, s.GmDecision(s.Clock()).Settings);
     }
 
     [Fact]
@@ -149,7 +152,7 @@ public class JudgingContextTests : StateTestBase
     {
         Assert.Equal("1", GameApi.ClientVersion("""{"client_version": 1, "g_data": {}, "suspicious_dll": 0}"""u8.ToArray()));
         Assert.Equal("1.2-beta", GameApi.ClientVersion("""{"client_version": "1.2-beta"}"""u8.ToArray()));
-        foreach (var bad in new[] { "{}", """{"client_version": null}""", """{"client_version": 1.5}""", """{"client_version": true}""", """{"client_version": "a b"}""",
+        foreach (var bad in new[] { "{}", """{"client_version": 1, "client_version": 2}""", """{"g_data": {"a": 1, "a": 2}, "client_version": 1}""", """{"client_version": "a\q"}""", """{"client_version": null}""", """{"client_version": 1.5}""", """{"client_version": true}""", """{"client_version": "a b"}""",
                                     """{"client_version": "123456789012345678901234567890123"}""", """{"client_version": {}}""", "[1]", "x", "" })
             Assert.Null(GameApi.ClientVersion(Encoding.UTF8.GetBytes(bad)));
         var s = Hunt(5);
@@ -229,6 +232,84 @@ public class JudgingContextTests : StateTestBase
         s.Store.DeleteAccount(9);
         using var check = s.Store.Open();
         Assert.Equal([(long)ME], check.Rows("SELECT account_id FROM hit_context").Select(r => (long)r[0]));
+    }
+
+    [Fact]
+    public void TestAHugeOrFractionalPopulationIsNoAnswerNeverFailsTheHeartbeatAndStoresNothingLong()
+    {
+        var s = Hunt(5);
+        var digits = new string('7', 3000);
+        var reply = s.HeartbeatReply(ME, Events(
+            O("""{"event": 7, "individual": 10, "species": 17, "population": 5}"""),
+            O("""{"event": 1, "individual": 10, "ammunition_id": 14, "weapon_id": 391, "population_key": "K1"}"""),  // teaches the key: population 5
+            O($$"""{"event": 7, "individual": 10, "species": 17, "population": {{digits}} }"""),
+            O($$"""{"event": 1, "individual": 10, "ammunition_id": 14, "weapon_id": 391, "scope_id": {{digits}}, "population_key": "K1"}"""),
+            O("""{"event": 7, "individual": 10, "species": 17, "population": 5.5}"""),
+            O("""{"event": 1, "individual": 10, "ammunition_id": 14, "weapon_id": 391, "population_key": "K1"}"""),
+            O($$"""{"event": 7, "individual": 10, "species": 17, "population": {{digits}} }"""),
+            O("""{"event": 1, "individual": 10, "ammunition_id": 14, "weapon_id": 391, "population_key": "K2"}""")));
+        Assert.NotNull(reply);
+        var hits = Rows(s, 1);
+        Assert.Equal(4, hits.Count);  // every hit of the batch was stored
+        Assert.Equal(5, (long)HitContext(s, hits[0])!["sighting_population"]!);
+        foreach (var hit in hits.Skip(1))
+        {
+            var ctx = HitContext(s, hit)!;
+            Assert.Null(ctx["sighting_population"]);  // a number that is no whole number of 64 bits is kept as none
+            Assert.Null(ctx["population_agrees"]);
+        }
+        Assert.Null(HitContext(s, hits[1])!["scope"]);
+        using var con = s.Store.Open(ME);
+        Assert.True((long)con.Scalar("SELECT MAX(length(body)) FROM hit_context WHERE account_id = $a")! < 400);  // nothing of the 3000 digits is copied
+    }
+
+    [Fact]
+    public void TestTheHitsOfAKillAreRecordedAsTheirCountAndRowRangeSoItsContextDoesNotGrowWithThem()
+    {
+        var s = Hunt(5);
+        Kill(s, 401, "K1", 241, 241);
+        Kill(s, 402, "K1", Enumerable.Repeat(241, 80).ToArray());
+        var (few, many) = (KillContext(s, 401)!, KillContext(s, 402)!);
+        var range = many["hits"]!;
+        Assert.Equal(80, (long)range["count"]!);
+        Assert.True((long)range["first"]! < (long)range["last"]!);
+        Assert.True(many.ToJsonString().Length - few.ToJsonString().Length < 12);  // the digits of larger row ids only
+    }
+
+    [Fact]
+    public void TestAKillBelowTheMinimumScoreRecordsWhatWasDueAndThatTheWalletTookNothing()
+    {
+        var s = Hunt(5);
+        var gm = Py.D(s.Wallet(ME)["gm"]);
+        s.HeartbeatReply(ME, Events(
+            O("""{"event": 7, "individual": 403, "species": 17, "gender": 0, "weight_grams": 1100, "feature": 100250, "population": 5}"""),
+            O("""{"event": 1, "individual": 403, "ammunition_id": 14, "weapon_id": 391, "scope_id": -1, "animal_state": 3}"""),
+            O("""{"event": 3, "individual": 403, "extended_species": 17}""")));
+        var pay = KillContext(s, 403)!["pay"]!;
+        Assert.True((long)pay["due"]! < 0);  // the rating is not clamped: a score under the variant's minimum is a negative amount
+        Assert.Equal(0, (long)pay["gm"]!);
+        Assert.Null(pay["wallet"]);
+        Assert.Equal(gm, Py.D(s.Wallet(ME)["gm"]));
+    }
+
+    [Fact]
+    public void TestTheSettingsVersionIsThatOfTheBonusesAppliedNotOfTheFileThatWasRead()
+    {
+        var s = Hunt(5);
+        var file = Path.Combine(tmp, "settings.json");
+        var watch = new GmBonusWatch(s, file, null) { Log = _ => { } };
+        string? Stamp() => s.GmDecision(s.Clock()).Settings;
+        File.WriteAllText(file, """{"harvest_gm_bonus": {"multiplier": 2, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}, "mission_reward_bonus": {"multiplier": 0, "until": "2031-03-31T00:00:00Z"}}""");
+        watch.Check();  // the bonus is applied, the mission bonus (a multiplier of 0) refused
+        var applied = Stamp();
+        Assert.NotNull(applied);
+        File.WriteAllText(file, """{"harvest_gm_bonus": {"multiplier": 0, "until": "2031-03-31T00:00:00Z"}, "mission_reward_bonus": {"multiplier": 3, "from": "2031-03-01T00:00:00Z", "until": "2031-03-31T00:00:00Z"}}""");
+        watch.Check();  // the other way round: the mission bonus is applied, the harvest bonus refused and the one in force stays
+        Assert.Equal(applied, Stamp());
+        Kill(s, 401, "K1", 14);
+        var kill = KillContext(s, 401)!;
+        Assert.Equal(applied, (string)kill["versions"]!["settings"]!);
+        Assert.Equal(2.0, (double)kill["pay"]!["multiplier"]!);
     }
 
     static JsonObject Pick(JsonObject o, params string[] keys) => new(keys.Select(k => KeyValuePair.Create(k, o[k]?.DeepClone())));

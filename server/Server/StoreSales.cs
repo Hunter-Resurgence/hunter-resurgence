@@ -155,7 +155,7 @@ public sealed partial class State
     {
         if (Seasonal is { } e && string.Equals(e.Name, name, StringComparison.OrdinalIgnoreCase))
             yield return (e.Start.ToUnixTimeSeconds(), e.End.ToUnixTimeSeconds());
-        foreach (var s in scheduled)
+        foreach (var s in scheduled.Items)
             if (string.Equals(BonusName(s.Bonus), name, StringComparison.OrdinalIgnoreCase))
                 yield return ((long)s.Bonus.From, (long)s.Bonus.Until);
     }

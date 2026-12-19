@@ -44,6 +44,9 @@ public sealed class Db : IDisposable
     /// <summary>While a harvest's missions are counted (<see cref="State.CountedBy"/>): what they counted the kill for, one object per mission, daily or community mission (null: not collecting). Recording only.</summary>
     internal System.Text.Json.Nodes.JsonArray? Counted { get; set; }
 
+    /// <summary>The kill the event campaign counted last, and its event (<see cref="EventCountsTable.OnHarvest"/>): the context of the kill records it without counting again. Recording only.</summary>
+    internal (long Kill, string Event)? Campaigned { get; set; }
+
     internal Db(string connectionString, long? account)
     {
         this.account = account;

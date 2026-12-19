@@ -103,12 +103,51 @@ public class MpHarvestTests : StateTestBase
         Assert.Null(StoredContext(state, HOST, 1));  // the harvester holds no kill
         Eq($$"""{"game": {{kill["session"]!["game"]}}, "host": {{HOST}}, "is_host": false}""", kill["session"]);
         Assert.True((bool)kill["picked"]!);
-        Eq($"[{hits.Single()}]", kill["hits"]);
+        Eq($$"""{"count": 1, "first": {{hits.Single()}}, "last": {{hits.Single()}} }""", kill["hits"]);
         Assert.Equal(2.0, (double)kill["pay"]!["multiplier"]!);
         Assert.Equal(133, (long)kill["pay"]!["gm"]!);
         Assert.Equal(66, (long)kill["pay"]!["base"]!);
         Eq("""{"min": 30.0, "max": 260.0, "multiplier": 1.1}""", kill["score"]!["variant"]);
         Assert.Equal(168.8186, (double)kill["score"]!["value"]!);
+    }
+
+    [Fact]
+    public void TestAKillRecordsTheSettingsVersionOfItsDecisionAlthoughTheyAreReloadedBeforeItIsRecorded()
+    {
+        Game();  // the host is alone in it: its hits read the session, which is where the reload happens
+        state.SetHarvestGmBonuses([new(3, now - 10, now + 3600, "Weekend")]);  // the bonus the reload will bring is in the events log already: the reload inside the heartbeat's write reads it and writes nothing
+        state.SetHarvestGmBonuses([new(2, now - 10, now + 3600, "Weekend")]);
+        var decided = state.GmDecision(now).Settings;
+        var (calls, reloadAt) = (0, int.MaxValue);
+        var hidden = state.games.Hidden;
+        state.games.Hidden = ids =>
+        {
+            if (++calls == reloadAt)
+                state.SetHarvestGmBonuses([new(3, now - 10, now + 3600, "Weekend")]);  // after the heartbeat decided its pay, before the kill is recorded
+            return hidden!(ids);
+        };
+        Beat(HOST, Spawn(461));  // a heartbeat with no hit reads the session as often as it does before it decides: the next read is the hit's
+        reloadAt = calls + 1;
+        calls = 0;
+        Beat(HOST, [.. Shot(460), .. Skinned(460, spawn: false)]);
+        Assert.True(calls >= reloadAt);
+        Assert.NotEqual(decided, state.GmDecision(now).Settings);
+        var kill = StoredContext(state, HOST, 1)!;
+        Assert.Equal(decided, (string)kill["versions"]!["settings"]!);
+        Assert.Equal(2.0, (double)kill["pay"]!["multiplier"]!);
+    }
+
+    [Fact]
+    public void TestAKillCreditedOnTheHarvestersSpawnRecordsWhichRowItWasJudgedBy()
+    {
+        Game(GUEST);
+        Beat(GUEST, Hit(460));  // the shooter sent no spawn of the animal
+        Beat(HOST, Skinned(460));
+        long spawn;
+        using (var con = state.Store.Open(HOST))
+            spawn = (long)con.Scalar("SELECT id FROM events WHERE account_id = $a AND event = 7")!;
+        Eq($$"""{"source": "harvester", "row": {{spawn}} }""", StoredContext(state, GUEST, 1)!["fallback"]);
+        Assert.Null(StoredContext(state, GUEST, 1)!["sighting"]);
     }
 
     [Fact]
@@ -660,6 +699,19 @@ public class MpHarvesterObjectiveTests : MissionTestBase
     double KillGm(long account) => (double)Scalar(account, "SELECT COALESCE(SUM(amount), 0.0) FROM wallet_log WHERE account_id = $a AND summary LIKE 'CSS Reward%'")!;
 
     static bool Daily17(JsonArray updates) => updates.Any(u => Py.Eq(u!["update"], 17));
+
+    [Fact]
+    public void TestTheShootersKillRecordsTheObjectivesItCountedForHimAndForTheHarvesterByRole()
+    {
+        Beat(GUEST, Shot(1)[..2]);
+        Beat(HOST, Shot(1, hits: 0));
+        using var con = state.Store.Open(GUEST);
+        var kill = State.StoredKillContext(con, 1)!;
+        static long[] Missions(JsonNode? entries) => [.. entries!.AsArray().Select(c => c!["mission"]).Where(m => m is not null).Select(m => (long)m!).Order()];
+        Assert.Equal([2, 3], Missions(kill["counted"]));  // the shooter's: the kill and the take
+        Assert.Equal([1, 4, 5, 6], Missions(kill["counted_harvester"]));  // the harvester's: the harvests; mission and objective ids only, nothing that names him
+        Assert.All(kill["counted_harvester"]!.AsArray(), c => Assert.DoesNotContain("account", c!.AsObject().Select(p => p.Key)));
+    }
 
     [Fact]
     public void TestTheHarvesterGetsItsHarvestObjectivesOnTheShootersHitAndNothingElse()
