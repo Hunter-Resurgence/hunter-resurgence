@@ -34,6 +34,9 @@ public interface IPhotoStore
 
     /// <summary>The ids of the accounts that have a picture folder.</summary>
     IEnumerable<long> Accounts();
+
+    /// <summary>The ids of the accounts whose folder of drawn card copies (#1962, <see cref="State.CardFolder"/>: the negated id) exists, whether the account does or not: `admin card-copies` removes them all, after a database restore.</summary>
+    IEnumerable<long> CardFolders() => [];
 }
 
 public static class PhotoStores
@@ -169,5 +172,10 @@ public sealed class DiskPhotoStore(string root) : IPhotoStore
     public IEnumerable<long> Accounts() =>
         Directory.Exists(root)
             ? Directory.EnumerateDirectories(root).Select(d => long.TryParse(Path.GetFileName(d), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : -1).Where(id => id >= 0)
+            : [];
+
+    public IEnumerable<long> CardFolders() =>
+        Directory.Exists(root)
+            ? Directory.EnumerateDirectories(root).Select(d => Path.GetFileName(d)).Where(n => n.StartsWith('-')).Select(n => long.TryParse(n[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0).Where(id => id > 0)
             : [];
 }

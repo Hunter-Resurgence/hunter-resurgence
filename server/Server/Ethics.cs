@@ -48,6 +48,7 @@ public sealed partial class State
                 if (r[1] is long trophy)
                     mounts[trophy] = ((long)r[0], r[2] as long?);
             var cached = new Known(k => mounts.TryGetValue(k, out var m) ? m : null, k => paid.GetValueOrDefault($"CSS Reward (Animal Id: {k})"), k => paid.ContainsKey($"CSS Reward (Animal Id: {k})"));
+            var written = false;
             foreach (var killId in con.Rows("SELECT kill_id FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => (long)r[0]).ToList())
             {
                 if (JudgeKill(con, id, killId, places, cached, ruleStep, write: false) is not { } judged)
@@ -59,13 +60,18 @@ public sealed partial class State
                     con.Begin();
                     judged = JudgeKill(con, id, killId, places, Live(con), ruleStep, write: true);
                     if (judged?.Change is "disqualify" or "requalify")
-                        Aggregates.Rebuild(con, id);  // in the kill's transaction: a kill that left the boards, or came back to them, never stays on the wrong side of a failure or a stop
+                        Aggregates.Rebuild(con, id);
+                    if (judged is not null)
+                        Store.RotateCardToken(con);  // the share link's card shows the kill's score and verdict: in the kill's transaction, so a stop never leaves a card of the old verdict asked for  // in the kill's transaction: a kill that left the boards, or came back to them, never stays on the wrong side of a failure or a stop
                     con.Commit();
                     if (judged is null)
                         continue;
+                    written = true;
                 }
                 result.Add(judged);
             }
+            if (written && TrySweepCards(id) is { } sweepFailure)
+                Console.Error.WriteLine(sweepFailure);  // the share link's card shows the kill's score and verdict; the kills are committed: the run goes on
             // the closed hunts' statistics were stored under the rule of their time: a kill whose verdict flipped without a line (an unmounted doe, a kill with no score) moves them too
             if (dryRun)
                 recounted = Plus(recounted, RecountHunts(con, id, write: false));

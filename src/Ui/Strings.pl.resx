@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Udostępnij to zdjęcie trofeum</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Skopiuj adres URL lub BBCode, aby udostępnić to trofeum znajomym na forum lub w mediach społecznościowych.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL obrazu</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Pokaż moją kartę trofeum na obrazie</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>BBCode obrazu</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Logowanie...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Logowanie zakończone!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Twoje dane</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Co ten serwer przechowuje o Tobie i jak się tego pozbyć.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Co jest przechowywane</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Twoje konto i dane z gry (polowania, wyniki, wiadomości), Twoje obrazy, wysyłane przez Ciebie zipy kopii zapasowych i zgłoszenia problemów, Twój identyfikator Discord, jeśli go połączysz, oraz dane o połączeniu. Inni myśliwi widzą Twój pseudonim, polowania, wyniki i obrazy.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Twoje konto i dane z gry (polowania, wyniki, wiadomości), Twoje obrazy (oraz ich kopie z Twoją kartą trofeum dla linków do udostępniania, usuwane z naszego magazynu razem z obrazem; podglądy zapisane w pamięci podręcznej innych serwisów wygasają tam samoczynnie), wysyłane przez Ciebie zipy kopii zapasowych i zgłoszenia problemów, Twój identyfikator Discord, jeśli go połączysz, oraz dane o połączeniu. Inni myśliwi widzą Twój pseudonim, polowania, wyniki i obrazy.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Usuwanie Twoich danych</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Zaloguj się, otwórz Przywróć kopię zapasową i użyj Usuń moje dane. Usuwa to Twoje konto, dane z gry, obrazy i zipy oraz wylogowuje Cię. Kilka zapisów zostaje na krótko lub ze względów bezpieczeństwa (na przykład ban), a Twoje dane znikają z naszych kopii zapasowych, gdy stare są usuwane.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Warunki korzystania</value></data>

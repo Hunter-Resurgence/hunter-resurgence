@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Compartilhar Foto</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Copie a URL ou o BBCode para compartilhar esta foto com seus amigos em um fórum ou nas mídias sociais.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL da Imagem</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Mostrar meu cartão de abate na imagem</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>BBCode da Imagem</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Fazendo login…</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Login concluído!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Seus dados</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>O que este servidor guarda sobre você e como se livrar disso.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>O que é guardado</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Sua conta e seus dados de jogo (caçadas, pontuações, mensagens), suas imagens, os zips de backup e os relatos de problemas que você envia, seu id do Discord se você o vincular e dados de conexão. Outros caçadores veem seu nome, suas caçadas, pontuações e imagens.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Sua conta e seus dados de jogo (caçadas, pontuações, mensagens), suas imagens (e as cópias delas com seu cartão de abate para os links de compartilhamento, apagadas do nosso armazenamento junto com a imagem; as pré-visualizações que outros sites guardaram em cache expiram lá por conta própria), os zips de backup e os relatos de problemas que você envia, seu id do Discord se você o vincular e dados de conexão. Outros caçadores veem seu nome, suas caçadas, pontuações e imagens.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Excluindo seus dados</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Entre, abra Restaurar seu backup e use Excluir meus dados. Isso exclui sua conta, seus dados de jogo, imagens e zips, e desconecta você. Alguns registros ficam por pouco tempo ou por segurança (por exemplo, um banimento), e seus dados saem dos nossos backups quando os antigos são excluídos.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termos de uso</value></data>
