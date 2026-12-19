@@ -135,6 +135,18 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofeja se ne podeli: dosežena je višja raven</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} ulovov</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Vsak ulov se presoja glede na strelivo, dovoljeno za posamezno vrsto.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Poišči darila!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na revirjih dogodka ležijo darila. Poberi enega in plača takoj, glede na barvo.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Skupnost: najdenih {0} daril - še {1} do naslednjega darila</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Vsa darila so odklenjena!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvoja darila: {0} od {1} - še {2}, da boš deležen daril</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Tvoja darila: {0} - deležen si vsakega darila, ki ga skupnost odklene!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odklenjena darila se med lovom dodajo v tvoj inventar; igra prikaže sporočilo, ko eno prispe.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Zaklenjeno</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Naslednje</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odklenjeno</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Prejeto</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Vsak lovec s {0} lastnimi darili prejme vsako darilo, ki ga skupnost odklene.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Lovi Christmas Reindeer v revirju Hemmeldal, sam ali s prijatelji. Vsak severni jelen šteje za vso skupnost. Doseži {0} severnih jelenov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Skupnost: {0} severnih jelenov - še {1} do naslednje ravni</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Ulovi čim več božičnih severnih jelenov!</value></data>

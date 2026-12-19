@@ -135,6 +135,18 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofee wordt niet gegeven: een hoger niveau is bereikt</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} afschoten</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Elk afschot wordt beoordeeld op de munitie die voor de soort zelf is toegestaan.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Vind de cadeaus!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Op de reservaten van het evenement liggen cadeaus. Raap er een op en hij betaalt meteen, naar kleur.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} cadeaus gevonden - nog {1} tot het volgende cadeau</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Alle cadeaus zijn ontgrendeld!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Jouw cadeaus: {0} van {1} - nog {2} om mee te delen in de cadeaus</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Jouw cadeaus: {0} - je deelt mee in elk cadeau dat de community ontgrendelt!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Ontgrendelde cadeaus komen in je inventaris terwijl je jaagt; het spel toont een bericht wanneer er een aankomt.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Vergrendeld</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Volgende</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Ontgrendeld</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Ontvangen</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Elke jager met {0} eigen cadeaus krijgt elk cadeau dat de community ontgrendelt.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Jaag op Christmas Reindeer in Hemmeldal, alleen of met vrienden. Elk rendier telt mee voor de hele community. Haal {0} rendieren om je te kwalificeren voor de communityprijzen, die worden uitgereikt als het evenement eindigt.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} rendieren - nog {1} tot het volgende niveau</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Schiet zoveel kerstrendieren als je kunt!</value></data>

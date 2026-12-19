@@ -135,6 +135,18 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>o troféu não é dado: foi alcançado um nível superior</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} abates</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Cada abate é avaliado pela munição permitida para a própria espécie.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Encontra as prendas!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Há presentes espalhados pelas reservas do evento. Apanha um e paga logo, consoante a cor.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Comunidade: {0} prendas encontradas - faltam {1} para a próxima prenda</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Todas as prendas estão desbloqueadas!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Os teus presentes: {0} de {1} - faltam {2} para partilhares os presentes</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Os teus presentes: {0} - partilhas cada presente que a comunidade desbloqueia!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Os presentes desbloqueados são adicionados ao teu inventário enquanto caças; o jogo mostra uma mensagem quando chega um.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Bloqueado</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Seguinte</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Desbloqueado</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Recebido</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Cada caçador com {0} presentes próprios recebe cada presente que a comunidade desbloqueia.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Caça Christmas Reindeer em Hemmeldal, sozinho ou com amigos. Cada rena conta para toda a comunidade. Alcança {0} renas para te qualificares para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidade: {0} renas - faltam {1} para o nível seguinte</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Abate o máximo de renas de Natal que conseguires!</value></data>

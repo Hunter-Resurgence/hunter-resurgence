@@ -196,6 +196,8 @@ public sealed class Facts
         }
         if (ev["campaign"]?["coats"] is { } own && Ids(own, "campaign.coats", false).Length == 0)
             throw new InvalidDataException($"{at}.campaign.coats: empty");
+        if (ev["presents"] is { } presents)
+            Presents[name] = ReadPresents($"{at}.presents", presents);
         if (ev["ethical"] is null && ev["creatures"] is null && ev["coats"] is null)
             return;
         if (ev["ethical"] is not JsonObject ethical)
@@ -460,6 +462,39 @@ public sealed class Facts
 
     /// <summary>The facts of the event <paramref name="name"/> (`events.<name>`): `title`, `missions`, `community`, `items`, `reserves`; null for an event the file lacks.</summary>
     public JsonObject? EventOf(string name) => Obj("events")[name] as JsonObject;
+
+    /// <summary>The presents of an event (`events.<name>.presents`): the collectable types it scatters (`types`: the colour, how many the connect places per reserve `count`, the `gm` and `em` a pickup pays),
+    /// the pickups an account needs to share in the community gifts (`qualify`) and the gift `tiers` (`min` of the community's paid pickups, the item ids it gives).</summary>
+    public sealed record PresentsDef(string Label, Dictionary<long, PresentType> Types, long Qualify, PresentTier[] Tiers);
+
+    /// <summary>One colour of present: <paramref name="Alias"/> is another word a mission title may use for it (`gold` for `Golden`); null for none.</summary>
+    public sealed record PresentType(long Type, string Colour, string? Alias, long Count, long Gm, long Em);
+
+    public sealed record PresentTier(long Level, long Min, long[] Items);
+
+    readonly Dictionary<string, PresentsDef> Presents = [];
+
+    /// <summary>The presents of the event <paramref name="name"/>; null for an event without.</summary>
+    public PresentsDef? PresentsOf(string name) => Presents.GetValueOrDefault(name);
+
+    static PresentsDef ReadPresents(string at, JsonNode node)
+    {
+        if (node is not JsonObject p || !Py.IsStr(p["label"]) || p["types"] is not JsonObject types || types.Count == 0 || p["tiers"] is not JsonArray tiers)
+            throw new InvalidDataException($"{at}: an object with `label`, `types` (an object of collectable ids) and `tiers`");
+        static bool Count(JsonNode? n) => n is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.Number && Py.D(v) is var d && d == Math.Floor(d) && d >= 0 && d < 1e12;
+        if (!Count(p["qualify"]))
+            throw new InvalidDataException($"{at}: `qualify` is a whole number from 0");
+        var read = new Dictionary<long, PresentType>();
+        foreach (var (key, def) in types)
+        {
+            if (!long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var type) || def is not JsonObject d || !Py.IsStr(d["colour"]) || !Count(d["count"]) || !Count(d["gm"]) || !Count(d["em"] ?? 0) || d["alias"] is { } a && !Py.IsStr(a))
+                throw new InvalidDataException($"{at}.types.{key}: a collectable id with `colour`, `count`, `gm` and `em` (whole numbers from 0)");
+            read[type] = new(type, Py.Str(d["colour"]), d["alias"] is null ? null : Py.Str(d["alias"]), Py.L(d["count"]), Py.L(d["gm"]), d["em"] is null ? 0 : Py.L(d["em"]));
+        }
+        var read2 = tiers.Select(t => t as JsonObject is { } o && Count(o["level"]) && Count(o["min"]) && o["items"] is JsonArray items && items.Count > 0 && items.All(Count)
+            ? new PresentTier(Py.L(o["level"]), Py.L(o["min"]), [.. items.Select(Py.L)]) : throw new InvalidDataException($"{at}.tiers: each tier has a whole `level` and `min` and a list of item ids")).OrderBy(t => t.Level).ToArray();
+        return new(Py.Str(p["label"]), read, Py.L(p["qualify"]), read2);
+    }
 
     /// <summary>The names of the events the file has (`events`).</summary>
     public IEnumerable<string> EventNames => Obj("events").Select(e => e.Key);

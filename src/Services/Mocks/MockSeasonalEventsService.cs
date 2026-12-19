@@ -3,7 +3,10 @@ namespace Resurgence.Services.Mocks;
 /// <summary>The setting is kept in memory. Mock "events:running" has a Halloween 2026 event on the game's reserves 0, 1, 2, 8 and 9, "event:qualified" the same event with a player who has reached the 30 hogs,
 /// "events:locked" is "events:running" with an event that has no opt-out: the box shows ticked and cannot be changed,
 /// "events:evening" a Christmas event on the game's reserve 5 with the start hours 18:00 to 00:00 (no panel),
-/// "events:christmas" a Christmas event on that reserve with the reindeer campaign (10 to qualify, levels 100 to 1,000, the community has 140, the player 6).</summary>
+/// "events:christmas" a Christmas event on that reserve with the reindeer campaign (10 to qualify, levels 100 to 1,000, the community has 140, the player 6)
+/// and the presents (the community has 371 of the levels 300 to 1,500, the player 12 of the 10 that qualify, the first gift in his inventory);
+/// "events:christmas:short" the player has 4 presents and the community 129, ":qualified" 12 and 137, ":waiting" 12 and 371 with the first gift not given yet,
+/// ":late" 4 and 700 (two gifts open, none for him yet), ":all" 15 and 1,620.</summary>
 public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEventsService
 {
     static readonly string[] Lanterns = ["turquoise", "hematite", "bronze", "silver", "gold"];
@@ -11,9 +14,9 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
 
     bool play = true;
 
-    bool Christmas => mock == "events:christmas";
+    bool Christmas => mock?.StartsWith("events:christmas") == true;
 
-    bool Running => mock is "events:running" or "event:qualified" or "events:locked" or "events:christmas";
+    bool Running => mock is "events:running" or "event:qualified" or "events:locked" || Christmas;
 
     bool Locked => mock == "events:locked";
 
@@ -25,7 +28,7 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
     public Task<EventPanelData?> PanelAsync(bool fresh = false)
     {
         if (!Running || !(play || Locked)) return Task.FromResult<EventPanelData?>(null);
-        if (Christmas) return Task.FromResult<EventPanelData?>(ChristmasPanel());
+        if (Christmas) return Task.FromResult<EventPanelData?>(ChristmasPanel(mock!));
         var (own, rank, state) = mock == "event:qualified" ? (34, 5, "active") : (18, 9, "available");
         string[] hunters = ["Nightfall", "OldTom", "PumpkinKing", "HogWhisperer", "Ironside", "SilverBullet", "Lantern99", "BigFoot", "RidgeRunner", "Moonshot", "Crowfeather", "Hollow"];
         var rows = hunters.Select((h, i) => new CampaignRow(i + 1, i == rank - 1 ? "MockHunter" : h, i % 3 == 0 ? null : $"avatar-{i + 1}", i < rank - 1 ? 200 - i * 10 : own - (i - rank + 1))).ToArray();
@@ -43,7 +46,7 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
             [new(new(1201, "Progressive Pursuits", state, "Complete the objectives in any order; earlier ones are easier, and they gradually get harder. Finish them all to gain the trophy.", objectives, "", "", "", ""), objectives.Count(o => o.Done), rewards)],
             [new(962, "Silver 12 GA Slug")],
             new(30, own, own >= 30, 1240, tiers, new(rank, rows), new(2026, 12, 15, 0, 0, 0, TimeSpan.Zero)),
-            "event-halloween_2026-banner", "event-halloween_2026-background",
+            "event-halloween_2026-banner", "event-halloween_2026-background", null,
             [
                 new(1000001, "Top Reindeer", true, now.AddDays(-2), now.AddDays(19), new(4, "830.8"), [new(1, "Nightfall", "avatar-2", "889.2"), new(2, "OldTom", "avatar-3", "871.9"), new(3, "Ironside", "avatar-5", "840.1")]),
                 new(1000002, "Moose of the Week 2", true, now.AddDays(-2), now.AddDays(5), null, [new(1, "BigFoot", "avatar-4", "655.1 kg"), new(2, "RidgeRunner", "avatar-6", "640.8 kg"), new(3, "Hollow", "avatar-8", "611.0 kg")]),
@@ -51,7 +54,7 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
             ]));
     }
 
-    static EventPanelData ChristmasPanel()
+    static EventPanelData ChristmasPanel(string mock)
     {
         string[] hunters = ["Frostbite", "OldTom", "Snowshoe", "Ironside", "Moonshot", "Hollow"];
         int[] counts = [40, 30, 20, 6, 4, 2];
@@ -59,7 +62,18 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
         int[] mins = [100, 200, 400, 700, 1000];
         var tiers = Lanterns.Select((l, i) => new CampaignTier(i + 1, mins[i], Ems[i], $"trophy-christmas-2026-campaign-{l}", 140 >= mins[i])).ToArray();
         return new("christmas", "Christmas 2026", new(2026, 12, 20, 13, 0, 0, TimeSpan.Zero), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero), [], [new(971, "Santa Hat")],
-            new(10, 6, false, 140, tiers, new(4, rows), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero)), "event-christmas-banner", "event-christmas-background");
+            new(10, 6, false, 140, tiers, new(4, rows), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero)), "event-christmas-banner", "event-christmas-background",
+            Presents(mock));
+    }
+
+    static EventPresents Presents(string mock)
+    {
+        var (own, community) = mock switch { "events:christmas:short" => (4, 129), "events:christmas:qualified" => (12, 137), "events:christmas:late" => (4, 700), "events:christmas:all" => (15, 1620), _ => (12, 371) };
+        PresentType[] types = [new("Red", 8, 0), new("Green", 10, 0), new("Blue", 12, 0), new("Silver", 20, 0), new("Purple", 30, 0), new("Golden", 60, 2)];
+        (int Min, PresentItem[] Items)[] gifts = [(300, [new(1176, "Holiday Beanie")]), (600, [new(383, "Holiday Sweater")]),
+            (1000, [new(1170, "Classicly Ugly Sweater"), new(581, "Holiday Mittens")]), (1500, [new(1200, "Happy Camper Heated Tent")])];
+        var given = own >= 10 && mock != "events:christmas:waiting";  // a qualified player has had every gift that is open, except in the waiting state
+        return new(10, own, own >= 10, community, types, [.. gifts.Select((g, i) => new PresentTier(i + 1, g.Min, community >= g.Min, given && community >= g.Min, g.Items))]);
     }
 
     public Task<Result> SetAsync(bool value)
