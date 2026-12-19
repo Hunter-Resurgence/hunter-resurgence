@@ -282,6 +282,20 @@ public class SeasonalEventGameTests : StateTestBase
         AssertJudgedByEvent(s, false, 501);
     }
 
+    /// <summary>A hunt that runs through a restart takes the block in force at its first connect since the restart and keeps it through a later edit.</summary>
+    [Fact]
+    public void TestAHuntThatRunsThroughARestartKeepsTheBlockOfItsFirstConnectSinceTheRestart()
+    {
+        var s = Server();
+        Game(s, hostPlays: true, guestPlays: true);
+        var restarted = Server(Db);
+        at += 30;
+        Eq(Halloween, Reply(restarted.ConnectReply(HOST))["ingame_event"]);
+        restarted.SetSeasonal(Event with { Reserves = [8], End = Opens.AddDays(1) });
+        at += 30;
+        Eq(Halloween, Reply(restarted.ConnectReply(HOST))["ingame_event"]);
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]

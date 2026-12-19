@@ -2109,7 +2109,7 @@ public sealed partial class State
             var decidedAt = Clock();
             var decision = recorded ?? hostRecorded ?? Decide(plays, clientReserve, decidedAt);
             sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
-            if (recorded is null && sent is not null) huntBlocks[(account, Py.L(expeditionId))] = sent;
+            if (sent is not null) huntBlocks.TryAdd((account, Py.L(expeditionId)), sent);  // pinned at the first connect of this run that sends one: after a restart, the block in force then
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
             if (sent is not null)
