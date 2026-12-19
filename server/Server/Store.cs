@@ -954,7 +954,7 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'card_token'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN card_token TEXT");
         // schema 53 (#1124), guarded by the column and not by the version (every start), like the steps above: `picked` is 1 on a harvest another member picked up that State.CreditHarvest stored for the member who shot the
-        // animal; the missions' objectives that ask for a harvest never count it, when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column)
+        // animal; the missions' objectives never count it (before #2000: those that ask for a harvest), when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column; State.HandOf)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'")! == 0)
             con.Script("ALTER TABLE events ADD COLUMN picked INTEGER");
         // schema 51 (#1032), guarded by the column and not by the version (every start): the event the hunt's first connect sent as `ingame_event` ('' none; NULL: decided before this column, then it is `event`'s), so that
@@ -1035,6 +1035,9 @@ public sealed class Store
             con.Exec("INSERT INTO schema_marks VALUES (1402, ?, 0)", Now());  // last_event is the schema-41 mark's; unused here
             if (rows > 0) Console.WriteLine($"loadouts: {rows} empty loadouts added for {accounts} accounts that own more loadout slots than loadouts");
         }
+        // #2000, once, keyed and guarded like #1402: the last event row stored before a multiplayer harvest's mission objectives became the harvester's, every kind (State.HandOf). A harvest stored up to it keeps the rule it was
+        // counted under (#1124), so no finished objective is judged again by the new one; nothing is rewritten. An older server ignores the mark.
+        con.Script($"INSERT OR IGNORE INTO schema_marks SELECT 2000, {Now()}, COALESCE(MAX(id), 0) FROM events");
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
             Console.WriteLine($"photo times set: {photoTimes} ({photoTimesImported} imported)");

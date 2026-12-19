@@ -808,7 +808,7 @@ public sealed partial class State
     }
 
     /// <summary>One harvest of a heartbeat, in its transaction (<see cref="Heartbeat"/>'s `credit`): true when it is not the harvester's, so the heartbeat drops it: a second harvest of an animal (counts for nobody), or the shooter's
-    /// (<see cref="CreditHarvest"/> wrote it, and the shooter is added to `shooters`: its hunterscore follows after the commit; the harvester's mission objectives that ask for a harvest follow it, <see cref="HarvesterEvent"/>, their
+    /// (<see cref="CreditHarvest"/> wrote it, and the shooter is added to `shooters`: its hunterscore follows after the commit; the harvester's mission objectives follow it, <see cref="HarvesterEvent"/>, their
     /// updates 15 added to `updates`, the heartbeat's reply, once the write is released). Once released, the reply also gets the harvester's update 6 for his confirm-kill screen: the shooter's score (score, its text and type,
     /// trophy shot) on his own `individual`, the `css` the shooter was paid for it (bonus included: the screen shows the amount, the original's way, #1441) and `kill_id` 0 (no harvest of his to taxidermize). Nothing is booked for him: the
     /// amount is only in that reply, and nothing reads an update 6 back (the wallet follows update 15, which only the shooter gets, from <see cref="CreditHarvest"/>). `screen` is told, for every harvest, the account of the shooter it is credited to, null when it is not (<see cref="NoteHarvestScreen"/>, after the commit).
@@ -853,7 +853,7 @@ public sealed partial class State
     }
 
     /// <summary>A harvest another member made of an animal this account shot last (<see cref="CreditOf"/>) is stored as this account's own: its events (the harvester's trophy measurement and the harvest) join this
-    /// account's, and the kill, page, score, gm$, missions and challenges follow from them as for a harvest of its own hunt, except that the missions' objectives whose title asks for a harvest are the harvester's (#1124, <see cref="HarvesterEvent"/>): the harvest is stored `picked` (`events.picked`), and <see cref="MissionEvent"/> and the replays of the missions (<see cref="Replay"/>) skip them. Its gm$ (update 15) come with the account's next heartbeat, but not its update 6: this account's
+    /// account's, and the kill, page, score, gm$, missions and challenges follow from them as for a harvest of its own hunt, except that the missions' objectives are the harvester's (#2000, <see cref="HarvesterEvent"/>): the harvest is stored `picked` (`events.picked`), and <see cref="MissionEvent"/> and the replays of the missions (<see cref="Replay"/>) skip them (<see cref="Counts"/>). Its gm$ (update 15) come with the account's next heartbeat, but not its update 6: this account's
     /// game never opened a confirm-kill screen for it, and the update's `kill_id` would become its taxidermy target, so a screen of its own harvest open at that moment would buy for this kill. `theirs` is the shooter's
     /// view (<see cref="Db.Sharing"/>) of the harvester's connection, so the harvest and its credit are one transaction. `e7` stands in for the animal's spawn event when the shooter's own events have none.
     /// Returns the harvest's event id in this account and its update 6 (the score), for the harvester.</summary>

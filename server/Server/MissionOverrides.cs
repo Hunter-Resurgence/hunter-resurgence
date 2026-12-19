@@ -94,7 +94,7 @@ public sealed partial class State
                         Text = stated.Tests is { Length: > 0 } ? stated.Text : title.Text,
                     };
                 }
-                m.Objectives[i] = m.Objectives[i] with { Rule = rule with { Tests = InReserves(rule.Kind, rule.Tests ?? [], m.Reserves), Asks = m.Objectives[i].Rule.Asks } };  // an entry that states no `reserve` keeps the mission's (#975)
+                m.Objectives[i] = m.Objectives[i] with { Rule = rule with { Tests = InReserves(rule.Kind, rule.Tests ?? [], m.Reserves), Asks = m.Objectives[i].Rule.Asks, Mission = true, Solo = m.Objectives[i].Rule.Solo } };  // an entry that states no `reserve` keeps the mission's (#975)
                 if (undone)
                     unordered.Add((mission, objective));
                 overridden.Add((mission, objective));

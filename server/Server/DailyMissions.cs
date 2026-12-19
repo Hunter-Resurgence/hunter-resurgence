@@ -229,7 +229,7 @@ public sealed partial class State
         var count = finished.Count;
         var from = Math.Max(DayStartEvent(con, s), s["from"] is { } first ? Py.L(first) : 0);
         s.Remove("since");
-        var seen = RecordedOf(con, since, spots: true).Where(h => h.Ts >= begun && h.Ts < begun + 86400 && h.Kind is Kind.Harvest or Kind.Spot or Kind.Track).Select(h => h with { Picked = false });  // a harvest picked up counts, as it does live
+        var seen = RecordedOf(con, since, spots: true).Where(h => h.Ts >= begun && h.Ts < begun + 86400 && h.Kind is Kind.Harvest or Kind.Spot or Kind.Track);  // a harvest picked up counts, as it does live (Counts: the daily mission's rules are no mission's)
         var replayed = Replay(d.Def, finished, seen, from);
         finished.AddRange(replayed.Select(m => m.Objective.Id));
         if (finished.Count == count)

@@ -11,7 +11,7 @@ public sealed partial class State
 {
     /// <summary>A stored harvest (event 3) or clue (event 12) with its kill, its animal's species and gender, and when the server received it (null before schema 14), ready for the rules; or, for a
     /// confirmation, a place entered (event 101: `Arrival`, no kill).</summary>
-    sealed record Recorded(long Id, Kind Kind, Kill Kill, long? Species, long? Gender, double? Ts, Arrival? Arrival = null, bool Picked = false)
+    sealed record Recorded(long Id, Kind Kind, Kill Kill, long? Species, long? Gender, double? Ts, Arrival? Arrival = null, Hand Hand = Hand.Own)
     {
         public bool Meets(Rule r, long after) => Arrival is { } a ? ArrivesAt(r, a) : (r.Species is null || r.Species == Species) && (r.Gender is null || r.Gender == Gender) && State.Meets(r, Kill, after);
     }
@@ -24,8 +24,10 @@ public sealed partial class State
 
     /// <summary>The harvests and the clues stored after event `after`, in order; with `spots`, the spotted animals (event 11) too, which only the stuck report reads; with `arrivals`, the places
     /// entered (event 101), which only the confirmation at the start reads.</summary>
-    List<Recorded> RecordedOf(Db con, long after, bool spots = false, bool arrivals = false) =>
-        [.. con.Rows("SELECT id, event, body, ts, picked FROM events WHERE account_id = $a AND event IN (3, 12" + (spots ? ", 11" : "") + (arrivals ? ", 101" : "") + ") AND id > ? ORDER BY id", after).Select(r =>
+    List<Recorded> RecordedOf(Db con, long after, bool spots = false, bool arrivals = false)
+    {
+        var step = MissionStep(con);
+        return [.. con.Rows("SELECT id, event, body, ts, picked FROM events WHERE account_id = $a AND event IN (3, 12" + (spots ? ", 11" : "") + (arrivals ? ", 101" : "") + ") AND id > ? ORDER BY id", after).Select(r =>
         {
             var (id, e, ts) = ((long)r[0], Parse(r[2]), r[3] as double?);
             if ((long)r[1] == 101)
@@ -38,20 +40,21 @@ public sealed partial class State
             }
             var kill = KillOf(con, e, id);
             var (species, gender) = AnimalOf(kill.E7, e["extended_species"]);
-            return new Recorded(id, Kind.Harvest, kill, species, gender, ts, Picked: r[4] is 1L);  // a harvest another member picked up (`events.picked`, <see cref="CreditHarvest"/>): its harvest objectives are the picker's
+            return new Recorded(id, Kind.Harvest, kill, species, gender, ts, Hand: HandOf(con, id, r[4] is 1L, (string)r[2], e["individual"], step));  // a harvest another member picked up (`events.picked`, <see cref="CreditHarvest"/>) or made in a session
         }).OfType<Recorded>()];
+    }
 
     /// <summary>Is the objective one a stored event can have finished: a harvest or a clue? A spot, a place and a start leave no stored event the rules can be checked on.</summary>
     static bool IsReplayed(MissionDef m, long objective) => m.Objectives.FirstOrDefault(o => o.Id == objective)?.Rule.Kind is Kind.Harvest or Kind.Track;
 
     /// <summary>The harvest and clue objectives of `m` that `events` meet, in order, each with the event that met it. `start` are the objectives counted as done before the first
-    /// (those of other kinds, and the ones a restore brought); `after` is the last event the progress is not owed from. A harvest another member picked up never meets an objective that asks for a harvest. `floor` (<see cref="StartFloor"/>): an objective that waits for a start counts the events after it only; any other counts from `after`.</summary>
+    /// (those of other kinds, and the ones a restore brought); `after` is the last event the progress is not owed from. A harvest meets only the objectives its hand counts for (<see cref="Counts"/>). `floor` (<see cref="StartFloor"/>): an objective that waits for a start counts the events after it only; any other counts from `after`.</summary>
     List<(Objective Objective, long At)> Replay(MissionDef m, IEnumerable<long> start, IEnumerable<Recorded> events, long after, long floor = 0)
     {
         var (done, met) = (start.Distinct().ToList(), new List<(Objective, long)>());
         foreach (var h in events)
             foreach (var kind in h.Arrival is null ? [h.Kind] : new[] { Kind.Start, Kind.Arrive })  // a place entered is a start too when it is a lodge (#1380), first: an ordered arrival after it counts from the same event
-                foreach (var o in Meet(m, done, kind, (r, last) => (h.Id > floor || !WaitsForStart(m, r)) && (r.Kind == Kind.Start && h.Arrival is { } a ? StartedBy(r, a) : h.Meets(r, last)), after, picked: h.Picked))  // every objective the event finishes (`together`), each with it
+                foreach (var o in Meet(m, done, kind, (r, last) => (h.Id > floor || !WaitsForStart(m, r)) && (r.Kind == Kind.Start && h.Arrival is { } a ? StartedBy(r, a) : h.Meets(r, last)), after, h.Hand))  // every objective the event finishes (`together`), each with it
                     met.Add((o, h.Id));
         return met;
     }
@@ -657,7 +660,7 @@ public sealed partial class State
                     // another objective took (an event finishes one objective); the one an open objective is met by now stays: that is the bug the report shows as "no condition refused"
                     var taken = judged.Value.Where(x => x.Objective.Id != o.Id).Select(x => x.At).ToHashSet();
                     var tests = rule.Tests ?? [];
-                    foreach (var e in events.Value.Where(e => e.Id > floor && !taken.Contains(e.Id) && !(e.Picked && rule.Asks) && e.Ts >= from && e.Kind == rule.Kind && (rule.Species is null || rule.Species == e.Species) && (rule.Gender is null || rule.Gender == e.Gender)  // a pick is the picker's, never a candidate for the shooter's harvest objective (#1124)
+                    foreach (var e in events.Value.Where(e => e.Id > floor && !taken.Contains(e.Id) && Counts(rule, e.Hand) && e.Ts >= from && e.Kind == rule.Kind && (rule.Species is null || rule.Species == e.Species) && (rule.Gender is null || rule.Gender == e.Gender)  // a pick is the picker's, never a candidate for the shooter's objective (#2000), and a harvest made in a session none for a single-player mission's
                                                               && tests.Where(t => t.Check == Check.Species).All(t => Meets(t, e.Kill, since))))  // a title naming several species: the species is part of the kind
                     {
                         var refused = tests.Where(t => t.Check != Check.Species && !Meets(t, e.Kill, since, rule)).DistinctBy(t => t.Check).ToList();

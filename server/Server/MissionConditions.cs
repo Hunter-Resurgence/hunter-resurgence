@@ -41,8 +41,8 @@ public sealed partial class State
         public const string Class = "class", Name = "named weapon", NameAndClass = "named weapon + class", AllBut = "any weapon but", Finish = "named finish";
     }
 
-    /// <summary>An event of a sequence: its id, when the server received it (null before schema 14), its kill, the first event of the hunt it is in and whether it is a harvest another member picked up (`events.picked`).</summary>
-    sealed record Step(long Id, double? Ts, Kill Kill, long Hunt, bool Picked = false);
+    /// <summary>An event of a sequence: its id, when the server received it (null before schema 14), its kill, the first event of the hunt it is in and, for a harvest, its <see cref="Hand"/>.</summary>
+    sealed record Step(long Id, double? Ts, Kill Kill, long Hunt, Hand Hand = Hand.Own);
 
     /// <summary>A kill as the conditions see it: its harvest (event 3) and spawn (event 7), its hits (event 1, in order; a spot's own event 11), the reserve of the hunt it
     /// happened in, and, when asked for, whether a hit was not permitted, the score, its trophy event (22; {} when it has none) and whether the player was in a place the game names.
@@ -164,13 +164,13 @@ public sealed partial class State
     /// <summary>How many events of the sequence a test asks for this one ends. Of the harvests (a clue: the clues) of its hunt after the event `after` that meet the rule's other conditions (its
     /// species, gender and tests), this one included: `Within` counts those received at most `Max` seconds before it, `Each` those that lead to it each at most `Max`
     /// seconds after the one before, `SameShot` those whose killing hit has its killing hit's `shot_id`, `Different` the animals of the clues received at most `Max` seconds before it.
-    /// A window gets 10 seconds of grace; an event with no time (before schema 14) is within none. An objective that asks for a harvest (`rule.Asks`) counts no harvest another member picked up: it is the picker's (#1124).</summary>
+    /// A window gets 10 seconds of grace; an event with no time (before schema 14) is within none. An earlier harvest counts only when its hand counts for the objective (<see cref="Counts"/>): a mission's objective counts no harvest another member picked up (#2000).</summary>
     static int Sequenced(Test t, Kill k, long after, Rule rule)
     {
         var steps = k.Steps(after, t.Across);
         if (steps.LastOrDefault() is not { } self || self.Id != k.Id)
             return 0;
-        var such = steps.Where(s => s.Id == k.Id || !(rule.Asks && s.Picked) && Such(rule, s.Kill, after)).ToList();
+        var such = steps.Where(s => s.Id == k.Id || Counts(rule, s.Hand) && Such(rule, s.Kill, after)).ToList();
         bool InWindow(Step s) => double.IsPositiveInfinity(t.Max) || s.Ts >= self.Ts - t.Max - Grace;
         static double? ShotOf(Kill x) => NumOf(x.Hits.Value.LastOrDefault(), "shot_id");
         switch (t.Check)
@@ -267,13 +267,17 @@ public sealed partial class State
     /// <summary>The harvests (`ev` 3) or the clues (12) of the hunt that event `eventId` is in (`across`: of every hunt), after event `after` and up to `eventId`, in order, each with when the
     /// server received it, its kill and its hunt.
     /// ponytail: each event of a hunt reloads the hunt's earlier ones (quadratic in a hunt's harvests, only for an objective with a sequence; across hunts, in the mission's), a per-hunt cache if a replay gets slow.</summary>
-    List<Step> StepsOf(Db con, long ev, long eventId, long after, bool across) =>
-        [.. con.Rows("SELECT id, body, ts, COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < events.id ORDER BY id DESC LIMIT 1), 0), picked FROM events"
+    List<Step> StepsOf(Db con, long ev, long eventId, long after, bool across)
+    {
+        var step = ev == 3 ? MissionStep(con) : 0;
+        return [.. con.Rows("SELECT id, body, ts, COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < events.id ORDER BY id DESC LIMIT 1), 0), picked FROM events"
             + " WHERE account_id = $a AND event = ?1 AND id <= ?2 AND id > ?3 AND id > " + (across ? "0" : HuntFrom) + " ORDER BY id", ev, eventId, after).Select(r =>
         {
             var (id, e) = ((long)r[0], Parse(r[1]));
-            return new Step(id, r[2] as double?, ev == 3 ? KillOf(con, e, id) : ev == 11 ? SpotOf(con, e, id, SpawnBefore(con, e["individual"], id)) : ClueOf(con, id, e, SpawnBefore(con, e["individual"], id)), (long)r[3], r[4] is 1L);
+            return new Step(id, r[2] as double?, ev == 3 ? KillOf(con, e, id) : ev == 11 ? SpotOf(con, e, id, SpawnBefore(con, e["individual"], id)) : ClueOf(con, id, e, SpawnBefore(con, e["individual"], id)), (long)r[3],
+                            ev == 3 ? HandOf(con, id, r[4] is 1L, (string)r[1], e["individual"], step) : Hand.Own);
         })];
+    }
 
     /// <summary>The kinds of clue a title names; `Other` (rooting, water bubbles) no title names, and only a trail takes it.</summary>
     enum ClueKind { Blood, Footprints, Droppings, Call, Bedding, Other }
