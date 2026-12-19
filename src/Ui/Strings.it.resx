@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Classifica</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Il tuo posto: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Non sei ancora in classifica.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Competizioni</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Termina il {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Inizia il {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Il tuo posto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missioni</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} maiali</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Caccia gli animali dell'evento in una qualsiasi delle sue riserve, da solo o con gli amici. Ogni abbattimento conta per tutta la comunità. Raggiungi {0} abbattimenti per qualificarti ai premi della comunità, che vengono assegnati alla fine dell'evento.</value></data>
@@ -517,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Premi</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofeo</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ ed un trofeo</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ e {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ ed un trofeo</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ ed un trofeo</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Regolamento e condizioni</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Specie: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Riserve: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>solo la variante dell'evento</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Descrizione</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Armi</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Punteggio</value></data>
@@ -533,6 +540,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Giocatore</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Risultato</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Nessun risultato da mostrare</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Competizioni in corso e in arrivo</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Non ci sono ancora competizioni.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>In arrivo</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Il tuo risultato</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Risultato (vince il più basso)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Data</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Qualsiasi</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Manti: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Sesso: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Maschio</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Femmina</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Qualsiasi arma</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Solo {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Niente {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>archi</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>balestre</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>fucili</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>fucili a canna liscia</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistole</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>armi ad avancarica</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Punteggio più alto</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Punteggio più basso</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Animale più pesante</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Animale più leggero</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Tiro più lontano</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Tiro più vicino</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>La somma dei tuoi {0} migliori abbattimenti.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LEGA DELLA COMMUNITY</value></data>
   <data name="League.P1" xml:space="preserve"><value>Benvenuto nella Lega della community di Hunter Resurgence, che sostituirà l’attuale formato delle competizioni del fine settimana.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Ogni venerdì si caccia un animale diverso nella riserva assegnata (gli animali cacciati fuori da quella riserva non contano). Hai una settimana intera e 7 tentativi per partecipare. La competizione si attiva e si disattiva come al solito. Durante la settimana in cui si caccia un determinato animale, tutte le competizioni regolari dedicate a quell’animale sono sospese. E sì, da ora le offerte durano una settimana intera. I premi di ogni competizione della Lega corrispondono a quelli delle competizioni del fine settimana che sostituiscono.</value></data>

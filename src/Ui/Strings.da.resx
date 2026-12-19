@@ -121,6 +121,10 @@
   <data name="Events.Board" xml:space="preserve"><value>Rangliste</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Din placering: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Du er endnu ikke på ranglisten.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Konkurrencer</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Slutter {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Starter {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missioner</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Nedlæg begivenhedens dyr på et vilkårligt af dens reservater, alene eller sammen med venner. Hver nedlæggelse tæller for hele fællesskabet. Nå {0} nedlæggelser for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
@@ -517,12 +521,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Præmier</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofæ</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ og et trofæ</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ og {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ og et trofæ</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ og et trofæ</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Regler og betingelser</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Arter: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Jagtområder: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>kun begivenhedsvarianten</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Beskrivelse</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Våben</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Pointgivning</value></data>
@@ -533,6 +540,33 @@
   <data name="Comp.Player" xml:space="preserve"><value>Spiller</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Ingen resultater at vise</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Igangværende og kommende konkurrencer</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Der er ingen konkurrencer endnu.</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommende</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Dit resultat</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultat (laveste vinder)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Dato</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Alle</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Pelsfarver: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Køn: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Han</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Hun</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Alle våben</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Kun {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Ingen {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>buer</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>armbrøster</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>rifler</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>haglgeværer</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistoler</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>forladere</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Højeste score</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Laveste score</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Tungeste dyr</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Letteste dyr</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Længste skud</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Korteste skud</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Summen af dine {0} bedste nedlagte dyr.</value></data>
   <data name="League.Title" xml:space="preserve"><value>FÆLLESSKABSLIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Velkommen til Hunter Resurgence-fællesskabsligaen, som erstatter vores nuværende weekendkonkurrenceformat.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Hver fredag skal du jage et nyt dyr i det tildelte jagtområde (dyr nedlagt uden for dette jagtområde tæller ikke med). Du har en hel uge og 7 forsøg til at deltage. Konkurrencen aktiveres og deaktiveres som normalt. I den uge, hvor et dyr jages, er alle almindelige konkurrencer for det pågældende dyr sat på pause. Og ja, tilbud varer nu en hel uge. Præmierne for hver ligakonkurrence svarer til de weekendkonkurrencer, de erstatter.</value></data>
