@@ -213,6 +213,11 @@ public sealed partial class State
             con.Rollback();
             return (false, $"account {account} has no flagged kill {kill}");
         }
+        if (clear && was == "voided")
+        {
+            con.Rollback();
+            return (false, $"account {account} kill {kill} is voided: a void is final");
+        }
         var now = clear ? "cleared" : "voided";
         con.Exec("UPDATE harvest_flags SET state = ?, decided = ? WHERE account_id = $a AND kill_id = ?", now, (long)Clock(), kill);
         Aggregates.Rebuild(con, account);
@@ -251,12 +256,12 @@ public sealed partial class State
                 {
                     var (kill, individual, harvest) = ((long)r[0], Py.FromSql(r[1]), (string)r[2]);
                     var nth = copies[(r[1], harvest)] = copies.GetValueOrDefault((r[1], harvest)) + 1;
-                    if (con.Rows("SELECT id, ts FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND body = ? ORDER BY id LIMIT 1 OFFSET ?", individual, harvest, nth - 1).FirstOrDefault() is not { } ev)
+                    if (con.Rows("SELECT id, ts, picked FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND body = ? ORDER BY id LIMIT 1 OFFSET ?", individual, harvest, nth - 1).FirstOrDefault() is not { } ev)
                         continue;  // its event went with a move to another account
                     kills++;
                     var (eventId, ts) = ((long)ev[0], ev[1] is DBNull ? (double?)null : Convert.ToDouble(ev[1], CultureInfo.InvariantCulture));
                     var sighting = KillEventRows(con, individual, harvest).E7.Id;
-                    var found = JudgeHarvest(con, rules, _ => true, eventId, ts, Parse(harvest), Parse(r[3]), sighting > 0 ? sighting : null, KillHitRows(con, individual, harvest));
+                    var found = JudgeHarvest(con, rules, _ => true, eventId, ts, Parse(harvest), Parse(r[3]), sighting > 0 ? sighting : null, KillHitRows(con, individual, harvest), credited: ev[2] is long);
                     if (ts is { } at) times.Add(at);
                     if (HuntOf(con, eventId) is { } hunt) busiestHunt = Math.Max(busiestHunt, huntCounts[hunt.First] = huntCounts.GetValueOrDefault(hunt.First) + 1);
                     if (found.Count == 0) continue;

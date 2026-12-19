@@ -233,6 +233,8 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         Assert.StartsWith($"{Host} ", line);
         Assert.Contains("range: weight 90 kg outside 0 to 10", line);
         Assert.DoesNotContain("timing", line);
+        var totals = JsonNode.Parse(state.HarvestFlagDryRun().ToList()[^2])!["per_check"]!;
+        Assert.Equal((1, 0), ((int)totals["range"]!, (int)totals["timing"]!));  // the dry run judges it as live did
     }
 
     [Fact]
@@ -400,9 +402,11 @@ public class HarvestCheckMissionTests : StateTestBase
             kill = (long)con.Scalar("SELECT MIN(kill_id) FROM harvest_flags WHERE account_id = $a")!;
         Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, true).Ok);
         Assert.Equal("2", Count());  // cleared: it counts now
-        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, false).Ok);
         Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, true).Ok);
-        Assert.Equal("2", Count());  // a kill counts once, whatever the operator decides after
+        Assert.Equal("2", Count());  // cleared again: a kill counts once
+        Assert.True(state.HarvestFlagDecide(ME.ToString(), kill, false).Ok);
+        Assert.Equal((false, $"account {ME} kill {kill} is voided: a void is final"), state.HarvestFlagDecide(ME.ToString(), kill, true));
+        Assert.Contains("\tvoided\t", Assert.Single(state.HarvestFlagList(), l => l.Contains($"kill {kill}\t")));
     }
 }
 
