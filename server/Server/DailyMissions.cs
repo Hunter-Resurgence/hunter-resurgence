@@ -82,7 +82,7 @@ public sealed partial class State
     /// <summary>A new account's row, or a restored one's: `is_frozen` and `broken_streak_info` of the saved calendar (`extras`) as they were, and while frozen the
     /// date it showed (so the mission stays the one shown); a streak's length is not in a backup, so it starts at the first day, and without a saved calendar the
     /// account is frozen until it activates. `days` are the days already counted here (a restore keeps them).</summary>
-    static JsonObject NewDaily(Db con, DateOnly today, JsonNode? days)
+    static JsonObject NewDaily(Db con, DateOnly today, JsonObject? kept)
     {
         var saved = con.Scalar("SELECT body FROM extras WHERE account_id = $a AND path = ?", DailyPath) is string text ? JsonNode.Parse(text) as JsonObject : null;
         var info = saved?["broken_streak_info"] as JsonObject;
@@ -90,12 +90,15 @@ public sealed partial class State
         var shown = (saved?["calendar"] as JsonArray ?? []).OfType<JsonObject>().FirstOrDefault(e => Py.Truthy(e["today"]))?["date"];
         var date = frozen && Py.IsStr(shown) && DateOnly.TryParseExact((string)shown!, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : today;
         var larger = Py.IsNum(info?["streak_larger"]) ? (long)Math.Clamp(Py.D(info!["streak_larger"]), 0, MaxStreakDays) : 0;
-        return new JsonObject
+        var row = new JsonObject
         {
             ["frozen"] = frozen, ["day"] = 0, ["date"] = date.ToString(DateFormat), ["done"] = false, ["objectives"] = new JsonArray(),
             ["has_broken"] = Py.Truthy(info?["has_broken_streak"]) && larger > 0, ["larger"] = larger,  // a streak of no days is not one to resume
-            ["days"] = days?.DeepClone() ?? new JsonObject(),
+            ["days"] = kept?["days"]?.DeepClone() ?? new JsonObject(),
         };
+        if (kept?["events"] is JsonObject counted)
+            row["events"] = counted.DeepClone();
+        return row;
     }
 
     static void SaveDaily(Db con, JsonObject state) =>
@@ -112,14 +115,16 @@ public sealed partial class State
     /// here by difficulty id), `protected` and `protected_day` (the date of the last protected day and its streak day). A completed day is followed by the next one on the next date.
     /// One date missed (the last one the account read ended undone, or it read nothing on the day after a completed one) is a protected day when none was within the 14 days
     /// before it: it pays nothing and counts for nothing, and the streak goes on from the day after it. Else a day that ends without its mission completed, or a date skipped,
-    /// breaks the streak (its length is kept) and freezes the account, which waits for the player; a streak that had no day done has nothing to keep and starts again by itself. A row without `frozen` (a restore keeps only `days`)
+    /// breaks the streak (its length is kept) and freezes the account, which waits for the player; a streak that had no day done has nothing to keep and starts again by itself. A row without `frozen` (a restore keeps only `days` and `events`)
     /// is made again. `before`: the event being stored, which a start at it still counts. Call inside a transaction.</summary>
     JsonObject DailyState(Db con, double? at = null, long? before = null)
     {
         var today = DayOf(at ?? Clock());
         var text = con.Scalar("SELECT body FROM daily_missions WHERE account_id = $a") as string;
         var kept = text is null ? null : Parse(text);
-        var s = kept?["frozen"] is null ? NewDaily(con, today, kept?["days"]) : kept;
+        var s = kept?["frozen"] is null ? NewDaily(con, today, kept) : kept;
+        if (kept?["frozen"] is null)
+            GiveBackTrophies(con, s);
         if (!Py.Truthy(s["frozen"]) && DateOf(s) is var date && date < today)
         {
             if (s["since"] is not null)  // the hunt the account started in is still unjudged: its events of the date that is over count for it (<see cref="DailyJudge"/>)
@@ -170,7 +175,7 @@ public sealed partial class State
                 s["since"] = s["from"]!.DeepClone();
         }
         var shown = MissionOf(s);
-        if (shown is null || shown.Template.Event is { } ev && !EventDay(ev, today))  // an event's template is never kept outside the event's whole days, a frozen account's included
+        if (shown is null || shown.Template.Event is { } ev && !EventDay(ev, today) && !Py.Truthy(s["done"]))  // an event's template is never kept outside the event's whole days, a frozen account's included; a day finished on it keeps it, so the page shows the day done
         {
             if (shown is not null)
                 s["objectives"] = new JsonArray();  // the objectives done belong to the template that goes
@@ -263,7 +268,7 @@ public sealed partial class State
     }
 
     /// <summary>A day completed at `at` (Unix seconds) counts for the event that runs then (`daily_missions.event_trophies` of the facts), in the row's `events` (event name to days). The day that makes `count` gives the event's daily trophy,
-    /// a `Trophy/list` row, once: from `count` days on it is given when the account has no trophy of that name (a restore or claim clears the row with the trophies, so the count starts again). Only an account that plays events is counted.
+    /// a `Trophy/list` row, once: from `count` days on it is given when the account has no trophy of that name (a restore or claim clears the trophies, and the count stays: <see cref="GiveBackTrophies"/> gives it back). Only an account that plays events is counted.
     /// Call inside the transaction that saves the row.</summary>
     void CountForEvent(Db con, JsonObject s, double at)
     {
@@ -272,8 +277,17 @@ public sealed partial class State
         var counts = s["events"] as JsonObject ?? (JsonObject)(s["events"] = new JsonObject())!;
         var days = Py.IsNum(counts[e.Name]) ? Py.L(counts[e.Name]) + 1 : 1;
         counts[e.Name] = days;
-        if (days >= trophy.Count && con.Scalar("SELECT 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.name') = ?", trophy.Name) is null)
-            AddEventTrophy(con, trophy.Name, trophy.Image, null);
+        GiveBackTrophies(con, s);
+    }
+
+    /// <summary>The event daily trophies the row's `events` counts have reached and the account does not hold are given (after a restore or claim cleared the trophies; the counts stay), also after the event ended.</summary>
+    void GiveBackTrophies(Db con, JsonObject s)
+    {
+        if (s["events"] is not JsonObject counts)
+            return;
+        foreach (var (name, trophy) in facts.DailyTrophies)
+            if (Py.IsNum(counts[name]) && Py.L(counts[name]) >= trophy.Count && con.Scalar("SELECT 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list' AND json_extract(node, '$.name') = ?", trophy.Name) is null)
+                AddEventTrophy(con, trophy.Name, trophy.Image, null);
     }
 
     /// <summary>A new streak at its first day, today, with no broken one to resume and no protected day (the date of the last one stays for the 14 days): the mission it shows stays.</summary>

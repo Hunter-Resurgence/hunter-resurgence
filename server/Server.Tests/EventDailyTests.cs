@@ -141,6 +141,67 @@ public class EventDailyTests : StateTestBase
         New(facts, end: new DateTimeOffset(day.Year, day.Month, day.Day, 0, 0, 0, TimeSpan.Zero), file: db);  // the operator ended the event at the start of this very day
         At(day, 50000);
         Assert.Equal((14L, false), ((long)Today()["mission"]!["id"]!, Completed()[0]));
+        Hb(Spawn(1, 0), O($$""" {"event": 12, "individual": {{individual}}, "track_type": 2}"""), O($$""" {"event": 12, "individual": {{individual}}, "track_type": 2}"""), O($$""" {"event": 11, "individual": {{individual}}, "milliseconds_viewed": 3000, "percentage": 80}"""));
+        Hb(O($$""" {"event": 11, "individual": {{individual}}, "milliseconds_viewed": 3000, "percentage": 80}"""));
+        Assert.Equal([1000.0], MissionBonusTests.Paid(state, ME, "Reward for Daily Mission").Select(p => p.Amount));  // the replacement pays once; the cut event counts nothing
+        Assert.Equal(0, EventDays());
+    }
+
+    [Fact]
+    public void TestAnEventCutOnADayTheAccountFinishedKeepsItsTemplateAndPaysAndCountsNothingMore()
+    {
+        var facts = FactsOf("[3]", Global + EventEasy, Hard, "," + EventHard);
+        New(facts);
+        var day = Enumerable.Range(15, 8).Select(d => new DateOnly(2031, 3, d)).First(d => d.DayNumber % 2 == 1);
+        At(day, 43200);
+        Assert.Equal(17, (long)Today()["mission"]!["id"]!);
+        Hb(Spawn(1, 0), O($$""" {"event": 12, "individual": {{individual}}, "track_type": 2}"""), O($$""" {"event": 12, "individual": {{individual}}, "track_type": 2}"""), O($$""" {"event": 11, "individual": {{individual}}, "milliseconds_viewed": 3000, "percentage": 80}"""));
+        Assert.Equal([1000.0], MissionBonusTests.Paid(state, ME, "Reward for Daily Mission").Select(p => p.Amount));
+        Assert.Equal(1, EventDays());
+        New(facts, end: new DateTimeOffset(day.Year, day.Month, day.Day, 0, 0, 0, TimeSpan.Zero), file: db);
+        At(day, 50000);
+        Assert.Equal(17, (long)Today()["mission"]!["id"]!);  // the page does not show the finished day as not done
+        Hb(Easy());
+        Assert.Equal([1000.0], MissionBonusTests.Paid(state, ME, "Reward for Daily Mission").Select(p => p.Amount));
+        Assert.Equal(1, EventDays());
+    }
+
+    [Fact]
+    public void TestADayJudgedAfterTheEventEndedCountsByTheTimeOfItsHarvest()
+    {
+        New(Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}, {"id": 1, "name": "Alpha Reserve", "species": [1, 56]}]}"""));  // a server without daily missions stores a hunt
+        At(new DateOnly(2031, 3, 23), 43200);
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO expeditions (account_id, location_id, start_ts, first_event) VALUES ($a, 100, ?, 0)", state.Clock());
+        Hb(Easy());
+        New(FactsOf("[1]", Global + EventEasy), file: db);
+        At(new DateOnly(2031, 3, 23), 43200);
+        Today();  // the first contact in the running hunt: its harvests wait to be judged
+        At(new DateOnly(2031, 3, 25), 5);  // after the event's end
+        Today();
+        Assert.Equal((1, 1), (MissionBonusTests.Paid(state, ME, "Reward for Daily Mission").Count, EventDays()));
+    }
+
+    long EventDays()
+    {
+        using var con = state.Store.Open(ME);
+        return Convert.ToInt64(con.Scalar("SELECT COALESCE(json_extract(body, '$.events.xmas'), 0) FROM daily_missions WHERE account_id = $a"));
+    }
+
+    [Fact]
+    public void TestAProfileRestoreKeepsTheEventDaysAndGivesTheEarnedTrophyBackAlsoAfterTheEvent()
+    {
+        New(FactsOf("[1]", Global + EventEasy));
+        for (var d = 14; d <= 23; d++)
+            DoDay(new DateOnly(2031, 3, d), d == 14 ? 50000 : 43200);
+        Assert.Single(Trophies());
+        using (var con = state.Store.Open(ME))
+            PlayerRows.ClearModel(con);  // a restore or claim
+        At(new DateOnly(2031, 3, 26), 43200);  // the event is over
+        Today();
+        Assert.Equal((1, 10), (Trophies().Count, EventDays()));
+        Today();
+        Assert.Single(Trophies());
     }
 
     [Fact]
@@ -174,6 +235,7 @@ public class EventDailyTests : StateTestBase
             con.Exec("DELETE FROM trophies WHERE account_id = $a");  // a restore or an operator took it
         Assert.Equal(1, DoDay(new DateOnly(2031, 3, 24), 43200));  // the 11th day gives it again
         Assert.Equal(1, DoDay(new DateOnly(2031, 3, 24), 43200 + 60));
+        Assert.Equal(11, MissionBonusTests.Paid(state, ME, "Reward for Daily Mission").Count);  // the second read paid nothing more
     }
 
     [Fact]
