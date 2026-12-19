@@ -142,6 +142,16 @@ public sealed class R2PhotoStore : IPhotoStore
             throw new R2Exception($"R2 DeleteObjects: {Math.Max(failed.Count, unconfirmed)} of {batch.Length} not deleted, {client.Code(failed.FirstOrDefault()?.Elements().FirstOrDefault(e => e.Name.LocalName == "Code")?.Value)}".TrimEnd(',', ' '));
     }
 
+    public IEnumerable<long> CardFolders()
+    {
+        var ids = new List<long>();
+        foreach (var page in client.Pages("photos/-", "/"))
+            foreach (var folder in page.Elements().Where(e => e.Name.LocalName == "CommonPrefixes").SelectMany(e => e.Elements()).Where(e => e.Name.LocalName == "Prefix"))
+                if (folder.Value.Split('/') is ["photos", var id, ""] && id.StartsWith('-') && long.TryParse(id[1..], NumberStyles.None, CultureInfo.InvariantCulture, out var account) && account > 0)
+                    ids.Add(account);
+        return ids;
+    }
+
     public IEnumerable<long> Accounts()
     {
         var ids = new List<long>();

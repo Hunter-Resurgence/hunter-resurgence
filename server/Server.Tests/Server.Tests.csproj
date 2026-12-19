@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- the website's formatting (ShareCardLinesTests) names the English culture, which invariant globalization creates only with this -->
+    <PredefinedCulturesOnly>false</PredefinedCulturesOnly>
     <IsPackable>false</IsPackable>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- the test host runs many short tests on all cores: server GC and no PGO instrumentation (nothing runs long enough to profit) cut a run by about a sixth -->
@@ -28,6 +30,8 @@
   <ItemGroup>
     <ProjectReference Include="..\Server\Server.csproj" />
     <ProjectReference Include="..\..\src\Services\Resurgence.Services.csproj" />
+    <!-- the viewer's harvest card lines, which the server-drawn card is tested against (ShareCardLinesTests) -->
+    <ProjectReference Include="..\..\src\Ui\Resurgence.Ui.csproj" />
   </ItemGroup>
 
   <ItemGroup>

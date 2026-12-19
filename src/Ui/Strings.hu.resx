@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Trófea kép megosztása</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Másold ki az URL-t vagy a BB-kódot, hogy megoszthasd a trófeaképedet a barátaiddal egy fórumon vagy a közösségi médiában.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Kép URL-je</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>A zsákmánykártyám megjelenítése a képen</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Kép BBkódja</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Bejelentkezés...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>A bejelentkezés kész!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Adataid</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Mit tart nyilván rólad ez a szerver, és hogyan szabadulhatsz meg tőle.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mi van tárolva</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>A fiókod és a játékadataid (vadászatok, pontok, üzenetek), a képeid, az általad küldött mentés-zipek és hibajelentések, a Discord-azonosítód, ha összekapcsolod, és a kapcsolati adatok. A többi vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>A fiókod és a játékadataid (vadászatok, pontok, üzenetek), a képeid (és a zsákmánykártyáddal készült másolataik a megosztási hivatkozásokhoz, amelyek a képpel együtt törlődnek a tárhelyünkről; a más oldalak által gyorsítótárazott előnézetek ott maguktól lejárnak), az általad küldött mentés-zipek és hibajelentések, a Discord-azonosítód, ha összekapcsolod, és a kapcsolati adatok. A többi vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Adataid törlése</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Jelentkezz be, nyisd meg a(z) Mentés visszaállítása oldalt, és használd a(z) Adataim törlése gombot. Ez törli a fiókodat, a játékadataidat, a képeidet és a zipeket, és kijelentkeztet. Néhány bejegyzés rövid ideig vagy biztonsági okból (például egy kitiltás) megmarad, az adataid pedig akkor tűnnek el a mentéseinkből, amikor a régieket törlik.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Felhasználási feltételek</value></data>

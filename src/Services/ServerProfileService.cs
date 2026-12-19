@@ -164,16 +164,16 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
             ? new(s.Worked?.Kind ?? s.Kind, s.Species, s.Worked?.Facts ?? s.Facts ?? [], s.Worked?.Rows ?? s.Rows ?? [], [.. (s.Worked?.Abnormal ?? s.Abnormal ?? []).Select(a => (a.Right, a.Left))], s.Worked?.Sums ?? s.Sums ?? [], s.Weapon, s.Scope, s.Ammo, s.DistanceM, s.State, s.BodyPart, s.Stance, s.Platform,
                 s.WeightKg, s.Type, s.WoundTime, s.Integrity, s.ShotLocation, s.Shots, Utc(s.When), s.ExpeditionId, s.Score, s.HarvestValue, s.Gender ?? "", s.Reserve, s.Hits ?? [], s.Photo, s.ShotRows ?? [], s.Sponsors ?? [], s.Ethical ?? true, s.HasScore ?? true, s.IntegrityExact, s.Texture ?? "", (s.Worked?.Crown ?? s.Crown) is { } crown ? [.. crown.Select(a => (a.Right, a.Left))] : null)
             : null;
-    /// <summary><c>GET /hunters/&lt;handle&gt;/gallery?page=n</c>: one page of 24 photos, each with the full picture's address. A failed answer is an empty page.</summary>
+    /// <summary><c>GET /hunters/&lt;handle&gt;/gallery?page=n&amp;lang=</c> (the interface's language: the texts of the harvest card links): one page of 24 photos, each with the full picture's address. A failed answer is an empty page.</summary>
     public async Task<Page<Photo>> GalleryAsync(string handle, int page)
     {
-        var path = $"{ServerSessionApi.Hunters}/{Uri.EscapeDataString(handle)}{ServerSessionApi.GallerySuffix}?page={page}";
+        var path = $"{ServerSessionApi.Hunters}/{Uri.EscapeDataString(handle)}{ServerSessionApi.GallerySuffix}?page={page}&lang={Uri.EscapeDataString(System.Globalization.CultureInfo.CurrentUICulture.Name)}";
         try
         {
             using var request = cookie.Request(HttpMethod.Get, path);
             using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerGalleryPage>() is { } g)
-                return new([.. (g.Rows ?? []).Select(r => new Photo(r.Id, r.Animal, !r.Imported && double.TryParse(r.Label, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var score) && double.IsFinite(score) && score >= 0 ? score : 0, r.Url, r.Thumbnail, r.Kill, r.Share, r.Hunter, r.Imported ? new ImportedPhoto(r.Reserve ?? "", r.Date ?? "") : null))], g.Page, g.Pages, g.Total);
+                return new([.. (g.Rows ?? []).Select(r => new Photo(r.Id, r.Animal, !r.Imported && double.TryParse(r.Label, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var score) && double.IsFinite(score) && score >= 0 ? score : 0, r.Url, r.Thumbnail, r.Kill, r.Share, r.Hunter, r.Imported ? new ImportedPhoto(r.Reserve ?? "", r.Date ?? "") : null, r.CardShare))], g.Page, g.Pages, g.Total);
             log.LogWarning("The server answered {Path} with {Status}: no photos", path, (int)response.StatusCode);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
