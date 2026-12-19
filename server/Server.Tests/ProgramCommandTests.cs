@@ -313,7 +313,7 @@ public class ProgramCommandTests : IDisposable
         var state = Seed();
         state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
         state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81, ammo: 10)));  // ammunition 10 is not permitted on a rabbit
-        Assert.Equal(["{\"changes\":{},\"flags\":{},\"reasons\":{},\"lostScore\":0,\"boards\":0,\"boardRows\":0,\"top10\":0,\"unscored\":0,\"gmsKept\":0,\"gmsPaid\":0,\"recountHunts\":0,\"recountAccounts\":0,\"applied\":false}",
+        Assert.Equal(["{\"changes\":{},\"flags\":{},\"reasons\":{},\"lostScore\":0,\"boards\":0,\"boardRows\":0,\"top10\":0,\"unscored\":0,\"gmsKept\":0,\"gmsPaid\":0,\"recountHunts\":0,\"recountAccounts\":0,\"huntStored\":0,\"applied\":false}",
                       "dry run: nothing written; add --apply to write"], Ok("admin", "ethics"));
 
         File.WriteAllText(host.SampleFile, File.ReadAllText(host.SampleFile).Replace("[14, 15]]", "[14, 15, 10]]"));
@@ -353,6 +353,11 @@ public class ProgramCommandTests : IDisposable
         Assert.Null(read["hunt"]!["source"]);
         Assert.Equal(sheet, state.PublicSheet(Alice, 1, 0, "https://example.test")!.ToJsonString());  // nothing a player reads changed
         Assert.DoesNotContain("context", sheet);
+
+        using (var con = state.Store.Open(Alice))
+            con.Exec("UPDATE expeditions SET event = 'halloween_2026', event_source = 'connect', event_at = 1700000000 WHERE account_id = $a");
+        var decided = JsonNode.Parse(Assert.Single(Ok("admin", "kill", "alice", "1")))!["hunt"]!;
+        Assert.Equal(("halloween_2026", "connect", "2023-11-14T22:13:20Z"), ((string)decided["event"]!, (string)decided["source"]!, (string)decided["at"]!));
 
         using (var con = state.Store.Open(Alice))
         {

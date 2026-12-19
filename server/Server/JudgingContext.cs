@@ -39,7 +39,7 @@ public sealed partial class State
         if (con.Rows("SELECT individual, species, harvest FROM kills WHERE account_id = $a AND kill_id = ?", kill).FirstOrDefault() is not { } k)
             return null;
         var harvest = (string)k[2];
-        var hunt = HarvestHunt(con, harvest) is { } id ? HuntDecisionOf(con, id) : null;
+        var hunt = HarvestRow(con, harvest) is { } row && HuntAt(con, row) is { } id ? HuntDecisionOf(con, id) : null;
         return new JsonObject
         {
             ["account"] = account,

@@ -1117,7 +1117,10 @@ public class SeasonalEventTests : StateTestBase
         // rescore: A's stored score is stale; it is scored again (not skipped as a disqualified kill) and its line carries the stored context
         using (var con = s.Store.Open(ME))
             con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 1) WHERE account_id = $a AND kill_id = ?", a);
-        var rescored = Assert.Single(Assert.Single(s.Rescore(ME, dryRun: true)).Harvests);
+        var rescoredAccount = Assert.Single(s.Rescore(ME, dryRun: true));
+        Assert.Equal(0, rescoredAccount.Rescored);  // listed, but in no count: it is never written
+        var rescored = Assert.Single(rescoredAccount.Harvests);
+        Assert.True(rescored.HuntStored);
         Assert.Equal((a, 1.0, was, "halloween_2026"), (rescored.Kill, rescored.OldScore, rescored.NewScore, (string?)rescored.Context!["hunt"]!["event"]));
 
         // the same kill without a stored hunt: judged by the hunt row, which has none: a normal animal hit by silver, disqualified, and rescore skips it
@@ -1131,6 +1134,56 @@ public class SeasonalEventTests : StateTestBase
         SetKill(a, "kills SET context = json_set(context, '$.hunt', json('{\"event\": \"halloween_2026\"}'))");
         Assert.Equal(new[] { a, b }, s.JudgeKills(ME, dryRun: true).Select(j => j.Kill));
         Assert.All(s.JudgeKills(ME, dryRun: true), j => Assert.False(j.HuntStored));
+    }
+
+    [Fact]
+    public void TestAKillJudgedByItsStoredHuntIsListedAndNeverWrittenOrPaid()
+    {
+        var s = Hunt(1);
+        Launch(s, true);
+        Harvest(s, 401, 962);  // the event's silver on a possessed rabbit: ethical, scored and paid
+        var a = KillId(s, 401);
+        var was = PageScore(s, 401);
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET event = NULL WHERE account_id = $a AND event = 'halloween_2026'");  // no decision on its hunt: the stored one stands in
+        string type;
+        using (var con = s.Store.Open(ME))
+            type = (string)con.Scalar("SELECT json_extract(body, '$.score_type') FROM harvests WHERE account_id = $a AND kill_id = ?", a)!;
+        void Page(double score, string scoreType)
+        {
+            using var con = s.Store.Open(ME);
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', ?, '$.score_type', ?) WHERE account_id = $a AND kill_id = ?", score, scoreType, a);
+        }
+
+        // ethics: a page with no score that the stored hunt reads as ethical is a "requalify", listed with its context and never written
+        Page(0, "");
+        var untouched = Stored(s);
+        var line = Assert.Single(s.JudgeKills(ME, dryRun: true));
+        Assert.Equal((a, "requalify", true), (line.Kill, line.Change, line.HuntStored));
+        Assert.Equal("halloween_2026", (string?)line.Context!["hunt"]!["event"]);
+        Assert.Equal(untouched, Stored(s));
+        Assert.Equal(a, Assert.Single(s.JudgeKills(ME, dryRun: false)).Kill);
+        Assert.Equal(untouched, Stored(s));  // --apply: no score, no gm$ row, no wallet change
+        Assert.Equal(a, Assert.Single(s.JudgeKills(ME, dryRun: false)).Kill);  // and a second --apply lists it again
+
+        // rescore: a stale score is listed, not rescored
+        Page(1, type);
+        untouched = Stored(s);
+        var account = Assert.Single(s.Rescore(ME, dryRun: false));
+        Assert.Equal((0, 0), (account.Rescored, account.Paid));
+        Assert.Equal((a, true, 1.0, was), (Assert.Single(account.Harvests).Kill, account.Harvests[0].HuntStored, account.Harvests[0].OldScore, account.Harvests[0].NewScore));
+        Assert.Equal(untouched, Stored(s));
+
+        // rescore: only a missing payment: still a line, and nothing is paid
+        Page(was, type);
+        using (var con = s.Store.Open(ME))
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", $"CSS Reward (Animal Id: {a})");
+        untouched = Stored(s);
+        account = Assert.Single(s.Rescore(ME, dryRun: false));
+        Assert.Equal((0, 0, 0L), (account.Rescored, account.Paid, account.Gms));
+        var unpaid = Assert.Single(account.Harvests);
+        Assert.Equal((a, true, was, was), (unpaid.Kill, unpaid.HuntStored, unpaid.OldScore, unpaid.NewScore));
+        Assert.Equal(untouched, Stored(s));
     }
 
     static double PaidFor(State s, long kill)

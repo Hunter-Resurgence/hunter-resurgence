@@ -525,7 +525,7 @@ public sealed partial class State
     /// so a credited harvest has one verdict on every path; only the own sighting or <paramref name="spawn"/> feeds the score.</summary>
     public static (JsonObject E7, bool Disqualified, JsonNode? Score, string? Type, double Css, Unethical? Why) ScoreKill(
         Db con, JsonObject e3, string harvest, Func<JsonObject, JsonObject, JsonObject, JsonObject?, (JsonNode? Score, string? Type, double Css)> trophy,
-        Func<JsonObject, JsonNode?, JsonNode?, HuntRule, (JsonObject Toast, string Message, Unethical Why)?> ammoCheck, JsonObject? spawn = null, Action<KillInputs>? judged = null, long? spawnRow = null)
+        Func<JsonObject, JsonNode?, JsonNode?, HuntRule, (JsonObject Toast, string Message, Unethical Why)?> ammoCheck, JsonObject? spawn = null, Action<KillInputs>? judged = null, long? spawnRow = null, HuntRule? huntRule = null)
     {
         var ((sightingId, e7), (trophyId, e22)) = KillEventRows(con, e3["individual"], harvest);
         string? fallback = null;
@@ -535,7 +535,7 @@ public sealed partial class State
         if (e7.Count == 0 && StoredSpawn(con, harvest) is { } stored)
             (seen, fallback) = (stored, stored.Count > 0 ? "stored" : null);
         var hits = KillHitRows(con, e3["individual"], harvest);
-        var hunt = HarvestEvent(con, harvest);
+        var hunt = huntRule ?? HarvestEvent(con, harvest);
         Unethical? why = null;
         long? decidedBy = null;
         foreach (var (id, hit) in hits)
@@ -2569,8 +2569,9 @@ public sealed partial class State
     }
 
     /// <summary>One harvest <see cref="Rescore"/> changed (or would): its stored score before and after, and the gm$ its kill was paid before (the reward is not taken back). Context: what the kill stored when it was made
-    /// (<see cref="StoredKillContext"/>, its `score` is the score it was paid by; null for a kill from before #1965).</summary>
-    public sealed record RescoredHarvest(long Kill, long Species, double OldScore, double NewScore, long GmsPaid, JsonObject? Context = null);
+    /// (<see cref="StoredKillContext"/>, its `score` is the score it was paid by; null for a kill from before #1965). HuntStored: the hunt row had no event decision, so the kill was judged by the hunt its context stored
+    /// (<see cref="AdminHunt"/>): it is listed, with what it would change or pay, and never written or paid, and is in no count of the account's line.</summary>
+    public sealed record RescoredHarvest(long Kill, long Species, double OldScore, double NewScore, long GmsPaid, JsonObject? Context = null, bool HuntStored = false);
 
     /// <summary>One species and gender of <see cref="BoundsReport"/>: its scored harvests, how many scored outside the species' min_score to max_score, and the lowest and highest score.</summary>
     public sealed record BoundsRow(long Species, long Gender, int Harvests, int Outside, double Min, double Max, double Lowest, double Highest);
@@ -2605,8 +2606,8 @@ public sealed partial class State
                                        + " WHERE k.account_id = $a AND (?1 IS NULL OR k.kill_id = ?1) ORDER BY k.kill_id", onlyKill))
             {
                 var killId = (long)k[0];
-                var (hunt, context, _) = AdminHunt(con, (string)k[1], killId);
-                var (e7, disqualified, score, type, css, _) = ScoreKill(con, Parse(k[1]), (string)k[1], Trophy, (h, s, c, _) => AmmoCheck(h, s, c, hunt));
+                var (hunt, context, huntStored) = AdminHunt(con, (string)k[1], killId);
+                var (e7, disqualified, score, type, css, _) = ScoreKill(con, Parse(k[1]), (string)k[1], Trophy, AmmoCheck, huntRule: hunt);
                 var page = Parse(k[2]);
                 var scored = Py.Truthy(score);
                 if (disqualified || !scored && Num(page["score"]) <= 0)
@@ -2614,17 +2615,22 @@ public sealed partial class State
                 if (scored)
                     scores?.Add((Py.L(page["species"]), Py.L(G(e7, "gender", 0)), Num(score)));
                 var reward = $"CSS Reward (Animal Id: {killId})";
-                if (!Py.Eq(page["score"], scored ? score : 0) || !Py.Eq(page["score_type"], type ?? ""))
-                {
+                var differs = !Py.Eq(page["score"], scored ? score : 0) || !Py.Eq(page["score_type"], type ?? "");
+                var amount = Py.RoundInt(css);
+                var unpaid = amount > 0 && con.Scalar("SELECT 1 FROM wallet_log WHERE account_id = $a AND summary = ?", reward) is null;
+                if (differs || huntStored && unpaid)  // a fallback kill is listed for a payment too, so what its hunt would change is all visible
                     changed.Add(new(killId, Py.L(page["species"]), Num(page["score"]), scored ? Num(score) : 0,
-                                    Convert.ToInt64(con.Scalar("SELECT COALESCE(SUM(amount), 0) FROM wallet_log WHERE account_id = $a AND summary = ?", reward)), context));
+                                    Convert.ToInt64(con.Scalar("SELECT COALESCE(SUM(amount), 0) FROM wallet_log WHERE account_id = $a AND summary = ?", reward)), context, huntStored));
+                if (huntStored)
+                    continue;  // reported, never written or paid: the rest of the server judges this kill by its hunt row
+                if (differs)
+                {
                     page["score"] = scored ? C(score) : 0;
                     page["score_type"] = type ?? "";
                     if (!dryRun)
                         con.Exec("UPDATE harvests SET body = ? WHERE account_id = $a AND kill_id = ?", Py.Dumps(page), killId);
                 }
-                var amount = Py.RoundInt(css);
-                if (amount <= 0 || con.Scalar("SELECT 1 FROM wallet_log WHERE account_id = $a AND summary = ?", reward) is not null)
+                if (!unpaid)
                     continue;
                 if (!dryRun)
                 {
@@ -2635,15 +2641,16 @@ public sealed partial class State
                 paid++;
                 gms += Convert.ToInt64(amount);
             }
-            if (!dryRun && changed.Count > 0)
+            var rescored = changed.Count(c => !c.HuntStored);
+            if (!dryRun && rescored > 0)
             {
                 Aggregates.Rebuild(con, id);
                 Store.RotateCardToken(con);  // the share link's card shows the kill's score: no copy of the old one is asked for from this commit on
             }
             con.Commit();
-            if (!dryRun && changed.Count > 0 && TrySweepCards(id) is { } sweepFailure)
+            if (!dryRun && rescored > 0 && TrySweepCards(id) is { } sweepFailure)
                 Console.Error.WriteLine(sweepFailure);  // the rescore is committed and its cards invalid: the run goes on
-            result.Add((id, changed.Count, paid, gms, changed));
+            result.Add((id, rescored, paid, gms, changed));
         }
         return result;
     }

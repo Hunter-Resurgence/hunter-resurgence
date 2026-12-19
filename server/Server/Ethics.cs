@@ -54,7 +54,7 @@ public sealed partial class State
             {
                 if (JudgeKill(con, id, killId, places, cached, ruleStep, write: false) is not { } judged)
                     continue;
-                if (!dryRun)
+                if (!dryRun && !judged.HuntStored)  // a kill judged by its stored hunt is reported, never written (<see cref="AdminHunt"/>)
                 {
                     beforeWrite?.Invoke(killId);
                     // judged again inside the write, with the mounts and payments read again: a heartbeat may have changed the kill (a taxidermy, a mount) since the read
@@ -156,7 +156,7 @@ public sealed partial class State
             }
         }
         var e3 = Parse(harvest);
-        var (_, _, score, type, css, why) = ScoreKill(con, e3, harvest, Trophy, (h, s, c, _) => AmmoCheck(h, s, c, hunt));
+        var (_, _, score, type, css, why) = ScoreKill(con, e3, harvest, Trophy, AmmoCheck, huntRule: hunt);
         if (why is not null)
         {
             var (taxidermied, mount) = (Py.Truthy(page["taxidermized"]), known.Mount(killId));
@@ -202,19 +202,25 @@ public sealed partial class State
         return new(id, killId, species, requalify ? "requalify" : "unflag", null, null, null, null, coatId, requalify ? Num(score) : stored, rows, top10, false, null, null, false, amount, Context: context, HuntStored: huntStored);
     }
 
-    /// <summary>The hunt of the harvest, as <see cref="HuntEvent"/> picks it for the harvest's event 3 row (null: no such row or hunt).</summary>
-    static long? HarvestHunt(Db con, string harvest) =>
-        con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?1, '$.individual') AND body = ?1", harvest) is long harvested
-            ? con.Scalar("SELECT id FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ? ORDER BY id DESC LIMIT 1", harvested) as long? : null;
+    /// <summary>The id of the event 3 row of the harvest (null: none).</summary>
+    static long? HarvestRow(Db con, string harvest) =>
+        con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 3 AND individual IS json_extract(?1, '$.individual') AND body = ?1", harvest) as long?;
+
+    /// <summary>The hunt the event row <paramref name="eventId"/> belongs to, as <see cref="HuntEvent"/> picks it (null: none).</summary>
+    static long? HuntAt(Db con, long eventId) =>
+        con.Scalar("SELECT id FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ? ORDER BY id DESC LIMIT 1", eventId) as long?;
 
     /// <summary>What `admin ethics` and `admin rescore` judge the stored kill <paramref name="killId"/> by (#1966): the hunt rule (<see cref="HarvestEvent"/>), its stored context (<see cref="StoredKillContext"/>), and whether the rule
-    /// came from that context: when the hunt has no event decision (<see cref="HuntDecisionOf"/>: no record, or no such hunt), the `hunt` the kill stored when it was made stands in; with a decision the hunt row is the rule, as it is everywhere else.</summary>
+    /// came from that context: when the hunt has no event decision (<see cref="HuntDecisionOf"/>: no record, or no such hunt), the `hunt` the kill stored when it was made stands in; with a decision the hunt row is the rule, as it is
+    /// everywhere else. The rest of the server (kill page, taxidermy, hunterscore, the recount) never reads the context, so a kill judged this way is only reported: the commands never write it.</summary>
     static (HuntRule Hunt, JsonObject? Context, bool Stored) AdminHunt(Db con, string harvest, long killId)
     {
-        var (hunt, context) = (HarvestEvent(con, harvest), StoredKillContext(con, killId));
-        if (context?["hunt"] is JsonObject stored && (HarvestHunt(con, harvest) is not { } id || HuntDecisionOf(con, id)?.Event is null))
+        var context = StoredKillContext(con, killId);
+        if (HarvestRow(con, harvest) is not { } row)
+            return (default, context, false);
+        if (context?["hunt"] is JsonObject stored && (HuntAt(con, row) is not { } id || HuntDecisionOf(con, id)?.Event is null))
             return (new((string?)stored["event"], (string?)stored["undecided"]), context, true);
-        return (hunt, context, false);
+        return (HuntEvent(con, row), context, false);
     }
 
     /// <summary>Whether an unethical kill with no stored score is one this change turned unethical: harvested before the schema-41 step (its harvest's event row at most <paramref name="ruleStep"/>, `schema_marks`;
