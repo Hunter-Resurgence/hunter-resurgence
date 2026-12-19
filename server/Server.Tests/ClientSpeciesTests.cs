@@ -16,6 +16,10 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     const string Camp = "start=500&loctype=LODGE&reserve=6&time=1080&loadout_id=0";  // the event's reserve
     const string Elsewhere = "start=100&loctype=LODGE&reserve=1&time=1080&loadout_id=0";  // a reserve it does not cover
     const string Together = "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0";
+    const string Redfeather = "start=300&loctype=LODGE&reserve=4&time=1080&loadout_id=0";  // game reserve 3: a moose reserve, no roe deer
+    const string Hirschfelden = "start=400&loctype=LODGE&reserve=5&time=1080&loadout_id=0";  // 4: roe deer
+    const string ValDesBois = "start=700&loctype=LODGE&reserve=8&time=1080&loadout_id=0";  // 7: roe deer
+    const string Whiterime = "start=900&loctype=LODGE&reserve=10&time=1080&loadout_id=0";  // 9: moose
     static readonly DateTimeOffset Opens = new(2031, 12, 19, 0, 0, 0, TimeSpan.Zero);
     static readonly SeasonalEvent Event = new("christmas", "CHRISTMAS", [5], Opens, Opens.AddDays(14));
 
@@ -25,11 +29,12 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     string bearer = "";
 
     /// <summary>The shipped facts with a population of the event's own on its reserve (an animal only the event's content draws), and, with <paramref name="species"/> false, no client-side species: an event of coats alone.</summary>
-    static Facts EventFacts(bool species = true)
+    static Facts EventFacts(bool species = true, Action<JsonObject>? edit = null)
     {
         var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!.AsObject();
         root["events"]!["christmas"] = O("""{"reserves": {"5": {"ammo": [], "populations": [{"index": 599, "animal": "event_animal", "endangered": false, "license": 1, "groups": [{"x": 0, "z": 0, "radius": 0, "males": 3, "females": 3}]}]}}}""");
         if (!species) root["client_species"] = new JsonObject();
+        edit?.Invoke(root["client_species"]!.AsObject());
         return Facts.Parse(root.ToJsonString());
     }
 
@@ -61,6 +66,10 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var app = APP;
         app["species"]!.AsArray().Add(O("""{"id": 18, "name": "Test Base", "define": "TEST_BASE"}"""));
         app["locations"] = new JsonArray(O("""{"id": 500, "pos": {"y": 150, "x": 7411, "z": -5368}, "type": "LODGE", "reserve": 6}"""),
+                                         O("""{"id": 300, "pos": {"y": 150, "x": 7411, "z": -5368}, "type": "LODGE", "reserve": 4}"""),
+                                         O("""{"id": 400, "pos": {"y": 150, "x": 7411, "z": -5368}, "type": "LODGE", "reserve": 5}"""),
+                                         O("""{"id": 700, "pos": {"y": 150, "x": 7411, "z": -5368}, "type": "LODGE", "reserve": 8}"""),
+                                         O("""{"id": 900, "pos": {"y": 150, "x": 7411, "z": -5368}, "type": "LODGE", "reserve": 10}"""),
                                          O("""{"id": 100, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": 1}"""),
                                          O("""{"id": 101, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": 2}"""));
         var state = new State(db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: facts, seasonal: Event) { Clock = () => at };
@@ -272,7 +281,79 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("59 59 59 59", Lists(Connect(failed)));
     }
 
+    static string Animals(JsonNode reply) => string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"]));
+
+    [Fact]
+    public void EachClientSpeciesIsDrawnOnItsOwnReservesAndOnlyForAGameThatHasTheContent()
+    {
+        var session = Session(L1);
+        state.SetSpeciesContent(ACC, session, true);
+        Assert.Equal("community_62 mule_deer community_63 community_64 event_animal", Animals(Connect(session)));  // the event's own reserve
+        Assert.Equal(("reindeer mule_deer community_63 roe_deer", "64 64 64 60"), (Animals(Connect(session, Whiterime)), Lists(Connect(session, Whiterime))));  // moose only: no roe deer there
+        Assert.Equal("reindeer mule_deer moose community_64", Animals(Connect(session, Hirschfelden)));
+        Assert.Equal("reindeer mule_deer moose community_64", Animals(Connect(session, ValDesBois)));
+        Assert.Equal("65 65 65 60", Lists(Connect(session, Hirschfelden)));
+        Assert.Equal(("reindeer mule_deer moose roe_deer", "59 59 59 59"), (Animals(Connect(session, Redfeather)), Lists(Connect(session, Redfeather))));  // a plain moose
+        Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(Session(L2), Whiterime)));  // a launcher that did not report
+        Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(null, Whiterime)));
+        state.Store.SetPlaysEvents(ACC, false);
+        Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(session, Whiterime)));  // a player who does not play events
+    }
+
+    [Fact]
+    public void AClientSpeciesOffTheEventsReservesLeavesTheHuntsEventEmptyAndItsAmmunitionNormal()
+    {
+        var session = Session(L1);
+        state.SetSpeciesContent(ACC, session, true);
+        var reply = Connect(session, Whiterime);
+        using var con = state.Store.Open(ACC);
+        var row = con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").Single();
+        Assert.Equal(("", "christmas"), ((string)row[0]!, (string)row[1]!));  // no content decision, the event itself is sent as everywhere
+        Assert.Equal(["1008", "1008", "1018"], new[] { reply["ethical"]![8], reply["ethical"]![63], reply["ethical"]![18] }.Select(a => a![0]!.ToString()));  // the moose's own list, the variant's the same: no silver
+    }
+
+    [Fact]
+    public void WithoutReservesAClientSpeciesFollowsTheEventsReservesAsBefore()
+    {
+        state = Build(EventFacts(edit: s => { s["63"]!.AsObject().Remove("reserves"); s["64"]!.AsObject().Remove("reserves"); }), Db, fresh: false);
+        var session = Session(L1);
+        state.SetSpeciesContent(ACC, session, true);
+        Assert.Equal("community_62 mule_deer community_63 community_64 event_animal", Animals(Connect(session)));
+        foreach (var start in new[] { Whiterime, Hirschfelden, Redfeather, Elsewhere })
+            Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(session, start)));
+        Assert.Null(Join(Host(Whiterime, reported: true), Whiterime));
+    }
+
+    [Fact]
+    public void AGuestWithoutTheContentCannotJoinAHostWhoseHuntHasAClientSpeciesOffTheEventsReserves()
+    {
+        Assert.Equal("content_missing", Join(Host(Whiterime, reported: true), Whiterime));
+        Assert.Equal("content_missing", Join(hostNetwork, Whiterime, "&species_content=0"));
+        Assert.Null(Join(hostNetwork, Whiterime, "&species_content=1"));
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        Assert.Equal("content_missing", Join(Host(Hirschfelden, reported: true), Hirschfelden));
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        Assert.Null(Join(Host(Redfeather, reported: true), Redfeather));  // no client species there
+    }
+
+    [Fact]
+    public void TheFactsRefuseAClientSpeciesReserveWhereItsBaseSpeciesDoesNotLiveOrIsListedTwice()
+    {
+        static void Rejects(string reserves) =>
+            Assert.Contains("client_species.64.reserves", Assert.Throws<InvalidDataException>(() => EventFacts(edit: s => s["64"]!["reserves"] = JsonNode.Parse(reserves))).Message);
+        Rejects("[3]");  // moose, no roe deer
+        Rejects("[4, 4]");
+        Rejects("[99]");
+        Rejects("[]");
+        Rejects("[-1]");
+        Rejects("\"5\"");
+        Assert.Equal([4, 5, 7], EventFacts().ClientSpecies[64].Reserves);
+    }
+
     string hostSession = "";  // the session token of the last host
+    long hostNetwork;  // the network id of the last host
 
     /// <summary>ACC hosts a game at <paramref name="start"/> (its game reported when <paramref name="reported"/>); the network id.</summary>
     long Host(string start, bool reported, string? launch = null)
@@ -282,7 +363,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         state.HostGame(ACC, session, Encoding.UTF8.GetBytes($"{start}&name=Camp&max_players=3"));
         state.ConnectReply(ACC, session, "203.0.113.1");  // the host's game connects: the hosted session records whether it got the event's content
         state.HeartbeatReply(ACC, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
-        return (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        return hostNetwork = (long)Reply(state.NetworkListReply())[0]!["id"]!;
     }
 
     string? Join(long network, string start, string extra = "") =>

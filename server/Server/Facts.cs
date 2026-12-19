@@ -89,14 +89,23 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}: a species id from 1 to 99 that `animals` does not list");
             if (def is not JsonObject d || !WholeId(d["base"]) || Animals.Length > 0 && Py.L(d["base"]) >= Animals.Length || !Py.IsStr(d["type"]) || !Py.IsStr(d["event"]))
                 throw new InvalidDataException($"{at}: `base` (a species of `animals`), `type` (an animal_types name) and `event` (an event name) are needed");
-            ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]));
+            int[]? reserves = null;
+            if (d["reserves"] is { } list)
+            {
+                reserves = list is JsonArray { Count: > 0 } a && a.All(WholeId) ? [.. a.Select(r => (int)Py.L(r))] : throw new InvalidDataException($"{at}.reserves: a list of game reserve numbers (optional)");
+                var animal = Animals.ElementAtOrDefault((int)Py.L(d["base"]));
+                foreach (var r in reserves)
+                    if (reserves.Count(x => x == r) > 1 || Arr("reserves").FirstOrDefault(x => Py.L(x!["id"]) == r + 1L)?["populations"] is not JsonArray pops || !pops.Any(p => animal is not null && Py.Str(p?["animal"]) == animal))
+                        throw new InvalidDataException($"{at}.reserves: {r} is listed twice or is no reserve where the base species lives");
+            }
+            ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]), reserves);
             ContentEvents.Add(Py.Str(d["event"]));
         }
     }
 
     /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
-    /// swap to it) and the connect sends its per-species data (a copy of the base's) only while the event <paramref name="Event"/> runs.</summary>
-    public sealed record Variant(long Id, long Base, string Type, string Event);
+    /// swap to it) and the connect sends its per-species data (a copy of the base's) only while the event <paramref name="Event"/> runs, on the game's reserve numbers <paramref name="Reserves"/> (null: the event's own).</summary>
+    public sealed record Variant(long Id, long Base, string Type, string Event, int[]? Reserves = null);
 
     /// <summary>`client_species`: the species ids a patched client uses for variants of a base species. Nothing the server stores or judges carries one: <see cref="Folded"/> turns it into its base at every client request.</summary>
     public readonly Dictionary<long, Variant> ClientSpecies = [];
