@@ -974,7 +974,7 @@ public sealed partial class State
     {
         var items = Schedule(bonuses, "Harvest gm$", RewardEvents.GmBonus, RewardEvents.HarvestGm, endedToo: false);
         text ??= string.Join(';', items.Select(s => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{s.Bonus.Multiplier}/{s.Bonus.From}/{s.Bonus.Until}/{s.Bonus.Name}/{s.Bonus.Community}")));
-        scheduled = new(items, text);
+        scheduled = new(items, text, Stamp(settingsStart, text));
     }
 
     /// <summary>`endedToo`: a period already over is recorded too, unless it has no `from` and so no known start (a mission completion confirmed at a start pays by the time of its harvest, which may lie in a period that ended before the start).</summary>
@@ -991,16 +991,27 @@ public sealed partial class State
     static string Named(GmBonus b, string prefix) => b.Name ?? $"{prefix} x{b.Multiplier.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
 
     /// <summary>The harvest gm$ bonuses in force with the settings text they were read from, one value: a decision reads the bonus and the version of the settings that gave it from the same snapshot (<see cref="GmAt"/>).</summary>
-    sealed record Bonuses(ScheduledBonus[] Items, string Text);
+    sealed record Bonuses(ScheduledBonus[] Items, string Text, string? Stamp);
 
-    volatile Bonuses scheduled = new([], "");
+    volatile Bonuses scheduled = new([], "", null);
 
-    /// <summary>The settings file as it was at the start (<see cref="Settings.Raw"/>, text), the part of a kill's settings version that only a restart changes; set when the server starts to serve (empty for a state made by a test).</summary>
-    public string SettingsStart { get; set; } = "";
+    string settingsStart = "";
 
-    /// <summary>The first 8 hex digits of the SHA-256 of the start settings and the harvest gm$ bonuses in force (<paramref name="bonuses"/>, their settings text): what a kill records as the settings its decision was made under; null when there is nothing to hash.</summary>
-    string? SettingsStamp(string bonuses) =>
-        SettingsStart == "" && bonuses == "" ? null : Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(SettingsStart + "\n" + bonuses)))[..8];
+    /// <summary>The settings file as it was at the start (<see cref="Settings.Raw"/>, text), the part of a kill's settings version that only a restart changes; set when the server starts to serve (empty for a state made by a test). Setting it makes the version of the bonuses in force again.</summary>
+    public string SettingsStart
+    {
+        get => settingsStart;
+        set
+        {
+            settingsStart = value;
+            var now = scheduled;
+            scheduled = now with { Stamp = Stamp(value, now.Text) };
+        }
+    }
+
+    /// <summary>The first 8 hex digits of the SHA-256 of the start settings and the harvest gm$ bonuses in force (their settings text): what a kill records as the settings its decision was made under; null when there is nothing to hash. Made when the bonuses are published, not at each decision.</summary>
+    static string? Stamp(string start, string bonuses) =>
+        start == "" && bonuses == "" ? null : Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(start + "\n" + bonuses)))[..8];
 
     /// <summary>settings.json `game_direct`: GET /stats/game announces `game_direct_host` (docs/server.md#the-game-without-the-player-kit). Set at the start and again by <see cref="GmBonusWatch"/>.</summary>
     public volatile bool GameDirect;
@@ -1036,12 +1047,12 @@ public sealed partial class State
         return (multiplier, bonus);
     }
 
-    /// <summary><see cref="GmAt"/> with the version of the settings the decision is made under (<see cref="SettingsStamp"/>, from the same snapshot as the bonus; null for a state with no settings): what a harvest's kill records.</summary>
+    /// <summary><see cref="GmAt"/> with the version of the settings the decision is made under (<see cref="Stamp"/>, kept in the same snapshot as the bonus; null for a state with no settings): what a harvest's kill records.</summary>
     public (double Multiplier, long? Event, string? Settings) GmDecision(double now)
     {
         var snapshot = scheduled;
         var running = Running(snapshot, now);
-        return (running?.Bonus.Multiplier ?? 1, running?.Event, SettingsStamp(snapshot.Text));
+        return (running?.Bonus.Multiplier ?? 1, running?.Event, snapshot.Stamp);
     }
 
     static ScheduledBonus? Running(Bonuses snapshot, double now) => Array.Find(snapshot.Items, s => s.Bonus.From <= now && now < s.Bonus.Until);
@@ -2950,12 +2961,13 @@ public sealed partial class State
         {
             var now = Clock();
             var gm = GmDecision(now);
-            var session = new Lazy<Games.Game?>(() => games.SnapshotOf(account));  // the account's game, read at most once for the whole heartbeat: by the credit of a harvest and by the context of every hit and kill
+            var session = new Lazy<Games.Game?>(() => games.SnapshotOf(account));  // the account's game, read at most once for the whole heartbeat, for the context of every hit and miss (never for a credit: each harvest reads its own)
+            (bool Read, Games.Game? Game) harvest = default;  // the session the latest harvest's credit decision read (<see cref="TryCredit"/>): the context of its kill is of that one
             updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, AmmoCheck, SkillUpdates, G(connect, "dog_skills", null),
                                 id => items.GetValueOrDefault(id) is { } item && Is(G(item, "cat", null), DogCategory) && Is(G(item, "type", null), DogType),
                                 (c, e, u) => { MissionEvent(c, e, u); ChallengeEvent(c, e); }, PickupScore, Box, DropsWhenUsedUp, gm.Multiplier, position, gm.Event,
-                                (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x), session.Value), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
-                                limit => photoCap = limit, recordHit: (c, j) => RecordHit(c, j, session.Value), recordKill: (c, e, id, o) => RecordKill(c, e, id, o, session.Value), settings: gm.Settings);
+                                (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x), g => harvest = (true, g)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
+                                limit => photoCap = limit, recordHit: (c, j) => RecordHit(c, j, session.Value), recordKill: (c, e, id, o) => RecordKill(c, e, id, o, harvest.Read ? harvest.Game : session.Value), settings: gm.Settings);
             if (harvested)
                 NoteHarvestScreen(account, creditedTo);
         }

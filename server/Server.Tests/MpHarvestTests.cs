@@ -138,6 +138,22 @@ public class MpHarvestTests : StateTestBase
     }
 
     [Fact]
+    public void TestAShooterWhoLeftAfterAnEarlierRecordedEventOfTheHeartbeatIsNotPaidForTheHarvest()
+    {
+        Game(GUEST);
+        Beat(GUEST, Shot(460));
+        var (calls, hideAt) = (0, int.MaxValue);
+        var hidden = state.games.Hidden;
+        state.games.Hidden = ids => ++calls == hideAt ? [GUEST] : hidden!(ids);  // the shooter is banned at the session read of the harvest
+        Beat(HOST, Spawn(461));
+        hideAt = calls + 2;  // the reads before the heartbeat decides, then the miss's (the cached one), then the harvest's own
+        calls = 0;
+        Beat(HOST, [O("""{"event": 21, "individual": 460, "weapon_id": 5, "ammunition_id": 10}"""), .. Skinned(460, spawn: false)]);
+        Assert.True(calls >= hideAt);
+        Assert.Equal((1L, 0L), (Count(HOST, "kills"), Count(GUEST, "kills")));  // the harvest stays the harvester's, as it does when the shooter is hidden before the heartbeat
+    }
+
+    [Fact]
     public void TestAKillCreditedOnTheHarvestersSpawnRecordsWhichRowItWasJudgedBy()
     {
         Game(GUEST);

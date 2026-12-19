@@ -814,9 +814,11 @@ public sealed partial class State
     /// amount is only in that reply, and nothing reads an update 6 back (the wallet follows update 15, which only the shooter gets, from <see cref="CreditHarvest"/>). `screen` is told, for every harvest, the account of the shooter it is credited to, null when it is not (<see cref="NoteHarvestScreen"/>, after the commit).
     /// When writing it for the shooter fails, that write is undone (a savepoint) with the harvester's objectives, the failure is logged
     /// and the harvest stays the harvester's (false): it is never lost, and nothing else of the heartbeat, the harvester's queued updates included, is undone; nothing of the undone write reaches the reply.</summary>
-    bool TryCredit(Db con, JsonObject e3, long eventId, JsonArray updates, List<long> shooters, Action<long?> screen, Games.Game? game)
+    bool TryCredit(Db con, JsonObject e3, long eventId, JsonArray updates, List<long> shooters, Action<long?> screen, Action<Games.Game?> sessionRead)
     {
         screen(null);
+        var game = con.Account is { } me ? games.SnapshotOf(me) : null;  // a fresh read for each harvest: a member who left or was banned since an earlier event of the heartbeat is not credited
+        sessionRead(game);
         if (CreditOf(con, game, e3, eventId) is not { } credit)
             return false;
         if (credit.Ignore)

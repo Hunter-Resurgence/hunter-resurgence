@@ -31,9 +31,15 @@ public sealed partial class State
     public static JsonObject? StoredKillContext(Db con, long killId) =>
         con.Scalar("SELECT context FROM kills WHERE account_id = $a AND kill_id = ?", killId) is string body ? Parse(body) : null;
 
-    /// <summary>A whole number a player sent that fits 64 bits (null for anything else: a text, a fraction, a number with more digits). The context copies no other number of a request, so its size does not depend on what was sent, and nothing it reads can overflow.</summary>
+    /// <summary>A whole number a player sent that fits 64 bits, written as 57 or 57.0 (null for anything else: a text, a fraction, a number with more digits). The context copies no other number of a request, so its size does not depend on what was sent, and nothing it reads can overflow.</summary>
     static long? WholeId(JsonNode? n) =>
-        n is not JsonValue v ? null : v.TryGetValue<long>(out var l) ? l : v.TryGetValue<int>(out var i) ? (long?)i : null;
+        n is not JsonValue v ? null
+        : v.TryGetValue<long>(out var l) ? l
+        : v.TryGetValue<int>(out var i) ? (long?)i
+        : v.TryGetValue<double>(out var d) && d == Math.Floor(d) && Math.Abs(d) < 9.2e18 ? (long)d : null;
+
+    /// <summary>A whole number written with more digits than 64 bits hold: the rules cannot read it (<see cref="Py.L"/> fails on it), so a record made without a verdict to follow passes none.</summary>
+    static bool TooBig(JsonNode? n) => Py.IsInt(n) && WholeId(n) is null;
 
     /// <summary>What the context keeps of a weapon, ammunition, scope, species or coat id (<see cref="WholeId"/>).</summary>
     static JsonNode? Sent(JsonNode? n) => WholeId(n) is { } l ? JsonValue.Create(l) : null;
@@ -63,7 +69,7 @@ public sealed partial class State
         into["hunt"] = HuntContext(hunt);
         if (WholeId(species) is null)
             return;  // no species the rules can be read for: the kind and the list are unknown
-        var (ev, basis, allowed) = Permitted(species, WholeId(coat) is null ? null : coat, hunt);
+        var (ev, basis, allowed) = Permitted(species, TooBig(coat) ? null : coat, hunt);  // the coat as the rule read it
         into["kind"] = new JsonObject { ["event"] = ev, ["basis"] = basis };
         into["allowed"] = C(allowed);
     }
@@ -126,7 +132,7 @@ public sealed partial class State
         ctx["trophy"] = i.Trophy;
         ctx["fallback"] = i.Fallback is null ? null : new JsonObject { ["source"] = i.Fallback, ["row"] = i.FallbackRow };
         // the hits are the event rows of the animal since its spawn: how many and the first and last row (the rows between them are that individual's hits; the hit that decided is `verdict.hit`)
-        ctx["hits"] = i.Hits.Count == 0 ? null : new JsonObject { ["count"] = i.Hits.Count, ["first"] = i.Hits.Min(h => h.Id), ["last"] = i.Hits.Max(h => h.Id) };
+        ctx["hits"] = i.Hits.Count == 0 ? null : new JsonObject { ["count"] = i.Hits.Count, ["first"] = i.Hits[0].Id, ["last"] = i.Hits[^1].Id };  // the rows are read in order
         var variant = WholeId(e3["extended_species"]) is { } species && species == (int)species && Scoring.Variants.TryGetValue((int)species, out var v) ? new JsonObject { ["min"] = v.Lo, ["max"] = v.Hi, ["multiplier"] = v.Mult } : null;
         ctx["score"] = new JsonObject { ["value"] = Finite(o.Score), ["type"] = o.Type, ["text"] = o.ScoreText, ["variant"] = variant };
         ctx["pay"] = new JsonObject { ["base"] = o.BaseGm, ["due"] = o.Due, ["multiplier"] = o.Multiplier, ["bonus"] = o.BonusEvent, ["gm"] = o.Paid, ["wallet"] = o.Wallet };

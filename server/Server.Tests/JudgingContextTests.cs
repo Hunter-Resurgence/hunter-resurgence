@@ -155,6 +155,8 @@ public class JudgingContextTests : StateTestBase
         foreach (var bad in new[] { "{}", """{"client_version": 1, "client_version": 2}""", """{"g_data": {"a": 1, "a": 2}, "client_version": 1}""", """{"client_version": "a\q"}""", """{"client_version": null}""", """{"client_version": 1.5}""", """{"client_version": true}""", """{"client_version": "a b"}""",
                                     """{"client_version": "123456789012345678901234567890123"}""", """{"client_version": {}}""", "[1]", "x", "" })
             Assert.Null(GameApi.ClientVersion(Encoding.UTF8.GetBytes(bad)));
+        Assert.Null(GameApi.ClientVersion("""{"client_version": "\uD800"}"""u8.ToArray()));  // an unpaired surrogate escape: valid JSON, no valid text
+        Assert.Null(GameApi.ClientVersion([.. "{\"client_version\": \"1"u8, 0xFF, .. "\"}"u8]));  // bytes that are no UTF-8
         var s = Hunt(5);
         using var con = s.Store.Open(ME);
         Assert.Equal("1", con.Scalar("SELECT client_version FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1"));
@@ -310,6 +312,32 @@ public class JudgingContextTests : StateTestBase
         var kill = KillContext(s, 401)!;
         Assert.Equal(applied, (string)kill["versions"]!["settings"]!);
         Assert.Equal(2.0, (double)kill["pay"]!["multiplier"]!);
+    }
+
+    [Fact]
+    public void TestACoatWrittenAsAWholeNumberWithADecimalPointIsJudgedAndRecordedLikeTheSameCoatWithout()
+    {
+        var s = Hunt(5);  // a normal hunt: only the coat can make an animal a possessed one
+        foreach (var (individual, coat) in new[] { (410, "57"), (411, "57.0") })
+            s.HeartbeatReply(ME, Events(
+                O($$"""{"event": 7, "individual": {{individual}}, "species": 0, "gender": 0, "weight_grams": 90000, "texture": {{coat}}}"""),
+                O($$"""{"event": 1, "individual": {{individual}}, "ammunition_id": 962, "weapon_id": 391, "scope_id": -1, "animal_state": 3}"""),
+                O($$"""{"event": 3, "individual": {{individual}}, "extended_species": 0}""")));
+        var (plain, decimalPoint) = (KillContext(s, 410)!, KillContext(s, 411)!);
+        Eq("""{"event": "halloween_2026", "basis": "coat"}""", plain["kind"]);
+        foreach (var kill in new[] { plain, decimalPoint })
+        {
+            Assert.Equal(57, (long)kill["coat"]!);
+            Eq(plain["kind"], kill["kind"]);
+            Eq(plain["allowed"], kill["allowed"]);
+        }
+        var hits = Rows(s, 1);
+        foreach (var hit in hits)
+        {
+            var ctx = HitContext(s, hit)!;
+            Assert.Equal(57, (long)ctx["coat"]!);
+            Eq("""{"event": "halloween_2026", "basis": "coat"}""", ctx["kind"]);
+        }
     }
 
     static JsonObject Pick(JsonObject o, params string[] keys) => new(keys.Select(k => KeyValuePair.Create(k, o[k]?.DeepClone())));

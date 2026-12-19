@@ -38,7 +38,7 @@ public static class GameApi
         {
             return (JsonNode.Parse(body, documentOptions: new() { AllowDuplicateProperties = false }) as JsonObject)?["client_version"] is { } v && (Py.IsInt(v) || Py.IsStr(v)) && Py.Str(v) is var text && ClientVersionText.IsMatch(text) ? text : null;
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)  // a body that is no valid JSON, or a text the parser cannot decode (an unpaired surrogate escape, bytes that are no UTF-8)
         {
             return null;
         }
