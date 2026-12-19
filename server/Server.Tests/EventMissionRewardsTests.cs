@@ -161,6 +161,24 @@ public class EventMissionRewardsTests : StateTestBase
         Assert.Empty(Trophies());
     }
 
+    // the shipped Christmas mission (#1989): each reward text that names several catalogue items (the sweater, the mittens, the tents, the tripod) is the variant `mission_items` names
+    [Fact]
+    public void TestTheShippedChristmasMissionGivesTheNamedVariantsAndTheTrophy()
+    {
+        string[] texts = ["Santa Hat", "Holiday Sweater", "Holiday Mittens", "Classicly Ugly Sweater", "Happy Camper Tent", "Trapper Tent", "Tripod Stand"];
+        var items = new (long Id, string Name)[] { (971, texts[0]), (709, texts[1]), (383, texts[1]), (711, texts[2]), (581, texts[2]), (1169, texts[3]), (1168, texts[3]), (1193, texts[4]), (1194, texts[4]), (367, texts[5]), (1195, texts[5]), (156, texts[6]), (522, texts[6]) };
+        var app = APP;
+        foreach (var (id, name) in items)
+            app["items"]!.AsArray().Add(O($$$"""{"id": {{{id}}}, "name": "{{{name}}}", "inventory": {"weight": 0, "capacity": 0, "slots": []}, "fit": {}}"""));
+        var rewards = string.Join(", ", new[] { "20000 gm$", "375 em$" }.Concat(texts).Append("Christmas 2026 Mission").Select(t => $$"""{"text": "{{t}}"}"""));
+        app["missions"] = JsonNode.Parse($$"""[{"id": 1301, "title": "Christmas in Hemmeldal", "dependencies": [], "rewards": [{{rewards}}], "objectives": [{"id": 0, "title": "Harvest a Test Deer"}]}]""");
+        state = new State(Path.Combine(tmp, "xmas.db"), Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"))) { UnlimitedAmmo = true };
+        Complete(1301);
+        using (var con = state.Store.Open(ME))
+            Assert.Equal<long>([383, 522, 581, 971, 1168, 1194, 1195], con.Rows($"SELECT item_id FROM items WHERE account_id = $a AND item_id IN ({string.Join(",", items.Select(i => i.Id))}) ORDER BY item_id").Select(r => (long)r[0]));
+        Assert.Equal("Christmas 2026 Mission", (string)Assert.Single(Trophies())["name"]!);
+    }
+
     [Fact]
     public void TestTheMissionsPageAndThePanelListOneGroupedRowPerReward()
     {
