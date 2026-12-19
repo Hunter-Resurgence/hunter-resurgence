@@ -224,7 +224,7 @@ public class SeasonalEventTests : StateTestBase
     /// an event creature of that reserve (and a row that is no object), as a connect recorded during an event does. Its `ethical` permits 241 and 14 on the rabbit 17
     /// (an event species), on the roe deer 11 (on no reserve of the event) and on the whitetail 0, the coyote 4, the feral hog 5, the blacktail deer 6, the European rabbit 20, the snowshoe hare 25, the
     /// sasquatch 31 (a species that scores nothing) and the axis deer 54. With <paramref name="db"/> the server starts again on that database and launches nothing.</summary>
-    State Hunt(int reserve, bool playsEvents = true, string? db = null)
+    State Hunt(int reserve, bool playsEvents = true, string? db = null, SeasonalEvent? season = null)
     {
         var connect = CONNECT;
         var lists = (JsonArray)connect["ethical"]!;
@@ -243,7 +243,7 @@ public class SeasonalEventTests : StateTestBase
         app["locations"] = new JsonArray([.. new[] { 0, 100, 200, 500, 800, 900 }.Select(l => (JsonNode?)O(
             $$"""{"id": {{l}}, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": {{l / 100 + 1}}}"""))]);
         var s = new State(db ?? Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db"), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES,
-                          offline: false, facts: Facts.Default, seasonal: Halloween);
+                          offline: false, facts: Facts.Default, seasonal: season ?? Halloween);
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         if (db is not null)
             return s;
@@ -966,6 +966,8 @@ public class SeasonalEventTests : StateTestBase
         Kill(s, 0, 0, 403, 14);  // 3: a normal sighting decides: stays '' (its own connect's)
         Launch(s, false);  // 4: open
         Downgrade(s);
+        using (var old = s.Store.Open())
+            old.Exec("ALTER TABLE expeditions DROP COLUMN event_sent");  // added by schema 51, after the step: NULL on every hunt of a 40 -> 41 -> 51 upgrade
         s = Hunt(1, db: db);  // the step runs
         using (var all = s.Store.Open())  // live shape: the step ran long ago, so a start only adds the two columns to a database that has its marks and the step's rows
         {
@@ -976,10 +978,32 @@ public class SeasonalEventTests : StateTestBase
         using var con = s.Store.Open(ME);
         var step = Convert.ToDouble(con.Scalar("SELECT ts FROM schema_marks WHERE version = 41"));
         var decisions = con.Rows("SELECT id FROM expeditions WHERE account_id = $a ORDER BY id").Select(r => State.HuntDecisionOf(con, (long)r[0])!.Value).ToList();
-        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "backfill", step), decisions[0]);
-        Assert.Equal(new State.HuntDecision("", "", "halloween_2026", "backfill", step), decisions[1]);
-        Assert.Equal(new State.HuntDecision("", "", null, null, null), decisions[2]);  // decided before the columns, not by the step: unknown
-        Assert.Equal(new State.HuntDecision("", "", null, null, null), decisions[3]);
+        Assert.Equal(new State.HuntDecision("halloween_2026", null, null, "backfill", step), decisions[0]);  // Sent stays as stored: null proves nothing about what the hunt sent
+        Assert.Equal(new State.HuntDecision("", null, "halloween_2026", "backfill", step), decisions[1]);
+        Assert.Equal(new State.HuntDecision("", null, null, null, null), decisions[2]);  // decided before the columns, not by the step: unknown
+        Assert.Equal(new State.HuntDecision("", null, null, null, null), decisions[3]);
+    }
+
+    [Fact]
+    public void TestTheDecisionTimeIsTheInstantTheEventsWindowWasCheckedAt()
+    {
+        // a clock that is a second later at every reading, an event that ends `after` seconds past the first one: wherever the window closes between the connect's readings, a hunt that got the event
+        // was decided inside it (`event_at` before the end), never at a later reading
+        var decided = new List<bool>();
+        for (var after = 0; after < 60; after++)
+        {
+            var closing = new SeasonalEvent("halloween_2026", "HALLOWEEN_2026", [0, 1, 2, 8, 9], Start, Start.AddSeconds(3600 + after));
+            var s = Hunt(1, season: closing);
+            var now = Start.ToUnixTimeSeconds() + 3600.0;
+            s.Clock = () => now++;
+            Connect(s);
+            var decision = Decision(s)!.Value;
+            decided.Add(decision.Event == "halloween_2026");
+            if (decision.Event == "halloween_2026")
+                Assert.True(decision.At < closing.End.ToUnixTimeSeconds(), $"decided with the event at {decision.At}, after its end at +{after}");
+        }
+        Assert.Contains(true, decided);  // the sweep crosses the connect's readings: some end falls after the decision, some before it
+        Assert.Contains(false, decided);
     }
 
     /// <summary>Rewrite the ammunition of the hits on <paramref name="individual"/>: the stored kill now reads as one the rule judges otherwise than it was judged at its harvest.</summary>

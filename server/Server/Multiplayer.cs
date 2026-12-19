@@ -595,20 +595,20 @@ public sealed partial class State
         public static EventDecision? Of(object?[]? row) => row is { } r && r[0] is string e ? new(e, r[1] as string ?? e) : null;
     }
 
-    /// <summary>The decision a first connect of a hunt of a player who <paramref name="plays"/> seasonal events (his setting) on the game's reserve number <paramref name="reserve"/> makes now (the setting, the event's window and the reserve).</summary>
-    EventDecision Decide(bool plays, int reserve) =>
-        plays && Seasonal is { } e && e.Running(Clock()) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name) : new("", "");
+    /// <summary>The decision a first connect of a hunt of a player who <paramref name="plays"/> seasonal events (his setting) on the game's reserve number <paramref name="reserve"/> makes at <paramref name="now"/> (the setting, the event's window and the reserve).</summary>
+    EventDecision Decide(bool plays, int reserve, double now) =>
+        plays && Seasonal is { } e && e.Running(now) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name) : new("", "");
 
     /// <summary>The event a decision shows for a game on the game's reserve number <paramref name="reserve"/> (the games list's `event`): the event the game sends (`Sent`, with or without content there) when the event lists that reserve, else '' (none).</summary>
     string ListedEvent(EventDecision d, int reserve) => Seasonal is { } e && e.Covers(reserve) ? d.Sent : "";
 
     /// <summary>The decision of a multiplayer game (#996): the one its host's open hunt recorded at its first connect, and while the host has not connected, the one the server would make for him
-    /// (<see cref="Decide"/>). A game has one decision whoever joins it: the host's.</summary>
-    EventDecision HostDecision(long host, int reserve)
+    /// (<see cref="Decide"/> at <paramref name="now"/>). A game has one decision whoever joins it: the host's.</summary>
+    EventDecision HostDecision(long host, int reserve, double now)
     {
         using var con = Con(host);
         return EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND end_ts IS NULL ORDER BY id DESC LIMIT 1").FirstOrDefault())
-               ?? Decide(PlaysEvent(host), reserve);
+               ?? Decide(PlaysEvent(host), reserve, now);
     }
 
     /// <summary>What a heartbeat tells of the session: event 29 `{port, guid, color}` stores the player's port, network id and colour; event 30 `{guid}` (the connection to the host failed)
@@ -693,9 +693,9 @@ public sealed partial class State
             if (website)
             {
                 var gameReserve = (int)g.Reserve - 1;  // the game's own reserve number, as the lodge's / 100
-                var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve), gameReserve);
+                var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve);
                 list["event"] = gameEvent == "" ? null : gameEvent;
-                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, gameReserve), gameReserve) != gameEvent;
+                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, gameReserve, Clock()), gameReserve) != gameEvent;
                 list["joins_fail"] = g.JoinsFail;
                 list["distance"] = caller is null || g.Host == caller || Places is null ? null : HostDistance.Bucket(viewerPlace.Value, Places.Locate(g.Members[0].Ip));
             }
