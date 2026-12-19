@@ -293,6 +293,8 @@ public static class Replay
         };
         Configure(state, cfg);
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);
+        if (cfg["harvest_checks"] is JsonObject harvestChecks) state.HarvestRules = new(harvestChecks);
+        if (cfg["write_limits"] is JsonObject writeLimits) state.WriteLimits = writeLimits;
         if (state.SpeciesWithoutLocaleName() is { Count: > 0 } unnamed) log?.WriteLine($"species names: the locale scripts do not name {string.Join(", ", unnamed)}: a trophy shot names them in English only");
         state.LoadHarvestGmBonuses(cfg["harvest_gm_bonus"]);
         state.LoadMissionBonuses(cfg["mission_reward_bonus"]);

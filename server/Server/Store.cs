@@ -453,6 +453,15 @@ public sealed class Store
             PRIMARY KEY (competition, place)) WITHOUT ROWID;
         """;
 
+    // the harvest checks' flags (#1975, HarvestChecks.cs): one row per flagged harvest (kill_id) or pickup (kill_id NULL), by its event row; `checks` the reasons, `state` flagged, refused, cleared or voided
+    // (`decided` when the operator set the last two); shared, not in PlayerTables
+    const string HarvestFlagTables = $"""
+        CREATE TABLE IF NOT EXISTS harvest_flags (
+            {A}, event_id INTEGER NOT NULL, kill_id INTEGER, checks TEXT NOT NULL, state TEXT NOT NULL, ts INTEGER NOT NULL, decided INTEGER,
+            PRIMARY KEY (account_id, event_id)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS harvest_flags_kill ON harvest_flags (account_id, kill_id);
+        """;
+
     // the event missions an account was given the items and trophy of (#1356), at `ts`: one row each, so a second completion or the catch-up gives nothing; shared, not in PlayerTables
     const string MissionRewards = $"""
         CREATE TABLE IF NOT EXISTS mission_rewards (
@@ -1008,6 +1017,7 @@ public sealed class Store
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(CompetitionTables);  // #1976, the same
+        con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
         con.Script(MissionRewards);  // #1356, the same
         con.Script(RestoreKeeps);  // #1473, the same
         con.Script(BundleSharesTable);  // #1729, the same
