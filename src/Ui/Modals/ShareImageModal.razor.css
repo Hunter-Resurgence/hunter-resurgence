@@ -6,4 +6,5 @@ label { display: block; margin: 0 0 12px; font-size: 13px; }
 input { display: block; box-sizing: border-box; width: 100%; margin-top: 4px; padding: 6px 8px; }
 .buttons { display: flex; gap: 10px; justify-content: flex-end; }
 .card { display: flex; align-items: center; gap: 8px; }
-.card input { display: inline-block; width: auto; margin: 0; padding: 0; }
+.card input { display: inline-block; flex: none; width: 16px; margin: 0; padding: 0; }
+.card input:not(:checked):not(:hover) { border-color: var(--text-4); }
