@@ -1335,7 +1335,7 @@ public sealed partial class State
                  + " COALESCE(event_source, CASE WHEN event_backfilled = 1 OR event_undecided IS NOT NULL THEN 'backfill' END),"
                  + " COALESCE(event_at, CASE WHEN event_source IS NULL AND (event_backfilled = 1 OR event_undecided IS NOT NULL) THEN (SELECT ts FROM schema_marks WHERE version = 41) END)"
                  + " FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault() is { } r
-            ? new(r[0] as string, r[1] as string, r[2] as string, r[3] as string, r[4] is null ? null : Convert.ToDouble(r[4])) : null;
+            ? new(r[0] as string, r[1] as string, r[2] as string, r[3] as string, r[4] is long or double ? Convert.ToDouble(r[4]) : null) : null;
 
     /// <summary>A hunt's recorded event decision (<see cref="HuntDecisionOf"/>).</summary>
     public readonly record struct HuntDecision(string? Event, string? Sent, string? Undecided, string? Source, double? At);
