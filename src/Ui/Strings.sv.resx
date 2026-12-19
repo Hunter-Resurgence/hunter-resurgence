@@ -151,7 +151,8 @@
   <data name="Events.LastDay" xml:space="preserve"><value>Sista dagen: slutar {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Var: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Jakten kan starta mellan {0} och {1}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Ett nytt dagligt uppdrag varje dag. Medan julen pågår kommer dess egna uppdrag i Hemmeldal med i urvalet.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Jakter startar kl. {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Ett nytt dagligt uppdrag varje dag. Medan julen pågår kommer dess egna uppdrag i Hemmeldal med i urvalet. Slutför det dagliga uppdraget under 10 dagar av evenemanget för att få trofén ”Christmas 2026 Daily”.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Röd</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Grön</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Blå</value></data>

@@ -151,7 +151,8 @@
   <data name="Events.LastDay" xml:space="preserve"><value>Dernier jour : se termine {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Où : {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Une chasse peut commencer entre {0} et {1}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Une nouvelle mission quotidienne chaque jour. Pendant Noël, ses propres missions à Hemmeldal rejoignent la réserve de missions.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Les chasses commencent à {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Une nouvelle mission quotidienne chaque jour. Pendant Noël, ses propres missions à Hemmeldal rejoignent la réserve de missions. Termine la mission quotidienne pendant 10 jours de l'événement pour gagner le trophée « Christmas 2026 Daily ».</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rouge</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Vert</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Bleu</value></data>

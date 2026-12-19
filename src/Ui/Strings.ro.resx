@@ -151,7 +151,8 @@
   <data name="Events.LastDay" xml:space="preserve"><value>Ultima zi: se încheie {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Unde: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Vânătoarea poate începe între {0} și {1}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>O nouă misiune zilnică în fiecare zi. Cât ține Crăciunul, misiunile lui proprii din Hemmeldal intră în grup.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Vânătorile încep la {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>O nouă misiune zilnică în fiecare zi. Cât ține Crăciunul, misiunile lui proprii din Hemmeldal intră în grup. Finalizează misiunea zilnică în 10 zile în timpul evenimentului pentru a primi trofeul „Christmas 2026 Daily”.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Roșu</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Albastru</value></data>

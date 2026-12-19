@@ -151,7 +151,8 @@
   <data name="Events.LastDay" xml:space="preserve"><value>Utolsó nap: vége {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Hol: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>A vadászat {0} és {1} között indulhat.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Minden nap új napi küldetés. Amíg a karácsony tart, a saját hemmeldali küldetései is bekerülnek a készletbe.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>A vadászatok ekkor indulnak: {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Minden nap új napi küldetés. Amíg a karácsony tart, a saját hemmeldali küldetései is bekerülnek a készletbe. Teljesítsd a napi küldetést az esemény alatt 10 napon, és megkapod a „Christmas 2026 Daily” trófeát.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Piros</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Zöld</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Kék</value></data>

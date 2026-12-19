@@ -27,7 +27,22 @@ public sealed class EventPanelTests : UiContext
         public void Dispose() => System.Globalization.CultureInfo.CurrentCulture = old;
     }
 
-    sealed class Fake(EventPanelData? panel, bool play = true) : ISeasonalEventsService
+    // a launch map without reserves: the catalogue read gave nothing
+    sealed class NoCatalogue : IServersService
+    {
+        public Task<IReadOnlyList<Reserve>> ReservesAsync() => Task.FromResult<IReadOnlyList<Reserve>>([]);
+        public Task<IReadOnlyList<MapMarker>> MarkersAsync(int reserve) => throw new NotSupportedException();
+        public Task<JoinMap> JoinMarkersAsync(long server, int reserve, string? password) => throw new NotSupportedException();
+        public Task<IReadOnlyList<GameServer>> ServersAsync() => throw new NotSupportedException();
+        public Task<IReadOnlyList<Tutorial>> TutorialsAsync() => throw new NotSupportedException();
+        public Task<IReadOnlyList<Loadout>> LoadoutsAsync() => throw new NotSupportedException();
+        public Task<Result> StartSingleAsync(int reserve, int marker, int minutes, int loadout) => throw new NotSupportedException();
+        public Task<Result> CreateAsync(NewGame game, int reserve, int marker, int minutes, int loadout) => throw new NotSupportedException();
+        public Task<Result> JoinAsync(long server, int marker, string? password, int loadout) => throw new NotSupportedException();
+        public Task<Result> StartTutorialAsync(int id) => throw new NotSupportedException();
+    }
+
+    sealed class Fake(EventPanelData? panel, bool play = true, SeasonalEvents? seasonal = null) : ISeasonalEventsService
     {
         public int Panels { get; private set; }
         public TaskCompletionSource Read { get; } = new();
@@ -42,7 +57,7 @@ public sealed class EventPanelTests : UiContext
         public Task<SeasonalEvents> GetAsync()
         {
             Read.TrySetResult();
-            return Task.FromResult(new SeasonalEvents(play, "halloween_2026", []));
+            return Task.FromResult(seasonal ?? new SeasonalEvents(play, "halloween_2026", []));
         }
 
         public Task<Result> SetAsync(bool play) => Task.FromResult(Result.Success);
@@ -738,7 +753,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal("Ongoing", items[0].QuerySelector("h3 .state")!.TextContent);
         Assert.All(items, i => Assert.Equal("Open entry", i.QuerySelectorAll("h3 .state")[1].TextContent));
         Assert.Equal("Upcoming", items[2].QuerySelector("h3 .state")!.TextContent);
-        Assert.Equal("Not ranked", items[1].QuerySelector(".place")!.TextContent);
+        Assert.Null(items[1].QuerySelector(".place"));  // an unranked player reads the hint alone, not "Not ranked" and then the same again
         Assert.StartsWith("You are not ranked yet.", items[1].QuerySelector(".note")!.TextContent);
         Assert.StartsWith("Starts ", items[2].QuerySelector(".desc")!.TextContent);
         Assert.Empty(items[2].QuerySelectorAll(".place, ol.top"));  // an upcoming one has only its start
@@ -788,6 +803,73 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal("Completed", cut.Find(".mission .state").TextContent);
         Assert.Empty(cut.FindAll(".mission .objectives, .mission .rewards, .mission .btn"));
         Assert.Equal("/missions/daily", cut.Find(".dailies a").GetAttribute("href"));
+    }
+
+    [Fact]
+    public async Task APlayerOnThePodiumIsMarkedInTheTopThreeAndGetsNoSecondRow()
+    {
+        var data = await Data();
+        var comp = data.Competitions![0] with { Own = new(2, "871.9") };
+
+        var cut = Window(new Fake(data with { Competitions = [comp] }));
+
+        var rows = cut.FindAll(".comp ol.top li");
+        Assert.Equal(3, rows.Count);
+        Assert.Equal([false, true, false], rows.Select(r => r.ClassList.Contains("mine")));
+        Assert.Equal("true", rows[1].GetAttribute("aria-current"));
+        Assert.Equal("You are on the podium.", cut.Find(".comp .note").TextContent);
+    }
+
+    [Fact]
+    public async Task ATieAtPlaceTwoLeavesNoEmptyHintParagraph()
+    {
+        var data = await Data();
+        var comp = data.Competitions![0] with { Own = new(4, "30.5"), Top = [new(1, "A", "avatar-2", "9"), new(2, "B", "avatar-3", "8"), new(2, "C", "avatar-5", "8")] };
+
+        var cut = Window(new Fake(data with { Competitions = [comp] }));
+
+        Assert.Empty(cut.FindAll(".comp .note"));
+        Assert.Equal("true", cut.Find(".comp ol.top li.mine").GetAttribute("aria-current"));
+    }
+
+    [Fact]
+    public async Task TheSectionsFollowTheOrderOfWhatToDo()
+    {
+        var cut = Window(await Service("events:christmas", true));
+
+        Assert.Equal(["facts", "campaign", "presents", "missions", "dailies", "comps", "board", "items", "note"], cut.FindAll(".content > *").Select(e => e.ClassList.First()));
+    }
+
+    [Fact]
+    public async Task ThePresentColoursAreShownWithTheirTranslatedNames()
+    {
+        var old = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("de");
+        try
+        {
+            var cut = Window(await Service("events:christmas", true));
+
+            var names = cut.FindAll(".colours li > span:not(.pay):not(.dot)").Select(x => x.TextContent).ToList();
+            Assert.Contains("Gold", names);
+            Assert.Contains("Rot", names);
+            Assert.DoesNotContain("Golden", names);
+        }
+        finally { System.Globalization.CultureInfo.CurrentUICulture = old; }
+    }
+
+    [Theory]
+    [InlineData("18", "Hunts start at 18:00.")]
+    [InlineData("6,18", "Hunts start at 06:00, 18:00.")]
+    public async Task WithoutTheCatalogueTheWhereLineIsLeftOutAndASingleHourOrHoursWithGapsAreListed(string hours, string expected)
+    {
+        using var _ = new Culture("en-US").Set();
+        Services.AddSingleton<IServersService>(new NoCatalogue());
+        var panel = await Data("events:christmas");
+
+        var cut = Window(new Fake(panel, seasonal: new(true, "christmas_2026", [5], [.. hours.Split(',').Select(int.Parse)])));
+
+        cut.WaitForAssertion(() => Assert.Equal(expected, cut.Find(".facts .when").TextContent));
+        Assert.Empty(cut.FindAll(".facts .where"));  // an event on one reserve never says "every reserve" because the names are missing
     }
 
     [Fact]

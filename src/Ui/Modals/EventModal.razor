@@ -41,8 +41,15 @@
                 @if (left > TimeSpan.Zero) { <p class="left">@L["Events.Left", L.Playtime((int)left.TotalSeconds)]</p> }
                 @if (status is { Event: not null } seasonal)
                 {
-                    <p class="where">@L["Events.Where", seasonal.Reserves.Count == 0 || reserves.Count == 0 ? L["Event.AllReserves"].Value : string.Join(", ", seasonal.ReserveNames(reserves))]</p>
-                    @if (seasonal.Hours is { Count: > 0 } hours) { <p class="when">@L["Events.When", Fmt.Time(new DateTime(1, 1, 1, hours[0], 0, 0), TimeFormat), Fmt.Time(new DateTime(1, 1, 1, hours[^1], 0, 0), TimeFormat)]</p> }
+                    var where = seasonal.Reserves.Count == 0 ? L["Event.AllReserves"].Value : string.Join(", ", seasonal.ReserveNames(reserves));  // no catalogue: no line, rather than "every reserve" for an event on some
+                    @if (where.Length > 0) { <p class="where">@L["Events.Where", where]</p> }
+                    @if (seasonal.Hours is { Count: > 0 } hours)
+                    {
+                        string Hour(int h) => Fmt.Time(new DateTime(1, 1, 1, h, 0, 0), TimeFormat);
+                        // one run of hours (18 to 0 wraps midnight) reads as a span; a single hour or hours with gaps are listed
+                        var run = hours.Count > 1 && hours.Zip(hours.Skip(1), (a, b) => (b - a + 24) % 24 == 1).All(x => x);
+                        <p class="when">@(run ? L["Events.When", Hour(hours[0]), Hour(hours[^1])] : L["Events.WhenAt", string.Join(", ", hours.Select(Hour))])</p>
+                    }
                 }
             </section>
             @if (panel.Campaign is { } campaign)
@@ -58,13 +65,13 @@
                                 total += t.Em;  // what the player gets when the community reaches this level: the em$ of every level up to it (the lantern is the highest level's only)
                                 var replaced = t.Reached && i < top - 1;
                                 var tip = T("TierTip", t.Level, t.Min.ToString("N0"), total.ToString("N0")).Value;
-                                var label = t.Reached ? $"{tip} ({L["Events.TierReached"]})" : tip;
+                                var label = tip;
                                 if (replaced) label += $" ({T("TierReplaced")})";
                                 <li class="tier @(t.Reached ? "reached" : "") @(replaced ? "replaced" : "") @(t == coming ? "next" : "")" data-tip="@tip">
                                     <AssetSlot Name="@t.Trophy" Width="128" Height="128" />
                                     <span class="min">@t.Min.ToString("N0")</span>
                                     <span class="em">+@total.ToString("N0") em$</span>
-                                    <span class="status" aria-hidden="true">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span>
+                                    <span class="status">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span>
                                     <span class="visually-hidden">@label</span>
                                 </li>
                             }
@@ -177,14 +184,15 @@
                             @if (comp.Running)
                             {
                                 <p class="desc">@L["Events.CompEnds", Fmt.ClockLong(comp.Until.UtcDateTime, Zone, DateFormat, TimeFormat)]</p>
-                                <p class="place">@(comp.Own is { } mine ? L["Events.CompOwn", mine.Rank, mine.Value] : L["Comp.NotRanked"])</p>
-                                <p class="note">@(comp.Own is not { } me ? L["Comp.NotRankedHint"] : me.Rank <= 3 ? L["Comp.OnPodium"] : comp.Top.FirstOrDefault(t => t.Rank == 3) is { } third ? L["Comp.PodiumAt", third.Value] : "")</p>
+                                var standing = comp.Own; var hint = standing is not { } me ? L["Comp.NotRankedHint"].Value : me.Rank <= 3 ? L["Comp.OnPodium"].Value : comp.Top.FirstOrDefault(t => t.Rank == 3) is { } third ? L["Comp.PodiumAt", third.Value].Value : null;
+                                @if (standing is { } mine) { <p class="place">@L["Events.CompOwn", mine.Rank, mine.Value]</p> }  @* an unranked player gets the hint alone: it says so *@
+                                @if (hint is not null) { <p class="note">@hint</p> }
                                 @if (comp.Top.Count > 0)
                                 {
                                     <ol class="top">
                                         @foreach (var t in comp.Top)
                                         {
-                                            <li value="@t.Rank">
+                                            <li class="@(t.Rank == standing?.Rank ? "mine" : "")" value="@t.Rank" aria-current="@(t.Rank == standing?.Rank ? "true" : null)">
                                                 <span class="n">@t.Rank</span>
                                                 <AssetSlot Name="@t.Avatar" Width="40" Height="40" Class="avatar" Alt="" />
                                                 <a href="/profile/@t.Handle" @onclick="Modal.Close">@t.Handle</a>
@@ -193,7 +201,7 @@
                                         }
                                         @if (comp.Own is { Rank: > 3 } own)
                                         {
-                                            <li class="mine" value="@own.Rank">
+                                            <li class="mine" value="@own.Rank" aria-current="true">
                                                 <span class="n">@own.Rank</span>
                                                 <span></span>
                                                 <span>@L["Comp.You"]</span>
@@ -217,7 +225,7 @@
                         <ol id="event-rows">
                             @foreach (var row in c2.Leaderboard.Rows)
                             {
-                                <li class="row @(row.Rank == c2.Leaderboard.Rank ? "own" : "")" value="@row.Rank">
+                                <li class="row @(row.Rank == c2.Leaderboard.Rank ? "own" : "")" value="@row.Rank" aria-current="@(row.Rank == c2.Leaderboard.Rank ? "true" : null)">
                                     <span class="n">@row.Rank</span>
                                     <AssetSlot Name="@(row.Avatar ?? "avatar-default")" Width="40" Height="40" Class="avatar" />
                                     <a href="/profile/@row.Handle" @onclick="Modal.Close">@row.Handle</a>
@@ -277,9 +285,14 @@
 
     async Task ReadStatus()
     {
-        var (read, all) = (await Events.GetAsync(), await Servers.ReservesAsync());
+        var (setting, catalogue) = (Events.GetAsync(), Servers.ReservesAsync());  // both reads at once; the setting shows as soon as it is read
+        var read = await setting;
         if (disposed) return;
-        (status, reserves) = (read, all);
+        status = read;
+        await InvokeAsync(StateHasChanged);
+        var all = await catalogue;
+        if (disposed) return;
+        reserves = all;
         await InvokeAsync(StateHasChanged);
     }
 
