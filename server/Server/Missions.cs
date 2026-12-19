@@ -640,13 +640,9 @@ public sealed partial class State
 
     /// <summary>The hand of a stored event from its row's `events.picked` and `events.hand` (#2000: 1 made in a session, 0 not; NULL, stored by a server before #2000, which judged it by the rule before, and so does every path here).</summary>
     static Hand HandOf(object? picked, object? hand) =>
-        (picked is 1L, hand) switch
-        {
-            (true, null) => Hand.PickedEarlier,
-            (true, _) => Hand.Picked,
-            (false, 1L) => Hand.Session,
-            _ => Hand.Own,
-        };
+        hand is not long h ? picked is 1L ? Hand.PickedEarlier : Hand.Own
+        : picked is 1L ? Hand.Picked
+        : h == 1 ? Hand.Session : Hand.Own;
 
     /// <summary>One update 15 per currency in a reply, as the game's server sends: a kill's css and a mission's reward add into the last balance.</summary>
     static Action<JsonObject> Into(JsonArray updates) => u =>
