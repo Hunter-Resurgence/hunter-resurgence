@@ -50,8 +50,11 @@ public sealed partial class State
 
     readonly Dictionary<(long Account, Write Route), double> writeAlerted = [];
 
+    /// <summary>Told a write cap's alert (account, limit); ServerApp.cs: the review channel, under its own title and outside the session guard's alert budget.</summary>
+    public Action<long, string>? WriteAlert { get; set; }
+
     /// <summary>Count one call of a write route by the account: 0, or past its cap of the last minute or of the UTC day the seconds to wait (nothing counted; the route answers 429 `rate_limited` with
-    /// `Retry-After`). From half of either cap on, the review channel (<see cref="ReadAlert"/>) is alerted, once an hour per account and route, apart from the read limits' alerts.
+    /// `Retry-After`). From half of either cap on, the review channel (<see cref="WriteAlert"/>) is alerted, once an hour per account and route, apart from the read limits' and the session guard's alerts.
     /// ponytail: in memory, so a restart forgets the counts.</summary>
     public int WriteRetryAfter(long account, Write route)
     {
@@ -76,7 +79,7 @@ public sealed partial class State
             if (alert is not null && writeAlerted.TryGetValue((account, route), out var at) && now - at < 3600) alert = null;
             else if (alert is not null) writeAlerted[(account, route)] = now;
         }
-        if (alert is not null) ReadAlert?.Invoke(account, alert);
+        if (alert is not null) WriteAlert?.Invoke(account, alert);
         return wait;
     }
 }

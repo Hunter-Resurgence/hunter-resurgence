@@ -14,7 +14,7 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
     const string Launch = "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0";
     double now = Start;
     Loopback server = null!;
-    readonly List<(long Account, string Limit)> alerts = [];
+    readonly List<(long Account, string Limit)> alerts = [], reads = [];
 
     public async ValueTask InitializeAsync()
     {
@@ -37,7 +37,8 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         state.NoteLaunch(P, Encoding.UTF8.GetBytes(Launch));
         state.ConnectReply(P, null, "203.0.113.1");
         server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
-        state.ReadAlert = (account, limit) => alerts.Add((account, limit));
+        state.WriteAlert = (account, limit) => alerts.Add((account, limit));
+        state.ReadAlert = (account, limit) => reads.Add((account, limit));
     }
 
     protected override ValueTask StopServersAsync() => server.DisposeAsync();
@@ -175,7 +176,7 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         Assert.Contains($"kill {again + 1}", line);
         Assert.NotEqual(first, again);
         using var con = state.Store.Open(P);
-        Assert.Equal("flagged", con.Scalar("SELECT state FROM harvest_flags WHERE account_id = $a"));  // `flag`: impossible only refuses under `refuse`
+        Assert.Equal("refused", con.Scalar("SELECT state FROM harvest_flags WHERE account_id = $a"));  // `duplicates` refuses by default: the copy the game sent again pays nothing
         Kill(1);  // the id spawned again (a new sighting): another animal
         Assert.Single(state.HarvestFlagList());
     }
@@ -334,7 +335,8 @@ public class HarvestCheckTests : StateTestBase, IAsyncLifetime
         Assert.Contains(("Retry-After", "60"), limited.Headers);
         Assert.Single(alerts);  // the refusal within the hour of the alert at half adds none
         for (var i = 0; i < State.ReadAlertPerMinute; i++) state.ReadAllowed(P);
-        Assert.Equal(2, alerts.Count);  // the write alert does not silence the read limits' own
+        Assert.Single(alerts);
+        Assert.Single(reads);  // the write alert does not silence the read limits' own
         now += 60;
         Assert.Equal(200, await Beat(token));  // the minute is over
     }

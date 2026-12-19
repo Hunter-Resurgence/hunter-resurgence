@@ -428,7 +428,8 @@ public sealed partial class State
         css = Py.Round(css * gmMultiplier, 1);  // the confirm-kill screen's "Reward" is round(css): the bonus shows there as it is paid
         var expedition = con.Rows("SELECT id, reserve, launcher, client_version FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1").FirstOrDefault();
         var page = harvestPage(con, e, e7, Py.FromSql(expedition?[0]), Py.FromSql(expedition?[1]), score, scoreType);
-        if (check?.Invoke(con, e, killId, page, inputs!) == true)
+        var refused = check?.Invoke(con, e, killId, page, inputs!) == true;
+        if (refused)
             css = baseCss = 0;  // refused: it pays nothing, and its flag keeps it off every board and mission
         con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, ?, ?)", killId, Py.Dumps(page));
         Aggregates.OnHarvest(con, killId);
@@ -457,6 +458,8 @@ public sealed partial class State
                 (wallet, credited) = ((long)con.Scalar("SELECT last_insert_rowid()")!, Py.RoundInt(css));  // the wallet_log row AddCurrency has just inserted
             gold(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
         }
+        else if (refused)
+            AddCurrency(con, "gm", 0, $"CSS Reward (Animal Id: {killId})");  // a 0 row, so that `rescore` and `ethics` do not pay it later
         record?.Invoke(con, e, killId, new(inputs!, disqualified, why, score, scoreType, (string)update["score_text"]!, css, gmMultiplier, gmMultiplier == 1 ? null : gmEvent,
                                            Py.RoundInt(Py.Round(baseCss, 1)), Py.RoundInt(css), credited, wallet, expedition?[2] as string, expedition?[3] as string, settings));
         return update;

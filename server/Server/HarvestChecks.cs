@@ -18,7 +18,7 @@ public delegate bool HarvestCheck(Db con, JsonObject e3, long killId, JsonObject
 public sealed class HarvestRules(JsonObject json)
 {
     public static readonly string[] Checks = ["range", "distance", "hits", "timing", "duplicates", "pickups"];
-    static readonly Dictionary<string, string> Defaults = new() { ["range"] = "flag", ["distance"] = "flag", ["hits"] = "off", ["timing"] = "flag", ["duplicates"] = "flag", ["pickups"] = "flag" };
+    static readonly Dictionary<string, string> Defaults = new() { ["range"] = "flag", ["distance"] = "flag", ["hits"] = "off", ["timing"] = "flag", ["duplicates"] = "refuse", ["pickups"] = "flag" };
     static readonly string[] Ceilings = ["max_hits", "harvests_per_hunt", "harvests_per_hour"];
 
     /// <summary>Every check off: what a <see cref="State"/> holds until the settings are applied (<see cref="Replay.LoadState"/> and <see cref="GmBonusWatch"/> do, with the defaults of <see cref="Normalize"/>).</summary>
@@ -224,8 +224,13 @@ public sealed partial class State
         if (clear)
         {
             ConfirmAccount(con);  // the active missions
-            if (decided is DBNull && con.Scalar("SELECT body FROM events WHERE account_id = $a AND id = ?", eventId) is string body)  // the first decision only: a kill counts once
-                MissionEvent(con, Parse(body), [], cleared: eventId);  // the daily mission (a harvest of today) and the community missions
+            if (decided is DBNull && con.Rows("SELECT body, picked FROM events WHERE account_id = $a AND id = ?", eventId).FirstOrDefault() is [string body, var picked])  // the first decision only: a kill counts once
+            {
+                var updates = new JsonArray();
+                MissionEvent(con, Parse(body), updates, picked: picked is long, cleared: eventId);  // the daily mission (a harvest of today) and the community missions
+                foreach (var u in updates)
+                    con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(u));  // the balance reaches the running game at its next heartbeat
+            }
         }
         con.Commit();
         return (true, $"account {account} kill {kill}: {was} -> {now}");

@@ -620,6 +620,20 @@ public class MpHarvestTests : StateTestBase
     }
 
     [Fact]
+    public void TestAHarvestTheGameSentAgainIsRefusedAndALaterRescorePaysItNothing()
+    {
+        Past();
+        state.HarvestRules = new(HarvestRules.Normalize(null, null));  // the defaults: `duplicates` refuses
+        Beat(HOST, Skinned(460));
+        var paid = Gm(HOST);
+        Beat(HOST, Skinned(460, spawn: false));  // the same harvest again
+        Assert.Contains("\trefused\t", Assert.Single(state.HarvestFlagList()));
+        Assert.Equal(paid, Gm(HOST));
+        state.Rescore(HOST, dryRun: false);
+        Assert.Equal(paid, Gm(HOST));  // its 0 row tells the rescore it is settled
+    }
+
+    [Fact]
     public void TestMovingAFlaggedHarvestToItsShooterMovesItsFlagWithIt()
     {
         Past();
