@@ -26,7 +26,7 @@ public sealed partial class State
     /// entered (event 101), which only the confirmation at the start reads.</summary>
     List<Recorded> RecordedOf(Db con, long after, bool spots = false, bool arrivals = false) =>
         [.. con.Rows("SELECT id, event, body, ts, picked FROM events WHERE account_id = $a AND event IN (3, 12" + (spots ? ", 11" : "") + (arrivals ? ", 101" : "") + ") AND id > ?"
-                     + " AND id NOT IN (SELECT event_id FROM harvest_flags WHERE account_id = $a AND state <> 'cleared') ORDER BY id", after).Select(r =>  // a flagged harvest meets no objective (HarvestChecks.cs)
+                     + " AND " + UnflaggedEvent + " ORDER BY id", after).Select(r =>  // a flagged harvest meets no objective (HarvestChecks.cs)
         {
             var (id, e, ts) = ((long)r[0], Parse(r[2]), r[3] as double?);
             if ((long)r[1] == 101)

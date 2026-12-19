@@ -75,6 +75,9 @@ public sealed partial class State
     /// <summary>The SQL condition that a harvest `h` counts: it has no flag that the operator has not cleared (boards, competitions, the campaign).</summary>
     internal const string Unflagged = "NOT EXISTS (SELECT 1 FROM harvest_flags f WHERE f.account_id = h.account_id AND f.kill_id = h.kill_id AND f.state <> 'cleared')";
 
+    /// <summary>The SQL condition that an event row of `events` counts for the missions: no flag the operator has not cleared (<see cref="RecordedOf"/>, <see cref="StepsOf"/>).</summary>
+    internal const string UnflaggedEvent = "id NOT IN (SELECT event_id FROM harvest_flags WHERE account_id = $a AND state <> 'cleared')";
+
     /// <summary>Whether the account's event (a harvest) has a flag the operator has not cleared: the missions do not count it.</summary>
     static bool Flagged(Db con, long eventId) => con.Scalar("SELECT 1 FROM harvest_flags WHERE account_id = $a AND event_id = ? AND state <> 'cleared'", eventId) is not null;
 
@@ -86,8 +89,10 @@ public sealed partial class State
     static string N(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 
     /// <summary>What the checks find wrong with a harvest: its event 3 (row `eventId`, received at `now`), its page (weight in grams, score, species, gender), the row of its own sighting (null: none) and its hits (rows).
-    /// Only the checks `on` accepts are made. The hits' weapon and ammunition are compared with the account's items as they are now.</summary>
-    internal List<Finding> JudgeHarvest(Db con, HarvestRules rules, Func<string, bool> on, long eventId, double? now, JsonObject e3, JsonObject page, long? sighting, List<(long Id, JsonObject Body)> hits)
+    /// Only the checks `on` accepts are made. The hits' weapon and ammunition are compared with the account's items as they are now. `credited`: a harvest another member made of this account's animal
+    /// (<see cref="TryCredit"/>): it is judged against this account's hunt, which a stale close may have ended while the credit window was still open, so it is never late.</summary>
+    internal List<Finding> JudgeHarvest(Db con, HarvestRules rules, Func<string, bool> on, long eventId, double? now, JsonObject e3, JsonObject page, long? sighting, List<(long Id, JsonObject Body)> hits,
+                                        bool credited = false)
     {
         var found = new List<Finding>();
         var hunt = HuntOf(con, eventId);
@@ -132,7 +137,7 @@ public sealed partial class State
             if (hunt is not { } t) found.Add(new("timing", "outside any hunt", true));
             else
             {
-                if (now is { } at && t.End is { } end && at - end > HEARTBEAT_TIMEOUT) found.Add(new("timing", $"{N(at - end)} s after the hunt ended"));
+                if (!credited && now is { } at && t.End is { } end && at - end > HEARTBEAT_TIMEOUT) found.Add(new("timing", $"{N(at - end)} s after the hunt ended"));
                 if (rules.Ceiling("harvests_per_hunt") is { } perHunt && (long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 3 AND id > ? AND id <= ?", t.First, eventId)! is var inHunt && inHunt > perHunt)
                     found.Add(new("timing", $"harvest {inHunt} of the hunt, more than {perHunt}"));
             }
@@ -146,25 +151,27 @@ public sealed partial class State
         return found;
     }
 
-    Dictionary<long, long>? placed;
+    HashSet<long>? placed;
 
-    /// <summary>What is wrong with a pickup of `type` after `before` others of its type in the hunt: a type the connect reply does not place, or more of it than its `count_per_area`. Null when nothing is, or the connect lists no collectables.</summary>
-    Finding? JudgePickup(long type, int before)
+    /// <summary>What is wrong with a pickup of `type`: a type the connect reply does not place. Null when nothing is, or the connect lists no collectables. The connect reply's collectables are the
+    /// install's connect sample's (<see cref="ConnectReply"/> adds none), so the sample is every hunt's list. No count is checked: `count_per_area` is per area, and a hunt crosses many.</summary>
+    Finding? JudgePickup(long type)
     {
-        placed ??= (G(connect, "collectables", null) as JsonArray ?? []).OfType<JsonObject>().Where(c => Py.IsNum(c["id"]))
-            .ToDictionary(c => Py.L(c["id"]), c => (c["extra"] as JsonObject)?["count_per_area"] is { } n && Py.IsNum(n) ? Py.L(n) : 0);
-        if (placed.Count == 0) return null;
-        var count = placed.GetValueOrDefault(type);
-        return count == 0 ? new("pickups", $"type {type} is not placed by the connect reply")
-            : before + 1 > count ? new("pickups", $"pickup {before + 1} of type {type} in the hunt, more than the {count} placed") : null;
+        placed ??= [.. (G(connect, "collectables", null) as JsonArray ?? []).OfType<JsonObject>().Where(c => Py.IsNum(c["id"])).Select(c => Py.L(c["id"]))];
+        return placed.Count == 0 || placed.Contains(type) ? null : new("pickups", $"type {type} is not placed by the connect reply");
     }
 
     /// <summary>The live check of a harvest (<see cref="StoreHarvest"/>, inside the heartbeat's transaction, its event 3 the account's last event): a failed check writes its flag; true when it is refused.</summary>
-    bool CheckHarvest(Db con, JsonObject e3, long killId, JsonObject page, KillInputs inputs)
+    bool CheckHarvest(Db con, JsonObject e3, long killId, JsonObject page, KillInputs inputs) => CheckHarvest(con, e3, killId, page, inputs, false);
+
+    /// <summary><see cref="CheckHarvest(Db, JsonObject, long, JsonObject, KillInputs)"/> of a harvest credited to this account (<see cref="JudgeHarvest"/>'s `credited`).</summary>
+    bool CheckCredited(Db con, JsonObject e3, long killId, JsonObject page, KillInputs inputs) => CheckHarvest(con, e3, killId, page, inputs, true);
+
+    bool CheckHarvest(Db con, JsonObject e3, long killId, JsonObject page, KillInputs inputs, bool credited)
     {
         var rules = HarvestRules;
         var eventId = LastEvent(con);
-        var found = JudgeHarvest(con, rules, c => rules.Action(c) != CheckAction.Off, eventId, Clock(), e3, page, inputs.Sighting, inputs.Hits);
+        var found = JudgeHarvest(con, rules, c => rules.Action(c) != CheckAction.Off, eventId, Clock(), e3, page, inputs.Sighting, inputs.Hits, credited);
         if (found.Count == 0) return false;
         var refused = found.Any(f => f.Impossible && rules.Action(f.Check) == CheckAction.Refuse);
         WriteFlag(con, eventId, killId, found, refused ? "refused" : "flagged");
@@ -176,9 +183,8 @@ public sealed partial class State
     {
         var antler = Is(e["event"], 36);
         if (HarvestRules.Action("pickups") == CheckAction.Off || PickupType(e, antler) is not { } type) return;
-        var before = Pickups(con, HuntOf(con, eventId)?.First ?? 0, eventId - 1);
-        if (before.Any(p => Py.Eq(p.Body["collectable_id"], e["collectable_id"]))) return;
-        if (JudgePickup(type, before.Count(p => p.Type == type)) is { } f)
+        if (Pickups(con, HuntOf(con, eventId)?.First ?? 0, eventId - 1).Any(p => Py.Eq(p.Body["collectable_id"], e["collectable_id"]))) return;
+        if (JudgePickup(type) is { } f)
             WriteFlag(con, eventId, null, [f], "flagged");
     }
 
@@ -196,13 +202,13 @@ public sealed partial class State
     }
 
     /// <summary>`admin harvest-flags --clear|--void <account> <kill>`: the operator's decision on a flagged kill. Cleared, it counts again (boards, competitions, campaign at once; the missions it meets are finished now,
-    /// not the daily or community missions); voided, it stays out for good. Returns the line to print, or the error.</summary>
+    /// the daily mission when the harvest is of today, the community missions of the running event); voided, it stays out for good. A refused harvest that is cleared counts the same, its gm$ stay unpaid. Returns the line to print, or the error.</summary>
     public (bool Ok, string Line) HarvestFlagDecide(string who, long kill, bool clear)
     {
         if (AdminApi.ResolveAccount(this, who) is not { } account) return (false, $"no account {who}");
         using var con = Con(account);
         con.Begin();
-        if (con.Scalar("SELECT state FROM harvest_flags WHERE account_id = $a AND kill_id = ?", kill) is not string was)
+        if (con.Rows("SELECT state, event_id, decided FROM harvest_flags WHERE account_id = $a AND kill_id = ?", kill).FirstOrDefault() is not [string was, long eventId, var decided])
         {
             con.Rollback();
             return (false, $"account {account} has no flagged kill {kill}");
@@ -210,18 +216,24 @@ public sealed partial class State
         var now = clear ? "cleared" : "voided";
         con.Exec("UPDATE harvest_flags SET state = ?, decided = ? WHERE account_id = $a AND kill_id = ?", now, (long)Clock(), kill);
         Aggregates.Rebuild(con, account);
-        if (clear) ConfirmAccount(con);
+        if (clear)
+        {
+            ConfirmAccount(con);  // the active missions
+            if (decided is DBNull && con.Scalar("SELECT body FROM events WHERE account_id = $a AND id = ?", eventId) is string body)  // the first decision only: a kill counts once
+                MissionEvent(con, Parse(body), [], cleared: eventId);  // the daily mission (a harvest of today) and the community missions
+        }
         con.Commit();
         return (true, $"account {account} kill {kill}: {was} -> {now}");
     }
 
-    /// <summary>`admin harvest-flags --dry-run`: every check (whatever its action) over the stored harvests and pickups, read only: one JSON line per harvest or pickup a check finds wrong (by account, then kill or event),
-    /// then the totals per check and the busiest hunt and hour (the harvests of one hunt, of one account in 60 minutes) to set the ceilings by. Nothing is flagged: old harvests are only reported.
+    /// <summary>`admin harvest-flags --dry-run`: every check over the stored harvests and pickups, read only: one JSON line per harvest or pickup a check finds wrong (by account, then kill or event; `live`
+    /// when a check not set to `off` does, which live would flag), then the totals per check of the checks in force (a check set to `off` apart, in `off_checks`) and the busiest hunt and hour (the harvests of one hunt, of one account in 60 minutes) to set the ceilings by. Nothing is flagged: old harvests are only reported.
     /// The weapon and ammunition are compared with today's inventories, so a weapon sold since is reported.</summary>
     public IEnumerable<string> HarvestFlagDryRun()
     {
         var rules = HarvestRules;
-        var (perCheck, impossible) = (HarvestRules.Checks.ToDictionary(c => c, _ => 0), HarvestRules.Checks.ToDictionary(c => c, _ => 0));
+        var (perCheck, impossible, offCheck) = (HarvestRules.Checks.ToDictionary(c => c, _ => 0), HarvestRules.Checks.ToDictionary(c => c, _ => 0), HarvestRules.Checks.ToDictionary(c => c, _ => 0));
+        bool On(string check) => rules.Action(check) != CheckAction.Off;
         long kills = 0, pickups = 0, flaggedKills = 0, flaggedPickups = 0, busiestHunt = 0, busiestHour = 0;
         List<long> accounts;
         using (var all = Store.Open())
@@ -234,10 +246,12 @@ public sealed partial class State
                 con.Begin(false);
                 var times = new List<double>();
                 var huntCounts = new Dictionary<long, long>();
+                var copies = new Dictionary<(object?, string), int>();  // two kills of one body are its first and its second event, as live stored them
                 foreach (var r in con.Rows("SELECT k.kill_id, k.individual, k.harvest, h.body FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a ORDER BY k.kill_id"))
                 {
                     var (kill, individual, harvest) = ((long)r[0], Py.FromSql(r[1]), (string)r[2]);
-                    if (con.Rows("SELECT id, ts FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND body = ? ORDER BY id DESC LIMIT 1", individual, harvest).FirstOrDefault() is not { } ev)
+                    var nth = copies[(r[1], harvest)] = copies.GetValueOrDefault((r[1], harvest)) + 1;
+                    if (con.Rows("SELECT id, ts FROM events WHERE account_id = $a AND event = 3 AND individual = ? AND body = ? ORDER BY id LIMIT 1 OFFSET ?", individual, harvest, nth - 1).FirstOrDefault() is not { } ev)
                         continue;  // its event went with a move to another account
                     kills++;
                     var (eventId, ts) = ((long)ev[0], ev[1] is DBNull ? (double?)null : Convert.ToDouble(ev[1], CultureInfo.InvariantCulture));
@@ -246,10 +260,12 @@ public sealed partial class State
                     if (ts is { } at) times.Add(at);
                     if (HuntOf(con, eventId) is { } hunt) busiestHunt = Math.Max(busiestHunt, huntCounts[hunt.First] = huntCounts.GetValueOrDefault(hunt.First) + 1);
                     if (found.Count == 0) continue;
-                    flaggedKills++;
-                    foreach (var c in found.Select(f => f.Check).Distinct()) perCheck[c]++;
-                    foreach (var c in found.Where(f => f.Impossible).Select(f => f.Check).Distinct()) impossible[c]++;
-                    lines.Add(Py.Dumps(new JsonObject { ["account"] = account, ["kill"] = kill, ["findings"] = Findings(found) }));
+                    foreach (var c in found.Select(f => f.Check).Where(c => !On(c)).Distinct()) offCheck[c]++;
+                    var live = found.Where(f => On(f.Check)).ToList();
+                    if (live.Count > 0) flaggedKills++;
+                    foreach (var c in live.Select(f => f.Check).Distinct()) perCheck[c]++;
+                    foreach (var c in live.Where(f => f.Impossible).Select(f => f.Check).Distinct()) impossible[c]++;
+                    lines.Add(Py.Dumps(new JsonObject { ["account"] = account, ["kill"] = kill, ["live"] = live.Count > 0, ["findings"] = Findings(found) }));
                 }
                 times.Sort();
                 for (int i = 0, j = 0; i < times.Count; i++)
@@ -260,13 +276,11 @@ public sealed partial class State
                 var firsts = con.Rows("SELECT COALESCE(first_event, 0) FROM expeditions WHERE account_id = $a ORDER BY id").Select(x => (long)x[0]).ToList();
                 for (var h = 0; h < firsts.Count; h++)
                 {
-                    var byType = new Dictionary<long, int>();
                     foreach (var p in Pickups(con, firsts[h], h + 1 < firsts.Count ? firsts[h + 1] : long.MaxValue))
                     {
                         pickups++;
-                        var before = byType.GetValueOrDefault(p.Type);
-                        byType[p.Type] = before + 1;
-                        if (JudgePickup(p.Type, before) is not { } f) continue;
+                        if (JudgePickup(p.Type) is not { } f) continue;
+                        if (!On("pickups")) { offCheck["pickups"]++; continue; }
                         flaggedPickups++;
                         perCheck["pickups"]++;
                         lines.Add(Py.Dumps(new JsonObject { ["account"] = account, ["pickup_event"] = p.Id, ["findings"] = Findings([f]) }));
@@ -280,6 +294,7 @@ public sealed partial class State
             ["kills"] = kills, ["flagged_kills"] = flaggedKills, ["pickups"] = pickups, ["flagged_pickups"] = flaggedPickups,
             ["per_check"] = new JsonObject(perCheck.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))),
             ["impossible"] = new JsonObject(impossible.Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))),
+            ["off_checks"] = new JsonObject(offCheck.Where(kv => !On(kv.Key)).Select(kv => KeyValuePair.Create(kv.Key, (JsonNode?)kv.Value))),  // what a check set to off would find: not in the totals
             ["busiest_hunt_harvests"] = busiestHunt, ["busiest_hour_harvests"] = busiestHour, ["settings"] = rules.Json.DeepClone(),
         });
         yield return "dry run: nothing written; the checks act on new harvests only";
