@@ -139,7 +139,8 @@ public class GmBonusWatchTests : StateTestBase
         Assert.Single(alerts);
         watch.Check();
         Assert.Equal(2, alerts.Count);
-        Assert.StartsWith("settings: not applied, every setting in force stays: rename_cooldown_days: ", alerts[1]);
+        Assert.Contains("Settings file refused", alerts[1]);
+        Assert.Contains("why: rename_cooldown_days: ", alerts[1]);
     }
 
     // an edit made between the start's read of the file and the watch's first look is not missed: the first look reads the file whatever its stamp

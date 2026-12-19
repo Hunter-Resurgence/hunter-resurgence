@@ -24,7 +24,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
 
     public Action<string> Log { get; set; } = Console.WriteLine;
 
-    /// <summary>Told the line of a refused file too (Program.cs: the review webhook): the file stays on disk and stops the next start, so the operator must fix it at once.</summary>
+    /// <summary>Told the alert of a refused file (<see cref="Alerts.Text"/>; Program.cs: the review webhook): the file stays on disk and stops the next start, so the operator must fix it at once.</summary>
     public Action<string>? Alert { get; set; }
 
     (DateTime Time, long Length)? seen;  // none yet: the first look reads the file, so an edit made during the start is not missed
@@ -107,7 +107,7 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         {
             var line = $"settings: not applied, every setting in force stays: {e.Message}";
             Log(line);
-            Alert?.Invoke(line);
+            Alert?.Invoke(Alerts.Text("\U0001F4DD", "Settings file refused", null, ("why", e.Message), ("file", file)));
         }
         catch (Exception e)
         {
