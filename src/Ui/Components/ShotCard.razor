@@ -23,6 +23,7 @@
             <header>
                 <h2 id="card-editor-title">@L["Card.Customize"]</h2>
                 <button type="button" class="btn btn-inverse" @onclick="Reset">@L["Card.Reset"]</button>
+                <button type="button" class="btn btn-inverse x" aria-label="@L["Store.Close"]" @onclick="CloseEditor">&times;</button>
             </header>
             <fieldset>
                 <legend>@L["Card.Fields"]</legend>
@@ -67,8 +68,8 @@
     List<CardLine>? lines;
     HarvestCardSettings card = HarvestCardSettings.Default;
     bool on, editing, busy, failed, signedIn, gone;
-    long loaded;
-    (bool Imperial, TimeZoneInfo? Zone, string? DateFormat) viewer;
+    (string Hunter, long Kill) loaded;
+    bool imperial;
 
     /// <summary>The handle of the kill's hunter: the card names him, also when another player took the picture.</summary>
     [Parameter, EditorRequired] public string Hunter { get; set; } = "";
@@ -78,45 +79,59 @@
     /// <summary>The editor opened or closed: the viewer makes room beside the picture.</summary>
     [Parameter] public EventCallback<bool> OnEdit { get; set; }
 
+    /// <summary>The zone and the date format the pages show times in (cascaded by the shell, as the score sheet reads them).</summary>
+    [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
+    [CascadingParameter(Name = "DateFormat")] string? DateFormat { get; set; }
+
     bool Shown => on || editing;
 
     protected override async Task OnParametersSetAsync()
     {
-        if (loaded == Kill) return;
-        var (kill, hunter) = (loaded = Kill, Hunter);
+        var key = (Hunter, Kill);  // ids are per account: a kill is its hunter's and its number
+        if (loaded == key) { Compose(); return; }  // the zone or the date format may be new
+        loaded = key;
+        var (hunter, kill) = key;
+        sheet = null;
         lines = null;
         if (editing) await ToggleEditor();  // the editor is for the picture it was opened on
         var session = await Sessions.CurrentAsync();
         var mine = session is null ? card : await Account.HarvestCardAsync();
         // a picture whose kill has no score sheet has no card, so no switch
         var found = await Profile.SheetAsync(hunter, "score", kill);
-        if (loaded != kill) return;  // the viewer moved on while this was loading: the latest picture's load is the one that shows
+        if (loaded != key) return;  // the viewer moved on while this was loading: the latest picture's load is the one that shows
         signedIn = session is not null;
-        viewer = (session?.Imperial == true, Fmt.Zone(session?.TimeZone, null), session?.DateFormat);
+        imperial = session?.Imperial == true;
         card = mine;
         sheet = found;
         Compose();
     }
 
-    void Compose() => lines = sheet is null ? null : HarvestCardLines.Lines(L, sheet, Hunter, card, viewer.Imperial, viewer.Zone, viewer.DateFormat);
+    void Compose() => lines = sheet is null ? null : HarvestCardLines.Lines(L, sheet, Hunter, card, imperial, Zone, DateFormat);
 
     async Task<IJSObjectReference> Module() => await (module ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Resurgence.Ui/shell.js").AsTask());
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (lines is null || !Shown || gone) return;
-        await (await Module()).InvokeVoidAsync("drawCard", canvas, card, lines, card.Mark ? HarvestCardLines.Mark : null);
+        try
+        {
+            var shell = await Module();
+            if (gone) return;  // the viewer was closed while the script loaded: the canvas is gone
+            await shell.InvokeVoidAsync("drawCard", canvas, card, lines, card.Mark ? HarvestCardLines.Mark : null);
+        }
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { }  // a picture without its card, not a broken viewer
     }
 
     async Task ToggleEditor() { editing = !editing; await OnEdit.InvokeAsync(editing); }
 
-    // Escape closes the editor alone; the focus goes back to its button so that Escape and the arrows reach the viewer again
-    async Task EditorKey(KeyboardEventArgs e)
+    // Escape and the editor's own close button close the editor alone; the focus goes back to the Customize button so that Escape and the arrows reach the viewer again
+    async Task CloseEditor()
     {
-        if (e.Key != "Escape") return;
         await ToggleEditor();
         await customizeButton.FocusAsync();
     }
+
+    Task EditorKey(KeyboardEventArgs e) => e.Key == "Escape" ? CloseEditor() : Task.CompletedTask;
 
     // the preview follows at once; the change is kept on the account when the control is let go (a colour or a slider moves through many values)
     void Preview(HarvestCardSettings next) { card = next; Compose(); }

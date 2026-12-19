@@ -136,7 +136,9 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
     public Task<Result> SetTimeFormatAsync(string format) => PostAsync(ServerAccountApi.Settings, "time_format", format);
 
     /// <summary><c>GET /account/harvest-card</c>; the default card without a session or an answer.</summary>
-    public async Task<HarvestCardSettings> HarvestCardAsync()
+    public Task<HarvestCardSettings> HarvestCardAsync() => InCardOrder(GetHarvestCard);
+
+    async Task<HarvestCardSettings> GetHarvestCard()
     {
         if (cookie.Value is null) return HarvestCardSettings.Default;
         try
@@ -153,8 +155,29 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
         return HarvestCardSettings.Default;
     }
 
-    public Task<Result> SetHarvestCardAsync(HarvestCardSettings? card) =>
-        card is null ? PostAsync(ServerAccountApi.HarvestCard, "reset", "1", announce: false) : PostAsync(ServerAccountApi.HarvestCard, "card", System.Text.Json.JsonSerializer.Serialize(card, CardJson), announce: false);
+    public Task<Result> SetHarvestCardAsync(HarvestCardSettings? card) => InCardOrder(() =>
+        card is null ? PostAsync(ServerAccountApi.HarvestCard, "reset", "1", announce: false) : PostAsync(ServerAccountApi.HarvestCard, "card", System.Text.Json.JsonSerializer.Serialize(card, CardJson), announce: false));
+
+    // the card's saves and reads go to the server one after another in the order they were asked: a change still on its way cannot land after a later Reset, and a read sees every save asked before it
+    readonly object cardLock = new();
+    Task cardTail = Task.CompletedTask;
+
+    Task<T> InCardOrder<T>(Func<Task<T>> call)
+    {
+        lock (cardLock)
+        {
+            var before = cardTail;
+            var run = Run();
+            cardTail = run;
+            return run;
+
+            async Task<T> Run()
+            {
+                await Task.WhenAny(before);  // however it ended
+                return await call();
+            }
+        }
+    }
 
     static readonly System.Text.Json.JsonSerializerOptions CardJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 

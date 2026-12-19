@@ -169,6 +169,90 @@ public sealed class HarvestCardViewerTests : UiPageContext
         Assert.StartsWith(Texts.Term("Moose"), cut.FindAll("ul.sr li").First().TextContent);
     }
 
+    // the sheets of two hunters' kills with the same number (ids are per account): each says its hunter's species; a gate holds a hunter's sheet back
+    ServiceSpy<IProfileService> TwoHuntersSameKill(Dictionary<string, TaskCompletionSource> gates, Dictionary<string, Task> loads)
+    {
+        var mock = Mock();
+        Services.AddSingleton(ServiceSpy<IProfileService>.Wrap(mock, out var calls));
+        calls.Replace[nameof(IProfileService.SheetAsync)] = a =>
+        {
+            var hunter = (string)a[0]!;
+            var load = (gates.TryGetValue(hunter, out var gate) ? gate.Task : Task.CompletedTask)
+                .ContinueWith(_ => mock.SheetAsync(hunter, (string)a[1]!, (long)a[2]!)).Unwrap().ContinueWith(t => (ScoreSheet?)(t.Result! with { Species = hunter == "Hunter01" ? "Alpine Ibex" : "Moose" }));
+            loads[hunter] = load;
+            return load;
+        };
+        return calls;
+    }
+
+    string Species(IRenderedComponent<ShotCard> cut) => cut.FindAll("ul.sr li").First().TextContent;
+
+    [Fact]
+    public void AnotherHuntersKillWithTheSameNumberLoadsItsOwnSheet()
+    {
+        TwoHuntersSameKill([], []);
+        var cut = Card("Hunter01");
+        cut.WaitForElement(".bar", Wait);
+        Click(cut, "button[role=switch]");
+        Assert.StartsWith(Texts.Term("Alpine Ibex"), Species(cut));
+
+        cut.Render(p => p.Add(c => c.Hunter, "Hunter02"));  // Next: the same kill number, another hunter's
+        cut.WaitForAssertion(() => Assert.StartsWith(Texts.Term("Moose"), Species(cut)), Wait);
+        Assert.Contains(T("Sheet.score_hunter").TrimEnd(':', ' ', '\u00A0') + ": Hunter02", cut.FindAll("ul.sr li").Select(li => li.TextContent));
+    }
+
+    [Fact]
+    public async Task TheFirstHuntersSheetLandingLastDoesNotReplaceTheSecondHuntersCard()
+    {
+        var gates = new Dictionary<string, TaskCompletionSource> { ["Hunter01"] = new(TaskCreationOptions.RunContinuationsAsynchronously), ["Hunter02"] = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var loads = new Dictionary<string, Task>();
+        TwoHuntersSameKill(gates, loads);
+        var cut = Card("Hunter01");
+        cut.Render(p => p.Add(c => c.Hunter, "Hunter02"));
+
+        gates["Hunter02"].SetResult();
+        cut.WaitForElement(".bar", Wait);
+        gates["Hunter01"].SetResult();
+        await loads["Hunter01"];
+        await cut.InvokeAsync(() => { });
+
+        Click(cut, "button[role=switch]");
+        Assert.StartsWith(Texts.Term("Moose"), Species(cut));
+    }
+
+    [Fact]
+    public void TheDateIsOnTheShellsZoneNotAlwaysUtc()
+    {
+        // 00:30 UTC on the 2nd is the evening of the 1st in New York
+        var mock = Mock();
+        var spy = ServiceSpy<IProfileService>.Wrap(mock, out var calls);
+        calls.Replace[nameof(IProfileService.SheetAsync)] = a => mock.SheetAsync((string)a[0]!, (string)a[1]!, (long)a[2]!).ContinueWith(t => (ScoreSheet?)(t.Result! with { When = new DateTime(2026, 10, 2, 0, 30, 0, DateTimeKind.Utc) }));
+        Services.AddSingleton(spy);
+        string Date(IRenderedComponent<ShotCard> cut)
+        {
+            cut.WaitForElement(".bar", Wait);
+            Click(cut, "button[role=switch]");
+            return cut.FindAll("ul.sr li").Select(li => li.TextContent).Single(t => t.StartsWith(T("Sheet.score_harvest_time").TrimEnd(':', ' ', '\u00A0')));
+        }
+
+        var label = T("Sheet.score_harvest_time").TrimEnd(':', ' ', '\u00A0');
+        Assert.Equal(label + ": 2026-10-02", Date(Card()));
+        Assert.Equal(label + ": 2026-10-01", Date(Render<ShotCard>(p => p.Add(c => c.Hunter, "Hunter01").Add(c => c.Kill, Kill).Add(c => c.Url, Link).AddCascadingValue("Zone", TimeZoneInfo.FindSystemTimeZoneById("America/New_York")))));
+    }
+
+    [Fact]
+    public void TheEditorHasItsOwnCloseButtonThatKeepsTheViewerOpen()
+    {
+        var cut = Card();
+        cut.WaitForElement(".bar", Wait);
+        Click(cut, "button[aria-controls=card-editor]");
+        Assert.Equal(T("Store.Close"), cut.Find(".editor header button.x").GetAttribute("aria-label"));
+        Click(cut, ".editor header button.x");
+        Assert.Empty(cut.FindAll(".editor"));
+        Assert.NotEmpty(cut.FindAll("button[role=switch]"));
+        JSInterop.VerifyFocusAsyncInvoke();
+    }
+
     [Fact]
     public void AFailedSaveSaysSoAndEscapeClosesTheEditorAlone()
     {

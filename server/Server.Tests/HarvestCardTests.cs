@@ -130,6 +130,19 @@ public class HarvestCardTests : StateTestBase
 
         foreach (var bad in (string[])[With("#102030", "blue"), With("0.25", "2"), With("\"species\"", "\"body_part\""), With("\"mark\":false", "\"mark\":false,\"x\":1"), .. RepeatedKeys])
             Assert.Equal(400, (await Post("card=" + Uri.EscapeDataString(bad), cookie, own)).Status);
+        // a body over the small limit is refused before it is read, with a length or chunked, and changes nothing
+        async Task<int> Raw(byte[] body, bool chunked)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "http://web.test/account/harvest-card") { Content = new ByteArrayContent(body) };
+            request.Headers.Add("Cookie", cookie.Item2);
+            request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+            request.Headers.TransferEncodingChunked = chunked;
+            using var response = await server.Http.SendAsync(request);
+            return (int)response.StatusCode;
+        }
+        var big = Encoding.ASCII.GetBytes("card=" + new string('a', 9000));
+        Assert.Equal(413, await Raw(big, chunked: false));
+        Assert.Equal(413, await Raw(big, chunked: true));
         Assert.Equal(400, (await Post("", cookie, own)).Status);
         Assert.Equal(400, (await Post("reset=0", cookie, own)).Status);
         Assert.Equal(expected, Card(await Get(cookie)));  // a refused card changes nothing

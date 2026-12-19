@@ -545,9 +545,15 @@ public static class AccountApi
 
         group.MapPost("/harvest-card", async (HttpContext ctx) =>
             {
+                NoBody(ctx);  // a refused body is never buffered for the log
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
-                var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync(), keepBlank: true);
+                // the 2000-character card with every character escaped, and its name: the limit comes before the body is read, and a chunked body stops there too
+                if (Oversized(ctx, 8192)) return Refuse(413, "too_large", "Too large.");
+                string text;
+                try { text = await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync(); }
+                catch (BadHttpRequestException e) when (e.StatusCode == StatusCodes.Status413PayloadTooLarge) { return Refuse(413, "too_large", "Too large."); }
+                var form = Py.ParseQs(text, keepBlank: true);
                 if (form.TryGetValue("reset", out var reset) && reset[0] == "1") state.Store.SetHarvestCard(account, null);
                 else if (form.TryGetValue("card", out var card) && HarvestCardSettings.Parse(card[0]) is { } settings) state.Store.SetHarvestCard(account, settings);
                 else return Refuse(400, "invalid", "This needs card=<the settings as JSON>, or reset=1.");
@@ -555,7 +561,7 @@ public static class AccountApi
             })
             .WithName("AccountHarvestCardSet").WithSummary("Save the harvest card (form `card`: the settings as JSON) or go back to the default one (form `reset=1`)")
             .WithDescription("`card` is `{fields, place, colors: {bg, fg, accent}, opacity, size, mark}` with exactly these keys: `fields` the shown fields in their order (any of `species`, `score`, `weapon`, `distance`, `organs`, `shooter`, `reserve`, `date`, `weight`, none twice), "
-                             + "`place` (`bottom-left`, `bottom-right`, `top-left`, `top-right`, `top-band`, `bottom-band`), `colors` each `#rrggbb`, `opacity` 0 to 1, `size` (`small`, `medium`, `large`), `mark` true or false. Anything else is 400 `invalid` and nothing is stored. Answers like `GET /account/harvest-card`.")
+                             + "`place` (`bottom-left`, `bottom-right`, `top-left`, `top-right`, `top-band`, `bottom-band`), `colors` each `#rrggbb`, `opacity` 0 to 1, `size` (`small`, `medium`, `large`), `mark` true or false. Anything else is 400 `invalid` and nothing is stored; a body over 8 KB (by its length, or while it is read when chunked) is 413 `too_large`, unread. Answers like `GET /account/harvest-card`.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/rename", (HttpContext ctx) =>

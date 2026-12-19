@@ -60,6 +60,46 @@ public class ServerHarvestCardTests
         Assert.Equal("reset=1", fake.Seen[1].Body);
     }
 
+    /// <summary>Answers every request, the first one only when <see cref="Release"/> is set; says when a second request arrives while the first is waiting.</summary>
+    sealed class Gated : HttpMessageHandler
+    {
+        public readonly TaskCompletionSource Release = new(TaskCreationOptions.RunContinuationsAsynchronously), FirstSeen = new(TaskCreationOptions.RunContinuationsAsynchronously), SecondWhileFirstWaits = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly List<string> Order = [];
+        int seen;
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct);
+            int n;
+            lock (Order) { Order.Add($"{request.Method} {body}"); n = ++seen; }
+            if (n == 1) { FirstSeen.SetResult(); await Release.Task; }
+            else if (!Release.Task.IsCompleted) SecondWhileFirstWaits.TrySetResult();
+            return Json(HttpStatusCode.OK, Saved);
+        }
+    }
+
+    [Fact]
+    public async Task ASaveStillOnItsWayCannotLandAfterALaterResetAndAReadComesAfterThePendingWrites()
+    {
+        var handler = new Gated();
+        var service = Make(handler);
+        var save = service.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "top-band" });
+        await handler.FirstSeen.Task;
+        var reset = service.SetHarvestCardAsync(null);
+        var read = service.HarvestCardAsync();
+
+        // the reset and the read wait for the save: the server never sees them before it
+        await Task.WhenAny(handler.SecondWhileFirstWaits.Task, Task.Delay(200));
+        Assert.False(handler.SecondWhileFirstWaits.Task.IsCompleted);
+
+        handler.Release.SetResult();
+        Assert.True((await save).Ok && (await reset).Ok);
+        await read;
+        Assert.Equal(["POST", "POST", "GET"], handler.Order.Select(o => o.Split(' ')[0]));
+        Assert.Contains("top-band", handler.Order[0]);
+        Assert.Equal("POST reset=1", handler.Order[1]);
+    }
+
     [Fact]
     public async Task ARefusedOrUnansweredSaveFailsAndASaveWithoutASessionAsksNothing()
     {
