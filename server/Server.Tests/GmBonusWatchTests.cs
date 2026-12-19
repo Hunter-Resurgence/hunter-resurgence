@@ -207,6 +207,22 @@ public class GmBonusWatchTests : StateTestBase
     }
 
     [Fact]
+    public void TheAddressFilesOfACommunityServerAreOpenedAgainWhenTheirSettingChanges()
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
+        var watch = new GmBonusWatch(state, SettingsFile) { Log = log.Add };
+        Write("{}");
+        watch.Check();
+        Write("""{"natpt_clients_file": "clients.json", "geoip_file": "missing.mmdb"}""");
+        watch.Check();
+        Assert.Contains("punch-through addresses: from clients.json", log);
+        Assert.Contains(log, l => l.StartsWith("distance dots: off (", StringComparison.Ordinal) && l.EndsWith("missing.mmdb not found)", StringComparison.Ordinal));
+        Write("{}");
+        watch.Check();
+        Assert.Equal(["distance dots: off (no geoip_file)", "punch-through addresses: off (no natpt_clients_file)"], log.Where(l => l.Contains(": off (no ")).Order());
+    }
+
+    [Fact]
     public void TheDonateSettingsAreReadAgainAsOneSetAndAWrongAddressKeepsTheOnesInForce()
     {
         var watch = Start(0);
