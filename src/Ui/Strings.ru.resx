@@ -108,23 +108,37 @@
   <data name="Events.Open" xml:space="preserve"><value>Открыть событие {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Открыть</value></data>
   <data name="Events.Until" xml:space="preserve"><value>до {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Охотьтесь на Halloween Feral Hogs в любых угодьях, в одиночку или с друзьями. Каждая свинья идёт в зачёт всему сообществу. Добудьте {0} свиней, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Охотьтесь на Halloween Feral Hogs в любых угодьях, в одиночку или с друзьями. Каждая свинья идёт в зачёт всему сообществу. Добудьте {0} свиней, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Цель сообщества</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Сообщество: {0} свиней - ещё {1} до следующего уровня</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Сообщество: {0} свиней - ещё {1} до следующего уровня</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Все призы достигнуты! Их вручат по окончании события.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} свиней, всего +{2} em$, фонарь</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} свиней, всего +{2} em$, фонарь</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>достигнут</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>фонарь не выдаётся: достигнут более высокий уровень</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Добудьте как можно больше свиней!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} свиней - ещё {1} до квалификации</value></data>
+  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>фонарь не выдаётся: достигнут более высокий уровень</value></data>
+  <data name="Events.halloween.Bring" xml:space="preserve"><value>Добудьте как можно больше свиней!</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} свиней - ещё {1} до квалификации</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Вы прошли квалификацию на призы сообщества!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Таблица лидеров</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Ваше место: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Вас пока нет в таблице.</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Миссии</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} свиней</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} свиней</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Охотьтесь на животных события в любых его угодьях, в одиночку или с друзьями. Каждый зверь идёт в зачёт всему сообществу. Добудьте {0} зверей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Сообщество: {0} зверей - ещё {1} до следующего уровня</value></data>
+  <data name="Events.Bring" xml:space="preserve"><value>Добудьте как можно больше зверей события!</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} зверей - ещё {1} до квалификации</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} зверей, всего +{2} em$, трофей</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>трофей не выдаётся: достигнут более высокий уровень</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} зверей</value></data>
+  <data name="Events.Ammo" xml:space="preserve"><value>Каждая добыча оценивается по патронам, разрешённым для самого вида.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Охотьтесь на Christmas Reindeer на угодьях Hemmeldal, в одиночку или с друзьями. Каждый олень идёт в зачёт всему сообществу. Добудьте {0} оленей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Сообщество: {0} оленей - ещё {1} до следующего уровня</value></data>
+  <data name="Events.christmas.Bring" xml:space="preserve"><value>Добудьте как можно больше рождественских оленей!</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} оленей - ещё {1} до квалификации</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} оленей, всего +{2} em$, трофей</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} оленей</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Товары события в магазине</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>В угодьях события животные одержимы: они бросаются на вас, а обычные боеприпасы их лишь царапают. Используйте серебряные боеприпасы события. Там одно попадание другими боеприпасами делает добычу неэтичной (дисквалифицированной), даже если её добивает серебро, и это касается всех одержимых животных, включая мелкую дичь. Койот и чернохвостый олень в окраске события тоже считаются одержимыми: они не крепче обычных, но на них разрешено только серебро.</value></data>
+  <data name="Events.halloween.Ammo" xml:space="preserve"><value>В угодьях события животные одержимы: они бросаются на вас, а обычные боеприпасы их лишь царапают. Используйте серебряные боеприпасы события. Там одно попадание другими боеприпасами делает добычу неэтичной (дисквалифицированной), даже если её добивает серебро, и это касается всех одержимых животных, включая мелкую дичь. Койот и чернохвостый олень в окраске события тоже считаются одержимыми: они не крепче обычных, но на них разрешено только серебро.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Отключите «Участвовать в сезонных событиях», чтобы со следующей охоты охотиться на обычных животных. В мультиплеере действует настройка хозяина.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Идёт событие: {0}. Угодья: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>все</value></data>
