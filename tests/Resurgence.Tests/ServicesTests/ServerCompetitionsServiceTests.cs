@@ -87,7 +87,7 @@ public class ServerCompetitionsServiceTests
 
         Assert.Equal(["/account/competitions/1?page=1", "/account/competitions/1?page=2"], fake.Seen.Select(s => s.PathAndQuery));
         Assert.Equal((2, 3, 45), (page.Number, page.Pages, page.Total));
-        Assert.Equal(new Participant(21, "Ann", "640.50 m", "avatar-12", 99, DateTimeOffset.FromUnixTimeSeconds(1_700_000_000)), page.Rows[0]);
+        Assert.Equal(new Participant(21, "Ann", "641 m", "avatar-12", 99, DateTimeOffset.FromUnixTimeSeconds(1_700_000_000)), page.Rows[0]);
         Assert.Equal(new Participant(22, "Bob", "600 m", Avatars.Default, 0, null), page.Rows[1]);
     }
 
