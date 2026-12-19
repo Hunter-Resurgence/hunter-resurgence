@@ -956,9 +956,8 @@ public sealed partial class State
     public readonly Spawner Spawns;
     readonly JsonArray ethicalAmmo;
     /// <summary>The seasonal event the operator set (settings.json `event`); null: none. <see cref="SetSeasonal"/> changes it.</summary>
-    public SeasonalEvent? Seasonal => seasonals[^1].Event;
-    /// <summary>Every `event` this run has had, from the time it came into force (the start's first): a hunt's later connects send the one its decision was made under (<see cref="EventOf"/>).</summary>
-    volatile (double Since, SeasonalEvent? Event)[] seasonals;
+    public SeasonalEvent? Seasonal => seasonal;
+    volatile SeasonalEvent? seasonal;
     /// <summary>settings.json `all_licenses`: every species is licensed on connect and every license item of the catalogue is owned without end
     /// (<see cref="UnlimitedLicenses"/>); it cannot be bought. Off: licenses are items like any other.</summary>
     public bool AllLicenses { get; set; }
@@ -999,7 +998,8 @@ public sealed partial class State
 
     string settingsStart = "";
 
-    /// <summary>The settings file as it was at the start (<see cref="Settings.Raw"/>, text), the part of a kill's settings version that only a restart changes; set when the server starts to serve (empty for a state made by a test). Setting it makes the version of the bonuses in force again.</summary>
+    /// <summary>The settings in force as the file's text (<see cref="Settings.Raw"/>), the part of a kill's settings version beside the bonuses: set when the server starts to serve (empty for a state made by a test) and again by
+    /// <see cref="GmBonusWatch"/> after each applied edit, with the start's values of the keys only a restart applies (the values in force, not the file's). Setting it makes the version of the bonuses in force again.</summary>
     public string SettingsStart
     {
         get => settingsStart;
@@ -1097,7 +1097,7 @@ public sealed partial class State
                  bool recount = true, bool migrate = true)
     {
         this.facts = facts ?? Facts.Default;
-        seasonals = [(double.MinValue, seasonal)];
+        this.seasonal = seasonal;
         this.avatars = avatars ?? [];
         this.offline = offline;
         Spawns = new Spawner(Path.Combine(Path.GetDirectoryName(dbPath) ?? "", "spawn.json"));
@@ -2103,12 +2103,13 @@ public sealed partial class State
             long? host = mpSession is { } game && game.Game.Host != account ? game.Game.Host : null;  // a guest's first connect takes his host's decision
             // what decides first (the hunt's own record, the host's, the player's or the host's setting), then one clock reading: the event's window is checked at the instant `event_at` records, which for a guest
             // adopting his host's decision is his own adoption time, never before the host's
-            var recorded = EventDecision.Of(con.Rows("SELECT event, event_sent, event_at FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault());
+            var recorded = EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND id = ?", expeditionId).FirstOrDefault(), huntBlocks.GetValueOrDefault((account, Py.L(expeditionId))));
             var hostRecorded = recorded is null && host is { } h ? HostRecorded(h) : null;
             var plays = recorded is null && hostRecorded is null && PlaysEvent(host ?? account);
             var decidedAt = Clock();
             var decision = recorded ?? hostRecorded ?? Decide(plays, clientReserve, decidedAt);
             sent = EventOf(decision);  // the event as it was when the hunt decided: an edit of settings.json since reaches new hunts only
+            if (recorded is null && sent is not null) huntBlocks[(account, Py.L(expeditionId))] = sent;
             if (mpSession is { } hosting && hosting.Game.Host == account && session is not null)  // the host's first connect pins the game's mode, plain included: later connects are served the same
                 hasContent = games.PinContent(account, session, hasContent && SendsContent(sent, clientReserve));
             if (sent is not null)

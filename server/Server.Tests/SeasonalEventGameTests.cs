@@ -270,7 +270,9 @@ public class SeasonalEventGameTests : StateTestBase
         Eq(Halloween, host["ingame_event"]);
         at += 30;
         s.SetSeasonal(Event with { Reserves = [8], End = Opens.AddDays(1) });  // no longer on this game's reserve
-        Eq(Halloween, GuestConnects(s)["ingame_event"]);
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);  // a guest who joins after the edit takes the host's block
+        at += 30;
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);  // and keeps it at every connect of his hunt
         Eq(Halloween, Reply(s.ConnectReply(HOST, "host-session", "203.0.113.1"))["ingame_event"]);  // the host's game connects again
         AssertJudgedByEvent(s, true, 401);
         s.NoteLaunch(GUEST, "start=100&reserve=2"u8.ToArray());

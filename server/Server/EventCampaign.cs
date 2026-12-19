@@ -103,7 +103,7 @@ public sealed partial class State : ICampaignCount
     /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do).</summary>
     public void SetSeasonal(SeasonalEvent? e)
     {
-        seasonals = [.. seasonals, (Clock(), e)];
+        seasonal = e;
         LoadCommunity();
         string? mark;
         using (var con = Store.Open()) mark = con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;

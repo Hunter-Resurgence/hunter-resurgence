@@ -414,14 +414,30 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
         Write("{}");
         var log = new List<string>();
         var watch = new GmBonusWatch(state, file, Settings.Load(file), game) { Log = log.Add };
-        Write("""{"game_build": 4242, "upload_account_files": 3, "link_discord": "https://discord.test/invite", "web_host": "elsewhere.test"}""");
+        // images_dir and avatar_uploads_dir: read from the game's settings at each request, like game_build and the webhooks (Alerts read game.Cfg when they send)
+        var (images, uploads) = (Path.Combine(tmp, "images2"), Path.Combine(tmp, "uploads2"));
+        Directory.CreateDirectory(Path.Combine(uploads, "242"));
+        Directory.CreateDirectory(images);
+        byte[] other = [.. Picture, 1], jpeg = [255, 216, 255, 1];
+        File.WriteAllBytes(Path.Combine(images, $"avatar-{Avatar}.png"), other);
+        File.WriteAllBytes(Path.Combine(uploads, "242", "77.jpg"), jpeg);
+        Write($$"""{"game_build": 4242, "upload_account_files": 3, "link_discord": "https://discord.test/invite", "web_host": "elsewhere.test", "images_dir": {{JsonValue.Create(images).ToJsonString()}}, "avatar_uploads_dir": {{JsonValue.Create(uploads).ToJsonString()}}}""");
         watch.Check();
+        Assert.Equal(other, (await Fetch(Canonical, "GET", $"/media/avatar/256/{Avatar}.png")).Body);
+        Assert.Equal(jpeg, (await Fetch(Canonical, "GET", "/media/avatar/uploads/thumb/242x242/77.jpg")).Body);
         Assert.Equal("""{"build": 4242}""", (await Fetch("web.test", "GET", "/stats/game")).Text);  // read from the game's settings at each request
         Assert.Equal(3, ((Uploads)server.Services.GetService(typeof(Uploads))!).AccountFiles);  // set again from the new settings
         Assert.Equal("https://discord.test/invite", (string?)game.Cfg["link_discord"]);
         Assert.Equal("web.test", (string?)game.Cfg["web_host"]);  // a host only a restart takes
         Assert.Contains("web_host: changed, needs a restart", log);
         Assert.Contains($"game_build: changed, read from {file}", log);
+        Assert.Contains("4242", state.SettingsStart);  // the settings version a kill records: the values in force
+        Assert.DoesNotContain("elsewhere.test", state.SettingsStart);
+
+        var pages = game.PageTexts;
+        Write($$"""{"page_texts_dir": {{JsonValue.Create(images).ToJsonString()}}}""");
+        watch.Check();
+        Assert.NotSame(pages, game.PageTexts);  // the in-game page's texts: read from the game at each request
     }
 
     [Fact]

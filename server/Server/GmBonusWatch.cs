@@ -60,6 +60,9 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
                 {
                     Log($"{key}: changed, needs a restart");
                     if (kept.TryGetPropertyValue(key, out var value) && kept.Remove(key)) cfg[key] = value;
+                    else cfg.Remove(key);
+                    if (start.Raw![key] is { } was) root[key] = was.DeepClone();  // the text the settings version is made from holds the values in force
+                    else root.Remove(key);
                 }
             }
             var directHost = (string?)start.Cfg["game_direct_host"];
