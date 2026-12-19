@@ -135,6 +135,18 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofeul nu se oferă: a fost atins un nivel mai înalt</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} doborâri</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Fiecare doborâre este judecată după muniția permisă pentru specia respectivă.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Găsește cadourile!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Pe rezervațiile evenimentului sunt cadouri. Ia unul și plătește pe loc, în funcție de culoare.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Comunitate: {0} cadouri găsite - încă {1} până la următorul cadou</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Toate cadourile sunt deblocate!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Cadourile tale: {0} din {1} - încă {2} ca să primești o parte din cadouri</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Cadourile tale: {0} - primești fiecare cadou pe care comunitatea îl deblochează!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Cadourile deblocate se adaugă în inventarul tău cât timp vânezi; jocul afișează un mesaj când sosește unul.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Blocat</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Următorul</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Deblocat</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Primit</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Fiecare vânător cu {0} cadouri proprii primește fiecare cadou pe care comunitatea îl deblochează.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Vânează Christmas Reindeer în Hemmeldal, singur sau cu prietenii. Fiecare ren contează pentru toată comunitatea. Atinge {0} reni ca să te califici pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunitate: {0} reni - încă {1} până la nivelul următor</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Doboară cât mai mulți reni de Crăciun!</value></data>

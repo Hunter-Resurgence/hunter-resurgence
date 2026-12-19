@@ -135,6 +135,18 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofej se neuděluje: byla dosažena vyšší úroveň</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} úlovků</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Každý úlovek se posuzuje podle munice povolené pro daný druh.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Najdi dárky!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na rezervacích události leží dárky. Seber jeden a hned vyplatí podle barvy.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Komunita: nalezeno {0} dárků - do dalšího dárku zbývá {1}</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Všechny dárky jsou odemčeny!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvé dárky: {0} z {1} - ještě {2}, abys získal podíl na dárcích</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Tvé dárky: {0} - máš podíl na každém dárku, který komunita odemkne!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odemčené dárky se ti přidají do inventáře, když lovíš; hra ti zobrazí zprávu, až jeden dorazí.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Zamčeno</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Další</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odemčeno</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Obdrženo</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Každý lovec s {0} vlastními dárky dostane každý dárek, který komunita odemkne.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Lov Christmas Reindeer na rezervaci Hemmeldal, sám nebo s přáteli: každý sob se počítá celé komunitě. Kdo uloví {0} sobů, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Komunita: {0} sobů - {1} do další úrovně</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Ulov co nejvíc vánočních sobů!</value></data>

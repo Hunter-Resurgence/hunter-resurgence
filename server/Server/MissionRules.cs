@@ -115,6 +115,7 @@ public sealed partial class State
         Check.Spawn => $"spawn {t.Herd} {SpeciesNames(t.Ids!)} near ({Num(t.X)}, {Num(t.Z)}) m",
         Check.EachSpecies => $"footprints of each of {SpeciesNames(t.Ids!)} within {t.Radius} m of ({Num(t.X)}, {Num(t.Z)})",
         Check.Species => "species: " + SpeciesNames(t.Ids!),
+        Check.Pickup => DescribePresents(t),
         Check.Clue => "clues: " + (t.Ids!.Count == 0 ? "any" : Names(t.Ids.Select(i => ((ClueKind)i).ToString().ToLowerInvariant()))) + " x" + Num(Math.Max(t.Min, 1)),
         Check.Coat => "coat: " + CoatWords(t.Ids!, animals ?? []),
         Check.NotCoat => "not coat: " + CoatWords(t.Ids!, animals ?? []),

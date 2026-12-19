@@ -442,6 +442,40 @@ public sealed class Store
             PRIMARY KEY (event, account_id)) WITHOUT ROWID;
         """;
 
+    /// <summary>An older server (after a rollback) moves an account's hunts to its new id in a restore but knows nothing of the present tables: their rows stay under the old id, which no account has any more or a new one has taken.
+    /// The hunt (`present_hunts.hunt`, `present_pickups.hunt`) is the global expedition id, so its owner now says where the rows belong: they move there, and the gifts (`present_prizes`, no hunt) of an old id that has no hunt of its own left
+    /// go with them. What has no owner is dropped by the caller.</summary>
+    static void MovePresentsOfMovedAccounts(Db con)
+    {
+        // ponytail: statements over two accounts' rows (`Unchecked`: Db refuses a per-player table without `$a`); the ids are numbers read from the database
+        var moves = con.UncheckedRows("SELECT DISTINCT h.account_id, e.account_id FROM present_hunts h JOIN expeditions e ON e.id = h.hunt WHERE e.account_id <> h.account_id")
+            .Select(r => (From: (long)r[0], To: (long)r[1])).ToList();
+        foreach (var (from, to) in moves)
+        {
+            foreach (var table in new[] { "present_hunts", "present_pickups" })
+                con.Unchecked($"UPDATE OR IGNORE {table} SET account_id = {to} WHERE account_id = {from} AND hunt IN (SELECT id FROM expeditions WHERE account_id = {to})");
+            if (con.UncheckedRows($"SELECT 1 FROM present_hunts WHERE account_id = {from}").Count == 0)
+                con.Unchecked($"UPDATE OR IGNORE present_prizes SET account_id = {to} WHERE account_id = {from}");
+        }
+    }
+
+    // #1977, the Christmas presents (docs/server.md, "Presents"): `present_hunts` the hunts whose connect placed an event's presents (a pickup pays only in one, by the `event` it recorded), `present_pickups` one row per pickup the server judged
+    // (`collectable` the game's id, type and place of the pickup, so a resend in another hunt is the same row; `event_id` its first event row, which the missions and the community total read), `present_prizes` the gift of each tier item an account
+    // was given (a second pass gives nothing; `gm` the gm$ of an item it paid back instead, which a restore that keeps the wallet keeps). `event` is the event's name and the year of its start (`christmas@2026`). Shared, not in PlayerTables; every start and guarded
+    // by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `bug_bounty`: an older server after a rollback does not know the tables, and its restore that gives an account another user id would fail at commit on rows that stay with the old
+    // id; a start moves the rows an older server's restore left under the old id to the account that owns their hunt now (`MovePresentsOfMovedAccounts`) and drops those with no owner, `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
+    const string PresentTables = """
+        CREATE TABLE IF NOT EXISTS present_hunts (
+            account_id INTEGER NOT NULL, hunt INTEGER NOT NULL, event TEXT NOT NULL, PRIMARY KEY (account_id, hunt)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS present_pickups (
+            account_id INTEGER NOT NULL, hunt INTEGER NOT NULL, collectable TEXT NOT NULL, event TEXT NOT NULL, type INTEGER NOT NULL, event_id INTEGER NOT NULL,
+            PRIMARY KEY (account_id, event, collectable)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS present_pickups_event ON present_pickups (event, account_id);
+        CREATE TABLE IF NOT EXISTS present_prizes (
+            event TEXT NOT NULL, account_id INTEGER NOT NULL, level INTEGER NOT NULL, item INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (event, account_id, level, item)) WITHOUT ROWID;
+        """;
+
     // #1976: the kills (kill 0: the whole account) the operator took off a competition's board (`admin competition-void`), and the places `admin competition-prizes --apply` paid (one row each, so a second run gives nothing;
     // no foreign key: the record stays when the winner's account is deleted, so the place is never paid again). Shared, not in PlayerTables
     const string CompetitionTables = $"""
@@ -1019,6 +1053,10 @@ public sealed class Store
         con.Script(CompetitionTables);  // #1976, the same
         con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
         con.Script(MissionRewards);  // #1356, the same
+        con.Script(PresentTables);  // #1977, the same
+        MovePresentsOfMovedAccounts(con);
+        foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+            con.Exec($"DELETE FROM {table} WHERE account_id NOT IN (SELECT id FROM accounts)");
         con.Script(RestoreKeeps);  // #1473, the same
         con.Script(BundleSharesTable);  // #1729, the same
         con.Script(PictureVersionsTable);  // #1876, the same
@@ -1404,6 +1442,8 @@ public sealed class Store
         con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)
         con.Exec("UPDATE OR REPLACE account_ips SET account_id = -account_id WHERE account_id = ?", id);  // what stays is evidence, not the account's: under a negative id, so that a restore that takes this user id later does not inherit it
         con.Exec("DELETE FROM bundle_share_payments WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+            con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
         Aggregates.Rebuild(con, id);  // no account: its aggregate rows go

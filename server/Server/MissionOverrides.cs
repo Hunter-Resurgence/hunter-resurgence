@@ -148,7 +148,8 @@ public sealed partial class State
             "harvest" => Kind.Harvest,
             "spot" => Kind.Spot,
             "track" => Kind.Track,
-            _ => throw new InvalidDataException($"\"{rest[0]}\" is no kind of rule the file sets: harvest, spot, track or arrive"),
+            "pickup" => Kind.Pickup,
+            _ => throw new InvalidDataException($"\"{rest[0]}\" is no kind of rule the file sets: harvest, spot, track, pickup or arrive"),
         };
         if (rest.Count(p => p is "male" or "female") > 1 || rest.Count(p => p.StartsWith("species: ", StringComparison.Ordinal)) > 1 || rest.Count(p => p == "together") > 1)
             throw new InvalidDataException("a gender, a species or \"together\" is given twice");
@@ -192,15 +193,18 @@ public sealed partial class State
         Check[]? only = kind switch
         {
             Kind.Spot => [Check.Stand, Check.Reserve, Check.Place, Check.Named, Check.Spawn, Check.Species, Check.Coat, Check.NotCoat, Check.Different],
+            Kind.Pickup => [Check.Pickup],
             Kind.Track => [Check.Clue, Check.Reserve, Check.Place, Check.Species, Check.Coat, Check.NotCoat, Check.Different, Check.EachSpecies, Check.Spawn, Check.Within, Check.Each],  // `3 tracks from a <species>` counted over the hunt: `in the hunt: 3`
             _ => null,
         };
-        if (tests.FirstOrDefault(t => only is null ? t.Check is Check.Clue or Check.Different or Check.EachSpecies : !only.Contains(t.Check)) is { } wrong)
+        if (tests.FirstOrDefault(t => only is null ? t.Check is Check.Clue or Check.Different or Check.EachSpecies or Check.Pickup : !only.Contains(t.Check)) is { } wrong)
             throw new InvalidDataException($"a {rest[0]} rule cannot check \"{Describe(wrong)}\"");
         if (tests.Count(t => t.Check == Check.Spawn) > 1 || tests.Any(t => t.Check == Check.Spawn) && tests.Any(t => t.Check == Check.Named))
             throw new InvalidDataException("a rule has one \"spawn\" and no \"named animal\"");
         if (kind == Kind.Track && tests.Count(t => t.Check == Check.Clue) != 1)
             throw new InvalidDataException("a track rule has one clues condition");
+        if (kind == Kind.Pickup && tests.Count(t => t.Check == Check.Pickup) != 1)
+            throw new InvalidDataException("a pickup rule has one presents condition");
         return new Rule(kind, speciesId, gender, ordered, string.Join("; ", parts), [.. tests.OrderBy(t => IsSequence(t.Check))], After: after, Together: rest.Contains("together"));  // a sequence last, as the reader puts it
     }
 
@@ -223,6 +227,7 @@ public sealed partial class State
             _ when EachFootprint.Match(part) is { Success: true } each =>
                 new(Check.EachSpecies, Coordinate(each.Groups["x"].Value), Coordinate(each.Groups["z"].Value),
                     Ids: [.. SpeciesIn(each.Groups["s"].Value)], Count: Whole(each.Groups["r"].Value, 1, MaxRadius, "a radius in metres")),
+            "presents" => PresentsIn(value),
             "weapon" => WeaponsIn(value),
             "ammunition" => new(Check.Ammo, Ids: ItemsIn(value, 3, "ammunition")),
             "not ammunition" => new(Check.NotAmmo, Ids: ItemsIn(value, 3, "ammunition")),

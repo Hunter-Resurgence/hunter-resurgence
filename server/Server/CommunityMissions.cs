@@ -110,6 +110,7 @@ public sealed partial class State
         var contributors = con.Rows("SELECT a.handle, SUM(p.count) AS n FROM community_progress p JOIN accounts a ON a.id = p.account_id"
                                     + " WHERE p.event = ? AND a.banned = 0 GROUP BY p.account_id ORDER BY n DESC, a.handle LIMIT 10", e.Name)
             .Select(r => new JsonObject { ["handle"] = (string)r[0], ["count"] = (long)r[1] }).ToList();
+        var presents = PresentsPanel(con, e);
         con.Commit();
         lap?.Invoke("missions");
         var available = Available(rows).Select(m => m.Id).ToHashSet();
@@ -136,7 +137,7 @@ public sealed partial class State
             ["start"] = e.Start.ToUnixTimeSeconds(), ["end"] = e.End.ToUnixTimeSeconds(),
             ["community"] = new JsonArray([.. shared]), ["contributors"] = new JsonArray([.. contributors]),
             ["missions"] = new JsonArray([.. personal]), ["items"] = new JsonArray([.. storeItems]),
-            ["campaign"] = campaign, ["competitions"] = CompetitionsPanel(account, site), ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
+            ["campaign"] = campaign, ["presents"] = presents, ["competitions"] = CompetitionsPanel(account, site), ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
         };
     }
 }

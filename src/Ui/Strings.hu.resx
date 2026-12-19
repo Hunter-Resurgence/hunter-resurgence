@@ -135,6 +135,18 @@
   <data name="Events.TierReplaced" xml:space="preserve"><value>a trófea nem jár: magasabb szintet értek el</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} zsákmány</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Minden zsákmányt az adott faj saját megengedett lőszere alapján bírálunk el.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Találd meg az ajándékokat!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Az esemény vadászterületein ajándékok hevernek. Szedj fel egyet, és azonnal fizet, szín szerint.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Közösség: {0} ajándék megtalálva - még {1} a következő ajándékig</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Minden ajándék feloldva!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ajándékaid: {0} / {1} - még {2}, hogy részesülj az ajándékokból</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Ajándékaid: {0} - minden ajándékból részesülsz, amelyet a közösség feloldott!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>A feloldott ajándékok vadászat közben kerülnek a készletedbe; a játék üzenetet mutat, amikor egy megérkezik.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Zárolva</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Következő</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Feloldva</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Megkapva</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Minden vadász, akinek {0} saját ajándéka van, megkap minden ajándékot, amelyet a közösség feloldott.</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Vadássz Christmas Reindeer rénszarvasokra a Hemmeldal rezervátumban, egyedül vagy barátokkal. Minden rénszarvas az egész közösségnek számít. Érj el {0} rénszarvast, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Közösség: {0} rénszarvas - még {1} a következő szintig</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Ejts el minél több karácsonyi rénszarvast!</value></data>

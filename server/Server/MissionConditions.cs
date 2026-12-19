@@ -14,7 +14,7 @@ public sealed partial class State
     enum Check
     {
         Weapon, Ammo, NotAmmo, Permitted, OneShot, Organ, OrganOnly, OrganAvoid, Value, Distance, Weight, Score, Points, State, NotState, FirstState, Pose, Stand, Scope, NoScope, Reserve, Named, Species, Clue, Coat, NotCoat,
-        Beard, Spurs, Tusks, Place, Within, Each, SameShot, Different, EachSpecies, Spawn
+        Beard, Spurs, Tusks, Place, Within, Each, SameShot, Different, EachSpecies, Spawn, Pickup
     }
 
     /// <summary>One condition. `Min` and `Max` bound a number (an open bound is the next number up or down); `Ids` are the accepted ids (species, weapon, ammunition, sight,

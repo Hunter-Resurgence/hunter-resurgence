@@ -164,9 +164,20 @@ public sealed record CampaignBoard(int? Rank, CampaignRow[] Rows);
 /// <summary>The hog campaign of an event: <c>Qualify</c> hogs make a hunter qualify, <c>Own</c> are the player's, <c>Community</c> all hunters'.</summary>
 public sealed record EventCampaign(int Qualify, int Own, bool Qualified, int Community, CampaignTier[] Tiers, CampaignBoard Leaderboard, DateTimeOffset Ends);
 
-/// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c> is null for an event without one.</summary>
+public sealed record PresentItem(int Id, string Name);
+
+/// <summary>What a present of one colour pays: <c>Gm</c> gm$ and <c>Em</c> em$ (0: none).</summary>
+public sealed record PresentType(string Colour, int Gm, int Em);
+
+/// <summary>A gift of the community: <c>Min</c> presents found by all hunters open it, <c>Reached</c> says they have, <c>Given</c> that the player has had it.</summary>
+public sealed record PresentTier(int Level, int Min, bool Reached, bool Given, PresentItem[] Items);
+
+/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; every pickup counts.</summary>
+public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, PresentType[] Types, PresentTier[] Tiers);
+
+/// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c> and <c>Presents</c> are null for an event without one.</summary>
 public sealed record ServerEventPanel(string? Name, string? Title, long Start, long End, ServerEventMission[]? Missions, ServerEventItem[]? Items, EventCampaign? Campaign = null, string? Banner = null, string? Background = null,
-    ServerEventCompetition[]? Competitions = null);
+    EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null);
 /// <summary>An item of <see cref="ServerAccountApi.Inventory"/>: <c>Guid</c> names the copy; <c>Units</c> is null for an item that is not counted; <c>Category</c> and <c>CategoryName</c> are the store's sub-category, "" for none; <c>Slot</c> is above 0 when <c>Equipped</c>; <c>Expires</c> is unix seconds, 0 for an unlimited license, null for none;
 /// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold.</summary>
 public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null);
