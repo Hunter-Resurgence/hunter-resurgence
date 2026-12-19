@@ -21,6 +21,9 @@ const string AdminUsage = """
     admin event list | admin event add <name> <start> <end> [--kind seasonal] writes the events log (the periods that changed what a hunt paid or how it was played): a gm$ or mission bonus is written by the server when its setting starts, add a period without a money bonus (a seasonal event) with add;
     <start> and <end> are ISO times, no zone means UTC; list prints one line per event.
     admin event-prizes [--apply] after the end of the event of settings.json that has a campaign (docs/server.md#seasonal-events): every account that plays events and made at least the campaign's `qualify` of its animals gets the em$ of every tier the community reached and the lantern trophy of the highest one, once. It refuses before the end; without --apply it only lists the accounts, the em$ and the trophy.
+    admin competition-prizes [--apply] pays the places of every competition of settings.json that has ended (docs/server.md#competitions): each prize place with a hunter on the board gets its em$ and gm$ (wallet row `<name> prize`), its trophy and an inbox message, once. It refuses a competition before its end; without --apply it only lists the winners and each kill that made their value (for review: weapon, ammunition, distance, hits, flags). Stop the server and take a backup before --apply.
+    admin competition-void <competition id> <account: user id or handle> [--kill <kill id>] [reason] takes one kill of the account, or without --kill the account, off the competition's board at once and for good.
+    admin competition-check <db file> works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file): the state starts on it with the competitions of settings.json (and fills `competition_entries` when they changed), then compares the table with the rows made again from every account's harvests, prints the lines that differ and the time of a fill, and exits 1 when any differ.
     admin mission-rewards [--apply] gives the items and the trophy of the event missions (docs/server.md#missions) that an account completed before the server gave them, once each (a restored completion is skipped); a mission completed since is already recorded and gets nothing more. Without --apply it only lists them.
     admin sales lists the store sales of settings.json (docs/server.md#store-sales): each sale, then its current and its next period with the items (and bundles) on sale in it and what each costs then, so the picks of a random sale can be read before it starts. Nothing is written.
     admin referral list [--account <id or handle>] lists the recruiters with their code, their recruits (hours and hunterscore since the entry of 'referral' in settings.json, and the state: waiting, qualified over the weekly cap, paid, dropped) and the tiers and Discord milestones reached (docs/server.md#referrals); with --account, that account as recruiter and as recruit. Nothing is written.
@@ -649,6 +652,65 @@ void Admin(string[] a)
         var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
         if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
         foreach (var line in loaded.EventPrizes(a.Contains("--apply"))) Console.WriteLine(line);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "competition-prizes")
+    {
+        if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
+        var applyPrizes = a.Contains("--apply");
+        State? loaded;
+        // the dry run is safe on the live database: nothing is created, migrated or filled (loading may write the missing bonus-period row the server itself would write), and it is read-only from the prize step on
+        try { loaded = applyPrizes ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
+        if (!applyPrizes)
+        {
+            using (var con = loaded.Store.Open())
+                if (con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('competition_entries', 'competition_prizes')") is not 2L)
+                {
+                    Die("the database has no competition tables yet: start the server once with this version (it creates and fills them), then run the dry run again");
+                    return;
+                }
+            loaded.Store.ReadOnly();
+        }
+        foreach (var line in loaded.CompetitionPrizes(applyPrizes)) Console.WriteLine(line);
+        return;
+    }
+    if (a is ["competition-void", var voidCompetition, var voidWho, .. var voidRest])
+    {
+        long? voidKill = null;
+        if (voidRest is ["--kill", var killText, ..])
+        {
+            if (!long.TryParse(killText, out var k) || k <= 0) { Die(AdminUsage); return; }
+            (voidKill, voidRest) = (k, voidRest[2..]);
+        }
+        if (!long.TryParse(voidCompetition, out var competitionId)) { Die(AdminUsage); return; }
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to open the accounts with"); return; }
+        var (voided, voidLine) = loaded.CompetitionVoid(competitionId, voidWho, voidKill, string.Join(' ', voidRest));
+        if (!voided) { Die(voidLine); return; }
+        Console.WriteLine(voidLine);
+        return;
+    }
+    if (a is ["competition-check", var checkDb])
+    {
+        if (!File.Exists(checkDb)) { Die($"no database at {checkDb}"); return; }
+        var scratch = Directory.CreateTempSubdirectory("competition-check").FullName;
+        var different = 0;
+        try
+        {
+            File.Copy(checkDb, Path.Combine(scratch, "state.db"));
+            var loaded = Replay.LoadState(settings.Cfg, scratch, upkeep: false);
+            if (loaded == null) { Console.Error.WriteLine("no connect sample in the install: nothing to open the copy with"); different = 1; }
+            else different = CompetitionCheck.Run(loaded, Console.Out);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(scratch, true);
+        }
+        if (different != 0) CliHooks.Exit(1);
         return;
     }
     if (a.Length > 0 && a[0] == "mission-rewards")
