@@ -288,7 +288,8 @@ public class InventoryTests : StateTestBase
         Hb(O("""{"event": 7, "individual": 81, "species": 41, "gender": 1, "weight_grams": 64350, "texture": 1}"""),
            O("""{"event": 3, "individual": 81, "extended_species": 41, "base_texture": "dall_sheep_dif.dds", "fur_texture": "", "scale": 1, "trophy_integrity": 91250}"""));
         using (var con = state.Store.Open(ME)) con.Exec("UPDATE harvests SET body = json_set(body, '$.texture_id', 1) WHERE account_id = $a");  // as stored before the remap
-        Assert.Equal(1, (int)Reply(state.HarvestReply(ME, 1)!)["texture_id"]!);
+        var reopened = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES);  // same db: a start must not recount
+        Assert.Equal(1, (int)Reply(reopened.HarvestReply(ME, 1)!)["texture_id"]!);
     }
 
     [Fact]
