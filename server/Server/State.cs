@@ -2634,10 +2634,13 @@ public sealed partial class State
                 gms += Convert.ToInt64(amount);
             }
             if (!dryRun && changed.Count > 0)
+            {
                 Aggregates.Rebuild(con, id);
+                Store.RotateCardToken(con);  // the share link's card shows the kill's score: no copy of the old one is asked for from this commit on
+            }
             con.Commit();
-            if (!dryRun && changed.Count > 0 && TryDropCardCopies(id) is { } dropFailure)
-                Console.Error.WriteLine(dropFailure);  // the share link's card shows the kill's score: drawn again from the new one; the rescore is committed, the run goes on
+            if (!dryRun && changed.Count > 0 && TrySweepCards(id) is { } sweepFailure)
+                Console.Error.WriteLine(sweepFailure);  // the rescore is committed and its cards invalid: the run goes on
             result.Add((id, changed.Count, paid, gms, changed));
         }
         return result;

@@ -102,6 +102,7 @@ public sealed partial class State
     {
         var stale = StaleNames(con);
         con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
+        Store.RotateCardToken(con);  // the cards of the pictures that went (and of the kills a revoke takes) are asked for no more, from this commit on
         return new([], stale, "", true);
     }
 
@@ -113,6 +114,7 @@ public sealed partial class State
     {
         var stale = replace ? StaleNames(con) : [];
         if (replace) con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
+        Store.RotateCardToken(con);  // a restore changes the pictures and the kills a card is made of: the copies of before are asked for no more, from this commit on
         var have = hashes.Have;
         var media = MediaByPath(read);
         var files = new List<(string, string, bool)>();
@@ -200,12 +202,12 @@ public sealed partial class State
             {
                 con.Begin();
                 foreach (var (id, saved) in updates) con.Exec("UPDATE photos SET saved = ? WHERE account_id = $a AND id = ?", saved, id);
+                if (updates.Count > 0) Store.RotateCardToken(con);  // a picture's saved kill decides whether it has a card and what it shows: the copies of before are asked for no more, from this commit on
                 if (profile is { } p) PlayerRows.SetExtra(con, p.Path, p.Body);
                 con.Commit();
             }
-            // a picture's saved kill decides whether it has a card, and what the card shows: the drawn copies (#1962) are dropped with it
-            var dropFailure = updates.Count > 0 ? TryDropCardCopies(account) : null;
-            lines.Add($"{account} {(string)Store.AccountJson(account)["handle"]!} {updates.Count} of {total} gallery pictures updated" + (profile is null ? "" : ", profile background restored") + (dropFailure is null ? "" : $"; {dropFailure}"));
+            var sweepFailure = updates.Count > 0 ? TrySweepCards(account) : null;  // the drawn copies (#1962) of before are cleaned from the store
+            lines.Add($"{account} {(string)Store.AccountJson(account)["handle"]!} {updates.Count} of {total} gallery pictures updated" + (profile is null ? "" : ", profile background restored") + (sweepFailure is null ? "" : $"; {sweepFailure}"));
         }
         return lines;
     }
@@ -213,24 +215,16 @@ public sealed partial class State
     /// <summary>After the restore's commit: with Replace, remove the pictures of the restore before (the stale gallery files, every kill and image file); then read each stored file from the backup zip, or from
     /// the zip of fetched pictures beside it (<see cref="Restorer.PicturesZip"/>), into the account's pictures; without Replace nothing of the account's is removed.
     /// One entry at a time is held in memory (the store takes whole byte arrays), read from the stream and capped at <see cref="Limits.EntryBytes"/> of real bytes: the size the entry's header
-    /// declares is the uploader's and is never used to size a buffer. An entry over the cap throws <see cref="InvalidDataException"/> (the reader refused such a zip already).</summary>
-    internal void Unpack(long account, string? zipPath, string? linksPath, Unpacking u)
+    /// declares is the uploader's and is never used to size a buffer. An entry over the cap throws <see cref="InvalidDataException"/> (the reader refused such a zip already). Returns a warning when the drawn card copies (#1962) of the account could not be swept from the store (the restore itself went through; null: swept).</summary>
+    internal string? Unpack(long account, string? zipPath, string? linksPath, Unpacking u)
     {
         lock (PhotoLock(account))  // a delete of the account holds it around its picture passes (see Uploads.Delete)
         {
-            if (!Store.AccountExists(account)) return;  // deleted since the restore committed: nothing is written for it
-            Exception? cardFailure = null;
+            if (!Store.AccountExists(account)) return null;  // deleted since the restore committed: nothing is written for it
+            string? cleanup = null;
             if (u.Replace)
             {
-                // the drawn copies (#1962) of the pictures that go: the account's copies are dropped (a failure is held until the pictures are restored, and then thrown: the copies are asked for by nobody, `admin card-copies` removes them)
-                try
-                {
-                    DropCardCopies(account);
-                }
-                catch (Exception e)
-                {
-                    cardFailure = e;
-                }
+                cleanup = TrySweepCards(account);  // the drawn copies (#1962): their token was replaced in the restore's transaction, so this is cleanup only and never stops the restore
                 foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
                     Photos.Delete(account, name);
                 foreach (var folder in StoredFolders)
@@ -239,10 +233,7 @@ public sealed partial class State
                 Photos.Delete(account, ImportedAvatar);
             }
             if (u.Files.Count == 0)
-            {
-                if (cardFailure is not null) ExceptionDispatchInfo.Throw(cardFailure);
-                return;
-            }
+                return cleanup;
             using var zip = u.Files.Any(f => !f.Linked) ? ZipFile.OpenRead(zipPath!) : null;
             using var linked = u.Files.Any(f => f.Linked) ? ZipFile.OpenRead(linksPath!) : null;
             foreach (var (name, entry, link) in u.Files)
@@ -259,7 +250,7 @@ public sealed partial class State
                 }
                 Photos.Write(account, name, held.ToArray());
             }
-            if (cardFailure is not null) ExceptionDispatchInfo.Throw(cardFailure);
+            return cleanup;
         }
     }
 
@@ -274,14 +265,15 @@ public sealed partial class State
         lock (PhotoLock(first))
             lock (PhotoLock(second))  // lower id first: two moves in opposite directions cannot wait on each other
             {
+                Store.RotateCardToken(to);  // the pictures that arrive change what its cards are of (the other id has no account any more)
                 try
                 {
                     MoveUnderLock(from, to);
                 }
                 finally
                 {
-                    // the drawn copies (#1962) are not moved: the pictures change owner, so both folders are dropped, whether the move went through or not; a store failure is the note returned, it never stops the restore
-                    cardNote = string.Join(" ", new[] { TryDropCardCopies(from), TryDropCardCopies(to) }.OfType<string>()) is { Length: > 0 } note ? note : null;
+                    // the drawn copies (#1962) are not moved: both folders are swept, whether the move went through or not; a store failure is the note returned, it never stops the restore
+                    cardNote = string.Join(" ", new[] { TrySweepCards(from), TrySweepCards(to) }.OfType<string>()) is { Length: > 0 } note ? note : null;
                 }
             }
         return cardNote;

@@ -1308,11 +1308,17 @@ public sealed class Store
     /// whose copies were drawn from the facts of that state (every change of them rotates it), never a token that later facts used.</summary>
     public string RotateCardToken(long id)
     {
-        var token = Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
         using var con = Open();
+        var token = NewCardToken();
         con.Exec("UPDATE accounts SET card_token = ? WHERE id = ?", token, id);
         return token;
     }
+
+    /// <summary>The same inside the transaction of a command that changes what a card shows (a kill, its score, a picture's kill): the old token and the change end together, so no stop in between leaves a card of the old facts asked for.
+    /// `con` is the account's (`$a`).</summary>
+    public void RotateCardToken(Db con) => con.Exec("UPDATE accounts SET card_token = ? WHERE id = $a", NewCardToken());
+
+    static string NewCardToken() => Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
 
     /// <summary>Keeps the account's card; null goes back to the default one. The one place a card is written: whatever caches a drawn copy of it drops it here.</summary>
     public void SetHarvestCard(long id, HarvestCardSettings? card)

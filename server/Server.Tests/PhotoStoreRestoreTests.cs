@@ -109,6 +109,45 @@ public class PhotoStoreRestoreTests : StateTestBase
     }
 
     [Fact]
+    public void ARestoreWithReplaceStillSucceedsWhenOnlyTheCardFolderCannotBeSweptAndTheOldCardsAreNoLongerAsked()
+    {
+        Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
+        long restored;
+        using (var con = state.Store.Open(1001))
+            restored = (long)con.Scalar("SELECT MIN(id) FROM photos WHERE account_id = $a AND saved IS NOT NULL")!;
+        Copy(1001, restored);
+        var token = state.Store.CardToken(1001);
+        photos.Fail(nameof(MemoryPhotoStore.DeleteAccount), new IOException("bucket down"));  // the originals are deleted one by one: only the folder sweep calls this
+        var other = TestZip.Own("\"ems\":1.0,\"gms\":2.0")
+            .Gallery("""[{"id":60,"type":2,"url":"https://photos.example/p/d.jpg","thumbnail":"","label":"","animal":""}]""").Media("photos/photos.example_p_d.jpg", TestZip.Jpeg("d"));
+        var result = Restorer.Import(state, Zip(other, "again.zip"), null, tmp);
+        Assert.Contains("card copies of account 1001 could not be removed", result.Report);
+        Assert.NotEqual(token, state.Store.CardToken(1001));  // changed in the restore's transaction
+        Assert.Single(Names(1001), n => n.EndsWith(".jpg"));  // the new picture is in
+        photos.Heal(nameof(MemoryPhotoStore.DeleteAccount));
+    }
+
+    [Fact]
+    public void ARevokeStillGoesThroughWhenOnlyTheCardFolderCannotBeSwept()
+    {
+        Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);
+        Copy(1001, 1);
+        var token = state.Store.CardToken(1001);
+        State.Unpacking plan;
+        using (var con = state.Store.Open(1001))
+        {
+            con.Begin();
+            plan = state.DropRestoredPictures(con);
+            con.Commit();
+        }
+        photos.Fail(nameof(MemoryPhotoStore.DeleteAccount), new IOException("bucket down"));
+        var warning = state.Unpack(1001, null, null, plan);  // what Claims.Revoke calls after its commit
+        Assert.Contains("1001", warning);
+        Assert.NotEqual(token, state.Store.CardToken(1001));
+        Assert.Empty(Names(1001));  // the restored pictures are gone
+    }
+
+    [Fact]
     public void AnAdoptionDropsTheCopiesOfBothIdsAndAFailureOfTheSweepIsANoteNotAnException()
     {
         Restorer.Import(state, Zip(TestZip.Own().Pictures()), null, tmp);

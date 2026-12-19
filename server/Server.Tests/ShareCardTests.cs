@@ -170,11 +170,8 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         Assert.True(PixelAt(bottomLeft, 60, 860).Red < 120);
         Assert.InRange(PixelAt(topRight, 60, 860).Red, 198, 202);  // nothing bottom left any more
         Assert.True(PixelAt(topRight, 1560, 40).Red > 240, "the white box, top right");
-        Assert.Equal(2, Copies().Length);  // the old copy is asked for by nobody (the key is in its name) until a drop, which the settings' endpoint makes, sweeps it
-        state.DropCardCopies(ME);
-        Assert.Empty(Copies());
-        Assert.Equal(200, (await Get(changed!)).Status);
-        Assert.Single(Copies());
+        Assert.Single(Copies());  // the old copy was retired when the new one was stored
+        Assert.DoesNotContain(copy, Copies());
     }
 
     [Fact]
@@ -365,9 +362,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         Assert.True(memory.Calls("Read") > reads);
         memory.Heal("Write");
         Assert.Equal(200, (await Get(link)).Status);
-        Assert.Equal(2, Copies().Length);
-        Assert.Equal(2, state.DropCardCopies(ME));  // the sweep takes the old one with the new one
-        Assert.Empty(Copies());
+        Assert.NotEqual(old, Assert.Single(Copies()));  // the new copy stored under the new token took the old one with it
     }
 
     [Fact]
@@ -408,6 +403,86 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         Assert.Equal(0, state.DropCardCopies(0));
         Assert.Equal(0, state.DropCardCopies(-5));
         Assert.NotNull(memory.Read(0, "9-2.jpg"));
+    }
+
+    [Fact]
+    public async Task ChangingTheRenderedInputsOverAndOverKeepsOneCopyAPictureAndLanguage()
+    {
+        var photo = Photo(Picture());
+        var settings = new[] { "top-right", "bottom-right", "top-band", "bottom-band", "top-left", "bottom-left" };
+        for (var i = 0; i < 12; i++)
+        {
+            switch (i % 4)
+            {
+                case 0: state.Store.SetUsesImperial(ME, i % 8 == 0); break;
+                case 1: state.Store.SetTimeZone(ME, $"Etc/GMT+{i}"); break;  // a zone name of the right shape: the list of zones is not bounded by the server
+                case 2: state.Store.SetDateFormat(ME, Store.DateFormats[i % 3]); break;
+                default: state.Store.SetHarvestCard(ME, HarvestCardSettings.Default with { Place = settings[i / 2 % 6] }); break;
+            }
+            using (var con = state.Store.Open())
+                con.Exec("UPDATE accounts SET handle = ? WHERE id = ?", $"renamed{i}", ME);
+            Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+            Assert.Single(Copies());  // the copy of the key before went when this one was stored
+        }
+        Assert.Equal(200, (await Get(CardLink(photo, "fr")!)).Status);
+        Assert.Equal(2, Copies().Length);  // one a language
+    }
+
+    [Fact]
+    public async Task ADrawThatWaitedForItsTurnKeepsTheInputsItsKeyWasMadeFromAndTheLinkOfTheNewInputsDrawsItsOwn()
+    {
+        var photo = Photo(Picture());
+        var old = CardLink(photo)!;
+        Task<Reply> pending;
+        using (var turns = new Turns())
+        {
+            pending = Get(old);
+            await Until(() => HarvestCardPainter.Waiting == 1);
+            using (var con = state.Store.Open())
+                con.Exec("UPDATE accounts SET handle = 'someone-else' WHERE id = ?", ME);  // while it waits
+            turns.Release();
+        }
+        Assert.Equal(200, (await pending).Status);
+        var copy = Assert.Single(Copies());
+        Assert.Contains(old.Split('-')[^1][..8], copy);  // named by the key of the inputs it was drawn from: the old handle's
+        Assert.Equal(302, (await Get(old)).Status);
+        Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
+        Assert.Single(Copies());  // the new card replaced it
+    }
+
+    [Fact]
+    public async Task ARescoreThatCommittedStopsTheOldCardsBeingServedEvenWhenTheSweepFails()
+    {
+        var link = CardLink(Photo(Picture()))!;
+        var first = (await Get(link)).Body;
+        using (var con = state.Store.Open(ME))
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 1.5) WHERE account_id = $a");
+        memory.Fail("DeleteAccount", new IOException("bucket down"));
+        var done = state.Rescore(ME, dryRun: false);  // the sweep fails after the commit, and so would a stop between the two
+        Assert.NotEmpty(done.Single().Harvests);
+        memory.Heal("DeleteAccount");
+        var old = Assert.Single(Copies());  // the old copy is still in the store...
+        var again = await Get(link);
+        Assert.Equal(200, again.Status);
+        Assert.NotEqual(old, Assert.Single(Copies()));  // ...and was not asked for: the card was drawn anew, and the old copy retired
+    }
+
+    [Fact]
+    public async Task ACardLinkWithLeadingZerosInTheAccountIs404SignedOut()
+    {
+        var link = CardLink(Photo(Picture()))!;
+        Assert.Equal(404, (await Get(link.Replace($"/photos/{ME}/", $"/photos/0{ME}/"))).Status);
+    }
+
+    [Fact]
+    public void TheStoreListsTheCardFoldersOfAccountsThatAreNotInTheDatabase()
+    {
+        memory.Write(-4242, "card-1-en-0123456789abcdef-0.jpg", [1]);
+        memory.Write(7777, "1-2.jpg", [1]);
+        Assert.Contains(4242, state.Cards.CardFolders());
+        Assert.DoesNotContain(7777, state.Cards.CardFolders());
+        Assert.Equal(1, state.DropCardCopies(4242));  // an id the database does not know: what `admin card-copies` does for it
+        Assert.Empty(memory.List(-4242));
     }
 
     [Fact]
@@ -484,12 +559,12 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var replies = await Task.WhenAll(asks);
         Assert.All(replies, r => Assert.Equal(200, r.Status));
         Assert.All(replies, r => Assert.Equal(replies[0].Body, r.Body));
-        Assert.Equal(reads + 3, memory.Calls("Read"));  // the copy (missing), the copy again when the turn came, the original
+        Assert.Equal(reads + 2, memory.Calls("Read"));  // the copy (missing, one look for the six) and the original
         Assert.Equal(writes + 1, memory.Calls("Write"));  // the copy
     }
 
     [Fact]
-    public async Task WhenNoTurnIsFreeARequestAnswers503WithoutReadingAnythingAndTooManyWaitingAnswerAtOnce()
+    public async Task WhenNoTurnIsFreeARequestAnswers503AfterOneLookForItsCopyAndNeverReadsTheOriginalNorWrites()
     {
         var photo = Photo(Picture());
         var links = new[] { "en", "fr", "de", "ru", "es" }.Select(l => CardLink(photo, l)!).ToList();
@@ -558,7 +633,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var all = new HarvestCardSettings([.. HarvestCardSettings.FieldKeys, "nonsense"], "bottom-left", HarvestCardSettings.Default.Colors, 0.6, "medium", true);
         sheet["when"] = 0;
         // this kill has no score and (here) no harvest time: those fields are left out, and so is a field nobody knows; the labels are the language's
-        var fr = state.CardLines(ME, sheet, all, "fr");
+        var fr = state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = all }, "fr");
         Assert.Equal(["Test Deer (Typical) (M)", "Test Rifle / Test Bullet", "82.5 m", "Poumon droit, Omoplate", state.Store.HandleOf(ME)!, "Test Reserve", "64.4 kg"], fr.Select(l => l.Value));
         Assert.Equal(["Espèces", "Arme", "Distance du tir", "Organes touchés", "Chasseur", "Réserve", "Poids"], fr.Select(l => l.Label));
         Assert.Equal(["species", "weapon", "distance", "organs", "shooter", "reserve", "weight"], fr.Select(l => l.Key));
@@ -569,10 +644,10 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         state.Store.SetUsesImperial(ME, true);
         state.Store.SetDateFormat(ME, "dd/MM/yyyy");
         Assert.Equal(["Test Deer (Typical) (M)", "123.4567", "Test Rifle / Test Bullet", "90.2 yd", "Right Lung, Shoulder Blade", state.Store.HandleOf(ME)!, "Test Reserve", "14/11/2023", "141.9 lbs"],
-                     state.CardLines(ME, sheet, all, "en").Select(l => l.Value));
+                     state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = all }, "en").Select(l => l.Value));
         state.Store.SetDateFormat(ME, "yyyy-MM-dd");
         state.Store.SetTimeZone(ME, "Asia/Tokyo");  // 22:21 UTC is the next day there; a machine without the IANA zones (Windows with invariant globalization) keeps UTC
-        Assert.Equal(TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Tokyo", out _) ? "2023-11-15" : "2023-11-14", state.CardLines(ME, sheet, HarvestCardSettings.Default with { Fields = ["date"] }, "en").Single().Value);
+        Assert.Equal(TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Tokyo", out _) ? "2023-11-15" : "2023-11-14", state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = HarvestCardSettings.Default with { Fields = ["date"] } }, "en").Single().Value);
     }
 
     [Fact]
@@ -581,7 +656,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         var sheet = state.PublicSheet(ME, 1)!;
         sheet["species"] = "Alpine Ibex";
         ((JsonArray)((JsonObject)((JsonArray)sheet["shotRows"]!)[0]!)["organKeys"]!).Add("animal_organ_spine:3");
-        var lines = state.CardLines(ME, sheet, HarvestCardSettings.Default with { Fields = ["species", "organs"] }, "fr");
+        var lines = state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = HarvestCardSettings.Default with { Fields = ["species", "organs"] } }, "fr");
         Assert.Equal("Bouquetin des Alpes (M)", lines[0].Value);
         Assert.EndsWith("Colonne vertébrale 3", lines[1].Value);
     }

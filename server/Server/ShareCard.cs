@@ -24,11 +24,18 @@ public sealed partial class State
     string CardMac(long account, string file) =>
         Convert.ToHexStringLower(HMACSHA256.HashData(Store.JwtKey, Encoding.UTF8.GetBytes($"photo-card:{account}/{file}")))[..32];
 
-    /// <summary>What the card of the account's pictures is made of besides the picture: its settings, the language, the owner's handle, units, time zone and date format. 16 hex digits; a change of any of them is a new key, so a copy
-    /// made under the old one is never served. What the kill's facts are is not in it: a command that changes them drops the copies (<see cref="DropCardCopies"/>).</summary>
-    string CardKey(long account, string lang, HarvestCardSettings settings) =>
+    /// <summary>What the card of the account's pictures is made of besides the picture and its kill: its settings, the owner's handle, units, date format and time zone. One snapshot is taken per request and serves for both the key and the
+    /// draw, so a card is never drawn from other inputs than the ones its name says.</summary>
+    internal readonly record struct CardInputs(HarvestCardSettings Settings, string? Handle, bool Imperial, string DateFormat, string TimeZone);
+
+    internal CardInputs CardInputsOf(long account) =>
+        new(Store.HarvestCardOf(account), Store.HandleOf(account), Store.UsesImperial(account), Store.DateFormatOf(account), Store.TimeZoneOf(account));
+
+    /// <summary>The card's key: 16 hex digits over the inputs and the language. A change of any of them is a new key and so a new link; the copy of another key is retired when the new one is drawn (<see cref="Publish"/>), so a picture keeps
+    /// one copy per language however the inputs change. What the kill's facts are is not in it: a command that changes them replaces the account's token (<see cref="DropCardCopies"/>).</summary>
+    static string CardKey(CardInputs i, string lang) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{settings.ToJson().ToJsonString()}|{lang}|{Store.HandleOf(account)}|{Store.UsesImperial(account)}|{Store.DateFormatOf(account)}|{Store.TimeZoneOf(account)}|2")))[..16];
+            $"{i.Settings.ToJson().ToJsonString()}|{lang}|{i.Handle}|{i.Imperial}|{i.DateFormat}|{i.TimeZone}|2")))[..16];
 
     static string CardLinkName(long photo, string mac, string lang, string key) => $"{CardPrefix}{photo}-{mac}-{lang}-{key[..8]}.jpg";
 
@@ -76,8 +83,8 @@ public sealed partial class State
             file = (string)row[0];
         }
         if (Store.CardToken(owner) is not { } token) return new(404, null);  // before the settings and everything else the card is made of is read
-        var settings = Store.HarvestCardOf(owner);
-        var key = CardKey(owner, lang, settings);
+        var inputs = CardInputsOf(owner);
+        var key = CardKey(inputs, lang);
         if (m.Groups[4].Value != key[..8]) return new(302, Encoding.UTF8.GetBytes($"{PHOTO_PREFIX}{owner}/{CardLinkName(id, mac, lang, key)}"));
         var fill = $"{owner}/{id}/{lang}/{key}/{token}";
         var mine = new TaskCompletionSource<CardReply>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -88,7 +95,7 @@ public sealed partial class State
         {
             // A copy is served as it was drawn, without a look at its kill: every command that writes the facts a card shows (the kill, its score, the picture's saved kill) must drop the copies (<see cref="DropCardCopies"/>).
             // The read of the copy is inside the shared fill too: any number of requests for one name make one read, and one draw if it is not there.
-            reply = Cards.Read(CardFolder(owner), CardCopyName(id, lang, key, token)) is { } kept ? new(200, kept, true) : await FillCard(owner, id, file, lang, key, token, settings);
+            reply = Cards.Read(CardFolder(owner), CardCopyName(id, lang, key, token)) is { } kept ? new(200, kept, true) : await FillCard(owner, id, file, lang, key, token, inputs);
         }
         catch (Exception e)
         {
@@ -102,21 +109,20 @@ public sealed partial class State
         return reply;
     }
 
-    async Task<CardReply> FillCard(long owner, long id, string file, string lang, string key, string token, HarvestCardSettings settings)
+    async Task<CardReply> FillCard(long owner, long id, string file, string lang, string key, string token, CardInputs inputs)
     {
         if (!await HarvestCardPainter.EnterAsync()) return Busy;
         try
         {
-            if (Cards.Read(CardFolder(owner), CardCopyName(id, lang, key, token)) is { } appeared) return new(200, appeared, true);  // made while this waited
             // a picture whose kill is gone from the gallery (rescored out, disqualified) has no card
             if (OwnRows(owner, null, kills: true, thumbnails: false, only: id).FirstOrDefault().Row?["kill"] is not JsonValue killId) return new(404, null);
             if (PublicSheet(owner, (long)killId) is not { } sheet || Photos.Read(owner, file) is not { } original) return new(404, null);
-            var (drawn, outcome) = HarvestCardPainter.Draw(original, settings, CardLines(owner, sheet, settings, lang));
+            var (drawn, outcome) = HarvestCardPainter.Draw(original, inputs.Settings, CardLines(sheet, inputs, lang));
             return outcome switch
             {
                 CardDraw.Retry => Busy,
                 CardDraw.Plain => new(200, original),  // no JPEG this reads: the picture as it is, kept by nobody under the card's name
-                _ => Publish(owner, id, CardCopyName(id, lang, key, token), token, drawn!),
+                _ => Publish(owner, id, lang, CardCopyName(id, lang, key, token), token, drawn!),
             };
         }
         finally
@@ -127,31 +133,49 @@ public sealed partial class State
 
     /// <summary>Store a drawn card and serve it only if it is still wanted: under <see cref="PhotoLock"/> (a delete of the picture holds it), the copy is written and then the picture's row and the account's token are read again. A drop of the copies
     /// (the token is new: this process or another's) or a delete of the picture that came before the check leaves the copy unasked for, and it is deleted here; one that comes after the check finds it, as its sweep lists the folder.
-    /// The draw is 503 then, for the next request to draw again.</summary>
-    CardReply Publish(long owner, long id, string copy, string token, byte[] drawn)
+    /// The draw is 503 then, for the next request to draw again. A copy that stands is the picture's only one for the language: the copies of other keys (the settings, handle, units, date format or time zone changed) and tokens are deleted,
+    /// so what the bucket keeps for a picture is bounded however the inputs change; a store that fails there leaves them for the next draw, a drop or the delete of the picture.</summary>
+    CardReply Publish(long owner, long id, string lang, string copy, string token, byte[] drawn)
     {
         var folder = CardFolder(owner);
         lock (PhotoLock(owner))
         {
             Cards.Write(folder, copy, drawn);
             using var con = Con(owner);
-            if (Store.CardToken(owner) == token && con.Rows("SELECT 1 FROM photos WHERE account_id = $a AND id = ?", id).Any()) return new(200, drawn, true);
-            Cards.Delete(folder, copy);  // a store that fails here fails the request: the copy stays, asked for by nobody, and the account's sweep removes it
-            return Busy;
+            if (Store.CardToken(owner) != token || !con.Rows("SELECT 1 FROM photos WHERE account_id = $a AND id = ?", id).Any())
+            {
+                Cards.Delete(folder, copy);  // a store that fails here fails the request: the copy stays, asked for by nobody, and the account's sweep removes it
+                return Busy;
+            }
+            try
+            {
+                foreach (var other in Cards.List(folder, $"{CardPrefix}{id}-{lang}-"))
+                    if (other.Name != copy && CardOfLanguage(id, lang).IsMatch(other.Name))
+                        Cards.Delete(folder, other.Name);
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine($"card copies of picture {id} of account {owner} not retired: {e.Message}");  // the new copy stands; the next draw, a drop or the picture's delete tries again
+            }
+            return new(200, drawn, true);
         }
     }
 
-    /// <summary><see cref="DropCardCopies"/> after an operator command has committed: a store failure is the message returned (null: dropped), never an exception that stops the command or hides what it wrote.</summary>
-    string? TryDropCardCopies(long account)
+    static Regex CardOfLanguage(long id, string lang) => new($@"\A{CardPrefix}{id}-{Regex.Escape(lang)}-[0-9a-f]{{16}}-[0-9a-f]{{1,16}}\.jpg\z", RegexOptions.ECMAScript);
+
+    /// <summary>Drop what a command has already invalidated in the database (<see cref="Store.RotateCardToken(Db)"/>, in the transaction of the change) from the store: the account's card folder is swept. Cleanup only, nothing asks for the copies
+    /// any more: a store failure is the message returned (null: swept), never an exception that stops the command or hides what it wrote.</summary>
+    string? TrySweepCards(long account)
     {
+        if (!HasCards(account)) return null;
         try
         {
-            DropCardCopies(account);
+            Cards.DeleteAccount(CardFolder(account));
             return null;
         }
         catch (Exception e)
         {
-            return $"the card copies of account {account} were not removed from the store: {e.Message} (no link asks for them any more; remove them with `admin card-copies --account {account}`)";
+            return $"the card copies of account {account} could not be removed from the store: {e.Message} (no link asks for them any more; remove them with `admin card-copies --account {account}`)";
         }
     }
 
@@ -182,9 +206,9 @@ public sealed partial class State
 
     /// <summary>The lines of a kill's sheet (<see cref="PublicSheet"/>), in the order of the settings' fields, in the owner's language and units: the website's `HarvestCardLines` (the viewer's card, #1961) with the same labels and value formats. A field the kill has
     /// nothing for (no score, no organ hit) is left out. The species and the labels are the website's texts in the language, the weapon, the ammunition and the reserve the sheet's English.</summary>
-    internal List<CardLine> CardLines(long owner, JsonObject sheet, HarvestCardSettings settings, string lang)
+    internal List<CardLine> CardLines(JsonObject sheet, CardInputs inputs, string lang)
     {
-        var imperial = Store.UsesImperial(owner);
+        var (settings, imperial) = (inputs.Settings, inputs.Imperial);
         static string N(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
         double Real(string key) => Py.IsNum(sheet[key]) ? Py.D(sheet[key]) : 0;
         string Text(string key) => sheet[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
@@ -206,11 +230,11 @@ public sealed partial class State
                         .Select(k => CardTexts.Organ(lang, k)).Where(t => t is not null).ToList();
                     return organs.Count == 0 ? null : string.Join(", ", organs);
                 case "shooter":
-                    return Store.HandleOf(owner);
+                    return inputs.Handle;
                 case "reserve":
                     return ShotCoordinates().Replace(Text("shotLocation"), "");  // "<reserve> (<x>, <z>)"
                 case "date":
-                    return Real("when") > 0 ? CardDate((long)Real("when"), Store.TimeZoneOf(owner)).ToString(Store.DateFormatOf(owner), CultureInfo.InvariantCulture) : null;
+                    return Real("when") > 0 ? CardDate((long)Real("when"), inputs.TimeZone).ToString(inputs.DateFormat, CultureInfo.InvariantCulture) : null;
                 case "weight":
                     var kg = Real("weightKg");
                     return kg <= 0 ? null : imperial ? $"{N(kg * Pounds)} lbs" : $"{N(kg)} kg";

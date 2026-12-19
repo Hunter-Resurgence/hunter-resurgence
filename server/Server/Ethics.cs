@@ -60,7 +60,9 @@ public sealed partial class State
                     con.Begin();
                     judged = JudgeKill(con, id, killId, places, Live(con), ruleStep, write: true);
                     if (judged?.Change is "disqualify" or "requalify")
-                        Aggregates.Rebuild(con, id);  // in the kill's transaction: a kill that left the boards, or came back to them, never stays on the wrong side of a failure or a stop
+                        Aggregates.Rebuild(con, id);
+                    if (judged is not null)
+                        Store.RotateCardToken(con);  // the share link's card shows the kill's score and verdict: in the kill's transaction, so a stop never leaves a card of the old verdict asked for  // in the kill's transaction: a kill that left the boards, or came back to them, never stays on the wrong side of a failure or a stop
                     con.Commit();
                     if (judged is null)
                         continue;
@@ -68,8 +70,8 @@ public sealed partial class State
                 }
                 result.Add(judged);
             }
-            if (written && TryDropCardCopies(id) is { } dropFailure)
-                Console.Error.WriteLine(dropFailure);  // the share link's card shows the kill's score and verdict; the kills are committed: the run goes on
+            if (written && TrySweepCards(id) is { } sweepFailure)
+                Console.Error.WriteLine(sweepFailure);  // the share link's card shows the kill's score and verdict; the kills are committed: the run goes on
             // the closed hunts' statistics were stored under the rule of their time: a kill whose verdict flipped without a line (an unmounted doe, a kill with no score) moves them too
             if (dryRun)
                 recounted = Plus(recounted, RecountHunts(con, id, write: false));

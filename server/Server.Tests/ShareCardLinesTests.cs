@@ -49,7 +49,7 @@ public class ShareCardLinesTests : StateTestBase
                 var viewer = new Resurgence.Services.HarvestCardSettings([.. Resurgence.Services.HarvestCardSettings.FieldKeys], "bottom-left", Resurgence.Services.HarvestCardSettings.Default.Colors, 0.7, "medium", true);
                 var server = HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys] };
                 Assert.Equal(Resurgence.Ui.HarvestCardLines.Lines(localizer, scoreSheet, state.Store.HandleOf(ME)!, viewer, imperial, null, "dd/MM/yyyy").Select(l => (l.Key, l.Label, l.Value)),
-                             state.CardLines(ME, sheet, server, lang).Select(l => (l.Key, l.Label, l.Value)));
+                             state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = server }, lang).Select(l => (l.Key, l.Label, l.Value)));
             }
         }
     }
