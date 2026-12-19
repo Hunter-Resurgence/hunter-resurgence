@@ -95,7 +95,11 @@ public sealed partial class State
             try
             {
                 if (apply)
+                {
                     (newKill, reopened, activated) = MoveMpHarvest(h, shooter, shooterHunt.Id, gms, gone[h.Account]);
+                    DropCardCopies(h.Account);  // the card of the picture shows the kill's hunter and facts: the harvester's pictures lose it, the shooter's get a new one
+                    DropCardCopies(shooter);
+                }
                 else
                     (reopened, activated) = MpReopened(h, gone[h.Account]);
             }

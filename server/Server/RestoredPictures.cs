@@ -99,7 +99,7 @@ public sealed partial class State
     /// is the returned value: the restored pictures, the kill and image files and the imported avatar. The photos taken here stay.</summary>
     internal Unpacking DropRestoredPictures(Db con)
     {
-        var stale = con.Rows("SELECT file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => (string)r[0]).ToList();
+        var stale = StaleNames(con);
         con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
         return new([], stale, "", true);
     }
@@ -110,7 +110,7 @@ public sealed partial class State
     /// Nothing is stored here: <see cref="Unpack"/> does that once the transaction has committed. `keepFiles`: a stored file the account's pictures have already is not written again (an archive claim over a backup restore).</summary>
     internal Unpacking PreparePictures(Db con, Restored read, PictureHashes hashes, bool replace, bool keepFiles = false)
     {
-        List<string> stale = replace ? con.Rows("SELECT file FROM photos WHERE account_id = $a AND saved IS NOT NULL AND file IS NOT NULL").Select(r => (string)r[0]).ToList() : [];
+        List<string> stale = replace ? StaleNames(con) : [];
         if (replace) con.Exec("DELETE FROM photos WHERE account_id = $a AND saved IS NOT NULL");
         var have = hashes.Have;
         var media = MediaByPath(read);
@@ -218,13 +218,12 @@ public sealed partial class State
             if (!Store.AccountExists(account)) return;  // deleted since the restore committed: nothing is written for it
             if (u.Replace)
             {
-                foreach (var name in u.Stale.SelectMany(f => new[] { f, ThumbName(f) }))
+                foreach (var name in u.Stale.SelectMany(f => f.StartsWith(CardPrefix, StringComparison.Ordinal) ? [f] : new[] { f, ThumbName(f) }))
                     Photos.Delete(account, name);
                 foreach (var folder in StoredFolders)
                     foreach (var p in Photos.List(account, folder + "_"))
                         Photos.Delete(account, p.Name);
                 Photos.Delete(account, ImportedAvatar);
-                DropCardCopies(account);
             }
             if (u.Files.Count == 0)
                 return;
@@ -293,9 +292,14 @@ public sealed partial class State
 
     static string SavedPageName(long killId) => Importer.CleanName($"kills/score_{killId}.html");
 
-    /// <summary>The names of the account's saved score sheet pages (<see cref="SavedPageName"/>), from one listing of their prefix: a page that shows many restored kills asks the store once, not once per kill
+    /// <summary>The names of the account's saved score sheet pages (<see cref="SavedPageName"/>), from the account's name list (<see cref="PhotoNames"/>: one listing an hour, no store call after it): a page that shows many restored kills asks the store once, not once per kill
     /// (a bucket answers each lookup in about 120 ms, so a gallery of 64 restored pictures took 8 s). Test a kill with <c>.Contains(SavedPageName(killId))</c>.</summary>
-    HashSet<string> SavedPages(long account) => [.. Photos.List(account, Importer.CleanName("kills/score_")).Select(p => p.Name)];
+    HashSet<string> SavedPages(long account) => [.. PhotoNames(account, Importer.CleanName("kills/score_"))];
+
+    /// <summary>The files of the account's restored pictures (their rows are about to be deleted): each picture's file and its drawn card copies (<see cref="CardNames"/>, #1962), which `Unpack` removes with them.</summary>
+    static List<string> StaleNames(Db con) =>
+        [.. con.Rows("SELECT id, file, card FROM photos WHERE account_id = $a AND saved IS NOT NULL AND (file IS NOT NULL OR card IS NOT NULL)")
+            .SelectMany(r => (r[1] is string file ? new[] { file } : []).Concat(CardNames((long)r[0], CardCopies(r[2]))))];
 
     /// <summary>The page the game's score sheet link of a restored kill opens: the page its backup saved, as saved; null for a kill made here (<see cref="ScorePageReply"/> renders that) or without a saved page.
     /// The page comes from a zip: the caller sends it with a sandbox policy, so no script in it runs.</summary>

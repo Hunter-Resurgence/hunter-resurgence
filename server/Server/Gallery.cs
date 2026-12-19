@@ -140,7 +140,7 @@ public sealed partial class State
     /// (an operator put a kept trophy shot here with no kill, <see cref="AttachShot"/>) has no kill: its `animal`, `reserve` and local `date` are as saved, its `label` is "" (the number in its file's name is not its score; the saved `label` is never sent), and the row says `imported` (true); `thumbnail` is the
     /// picture's own link when the game sent no thumbnail, and always without `thumbnails` (#1877: finding the thumbnail lists the account's whole folder in the store, thousands of keys, pages of 1,000 one after another in the bucket; only `Gallery/list` sends it);
     /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read, and with `thumbnails` the account's pictures are listed once per request (not one lookup per thumbnail); page it in SQL if galleries grow past a few hundred photos.</summary>
-    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool thumbnails)
+    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool thumbnails, long? only = null)
     {
         var stored = new Lazy<HashSet<string>>(() => thumbnails ? [.. Photos.List(account).Select(p => p.Name)] : []);  // an account without a picture row lists nothing
         var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a restored picture whose kill is not here
@@ -148,7 +148,7 @@ public sealed partial class State
         return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
                             + " LEFT JOIN kills k ON k.account_id = $a AND (k.kill_id = p.kill_id OR k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + ")"
                             + " LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                            + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL) GROUP BY p.id ORDER BY p.ts DESC, p.id DESC")
+                            + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : " AND p.id = ?")} GROUP BY p.id ORDER BY p.ts DESC, p.id DESC", only is { } one ? new object?[] { one } : [])
             .Select(r =>
             {
                 var file = (string)r[2];
@@ -224,16 +224,15 @@ public sealed partial class State
         {
             using var con = Con(account);
             con.Begin();
-            var row = con.Rows("SELECT file, photo_type FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+            var row = con.Rows("SELECT file, photo_type, card FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
             var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
             con.Commit();
             if (row is null) return found;
             // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
             string[] names = row[0] is string file ? [file, ThumbName(file)]
                 : row[1] is long type ? [.. Photos.List(account, $"{photoId}-{type}-").Select(p => p.Name).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n))] : [];
-            DropCardCopies(account, photoId);  // before the picture's own deletes: a delete empties the name list DropCardCopies reads
-            foreach (var name in names)
-                Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes
+            foreach (var name in names.Concat(CardNames(photoId, CardCopies(row[2]))))
+                Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes. The drawn card copies (#1962) are named in the row: found with no listing
             return found;
         }
     }
@@ -271,6 +270,18 @@ public sealed partial class State
     /// or a banned owner. The stored file names need a viewer (401 without) and every read of another player's counts in <see cref="PictureAllowed"/> (429 past it); a display-link read is not counted (the gallery and hunt reads that hand the names out are limited, and a signed-out read has no account).
     /// The imported avatar stays everyone's; the in-game one (`avatar-game-<photo id>.jpg`, #1782) is everyone's while it is the avatar, else its owner's only (<see cref="PhotoRef"/>). 404 for no such picture, and for a banned or locked owner's (<see cref="PhotoRef"/>).
     /// A store that fails throws (a 500), never a 404.</summary>
+    public async Task<(int Status, byte[]? Body, bool Public)> WebPhotoAsync(string name, long? viewer)
+    {
+        // the card version of a trophy shot (#1962): the same rules as the display link; its draw waits for its turn without holding a thread
+        if (name.IndexOf('/') is var slash and >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out var owner) && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))
+        {
+            var (status, card) = Store.Listed(owner, null) is not null ? await CardPictureAsync(owner, name[(slash + 1)..]) : (404, null);
+            return (status, card, status is 200 or 301);  // 301: the body is the current link's path; 503: asked again later, kept by nobody
+        }
+        return WebPhoto(name, viewer);
+    }
+
+    /// <summary>Every other name of <see cref="WebPhotoAsync"/>.</summary>
     public (int Status, byte[]? Body, bool Public) WebPhoto(string name, long? viewer)
     {
         var picture = PhotoRef(PHOTO_PREFIX + name, viewer);
@@ -281,11 +292,6 @@ public sealed partial class State
         if (parsed && name.AsSpan(slash + 1).StartsWith("display-", StringComparison.Ordinal))
         {
             return Store.Listed(owner, null) is not null && DisplayedPicture(owner, name[(slash + 1)..]) is { } original ? (200, original, true) : (404, null, false);
-        }
-        if (parsed && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))  // the card version of a trophy shot (#1962): the same rules as the display link
-        {
-            var (status, card) = Store.Listed(owner, null) is not null ? CardPicture(owner, name[(slash + 1)..]) : (404, null);
-            return (status, card, status is 200 or 301);  // 301: the body is the current link's path; 503: asked again later, kept by nobody
         }
         if (viewer is not { } v) return (401, null, false);
         if (!parsed) return (404, null, false);

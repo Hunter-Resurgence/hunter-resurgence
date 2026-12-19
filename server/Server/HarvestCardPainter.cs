@@ -26,51 +26,71 @@ static class HarvestCardPainter
         return SKTypeface.FromStream(stream) ?? throw new InvalidOperationException($"roboto-{subset}.ttf is no font SkiaSharp reads");
     })]);
 
-    // a draw holds the decoded picture in memory: two at a time, whatever the number of readers
-    static readonly SemaphoreSlim Draws = new(2);
-    static readonly TimeSpan WaitForADraw = TimeSpan.FromSeconds(10);
+    // a draw holds the decoded picture in memory: two at a time, whatever the number of readers; a request that finds both taken waits for its turn without holding a thread, up to 10 seconds, and
+    // at most MaxWaiting of them wait (the next is told to ask again at once): a burst of uncached links costs memory for a counter, not a thread each. Settable for the tests.
+    internal static SemaphoreSlim Draws = new(2);
+    internal static TimeSpan WaitForADraw = TimeSpan.FromSeconds(10);
+    internal static int MaxWaiting = 16;
+    static int waiting;
 
-    /// <summary>The picture with the card on it, a JPEG; null for bytes that are no JPEG this reads (not a JPEG, a side over 12,000 px, over 50 megapixels), and with `retry` for a draw that had to wait over 10 seconds for its turn or could not allocate (not the picture's fault: nothing is stored). `lines` are the card's items in order; the settings' mark adds the server's name.</summary>
-    public static byte[]? Draw(byte[] jpeg, HarvestCardSettings settings, IReadOnlyList<CardLine> lines, out bool retry)
+    /// <summary>The picture with the card on it, a JPEG; null for bytes that are no JPEG this reads (not a JPEG, a side over 12,000 px, over 50 megapixels), and with `Retry` for a draw that had no turn (too many waiting, or over 10 seconds
+    /// for it) or could not allocate (not the picture's fault: nothing is stored). `lines` are the card's items in order; the settings' mark adds the server's name.</summary>
+    public static async Task<(byte[]? Bytes, bool Retry)> DrawAsync(byte[] jpeg, HarvestCardSettings settings, IReadOnlyList<CardLine> lines)
     {
-        retry = false;
-        if (jpeg.Length < 3 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF) return null;  // nothing else is decoded
-        if (!Draws.Wait(WaitForADraw))
+        if (jpeg.Length < 3 || jpeg[0] != 0xFF || jpeg[1] != 0xD8 || jpeg[2] != 0xFF) return (null, false);  // nothing else is decoded
+        if (!Draws.Wait(0))
         {
-            retry = true;
-            return null;
+            if (Interlocked.Increment(ref waiting) > MaxWaiting)
+            {
+                Interlocked.Decrement(ref waiting);
+                return (null, true);
+            }
+            bool turn;
+            try
+            {
+                turn = await Draws.WaitAsync(WaitForADraw);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref waiting);
+            }
+            if (!turn) return (null, true);
         }
         try
         {
-            using var codec = SKCodec.Create(new SKMemoryStream(jpeg));
-            if (codec is not { EncodedFormat: SKEncodedImageFormat.Jpeg }) return null;
-            var (width, height) = (codec.Info.Width, codec.Info.Height);
-            if (width <= 0 || height <= 0 || width > MaxSide || height > MaxSide || (long)width * height > MaxPixels) return null;
-            var longest = Math.Max(width, height);
-            var scaled = longest <= MaxOutput ? codec.Info.Size : codec.GetScaledDimensions(Math.Min(1f, (float)Math.Ceiling(MaxOutput * 8.0 / longest) / 8));  // a JPEG decodes at the smallest eighth that still covers the box
-            using var decoded = new SKBitmap(new SKImageInfo(scaled.Width, scaled.Height, SKImageInfo.PlatformColorType, SKAlphaType.Opaque));
-            if (codec.GetPixels(decoded.Info, decoded.GetPixels()) is not (SKCodecResult.Success or SKCodecResult.IncompleteInput)) return null;
-            var side = Math.Max(decoded.Width, decoded.Height);
-            using var fitted = side > MaxOutput  // the decoder leaves it when one side already fits
-                ? decoded.Resize(new SKImageInfo((int)Math.Max(1, Math.Round((double)decoded.Width * MaxOutput / side)), (int)Math.Max(1, Math.Round((double)decoded.Height * MaxOutput / side)), decoded.ColorType, SKAlphaType.Opaque), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
-                : null;
-            if (side > MaxOutput && fitted is null) return null;
-            var bitmap = fitted ?? decoded;
-            using (var canvas = new SKCanvas(bitmap))
-                Paint(canvas, bitmap.Width, bitmap.Height, settings, lines);
-            using var image = SKImage.FromBitmap(bitmap);
-            using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);  // a new encode carries none of the original's metadata
-            return data?.ToArray();
+            return (Render(jpeg, settings, lines), false);
         }
         catch (Exception e) when (e.GetType() == typeof(Exception))  // SkiaSharp throws a plain Exception when it cannot allocate: try again later; a missing native library or font is another type and reaches the error handler
         {
-            retry = true;
-            return null;
+            return (null, true);
         }
         finally
         {
             Draws.Release();
         }
+    }
+
+    static byte[]? Render(byte[] jpeg, HarvestCardSettings settings, IReadOnlyList<CardLine> lines)
+    {
+        using var codec = SKCodec.Create(new SKMemoryStream(jpeg));
+        if (codec is not { EncodedFormat: SKEncodedImageFormat.Jpeg }) return null;
+        var (width, height) = (codec.Info.Width, codec.Info.Height);
+        if (width <= 0 || height <= 0 || width > MaxSide || height > MaxSide || (long)width * height > MaxPixels) return null;
+        var longest = Math.Max(width, height);
+        var scaled = longest <= MaxOutput ? codec.Info.Size : codec.GetScaledDimensions(Math.Min(1f, (float)Math.Ceiling(MaxOutput * 8.0 / longest) / 8));  // a JPEG decodes at the smallest eighth that still covers the box
+        using var decoded = new SKBitmap(new SKImageInfo(scaled.Width, scaled.Height, SKImageInfo.PlatformColorType, SKAlphaType.Opaque));
+        if (codec.GetPixels(decoded.Info, decoded.GetPixels()) is not (SKCodecResult.Success or SKCodecResult.IncompleteInput)) return null;
+        var side = Math.Max(decoded.Width, decoded.Height);
+        using var fitted = side > MaxOutput  // the decoder leaves it when one side already fits
+            ? decoded.Resize(new SKImageInfo((int)Math.Max(1, Math.Round((double)decoded.Width * MaxOutput / side)), (int)Math.Max(1, Math.Round((double)decoded.Height * MaxOutput / side)), decoded.ColorType, SKAlphaType.Opaque), new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
+            : null;
+        if (side > MaxOutput && fitted is null) return null;
+        var bitmap = fitted ?? decoded;
+        using (var canvas = new SKCanvas(bitmap))
+            Paint(canvas, bitmap.Width, bitmap.Height, settings, lines);
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Jpeg, 85);  // a new encode carries none of the original's metadata
+        return data?.ToArray();
     }
 
     // The layout of the website's card (`layoutCard` and `paintCard` of `shell.js`, #1961), item for item: sizes are fractions of the picture's width.

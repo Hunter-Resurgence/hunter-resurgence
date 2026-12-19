@@ -920,6 +920,10 @@ public sealed class Store
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('photos') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE photos ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS photos_taker ON photos (taker) WHERE taker IS NOT NULL");
+        // additive column (#1962), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the share link's drawn card copies of the picture, JSON `{"<language>": "<key>"}`
+        // (State.CardPicture), so a delete finds them without asking the bucket (NULL: none)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('photos') WHERE name = 'card'")! == 0)
+            con.Script("ALTER TABLE photos ADD COLUMN card TEXT");
         // schema 53 (#1124), guarded by the column and not by the version (every start), like the steps above: `picked` is 1 on a harvest another member picked up that State.CreditHarvest stored for the member who shot the
         // animal; the missions' objectives that ask for a harvest never count it, when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'")! == 0)

@@ -1,5 +1,5 @@
 // The share link of a trophy shot with the owner's harvest card on it (#1962), the card version of the plain share link (<see cref="State.DisplayLink"/>, #1573): `/photos/<account>/card-<mac>-<language>-<settings>.jpg`.
-// The server draws it the first time the link is read (<see cref="HarvestCardPainter"/>) and keeps the JPEG in the photo store, `card-<photo id>-<language>-<key>.jpg` next to the picture, where <see cref="State.DropCardCopies"/> and the picture's and the account's deletes remove it.
+// The server draws it the first time the link is read (<see cref="HarvestCardPainter"/>) and keeps the JPEG in the photo store, `card-<photo id>-<language>-<key>.jpg` next to the picture, named in the picture's row (`photos.card`), where <see cref="State.DropCardCopies"/> and the picture's and the account's deletes remove it.
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -37,10 +37,11 @@ public sealed partial class State
         PhotoUrl(account, CardLinkName(CardMac(account, file), lang, key), site);
 
     /// <summary>The answer to a read of the card link `name` (the part after the account): 200 with the card, the copy in the photo store or else drawn now and stored; 301 with the current link's path as the body when the key part of the name is not the
-    /// current one (the settings, the handle or the units changed since the link was made: the CDN keeps the redirect); 503 when the draw could not run (too many at once, no memory), nothing stored; 404 for a name that is no card link of one of
-    /// the account's gallery pictures, and for a picture with no kill (it has no card version). A picture <see cref="HarvestCardPainter.Draw"/> cannot read (no JPEG, too large) is served as it is, never stored. The caller has checked the owner
-    /// (<see cref="Store.Listed"/>). One copy per picture and language: `card-&lt;photo id&gt;-&lt;lang&gt;-&lt;key&gt;.jpg`.</summary>
-    (int Status, byte[]? Body) CardPicture(long owner, string name)
+    /// current one (the settings, the handle or the units changed since the link was made: the CDN keeps the redirect); 503 when the draw could not run (too many at once or waiting, no memory), nothing stored; 404 for a name that is no card link of one of
+    /// the account's gallery pictures, and for a picture with no kill (it has no card version). A picture <see cref="HarvestCardPainter.DrawAsync"/> cannot read (no JPEG, too large) is served as it is, never stored. The caller has checked the owner
+    /// (<see cref="Store.Listed"/>). One copy per picture and language: `card-&lt;photo id&gt;-&lt;lang&gt;-&lt;key&gt;.jpg`, named in the picture's row (`photos.card`). The route is public and uncounted: a name with a wrong key or no such picture
+    /// costs database reads only, never a store call, and the kill is looked up for the one picture, after the key is right.</summary>
+    async Task<(int Status, byte[]? Body)> CardPictureAsync(long owner, string name)
     {
         if (CardName.Match(name) is not { Success: true } m) return (404, null);
         var lang = m.Groups[2].Value;
@@ -51,33 +52,54 @@ public sealed partial class State
                 .Select(r => ((long)r[0], (string?)(string)r[1])).FirstOrDefault(r => CardMac(owner, r.Item2!) == m.Groups[1].Value);
         if (hit.File is not { } file) return (404, null);
         var id = hit.Id;
-        // a picture whose kill is gone from the gallery (rescored out, disqualified) has no card, whatever copy is stored
-        if (OwnRows(owner, null, kills: true, thumbnails: false).FirstOrDefault(r => (long)r.Row["id"]! == id).Row?["kill"] is not JsonValue killId) return (404, null);
         var settings = Store.HarvestCardOf(owner);
         var key = CardKey(owner, lang, settings);
         if (m.Groups[3].Value != key[..8]) return (301, Encoding.UTF8.GetBytes($"{PHOTO_PREFIX}{owner}/{CardLinkName(m.Groups[1].Value, lang, key)}"));
-        var copy = $"{CardPrefix}{id}-{lang}-{key}.jpg";
+        // a picture whose kill is gone from the gallery (rescored out, disqualified) has no card, whatever copy is stored
+        if (OwnRows(owner, null, kills: true, thumbnails: false, only: id).FirstOrDefault().Row?["kill"] is not JsonValue killId) return (404, null);
+        var copy = CardCopyName(id, lang, key);
         if (Photos.Read(owner, copy) is { } kept) return (200, kept);
         if (PublicSheet(owner, (long)killId) is not { } sheet || Photos.Read(owner, file) is not { } original) return (404, null);
-        var drawn = HarvestCardPainter.Draw(original, settings, CardLines(owner, sheet, settings, lang), out var retry);
+        var (drawn, retry) = await HarvestCardPainter.DrawAsync(original, settings, CardLines(owner, sheet, settings, lang));
         if (retry) return (503, null);
         if (drawn is null) return (200, original);
         lock (PhotoLock(owner))  // a delete of the picture holds it: a copy is not written for a picture that is gone
         {
             using var con = Con(owner);
-            if (con.Scalar("SELECT 1 FROM photos WHERE account_id = $a AND id = ?", id) is null) return (200, drawn);
-            DropCardCopies(owner, id, lang);  // one copy a picture and language: the ones of other settings go
+            if (con.Rows("SELECT card FROM photos WHERE account_id = $a AND id = ?", id).FirstOrDefault() is not { } row) return (200, drawn);
+            var copies = CardCopies(row[0]);
+            var older = copies[lang] is JsonValue v && v.TryGetValue<string>(out var was) && was != key ? CardCopyName(id, lang, was) : null;
+            copies[lang] = key;
+            con.Exec("UPDATE photos SET card = ? WHERE account_id = $a AND id = ?", copies.ToJsonString(), id);  // the row first: a copy is never in the store without the row naming it
             Photos.Write(owner, copy, drawn);
+            if (older is not null) Photos.Delete(owner, older);  // one copy a picture and language: the one of other settings goes
         }
         return (200, drawn);
     }
 
-    /// <summary>Remove the card copies of one picture (and one language of it), or, without `photo`, of the account (its card settings changed, or a restore replaced its pictures). Listed from the name list of the store
-    /// (<see cref="PhotoNames"/>), so a bucket is not asked.</summary>
-    public void DropCardCopies(long account, long? photo = null, string? lang = null)
+    static string CardCopyName(long photo, string lang, string key) => $"{CardPrefix}{photo}-{lang}-{key}.jpg";
+
+    /// <summary>The copies a picture's `card` column names: `{"<language>": "<key>"}`; none for NULL.</summary>
+    internal static JsonObject CardCopies(object? column) => column is string s && JsonNode.Parse(s) is JsonObject o ? o : [];
+
+    /// <summary>The store names of the copies <paramref name="copies"/> (<see cref="CardCopies"/>) names for the picture `photo`.</summary>
+    internal static IEnumerable<string> CardNames(long photo, JsonObject copies) =>
+        copies.Select(c => c.Value is JsonValue v && v.TryGetValue<string>(out var key) ? CardCopyName(photo, c.Key, key) : null).OfType<string>();
+
+    /// <summary>Remove the card copies of the account's pictures (its card settings changed, an admin command changed its kills). The copies are named in the rows (`photos.card`): no store listing, and no store call when there is none.
+    /// The delete of a picture removes its own (<see cref="DeletePhoto"/>), a restore its restored pictures' (<see cref="StaleNames"/>).</summary>
+    public void DropCardCopies(long account)
     {
-        foreach (var name in PhotoNames(account, photo is { } id ? $"{CardPrefix}{id}-{(lang is null ? "" : lang + "-")}" : CardPrefix).ToList())
-            Photos.Delete(account, name);
+        lock (PhotoLock(account))  // a draw writing a copy holds it
+        {
+            using var con = Con(account);
+            foreach (var r in con.Rows("SELECT id, card FROM photos WHERE account_id = $a AND card IS NOT NULL"))
+            {
+                foreach (var name in CardNames((long)r[0], CardCopies(r[1])))
+                    Photos.Delete(account, name);
+                con.Exec("UPDATE photos SET card = NULL WHERE account_id = $a AND id = ?", (long)r[0]);
+            }
+        }
     }
 
     [GeneratedRegex(@"\s*\([^()]*\)\s*$")]

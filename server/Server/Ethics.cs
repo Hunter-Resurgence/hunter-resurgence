@@ -63,6 +63,7 @@ public sealed partial class State
                     con.Commit();
                     if (judged is null)
                         continue;
+                    DropCardCopies(id);  // the share link's card shows the kill's score and verdict
                 }
                 result.Add(judged);
             }

@@ -212,12 +212,12 @@ public static class HuntersApi
             .Produces(200, contentType: "application/json").Produces(401, contentType: "application/json").Produces(404, contentType: "application/json");
 
         // the photos of the gallery tab are on the website's own domain: the game's host is not one a browser can reach
-        app.MapGet(State.PHOTO_PREFIX + "{**name}", (string name, HttpContext ctx) =>
+        app.MapGet(State.PHOTO_PREFIX + "{**name}", async (string name, HttpContext ctx) =>
             {
                 // a display link with a query (the keyed links of before, or a made-up `?n=1`) goes to the bare link, so a made-up query never reruns the lookup past the cache (#1573)
                 if (ctx.Request.QueryString.HasValue && (name.Contains("/display-", StringComparison.Ordinal) || name.Contains("/card-", StringComparison.Ordinal)))
                     return new Reply(301, [("Location", ctx.Request.Path.ToUriComponent()), ("Cache-Control", "public, max-age=14400")], [], "state");
-                var (status, bytes, isPublic) = state.WebPhoto(name, SignedIn(ctx));
+                var (status, bytes, isPublic) = await state.WebPhotoAsync(name, SignedIn(ctx));
                 // a gallery picture is never kept by the browser: the next read asks again, with the session it has then; the imported avatar and a picture's display link (#1573) are everyone's, so they are kept 4 hours, by the browser and the CDN, which give a picture file that long whatever a shorter max-age says (docs/deploy.md, #1290)
                 if (status == 301 && bytes is not null)  // a card link of an older key: the current one
                     return new Reply(301, [("Location", Encoding.UTF8.GetString(bytes)), ("Cache-Control", "public, max-age=14400")], [], "state");
