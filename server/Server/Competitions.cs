@@ -120,7 +120,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
 
     static long? Whole(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var l) ? l : n is JsonValue d && d.TryGetValue<double>(out var x) && x == Math.Floor(x) && Math.Abs(x) < 1e15 ? (long)x : null;
 
-    static readonly Regex Before = new("^(0|([0-9]{1,6})([dhm]))$", RegexOptions.CultureInvariant);
+    static readonly Regex Before = new("^(0|([0-9]{1,6})([dhm]))\\z", RegexOptions.CultureInvariant);
 
     /// <summary>`visible_from`: an ISO time, or how long before `from` it shows: "2d", "36h", "90m" (whole numbers), "0" for the start.</summary>
     static long VisibleFromTime(JsonNode? n, string where, long from)
@@ -129,7 +129,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
         {
             if (Before.Match(t) is { Success: true } m)
                 return from - (m.Groups[3].Value switch { "d" => 86400L, "h" => 3600L, "m" => 60L, _ => 0L }) * (m.Groups[2].Success ? long.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) : 0);
-            if (RewardEvents.ParseTime(t) is { } at) return at;
+            if (DateTimeOffset.TryParseExact(t, "yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var at)) return at.ToUnixTimeSeconds();
         }
         throw new InvalidDataException($"{where}.visible_from: an ISO time such as \"2026-12-20T13:00:00Z\", or how long before from it shows: \"2d\", \"36h\", \"90m\", \"0\" for the start");
     }

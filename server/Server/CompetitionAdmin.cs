@@ -140,7 +140,7 @@ public static class CompetitionCheck
         }
         output.WriteLine($"{list.Count} competitions; rows made again from every account's harvests in {timer.ElapsedMilliseconds} ms");
         foreach (var c in list.OrderBy(c => c.Id))
-            output.WriteLine($"competition {c.Id} {c.Name}: from {Iso(c.From)} until {Iso(c.Until)} visible_from {(c.VisibleFrom is { } v ? Iso(v) : "-")}");
+            output.WriteLine($"competition {c.Id} {c.Name}: from {RewardEvents.Iso(c.From)} until {RewardEvents.Iso(c.Until)} visible_from {(c.VisibleFrom is { } v ? RewardEvents.Iso(v) : "-")}");
         var different = counted.Except(stored).Select(l => "only in the recount: " + l).Concat(stored.Except(counted).Select(l => "only in competition_entries: " + l)).ToList();
         output.WriteLine($"{counted.Count} rows recounted, {stored.Count} in competition_entries, {different.Count} differ");
         foreach (var line in different.Take(20))
@@ -148,8 +148,6 @@ public static class CompetitionCheck
         output.WriteLine($"fill of competition_entries from every account's harvests (run again): {state.FillCompetitions(true)} ms");
         return different.Count == 0 ? 0 : 1;
     }
-
-    static string Iso(long ts) => DateTimeOffset.FromUnixTimeSeconds(ts).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     static string Line(long competition, long account, long kill, double value, long ts) => string.Create(CultureInfo.InvariantCulture, $"{competition} {account} {kill} {value:R} {ts}");
 }

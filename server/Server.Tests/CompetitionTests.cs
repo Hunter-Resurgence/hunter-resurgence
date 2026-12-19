@@ -306,7 +306,7 @@ public class CompetitionTests : StateTestBase
         Assert.Equal(W0, At("0h"));
         Assert.Equal(W0 + 5, At(Iso(W0 + 5)));
         Assert.Null(Competition.Parse(JsonNode.Parse("[" + Def(1_000_001, """{"species": 18, "metric": "score"}""") + "]")).Single().VisibleFrom);
-        foreach (var (bad, why) in new[] { ("2 days", "visible_from"), ("1.5h", "visible_from"), ("-2d", "visible_from"), ("2w", "visible_from"), ("", "visible_from"), (Iso(W1 + 1), "must not be after until") })
+        foreach (var (bad, why) in new[] { ("2 days", "visible_from"), ("1.5h", "visible_from"), ("-2d", "visible_from"), ("2w", "visible_from"), ("", "visible_from"), ("1d12h", "visible_from"), ("2d\\n", "visible_from"), ("2.5", "visible_from"), ("10:30", "visible_from"), ("2031-01-01", "visible_from"), (Iso(W1 + 1), "must not be after until") })
         {
             var message = Assert.Throws<InvalidDataException>(() => Settings.ParseCompetitions(JsonNode.Parse("[" + Def(1_000_077, """{"species": 18, "metric": "score"}""", visibleFrom: bad) + "]"))).Message;
             Assert.Contains(why, message);
