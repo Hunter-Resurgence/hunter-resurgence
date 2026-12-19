@@ -104,7 +104,7 @@ public static class AdminApi
              .WithDescription("Each stored harvest is scored with today's rules. A changed score updates the harvest page; round(css) gm$ is paid "
                               + "once per kill (never when a `CSS Reward (Animal Id: <kill>)` wallet row exists) and a reward already paid is not taken back. "
                               + "A harvest that now scores nothing gets 0. Disqualified harvests stay as they are. Repeating pays nothing more. "
-                              + "`harvests` lists each changed harvest with its old and new score and the gm$ its kill was paid. dry_run (default true) reports without writing; a real run drops the kept boards. kill (with account) rescores that harvest alone.")
+                              + "`harvests` lists each changed harvest with its old and new score and the gm$ its kill was paid, and the stored `context` of the kill. A harvest with `huntStored` true (its hunt has no event decision, so it was judged by the hunt its context stored) is report-only: listed, also when only a payment is missing, never updated or paid, and in no count. dry_run (default true) reports without writing; a real run drops the kept boards. kill (with account) rescores that harvest alone.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
 
         admin.MapPost("/season/start", Results<Ok<Store.Season>, ProblemHttpResult> () =>
