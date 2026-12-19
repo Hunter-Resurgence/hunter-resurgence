@@ -21,6 +21,9 @@ const string AdminUsage = """
     admin event list | admin event add <name> <start> <end> [--kind seasonal] writes the events log (the periods that changed what a hunt paid or how it was played): a gm$ or mission bonus is written by the server when its setting starts, add a period without a money bonus (a seasonal event) with add;
     <start> and <end> are ISO times, no zone means UTC; list prints one line per event.
     admin event-prizes [--apply] after the end of the event of settings.json that has a campaign (docs/server.md#seasonal-events): every account that plays events and made at least the campaign's `qualify` of its animals gets the em$ of every tier the community reached and the lantern trophy of the highest one, once. It refuses before the end; without --apply it only lists the accounts, the em$ and the trophy.
+    admin competition-prizes [--apply] pays the places of every competition of settings.json that has ended (docs/server.md#competitions): each prize place with a hunter on the board gets its em$ and gm$ (wallet row `<name> prize`), its trophy and an inbox message, once. It refuses a competition before its end; without --apply it only lists the winners and each kill that made their value (for review: weapon, ammunition, distance, hits, flags). Stop the server and take a backup before --apply.
+    admin competition-void <competition id> <account: user id or handle> [--kill <kill id>] [reason] takes one kill of the account, or without --kill the account, off the competition's board at once and for good.
+    admin competition-check <db file> works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file): the state starts on it with the competitions of settings.json (and fills `competition_entries` when they changed), then compares the table with the rows made again from every account's harvests, prints the lines that differ and the time of a fill, and exits 1 when any differ.
     admin mission-rewards [--apply] gives the items and the trophy of the event missions (docs/server.md#missions) that an account completed before the server gave them, once each (a restored completion is skipped); a mission completed since is already recorded and gets nothing more. Without --apply it only lists them.
     admin sales lists the store sales of settings.json (docs/server.md#store-sales): each sale, then its current and its next period with the items (and bundles) on sale in it and what each costs then, so the picks of a random sale can be read before it starts. Nothing is written.
     admin referral list [--account <id or handle>] lists the recruiters with their code, their recruits (hours and hunterscore since the entry of 'referral' in settings.json, and the state: waiting, qualified over the weekly cap, paid, dropped) and the tiers and Discord milestones reached (docs/server.md#referrals); with --account, that account as recruiter and as recruit. Nothing is written.
@@ -36,7 +39,7 @@ const string AdminUsage = """
     it prints one line per account and lodge (would add / added, N slots); a lodge that has contents is never touched, a second run adds nothing, and without --apply nothing is written.
     admin renumber-lodge [--apply] [--account <id or handle>] (#1337) gives the lodges the server granted before new lodges took ids from one global counter (from 10000000) a number from that counter: a lodge the account holds below 10000000 that is in none of its originals (the zips and archived profiles of its restore history) is moved, with both lodge rows, the lodge_id of its stored trophies and its key in the saved lodge_contents.
     Without --apply it is the list: one JSON line per lodge (account, lodge, newId, rows, trophies, contents) and a total line (total, skipped, applied); it opens an existing database of this schema, takes no write lock and writes nothing; --apply changes each lodge in its own short transaction and prints its line after the commit; a second run lists nothing. Originals are never moved: an account whose restore history cannot be read completely is left alone with a {account, skipped} line, and the exit code is 1 when anything was skipped. Run it with nobody in a lodge and no restore or claim running (a running game saves a lodge to the id it loaded), after `backup` (docs/server.md#lodge-ids).
-    admin shot-names [--apply] [--account <id or handle>] (#1564) repairs the trophy shot names the game wrote through the ANSI file API (UTF-8 read as Windows-1252: `Ã‰lan` for `Élan`) in the kept files and in the imported gallery pictures, gives an imported picture the species its animal names in some language (the gallery shows it in the visitor's language), and gives a kept file that had no proposed kill the one it fits now.
+    admin shot-names [--apply] [--account <id or handle>] (#1564) repairs the trophy shot names the game wrote through the ANSI file API (UTF-8 read as Windows-1252, 1250, 1251 or 1254: `Ã‰lan` for `Élan`) in the kept files and in the imported gallery pictures, gives an imported picture the species its animal names in some language (the gallery shows it in the visitor's language), and gives a kept file that had no proposed kill the one it fits now.
     Without --apply it is the list: one JSON line per changed row (account, shot or photo, what it was and becomes) and a total line (shots, photos, skipped, applied); it opens an existing database of this schema, takes no write lock and writes nothing; --apply changes each row in one statement that holds only while the row is as listed; a second run lists nothing. It writes to stderr how many locale scripts, species and reserves it loaded from mirror_dir and warns when there are none. The exit code is 1 when a row was skipped (it changed meanwhile). Run it after `backup` (docs/server.md#local-trophy-shots).
     admin ammo-fit [--apply] [--account <id or handle>] lists the ammunition stacks that sit in an equipped ammunition slot beside a weapon the catalogue says they do not fit (one line per stack: account, slot, weapon, ammunition, stack) and a total line; with --apply it moves each stack, whole, to the lodge (nothing is lost, the player can equip it under a weapon it fits).
     admin used-up-stacks [--apply] [--account <id or handle>] lists the stacks of consumables (not ammunition, not the free items) that have 0 units left, in the lodge, a backpack or an equipped slot (one line per stack: account, slot, item, stack) and a total line; with --apply it deletes them (the game never loads such a row, and it reports each with quantity 0 at every connect).
@@ -649,6 +652,65 @@ void Admin(string[] a)
         var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
         if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
         foreach (var line in loaded.EventPrizes(a.Contains("--apply"))) Console.WriteLine(line);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "competition-prizes")
+    {
+        if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
+        var applyPrizes = a.Contains("--apply");
+        State? loaded;
+        // the dry run is safe on the live database: nothing is created, migrated or filled (loading may write the missing bonus-period row the server itself would write), and it is read-only from the prize step on
+        try { loaded = applyPrizes ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
+        if (!applyPrizes)
+        {
+            using (var con = loaded.Store.Open())
+                if (con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('competition_entries', 'competition_prizes')") is not 2L)
+                {
+                    Die("the database has no competition tables yet: start the server once with this version (it creates and fills them), then run the dry run again");
+                    return;
+                }
+            loaded.Store.ReadOnly();
+        }
+        foreach (var line in loaded.CompetitionPrizes(applyPrizes)) Console.WriteLine(line);
+        return;
+    }
+    if (a is ["competition-void", var voidCompetition, var voidWho, .. var voidRest])
+    {
+        long? voidKill = null;
+        if (voidRest is ["--kill", var killText, ..])
+        {
+            if (!long.TryParse(killText, out var k) || k <= 0) { Die(AdminUsage); return; }
+            (voidKill, voidRest) = (k, voidRest[2..]);
+        }
+        if (!long.TryParse(voidCompetition, out var competitionId)) { Die(AdminUsage); return; }
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to open the accounts with"); return; }
+        var (voided, voidLine) = loaded.CompetitionVoid(competitionId, voidWho, voidKill, string.Join(' ', voidRest));
+        if (!voided) { Die(voidLine); return; }
+        Console.WriteLine(voidLine);
+        return;
+    }
+    if (a is ["competition-check", var checkDb])
+    {
+        if (!File.Exists(checkDb)) { Die($"no database at {checkDb}"); return; }
+        var scratch = Directory.CreateTempSubdirectory("competition-check").FullName;
+        var different = 0;
+        try
+        {
+            File.Copy(checkDb, Path.Combine(scratch, "state.db"));
+            var loaded = Replay.LoadState(settings.Cfg, scratch, upkeep: false);
+            if (loaded == null) { Console.Error.WriteLine("no connect sample in the install: nothing to open the copy with"); different = 1; }
+            else different = CompetitionCheck.Run(loaded, Console.Out);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(scratch, true);
+        }
+        if (different != 0) CliHooks.Exit(1);
         return;
     }
     if (a.Length > 0 && a[0] == "mission-rewards")
