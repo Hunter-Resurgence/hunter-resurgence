@@ -176,7 +176,7 @@ public class MockCompetitionsServiceTests
         var current = await service.UpcomingAsync(null);
         Assert.All(current, c => Assert.NotNull(c.Rule));
         Assert.DoesNotContain(current, c => c.Status == "Finished");
-        Assert.Single((await service.PreviousAsync(1)).Rows);
+        Assert.Equal(2, (await service.PreviousAsync(1)).Rows.Count);
 
         var d = (await service.DetailsAsync(1000001))!;
         Assert.Equal((3, 4), (d.Prizes.Count, d.Position));
