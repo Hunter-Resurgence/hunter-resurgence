@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Непрозрачность фона</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Показывать знак сервера</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Сбросить по умолчанию</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Не удалось сохранить или скачать карточку. Попробуйте ещё раз.</value></data>
 </root>

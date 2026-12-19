@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Opacitatea fundalului</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Afișează marca serverului</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Revino la implicit</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Cardul nu a putut fi salvat sau descărcat. Încearcă din nou.</value></data>
 </root>

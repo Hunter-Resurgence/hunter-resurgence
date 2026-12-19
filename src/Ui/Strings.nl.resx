@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Dekking van de achtergrond</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Servermerk tonen</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Standaard herstellen</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>De kaart kon niet worden opgeslagen of gedownload. Probeer het opnieuw.</value></data>
 </root>

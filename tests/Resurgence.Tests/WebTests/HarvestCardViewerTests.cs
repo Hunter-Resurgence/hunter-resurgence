@@ -141,6 +141,28 @@ public sealed class HarvestCardViewerTests : UiPageContext
     }
 
     [Fact]
+    public async Task AnOlderKillsSheetLandingLastDoesNotReplaceTheLatestCard()
+    {
+        // Next twice in a row: the second kill's sheet comes first, the first kill's sheet last
+        var (elk, moose) = (100000061L, 100000063L);
+        var mock = Mock();
+        var gates = new Dictionary<long, TaskCompletionSource> { [elk] = new(TaskCreationOptions.RunContinuationsAsynchronously), [moose] = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var spy = ServiceSpy<IProfileService>.Wrap(mock, out var calls);
+        calls.Replace[nameof(IProfileService.SheetAsync)] = a => gates[(long)a[2]!].Task.ContinueWith(_ => mock.SheetAsync((string)a[0]!, (string)a[1]!, (long)a[2]!)).Unwrap();
+        Services.AddSingleton(spy);
+        var cut = Render<ShotCard>(p => p.Add(c => c.Hunter, "Hunter01").Add(c => c.Kill, elk).Add(c => c.Url, Link));
+        cut.Render(p => p.Add(c => c.Kill, moose));
+
+        gates[moose].SetResult();
+        cut.WaitForElement(".bar", Wait);
+        gates[elk].SetResult();
+        await Task.Delay(200);
+
+        Click(cut, "button[role=switch]");
+        Assert.StartsWith(Texts.Term("Moose"), cut.FindAll("ul.sr li").First().TextContent);
+    }
+
+    [Fact]
     public void AFailedSaveSaysSoAndEscapeClosesTheEditorAlone()
     {
         var spy = ServiceSpy<IAccountService>.Wrap(new MockAccountService(), out var calls);
@@ -151,10 +173,11 @@ public sealed class HarvestCardViewerTests : UiPageContext
         Click(cut, "button[aria-controls=card-editor]");
 
         Change(cut, ".editor select", "top-left");
-        cut.WaitForAssertion(() => Assert.Equal(T("Mis.Failed"), cut.Find("p.failed").TextContent), Wait);
+        cut.WaitForAssertion(() => Assert.Equal(T("Card.Failed"), cut.Find("p.failed").TextContent), Wait);
 
         cut.Find(".editor").KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Escape" });
         Assert.Empty(cut.FindAll(".editor"));
+        JSInterop.VerifyFocusAsyncInvoke();  // back on the Customize button, so that Escape and the arrows reach the viewer
     }
 
     [Fact]
@@ -173,6 +196,6 @@ public sealed class HarvestCardViewerTests : UiPageContext
 
         shell.SetupVoid("downloadCard", _ => true).SetException(new Microsoft.JSInterop.JSException("not found"));
         Click(cut, ".bar button:nth-of-type(2)");
-        cut.WaitForAssertion(() => Assert.Equal(T("Mis.Failed"), cut.Find("p.failed").TextContent), Wait);
+        cut.WaitForAssertion(() => Assert.Equal(T("Card.Failed"), cut.Find("p.failed").TextContent), Wait);
     }
 }

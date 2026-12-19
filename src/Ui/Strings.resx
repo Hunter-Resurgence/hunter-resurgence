@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Background opacity</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Show the server mark</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Reset to default</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>The card could not be saved or downloaded. Please try again.</value></data>
 </root>

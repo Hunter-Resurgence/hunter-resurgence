@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Bakgrunnens ugjennomsiktighet</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Vis servermerket</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Tilbakestill til standard</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Kortet kunne ikke lagres eller lastes ned. Prøv igjen.</value></data>
 </root>

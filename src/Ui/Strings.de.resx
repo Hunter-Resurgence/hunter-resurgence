@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Deckkraft des Hintergrunds</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Servermarke anzeigen</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Auf Standard zurücksetzen</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Die Karte konnte nicht gespeichert oder heruntergeladen werden. Bitte versuche es erneut.</value></data>
 </root>

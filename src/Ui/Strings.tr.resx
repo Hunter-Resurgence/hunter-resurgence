@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Arka plan opaklığı</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Sunucu işaretini göster</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Varsayılana sıfırla</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Kart kaydedilemedi veya indirilemedi. Lütfen tekrar dene.</value></data>
 </root>

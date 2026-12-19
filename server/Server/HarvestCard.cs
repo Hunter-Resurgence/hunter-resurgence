@@ -26,7 +26,7 @@ public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Pl
 
     static readonly Regex Colour = new(@"\A#[0-9a-fA-F]{6}\z", RegexOptions.Compiled);
 
-    /// <summary>The settings a request or the store holds, or null when they are not exactly the shape above: an unknown or missing key, an unknown field, place or size, a field twice, a colour that is not <c>#rrggbb</c>, an opacity outside 0 to 1.</summary>
+    /// <summary>The settings a request or the store holds, or null when they are not exactly the shape above: an unknown, missing or repeated key, an unknown field, place or size, a field twice, a colour that is not <c>#rrggbb</c>, an opacity outside 0 to 1.</summary>
     public static HarvestCardSettings? Parse(string? json)
     {
         if (json is null || json.Length > 2000) return null;
@@ -42,7 +42,7 @@ public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Pl
             if (o["mark"] is not JsonValue mv || !mv.TryGetValue<bool>(out var mark)) return null;
             return new([.. fields.Select(f => f!)], place, new(colours[0]!.ToLowerInvariant(), colours[1]!.ToLowerInvariant(), colours[2]!.ToLowerInvariant()), opacity, size, mark);
         }
-        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException) { return null; }
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException or ArgumentException) { return null; }  // ArgumentException: a key twice in an object
 
         static bool Exactly(JsonObject o, params string[] keys) => o.Count == keys.Length && keys.All(o.ContainsKey);
         static string? Text(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;

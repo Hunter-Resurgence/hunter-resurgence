@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Taustan peittävyys</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Näytä palvelimen tunnus</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Palauta oletus</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Korttia ei voitu tallentaa tai ladata. Yritä uudelleen.</value></data>
 </root>

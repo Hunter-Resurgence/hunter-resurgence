@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Prekrivnost ozadja</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Pokaži znak strežnika</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Ponastavi na privzeto</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Kartice ni bilo mogoče shraniti ali prenesti. Poskusi znova.</value></data>
 </root>

@@ -55,6 +55,16 @@ public class HarvestCardTests : StateTestBase
     [InlineData("\"species\"", "7")]
     public void ABadValueIsRefused(string from, string to) => Assert.Null(HarvestCardSettings.Parse(With(from, to)));
 
+    // a key twice, at the top or inside colors, is refused like any other bad shape (the JSON parser throws on it)
+    static readonly string[] RepeatedKeys =
+    [
+        With("\"size\":\"large\"", "\"size\":\"large\",\"size\":\"small\""),
+        With("\"bg\":\"#102030\"", "\"bg\":\"#102030\",\"bg\":\"#000000\""),
+    ];
+
+    [Fact]
+    public void ARepeatedKeyIsRefused() => Assert.All(RepeatedKeys, json => Assert.Null(HarvestCardSettings.Parse(json)));
+
     [Fact]
     public void AMoreThanNineFieldsCardIsRefused() =>
         Assert.Null(HarvestCardSettings.Parse(With("[\"weight\",\"species\",\"date\"]", "[" + string.Join(",", HarvestCardSettings.FieldKeys.Concat(["species"]).Select(k => $"\"{k}\"")) + "]")));
@@ -118,7 +128,7 @@ public class HarvestCardTests : StateTestBase
         Assert.Equal(["weight", "species", "date"], state.Store.HarvestCardOf(ME).Fields);
         Assert.Equal(HarvestCardSettings.Default.Fields, state.Store.HarvestCardOf(other).Fields);  // another account's card is its own
 
-        foreach (var bad in new[] { With("#102030", "blue"), With("0.25", "2"), With("\"species\"", "\"body_part\""), With("\"mark\":false", "\"mark\":false,\"x\":1") })
+        foreach (var bad in (string[])[With("#102030", "blue"), With("0.25", "2"), With("\"species\"", "\"body_part\""), With("\"mark\":false", "\"mark\":false,\"x\":1"), .. RepeatedKeys])
             Assert.Equal(400, (await Post("card=" + Uri.EscapeDataString(bad), cookie, own)).Status);
         Assert.Equal(400, (await Post("", cookie, own)).Status);
         Assert.Equal(400, (await Post("reset=0", cookie, own)).Status);

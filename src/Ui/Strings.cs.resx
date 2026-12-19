@@ -2287,4 +2287,5 @@
   <data name="Card.Opacity" xml:space="preserve"><value>Neprůhlednost pozadí</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Zobrazit značku serveru</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Obnovit výchozí</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Kartu se nepodařilo uložit nebo stáhnout. Zkuste to prosím znovu.</value></data>
 </root>
