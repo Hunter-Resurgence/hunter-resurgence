@@ -550,6 +550,66 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void TestTheUsualRollbackLeavesNoGiftToGiveAgainAndTheNextPickupsCountOnTheMovedAccount()
+    {
+        state = New();
+        foreach (var a in new[] { ME, C }) state.ConnectReply(a);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032));
+        Hb(C, Pickup(1, 1032));  // 3 in all: tier 1
+        Hb(ME);
+        Assert.Equal(1, Owned(ME, 901));
+        using (var con = state.Store.Open(ME))
+        {
+            con.Begin();
+            Restorer.Adopt(con, ME, 99);
+            foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+                con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = 99", ME);  // the older server moved the account and its hunts only; no account has the old id
+            con.Commit();
+        }
+        _ = new Store(Path.Combine(tmp, "state.db"), null, upkeep: false);  // the roll-forward's start, and one more
+        _ = new Store(Path.Combine(tmp, "state.db"), null, upkeep: false);
+        var now = state.Clock();
+        state.Clock = () => now + 600;
+        state.ConnectReply(99);  // a new hunt
+        var gm = Gm(99);
+        Hb(99, Pickup(3, 1032), Pickup(4, 1032));  // +20 gm$; the 5 in all open tier 2
+        Hb(99);
+        Hb(99);
+        Assert.Equal(gm + 20 + 400, Gm(99));  // tier 2's beanie is owned already: 400 gm$, once
+        Assert.Equal(4L, (long)state.EventPanel(99)!["presents"]!["own"]!);
+        Assert.Equal(1, Owned(99, 901));  // tier 1 is not given again
+        using var check = state.Store.Open(99);
+        Assert.Equal(2L, check.Scalar("SELECT COUNT(*) FROM present_prizes WHERE account_id = $a"));
+    }
+
+    [Fact]
+    public void TestTheDivisorOfALiveSettingsReloadReachesTheTiersAndTheGifts()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032));
+        var tier = state.EventPanel(ME)!["presents"]!["tiers"]![0]!;
+        Assert.Equal((3L, false), ((long)tier["min"]!, (bool)tier["reached"]!));  // 3 over 1, and 2 found
+        var file = Path.Combine(tmp, "settings.json");
+        var edits = 0;
+        void Write(string json)
+        {
+            File.WriteAllText(file, SettingsJson(json));
+            File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
+        }
+        var watch = new GmBonusWatch(state, file, null) { Log = _ => { } };
+        Write("{}");
+        watch.Check();
+        Write("""{"event_community_divisor": 3}""");
+        watch.Check();
+        tier = state.EventPanel(ME)!["presents"]!["tiers"]![0]!;
+        Assert.Equal((1L, true), ((long)tier["min"]!, (bool)tier["reached"]!));  // 3 over 3: read live, not captured at the start
+        Assert.Equal(0, Owned(ME, 901));
+        Hb(ME);
+        Assert.Equal(1, Owned(ME, 901));  // and the gift follows at the next heartbeat
+    }
+
+    [Fact]
     public void TestAnEditOfTheEventsStartWithinTheYearSplitsNothingAndGivesNothingAgain()
     {
         state = New();
