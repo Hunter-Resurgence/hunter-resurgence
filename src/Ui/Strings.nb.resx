@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Del dette trofébildet</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Kopier URL-adressen eller BBCode for å dele dette trofébildet med vennene dine på et forum eller på sosiale medier.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Bildets URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Vis fellingskortet mitt på bildet</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Bildets BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Logger inn...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Innloggingen er fullført!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Dine data</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Hva denne serveren lagrer om deg, og hvordan du kan bli kvitt det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hva som lagres</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Kontoen din og spilldataene dine (jakter, poeng, meldinger), bildene dine, sikkerhetskopi-zipene og problemrapportene du sender, Discord-ID-en din hvis du knytter den til, og tilkoblingsdata. Andre jegere ser brukernavnet, jaktene, poengene og bildene dine.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Kontoen din og spilldataene dine (jakter, poeng, meldinger), bildene dine (og kopier av dem med fellingskortet ditt til delingslenker, slettet sammen med bildet), sikkerhetskopi-zipene og problemrapportene du sender, Discord-ID-en din hvis du knytter den til, og tilkoblingsdata. Andre jegere ser brukernavnet, jaktene, poengene og bildene dine.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Sletting av dataene dine</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Logg inn, åpne Gjenopprett sikkerhetskopien din og bruk Slett dataene mine. Det sletter kontoen din, spilldataene, bildene og zipene dine, og logger deg ut. Noen få poster blir en kort tid eller av sikkerhetshensyn (for eksempel en utestengelse), og dataene dine forsvinner fra sikkerhetskopiene våre når gamle slettes.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Bruksvilkår</value></data>

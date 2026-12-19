@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Share this trophy shot</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Kopiraj URL ali BBCode, da deliš to trofejno sliko s prijatelji na forumu ali na družabnih omrežjih.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Image URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Pokaži mojo kartico ulova na sliki</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Image BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Prijavljanje ...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Prijava je končana!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Vaši podatki</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Kaj ta strežnik hrani o vas in kako se tega znebite.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Kaj je shranjeno</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Vaš račun in podatki igre (lovi, točke, sporočila), vaše slike, zip-i varnostnih kopij in poročila o težavah, ki jih pošljete, vaš Discord id, če ga povežete, in podatki o povezavi. Drugi lovci vidijo vaše ime, love, točke in slike.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Vaš račun in podatki igre (lovi, točke, sporočila), vaše slike (in njihove kopije z vašo kartico ulova za povezave za deljenje, izbrisane skupaj s sliko), zip-i varnostnih kopij in poročila o težavah, ki jih pošljete, vaš Discord id, če ga povežete, in podatki o povezavi. Drugi lovci vidijo vaše ime, love, točke in slike.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Brisanje vaših podatkov</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Prijavite se, odprite Obnovitev varnostne kopije in uporabite Izbriši moje podatke. Izbriše vaš račun, podatke igre, slike in zip-e ter vas odjavi. Nekaj zapisov ostane za kratek čas ali zaradi varnosti (na primer prepoved), vaši podatki pa izginejo iz naših varnostnih kopij, ko se stare izbrišejo.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Pogoji uporabe</value></data>

@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Partager cette photo de trophée</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Copiez l’URL ou le BBCode pour partager cette photo de trophée avec vos amis sur un forum ou sur les réseaux sociaux.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL de l’image</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Afficher ma carte de récolte sur l’image</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>BBCode de l'image</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Connexion en cours…</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Connexion terminée !</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Vos données</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Ce que ce serveur conserve à votre sujet, et comment s’en débarrasser.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Ce qui est conservé</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Votre compte et vos données de jeu (chasses, scores, messages), vos images, les zips de sauvegarde et les rapports de problème que vous envoyez, votre id Discord si vous le liez, et des données de connexion. Les autres chasseurs voient votre pseudo, vos chasses, scores et images.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Votre compte et vos données de jeu (chasses, scores, messages), vos images (et leurs copies avec votre carte de récolte pour les liens de partage, supprimées avec l’image), les zips de sauvegarde et les rapports de problème que vous envoyez, votre id Discord si vous le liez, et des données de connexion. Les autres chasseurs voient votre pseudo, vos chasses, scores et images.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Supprimer vos données</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Connectez-vous, ouvrez « Restaurer votre sauvegarde » et utilisez « Supprimer mes données ». Cela supprime votre compte, vos données de jeu, vos images et vos zips, et vous déconnecte. Quelques enregistrements restent peu de temps ou par sécurité (par exemple un bannissement), et vos données quittent nos sauvegardes quand les anciennes sont supprimées.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Conditions d’utilisation</value></data>

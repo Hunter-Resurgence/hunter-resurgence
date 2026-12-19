@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Condividi questa foto</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Copia l’URL o il BBCode per condividere questa foto del trofeo con i tuoi amici su un forum o sui social media.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL dell'immagine</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Mostra la mia scheda di abbattimento sull’immagine</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Image BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Accesso in corso...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Accesso completato!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>I tuoi dati</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Cosa conserva questo server su di te e come eliminarlo.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Cosa viene memorizzato</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Il tuo account e i dati di gioco (cacce, punteggi, messaggi), le tue immagini, gli zip di backup e le segnalazioni di problemi che invii, il tuo id Discord se lo colleghi e i dati di connessione. Gli altri cacciatori vedono il tuo nome, le tue cacce, i punteggi e le immagini.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Il tuo account e i dati di gioco (cacce, punteggi, messaggi), le tue immagini (e le copie con la tua scheda di abbattimento per i link di condivisione, eliminate insieme all’immagine), gli zip di backup e le segnalazioni di problemi che invii, il tuo id Discord se lo colleghi e i dati di connessione. Gli altri cacciatori vedono il tuo nome, le tue cacce, i punteggi e le immagini.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Eliminare i tuoi dati</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Accedi, apri Ripristina il tuo backup e usa Elimina i miei dati. Elimina il tuo account, i dati di gioco, le immagini e gli zip, e ti disconnette. Alcuni record restano per poco tempo o per sicurezza (per esempio un ban), e i tuoi dati escono dai nostri backup quando quelli vecchi vengono eliminati.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Termini di utilizzo</value></data>

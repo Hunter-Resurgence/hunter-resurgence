@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Share this trophy shot</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Zkopírujte adresu URL nebo BBCode a sdílejte tento trofejní snímek s přáteli na fóru nebo na sociálních sítích.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Image URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Zobrazit mou kartu úlovku na obrázku</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Image BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Přihlašování...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Přihlášení dokončeno!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Vaše údaje</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Co o vás tento server uchovává a jak se toho zbavit.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Co se ukládá</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Váš účet a herní data (lovy, skóre, zprávy), vaše obrázky, zálohy ve formátu zip a hlášení problémů, které odešlete, vaše Discord id, pokud ho propojíte, a údaje o připojení. Ostatní lovci vidí vaši přezdívku, lovy, skóre a obrázky.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Váš účet a herní data (lovy, skóre, zprávy), vaše obrázky (a jejich kopie s vaší kartou úlovku pro odkazy ke sdílení, smazané spolu s obrázkem), zálohy ve formátu zip a hlášení problémů, které odešlete, vaše Discord id, pokud ho propojíte, a údaje o připojení. Ostatní lovci vidí vaši přezdívku, lovy, skóre a obrázky.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Smazání vašich údajů</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Přihlaste se, otevřete „Obnovit zálohu“ a použijte „Smazat mé údaje“. Smaže se váš účet, herní data, obrázky a zipy a budete odhlášeni. Několik záznamů zůstane na krátkou dobu nebo z bezpečnostních důvodů (například zákaz), a vaše data zmizí z našich záloh, až se staré zálohy smažou.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Podmínky použití</value></data>

@@ -78,6 +78,7 @@ public sealed class GalleryTabTests : UiPageContext
 
         Assert.Equal(typeof(ShareImageModal), Modal.Type);
         Assert.Equal("https://example.test/gallery/5000000.jpg", Modal.Parameters![nameof(ShareImageModal.Url)]);
+        Assert.Equal("https://example.test/gallery/card-5000000.jpg", Modal.Parameters[nameof(ShareImageModal.CardUrl)]);  // a picture with a kill also has its card's link
     }
 
     [Fact]

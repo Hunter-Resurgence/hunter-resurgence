@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Share this trophy shot</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Bu ödül fotoğrafını arkadaşlarınızla bir forumda veya sosyal medyada paylaşmak için URL adresini ya da BBCode kodunu kopyalayın.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Image URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Av kartımı resimde göster</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Image BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Oturum açılıyor...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Oturum açma tamamlandı!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Verileriniz</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Bu sunucunun sizin hakkınızda neleri sakladığı ve bunlardan nasıl kurtulacağınız.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Neler saklanır</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Hesabınız ve oyun verileriniz (avlar, puanlar, mesajlar), görselleriniz, gönderdiğiniz yedek zip’leri ve sorun raporları, bağlarsanız Discord kimliğiniz ve bağlantı verileri. Diğer avcılar takma adınızı, avlarınızı, puanlarınızı ve görsellerinizi görebilir.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Hesabınız ve oyun verileriniz (avlar, puanlar, mesajlar), görselleriniz (ve paylaşım bağlantıları için av kartınızla yapılan kopyaları, görselle birlikte silinir), gönderdiğiniz yedek zip’leri ve sorun raporları, bağlarsanız Discord kimliğiniz ve bağlantı verileri. Diğer avcılar takma adınızı, avlarınızı, puanlarınızı ve görsellerinizi görebilir.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Verilerinizi silme</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Oturum açın, “Yedeği geri yükle” sayfasını açın ve “Verilerimi sil” düğmesini kullanın. Bu, hesabınızı, oyun verilerinizi, görsellerinizi ve zip’lerinizi siler ve oturumunuzu kapatır. Birkaç kayıt kısa süre veya güvenlik için (örneğin bir yasak) kalır; verileriniz eski yedekler silindikçe yedeklerimizden çıkar.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Kullanım Koşulları</value></data>

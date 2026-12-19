@@ -1168,6 +1168,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Jaa tämä kaatokuva</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Kopioi URL tai BBCode jakaaksesi tämän kaatokuvan ystävillesi foorumilla tai sosiaalisessa mediassa.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Kuvan URL-osoite</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Näytä saalikorttini kuvassa</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Kuvan BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Kirjaudutaan sisään...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Kirjautuminen valmis!</value></data>
@@ -1585,7 +1586,7 @@
   <data name="Data.Title" xml:space="preserve"><value>Tietosi</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Mitä tämä palvelin säilyttää sinusta ja miten pääset niistä eroon.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mitä tallennetaan</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Tilisi ja pelitietosi (metsästykset, pisteet, viestit), kuvasi, lähettämäsi varmuuskopio-zipit ja ongelmaraportit, Discord-tunnuksesi jos yhdistät sen, sekä verkkoyhteyden tiedot. Muut metsästäjät näkevät nimimerkkisi, metsästyksesi, pisteesi ja kuvasi.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Tilisi ja pelitietosi (metsästykset, pisteet, viestit), kuvasi (ja niistä jakolinkkejä varten tehdyt kopiot saalikortillasi, jotka poistetaan kuvan mukana), lähettämäsi varmuuskopio-zipit ja ongelmaraportit, Discord-tunnuksesi jos yhdistät sen, sekä verkkoyhteyden tiedot. Muut metsästäjät näkevät nimimerkkisi, metsästyksesi, pisteesi ja kuvasi.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Tietojesi poistaminen</value></data>
   <data name="Data.Delete.Text" xml:space="preserve"><value>Kirjaudu sisään, avaa Palauta varmuuskopiosi ja käytä Poista tietoni. Se poistaa tilisi, pelitietosi, kuvasi ja zipit, ja kirjaa sinut ulos. Muutama tietue säilyy lyhyen aikaa tai turvallisuussyistä (esimerkiksi porttikielto), ja tietosi poistuvat varmuuskopioistamme, kun vanhat poistetaan.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Käyttöehdot</value></data>
