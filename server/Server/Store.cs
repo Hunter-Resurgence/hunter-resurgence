@@ -16,7 +16,7 @@ public sealed class Store
     public static readonly string[] PlayerTables =
         ["items", "wallet", "skills", "kills", "harvests", "expeditions", "events", "pending", "photos", "messages",
          "profile", "statistics", "achievements", "trophies", "lodges", "extras", "loadouts", "restore_audit", "uploads", "upload_results", "wallet_log",
-         "missions", "mission_prefs", "mission_rollbacks", "challenges", "daily_missions", "own_limit_removals", "unethical_kills", "harvest_links", "purchases"];
+         "missions", "mission_prefs", "mission_rollbacks", "challenges", "daily_missions", "own_limit_removals", "unethical_kills", "harvest_links", "purchases", "hit_context"];
 
     /// <summary>PRAGMA user_version of the schema below. A change adds a step to Migrate and raises this.</summary>
     public const int Version = 55;
@@ -175,6 +175,15 @@ public sealed class Store
             {A}, kill_id INTEGER NOT NULL, kind TEXT NOT NULL, species INTEGER, coat INTEGER, reason TEXT NOT NULL, ammo INTEGER, basis TEXT, if_normal TEXT, if_possessed TEXT,
             taxidermied INTEGER NOT NULL DEFAULT 0, lodge INTEGER, slot INTEGER, lost_score REAL NOT NULL DEFAULT 0, ts INTEGER NOT NULL,
             PRIMARY KEY (account_id, kill_id));
+        """;
+
+    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.HitContext, docs/server.md,
+    // "What a kill and its hits recorded"), keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. It goes with its account; an older server ignores it
+    const string HitContextTable = $"""
+        CREATE TABLE IF NOT EXISTS hit_context (
+            {A}, event_id INTEGER NOT NULL, pop_key INTEGER, body TEXT NOT NULL,
+            PRIMARY KEY (account_id, event_id)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS hit_context_pop ON hit_context (account_id, pop_key);
         """;
 
     // schema 44 (#1041): a multiplayer harvest State.TryCredit gave the member who shot the animal last (`owner`, its kill `kill_id`), noted on the harvester's side (account_id) by the animal as the
@@ -1004,6 +1013,12 @@ public sealed class Store
         // #1573, every start and guarded by its own IF NOT EXISTS (not by the version): `photo_counter` is the highest photo id ever handed out (State.NextPhotoId), seeded from the photos there are. `photos.id` is a bare
         // rowid, so without it deleting the newest photo lets the next one take its id, and with it the name (a name is made of the account and the id): the deleted photo's public link would open the new picture. An older server ignores the table
         con.Script("CREATE TABLE IF NOT EXISTS photo_counter (last INTEGER NOT NULL); INSERT INTO photo_counter SELECT COALESCE((SELECT MAX(id) FROM photos), 0) WHERE NOT EXISTS (SELECT 1 FROM photo_counter);");
+        // #1965, every start and guarded by the table and the column (not by the version): the context of each hit and miss, and of each kill (`kills.context`, JSON: State.RecordKill; NULL on the kills made before it), and the game's version a hunt connected with (`expeditions.client_version`, the connect's `client_version`; NULL: none)
+        con.Script(HitContextTable);
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('kills') WHERE name = 'context'")! == 0)
+            con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();

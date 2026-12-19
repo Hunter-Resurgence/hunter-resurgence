@@ -178,7 +178,10 @@ public sealed partial class State
         // a clue count and a sequence of harvests look back to the day's start; the day an account started by itself, to its first contact (or its running hunt's start) only
         var from = kind is Kind.Track or Kind.Harvest ? Math.Max(DayStartEvent(con, s), s["from"] is { } first ? Py.L(first) : 0) : 0;
         if (Meet(d.Def, finished, kind, meets, from).Count > 0)
+        {
             DailyFinish(con, s, d, finished, now);
+            con.Counted?.Add(new JsonObject { ["daily"] = d.Template.Id, ["done"] = Py.Truthy(s["done"]) });
+        }
     }
 
     /// <summary>The last event stored before the row's day began (0 before any).</summary>
