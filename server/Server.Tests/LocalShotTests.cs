@@ -1193,4 +1193,45 @@ public class LocalShotTests : StateTestBase, IAsyncLifetime
         Assert.Equal((200, "review"), Send(A, Name(Rabbit, "Test Rabbit", reserve: "Altra Riserva"), Jpeg(fill: 3)));  // another reserve (3): no kill
         Assert.Equal([1L, 1L, null], state.ListShots(null).Select(Proposed));
     }
+
+    static string Garbled(string text, int codePage) => System.Text.CodePagesEncodingProvider.Instance.GetEncoding(codePage)!.GetString(System.Text.Encoding.UTF8.GetBytes(text));
+
+    [Fact]
+    public void TestANameTheGameWroteOnACyrillicOrCentralEuropeanCodePageIsRepairedAndACorrectOneIsNot()
+    {
+        foreach (var (right, page) in new[] { ("Дикий кабан", 1251), ("Тестовый заповедник", 1251), ("Żubr łąkowy", 1250), ("Łoś szlachetny", 1250), ("Şahin", 1254), ("Élan", 1252) })
+        {
+            var garbled = Garbled(right, page);
+            Assert.NotEqual(right, garbled);
+            Assert.Equal(right, State.RepairShotName(garbled));
+            Assert.Equal(right, State.RepairStoredName(garbled));
+        }
+        foreach (var right in new[] { "Дикий кабан", "Żubr łąkowy", "Cerf élaphe", "Cervo Rosso", "Şahin", "Fagiano", "Wild Boar", "Р", "" })
+            Assert.Equal(right, State.RepairShotName(right));
+        Assert.Equal("РДѕ€", State.RepairShotName("РДѕ€"));  // encodes in no code page as UTF-8 text: as it is
+    }
+
+    [Fact]
+    public void TestAFileWithARussianGarbledNameIsProposedForTheKillAndTheAdminRepairDoesTheSameForAStoredOne()
+    {
+        Kill(A, 1, 17, Rabbit);
+        var garbled = Name(Rabbit, Garbled("Кролик", 1251));
+        Assert.Equal((200, "review"), Send(A, garbled, Jpeg(fill: 1)));
+        Assert.Equal(1L, Proposed(state.ListShots(null).Single()));
+        Assert.Equal(Name(Rabbit, "Кролик"), state.ListShots(null).Single().Name);
+
+        using (var con = state.Store.Open(A))  // a file stored before the repair, with no proposed kill
+            con.Exec("INSERT INTO local_shots (account_id, ts, sha256, name, state, size) VALUES ($a, 1, 'bb', ?, 'review', 3)", garbled);
+        var dry = state.RepairShotNames(false, out _);
+        Assert.Equal(2, dry.Count);
+        Assert.Contains("\"to\":\"" + Name(Rabbit, "Кролик") + "\"", dry[0], StringComparison.Ordinal);
+        Assert.Contains("\"proposed\":{\"from\":null,\"to\":1}", dry[0]);
+        Assert.Equal(dry, state.RepairShotNames(false, out _));
+        using (var con = state.Store.Open(A))
+            Assert.Equal(garbled, (string)con.Scalar("SELECT name FROM local_shots WHERE sha256 = 'bb'")!);  // the dry run wrote nothing
+        Assert.Equal(dry.Count, state.RepairShotNames(true, out _).Count);
+        Assert.Equal(["""{"shots":0,"photos":0,"skipped":0,"applied":true}"""], state.RepairShotNames(true, out _));
+        Assert.Equal(["""{"shots":0,"photos":0,"skipped":0,"applied":false}"""], state.RepairShotNames(false, out _));
+        Assert.Equal([1L, 1L], state.ListShots(null).Select(Proposed));
+    }
 }
