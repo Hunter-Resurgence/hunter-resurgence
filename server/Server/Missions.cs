@@ -12,7 +12,7 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    enum Kind { Other, Harvest, Track, Spot, Arrive, Start }
+    enum Kind { Other, Harvest, Track, Spot, Arrive, Start, Pickup }
 
     /// <summary>What an objective needs: its kind, the species (catalogue id, 0 to 99) and gender (0 male, 1 female) its title names (null: any; a title that names several species, a short
     /// name of some, or any animal but some, has a `Species` test instead), whether it counts only after the objectives before it, its title in
@@ -291,6 +291,7 @@ public sealed partial class State
                 "head" or "go" or "travel" or "make" when GoTo.IsMatch(text) => Kind.Arrive,
                 "start" => Kind.Start,
                 "begin" when text.StartsWith("begin at ", StringComparison.Ordinal) => Kind.Start,
+                "find" or "collect" or "pick" or "gather" when PresentWord.IsMatch(text) && !TrackWord.IsMatch(text) => Kind.Pickup,
                 "locate" or "id" or "identify" or "find" or "register" when TrackWord.IsMatch(text) => Kind.Track,
                 _ => Kind.Other,
             };
@@ -303,6 +304,11 @@ public sealed partial class State
                 (tests, left) = reader.Read(animals, own, named, singleHunt || OneHunt.IsMatch(title), places, kind == Kind.Spot);  // a spot's ordinal says nothing, as before; its `another` is counted in the hunt when the title or mission says one hunt
             else if (kind == Kind.Track)
                 (tests, left) = reader.ReadClue(animals, own, singleHunt || OneHunt.IsMatch(title));
+            else if (kind == Kind.Pickup)
+            {
+                (tests, left) = ReadPickup(text);
+                (species, gender) = (null, null);
+            }
             if (tests.Any(t => t.Check == Check.Species))
                 species = null;  // several species, a short name or "any animal except ...": the test decides, not the first name found
             else if (species is null && gender is not null && own is [var only] && kind is Kind.Harvest or Kind.Spot or Kind.Track)
@@ -583,14 +589,17 @@ public sealed partial class State
     /// the missions' objectives whose title asks for a harvest (<see cref="AsksHarvest"/>) are the picker's (<see cref="HarvesterEvent"/>) and get no progress here; the others, the daily mission and the community missions count it.</summary>
     void MissionEvent(Db con, JsonObject e, JsonArray updates, bool picked = false)
     {
-        var kind = Is(e["event"], 3) ? Kind.Harvest : Is(e["event"], 11) ? Kind.Spot : Is(e["event"], 12) ? Kind.Track : Is(e["event"], 101) ? Kind.Arrive : Kind.Other;
+        var kind = Is(e["event"], 3) ? Kind.Harvest : Is(e["event"], 11) ? Kind.Spot : Is(e["event"], 12) ? Kind.Track : Is(e["event"], 101) ? Kind.Arrive : Is(e["event"], 24) ? Kind.Pickup : Kind.Other;
         if (kind == Kind.Other || (missions.Count == 0 && dailies.Count == 0 && community.Count == 0))
             return;
         var eventId = LastEvent(con);  // the event itself: the missions it meets are those activated before it
         EnsureMissions(con, eventId - 1);
         long? animalSpecies = null, gender = null;
         Kill? kill = null;
-        if (kind != Kind.Arrive)
+        long? pickup = null;
+        if (kind == Kind.Pickup && (pickup = JudgedPickup(con, e, eventId)) is null)
+            return;  // a pickup the server did not judge as a present (<see cref="PresentEvent"/>): no objective counts it
+        if (kind is not (Kind.Arrive or Kind.Pickup))
         {
             var animal = SpawnBefore(con, e["individual"], eventId);
             (animalSpecies, gender) = AnimalOf(animal, kind == Kind.Harvest ? e["extended_species"] : animal["species"]);
@@ -601,6 +610,7 @@ public sealed partial class State
             Advance(con, Kind.Start, (rule, _) => StartedBy(rule, arrival), Into(updates), eventId, missionsOnly: true);
         Advance(con, kind, (rule, after) =>
             kind == Kind.Arrive ? arrival is not null && ArrivesAt(rule, arrival)
+            : kind == Kind.Pickup ? PickupMeets(con, rule, pickup!.Value, eventId, after)
             : (rule.Species is null || rule.Species == animalSpecies) && (rule.Gender is null || rule.Gender == gender) && (kill is null || Meets(rule, kill, after)),
             Into(updates), eventId, picked: picked);
     }
@@ -709,7 +719,8 @@ public sealed partial class State
         }
         if (credited || missionsOnly)  // a start entered is no hunt start: the daily mission and the community missions count the hunt's starts only
             return;
-        DailyAdvance(con, kind, meets, now, eventId);
+        if (kind != Kind.Pickup)  // a present is no hunt event of the daily mission
+            DailyAdvance(con, kind, meets, now, eventId);
         CommunityCount(con, kind, rule => meets(rule, 0), eventId);
     }
 

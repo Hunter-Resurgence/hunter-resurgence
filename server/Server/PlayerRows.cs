@@ -10,9 +10,9 @@ public static class PlayerRows
     /// <summary>The tables <see cref="ClearModel"/> empties.</summary>
     public static readonly string[] ModelTables = ["items", "purchases", "wallet", "skills", "profile", "statistics", "achievements", "trophies", "lodges", "extras", "loadouts", "missions", "mission_prefs", "challenges"];
 
-    /// <summary>The shared tables that record what an account was given and is made again by a restore: `mission_rewards` (#1356) and `event_prizes` (#962) go with the items, wallet and trophies they gave, so a completion after the restore gives them once more.
+    /// <summary>The shared tables that record what an account was given and is made again by a restore: `mission_rewards` (#1356), `event_prizes` (#962) and `present_prizes` (#1977) go with the items, wallet and trophies they gave, so a completion after the restore gives them once more.
     /// Except `event_prizes` when <see cref="ClearModel"/> keeps the wallet: its em$ are still in it.</summary>
-    static readonly string[] GivenTables = ["mission_rewards", "event_prizes"];
+    static readonly string[] GivenTables = ["mission_rewards", "event_prizes", "present_prizes"];
 
     /// <summary>Delete the account's profile rows (<see cref="ModelTables"/>: items, wallet, skills, profile, statistics, achievements, trophies,
     /// lodges, extras, loadouts, missions, challenges, and what was recorded as given: <see cref="GivenTables"/>) before a restore writes them again. keepPrizes: the caller keeps the wallet (writes it again), so

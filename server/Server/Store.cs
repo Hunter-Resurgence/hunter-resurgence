@@ -442,6 +442,21 @@ public sealed class Store
             PRIMARY KEY (event, account_id)) WITHOUT ROWID;
         """;
 
+    // #1977, the Christmas presents (docs/server.md, "Presents"): `present_hunts` the hunts whose connect placed an event's presents (a pickup pays only in one), `present_pickups` one row per pickup the server judged (`collectable` the game's id of the
+    // pickup inside the hunt, `event_id` its first event row, `day` the UTC day number, `paid` 0 over the daily cap), which the cap, the repeat check, the missions and the community total read, `present_prizes` the gift of each tier an account
+    // was given (a second pass gives nothing). Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged: an older server ignores them).
+    const string PresentTables = $"""
+        CREATE TABLE IF NOT EXISTS present_hunts (
+            {A}, hunt INTEGER NOT NULL, event TEXT NOT NULL, PRIMARY KEY (account_id, hunt)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS present_pickups (
+            {A}, hunt INTEGER NOT NULL, collectable TEXT NOT NULL, event TEXT NOT NULL, type INTEGER NOT NULL, event_id INTEGER NOT NULL, day INTEGER NOT NULL, paid INTEGER NOT NULL,
+            PRIMARY KEY (account_id, hunt, collectable)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS present_pickups_day ON present_pickups (account_id, day);
+        CREATE INDEX IF NOT EXISTS present_pickups_event ON present_pickups (event, paid, account_id);
+        CREATE TABLE IF NOT EXISTS present_prizes (
+            event TEXT NOT NULL, {A}, level INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (event, account_id, level)) WITHOUT ROWID;
+        """;
+
     // the event missions an account was given the items and trophy of (#1356), at `ts`: one row each, so a second completion or the catch-up gives nothing; shared, not in PlayerTables
     const string MissionRewards = $"""
         CREATE TABLE IF NOT EXISTS mission_rewards (
@@ -993,6 +1008,7 @@ public sealed class Store
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(MissionRewards);  // #1356, the same
+        con.Script(PresentTables);  // #1977, the same
         con.Script(RestoreKeeps);  // #1473, the same
         con.Script(BundleSharesTable);  // #1729, the same
         con.Script(PictureVersionsTable);  // #1876, the same

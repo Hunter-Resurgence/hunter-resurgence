@@ -1,0 +1,188 @@
+// The presents of a seasonal event (facts `events.<name>.presents`, #1977; docs/server.md, "Presents"): the connect places them on the event's reserves for a hunt that plays the event, a pickup (heartbeat event 24) of one pays by colour up to a daily cap,
+// the missions read pickups, and the community's paid pickups open the event's gift tiers for every account with enough of its own.
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+
+namespace Resurgence.Server;
+
+public sealed partial class State
+{
+    /// <summary>The connect of a hunt that plays <paramref name="e"/> on a reserve it covers: every present row of the reply (`collectables`, `extra.count_per_area`: the install's sample has 0) gets the event's count, and the hunt is recorded
+    /// (`present_hunts`) as one whose connect placed them: only a pickup in such a hunt pays. The row of a type the event does not list stays as it came.</summary>
+    void PlacePresents(Db con, JsonObject reply, SeasonalEvent e, long hunt)
+    {
+        if (facts.PresentsOf(e.Name) is not { } p)
+            return;
+        var placed = 0;
+        foreach (var c in Arr(reply["collectables"]).OfType<JsonObject>())
+            if (Py.IsNum(c["id"]) && p.Types.TryGetValue(Py.L(c["id"]), out var type) && c["extra"] is JsonObject extra)
+            {
+                extra["count_per_area"] = type.Count;
+                placed++;
+            }
+        if (placed > 0)
+            con.Exec("INSERT OR IGNORE INTO present_hunts (account_id, hunt, event) VALUES ($a, ?, ?)", hunt, e.Name);
+    }
+
+    /// <summary>The hunt the event row <paramref name="eventId"/> belongs to: the latest one that started before it.</summary>
+    static long? HuntOf(Db con, long eventId) =>
+        con.Scalar("SELECT MAX(id) FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < ?", eventId) as long?;
+
+    /// <summary>A pickup (event 24, just stored as the event row `LastEvent`) of a present of the running event: judged once, in the heartbeat's transaction. It counts only in a hunt whose connect placed that type and that the event decided
+    /// for (`present_hunts`, the hunt's recorded decision, a tutorial's rows excluded), and while the event runs; the game repeats the event until update 7 answers it, so a pickup id of the hunt counts once. Paid by colour (the wallet row
+    /// `<label> (<colour>)`, update 15, a toast) up to `daily_cap` paid pickups per account and UTC day; past it the pickup is recorded unpaid, says so in its toast, and still counts for missions.</summary>
+    void PresentEvent(Db con, JsonObject e, JsonArray updates)
+    {
+        if (!Is(e["event"], 24) || Seasonal is not { } ev || facts.PresentsOf(ev.Name) is not { } p || !ev.Running(Clock())
+            || PickupType(e, false) is not { } type || !p.Types.TryGetValue(type, out var present) || present.Count == 0 || e["collectable_id"] is null)
+            return;
+        var eventId = LastEvent(con);
+        if (HuntEventSent(con, eventId) != ev.Name || HuntOf(con, eventId) is not { } hunt
+            || con.Scalar("SELECT 1 FROM present_hunts WHERE account_id = $a AND hunt = ? AND event = ?", hunt, ev.Name) is null)
+            return;
+        var day = (long)Clock() / 86400;
+        var paid = (long)con.Scalar("SELECT COUNT(*) FROM present_pickups WHERE account_id = $a AND day = ? AND paid = 1", day)! < p.DailyCap;
+        if (con.Exec("INSERT OR IGNORE INTO present_pickups (account_id, hunt, collectable, event, type, event_id, day, paid) VALUES ($a, ?, ?, ?, ?, ?, ?, ?)",
+                     hunt, Py.Dumps(e["collectable_id"]), ev.Name, type, eventId, day, paid ? 1 : 0) == 0)
+            return;
+        if (!paid)
+        {
+            Toast(con, $"{p.Label}: the daily limit of {p.DailyCap} paid presents is reached, this {present.Colour} present pays nothing.");
+            return;
+        }
+        var lines = new List<string>();
+        foreach (var (currency, amount) in new[] { ("gm", present.Gm), ("em", present.Em) })
+            if (amount > 0 && AddCurrency(con, currency, amount, $"{p.Label} ({present.Colour})") is { } balance)
+            {
+                Into(updates)(new JsonObject { ["amount"] = balance, ["type"] = currency, ["update"] = 15 });
+                lines.Add($"{amount} {currency}$");
+            }
+        if (lines.Count > 0)
+            Toast(con, $"{present.Colour} present: {string.Join(" and ", lines)}.");
+    }
+
+    /// <summary>The type of the present pickup the event row <paramref name="eventId"/> carries, when <see cref="PresentEvent"/> judged it (one row per pickup of its hunt); null for any other pickup.</summary>
+    static long? JudgedPickup(Db con, JsonObject e, long eventId) =>
+        HuntOf(con, eventId) is { } hunt && e["collectable_id"] is not null
+            ? con.Scalar("SELECT type FROM present_pickups WHERE account_id = $a AND hunt = ? AND collectable = ?", hunt, Py.Dumps(e["collectable_id"])) as long? : null;
+
+    /// <summary>Does the pickup of a present of type <paramref name="type"/> (event row <paramref name="eventId"/>) meet a pickup objective: its type is one the rule lists and, for `Min` presents, that many judged pickups of those types
+    /// were made since the mission's `after` (every hunt, a repeat of a pickup counted once).</summary>
+    static bool PickupMeets(Db con, Rule rule, long type, long eventId, long after) =>
+        !rule.Unknown && rule.Tests?.FirstOrDefault(t => t.Check == Check.Pickup) is { } t && t.Ids!.Contains(type)
+        && (t.Min <= 1 || (long)con.Scalar($"SELECT COUNT(*) FROM present_pickups WHERE account_id = $a AND event_id > ? AND event_id <= ? AND type IN ({string.Join(',', t.Ids)})", after, eventId)! >= t.Min);
+
+    // the words of the colours the facts give the presents (`Green`, `Golden` and its alias `gold`), to the collectable type they name; the same words in every event that lists one
+    Dictionary<string, long> PresentWords() => PresentTypes().SelectMany(t => new[] { (t.Colour, t.Type), (t.Alias ?? "", t.Type) }).Where(w => w.Item1.Length > 0)
+        .GroupBy(w => w.Item1.ToLowerInvariant()).ToDictionary(g => g.Key, g => g.First().Item2);
+
+    IEnumerable<Facts.PresentType> PresentTypes() => facts.EventNames.Select(facts.PresentsOf).OfType<Facts.PresentsDef>().SelectMany(p => p.Types.Values);
+
+    static readonly Regex PresentWord = new(@"\bpresents?\b", RegexOptions.CultureInvariant);
+    static readonly string[] CountWords = "zero one two three four five six seven eight nine ten".Split(' ');
+
+    /// <summary>The pickup objective a title makes (its words <see cref="Normalise"/>d): `Find 3 presents`, `Find a Golden Present`, `Collect two red presents`. The colours it names are the types it accepts (none: every present) and its number
+    /// is the pickups it needs (default 1); a word the reader does not know is `left` over and the objective is never met.</summary>
+    (Test[] Tests, string Left) ReadPickup(string text)
+    {
+        var words = PresentWords();
+        HashSet<long> types = [];
+        long count = 1;
+        var left = new List<string>();
+        foreach (var w in text.Split(' ')[1..])
+            if (words.TryGetValue(w, out var type)) types.Add(type);
+            else if (long.TryParse(w, out var n) && n >= 1) count = n;
+            else if (Array.IndexOf(CountWords, w) is var i and >= 1) count = i;
+            else if (w is not ("a" or "an" or "the" or "up" or "present" or "presents" or "christmas"))
+                left.Add(w);
+        return ([new(Check.Pickup, count, Ids: types.Count > 0 ? types : PresentTypes().Select(t => t.Type).ToHashSet())], string.Join(' ', left));
+    }
+
+    /// <summary>The colour words of a `presents` condition in the operator's file (`presents: Golden, Red x3`, `presents: any`): the types, and how many pickups it needs.</summary>
+    Test PresentsIn(string value)
+    {
+        var m = Regex.Match(value, @"\A(?<c>.+?)(?: x(?<n>\d+))?\z", RegexOptions.CultureInvariant);
+        var words = PresentWords();
+        var ids = m.Groups["c"].Value == "any" ? PresentTypes().Select(t => t.Type).ToHashSet()
+            : m.Groups["c"].Value.Split(", ").Select(c => words.TryGetValue(c.ToLowerInvariant(), out var type) ? type : throw new InvalidDataException($"\"{c}\" is no colour of a present")).ToHashSet();
+        return new(Check.Pickup, m.Groups["n"].Success ? Whole(m.Groups["n"].Value, 1, 1000, "a number of presents") : 1, Ids: ids);
+    }
+
+    /// <summary>A `presents` condition in words: the colours (`any` for every one) and `x<n>` for n pickups.</summary>
+    string DescribePresents(Test t)
+    {
+        var colours = t.Ids!.Select(id => PresentTypes().FirstOrDefault(p => p.Type == id)?.Colour ?? "type " + id).ToList();
+        return "presents: " + (t.Ids!.SetEquals(PresentTypes().Select(p => p.Type)) ? "any" : Names(colours)) + " x" + Num(Math.Max(t.Min, 1));
+    }
+
+    long PresentMin(Facts.PresentTier t) => (t.Min + CommunityDivisor - 1) / CommunityDivisor;
+
+    static long PresentTotal(Db con, string eventName) =>
+        (long)con.Scalar("SELECT COUNT(*) FROM present_pickups p JOIN accounts a ON a.id = p.account_id WHERE p.event = ? AND p.paid = 1 AND a.banned = 0", eventName)!;
+
+    static long PresentOwn(Db con, string eventName) =>
+        (long)con.Scalar("SELECT COUNT(*) FROM present_pickups WHERE event = ? AND account_id = $a AND paid = 1", eventName)!;
+
+    /// <summary>The gifts of the event's tiers the community has reached (each tier's `min` over `event_community_divisor`, rounded up, of paid pickups), given at the heartbeat of every account with at least `qualify` paid pickups of its own that
+    /// has not had them (`present_prizes`: one row per account and tier, so a second pass gives nothing): each item lands in the lodge inventory like a mission's item (<see cref="Give"/>); one the account owns up to its limit pays
+    /// <see cref="SellBackPercent"/> % of its gm$ list price instead. A toast says what came. Live, as the tier is passed: every contributor is given theirs at their own next heartbeat, like a community mission's reward (<see cref="CommunityPay"/>).
+    /// ponytail: one COUNT of the event's paid rows per heartbeat of a qualified account that still has a tier to wait for or to take.</summary>
+    void PresentPrizes(Db con, JsonArray updates)
+    {
+        if (Seasonal is not { } e || facts.PresentsOf(e.Name) is not { } p || p.Tiers.Length == 0
+            || (long)con.Scalar("SELECT COUNT(*) FROM present_prizes WHERE event = ? AND account_id = $a", e.Name)! >= p.Tiers.Length
+            || PresentOwn(con, e.Name) < Math.Max(p.Qualify, 1))
+            return;
+        var total = PresentTotal(con, e.Name);
+        var due = p.Tiers.Where(t => total >= PresentMin(t)).ToList();
+        if (due.Count == 0)
+            return;
+        con.Begin();
+        foreach (var tier in due)
+        {
+            if (con.Exec("INSERT OR IGNORE INTO present_prizes (event, account_id, level, ts) VALUES (?, $a, ?, ?)", e.Name, tier.Level, (long)Clock()) == 0)
+                continue;
+            var got = new List<string>();
+            foreach (var id in tier.Items)
+            {
+                if (!items.TryGetValue(id, out var item))
+                {
+                    Console.WriteLine($"present gift: account {con.Account} level {tier.Level}: item {id} is not in the catalogue, not given");
+                    continue;
+                }
+                var name = Py.Str(G(item, "name", "")).Split(" (")[0];
+                if (Room(con, id) > 0)
+                {
+                    Give(con, [id]);
+                    got.Add(name);
+                }
+                else if (Listed(item, "silver_price") * SellBackPercent / 100 is > 0 and var refund && AddCurrency(con, "gm", refund, $"{p.Label} gift ({name})") is { } balance)
+                {
+                    Into(updates)(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
+                    got.Add($"{refund} gm$ for {name}, which you own already");
+                }
+            }
+            if (got.Count > 0)
+                Toast(con, $"{p.Label} gift {tier.Level}: {string.Join(", ", got)}.");
+        }
+        con.Commit();
+    }
+
+    /// <summary>The panel's `presents` (null for an event without): `label`, `qualify`, `own` and `qualified` (the player's paid pickups), `community` (all accounts'), `daily_cap`, and the gift `tiers` (level, the divided `min`, the `items` with
+    /// their names, `reached`).</summary>
+    JsonObject? PresentsPanel(Db con, SeasonalEvent e)
+    {
+        if (facts.PresentsOf(e.Name) is not { } p)
+            return null;
+        var (own, community) = (PresentOwn(con, e.Name), PresentTotal(con, e.Name));
+        return new JsonObject
+        {
+            ["label"] = p.Label, ["qualify"] = p.Qualify, ["own"] = own, ["qualified"] = own >= p.Qualify, ["community"] = community, ["daily_cap"] = p.DailyCap,
+            ["tiers"] = new JsonArray([.. p.Tiers.Select(t => (JsonNode?)new JsonObject
+            {
+                ["level"] = t.Level, ["min"] = PresentMin(t), ["reached"] = community >= PresentMin(t),
+                ["items"] = new JsonArray([.. t.Items.Where(items.ContainsKey).Select(i => (JsonNode?)new JsonObject { ["id"] = i, ["name"] = Py.Str(G(items[i], "name", "")).Split(" (")[0] })]),
+            })]),
+        };
+    }
+}

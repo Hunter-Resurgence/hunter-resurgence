@@ -1,0 +1,229 @@
+using System.Text.Json.Nodes;
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>The presents of a seasonal event (#1977): the connect places them, a pickup pays by colour under a daily cap, the missions count pickups, the community's tiers give each qualified contributor their gift once.</summary>
+public class PresentsTests : StateTestBase
+{
+    const long B = 8, C = 9;
+
+    // made-up numbers: 3 paid pickups a day, 2 to qualify, two tiers at 3 and 5 paid pickups of the community (the divisor is 1 here); item 901 may be owned once
+    static readonly Facts EventFacts = Facts.Parse("""
+        {"format": 1,
+         "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [],
+           "presents": {"label": "Test present", "daily_cap": 3, "qualify": 2,
+             "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}, "1034": {"colour": "Red", "count": 200, "gm": 8}, "1037": {"colour": "Golden", "alias": "gold", "count": 50, "gm": 60, "em": 2}},
+             "tiers": [{"level": 1, "min": 3, "items": [901]}, {"level": 2, "min": 5, "items": [901]}]}}}}
+        """);
+
+    static readonly DateTimeOffset Start = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
+
+    static JsonObject Connect()
+    {
+        var connect = CONNECT;
+        connect["collectables"] = JsonNode.Parse("""
+            [{"id": 1032, "define": "CHRISTMAS_PRESENT_GREEN", "extra": {"count_per_area": 0}}, {"id": 1033, "define": "CHRISTMAS_PRESENT_BLUE", "extra": {"count_per_area": 0}},
+             {"id": 1034, "define": "CHRISTMAS_PRESENT_RED", "extra": {"count_per_area": 0}}, {"id": 1037, "define": "CHRISTMAS_PRESENT_GOLD", "extra": {"count_per_area": 0}},
+             {"id": 2000, "define": "ANTLER_WHITETAIL_DEER", "extra": {"count_per_area": 75}}]
+            """);
+        return connect;
+    }
+
+    State New(int[]? reserves = null, int divisor = 1, string db = "state.db", bool started = true, string[]? titles = null, JsonObject? rules = null)
+    {
+        var app = APP;
+        app["items"]!.AsArray().Add(JsonNode.Parse("""{"id": 901, "name": "Test Beanie", "description": "Warm.", "define": "TEST_BEANIE", "type": 4, "group": 13, "cat": 4, "client_type": 4, "image": "test_beanie", "variationname": null, "units": null, "fit": {}, "inventory": {"slots": [0, 1, 11], "capacity": 0, "weight": 500}, "price": 10, "silver_price": 1000, "notbuyable": 0, "ownLimit": 1}"""));
+        titles ??= ["Find 2 Red presents", "Find a Golden Present", "Find three presents"];
+        app["missions"] = JsonNode.Parse($$"""[{"id": 1, "title": "Personal", "dependencies": [], "rewards": [{"text": "50 gm$"}], "objectives": [{{string.Join(", ", titles.Select((t, i) => $$"""{"id": {{i}}, "title": "{{t}}"}"""))}}]}]""");
+        var s = new State(Path.Combine(tmp, db), Py.DumpBytes(Connect()), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: EventFacts, missionRules: rules,
+                          seasonal: new("season", "SEASON", reserves ?? [1], Start, Start.AddDays(10))) { CommunityDivisor = divisor };
+        s.Clock = () => Start.ToUnixTimeSeconds() + (started ? 3600 : -3600);
+        s.CreateAccount(B, "second");
+        s.CreateAccount(C, "third");
+        return s;
+    }
+
+    JsonArray Hb(long account, params JsonNode[] events) => Reply(state.HeartbeatReply(account, Events(events)))["updates"]!.AsArray();
+
+    static JsonNode Pickup(int id, int type) => O($$"""{"event": 24, "collectable_id": {{id}}, "type": {{type}}, "x": 1, "y": 2, "z": 3, "scale": 100}""");
+
+    string Counts(long account) => string.Join(",", Reply(state.ConnectReply(account))["collectables"]!.AsArray().Select(c => $"{c!["id"]}={c["extra"]!["count_per_area"]}"));
+
+    double Gm(long account) => state.Wallet(account)["gm"]!.GetValue<double>();
+
+    long Rows(long account, string summary) => state.WalletPage(account, "gm", 0).Count(r => (string)r!["summary"]! == summary);
+
+    long Owned(long account, int item)
+    {
+        using var con = state.Store.Open(account);
+        return (long)con.Scalar("SELECT COUNT(*) FROM items WHERE account_id = $a AND item_id = ?", item)!;
+    }
+
+    string Toasts(long account) => string.Join("|", Hb(account).Where(u => (long)u!["update"]! == 3).Select(u => (string)u!["text"]!));
+
+    [Fact]
+    public void TestTheConnectPlacesThePresentsOnlyForAHuntThatPlaysTheEventOnItsReserve()
+    {
+        state = New();
+        Assert.Equal("1032=100,1033=0,1034=200,1037=50,2000=75", Counts(ME));  // the colours the event lists; the blue row it does not, and the antler, stay as the install sent them
+
+        state = New(reserves: [3], db: "off-reserve.db");
+        Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Counts(ME));
+
+        state = New(started: false, db: "not-started.db");
+        Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Counts(ME));
+
+        state = New(db: "opted-out.db");
+        state.Store.SetPlaysEvents(B, false);
+        Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Counts(B));
+
+        // a hunt decided without the event keeps none when the event starts under it
+        var early = true;
+        state = New(db: "decided.db");
+        state.Clock = () => Start.ToUnixTimeSeconds() + (early ? -3600 : 3600);
+        Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Counts(ME));
+        early = false;
+        Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Counts(ME));
+    }
+
+    [Fact]
+    public void TestAPickupPaysItsColourOnceAndTheDailyCapStopsThePayment()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        var gm = Gm(ME);
+        var first = Hb(ME, Pickup(1, 1032));
+        Assert.Equal(gm + 10, Gm(ME));
+        Assert.Contains(first, u => (long)u!["update"]! == 15 && (string)u["type"]! == "gm");
+        Assert.Contains("Green present: 10 gm$.", Toasts(ME));
+        Assert.Equal(1, Rows(ME, "Test present (Green)"));
+
+        Hb(ME, Pickup(1, 1032));  // the game repeats an event until update 7 answers it: the same pickup counts once
+        Assert.Equal(gm + 10, Gm(ME));
+        Assert.Equal(1, Rows(ME, "Test present (Green)"));
+
+        var em = state.Wallet(ME)["em"]!.GetValue<double>();
+        Hb(ME, Pickup(2, 1037));  // a golden one pays gm$ and em$
+        Assert.Equal(gm + 70, Gm(ME));
+        Assert.Equal(em + 2, state.Wallet(ME)["em"]!.GetValue<double>());
+        Assert.Equal(1, Rows(ME, "Test present (Golden)"));
+
+        Hb(ME, Pickup(3, 1034));  // the third paid pickup of the day
+        Hb(ME, Pickup(4, 1034));  // the fourth: over the cap
+        Assert.Equal(gm + 78, Gm(ME));
+        Assert.Contains("daily limit of 3 paid presents", Toasts(ME).Split('|').Last(t => t.Contains("daily limit")));
+        Hb(ME, Pickup(4, 1034));
+        Assert.Equal(gm + 78, Gm(ME));
+
+        state.Clock = () => Start.ToUnixTimeSeconds() + 3600 + 86400;  // the next UTC day
+        Hb(ME, Pickup(5, 1034));
+        Assert.Equal(gm + 86, Gm(ME));
+    }
+
+    [Fact]
+    public void TestAPickupOfATypeTheConnectDidNotPlaceOrOutsideTheEventPaysNothing()
+    {
+        state = New();
+        var gm = Gm(ME);
+        Hb(ME, Pickup(1, 1032));  // no connect: the hunt has no decision
+        Assert.Equal(gm, Gm(ME));
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(2, 1033));  // blue: the event does not list it
+        Hb(ME, O("""{"event": 24, "collectable_id": 3, "type": 9, "x": 1, "y": 2, "z": 3, "scale": 100}"""));  // another collectable
+        Assert.Equal(gm, Gm(ME));
+        state.Clock = () => Start.AddDays(11).ToUnixTimeSeconds();  // the event is over
+        Hb(ME, Pickup(4, 1032));
+        Assert.Equal(gm, Gm(ME));
+    }
+
+    [Fact]
+    public void TestAMissionObjectiveAboutPresentsCompletesOnTheRightPickups()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Assert.Contains(state.RuleLines(), l => l.EndsWith("=> pickup; presents: Red x2"));
+        Assert.Contains(state.RuleLines(), l => l.EndsWith("=> pickup; presents: Golden x1"));
+        Assert.Contains(state.RuleLines(), l => l.EndsWith("=> pickup; presents: any x3"));
+        string Done() => string.Join(",", state.WebMissions(ME)!["missions"]![0]!["objectives_done"]!.AsArray().Select(d => (bool)d!));
+        state.MissionCall(ME, "activate_all_available", []);  // their progress counts from here
+        Assert.Equal("False,False,False", Done());
+        Hb(ME, Pickup(1, 1034));
+        Assert.Equal("False,False,False", Done());
+        Hb(ME, Pickup(1, 1034));  // a repeat is no second present
+        Assert.Equal("False,False,False", Done());
+        Hb(ME, Pickup(2, 1032));
+        Assert.Equal("False,False,False", Done());
+        Hb(ME, Pickup(3, 1034));
+        Assert.Equal("True,False,False", Done());  // the third present also meets the third objective, but a pickup finishes one objective
+        Hb(ME, Pickup(4, 1037));
+        Assert.Equal("True,True,False", Done());
+        Hb(ME, Pickup(5, 1032));  // past the daily cap: unpaid, but a present for the missions
+        Assert.Equal("True,True,True", Done());
+    }
+
+    [Fact]
+    public void TestThePickupRuleOfTheOperatorsFileReadsBackAndCountsLikeTheTitle()
+    {
+        var rules = JsonNode.Parse("""{"1/0": "pickup; presents: Green, Red x2"}""")!.AsObject();
+        state = New(titles: ["Find 2 Red presents"], rules: rules);
+        Assert.Contains(state.RuleLines(), l => l.Contains("(override)") && l.EndsWith("=> pickup; presents: Green, Red x2"));
+        state.ConnectReply(ME);
+        state.MissionCall(ME, "activate_all_available", []);
+        Hb(ME, Pickup(1, 1032));
+        Hb(ME, Pickup(2, 1034));
+        Assert.True((bool)state.WebMissions(ME)!["missions"]![0]!["objectives_done"]![0]!);
+        Assert.Throws<InvalidDataException>(() => New(titles: ["Find 2 Red presents"], rules: JsonNode.Parse("""{"1/0": "pickup; presents: Pink"}""")!.AsObject(), db: "bad.db"));
+        Assert.Throws<InvalidDataException>(() => New(titles: ["Find 2 Red presents"], rules: JsonNode.Parse("""{"1/0": "harvest; presents: Red"}""")!.AsObject(), db: "bad2.db"));
+    }
+
+    [Fact]
+    public void TestATitleWithAnUnknownWordIsNeverMet()
+    {
+        state = New(titles: ["Find 2 Red presents near the lodge"]);
+        Assert.Contains(state.RuleLines(), l => l.Contains("not understood, left over: near lodge"));
+    }
+
+    [Fact]
+    public void TestATierPassedGivesEachQualifiedContributorItsItemOnceAndTheSellBackFallbackWhenOwned()
+    {
+        state = New();
+        foreach (var a in new[] { ME, B, C }) state.ConnectReply(a);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));  // 3 paid: the first tier (3), ME has 3 of his own
+        Assert.Equal(1, Owned(ME, 901));
+        Assert.Contains("Test present gift 1: Test Beanie.", Toasts(ME));
+        Hb(B, Pickup(1, 1032));  // 4 in all; B has 1 of his own: under the 2 to qualify
+        Hb(B);
+        Assert.Equal(0, Owned(B, 901));
+        Hb(C, Pickup(1, 1032), Pickup(2, 1032));  // 6 in all: both tiers; C is qualified
+        Assert.Equal(1, Owned(C, 901));
+        Assert.Equal(1, Rows(C, "Test present gift (Test Beanie)"));  // the second tier's beanie is one more than he may own: 40 % of 1,000 gm$
+        Assert.Equal(2, Rows(C, "Test present (Green)"));
+        Hb(B, Pickup(2, 1034));  // B has 2 of his own now: both gifts
+        Assert.Equal(1, Owned(B, 901));
+        Assert.Equal(1, Rows(B, "Test present gift (Test Beanie)"));
+        Hb(ME);  // ME had the first tier's: the second is a beanie he owns, paid 400 gm$
+        Assert.Equal(1, Owned(ME, 901));
+        Assert.Equal(1, Rows(ME, "Test present gift (Test Beanie)"));
+        var (me, b, c) = (Gm(ME), Gm(B), Gm(C));
+        foreach (var a in new[] { ME, B, C }) { Hb(a); Hb(a); }  // a second pass gives nothing
+        Assert.Equal((me, b, c), (Gm(ME), Gm(B), Gm(C)));
+        Assert.Equal(1L, Owned(ME, 901));
+    }
+
+    [Fact]
+    public void TestThePanelShowsTheTotalTheOwnCountAndTheTiers()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032));
+        var presents = state.EventPanel(ME)!["presents"]!;
+        Assert.Equal(2L, (long)presents["own"]!);
+        Assert.Equal(2L, (long)presents["community"]!);
+        Assert.True((bool)presents["qualified"]!);
+        Eq("[{\"level\": 1, \"min\": 3, \"reached\": false, \"items\": [{\"id\": 901, \"name\": \"Test Beanie\"}]}, {\"level\": 2, \"min\": 5, \"reached\": false, \"items\": [{\"id\": 901, \"name\": \"Test Beanie\"}]}]", presents["tiers"]!);
+        Assert.Equal(1L, (long)new State(Path.Combine(tmp, "divided.db"), Py.DumpBytes(Connect()), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, facts: EventFacts,
+                          seasonal: new("season", "SEASON", [1], Start, Start.AddDays(10))) { CommunityDivisor = 3, Clock = () => Start.ToUnixTimeSeconds() + 3600 }.EventPanel(ME)!["presents"]!["tiers"]![0]!["min"]!);  // 3 / 3: the divisor applies
+    }
+}
