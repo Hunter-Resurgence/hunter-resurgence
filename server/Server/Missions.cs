@@ -96,10 +96,10 @@ public sealed partial class State
     static string Letters(string s) => new([.. s.Where(c => char.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).Select(char.ToLowerInvariant).Select(c => Unaccented.GetValueOrDefault(c, c))]);
 
     /// <summary>The mission texts per language (display only: the rules read the English titles of the catalogue). Loaded from `mission_texts_dir` (Replay.LoadState); none (English) unless given.</summary>
-    public MissionTexts Texts { get; init; } = MissionTexts.None;
+    public MissionTexts Texts { get; set; } = MissionTexts.None;
 
     /// <summary>The item and bundle texts per language (display only: the rules read the English ones). Loaded from `item_texts_dir` (Replay.LoadState); none (English) unless given.</summary>
-    public ItemTexts ItemTexts { get; init; } = ItemTexts.None;
+    public ItemTexts ItemTexts { get; set; } = ItemTexts.None;
 
     /// <summary>The operator's data files as read (Replay.LoadState): the bytes the game gets unchanged for Application/application, Avatar/getAvatars and Challenge/get_challenges; null without the file.</summary>
     public byte[]? CatalogueFile { get; init; }

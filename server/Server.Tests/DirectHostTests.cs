@@ -402,6 +402,29 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestAnEditOfSettingsJsonReachesTheNextRequestAndAHostKeepsItsValueUntilARestart()
+    {
+        var file = Path.Combine(tmp, "settings.json");
+        void Write(string json)
+        {
+            var o = (JsonObject)cfg.DeepClone();
+            foreach (var (key, value) in JsonNode.Parse(json)!.AsObject().ToList()) o[key] = value?.DeepClone();
+            File.WriteAllText(file, SettingsJson(o.ToJsonString()));
+        }
+        Write("{}");
+        var log = new List<string>();
+        var watch = new GmBonusWatch(state, file, Settings.Load(file), game) { Log = log.Add };
+        Write("""{"game_build": 4242, "upload_account_files": 3, "link_discord": "https://discord.test/invite", "web_host": "elsewhere.test"}""");
+        watch.Check();
+        Assert.Equal("""{"build": 4242}""", (await Fetch("web.test", "GET", "/stats/game")).Text);  // read from the game's settings at each request
+        Assert.Equal(3, ((Uploads)server.Services.GetService(typeof(Uploads))!).AccountFiles);  // set again from the new settings
+        Assert.Equal("https://discord.test/invite", (string?)game.Cfg["link_discord"]);
+        Assert.Equal("web.test", (string?)game.Cfg["web_host"]);  // a host only a restart takes
+        Assert.Contains("web_host: changed, needs a restart", log);
+        Assert.Contains($"game_build: changed, read from {file}", log);
+    }
+
+    [Fact]
     public async Task TestStatsGameAnnouncesTheDirectHostWhileTheSwitchIsOn()
     {
         async Task<string> Stats() => (await Fetch("web.test", "GET", "/stats/game")).Text;
@@ -413,8 +436,8 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
         // flipped at run time by an edit of settings.json
         var file = Path.Combine(tmp, "settings.json");
         var log = new List<string>();
-        var watch = new GmBonusWatch(state, file, null, directHost: Direct) { Log = log.Add };
-        File.WriteAllText(file, $$"""{"game_direct_host": "{{Direct}}", "game_direct": false}""");
+        var watch = new GmBonusWatch(state, file) { Log = log.Add };
+        File.WriteAllText(file, SettingsJson($$"""{"game_direct_host": "{{Direct}}", "game_direct": false}"""));
         watch.Check();
         Assert.Equal("""{"build": null}""", await Stats());
         Assert.Equal($"game_direct: direct mode off, read from {file}", Assert.Single(log));

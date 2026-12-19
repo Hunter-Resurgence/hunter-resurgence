@@ -588,19 +588,23 @@ public sealed partial class State
 
     /// <summary>A hunt's event decision, made once by its first connect (`expeditions.event` and `event_sent`): <paramref name="Event"/> is the event's name when that connect sent the event's content ('' for none: the event does not run,
     /// the player does not play it or the reserve has no content), <paramref name="Sent"/> the event's name when it sent the event itself (`ingame_event`, with the content where the reserve has it), '' for none. Every later connect
-    /// of the hunt sends what this says, whatever the setting, the window or the session are then.</summary>
-    public readonly record struct EventDecision(string Event, string Sent)
+    /// of the hunt sends what this says, whatever the setting, the window or the session are then. <paramref name="At"/>: when it was made (`event_at`; 0 for a hunt decided before it was stored), which picks the `event` of settings.json it was made under (<see cref="EventOf"/>).</summary>
+    public readonly record struct EventDecision(string Event, string Sent, double At = 0)
     {
-        /// <summary>The decision a row of `SELECT event, event_sent FROM expeditions` holds; null while undecided. A hunt decided before `event_sent` existed sent the event itself exactly when it sent content.</summary>
-        public static EventDecision? Of(object?[]? row) => row is { } r && r[0] is string e ? new(e, r[1] as string ?? e) : null;
+        /// <summary>The decision a row of `SELECT event, event_sent, event_at FROM expeditions` holds; null while undecided. A hunt decided before `event_sent` existed sent the event itself exactly when it sent content.</summary>
+        public static EventDecision? Of(object?[]? row) => row is { } r && r[0] is string e ? new(e, r[1] as string ?? e, r[2] is long or double ? Convert.ToDouble(r[2]) : 0) : null;
     }
 
     /// <summary>The decision a first connect of a hunt of a player who <paramref name="plays"/> seasonal events (his setting) on the game's reserve number <paramref name="reserve"/> makes at <paramref name="now"/> (the setting, the event's window and the reserve).</summary>
     EventDecision Decide(bool plays, int reserve, double now) =>
-        plays && Seasonal is { } e && e.Running(now) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name) : new("", "");
+        plays && Seasonal is { } e && e.Running(now) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name, now) : new("", "", now);
+
+    /// <summary>The event a decision sent, as settings.json had it when the decision was made (an edit since reaches new hunts only, #1974); null when it sent none, or one this run no longer knows (a restart forgets the earlier ones).</summary>
+    SeasonalEvent? EventOf(EventDecision d) =>
+        d.Sent != "" && Array.FindLast(seasonals, s => s.Since <= d.At).Event is { } e && e.Name == d.Sent ? e : null;
 
     /// <summary>The event a decision shows for a game on the game's reserve number <paramref name="reserve"/> (the games list's `event`): the event the game sends (`Sent`, with or without content there) when the event lists that reserve, else '' (none).</summary>
-    string ListedEvent(EventDecision d, int reserve) => Seasonal is { } e && e.Covers(reserve) ? d.Sent : "";
+    string ListedEvent(EventDecision d, int reserve) => EventOf(d) is { } e && e.Covers(reserve) ? d.Sent : "";
 
     /// <summary>The decision of a multiplayer game (#996): the one its host's open hunt recorded at its first connect, and while the host has not connected, the one the server would make for him
     /// (<see cref="Decide"/> at <paramref name="now"/>). A game has one decision whoever joins it: the host's.</summary>
@@ -610,7 +614,7 @@ public sealed partial class State
     EventDecision? HostRecorded(long host)
     {
         using var con = Con(host);
-        return EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND end_ts IS NULL ORDER BY id DESC LIMIT 1").FirstOrDefault());
+        return EventDecision.Of(con.Rows("SELECT event, event_sent, event_at FROM expeditions WHERE account_id = $a AND end_ts IS NULL ORDER BY id DESC LIMIT 1").FirstOrDefault());
     }
 
     /// <summary>What a heartbeat tells of the session: event 29 `{port, guid, color}` stores the player's port, network id and colour; event 30 `{guid}` (the connection to the host failed)

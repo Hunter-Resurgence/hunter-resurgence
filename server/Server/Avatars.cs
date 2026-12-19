@@ -103,7 +103,7 @@ public sealed partial class State
 
     /// <summary>Where the player's uploaded avatar still is: the avatar host (`avatar_uploads`, else the game's avatar list's own base) serves it by user id, whatever host the saved link named.</summary>
     /// <summary>The settings' `avatar_uploads`: the base the uploaded avatars are fetched from; null: the avatar list's own base.</summary>
-    public string? AvatarUploads { get; init; }
+    public string? AvatarUploads { get; set; }
 
     /// <summary>The website's base, `https://<web_host>` (a community server; null: the connect reply keeps the stored link). The game sends its own `avatar_url` to the other players of a hunt and their Teams page draws
     /// the picture from it: a player on the hosts file sends a link on the game's host, which a viewer on direct mode cannot reach, so the connect reply names the website's copy, which every PC reaches (<see cref="AvatarUrl"/>).</summary>

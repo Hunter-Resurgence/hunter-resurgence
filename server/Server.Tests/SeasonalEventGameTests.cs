@@ -261,6 +261,25 @@ public class SeasonalEventGameTests : StateTestBase
         AssertJudgedByEvent(again, false, 401);
     }
 
+    /// <summary>settings.json's `event` changed while a game runs (<see cref="State.SetSeasonal"/>): the hunts that decided keep the block they decided under, a guest who joins later takes his host's, a new hunt the new one.</summary>
+    [Fact]
+    public void TestAHuntInProgressKeepsTheEventBlockItDecidedUnderAndTheNextHuntTakesTheNewOne()
+    {
+        var s = Server();
+        var host = Game(s, hostPlays: true, guestPlays: true);
+        Eq(Halloween, host["ingame_event"]);
+        at += 30;
+        s.SetSeasonal(Event with { Reserves = [8], End = Opens.AddDays(1) });  // no longer on this game's reserve
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);
+        Eq(Halloween, Reply(s.ConnectReply(HOST, "host-session", "203.0.113.1"))["ingame_event"]);  // the host's game connects again
+        AssertJudgedByEvent(s, true, 401);
+        s.NoteLaunch(GUEST, "start=100&reserve=2"u8.ToArray());
+        var next = Reply(s.ConnectReply(GUEST));
+        Eq("""{"name": "halloween_2026", "define": "HALLOWEEN_2026", "reserves": [8]}""", next["ingame_event"]);
+        Eq("[241, 14]", next["ethical"]![17]);
+        AssertJudgedByEvent(s, false, 501);
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
