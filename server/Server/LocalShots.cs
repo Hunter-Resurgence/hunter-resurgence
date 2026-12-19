@@ -138,19 +138,27 @@ public sealed partial class State
     static readonly Regex ShotFile = new(@"\A([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2})([0-9]{2}) - ([^\\/:*?""<>|\p{Cc}]+?) - ([^\\/:*?""<>|\p{Cc}]+) \(([^()]*)\)\.jpe?g\z",
                                          RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>The name as the game's file API wrote it, read back (#1564): the game writes its file names from UTF-8 text through the ANSI file API, so on a PC with a Western code page the file is named with the UTF-8 bytes read as Windows-1252
-    /// (`Élan` is `Ã‰lan`). When the name encodes as Windows-1252 and those bytes are UTF-8 text, that text; any other name (already correct, or no such bytes) unchanged.</summary>
+    /// <summary>The name as the game's file API wrote it, read back (#1564, #1828): the game writes its file names from UTF-8 text through the ANSI file API, so on a PC with a single-byte code page the file is named with the UTF-8 bytes read in it
+    /// (`Élan` is `Ã‰lan` in Windows-1252, `Дикий кабан` is `Р”РёРєРёР№ РєР°Р±Р°РЅ` in Windows-1251). For each of <see cref="GarbleCodePages"/> in turn: the name encodes strictly in it and those bytes are strictly UTF-8 text, and that text differs from the name:
+    /// the first such text wins; any other name (already correct, or no such bytes) unchanged.</summary>
     internal static string RepairShotName(string name)
     {
-        try { return new UTF8Encoding(false, true).GetString(Windows1252.GetBytes(name)); }
-        catch (Exception e) when (e is EncoderFallbackException or DecoderFallbackException) { return name; }
+        foreach (var page in GarbleCodePages)
+            try
+            {
+                var text = new UTF8Encoding(false, true).GetString(page.GetBytes(name));
+                if (text != name) return text;
+            }
+            catch (Exception e) when (e is EncoderFallbackException or DecoderFallbackException) { }
+        return name;
     }
 
     /// <summary>A stored name as `admin shot-names` repairs it, as a new file's name is (<see cref="CleanShotName"/>: read back, then without format characters, so a hidden character the garbled bytes held
     /// never reaches the stored text). A name that then has a control character (a repair can make U+0080) stays as it is: nothing that parsed is made to fail.</summary>
     internal static string RepairStoredName(string name) => CleanShotName(name) is var cleaned && !cleaned.Any(char.IsControl) ? cleaned : name;
 
-    static readonly Encoding Windows1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!;
+    /// <summary>The single-byte code pages of the game's languages, in the order they are tried: 1252 (Western), 1250 (Czech, Hungarian, Polish, Romanian, Slovenian), 1251 (Russian), 1254 (Turkish: byte 9E hex is undefined in 1254, so the garble of `Ş` and `Ğ` holds U+009E, which no earlier page encodes; every other Turkish letter garbles as in 1252). A real garble holds characters of its own code page that an earlier one cannot encode, so the order does not matter for real text.</summary>
+    static readonly Encoding[] GarbleCodePages = new[] { 1252, 1250, 1251, 1254 }.Select(n => CodePagesEncodingProvider.Instance.GetEncoding(n, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!).ToArray();
 
     /// <summary>The name repaired (<see cref="RepairShotName"/>, before anything is removed: a soft hyphen of the bytes is a format character) without its format characters (zero width and direction marks, which can make a name read as another) and line or paragraph separators; letters, digits and the rest stay.</summary>
     internal static string CleanShotName(string name) => string.Concat(RepairShotName(name).Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)));
