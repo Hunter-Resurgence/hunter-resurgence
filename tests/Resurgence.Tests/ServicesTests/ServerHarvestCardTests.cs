@@ -101,6 +101,25 @@ public class ServerHarvestCardTests
     }
 
     [Fact]
+    public async Task WorkQueuedByOneAccountIsNotSentAsTheNextOneSignedIn()
+    {
+        var handler = new Gated();
+        var cookie = new ServerCookie { Value = "account-a", Host = "site.test" };
+        var service = new ServerAccountService(new HttpClient(handler) { BaseAddress = new Uri("http://server.test:8080") }, cookie, new MockAccountService(), NullLogger<ServerAccountService>.Instance);
+        var save = service.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "top-band" });
+        await handler.FirstSeen.Task;
+        var reset = service.SetHarvestCardAsync(null);
+        var read = service.HarvestCardAsync();
+
+        cookie.Value = "account-b";  // A signed out and B signed in before the queue drained
+        handler.Release.SetResult();
+        await save;
+        Assert.False((await reset).Ok);
+        Assert.Same(HarvestCardSettings.Default, await read);
+        Assert.Single(handler.Order);  // only A's save, sent while A was current: nothing of A's goes out as B
+    }
+
+    [Fact]
     public async Task ARefusedOrUnansweredSaveFailsAndASaveWithoutASessionAsksNothing()
     {
         Assert.False((await Make(new Fake(_ => Json(HttpStatusCode.BadRequest, """{"status":"invalid"}"""))).SetHarvestCardAsync(HarvestCardSettings.Default)).Ok);

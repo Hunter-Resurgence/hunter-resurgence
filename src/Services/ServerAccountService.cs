@@ -136,14 +136,14 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
     public Task<Result> SetTimeFormatAsync(string format) => PostAsync(ServerAccountApi.Settings, "time_format", format);
 
     /// <summary><c>GET /account/harvest-card</c>; the default card without a session or an answer.</summary>
-    public Task<HarvestCardSettings> HarvestCardAsync() => InCardOrder(GetHarvestCard);
+    public Task<HarvestCardSettings> HarvestCardAsync() => InCardOrder(GetHarvestCard, HarvestCardSettings.Default);
 
-    async Task<HarvestCardSettings> GetHarvestCard()
+    async Task<HarvestCardSettings> GetHarvestCard(string? sent)
     {
-        if (cookie.Value is null) return HarvestCardSettings.Default;
+        if (sent is null) return HarvestCardSettings.Default;
         try
         {
-            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.HarvestCard);
+            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.HarvestCard, sent);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<HarvestCardSettings>() is { } card) return card;
             log.LogWarning("The server answered {Path} with {Status}: the default harvest card", ServerAccountApi.HarvestCard, (int)response.StatusCode);
@@ -155,18 +155,19 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
         return HarvestCardSettings.Default;
     }
 
-    public Task<Result> SetHarvestCardAsync(HarvestCardSettings? card) => InCardOrder(() =>
-        card is null ? PostAsync(ServerAccountApi.HarvestCard, "reset", "1", announce: false) : PostAsync(ServerAccountApi.HarvestCard, "card", System.Text.Json.JsonSerializer.Serialize(card, CardJson), announce: false));
+    public Task<Result> SetHarvestCardAsync(HarvestCardSettings? card) => InCardOrder(sent =>
+        card is null ? PostAsync(sent, ServerAccountApi.HarvestCard, "reset", "1", announce: false) : PostAsync(sent, ServerAccountApi.HarvestCard, "card", System.Text.Json.JsonSerializer.Serialize(card, CardJson), announce: false), Result.Fail("Store.Oops"));
 
-    // the card's saves and reads go to the server one after another in the order they were asked: a change still on its way cannot land after a later Reset, and a read sees every save asked before it
+    // the card's saves and reads go to the server one after another in the order they were asked: a change still on its way cannot land after a later Reset, and a read sees every save asked before it.
+    // Each carries the session of the moment it was asked and is dropped (answers `stale`) when the holder has another by its turn: a sign-out and a new sign-in never send the old account's edit as the new one.
     readonly object cardLock = new();
     Task cardTail = Task.CompletedTask;
 
-    Task<T> InCardOrder<T>(Func<Task<T>> call)
+    Task<T> InCardOrder<T>(Func<string?, Task<T>> call, T stale)
     {
         lock (cardLock)
         {
-            var before = cardTail;
+            var (before, asked) = (cardTail, cookie.Value);
             var run = Run();
             cardTail = run;
             return run;
@@ -174,7 +175,7 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
             async Task<T> Run()
             {
                 await Task.WhenAny(before);  // however it ended
-                return await call();
+                return cookie.Value == asked ? await call(asked) : stale;
             }
         }
     }
@@ -182,12 +183,14 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
     static readonly System.Text.Json.JsonSerializerOptions CardJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     /// <summary>A one-field form to the server as the signed-in player; <see cref="Changed"/> after it was accepted (the bar and the pages take the new avatar, units, time zone, date format or time format).</summary>
-    async Task<Result> PostAsync(string path, string field, string value, bool announce = true)
+    Task<Result> PostAsync(string path, string field, string value, bool announce = true) => PostAsync(cookie.Value, path, field, value, announce);
+
+    async Task<Result> PostAsync(string? sent, string path, string field, string value, bool announce = true)
     {
-        if (cookie.Value is null) return Result.Fail("Store.Oops");
+        if (sent is null) return Result.Fail("Store.Oops");
         try
         {
-            using var request = cookie.Request(HttpMethod.Post, path);
+            using var request = cookie.Request(HttpMethod.Post, path, sent);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             request.Content = new FormUrlEncodedContent([KeyValuePair.Create(field, value)]);
             using var response = await http.SendAsync(request);

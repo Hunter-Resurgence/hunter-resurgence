@@ -271,6 +271,55 @@ public sealed class HarvestCardViewerTests : UiPageContext
         JSInterop.VerifyFocusAsyncInvoke();  // back on the Customize button, so that Escape and the arrows reach the viewer
     }
 
+    /// <summary>A page whose shell.js loads when <see cref="Loaded"/> is set (bUnit hands out modules at once); records the calls into it.</summary>
+    sealed class SlowShell : Microsoft.JSInterop.IJSRuntime, Microsoft.JSInterop.IJSObjectReference
+    {
+        public TaskCompletionSource Loaded { get; } = new();
+        public int Imports;
+        public System.Collections.Concurrent.ConcurrentQueue<(string Name, object?[] Args)> Calls { get; } = new();
+        public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
+        {
+            if (identifier != "import") { Calls.Enqueue((identifier, args ?? [])); return default!; }
+            Interlocked.Increment(ref Imports);
+            await Loaded.Task;
+            return (TValue)(object)this;
+        }
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => InvokeAsync<TValue>(identifier, args);
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public void NextWhileTheScriptLoadsStillDownloadsThePictureThatWasClicked()
+    {
+        var shell = new SlowShell();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(shell);
+        var cut = Card();
+        cut.WaitForElement(".bar", Wait);
+        Click(cut, ".bar button:nth-of-type(2)");  // Info is off: the first download loads the script
+        Assert.True(SpinWait.SpinUntil(() => shell.Imports == 1, Wait));
+
+        cut.Render(p => p.Add(c => c.Url, Link + "?next"));  // the viewer moved on
+        shell.Loaded.SetResult();
+
+        Assert.True(SpinWait.SpinUntil(() => shell.Calls.Any(c => c.Name == "downloadCard"), Wait));
+        Assert.Equal(Link, (string)shell.Calls.Single(c => c.Name == "downloadCard").Args[0]!);
+    }
+
+    [Fact]
+    public async Task AScriptThatFailsToLoadIsSaidOnceAndDoesNotBreakTheViewerClosing()
+    {
+        var shell = new SlowShell();
+        Services.AddSingleton<Microsoft.JSInterop.IJSRuntime>(shell);
+        var cut = Card();
+        cut.WaitForElement(".bar", Wait);
+        Click(cut, ".bar button:nth-of-type(2)");
+        Assert.True(SpinWait.SpinUntil(() => shell.Imports == 1, Wait));
+
+        shell.Loaded.SetException(new Microsoft.JSInterop.JSException("no script"));
+        cut.WaitForAssertion(() => Assert.Equal(T("Card.Failed"), cut.Find("p.failed").TextContent), Wait);
+        await DisposeComponentsAsync();  // must not rethrow the failed import
+    }
+
     [Fact]
     public void DownloadWithInfoAsksTheBrowserForTheFullPictureWithTheCardAndSaysWhenThePictureCannotBeRead()
     {

@@ -376,28 +376,15 @@ export async function drawCard(canvas, card, lines, mark) {
 // the pictures the download takes: more pixels than the 8K pictures the server accepts (33 million) is refused before a second full-size surface is made
 const CARD_MAX_PIXELS = 40000000;
 
-// the width times the height of a JPEG, read from its header (0: not a JPEG, or no size found)
-function jpegPixels(buffer) {
-    const v = new DataView(buffer);
-    if (v.byteLength < 4 || v.getUint16(0) !== 65496) return 0;
-    for (let i = 2; i + 9 < v.byteLength;) {
-        if (v.getUint8(i) !== 255) return 0;
-        const marker = v.getUint8(i + 1);
-        // a start-of-frame marker (192 to 207, but not 196, 200 and 204) holds the height and the width
-        if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204) return v.getUint16(i + 5) * v.getUint16(i + 7);
-        i += 2 + v.getUint16(i + 2);
-    }
-    return 0;
-}
-
 // Saves the picture at its full size with the card drawn in, as a JPEG; the picture is read again from its link (a display link is public and allows any origin), the stored one is never changed.
-export async function downloadCard(url, name, card, lines, mark) {
+// The viewer's own <img> of that link, already loaded, says the size before the second decode (a restored PNG or WebP too); the size after the decode is checked as well.
+export async function downloadCard(url, name, card, lines, mark, cardCanvas) {
     await cardFonts();
+    const img = cardCanvas?.closest('.video')?.querySelector('.frame img');
+    if (img?.complete && img.src === new URL(url, document.baseURI).href && img.naturalWidth * img.naturalHeight > CARD_MAX_PIXELS) throw new Error('picture too large');
     const response = await fetch(url, { credentials: 'omit' });
     if (!response.ok) throw new Error(`picture ${response.status}`);
-    const blob = await response.blob();
-    if (jpegPixels(await blob.arrayBuffer()) > CARD_MAX_PIXELS) throw new Error('picture too large');
-    const picture = await createImageBitmap(blob);
+    const picture = await createImageBitmap(await response.blob());
     let canvas;
     try {
         if (picture.width * picture.height > CARD_MAX_PIXELS) throw new Error('picture too large');

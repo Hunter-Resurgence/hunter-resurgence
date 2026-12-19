@@ -158,9 +158,16 @@
 
     async Task Download()
     {
+        // what was clicked, before the script loads: Next may move the viewer on while it does
+        var (url, kill, shown, rows, surface) = (Url, Kill, card, lines, canvas);
         failed = false;
         busy = true;
-        try { await (await Module()).InvokeVoidAsync("downloadCard", Url, $"harvest-card-{Kill}.jpg", card, lines, card.Mark ? HarvestCardLines.Mark : null); }
+        try
+        {
+            var shell = await Module();
+            if (gone) return;
+            await shell.InvokeVoidAsync("downloadCard", url, $"harvest-card-{kill}.jpg", shown, rows, shown.Mark ? HarvestCardLines.Mark : null, surface);
+        }
         catch (JSException) { failed = true; }  // the picture could not be read
         busy = false;
     }
@@ -172,6 +179,6 @@
         gone = true;
         if (module is null) return;
         try { await (await module).DisposeAsync(); }
-        catch (Exception e) when (e is JSDisconnectedException or OperationCanceledException) { }  // the circuit is gone
+        catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { }  // the circuit is gone, or the script never loaded (the download said so)
     }
 }
