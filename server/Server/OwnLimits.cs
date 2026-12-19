@@ -14,7 +14,7 @@ public sealed partial class State
     const long FullFuel = 100;
 
     /// <summary>settings.json `unlimited_fuel`: the connect carries the game's unlimited-fuel service (a jeep never uses up its fuel) and <see cref="FuelItems"/> are not sold. Off: fuel is an item like any other.</summary>
-    public bool UnlimitedFuel { get; init; }
+    public bool UnlimitedFuel { get; set; }
 
     bool IsUnlimitedFuel(long itemId) => UnlimitedFuel && FuelItems.Contains(itemId);
 

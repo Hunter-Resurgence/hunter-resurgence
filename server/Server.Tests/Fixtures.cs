@@ -68,6 +68,18 @@ public static class Fixtures
     public static byte[] PhotoJpeg(int width = 640, int height = 480, byte fill = 0) =>
         [0xFF, 0xD8, 0xFF, 0xC0, 0, 17, 8, (byte)(height >> 8), (byte)height, (byte)(width >> 8), (byte)width, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, fill, 0xFF, 0xD9];
 
+    /// <summary>A settings.json of <paramref name="json"/>'s keys and, where it lacks them, the least the start's check needs (the two required hosts, `install_dir`, a listener): a file <see cref="GmBonusWatch"/> reads whole.
+    /// Text that is no JSON object is kept as it is (a wrong file).</summary>
+    public static string SettingsJson(string json)
+    {
+        JsonObject o;
+        try { if (JsonNode.Parse(json) is JsonObject parsed) o = parsed; else return json; }
+        catch (System.Text.Json.JsonException) { return json; }
+        foreach (var (key, value) in new JsonObject { ["web_host"] = "site.test", ["game_web_host"] = "gameserver.test", ["install_dir"] = ".", ["listeners"] = new JsonArray(new JsonObject { ["address"] = "127.0.0.1", ["port"] = 80 }) })
+            if (!o.ContainsKey(key)) o[key] = value!.DeepClone();
+        return o.ToJsonString();
+    }
+
     /// <summary>Scoring's config is process-wide: pinned here once for every test class, so no test reads files and the parallel ones only read it.</summary>
     [ModuleInitializer]
     internal static void PinScoring()

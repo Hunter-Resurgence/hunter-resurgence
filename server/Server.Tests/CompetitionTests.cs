@@ -162,7 +162,7 @@ public class CompetitionTests : StateTestBase
         var edits = 0;
         void Write(string json)
         {
-            File.WriteAllText(file, json);
+            File.WriteAllText(file, SettingsJson(json));
             File.SetLastWriteTimeUtc(file, new DateTime(2031, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
         }
         var log = new List<string>();
@@ -175,8 +175,12 @@ public class CompetitionTests : StateTestBase
         Write($$"""{"competitions": [{{Def(1_000_002, """{"species": 18, "coats": [12345], "metric": "score"}""", "Unknown coat")}}]}""");
         watch.Check();
         Assert.Equal([1_000_001L], state.Competitions.Select(c => c.Id));
-        Assert.Contains(log, l => l.StartsWith("competitions: not applied") && l.Contains("at least 1000000"));
-        Assert.Contains(log, l => l.StartsWith("competitions: not applied") && l.Contains("coat 12345 is not known"));
+        Assert.Contains(log, l => l.StartsWith("settings: not applied, every setting in force stays: competitions") && l.Contains("at least 1000000"));  // the file's own check
+        Assert.Contains(log, l => l.StartsWith("competitions: not applied") && l.Contains("coat 12345 is not known"));  // the catalogue's, as at the start
+        Write($$"""{"competitions": [{{Def(1_000_004, """{"species": 18, "metric": "score"}""", "Late reveal", visibleFrom: "2d ")}}]}""");
+        watch.Check();
+        Assert.Equal([1_000_001L], state.Competitions.Select(c => c.Id));
+        Assert.Contains(log, l => l.StartsWith("settings: not applied, every setting in force stays: competitions") && l.Contains("1000004") && l.Contains("visible_from"));
         using (var con = state.Store.Open())
             con.Exec("ALTER TABLE competition_voids RENAME TO voids_away");  // the refill of the next edit fails halfway
         Write($$"""{"competitions": [{{Def(1_000_003, """{"species": 18, "metric": "score"}""", "Refill fails")}}]}""");
