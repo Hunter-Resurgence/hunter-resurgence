@@ -477,7 +477,79 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var failed = Session(L2);
         state.SetSpeciesContent(ACC, failed, false);
         Assert.Equal("reindeer mule_deer moose roe_deer", Animals(Connect(failed)));
-        Assert.NotNull(Connect(session)["ingame_event"]);  // the event itself is still sent
+        Assert.NotNull(Connect(session)["ingame_event"]);  // the event itself goes to the game that has the content
+    }
+
+    [Fact]
+    public void AHuntWithoutTheContentOnTheEventsReserveGetsNoEventAtAll()
+    {
+        var silent = Session(L1);
+        Assert.Null(Connect(silent)["ingame_event"]);  // no report: the game keeps its own built-in Christmas settings off
+        Assert.Equal("59 59 59 59", Lists(Reconnect(silent)));
+        state.SetSpeciesContent(ACC, silent, true);  // the report comes late: the hunt stays as it was decided
+        Assert.Null(Reconnect(silent)["ingame_event"]);
+        var failed = Session(L2);
+        state.SetSpeciesContent(ACC, failed, false);
+        Assert.Null(Connect(failed)["ingame_event"]);
+        Assert.Null(Connect(null)["ingame_event"]);  // a connect with no session has no report either
+
+        var content = Session(Store.NewLaunch());
+        state.SetSpeciesContent(ACC, content, true);
+        Assert.Equal("christmas", (string?)Connect(content)["ingame_event"]!["name"]);  // a game that has it: the event and its content
+        Assert.Equal("65 65 65 62", Lists(Reconnect(content)));
+
+        Assert.NotNull(Connect(Session(Store.NewLaunch()), Elsewhere)["ingame_event"]);  // a reserve the event's content is not for: the event (presents) still runs
+    }
+
+    [Fact]
+    public void AGameWithoutTheContentKeepsTheEventOnTheReservesWhereOnlyAClientSpeciesIsDrawn()
+    {
+        foreach (var start in new[] { Hirschfelden, ValDesBois, Whiterime })  // 64 on 4 and 7, 63 on 9: the event does not run there, so no red nose either
+            Assert.Equal("christmas", (string?)Connect(Session(Store.NewLaunch()), start)["ingame_event"]!["name"]);
+    }
+
+    [Fact]
+    public void AServerRestartDoesNotTakeTheEventFromALaunchMadeBeforeIt()
+    {
+        var old = Session(L2);
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE tokens SET created_ts = created_ts - 86400 * 365 WHERE launch = ?", L2);  // a launch from before this process: no report can exist for it
+        Assert.Equal("christmas", (string?)Connect(old)["ingame_event"]!["name"]);
+        Assert.Null(Connect(Session(Store.NewLaunch()))["ingame_event"]);  // a launch of this run without a report is still plain
+    }
+
+    [Fact]
+    public void TheGamesListNamesTheHostsEventAndWhetherTheCallersOwnWouldDiffer()
+    {
+        var game = Host(Camp, reported: false);
+        Assert.Null(Reply(state.NetworkListReply(MATE, website: true))[0]!["event"]);
+        Assert.False((bool)Reply(state.NetworkListReply(MATE, website: true))[0]!["event_differs"]!);  // the caller has no content either: plain for him too
+        state.SetSpeciesContent(MATE, Session(L2, MATE), true);
+        Assert.True((bool)Reply(state.NetworkListReply(MATE, website: true))[0]!["event_differs"]!);
+        state.LeaveGame(ACC);
+        Host(Camp, reported: true);
+        var list = Reply(state.NetworkListReply(MATE, website: true))[0]!;
+        Assert.Equal("christmas", (string?)list["event"]);
+        Assert.False((bool)list["event_differs"]!);
+    }
+
+    [Fact]
+    public void AGameHostedWithoutTheContentIsOnePlainGameForAJoinerWhoHasIt()
+    {
+        var game = Host(Camp, reported: false);
+        Assert.Null(Reconnect(hostSession)["ingame_event"]);
+        var joined = JoinedTo(game, true);  // declared and reported content, joining a plain host
+        Assert.False(state.RefuseUnreportedJoin(MATE, joined));
+        var reply = Reconnect(joined, MATE);
+        Assert.Null(reply["ingame_event"]);  // the host's decision: the joiner is in the host's game, not in an event of his own
+        Assert.Equal("59 59 59 59", Lists(reply));
+
+        state.LeaveGame(ACC);
+        state.LeaveGame(MATE);
+        game = Host(Camp, reported: true);  // the other way: the host's game has it
+        var withContent = Reconnect(JoinedTo(game, true), MATE);
+        Assert.Equal("christmas", (string?)withContent["ingame_event"]!["name"]);
+        Assert.Equal("content_missing", Join(game, Camp));  // a joiner who declares none is refused, as before
     }
 
     [Fact]
