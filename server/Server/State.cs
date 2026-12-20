@@ -2991,7 +2991,8 @@ public sealed partial class State
             (bool Read, Games.Game? Game) harvest = default;  // the session the latest harvest's credit decision read (<see cref="TryCredit"/>): the context of its kill is of that one
             updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, AmmoCheck, SkillUpdates, G(connect, "dog_skills", null),
                                 id => items.GetValueOrDefault(id) is { } item && Is(G(item, "cat", null), DogCategory) && Is(G(item, "type", null), DogType),
-                                (c, e, u) => { PresentEvent(c, e, u); MissionEvent(c, e, u); ChallengeEvent(c, e); }, PickupScore, Box, DropsWhenUsedUp, gm.Multiplier, position, gm.Event,
+                                (c, e, u) => { PresentEvent(c, e, u); MissionEvent(c, e, u, () => (Is(e["event"], 3) && harvest.Read ? harvest.Game : session.Value) is not null); ChallengeEvent(c, e); },  // a harvest's session is the one its credit decision read, as its kill's context
+                                PickupScore, Box, DropsWhenUsedUp, gm.Multiplier, position, gm.Event,
                                 (c, e, id, u) => TryCredit(c, e, id, u, shooters, x => (harvested, creditedTo) = (true, x), g => harvest = (true, g)), id => items.GetValueOrDefault(id)?["bait_item"] is not null, ParkMisfits,
                                 limit => photoCap = limit, recordHit: (c, j) => RecordHit(c, j, session.Value), recordKill: (c, e, id, o) => RecordKill(c, e, id, o, harvest.Read ? harvest.Game : session.Value), settings: gm.Settings,
                                 checkHarvest: CheckHarvest, checkPickup: CheckPickup);
@@ -3048,10 +3049,11 @@ public sealed partial class State
             // the game loads the reserve of lodge / 100 and gets the animals of `reserve`: a lodge of another reserve (a launcher's start sent before its map had the new reserve's
             // lodges) crashes the game while it places them (#1706), so the hunt starts at the reserve's first location, as a tent's does
             location = Py.IsDigit(reserve) && long.TryParse(reserve, out var inReserve) && inReserve > 0 && lodge / 100 != inReserve - 1 ? (inReserve - 1) * 100 : lodge;
-        con.Exec("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, first_event, start_time, tent, host_tent, launcher, connection_why, country, ip, asn) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        var inSession = games.SnapshotOf(account) is not null;  // a hunt that opens a session or joins one (#2000: no `Start at` objective of a single-player mission)
+        con.Exec("INSERT INTO expeditions (account_id, reserve, location_id, start_ts, first_event, start_time, tent, host_tent, launcher, connection_why, country, ip, asn, hand) VALUES ($a, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                  Py.IsDigit(reserve) ? long.Parse(reserve) : null, location, now, LastEvent(con),
-                 Py.IsDigit(time) && long.TryParse(time, out var minutes) && minutes < 24 * 60 ? minutes : null, tent, hostTent ? 1 : null, launcher, why, from?.Country, from?.Ip, from?.Asn);  // out of one day: the recorded time stays; the request's country and address (#1613: the launcher's or the game's, the connect's replaces them)
-        MissionLaunch(con, tent is null && !hostTent ? location : null);  // a tent is no lodge: no `Start at` objective
+                 Py.IsDigit(time) && long.TryParse(time, out var minutes) && minutes < 24 * 60 ? minutes : null, tent, hostTent ? 1 : null, launcher, why, from?.Country, from?.Ip, from?.Asn, inSession ? 1 : 0);  // out of one day: the recorded time stays; the request's country and address (#1613: the launcher's or the game's, the connect's replaces them)
+        MissionLaunch(con, tent is null && !hostTent ? location : null, inSession);  // a tent is no lodge: no `Start at` objective
         // the previous launch's hidden marks go first: the loadout takes any row, and RefillAmmo decides again which lodge stacks the game is shown
         con.Exec($"UPDATE items SET metadata = json_remove(metadata, '$.{HIDDEN}') WHERE account_id = $a AND json_extract(metadata, '$.{HIDDEN}') IS NOT NULL");
         var applied = ApplyLoadout(con, Form1(form, "loadout_id"));

@@ -224,10 +224,10 @@ public sealed partial class State
         if (clear)
         {
             ConfirmAccount(con);  // the active missions
-            if (decided is DBNull && con.Rows("SELECT body, picked FROM events WHERE account_id = $a AND id = ?", eventId).FirstOrDefault() is [string body, var picked])  // the first decision only: a kill counts once
+            if (decided is DBNull && con.Scalar("SELECT body FROM events WHERE account_id = $a AND id = ?", eventId) is string body)  // the first decision only: a kill counts once
             {
                 var updates = new JsonArray();
-                MissionEvent(con, Parse(body), updates, picked: picked is long, cleared: eventId);  // the daily mission (a harvest of today) and the community missions
+                MissionEvent(con, Parse(body), updates, cleared: eventId);  // the daily mission (a harvest of today) and the community missions
                 foreach (var u in updates)
                     con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(u));  // the balance reaches the running game at its next heartbeat
             }

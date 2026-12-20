@@ -818,7 +818,7 @@ public sealed partial class State
     }
 
     /// <summary>One harvest of a heartbeat, in its transaction (<see cref="Heartbeat"/>'s `credit`): true when it is not the harvester's, so the heartbeat drops it: a second harvest of an animal (counts for nobody), or the shooter's
-    /// (<see cref="CreditHarvest"/> wrote it, and the shooter is added to `shooters`: its hunterscore follows after the commit; the harvester's mission objectives that ask for a harvest follow it, <see cref="HarvesterEvent"/>, their
+    /// (<see cref="CreditHarvest"/> wrote it, and the shooter is added to `shooters`: its hunterscore follows after the commit; the harvester's mission objectives follow it, <see cref="HarvesterEvent"/>, their
     /// updates 15 added to `updates`, the heartbeat's reply, once the write is released). Once released, the reply also gets the harvester's update 6 for his confirm-kill screen: the shooter's score (score, its text and type,
     /// trophy shot) on his own `individual`, the `css` the shooter was paid for it (bonus included: the screen shows the amount, the original's way, #1441) and `kill_id` 0 (no harvest of his to taxidermize). Nothing is booked for him: the
     /// amount is only in that reply, and nothing reads an update 6 back (the wallet follows update 15, which only the shooter gets, from <see cref="CreditHarvest"/>). `screen` is told, for every harvest, the account of the shooter it is credited to, null when it is not (<see cref="NoteHarvestScreen"/>, after the commit).
@@ -863,7 +863,7 @@ public sealed partial class State
     }
 
     /// <summary>A harvest another member made of an animal this account shot last (<see cref="CreditOf"/>) is stored as this account's own: its events (the harvester's trophy measurement and the harvest) join this
-    /// account's, and the kill, page, score, gm$, missions and challenges follow from them as for a harvest of its own hunt, except that the missions' objectives whose title asks for a harvest are the harvester's (#1124, <see cref="HarvesterEvent"/>): the harvest is stored `picked` (`events.picked`), and <see cref="MissionEvent"/> and the replays of the missions (<see cref="Replay"/>) skip them. Its gm$ (update 15) come with the account's next heartbeat, but not its update 6: this account's
+    /// account's, and the kill, page, score, gm$, missions and challenges follow from them as for a harvest of its own hunt, except that the missions' objectives are the harvester's (#2000, <see cref="HarvesterEvent"/>): the harvest is stored `picked` (`events.picked`), and <see cref="MissionEvent"/> and the replays of the missions (<see cref="Replay"/>) skip them (<see cref="Counts"/>). Its gm$ (update 15) come with the account's next heartbeat, but not its update 6: this account's
     /// game never opened a confirm-kill screen for it, and the update's `kill_id` would become its taxidermy target, so a screen of its own harvest open at that moment would buy for this kill. `theirs` is the shooter's
     /// view (<see cref="Db.Sharing"/>) of the harvester's connection, so the harvest and its credit are one transaction. `e7` stands in for the animal's spawn event when the shooter's own events have none.
     /// Returns the harvest's event id in this account and its update 6 (the score), for the harvester.</summary>
@@ -872,12 +872,12 @@ public sealed partial class State
         var now = Clock();
         if (e22.Count > 0)
             theirs.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 22, ?, ?)", Py.Dumps(e22), now);
-        var id = theirs.Insert("INSERT INTO events (account_id, event, body, ts, picked) VALUES ($a, 3, ?, ?, 1)", Py.Dumps(e3), now);
+        var id = theirs.Insert("INSERT INTO events (account_id, event, body, ts, picked, hand) VALUES ($a, 3, ?, ?, 1, 1)", Py.Dumps(e3), now);
         void Pending(JsonNode update) => theirs.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(update));
         var gm = GmDecision(now);
         var score = StoreHarvest(theirs, e3, Trophy, AmmoCheck, HarvestPage, gm.Multiplier, gm.Event, gold => Pending(gold), e7, queue: false, record: (c, e, kill, o) => RecordKill(c, e, kill, o, game, credited: true), settings: gm.Settings, spawnRow: e7Row, check: CheckCredited);
         var updates = new JsonArray();
-        CountedBy(theirs, Py.L(score["kill_id"]), () => MissionEvent(theirs, e3, updates, picked: true));
+        CountedBy(theirs, Py.L(score["kill_id"]), () => MissionEvent(theirs, e3, updates));
         ChallengeEvent(theirs, e3);
         foreach (var update in updates)
             Pending(update!);

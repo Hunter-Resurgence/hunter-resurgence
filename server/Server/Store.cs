@@ -604,7 +604,8 @@ public sealed class Store
         CREATE TABLE events (
             id INTEGER PRIMARY KEY, {A}, event INTEGER, body TEXT NOT NULL, ts REAL,  -- ts: when the server received it (NULL before schema 14)
             individual GENERATED ALWAYS AS (json_extract(body, '$.individual')) VIRTUAL,
-            picked INTEGER);  -- schema 53 (#1124): 1 for a harvest another member picked up that State.CreditHarvest stored for the member who shot the animal; last, as the step that adds it to an older database puts it
+            picked INTEGER,   -- schema 53 (#1124): 1 for a harvest another member picked up that State.CreditHarvest stored for the member who shot the animal
+            hand INTEGER);    -- #2000: an event the missions judge (a harvest, spot, clue, place entered or present picked up) stored by a server that has #2000: 1 made in a multiplayer session (and every pick), 0 not; NULL stored before (State.HandOf). picked and hand last, as the steps that add them to an older database put them
         CREATE INDEX events_account ON events (account_id, id);
         CREATE INDEX events_individual ON events (account_id, event, individual, id);
         CREATE TABLE pending (id INTEGER PRIMARY KEY, {A}, body TEXT NOT NULL);
@@ -997,9 +998,12 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'card_token'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN card_token TEXT");
         // schema 53 (#1124), guarded by the column and not by the version (every start), like the steps above: `picked` is 1 on a harvest another member picked up that State.CreditHarvest stored for the member who shot the
-        // animal; the missions' objectives that ask for a harvest never count it, when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column)
+        // animal; the missions' objectives never count it (before #2000: those that ask for a harvest), when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column; State.HandOf)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'")! == 0)
             con.Script("ALTER TABLE events ADD COLUMN picked INTEGER");
+        // #2000, the same: `hand` (State.HandOf), written by this server on the events the missions judge; an older server neither writes nor reads it, so an event it stored (NULL) keeps the rule it was counted under, whenever it was stored
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'hand'")! == 0)
+            con.Script("ALTER TABLE events ADD COLUMN hand INTEGER");
         // schema 51 (#1032), guarded by the column and not by the version (every start): the event the hunt's first connect sent as `ingame_event` ('' none; NULL: decided before this column, then it is `event`'s), so that
         // every later connect of the hunt sends the same; `event` stays the event whose content was sent
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'event_sent'")! == 0)
@@ -1008,6 +1012,9 @@ public sealed class Store
         // joiner has none), so the hunt history names its start a tent as the host's does (NULL: every other hunt, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'host_tent'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN host_tent INTEGER");
+        // #2000, the same: `hand` of a hunt a launch opened, as `events.hand` (State.HandOf): 1 started in a multiplayer session, 0 not; NULL, a hunt the game opened itself, or one an older server stored (the rule before)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'hand'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN hand INTEGER");
         // additive column (#1447), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the launcher version (numeric core, `0.50.1`) of the User-Agent of the
         // `POST /auth/launch` that opened the hunt (NULL: a start the game made itself, a browser's or no User-Agent, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'launcher'")! == 0)
