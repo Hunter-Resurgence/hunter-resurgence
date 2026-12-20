@@ -2429,6 +2429,7 @@
   <data name="Events.OpenStore" xml:space="preserve"><value>Odpri v trgovini</value></data>
   <data name="Events.RewardItems" xml:space="preserve"><value>predmeti</value></data>
   <data name="Events.RewardNow" xml:space="preserve"><value>Nagrada zdaj: {0} em$ · samo najvišja stopnja</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Nagrada zdaj: {0} em$</value></data>
   <data name="Events.Setting" xml:space="preserve"><value>Nastavitev</value></data>
   <data name="Events.StoreLede" xml:space="preserve"><value>Predmeti dogodka, dokler traja.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Živali</value></data>

@@ -2429,6 +2429,7 @@
   <data name="Events.OpenStore" xml:space="preserve"><value>Otevřít v obchodě</value></data>
   <data name="Events.RewardItems" xml:space="preserve"><value>předměty</value></data>
   <data name="Events.RewardNow" xml:space="preserve"><value>Odměna nyní: {0} em$ · jen nejvyšší stupeň</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Odměna nyní: {0} em$</value></data>
   <data name="Events.Setting" xml:space="preserve"><value>Nastavení</value></data>
   <data name="Events.StoreLede" xml:space="preserve"><value>Předměty události, dokud trvá.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Zvířata</value></data>

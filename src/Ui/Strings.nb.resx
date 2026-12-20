@@ -2429,6 +2429,7 @@
   <data name="Events.OpenStore" xml:space="preserve"><value>Åpne i butikken</value></data>
   <data name="Events.RewardItems" xml:space="preserve"><value>gjenstander</value></data>
   <data name="Events.RewardNow" xml:space="preserve"><value>Belønning nå: {0} em$ · bare høyeste trinn</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Belønning nå: {0} em$</value></data>
   <data name="Events.Setting" xml:space="preserve"><value>Innstilling</value></data>
   <data name="Events.StoreLede" xml:space="preserve"><value>Arrangementets gjenstander, så lenge det varer.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Dyr</value></data>

@@ -2429,6 +2429,7 @@
   <data name="Events.OpenStore" xml:space="preserve"><value>Öppna i butiken</value></data>
   <data name="Events.RewardItems" xml:space="preserve"><value>föremål</value></data>
   <data name="Events.RewardNow" xml:space="preserve"><value>Belöning nu: {0} em$ · bara högsta nivån</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Belöning nu: {0} em$</value></data>
   <data name="Events.Setting" xml:space="preserve"><value>Inställning</value></data>
   <data name="Events.StoreLede" xml:space="preserve"><value>Händelsens föremål, så länge den pågår.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Djur</value></data>

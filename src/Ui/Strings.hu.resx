@@ -2429,6 +2429,7 @@
   <data name="Events.OpenStore" xml:space="preserve"><value>Megnyitás az áruházban</value></data>
   <data name="Events.RewardItems" xml:space="preserve"><value>tárgy</value></data>
   <data name="Events.RewardNow" xml:space="preserve"><value>Jelenlegi jutalom: {0} em$ · csak a legmagasabb szint</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Jelenlegi jutalom: {0} em$</value></data>
   <data name="Events.Setting" xml:space="preserve"><value>Beállítás</value></data>
   <data name="Events.StoreLede" xml:space="preserve"><value>Az esemény tárgyai, amíg tart.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Állatok</value></data>

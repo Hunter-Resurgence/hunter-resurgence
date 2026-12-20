@@ -2429,6 +2429,7 @@
   <data name="Events.OpenStore" xml:space="preserve"><value>Avaa kaupassa</value></data>
   <data name="Events.RewardItems" xml:space="preserve"><value>esinettä</value></data>
   <data name="Events.RewardNow" xml:space="preserve"><value>Palkinto nyt: {0} em$ · vain korkein taso</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Palkinto nyt: {0} em$</value></data>
   <data name="Events.Setting" xml:space="preserve"><value>Asetus</value></data>
   <data name="Events.StoreLede" xml:space="preserve"><value>Tapahtuman esineet niin kauan kuin se kestää.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Eläimet</value></data>

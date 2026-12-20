@@ -2429,6 +2429,7 @@
   <data name="Events.OpenStore" xml:space="preserve"><value>Abrir na loja</value></data>
   <data name="Events.RewardItems" xml:space="preserve"><value>itens</value></data>
   <data name="Events.RewardNow" xml:space="preserve"><value>Recompensa agora: {0} em$ · só o nível mais alto</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Recompensa agora: {0} em$</value></data>
   <data name="Events.Setting" xml:space="preserve"><value>Configuração</value></data>
   <data name="Events.StoreLede" xml:space="preserve"><value>Os itens do evento, enquanto durar.</value></data>
   <data name="Events.TabAnimals" xml:space="preserve"><value>Animais</value></data>

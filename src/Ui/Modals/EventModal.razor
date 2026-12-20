@@ -423,7 +423,7 @@
         <div class="ownrow">
             <span class="line">@(campaign.Qualified ? L["Events.Qualified"] : T("OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")))</span>
             <div class="bar mini" role="progressbar" aria-label="@L["Events.MyCampaign"]" aria-valuenow="@EventWindow.Own(campaign.Own, campaign.Qualify)" aria-valuemin="0" aria-valuemax="100"><i style="width:@(EventWindow.Own(campaign.Own, campaign.Qualify))%"></i></div>
-            @if (reward > 0) { <span class="chip ok">@L["Events.RewardNow", reward.ToString("N0")]</span> }
+            @if (reward > 0) { <span class="chip ok">@L[big ? "Events.RewardNowShort" : "Events.RewardNow", reward.ToString("N0")]</span> }
         </div>
     </section>;
 
