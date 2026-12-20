@@ -452,6 +452,92 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.Empty(hook.Sent);
     }
 
+    [Theory]
+    [InlineData(404, 10008, true, false)]  // Unknown Message: gone
+    [InlineData(404, 0, false, false)]  // some other 404: kept, tried again
+    [InlineData(404, 10015, false, true)]  // Unknown Webhook: kept, the feed stops
+    [InlineData(401, 0, false, true)]
+    [InlineData(403, 0, false, true)]
+    public async Task OnlyUnknownMessageOr2xxMeansTheMessageIsGone(int status, int code, bool gone, bool stops)
+    {
+        Feed();
+        var alerts = new List<string>();
+        state.TrophyAlert = alerts.Add;
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        await Drain();
+        hook.Replies.Enqueue(() => Json((HttpStatusCode)status, $$"""{"message": "x", "code": {{code}}}"""));
+        Assert.True(state.DeletePhoto(20, shot));
+        await Drain();
+        var row = Assert.Single(Posts());
+        Assert.Equal(gone ? "deleted" : "deleting", StateOf(row));
+        Assert.Equal(!gone, row[5] is string);
+        Assert.Equal(stops ? 1 : 0, alerts.Count);
+    }
+
+    [Fact]
+    public async Task APostOfAnOlderWebhookIsKeptForTheOperatorAndNeverSentToTheNewOne()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        await Drain();
+        state.TrophyFeed = new("https://hooks.test/api/webhooks/2/other", 15, 25);
+        Assert.True(state.DeletePhoto(20, shot));
+        await Drain();
+        Assert.DoesNotContain(hook.Sent, s => s.Method == HttpMethod.Delete);
+        var row = Assert.Single(Posts());
+        Assert.Equal(("deleting", "m1"), (StateOf(row), row[5] as string));
+        state.TrophyFeed = new(Hook, 15, 25);  // its own webhook again: deleted
+        await Drain();
+        Assert.Equal(["deleted"], Posts().Select(StateOf));
+    }
+
+    [Fact]
+    public async Task AnAcceptedPostWithAnAnswerThatIsNoJsonIsPostedWithoutAnIdAndNeverRetried()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        hook.Replies.Enqueue(() => new(HttpStatusCode.OK) { Content = new StringContent("<html>", Encoding.UTF8, "text/html") });
+        await Drain();
+        await Drain();
+        Assert.Single(hook.Sent);
+        Assert.Equal(["posted"], Posts().Select(StateOf));
+    }
+
+    [Fact]
+    public async Task TheStartUpCleanupDeletesThePostsOfGoneAccountsOnDiscordAndDropsTheirOtherRows()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        await Drain();
+        using (var con = state.Store.Open())
+        {
+            con.Exec("PRAGMA foreign_keys = OFF");
+            con.Exec("DELETE FROM accounts WHERE id = 20");  // an account that went without DeleteAccount
+            con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state) VALUES (20, 9, 9, 0, 'waiting')");
+            Resurgence.Server.Store.DropTrophyRowsOfGoneAccounts(con);
+        }
+        Assert.Equal(["deleting"], Posts().Select(StateOf));
+        await Drain();
+        Assert.Equal(Hook + "/messages/m1", hook.Sent.Single(s => s.Method == HttpMethod.Delete).Url);
+        Assert.Empty(Posts());
+    }
+
+    [Fact]
+    public async Task DeletingTheAccountWhileItsPostIsSendingDeletesTheMessageRightAfter()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        hook.Replies.Enqueue(() => { state.Store.DeleteAccount(20); return Json(HttpStatusCode.OK, """{"id": "mid", "channel_id": "5"}"""); });
+        await Drain();
+        Assert.Equal(Hook + "/messages/mid", hook.Sent.Single(s => s.Method == HttpMethod.Delete).Url);
+        Assert.Empty(Posts());
+    }
+
     [Fact]
     public async Task A403StopsTheFeedLikeA404()
     {

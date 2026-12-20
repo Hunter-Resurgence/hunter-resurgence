@@ -459,21 +459,21 @@ public sealed class Store
         }
     }
 
-    // #2053, the trophy feed (docs/server.md#trophy-feed): one row per animal (`individual` the game's id of it) whose trophy shot waits to be posted to Discord, was posted, or was skipped. `photo_id` is the newest shot of the animal, `due_ts` when it is
-    // posted (each new shot pushes it back), `state` waiting, posted, skipped or failed, `tries` the failed attempts, `message_id` Discord's id of the post (kept to delete it with the picture), `posted_ts` when. Shared, not in PlayerTables; every
-    // start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`: a restore that gives an account another user id would fail at commit on rows that stay with the old id; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
     /// <summary>Rows of `trophy_posts` of an account that is gone (all, or just `id`, which the caller deletes next): a post that is still on Discord becomes `deleting` (the feed's loop deletes the message and then the row), the others go.</summary>
-    static void DropTrophyRowsOfGoneAccounts(Db con, long? id = null)
+    internal static void DropTrophyRowsOfGoneAccounts(Db con, long? id = null)
     {
         var gone = id is { } a ? $"account_id = {a}" : "account_id NOT IN (SELECT id FROM accounts)";
         con.Exec($"UPDATE trophy_posts SET state = 'deleting', due_ts = 0, tries = 0 WHERE state IN ('posted', 'deleting') AND message_id IS NOT NULL AND {gone}");
         con.Exec($"DELETE FROM trophy_posts WHERE state <> 'deleting' AND {gone}");
     }
 
+    // #2053, the trophy feed (docs/server.md#trophy-feed): one row per animal (`individual` the game's id of it) whose trophy shot waits to be posted to Discord, was posted, or was skipped. `photo_id` is the newest shot of the animal, `due_ts` when it is
+    // posted (each new shot pushes it back), `state` waiting, posted, skipped or failed, `tries` the failed attempts, `message_id` Discord's id of the post (kept to delete it with the picture), `webhook_id` and `channel_id` the webhook that posted it and its channel (a delete goes only through the same webhook), `posted_ts` when. Shared, not in PlayerTables; every
+    // start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`: a restore that gives an account another user id would fail at commit on rows that stay with the old id; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
     const string TrophyPosts = """
         CREATE TABLE IF NOT EXISTS trophy_posts (
             account_id INTEGER NOT NULL, individual INTEGER NOT NULL, photo_id INTEGER NOT NULL, due_ts INTEGER NOT NULL, state TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
-            message_id TEXT, posted_ts INTEGER, PRIMARY KEY (account_id, individual)) WITHOUT ROWID;
+            message_id TEXT, posted_ts INTEGER, webhook_id TEXT, channel_id TEXT, PRIMARY KEY (account_id, individual)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS trophy_posts_due ON trophy_posts (state, due_ts);
         CREATE INDEX IF NOT EXISTS trophy_posts_photo ON trophy_posts (account_id, photo_id);
         """;
@@ -1062,8 +1062,8 @@ public sealed class Store
         // additive column (#2053), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: 0 when the player turned the trophy feed off (NULL is on)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'trophy_feed'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN trophy_feed INTEGER");
-        con.Script(TrophyPosts);
-        DropTrophyRowsOfGoneAccounts(con);  // #2053, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(TrophyPosts);  // #2053, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        DropTrophyRowsOfGoneAccounts(con);  // #2053, every start: the rows of accounts that are gone (a restore or an older server's delete) are cleaned like DeleteAccount does
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS harvests_expedition ON harvests (account_id, json_extract(body, '$.expedition_id'))");

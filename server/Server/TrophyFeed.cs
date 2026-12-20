@@ -25,7 +25,7 @@ public sealed partial class State
         get => trophyFeed;
         set
         {
-            if (value?.Webhook != trophyFeed?.Webhook) trophyFeedStopped = false;
+            if (value?.Webhook != trophyFeed?.Webhook) { trophyFeedStopped = false; trophyFeed = value; ListStrayTrophyPosts(); }
             trophyFeed = value;
         }
     }
@@ -105,11 +105,11 @@ public sealed partial class State
     }
 
     /// <summary>The post went through: by the animal, not by the shot (a newer shot that arrived meanwhile is not posted, one post an animal), so the message id is never lost; a picture or account that went meanwhile has its post deleted at once.</summary>
-    void SetTrophyPosted(long account, long individual, long photoId, string? message, long now)
+    void SetTrophyPosted(long account, long individual, long photoId, string? message, string? channel, string webhook, long now)
     {
         using var con = Store.Open();
-        con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state, message_id, posted_ts) VALUES (?, ?, ?, 0, 'posted', ?, ?)"
-                 + " ON CONFLICT (account_id, individual) DO UPDATE SET photo_id = excluded.photo_id, state = 'posted', tries = 0, message_id = excluded.message_id, posted_ts = excluded.posted_ts", account, individual, photoId, message, now);
+        con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state, message_id, posted_ts, webhook_id, channel_id) VALUES (?, ?, ?, 0, 'posted', ?, ?, ?, ?)"
+                 + " ON CONFLICT (account_id, individual) DO UPDATE SET photo_id = excluded.photo_id, state = 'posted', tries = 0, message_id = excluded.message_id, posted_ts = excluded.posted_ts, webhook_id = excluded.webhook_id, channel_id = excluded.channel_id", account, individual, photoId, message, now, WebhookId(webhook), channel);
         using var own = Con(account);
         if (own.Scalar("SELECT 1 FROM photos WHERE account_id = $a AND id = ?", photoId) is null)
             con.Exec("UPDATE trophy_posts SET state = 'deleting', due_ts = 0, tries = 0 WHERE account_id = ? AND individual = ?", account, individual);
@@ -128,12 +128,31 @@ public sealed partial class State
         catch (System.Text.Json.JsonException) { return null; }
     }
 
-    /// <summary>Delete the Discord message of one `deleting` row (a deleted picture or account): done on 2xx or 404 (it is gone), else retried with a growing delay (10 s up to an hour), never given up. Without a webhook (or while it is stopped) the rows wait for one: the loop does not come here.</summary>
+    /// <summary>The webhook's id, the first number of its URL's path (`/api/webhooks/<id>/<token>`): a message can be deleted only through the webhook that posted it. Never the token.</summary>
+    static string WebhookId(string url) => new Uri(url).Segments.SkipWhile(x => x != "webhooks/").Skip(1).FirstOrDefault()?.Trim('/') ?? "";
+
+    /// <summary>The posts of an older webhook that are waiting to be deleted stay on Discord until the operator deletes them by hand: one log line each (channel and message id; never the webhook), when the webhook changes and at the start.</summary>
+    void ListStrayTrophyPosts()
+    {
+        if (trophyFeed is not { } feed) return;
+        using var con = Store.Open();
+        foreach (var r in con.Rows("SELECT channel_id, message_id FROM trophy_posts WHERE state = 'deleting' AND message_id IS NOT NULL AND webhook_id IS NOT ?", WebhookId(feed.Webhook)))
+            Console.Error.WriteLine($"trophy feed: a post of an older webhook must be deleted by hand: channel {r[0]}, message {r[1]}");
+    }
+
+    void StopTrophies(int code)
+    {
+        trophyFeedStopped = true;
+        Console.Error.WriteLine($"trophy feed: the webhook answered {code}: nothing is posted until the setting changes");
+        TrophyAlert?.Invoke(Alerts.Text("\U0001F3C6", "Trophy feed stopped", null, ("reason", $"the webhook answered {code} (deleted or refused?): create it again and set trophy_feed.webhook")));
+    }
+
+    /// <summary>Delete the Discord message of one `deleting` row of the current webhook (a deleted picture or account): done on 2xx or Discord's code 10008 (Unknown Message: it is gone); 10015 (Unknown Webhook), 401 and 403 keep the row and stop the feed with one alert; anything else is logged and tried again after 10 s, 20 s, ... up to an hour, never given up. A row without an id has nothing to delete. Rows of another webhook wait for the operator (<see cref="ListStrayTrophyPosts"/>); without a webhook the loop does not come here.</summary>
     async Task<bool> DropTrophyMessageAsync(TrophyFeedConfig feed, long now)
     {
         object[]? row;
         using (var con = Store.Open())
-            row = con.Rows("SELECT account_id, individual, message_id, tries FROM trophy_posts WHERE state = 'deleting' AND due_ts <= ? ORDER BY due_ts, account_id LIMIT 1", now).FirstOrDefault();
+            row = con.Rows("SELECT account_id, individual, message_id, tries FROM trophy_posts WHERE state = 'deleting' AND due_ts <= ? AND (message_id IS NULL OR webhook_id IS ?) ORDER BY due_ts, account_id LIMIT 1", now, WebhookId(feed.Webhook)).FirstOrDefault();
         if (row is null) return false;
         var (account, individual, message, tries) = ((long)row[0], (long)row[1], row[2] as string, (long)row[3]);
         var gone = message is null;
@@ -142,9 +161,13 @@ public sealed partial class State
             try
             {
                 using var reply = await (TrophyHttp ?? Alerts.Shared).DeleteAsync($"{feed.Webhook.TrimEnd('/')}/messages/{message}");
-                gone = reply.IsSuccessStatusCode || reply.StatusCode == HttpStatusCode.NotFound;
-                if (reply.StatusCode == HttpStatusCode.TooManyRequests) PauseTrophies(reply, await reply.Content.ReadAsStringAsync(), now);
-                else if (!gone) Console.Error.WriteLine($"trophy feed: a post was not deleted ({(int)reply.StatusCode}), tried again later");
+                var code = (int)reply.StatusCode;
+                var body = reply.IsSuccessStatusCode ? "" : await reply.Content.ReadAsStringAsync();
+                var discord = body.Length == 0 ? null : TryParseCode(body);
+                gone = reply.IsSuccessStatusCode || discord == 10008;
+                if (code == 429) PauseTrophies(reply, body, now);
+                else if (discord == 10015 || code is 401 or 403) { StopTrophies(code); return true; }
+                else if (!gone) Console.Error.WriteLine($"trophy feed: a post was not deleted ({code}), tried again later");
             }
             catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
             {
@@ -156,6 +179,12 @@ public sealed partial class State
         else if (db.Scalar("SELECT 1 FROM accounts WHERE id = ?", account) is null) db.Exec("DELETE FROM trophy_posts WHERE account_id = ? AND individual = ? AND state = 'deleting'", account, individual);
         else db.Exec("UPDATE trophy_posts SET state = 'deleted', message_id = NULL WHERE account_id = ? AND individual = ? AND state = 'deleting'", account, individual);
         return true;
+    }
+
+    static int? TryParseCode(string body)
+    {
+        try { return JsonNode.Parse(body)?["code"] is { } c ? (int)c : null; }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException or FormatException) { return null; }
     }
 
     /// <summary>Post the oldest due shot, if any: judged again as it is now, drawn with the owner's card, sent as a multipart webhook post. Returns whether it worked on a row. One row a call (the loop calls it every 5 s, under Discord's 30 posts a minute).
@@ -206,19 +235,16 @@ public sealed partial class State
             var code = (int)reply.StatusCode;
             if (reply.IsSuccessStatusCode)
             {
-                var message = JsonNode.Parse(body)?["id"]?.ToString();
-                SetTrophyPosted(account, individual, photo, message, now);
+                string? message = null, channel = null;
+                try { (message, channel) = (JsonNode.Parse(body)?["id"]?.ToString(), JsonNode.Parse(body)?["channel_id"]?.ToString()); }
+                catch (System.Text.Json.JsonException) { Console.Error.WriteLine("trophy feed: Discord accepted a post but its answer was no JSON: kept as posted without an id (no retry, no duplicate)"); }
+                SetTrophyPosted(account, individual, photo, message, channel, feed.Webhook, now);
             }
             else if (code == 429)
             {
                 PauseTrophies(reply, body, now);
             }
-            else if (code is 401 or 403 or 404)
-            {
-                trophyFeedStopped = true;
-                Console.Error.WriteLine($"trophy feed: the webhook answered {code} (deleted?): nothing is posted until the setting changes");
-                TrophyAlert?.Invoke(Alerts.Text("\U0001F3C6", "Trophy feed stopped", null, ("reason", $"the webhook answered {code} (deleted or refused?): create it again and set trophy_feed.webhook")));
-            }
+            else if (code is 401 or 403 or 404) StopTrophies(code);
             else if (code >= 500) Fail(account, individual, photo, tries, now, $"Discord answered {code}");
             else
             {
