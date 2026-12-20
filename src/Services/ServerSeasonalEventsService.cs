@@ -49,7 +49,7 @@ public sealed class ServerSeasonalEventsService(HttpClient http, ServerCookie co
         return new(c.Id, c.Name, c.State == "running", DateTimeOffset.FromUnixTimeSeconds(c.From), DateTimeOffset.FromUnixTimeSeconds(c.Until),
             c.Own is { } o ? new Standing(o.Rank, format(o.Value)) : null,
             [.. (c.Top ?? []).Select(t => new EventTop(t.Rank, t.Handle, Avatars.Slot(t.Avatar), format(t.Value)))],
-            [.. (c.Prizes ?? []).Select(p => new EventPrize(p.Place, p.Em, p.Gm, p.Trophy))], c.Animal, c.Metric, c.Order ?? "highest");
+            [.. (c.Prizes ?? []).Select(p => new EventPrize(p.Place, p.Em, p.Gm, p.Trophy))], c.Animal, c.Metric, c.Order ?? "highest", c.State == "ended");
     }
 
     async Task<EventPanelData?> ReadPanel()

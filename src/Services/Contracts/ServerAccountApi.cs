@@ -172,8 +172,8 @@ public sealed record PresentType(string Colour, int Gm, int Em);
 /// <summary>A gift of the community: <c>Min</c> presents found by all hunters open it, <c>Reached</c> says they have, <c>Given</c> that the player has had it.</summary>
 public sealed record PresentTier(int Level, int Min, bool Reached, bool Given, PresentItem[] Items);
 
-/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; every pickup counts.</summary>
-public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, PresentType[] Types, PresentTier[] Tiers);
+/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; every pickup counts. <c>Reserves</c> are the reserves the presents lie on (empty: every reserve; null: the server does not say).</summary>
+public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, PresentType[] Types, PresentTier[] Tiers, int[]? Reserves = null);
 
 /// <summary>How rare an event animal is: about 1 in <c>OneIn</c> of <c>Of</c> (a word the window has a text for: <c>female_reindeer</c>, <c>red_fox</c>, <c>lynx</c>, <c>moose</c>, <c>roe_buck</c>).</summary>
 public sealed record EventRarity([property: System.Text.Json.Serialization.JsonPropertyName("one_in")] int OneIn, string Of);
