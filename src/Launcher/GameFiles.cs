@@ -77,7 +77,7 @@ public static class GameFiles
     /// are no reason to refuse; they are logged once as a warning, and so is a copy whose WMI row (its command line) was not used, with the reason. Runs the WMI queries off the calling thread; nothing is asked when no client runs.
     /// </summary>
     /// <param name="reporterAge">How long an error-reporting window must have run before it is ended (default 10 s: it is still collecting what the problem report reads, and the callers that are no player's action, the update poll and the start, must not cut it short); a younger one holds its game, which then blocks for now.</param>
-    /// <param name="own">The ids of the games this launcher started and that run; null: none, so nothing is ended.</param>
+    /// <param name="own">The ids of the games this launcher started and that run. Null (no list given): a read-only question, nothing is ended. An empty list: no game of this launcher runs, and what is no game of anyone (a held crashed game, a leftover helper whose game is gone, #1999) may be ended.</param>
     public static bool ClientBlocks(string? clientExe, ILogger? log = null, Func<int, bool>? endDenied = null, TimeSpan? reporterAge = null, IReadOnlyCollection<int>? own = null)
     {
         if (!ClientRunning(clientExe)) return false;
@@ -88,7 +88,7 @@ public static class GameFiles
         return true;
     }
 
-    static readonly TimeSpan ReporterAge = TimeSpan.FromSeconds(10), ClientBlocksWithin = TimeSpan.FromSeconds(10);
+    static readonly TimeSpan ReporterAge = TimeSpan.FromSeconds(10), ClientBlocksWithin = TimeSpan.FromSeconds(10), OrphanEndWithin = TimeSpan.FromSeconds(2);
     static string? lastStuck, lastNoRow;
 
     /// <summary><see cref="ClientBlocks"/> for the configured client exe, logging to launcher.log: the launcher's own questions (update now?) ask it too.</summary>
@@ -99,11 +99,13 @@ public static class GameFiles
         if (await EndHeldByErrorReportingAsync(own ?? [], TimeSpan.FromSeconds(3), log, reporterAge) is { Count: > 0 } ended)
             log?.LogWarning("The client was held by Windows' error reporting, a crashed game: ended pid {Ended}", string.Join(", ", ended));
         var left = ClientCopies.Read(clientExe, endDenied: endDenied);
-        // #1999: a helper whose game is gone belongs to no game: ended alone (its grace lets one still winding down go by itself; never for a read-only question, own null), and no longer counted
-        if (own is not null && left.Where(c => c.Orphan && !c.Exiting && !c.EndDenied).ToArray() is { Length: > 0 } orphans)
+        // #1999: a helper whose game is gone belongs to no game: ended alone and no longer counted. Only when the caller gives its list of own games (own, even an empty one): a question without one is read-only (RefuseStart, #1832) and ends nothing.
+        // The wait is short and bounded: the whole check has ClientBlocksWithin, and the end goes on in the background when it takes longer
+        if (own is not null && left.Where(c => c.Orphan && !c.ByIdOnly && !c.Exiting && !c.EndDenied).ToArray() is { Length: > 0 } orphans)
         {
             log?.LogInformation("Ending the leftover helper of a game that quit: {Copies}", ClientCopies.Describe(orphans));
-            await StopCopiesAsync(orphans, TimeSpan.FromSeconds(3), log);
+            var ending = StopCopiesAsync(orphans, TimeSpan.Zero, log, "Ending the leftover helper");
+            await Task.WhenAny(ending, Task.Delay(OrphanEndWithin));
             left = [.. left.Where(c => !orphans.Contains(c))];
         }
         var blocking = ClientCopies.Blocking(left);
@@ -150,7 +152,7 @@ public static class GameFiles
     /// Ends the leftover <paramref name="copies"/> of a game this launcher started (its browser helpers, which stay when the game quit or crashed), each one alone (#1829): the process is opened first and its handle's creation time must equal the one read, to the microsecond
     /// (<see cref="ClientCopies.SameCreation"/>; no time read, no match: not ours), and that same handle is waited on for <paramref name="grace"/> and then terminated. Never <c>Kill(true)</c>: a helper's own children were not verified and stay. True when Windows refused to end one.
     /// </summary>
-    public static async Task<bool> StopCopiesAsync(IReadOnlyList<ClientCopy> copies, TimeSpan grace, ILogger? log = null)
+    public static async Task<bool> StopCopiesAsync(IReadOnlyList<ClientCopy> copies, TimeSpan grace, ILogger? log = null, string say = "Close the game")
     {
         var held = new List<(int Id, nint Handle)>();
         var denied = false;
@@ -166,7 +168,7 @@ public static class GameFiles
                 }
                 if (!ClientCopies.SameCreation(c.Started, GameProcess.TimesOf(handle)?.Created))
                 {
-                    log?.LogInformation("Close the game: {Id} is not the process that was read (another creation time, or none), left alone", c.Id);
+                    log?.LogInformation("{Say}: {Id} is not the process that was read (another creation time, or none), left alone", say, c.Id);
                     GameProcess.CloseHandle(handle);
                     continue;
                 }
@@ -176,15 +178,15 @@ public static class GameFiles
             while (waited.Elapsed < grace && held.Any(h => GameProcess.WaitForSingleObject(h.Handle, 0) != 0)) await Task.Delay(50);
             foreach (var (id, handle) in held)
             {
-                if (GameProcess.WaitForSingleObject(handle, 0) == 0) { log?.LogInformation("Close the game: {Id} exited after {Seconds:0.0} s", id, waited.Elapsed.TotalSeconds); continue; }
-                log?.LogInformation("Close the game: {Id} still runs after {Seconds:0.0} s, ending it alone", id, waited.Elapsed.TotalSeconds);
+                if (GameProcess.WaitForSingleObject(handle, 0) == 0) { log?.LogInformation("{Say}: {Id} exited after {Seconds:0.0} s", say, id, waited.Elapsed.TotalSeconds); continue; }
+                log?.LogInformation("{Say}: {Id} still runs after {Seconds:0.0} s, ending it alone", say, id, waited.Elapsed.TotalSeconds);
                 if (GameProcess.TerminateProcess(handle, 1)) continue;
                 var error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
                 denied |= error == AccessDenied;
-                log?.LogWarning("Close the game: the end of {Id} failed: Windows error {Code}", id, error);
+                log?.LogWarning("{Say}: the end of {Id} failed: Windows error {Code}", say, id, error);
             }
             foreach (var (id, handle) in held)
-                if (await Task.Run(() => GameProcess.WaitForSingleObject(handle, 5000)) != 0) log?.LogWarning("Close the game: {Id} still runs after the end", id);
+                if (await Task.Run(() => GameProcess.WaitForSingleObject(handle, 5000)) != 0) log?.LogWarning("{Say}: {Id} still runs after the end", say, id);
             return denied;
         }
         finally { foreach (var (_, handle) in held) GameProcess.CloseHandle(handle); }

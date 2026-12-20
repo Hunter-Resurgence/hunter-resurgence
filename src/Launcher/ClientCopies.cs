@@ -69,29 +69,36 @@ public static class ClientCopies
         var all = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(clientExe));
         try
         {
+            var name = Path.GetFileNameWithoutExtension(clientExe);
             return [.. all.Select(p =>
             {
                 var start = GameFiles.StartTime(p);
                 var why = WhyNoRow(details, p.Id, start);
                 var c = Copy(p.Id, why is null ? details[p.Id] : default, modules ? Overlays(p) : null, endDenied ?? TerminateDenied) with { NoRow = why, ByIdOnly = why is null && start is null };
-                return c with { Orphan = c.Type is not null && !c.HasWindow && ParentGone(c.Parent, c.Started) };
+                return c with { Orphan = c.Type is not null && !c.HasWindow && !c.ByIdOnly && ParentGone(c.Parent, name, NameOf) };
             })];
         }
         finally { foreach (var p in all) p.Dispose(); }
     }
 
 
-    /// <summary>Whether the process <paramref name="parent"/> of a copy started at <paramref name="child"/> is gone: no process has that id, it has exited, or it started after the child (the id went to another process). A parent that cannot be told (not readable, no id) is not gone: the copy keeps blocking, as before #1999.</summary>
-    static bool ParentGone(int parent, DateTime? child)
+    /// <summary>
+    /// Whether the parent of a helper is gone (#1999), judged without any clock (a clock set back must never make a running game look gone): its id is free, it has exited, or it now runs a program with another name than the game's
+    /// (<paramref name="exeName"/>, without extension: the id was reused). The same name, or a parent Windows will not let be read, counts as alive: the copy keeps blocking. <paramref name="nameOf"/>: the process's name, null once it has exited,
+    /// <see cref="ArgumentException"/> when no process has the id.
+    /// </summary>
+    internal static bool ParentGone(int parent, string exeName, Func<int, string?> nameOf)
     {
         if (parent <= 0) return false;
-        try
-        {
-            using var p = Process.GetProcessById(parent);
-            return p.HasExited || child is { } c && GameFiles.StartTime(p) is { } at && at > c;
-        }
-        catch (ArgumentException) { return true; } // no process has that id
+        try { return nameOf(parent) is not { } name || !name.Equals(exeName, StringComparison.OrdinalIgnoreCase); }
+        catch (ArgumentException) { return true; }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { return false; }
+    }
+
+    static string? NameOf(int id)
+    {
+        using var p = Process.GetProcessById(id);
+        return p.HasExited ? null : p.ProcessName;
     }
 
     /// <summary>Whether a process created at <paramref name="process"/> (its handle's creation time) is the one a WMI row says started at <paramref name="row"/>: both known and in the same microsecond, the row's precision (equal buckets, not a distance: the last tick of the previous microsecond is another time). No missing time, no tolerance (#1829): an id that went to another process is never taken for the one read.</summary>
