@@ -2380,13 +2380,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Band upptill</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Band nedtill</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Textstorlek</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Liten</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Stor</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Bakgrundsfärg</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Textfärg</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Accentfärg</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Bakgrundens opacitet</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Visa servermärket</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Återställ till standard</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Placering och layout</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Färger</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Visa etikett för</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Accentfärg på</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Anpassad</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Layout</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolumn</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Flera rader</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>En rad</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Avstånd mellan objekten</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Inre marginal</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Rundade hörn</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Textskugga</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Dra kortet på bilden eller flytta det med piltangenterna.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kortet kunde inte sparas eller laddas ned. Försök igen.</value></data>
 </root>

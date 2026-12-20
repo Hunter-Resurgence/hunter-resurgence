@@ -2380,13 +2380,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Pasek u góry</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Pasek na dole</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Rozmiar tekstu</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Mały</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Duży</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Kolor tła</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Kolor tekstu</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Kolor akcentu</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Krycie tła</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Pokaż znak serwera</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Przywróć domyślne</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Położenie i układ</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Kolory</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Pokaż etykietę dla</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Kolor akcentu dla</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Własne</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Układ</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolumna</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Kilka wierszy</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Jeden wiersz</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Odstęp między elementami</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Margines wewnętrzny</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Zaokrąglone rogi</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Cień tekstu</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Przeciągnij kartę po obrazie lub przesuwaj ją klawiszami strzałek.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Nie udało się zapisać ani pobrać karty. Spróbuj ponownie.</value></data>
 </root>

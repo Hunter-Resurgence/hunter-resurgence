@@ -2380,13 +2380,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Pas zgoraj</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Pas spodaj</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Velikost besedila</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Majhna</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Velika</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Barva ozadja</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Barva besedila</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Barva poudarka</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Prekrivnost ozadja</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Pokaži znak strežnika</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Ponastavi na privzeto</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Položaj in postavitev</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Besedilo</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Barve</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Pokaži oznako za</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Poudarjena barva pri</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Po meri</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Postavitev</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Stolpec</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Več vrstic</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Ena vrstica</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Razmik med elementi</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Notranji odmik</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Zaobljeni vogali</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Senca besedila</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Kartico povlecite po sliki ali jo premikajte s smernimi tipkami.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kartice ni bilo mogoče shraniti ali prenesti. Poskusi znova.</value></data>
 </root>
