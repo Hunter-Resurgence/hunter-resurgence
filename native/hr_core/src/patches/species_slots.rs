@@ -11,6 +11,9 @@ pub struct SpeciesSlots {
     pub checks: &'static [(u32, &'static str)],
     /// The two name tables of the game (61 pointers each), read by the pose menu and the dog tracks; both are replaced by the page's.
     pub tables: [u32; 2],
+    /// (child, old species) pairs: the pose menu names the child by the old species' name. The game loads a pose menu only for its own
+    /// species' names, so a child without one of them shows none; with its kin's name it shows the kin's menu and poses.
+    pub poses: &'static [(usize, usize)],
     /// The fight list's load, and the instruction after the 11 replaced bytes.
     pub fight: u32,
     pub fight_back: u32,
@@ -155,6 +158,8 @@ impl SpeciesSlots {
             (3600270, "BA 41 00 00 00 C1 F9 04 2B D1 C1 E2 04"),
         ],
         tables: [12831480, 12831928],
+        // the reindeer, moose and roe deer clones of the Christmas content
+        poses: &[(62, 18), (63, 8), (64, 11)],
         fight: 2520391,
         fight_back: 2520402,
         clothing: [1317014, 1317024, 1317045, 1705774, 1705784, 1705802],
@@ -171,7 +176,8 @@ impl SpeciesSlots {
         OLD + self.names.len()
     }
 
-    /// The page: the fight guard, the name table (the 61 old pointers, then the new names') and the strings. `image` and `page` place its two absolute values.
+    /// The page: the fight guard, the name table (the 61 old pointers, then the new names'), the pose menu's table (the same, with the
+    /// `poses` children pointing at their old species' names) and the strings. `image` and `page` place its absolute values.
     fn page_bytes(&self, image: u32, page: u32, old: &[u8]) -> Vec<u8> {
         let mut out = h("8B 80 1C 12 00 00 8B 40 04 8B 38 83 FF 3C 77 05 E9");
         // the placeholder 61 and every species past it: pop edi and return, the function's own exit; nothing is added (the list has the 61 entries 0 to 60)
@@ -182,12 +188,17 @@ impl SpeciesSlots {
         out.resize(TABLE, 0xCC);
         out.extend(old);
         let mut strings = Vec::new();
-        let base = TABLE + 4 * self.count();
+        let base = TABLE + 8 * self.count();
         for name in self.names {
             out.extend(d(page.wrapping_add((base + strings.len()) as u32)));
             strings.extend(name.bytes());
             strings.push(0);
         }
+        let mut poses = out[TABLE..].to_vec();
+        for &(child, kin) in self.poses {
+            poses.copy_within(4 * kin..4 * kin + 4, 4 * child);
+        }
+        out.extend(poses);
         out.extend(strings);
         out
     }
@@ -214,7 +225,7 @@ impl SpeciesSlots {
             ));
         }
         let table = page.wrapping_add(TABLE as u32);
-        out.push((self.trophy[0], d(table).to_vec()));
+        out.push((self.trophy[0], d(table.wrapping_add(4 * n as u32)).to_vec()));
         out.push((self.trophy[1], vec![n as u8]));
         out.push((self.dog[0], d(table).to_vec()));
         out.push((self.dog[1], vec![n as u8]));
@@ -246,6 +257,13 @@ impl SpeciesSlots {
     pub fn apply(&self, game: &mut impl Game) -> Outcome {
         if self.names.is_empty() || self.count() > MAX {
             return Err("the number of species is not usable".into());
+        }
+        if self
+            .poses
+            .iter()
+            .any(|&(child, kin)| child <= OLD || child >= self.count() || kin >= OLD)
+        {
+            return Err("a pose menu kin is not a new child and an old species".into());
         }
         let image = game.image();
         if image == 0 {
@@ -402,6 +420,73 @@ mod tests {
             assert_eq!(expected, written, "image {} page {}", case.image, case.page);
             assert_eq!(case.allocated, g.allocated);
             assert!(!g.last_writable);
+        }
+    }
+
+    #[test]
+    fn the_pose_menu_names_each_clone_by_its_kin_and_the_dog_tracks_keep_the_new_names() {
+        for page_at in [PAGE, 1_048_576] {
+            let mut g = game(&KNOWN, IMAGE);
+            g.page_at = page_at;
+            g.page_memory = vec![0; 8192];
+            assert_eq!(Ok(()), KNOWN.apply(&mut g));
+            assert_eq!(page_at, g.writes[0].0);
+            assert_eq!(20, g.writes.len());
+            let (page, bytes) = (g.writes[0].0, &g.writes[0].1);
+            let at = |w: u32| {
+                g.writes
+                    .iter()
+                    .find(|(a, _)| *a == IMAGE + w)
+                    .unwrap()
+                    .1
+                    .clone()
+            };
+            let table = |w: u32| u32::from_le_bytes(at(w).try_into().unwrap()) - page;
+            let name = |t: u32, i: usize| {
+                let p = u32::from_le_bytes(bytes[t as usize + 4 * i..][..4].try_into().unwrap());
+                if p.wrapping_sub(page) < bytes.len() as u32 {
+                    let s = &bytes[(p - page) as usize..];
+                    String::from_utf8(s[..s.iter().position(|&b| b == 0).unwrap()].to_vec())
+                        .unwrap()
+                } else {
+                    OLD_NAMES[(p - IMAGE - STRINGS as u32) as usize / 32].to_string()
+                }
+            };
+            let (poses, dogs) = (table(KNOWN.trophy[0]), table(KNOWN.dog[0]));
+            for (child, pose, dog) in [
+                (18, "REINDEER", "REINDEER"),
+                (61, "RESERVED_61", "RESERVED_61"),
+                (62, "REINDEER", "COMMUNITY_62"),
+                (63, "MOOSE", "COMMUNITY_63"),
+                (64, "ROE_DEER", "COMMUNITY_64"),
+            ] {
+                assert_eq!(
+                    (pose, dog),
+                    (name(poses, child).as_str(), name(dogs, child).as_str()),
+                    "{child}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_pose_kin_agree_with_the_species_kin_records() {
+        // a static slice cannot be built from the records at compile time, so the two lists are kept equal here
+        let from_records: Vec<(usize, usize)> = super::super::species_kin::SpeciesKin::KNOWN
+            .records
+            .iter()
+            .flat_map(|r| r.kin.iter().map(|&k| (k as usize, r.own as usize)))
+            .collect();
+        assert_eq!(from_records, KNOWN.poses);
+    }
+
+    #[test]
+    fn a_pose_kin_that_is_not_a_new_child_and_an_old_species_writes_nothing() {
+        for poses in [&[(18, 8)][..], &[(62, 61)], &[(65, 18)], &[(61, 18)]] {
+            let record = SpeciesSlots { poses, ..KNOWN };
+            let mut g = game(&record, IMAGE);
+            assert!(record.apply(&mut g).is_err(), "{poses:?}");
+            assert!(g.writes.is_empty());
         }
     }
 
