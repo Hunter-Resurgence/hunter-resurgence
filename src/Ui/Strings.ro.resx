@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Elan de Crăciun: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Căprior de Crăciun</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Căprior de Crăciun: Snowy Spruce</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Aproximativ 1 din {0} femele de ren</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Aproximativ 1 din {0} vulpi roșii</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Aproximativ 1 din {0} râși</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Aproximativ 1 din {0} elani</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Aproximativ 1 din {0} căpriori masculi</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Aproximativ {0} % din femele de ren</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Aproximativ {0} % din vulpi roșii</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Aproximativ {0} % din râși</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Aproximativ {0} % din elani</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Aproximativ {0} % din căpriori masculi</value></data>
   <data name="Events.When" xml:space="preserve"><value>Vânătoarea poate începe între {0} și {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Vânătorile încep la {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>O nouă misiune zilnică în fiecare zi. Cât ține Crăciunul, fiecare misiune zilnică este una de Crăciun, în Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Finalizează misiunea zilnică în 10 zile diferite ale evenimentului pentru a primi trofeul „Christmas 2026 Daily”.</value></data>
@@ -2394,8 +2394,6 @@
   <data name="Events.AllMaps" xml:space="preserve"><value>Toate hărțile</value></data>
   <data name="Events.AllObjectives" xml:space="preserve"><value>Toate cele {0} obiective</value></data>
   <data name="Events.AnimalsLede" xml:space="preserve"><value>Animale speciale trăiesc pe hărțile evenimentului. Șansa se referă la animalele acelei specii.</value></data>
-  <data name="Events.Chance" xml:space="preserve"><value>1 din {0}</value></data>
-  <data name="Events.ChanceAbout" xml:space="preserve"><value>aprox. 1 din {0}</value></data>
   <data name="Events.CompWhole" xml:space="preserve"><value>Tot evenimentul</value></data>
   <data name="Events.GiftAt" xml:space="preserve"><value>Și un cadou al comunității la {0} cadouri</value></data>
   <data name="Events.GiftsTitle" xml:space="preserve"><value>Cadourile comunității</value></data>

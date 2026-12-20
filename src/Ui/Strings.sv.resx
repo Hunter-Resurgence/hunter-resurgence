@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Julälg: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Julrådjur</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Julrådjur: Snowy Spruce</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Ungefär 1 av {0} renkor</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Ungefär 1 av {0} rödrävar</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Ungefär 1 av {0} lodjur</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Ungefär 1 av {0} älgar</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Ungefär 1 av {0} rådjursbockar</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Ungefär {0} % av renkor</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Ungefär {0} % av rödrävar</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Ungefär {0} % av lodjur</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Ungefär {0} % av älgar</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Ungefär {0} % av rådjursbockar</value></data>
   <data name="Events.When" xml:space="preserve"><value>Jakten kan starta mellan {0} och {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jakter startar kl. {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Ett nytt dagligt uppdrag varje dag. Medan julen pågår är varje dagligt uppdrag ett julärende, i Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Slutför det dagliga uppdraget under 10 dagar av evenemanget för att få trofén ”Christmas 2026 Daily”.</value></data>
@@ -2394,8 +2394,6 @@
   <data name="Events.AllMaps" xml:space="preserve"><value>Alla kartor</value></data>
   <data name="Events.AllObjectives" xml:space="preserve"><value>Alla {0} mål</value></data>
   <data name="Events.AnimalsLede" xml:space="preserve"><value>Särskilda djur lever på händelsens kartor. En chans gäller djuren av den arten.</value></data>
-  <data name="Events.Chance" xml:space="preserve"><value>1 av {0}</value></data>
-  <data name="Events.ChanceAbout" xml:space="preserve"><value>ca 1 av {0}</value></data>
   <data name="Events.CompWhole" xml:space="preserve"><value>Hela händelsen</value></data>
   <data name="Events.GiftAt" xml:space="preserve"><value>Också en gemenskapspresent vid {0} presenter</value></data>
   <data name="Events.GiftsTitle" xml:space="preserve"><value>Gemenskapens presenter</value></data>

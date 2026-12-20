@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Świąteczny łoś: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Świąteczna sarna</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Świąteczna sarna: Snowy Spruce</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Około 1 na {0} samic renifera</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Około 1 na {0} lisów rudych</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Około 1 na {0} rysi</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Około 1 na {0} łosi</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Około 1 na {0} kozłów sarny</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Około {0} % samic renifera</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Około {0} % lisów rudych</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Około {0} % rysi</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Około {0} % łosi</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Około {0} % kozłów sarny</value></data>
   <data name="Events.When" xml:space="preserve"><value>Polowanie może zacząć się między {0} a {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Polowania zaczynają się o {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Codziennie nowa misja dzienna. Gdy trwa Boże Narodzenie, każda misja dzienna jest świąteczna: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Wykonaj misję dzienną w 10 różnych dniach wydarzenia, aby zdobyć trofeum „Christmas 2026 Daily”.</value></data>
@@ -2394,8 +2394,6 @@
   <data name="Events.AllMaps" xml:space="preserve"><value>Wszystkie mapy</value></data>
   <data name="Events.AllObjectives" xml:space="preserve"><value>Wszystkie cele ({0})</value></data>
   <data name="Events.AnimalsLede" xml:space="preserve"><value>Na mapach wydarzenia żyją wyjątkowe zwierzęta. Szansa dotyczy zwierząt danego gatunku.</value></data>
-  <data name="Events.Chance" xml:space="preserve"><value>1 na {0}</value></data>
-  <data name="Events.ChanceAbout" xml:space="preserve"><value>ok. 1 na {0}</value></data>
   <data name="Events.CompWhole" xml:space="preserve"><value>Cale wydarzenie</value></data>
   <data name="Events.GiftAt" xml:space="preserve"><value>Także nagroda społeczności przy {0} prezentach</value></data>
   <data name="Events.GiftsTitle" xml:space="preserve"><value>Nagrody społeczności</value></data>

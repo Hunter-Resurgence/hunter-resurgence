@@ -72,16 +72,16 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
         ];
         PresentType[] types = [new("Red", 40, 0), new("Green", 50, 0), new("Blue", 60, 0), new("Silver", 100, 0), new("Purple", 150, 0), new("Golden", 300, 10)];
         (int Min, PresentItem[] Items)[] gifts = [(600, [new(383, "Holiday Sweater")]), (1200, [new(811, "Holiday Backpack")]), (2000, [new(521, "Holiday Tripod Stand")]), (3000, [new(1200, "Happy Camper Heated Tent")])];
-        var presents = new EventPresents(10, 14, true, 1440, types, [.. gifts.Select((g, i) => new PresentTier(i + 1, g.Min, 1440 >= g.Min, 1440 >= g.Min, g.Items))]);
+        var presents = new EventPresents(10, 14, true, 1440, types, [.. gifts.Select((g, i) => new PresentTier(i + 1, g.Min, 1440 >= g.Min, 1440 >= g.Min, g.Items))], []);
         EventPrize[] Prizes(int first, string name) => [new(1, first, 0, $"trophy-{name}-gold"), new(2, first / 2, 0, $"trophy-{name}-silver"), new(3, first / 3, 0, $"trophy-{name}-bronze")];
-        EventCompetition Comp(long id, string name, bool running, int from, int until, string? animal, string metric, string order, int first) => new(id, name, running, now.AddDays(from), now.AddDays(until),
-            running ? new(14, "30.5") : null, running ? [new(1, "Frostbite", "avatar-2", "88.2"), new(2, "OldTom", "avatar-3", "71.9"), new(3, "Snowshoe", "avatar-5", "60.1")] : [], Prizes(first, "christmas-2026-competition"), animal, metric, order);
+        EventCompetition Comp(long id, string name, bool running, int from, int until, string? animal, string metric, string order, int first, bool ended = false) => new(id, name, running, now.AddDays(from), now.AddDays(until),
+            ended ? new(2, "54.2") : running ? new(14, "30.5") : null, running || ended ? [new(1, "Frostbite", "avatar-2", "88.2"), new(2, "OldTom", "avatar-3", "71.9"), new(3, "Snowshoe", "avatar-5", "60.1")] : [], Prizes(first, "christmas-2026-competition"), animal, metric, order, ended);
         EventCompetition[] competitions =
         [
             Comp(1000011, "Top Reindeer", true, -9, 31, "reindeer", "score", "highest", 600), Comp(1000012, "Top Fox", true, -9, 31, "fox-hearth", "score", "highest", 600),
             Comp(1000013, "Moose of the Week: Heaviest", true, -2, 5, "moose", "weight", "highest", 450), Comp(1000014, "Moose of the Week: Highest Score", false, 5, 12, "moose", "score", "highest", 450),
             Comp(1000015, "Moose of the Week: Longest Shot", false, 12, 19, "moose", "distance", "highest", 450), Comp(1000016, "Yule Cat", true, -9, 31, "yule-cat", "score", "highest", 450),
-            Comp(1000017, "Whitetail Week", false, 19, 26, null, "weight", "highest", 450),
+            Comp(1000017, "Whitetail Week", false, 19, 26, null, "weight", "highest", 450), Comp(1000018, "Roe Deer Week", false, -9, -2, "roe-snowy-spruce", "weight", "highest", 450, ended: true),
         ];
         return new("christmas", "Christmas 2026", now.AddDays(-9), end,
             [new(new(1301, "Christmas in Hemmeldal", "active", "Hunt the event's animals in Hemmeldal and bring the Christmas spirit to the lodge.", objectives, "", "", "", ""), 12, rewards)],

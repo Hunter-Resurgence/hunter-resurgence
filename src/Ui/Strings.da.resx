@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Julelg: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Julerådyr</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Julerådyr: Snowy Spruce</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Cirka 1 ud af {0} renhunner</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Cirka 1 ud af {0} rødræve</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Cirka 1 ud af {0} losser</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Cirka 1 ud af {0} elge</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Cirka 1 ud af {0} rådyrbukke</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Cirka {0} % af renhunner</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Cirka {0} % af rødræve</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Cirka {0} % af losser</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Cirka {0} % af elge</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Cirka {0} % af rådyrbukke</value></data>
   <data name="Events.When" xml:space="preserve"><value>Jagten kan starte mellem {0} og {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jagter starter kl. {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>En ny daglig mission hver dag. Mens julen står på, er hver daglig mission en julemission, i Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Gennemfør den daglige mission på 10 dage under begivenheden for at få trofæet "Christmas 2026 Daily".</value></data>
@@ -2394,8 +2394,6 @@
   <data name="Events.AllMaps" xml:space="preserve"><value>Alle kort</value></data>
   <data name="Events.AllObjectives" xml:space="preserve"><value>Alle {0} mål</value></data>
   <data name="Events.AnimalsLede" xml:space="preserve"><value>Særlige dyr lever på begivenhedens kort. En chance gælder dyrene af den art.</value></data>
-  <data name="Events.Chance" xml:space="preserve"><value>1 af {0}</value></data>
-  <data name="Events.ChanceAbout" xml:space="preserve"><value>ca. 1 af {0}</value></data>
   <data name="Events.CompWhole" xml:space="preserve"><value>Hele begivenheden</value></data>
   <data name="Events.GiftAt" xml:space="preserve"><value>Også en fællesgave ved {0} gaver</value></data>
   <data name="Events.GiftsTitle" xml:space="preserve"><value>Fællesgaver</value></data>

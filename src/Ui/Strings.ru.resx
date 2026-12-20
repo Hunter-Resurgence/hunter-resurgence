@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Рождественский лось: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Рождественская косуля</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Рождественская косуля: Snowy Spruce</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Примерно 1 из {0} самок северного оленя</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Примерно 1 из {0} рыжих лис</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Примерно 1 из {0} рысей</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Примерно 1 из {0} лосей</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Примерно 1 из {0} самцов косули</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Примерно {0} % самок северного оленя</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Примерно {0} % рыжих лис</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Примерно {0} % рысей</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Примерно {0} % лосей</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Примерно {0} % самцов косули</value></data>
   <data name="Events.When" xml:space="preserve"><value>Охота может начаться между {0} и {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Охота начинается в {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Каждый день — новая ежедневная миссия. Пока идёт Рождество, каждая ежедневная миссия — рождественская, на угодьях Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Выполните ежедневную миссию в любые 10 дней события, чтобы получить трофей «Christmas 2026 Daily».</value></data>
@@ -2394,8 +2394,6 @@
   <data name="Events.AllMaps" xml:space="preserve"><value>Все карты</value></data>
   <data name="Events.AllObjectives" xml:space="preserve"><value>Все цели ({0})</value></data>
   <data name="Events.AnimalsLede" xml:space="preserve"><value>На картах события живут особые животные. Шанс относится к животным этого вида.</value></data>
-  <data name="Events.Chance" xml:space="preserve"><value>1 из {0}</value></data>
-  <data name="Events.ChanceAbout" xml:space="preserve"><value>около 1 из {0}</value></data>
   <data name="Events.CompWhole" xml:space="preserve"><value>Всё событие</value></data>
   <data name="Events.GiftAt" xml:space="preserve"><value>Также подарок сообщества при {0} подарках</value></data>
   <data name="Events.GiftsTitle" xml:space="preserve"><value>Подарки сообщества</value></data>

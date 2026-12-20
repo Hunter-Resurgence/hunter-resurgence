@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Karácsonyi jávorszarvas: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Karácsonyi őz</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Karácsonyi őz: Snowy Spruce</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Kb. minden {0}. nőstény rénszarvas</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Kb. minden {0}. vörös róka</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Kb. minden {0}. hiúz</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Kb. minden {0}. jávorszarvas</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Kb. minden {0}. őzbak</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Nőstény rénszarvas {0} %</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Vörös róka {0} %</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Hiúz {0} %</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Jávorszarvas {0} %</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Őzbak {0} %</value></data>
   <data name="Events.When" xml:space="preserve"><value>A vadászat {0} és {1} között indulhat.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>A vadászatok ekkor indulnak: {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Minden nap új napi küldetés. Amíg a karácsony tart, minden napi küldetés karácsonyi: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Teljesítsd a napi küldetést az esemény alatt 10 napon, és megkapod a „Christmas 2026 Daily” trófeát.</value></data>
@@ -2394,8 +2394,6 @@
   <data name="Events.AllMaps" xml:space="preserve"><value>Minden térkép</value></data>
   <data name="Events.AllObjectives" xml:space="preserve"><value>Mind a(z) {0} cél</value></data>
   <data name="Events.AnimalsLede" xml:space="preserve"><value>Különleges állatok élnek az esemény térképein. Az esély az adott faj egyedeire vonatkozik.</value></data>
-  <data name="Events.Chance" xml:space="preserve"><value>{0}-ből 1</value></data>
-  <data name="Events.ChanceAbout" xml:space="preserve"><value>kb. {0}-ből 1</value></data>
   <data name="Events.CompWhole" xml:space="preserve"><value>Az egész esemény</value></data>
   <data name="Events.GiftAt" xml:space="preserve"><value>Közösségi ajándék is {0} ajándéknál</value></data>
   <data name="Events.GiftsTitle" xml:space="preserve"><value>Közösségi ajándékok</value></data>

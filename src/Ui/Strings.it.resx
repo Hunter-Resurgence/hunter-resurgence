@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Alce di Natale: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Capriolo di Natale</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Capriolo di Natale: Snowy Spruce</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Circa 1 renna femmina su {0}</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Circa 1 volpe rossa su {0}</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Circa 1 lince su {0}</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Circa 1 alce su {0}</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Circa 1 capriolo maschio su {0}</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Renna femmina: circa il {0} %</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Volpe rossa: circa il {0} %</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Lince: circa il {0} %</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Alce: circa il {0} %</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Capriolo maschio: circa il {0} %</value></data>
   <data name="Events.When" xml:space="preserve"><value>La caccia può iniziare tra le {0} e le {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Le cacce iniziano alle {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Una nuova missione giornaliera ogni giorno. Finché dura il Natale, ogni missione giornaliera è natalizia, a Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Completa la missione giornaliera in 10 giorni diversi dell'evento per ottenere il trofeo «Christmas 2026 Daily».</value></data>
@@ -2394,8 +2394,6 @@
   <data name="Events.AllMaps" xml:space="preserve"><value>Tutte le mappe</value></data>
   <data name="Events.AllObjectives" xml:space="preserve"><value>Tutti i {0} obiettivi</value></data>
   <data name="Events.AnimalsLede" xml:space="preserve"><value>Animali speciali vivono sulle mappe dell'evento. Ogni probabilità riguarda gli animali di quella specie.</value></data>
-  <data name="Events.Chance" xml:space="preserve"><value>1 su {0}</value></data>
-  <data name="Events.ChanceAbout" xml:space="preserve"><value>circa 1 su {0}</value></data>
   <data name="Events.CompWhole" xml:space="preserve"><value>Tutto l'evento</value></data>
   <data name="Events.GiftAt" xml:space="preserve"><value>Anche un regalo della comunità a {0} regali</value></data>
   <data name="Events.GiftsTitle" xml:space="preserve"><value>Regali della comunità</value></data>

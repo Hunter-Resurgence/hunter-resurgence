@@ -3,6 +3,7 @@
 @inject IServersService Servers
 @inject HostMode Mode
 @inject ModalService Modal
+@inject AssetImages Images
 @implements IDisposable
 
 @* the window of the running event (docs/launcher.md#seasonal-events): a full-screen page over the event's picture, a rail with the name, the time left, the tabs and the player's own state, and one tab at a time
@@ -30,7 +31,7 @@
     {
         var tabs = Tabs();
         if (!tabs.Contains(tab)) tab = "ov";
-        <AssetSlot Name="@panel.Background" Width="1000" Height="701" Class="scene" Alt="" Eager="true" />
+        <AssetSlot Name="@Scene" Width="1920" Height="1080" Class="scene" Alt="" Eager="true" />
         <button type="button" class="close" aria-label="@L["Alert.Close"]" @onclick="Modal.Close">&times;</button>
         <div class="window @("t-" + tab)">
             <aside class="lrail">
@@ -108,10 +109,15 @@
                                 <p class="when">@(run ? L["Events.When", Hour(hours[0]), Hour(hours[^1])] : L["Events.WhenAt", string.Join(", ", hours.Select(Hour))])</p>
                             }
                         }
-                        @if (panel.Animals is { Count: > 0 } living)
+                        @if (panel.Animals is { Count: > 0 } || panel.Presents?.Reserves is not null)
                         {
                             <dl class="wh">
-                                @foreach (var group in EventWindow.ByReserves(living))
+                                @if (panel.Presents?.Reserves is { } onReserves)
+                                {
+                                    <dt>@L["Events.MyPresents"]</dt>
+                                    <dd>@Places(onReserves)</dd>
+                                }
+                                @foreach (var group in EventWindow.ByReserves(panel.Animals ?? []))
                                 {
                                     <dt>@string.Join(", ", group.Select(a => L[$"Events.Animal.{a.Key}"].Value))</dt>
                                     <dd>@Where(group.First())</dd>
@@ -135,6 +141,9 @@
 </div>
 
 @code {
+    /// <summary>The window's scene: the 1920 px `event-<name>-scene` when the operator has a file for it, else the panel's background.</summary>
+    string Scene => $"event-{panel!.Name}-scene" is var scene && Images.Url(scene) is not null ? scene : panel.Background;
+
     /// <summary>The zone the times are shown in (<see cref="Fmt.Zone"/>, cascaded by the shell); UTC without one.</summary>
     [CascadingParameter(Name = "Zone")] TimeZoneInfo? Zone { get; set; }
     [CascadingParameter(Name = "DateFormat")] string? DateFormat { get; set; }
@@ -150,6 +159,7 @@
     IReadOnlyList<Reserve> reserves = [];
 
     bool disposed;
+    DailyCalendar? daily;
     SeasonalEvents? status;  // the setting, read once when a panel shows: the advice to turn the event off, or the locked box, waits for it
     ElementReference box, main;
     int started, applied;  // the reads asked in this window, and the newest one whose answer is shown
@@ -159,6 +169,7 @@
     protected override async Task OnInitializedAsync()
     {
         _ = ReadStatus();
+        _ = ReadDaily();
         var kept = Events.PanelAsync();
         if (kept.IsCompleted && await kept is { } old)
         {
@@ -166,6 +177,15 @@
             await Show(Events.PanelAsync(fresh: true));
         }
         else await Show(kept);  // still on its way: it is as fresh as a read now
+    }
+
+    // the streak the website's daily page shows, for the Missions tab
+    async Task ReadDaily()
+    {
+        var read = await Missions.DailyAsync();
+        if (disposed) return;
+        daily = read.Days.Count > 0 ? read : null;
+        await InvokeAsync(StateHasChanged);
     }
 
     async Task ReadStatus()
@@ -287,11 +307,11 @@
     string PresentSlot(string colour) => $"event-{eventKey}-present-{colour.ToLowerInvariant()}";
 
     /// <summary>Where an animal is: the reserves of the catalogue, "every reserve" for none listed; "" when the catalogue has not answered.</summary>
-    string Where(EventAnimal a) => a.Reserves is not { Length: > 0 } ? L["Event.AllReserves"].Value : string.Join(", ", new SeasonalEvents(true, null, a.Reserves).ReserveNames(reserves));
+    string Where(EventAnimal a) => Places(a.Reserves);
+
+    string Places(int[]? on) => on is not { Length: > 0 } ? L["Event.AllReserves"].Value : string.Join(", ", new SeasonalEvents(true, null, on).ReserveNames(reserves));
 
     string Money(long em, long gm) => string.Join(" + ", new[] { em > 0 ? L["Comp.PrizeEms", em.ToString("N0")].Value : null, gm > 0 ? L["Comp.PrizeGms", gm.ToString("N0")].Value : null }.OfType<string>());
-
-    string Chance(double percent) => EventWindow.Chance(percent) is var (one, about) ? L[about ? "Events.ChanceAbout" : "Events.Chance", one.ToString("N0")].Value : "";
 
     // ---- the overview: the campaign, the animals, the presents, the live competitions (and the rail: where, daily, the mission)
 
@@ -337,7 +357,7 @@
     </div>;
 
     /// <summary>What the strip's tile says under an animal's name: how rare it is, else what it replaces, else where it is.</summary>
-    string Line(EventAnimal a) => a.Rarity is { } r ? L[$"Events.Rarity.{r.Of}", r.OneIn.ToString("N0")].Value
+    string Line(EventAnimal a) => a.Rarity is { } r ? L[$"Events.Rarity.{r.Of}", EventWindow.Percent(100.0 / r.OneIn)].Value
         : L[$"Events.Replaces.{a.Key}"] is { ResourceNotFound: false } replaces ? replaces.Value : Where(a);
 
     /// <summary>The campaign: the community's count, the levels as a staircase of trophies over the candy bar, the player's own bar. <paramref name="big"/>: the campaign's own tab (bigger trophies, the rule and the note).</summary>
@@ -511,11 +531,11 @@
                         <ul class="coats">
                             @foreach (var c in coats)
                             {
-                                <li title="@c.Percent.ToString("0.##") %"><span>@L[$"Events.Coat.{c.Key}"]</span><i style="--w:@(Fmt.Num(c.Percent, "0.##"))%"></i><b>@Chance(c.Percent)</b></li>
+                                <li title="@c.Percent.ToString("0.##") %"><span>@L[$"Events.Coat.{c.Key}"]</span><i style="--w:@(Fmt.Num(c.Percent, "0.##"))%"></i><b>@EventWindow.Percent(c.Percent) %</b></li>
                             }
                         </ul>
                     }
-                    else if (a.Rarity is { } rarity) { <p class="callout">@L[$"Events.Rarity.{rarity.Of}", rarity.OneIn.ToString("N0")]</p> }
+                    else if (a.Rarity is { } rarity) { <p class="callout">@L[$"Events.Rarity.{rarity.Of}", EventWindow.Percent(100.0 / rarity.OneIn)]</p> }
                     @if (L[$"Events.Replaces.{a.Key}"] is { ResourceNotFound: false } replaces) { <p class="callout">@replaces</p> }
                 </li>
             }
@@ -582,6 +602,23 @@
                 <section class="card dailies" aria-labelledby="event-dailies-b">
                     <h2 id="event-dailies-b">@L["Mis.Daily"]</h2>
                     <p class="desc">@dailies</p>
+                    @if (daily is { } cal)
+                    {
+                        <ol class="streak">
+                            @foreach (var day in cal.Days)
+                            {
+                                <li class="@(day.Number == cal.Today ? "today" : "") @(day.Protected ? "shielded" : "")" aria-current="@(day.Number == cal.Today ? "date" : null)">
+                                    <span>@L["Mis.Day", day.Number]</span>
+                                    <span class="stars" role="img" aria-label="@day.Stars ★">@(new string('★', day.Stars))</span>
+                                    <b>@(day.Protected ? L["Mis.Protected"] : L["Comp.PrizeGms", day.Gms.ToString("N0")])</b>
+                                </li>
+                            }
+                        </ol>
+                        @if (cal.Days.Select((d, i) => (d, i)).FirstOrDefault(x => x.d.Number == cal.Today) is { d: not null } at && at.i < cal.Missions.Count && cal.Missions[at.i].Title.Length > 0)
+                        {
+                            <p class="today-m"><b>@cal.Missions[at.i].Title</b> @cal.Missions[at.i].Reserve</p>
+                        }
+                    }
                     <a class="btn btn-inverse" href="/missions/daily" @onclick="Modal.Close">@L["Events.Show"]</a>
                 </section>
             }
@@ -628,7 +665,7 @@
 
     string Range(DateTimeOffset from, DateTimeOffset until) => $"{Fmt.ShortDate(Fmt.Local(from.UtcDateTime, Zone), DateFormat)} – {Fmt.ShortDate(Fmt.Local(until.UtcDateTime, Zone), DateFormat)}";
 
-    RenderFragment CompCard(EventCompetition comp) => @<article class="comp cc @(comp.Running ? "run" : "up")">
+    RenderFragment CompCard(EventCompetition comp) => @<article class="comp cc @(comp.Running ? "run" : comp.Ended ? "end" : "up")">
         @{ var portrait = comp.Animal is { } animal ? AnimalSlot(animal) : comp.Prizes?.FirstOrDefault(p => p.Trophy is not null)?.Trophy; }
         <span class="cph">@if (portrait is not null) { <AssetSlot Name="@portrait" Width="96" Height="96" Alt="" /> }</span>
         <div class="ct">
@@ -639,10 +676,10 @@
                 <p class="pod">@foreach (var p in prizes) { <span class="medal m@(p.Place)" title="@Money(p.Em, p.Gm)"><b>@p.Place</b> @Money(p.Em, p.Gm)</span> }</p>
             }
         </div>
-        <p class="cs"><span class="stp state @(comp.Running ? "on" : "")">@L[comp.Running ? "Comp.StateOngoing" : "Comp.StatusUpcoming"]</span> <span class="me">@(comp.Running ? L["Events.CompEnds", Fmt.ClockLong(comp.Until.UtcDateTime, Zone, DateFormat, TimeFormat)] : L["Events.CompStarts", Fmt.ClockLong(comp.From.UtcDateTime, Zone, DateFormat, TimeFormat)])</span></p>
-        @if (comp.Running)
+        <p class="cs"><span class="stp state @(comp.Running ? "on" : "")">@L[comp.Running ? "Comp.StateOngoing" : comp.Ended ? "Comp.StateEnded" : "Comp.StatusUpcoming"]</span> <span class="me">@(comp.Running ? L["Events.CompEnds", Fmt.ClockLong(comp.Until.UtcDateTime, Zone, DateFormat, TimeFormat)] : comp.Ended ? Fmt.ClockLong(comp.Until.UtcDateTime, Zone, DateFormat, TimeFormat) : L["Events.CompStarts", Fmt.ClockLong(comp.From.UtcDateTime, Zone, DateFormat, TimeFormat)])</span></p>
+        @if (comp.Running || comp.Ended)
         {
-            var standing = comp.Own; var hint = standing is not { } me ? L["Comp.NotRankedHint"].Value : me.Rank <= 3 ? L["Comp.OnPodium"].Value : comp.Top.FirstOrDefault(t => t.Rank == 3) is { } third ? L["Comp.PodiumAt", third.Value].Value : null;
+            var standing = comp.Own; var hint = comp.Ended ? null : standing is not { } me ? L["Comp.NotRankedHint"].Value : me.Rank <= 3 ? L["Comp.OnPodium"].Value : comp.Top.FirstOrDefault(t => t.Rank == 3) is { } third ? L["Comp.PodiumAt", third.Value].Value : null;
             <div class="cme">
                 @if (standing is { } mine) { <p class="place">@L["Events.CompOwn", mine.Rank, mine.Value]</p> }  @* an unranked player gets the hint alone: it says so *@
                 @if (hint is not null) { <p class="note">@hint</p> }

@@ -776,13 +776,14 @@ public sealed class EventPanelTests : UiContext
         Open(cut, "Competitions");
 
         var lanes = cut.FindAll(".lane");
-        Assert.Equal(5, lanes.Count);
+        Assert.Equal(6, lanes.Count);
         Assert.Equal(["Top Reindeer", "Top Fox", "Yule Cat"], lanes[0].QuerySelectorAll("h3 a").Select(a => a.TextContent));  // the whole event first
         Assert.Equal("Whole event", lanes[0].QuerySelector("h3")!.TextContent);
         Assert.Contains("whole", lanes[0].ClassList);
-        Assert.Equal(["Moose of the Week: Heaviest"], lanes[1].QuerySelectorAll("h3 a").Select(a => a.TextContent));
+        Assert.Equal(["Roe Deer Week"], lanes[1].QuerySelectorAll("h3 a").Select(a => a.TextContent));  // the ended week, by its start
+        Assert.Equal(["Moose of the Week: Heaviest"], lanes[2].QuerySelectorAll("h3 a").Select(a => a.TextContent));
         Assert.Equal(1, cut.FindAll(".lane.whole").Count);
-        Assert.Equal(4, cut.FindAll(".wkbar span").Count);  // the weeks of the other lanes, as the timeline
+        Assert.Equal(5, cut.FindAll(".wkbar span").Count);  // the weeks of the other lanes, as the timeline
         var reindeer = cut.FindAll(".cc")[0];
         Assert.Equal("event-christmas-animal-reindeer", reindeer.QuerySelector(".cph .asset-slot")!.TextContent);  // the competition's animal
         Assert.Equal(["1 600 em$", "2 300 em$", "3 200 em$"], reindeer.QuerySelectorAll(".medal").Select(m => m.TextContent));
@@ -800,7 +801,7 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(await Service("events:christmas:full", true));
 
         Assert.Equal(["Top Reindeer", "Top Fox", "Moose of the Week: Heaviest", "Yule Cat"], cut.FindAll(".comps .live b").Select(b => b.TextContent));  // the running ones, not the upcoming
-        Assert.Equal("All 7 competitions", cut.Find(".comps .btn").TextContent);
+        Assert.Equal("All 8 competitions", cut.Find(".comps .btn").TextContent);
 
         cut.Find(".comps .btn").Click();
 
@@ -969,7 +970,7 @@ public sealed class EventPanelTests : UiContext
         var cards = cut.FindAll(".acard");
         Assert.Equal(data.Animals!.Count, cards.Count);
         var roe = cards.Single(c => c.QuerySelector("h3")!.TextContent == "Christmas Roe Deer: Snowy Spruce");
-        Assert.Equal("About 1 in 10 roe bucks", roe.QuerySelector(".callout")!.TextContent);
+        Assert.Equal("About 10 % of roe bucks", roe.QuerySelector(".callout")!.TextContent);
         Assert.Equal("Reserve 05, Reserve 06, Reserve 08", roe.QuerySelector(".amaps")!.TextContent);
         Assert.Equal("event-christmas-animal-roe-snowy-spruce", roe.QuerySelector(".asset-slot")!.TextContent);
         var moose = cards.Single(c => c.QuerySelector("h3")!.TextContent == "Christmas Moose");
@@ -977,7 +978,7 @@ public sealed class EventPanelTests : UiContext
     }
 
     [Fact]
-    public async Task ACoatShowsItsShareAsOneInNWithAnAboutWhenItIsNotExact()
+    public async Task ACoatShowsItsShareInPercent()
     {
         using var _ = new Culture("en-US").Set();
         var cut = Window(await Service("events:christmas:full", true));
@@ -985,8 +986,8 @@ public sealed class EventPanelTests : UiContext
 
         var reindeer = cut.FindAll(".acard")[0];
         Assert.Equal(["Midnight", "Nordic", "Frost", "Royal"], reindeer.QuerySelectorAll(".coats li span").Select(s => s.TextContent));
-        Assert.Equal(["about 1 in 2", "about 1 in 3", "1 in 25", "1 in 100"], reindeer.QuerySelectorAll(".coats li b").Select(b => b.TextContent));
-        Assert.Equal("60 %", reindeer.QuerySelector(".coats li")!.GetAttribute("title"));  // the exact share is the tip
+        Assert.Equal(["60 %", "35 %", "4 %", "1 %"], reindeer.QuerySelectorAll(".coats li b").Select(b => b.TextContent));
+        Assert.Equal("60 %", reindeer.QuerySelector(".coats li")!.GetAttribute("title"));
         Assert.Equal("--w:60%", reindeer.QuerySelector(".coats li i")!.GetAttribute("style"));
         Assert.Equal("Clarice coat", cut.FindAll(".acard")[1].QuerySelectorAll(".coats li span")[3].TextContent);
     }
@@ -1049,7 +1050,9 @@ public sealed class EventPanelTests : UiContext
             {"name":"christmas_2026","title":"Christmas 2026","start":1,"end":1797292800,"missions":[],"items":[],
              "animals":[{"key":"reindeer","species":62,"coat":null,"reserves":[5],"rarity":null,"coats":[{"key":"midnight","percent":60},{"key":"royal","percent":1}]}],
              "competitions":[{"id":7,"name":"Top Reindeer","state":"running","from":1,"until":1797292800,"metric":"weight","order":"lowest","own":null,"top":[],
-               "prizes":[{"place":1,"em":600,"gm":0,"trophy":"trophy-gold"},{"place":2,"em":300,"gm":10,"trophy":null}],"animal":"reindeer"}]}
+               "prizes":[{"place":1,"em":600,"gm":0,"trophy":"trophy-gold"},{"place":2,"em":300,"gm":10,"trophy":null}],"animal":"reindeer"},
+               {"id":8,"name":"Old","state":"ended","from":1,"until":2,"metric":"score","own":null,"top":[]}],
+             "presents":{"label":"x","reserves":[5],"qualify":1,"own":0,"qualified":false,"community":0,"types":[],"tiers":[]}}
             """)) { BaseAddress = new Uri("http://server.test") }, new ServerCookie { Value = "abc", Host = "site.test" },
             Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerSeasonalEventsService>.Instance);
 
@@ -1060,19 +1063,21 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal("reindeer", comp.Animal);
         Assert.Equal(("weight", "lowest"), (comp.Metric, comp.Order));
         Assert.Equal([new EventPrize(1, 600, 0, "trophy-gold"), new EventPrize(2, 300, 10, null)], comp.Prizes);
+        Assert.Equal([false, true], data.Competitions.Select(c => c.Ended));
+        Assert.Equal([5], data.Presents!.Reserves);
     }
 
     [Theory]
-    [InlineData(60, 2, true)]    // 1 in 1.67
-    [InlineData(50, 2, false)]
-    [InlineData(35, 3, true)]
-    [InlineData(25, 4, false)]
-    [InlineData(10, 10, false)]
-    [InlineData(1, 100, false)]
-    [InlineData(100, 1, false)]
-    public void AShareIsWrittenAsOneInTheNearestWholeNumberWithAnAboutWhenItIsMoreThanThreePercentOff(double percent, int oneIn, bool about)
+    [InlineData(60, "60")]
+    [InlineData(10, "10")]
+    [InlineData(100.0 / 3, "33.3")]
+    [InlineData(1, "1")]
+    [InlineData(0.04, "0")]
+    public void AShareIsWrittenInPercentWithAtMostOneDecimal(double percent, string text)
     {
-        Assert.Equal((oneIn, about), EventWindow.Chance(percent));
+        using var _ = new Culture("en-US").Set();
+
+        Assert.Equal(text, EventWindow.Percent(percent));
     }
 
     [Fact]
@@ -1126,4 +1131,50 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal([(true, new long[] { 2 }), (false, new long[] { 5 }), (false, new long[] { 4 }), (false, new long[] { 1, 3 })], lanes.Select(l => (l.Whole, l.Items.Select(c => c.Id).ToArray())));
         Assert.Equal(start.AddDays(10), lanes[3].From);
     }
+
+    [Fact]
+    public async Task AnEndedCompetitionShowsItsFinalTopThreeAndTheOwnPlaceButNoHint()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(await Service("events:christmas:full", true));
+        Open(cut, "Competitions");
+
+        var ended = cut.FindAll(".cc").Single(c => c.QuerySelector("h3 a")!.TextContent == "Roe Deer Week");
+
+        Assert.Contains("end", ended.ClassList);
+        Assert.Equal("Ended", ended.QuerySelector(".stp")!.TextContent);
+        Assert.Equal("Your place: 2 (54.2)", ended.QuerySelector(".place")!.TextContent);
+        Assert.Equal(["Frostbite", "OldTom", "Snowshoe"], ended.QuerySelectorAll("ol.top a").Select(a => a.TextContent));
+        Assert.Null(ended.QuerySelector(".note"));  // nothing left to win
+    }
+
+    [Theory]
+    [InlineData(new int[0], "every reserve")]
+    [InlineData(new[] { 5, 8 }, "Reserve 06, Reserve 09")]
+    public async Task ThePresentsRowSaysWhereTheyLie(int[] on, string where)
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas:full");
+
+        var cut = Window(new Fake(data with { Presents = data.Presents! with { Reserves = on } }));
+
+        Assert.Equal("Presents", cut.Find(".where .wh dt").TextContent);
+        Assert.Equal(where, cut.Find(".where .wh dd").TextContent);
+    }
+
+    [Fact]
+    public async Task TheMissionsTabShowsTheDailyStreakOfTheDailyPage()
+    {
+        using var _ = new Culture("en-US").Set();
+        var cut = Window(await Service("events:christmas", true));
+        Open(cut, "Missions");
+
+        cut.WaitForAssertion(() => Assert.Equal(7, cut.FindAll(".streak li").Count));
+        var today = cut.FindAll(".streak li.today");
+        Assert.Single(today);
+        Assert.Equal("date", today[0].GetAttribute("aria-current"));
+        Assert.Matches(@"^Day \d+$", today[0].QuerySelector("span")!.TextContent);
+        Assert.All(cut.FindAll(".streak li"), li => Assert.Matches(@"^(Protected|[\d,]+ gm\$)$", li.QuerySelector("b")!.TextContent));
+    }
+
 }

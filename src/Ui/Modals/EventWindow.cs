@@ -23,13 +23,8 @@ public static partial class EventWindow
     /// <summary>The em$ the campaign pays the player now: the highest level reached, not the sum (#2026), and only once he qualifies.</summary>
     public static int RewardNow(EventCampaign c) => c.Qualified ? c.Tiers.LastOrDefault(t => t.Reached)?.Em ?? 0 : 0;
 
-    /// <summary>A share in percent as "1 in N": the whole N nearest to 100 / <paramref name="percent"/>, <c>About</c> when that is more than 3 % off (35 % is about 1 in 3).</summary>
-    public static (int OneIn, bool About) Chance(double percent)
-    {
-        var n = 100 / percent;
-        var one = Math.Max((int)Math.Round(n, MidpointRounding.AwayFromZero), 1);
-        return (one, Math.Abs(n - one) / one > .03);
-    }
+    /// <summary>A share in percent as text ("60", "33.3"): the number the cards show before " %".</summary>
+    public static string Percent(double percent) => percent.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture);
 
     [GeneratedRegex(@"^(\d+)×")]
     private static partial Regex Count();
