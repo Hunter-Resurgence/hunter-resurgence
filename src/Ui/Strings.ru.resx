@@ -2354,6 +2354,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Не удалено (окно Windows было отклонено): {0}. Это больше ни на что не влияет: игра не использует эти имена, а центр сертификации ничего не может подписать (его ключ уничтожен при создании) и действует только для старых имён серверов игры. Удалить это можно позже в «Настройках».</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Сервер сообщества ещё не готов к этому лаунчеру, поэтому игра не может запуститься. Попробуйте позже.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Ваш лаунчер слишком старый: скачайте новый.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Поиск более нового лаунчера…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Обновление лаунчера… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Новый лаунчер скачан.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Перезапустить сейчас</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Запущена копия игры ({0}), поэтому лаунчер не может обновиться. Закройте её и снова нажмите «Играть».</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Лаунчеру не удалось проверить наличие обновления: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Более новый лаунчер пока не найден.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Запущена копия игры, поэтому лаунчер не может обновиться. Закройте её и снова нажмите «Играть».</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Не удалось скачать обновление лаунчера: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Запущена копия игры, поэтому лаунчер сейчас не может перезапуститься. Закройте её и снова нажмите «Перезапустить сейчас».</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Эта копия игры не поддерживается: её исполняемый файл не тот, который знает лаунчер. Проверьте файлы игры в Steam и запустите её снова.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Игре не удалось подключиться к серверу сообщества, хотя сервер отвечает лаунчеру.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>НАГРАДЫ</value></data>

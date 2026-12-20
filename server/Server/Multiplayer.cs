@@ -600,9 +600,10 @@ public sealed partial class State
     readonly System.Collections.Concurrent.ConcurrentDictionary<(long Account, long Expedition), SeasonalEvent> huntBlocks = new();
 
     /// <summary>The decision a first connect of a hunt of a player who <paramref name="plays"/> seasonal events (his setting) on the game's reserve number <paramref name="reserve"/> makes at <paramref name="now"/> (the setting, the event's window and the reserve),
-    /// from one reading of the event in force.</summary>
-    EventDecision Decide(bool plays, int reserve, double now) =>
-        plays && Seasonal is { } e && e.Running(now) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name, e) : new("", "");
+    /// from one reading of the event in force. A game without the event's content (<paramref name="hasContent"/>, <see cref="HasSpeciesContent"/>) gets no event on the event's own reserves (<see cref="SeasonalEvent.Covers"/>) when the event has content (<see cref="Facts.NeedsContent"/>): its own built-in
+    /// Christmas settings would draw the event's creatures without the event's changes (red-nosed reindeer).</summary>
+    EventDecision Decide(bool plays, bool hasContent, int reserve, double now) =>
+        plays && Seasonal is { } e && e.Running(now) && (hasContent || !(facts.NeedsContent(e.Name) && e.Covers(reserve))) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name, e) : new("", "");
 
     /// <summary>The event a decision sent, as settings.json had it when the decision was made (an edit since reaches new hunts only, #1974); one the run does not know is the event in force of that name; null when it sent none.</summary>
     SeasonalEvent? EventOf(EventDecision d) =>
@@ -613,7 +614,7 @@ public sealed partial class State
 
     /// <summary>The decision of a multiplayer game (#996): the one its host's open hunt recorded at its first connect, and while the host has not connected, the one the server would make for him
     /// (<see cref="Decide"/> at <paramref name="now"/>). A game has one decision whoever joins it: the host's.</summary>
-    EventDecision HostDecision(long host, int reserve, double now) => HostRecorded(host) ?? Decide(PlaysEvent(host), reserve, now);
+    EventDecision HostDecision(long host, int reserve, double now) => HostRecorded(host) ?? Decide(PlaysEvent(host), AccountHasSpeciesContent(host), reserve, now);
 
     /// <summary>The decision the host's open hunt recorded; null while he has none.</summary>
     EventDecision? HostRecorded(long host)
@@ -707,7 +708,7 @@ public sealed partial class State
                 var gameReserve = (int)g.Reserve - 1;  // the game's own reserve number, as the lodge's / 100
                 var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve);
                 list["event"] = gameEvent == "" ? null : gameEvent;
-                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, gameReserve, Clock()), gameReserve) != gameEvent;
+                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, caller is { } c && AccountHasSpeciesContent(c), gameReserve, Clock()), gameReserve) != gameEvent;
                 list["joins_fail"] = g.JoinsFail;
                 list["distance"] = caller is null || g.Host == caller || Places is null ? null : HostDistance.Bucket(viewerPlace.Value, Places.Locate(g.Members[0].Ip));
             }

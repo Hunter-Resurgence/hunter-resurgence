@@ -25,5 +25,23 @@ public sealed class MockPatchService(string? mock = null) : IPatchService
         _ => PatchStatus.Idle,
     };
 
-    public Task<PatchStatus> StatusAsync() => Task.FromResult(status);
+    volatile bool refused;
+
+    // "tooold:downloading" downloads from the refusal on (the real launcher's overlay would cover the window if it ran from the start)
+    public Task<PatchStatus> StatusAsync() => Task.FromResult(refused && mock == "tooold:downloading" ? new PatchStatus(PatchState.Downloading, DownloadKind.Launcher, .42, "0.76.0", 73_000_000, 1_500_000) : status);
+
+    public Task<UpdateCheck> CheckLauncherAsync()
+    {
+        refused = true;
+        return mock == "tooold:downloading" ? new TaskCompletionSource<UpdateCheck>().Task : Task.FromResult(Answer());
+    }
+
+    UpdateCheck Answer() => mock switch
+    {
+        "tooold:ready" => new(UpdateOutcome.Ready),
+        "tooold:blocked" => new(UpdateOutcome.Blocked, "pid 14824 (main, parent 1204, running)"),
+        "tooold:failed" => new(UpdateOutcome.Failed, "HttpRequestException: Response status code does not indicate success: 403 (rate limit exceeded)"),
+        "tooold:none" => new(UpdateOutcome.UpToDate),
+        _ => new(UpdateOutcome.NotInstalled),
+    };
 }
