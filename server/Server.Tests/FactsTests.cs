@@ -47,6 +47,22 @@ public class FactsTests
         Assert.Contains(message, e.Message);
     }
 
+    // a skull never gets an accessory model (the game would look up features no type has and crash): the model's own species instead; a reindeer coat's clone model stays
+    [Theory]
+    [InlineData(18, 90, 62, 1062)]   // Clarice's collar model 1062
+    [InlineData(14, 87, 14, 1014)]   // the fox's hat model 1014
+    [InlineData(49, 109, 49, 1049)]  // the Yule lynx model 1049
+    [InlineData(18, 83, 62, 62)]   // the Christmas reindeer, no accessory
+    public void ASkullMountGetsNoAccessoryModel(int species, int coat, long shown, long mounted)
+    {
+        var details = new System.Text.Json.Nodes.JsonObject { ["species"] = species, ["texture_id"] = coat };
+        Facts.Default.ForViewer(details, content: true, skull: true);
+        Assert.Equal(shown, (long)details["species"]!);
+        var mount = new System.Text.Json.Nodes.JsonObject { ["species"] = species, ["texture_id"] = coat };
+        Facts.Default.ForViewer(mount, content: true);
+        Assert.Equal(mounted, (long)mount["species"]!);
+    }
+
     // the trophy feed skips the reindeer's commonest Christmas coats (Midnight, Nordic), which are most of its Christmas harvests, and keeps its scarce ones
     [Fact]
     public void TheReindeersCommonestChristmasCoatsAreNotRare()

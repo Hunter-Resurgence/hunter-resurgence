@@ -180,13 +180,14 @@ public sealed class Facts
     /// mount model of its coat (`coat_mounts`: the species id of the model, a <see cref="ClientSpecies"/> id included); any other viewer gets a coat that needs the content as the plain one (coat 0, the species' own texture, no
     /// hat texture) and no model of its own, since its game has neither: it would draw the missing-texture colour or find no model. <paramref name="mount"/> false leaves the species as it is (the placing list: the editor previews the animal as its own species). Only the reply changes: the stored kill and row keep the real coat.
     /// <paramref name="kin"/> is the client-side species a harvest's `content` record names (its typical id): a viewer with the content gets the coat's own mount model when the coat has one (`coat_mounts`: the fox's 1014, the reindeer Clarice's 1062, a model of the same animal with its accessory), else the record's species whatever the coat; without a record (an older harvest) the coat's mount model decides.</summary>
-    public void ForViewer(JsonObject details, bool content, bool mount = true, long? kin = null)
+    /// A skull (<paramref name="skull"/>) never gets an accessory model (an id of 1000 and up: the fox's hats 1014, the Clarice collar 1062, the Yule lynx 1049): the game finds a skull's features under the model id + 1000, which no type has, and does not check for none (a crash); it gets the model's own species (id − 1000) instead.
+    public void ForViewer(JsonObject details, bool content, bool mount = true, long? kin = null, bool skull = false)
     {
         if (State.WireId(details["species"], "species") is not { } species || State.WireId(details["texture_id"], "texture_id") is not { } coat) return;  // the ids as the wire reads them (text and signs included); a row the reply does not override stays as it is
         var key = (species, coat);
         if (content)
         {
-            if (mount && (CoatMounts.TryGetValue(key, out var model) ? model : kin is { } k && ClientSpecies.ContainsKey(k) ? k : (long?)null) is { } shown) details["species"] = shown;
+            if (mount && (CoatMounts.TryGetValue(key, out var model) ? model : kin is { } k && ClientSpecies.ContainsKey(k) ? k : (long?)null) is { } shown) details["species"] = skull && shown >= 1000 ? shown - 1000 : shown;
         }
         else if (ContentCoats.TryGetValue(key, out var plain))
         {
