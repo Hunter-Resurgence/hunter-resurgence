@@ -2418,6 +2418,9 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampaň</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Moje událost</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>zatím nic</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Soby</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Prasata</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Úlovky</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} z {1} dnů</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>kvalifikován</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Končí za {0}</value></data>

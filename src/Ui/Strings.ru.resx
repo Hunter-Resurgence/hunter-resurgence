@@ -2418,6 +2418,9 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Кампания</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Моё событие</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>пока нет</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Олени</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Свиньи</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Звери</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} из {1} дней</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>квалифицирован</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Заканчивается через {0}</value></data>

@@ -2418,6 +2418,9 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Moj dogodek</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>še ni</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Severni jeleni</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Svinje</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Ulovi</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} od {1} dni</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>kvalificiran</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Konča se čez {0}</value></data>

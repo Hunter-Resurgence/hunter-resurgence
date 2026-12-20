@@ -2418,6 +2418,9 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Campagne</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Mon événement</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>pas encore</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Rennes</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Cochons</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Prises</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} jours sur {1}</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>qualifié</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Se termine dans {0}</value></data>

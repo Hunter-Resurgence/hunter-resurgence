@@ -285,7 +285,6 @@ public class EventCampaignTests : StateTestBase
         Eq("""[{"place": 1, "em": 600, "gm": 0, "trophy": "trophy-xmas-gold"}, {"place": 2, "em": 400, "gm": 0, "trophy": null}]""", block[0]!["prizes"]);
     }
 
-    // a competition that ended since the event started stays in the window with its final top three (#2040); an older one does not
     [Fact]
     public void TestThePanelCountsTheDaysOfTheEventsDailyTrophy()
     {
@@ -297,6 +296,7 @@ public class EventCampaignTests : StateTestBase
         Assert.Equal(7, (long)state.EventPanel(A)!["daily"]!["days"]!);
     }
 
+    // a competition that ended since the event started is listed apart in `ended_competitions` with its final top three (#2040); an older one is not
     [Fact]
     public void TestThePanelListsTheCompetitionsThatEndedDuringTheEventApart()
     {

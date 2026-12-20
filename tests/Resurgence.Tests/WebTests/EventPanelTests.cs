@@ -714,7 +714,7 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(await Service("events:running", true));
         Open(cut, "Campaign & presents");
 
-        Assert.Equal(["reached", "reached", "Next", "Locked", "Locked"], cut.FindAll(".hero.big .tier .st").Select(s => s.TextContent));
+        Assert.Equal(["reached", "reached", "Next", "Locked", "Locked"], cut.FindAll(".hero.big .tier .st .tx").Select(s => s.TextContent));
         Assert.Contains("Only the highest tier reached is paid", cut.Find(".hero.big > .note").TextContent);
     }
 
@@ -1191,17 +1191,18 @@ public sealed class EventPanelTests : UiContext
     {
         var cut = Window(new Fake(await Data()));
         Open(cut, "Competitions");
-        var first = cut.FindAll(".cc")[0];
+        var button = cut.FindAll(".cc .toggle")[0];
+        var region = cut.Find("#" + button.GetAttribute("aria-controls"));  // the button names an element that is there
 
-        Assert.Empty(cut.FindAll("ol.top"));
-        Assert.Equal("false", first.QuerySelector(".toggle")!.GetAttribute("aria-expanded"));
+        Assert.True(region.HasAttribute("hidden"));
+        Assert.Equal("false", button.GetAttribute("aria-expanded"));
 
-        cut.FindAll(".cc .toggle")[0].Click();
+        button.Click();
 
-        Assert.Single(cut.FindAll("ol.top"));
+        Assert.False(cut.Find("#" + region.Id).HasAttribute("hidden"));
         Assert.Equal("true", cut.FindAll(".cc .toggle")[0].GetAttribute("aria-expanded"));
         cut.FindAll(".cc .toggle")[0].Click();
-        Assert.Empty(cut.FindAll("ol.top"));
+        Assert.True(cut.Find("#" + region.Id).HasAttribute("hidden"));
     }
 
     [Fact]

@@ -2418,6 +2418,9 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampagne</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Min begivenhed</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>endnu intet</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Rensdyr</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Svin</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Nedlæggelser</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} af {1} dage</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>kvalificeret</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Slutter om {0}</value></data>

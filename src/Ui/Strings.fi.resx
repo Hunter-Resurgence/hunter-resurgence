@@ -2418,6 +2418,9 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Oma tapahtumani</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>ei vielä</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Porot</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Siat</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Saaliit</value></data>
   <data name="Events.DailyDays" xml:space="preserve"><value>{0} / {1} päivää</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>pätevöitynyt</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Päättyy {0} kuluttua</value></data>

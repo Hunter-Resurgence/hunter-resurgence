@@ -316,8 +316,8 @@
     /// <summary>Where an animal is: the reserves of the catalogue, "every reserve" for none listed; "" when the catalogue has not answered.</summary>
     string Where(EventAnimal a) => Places(a.Reserves);
 
-    /// <summary>What the event counts, as a title ("Reindeer", "Hogs"): the event's `Count` text without its number.</summary>
-    string Species => T("Count", "").Value.Trim() is { Length: > 0 } w ? char.ToUpper(w[0]) + w[1..] : L["Events.MyCampaign"].Value;
+    /// <summary>What the event counts, as a title for the "My event" row ("Reindeer", "Hogs").</summary>
+    string Species => T("MyCount").Value;
 
     /// <summary>The daily missions card: today's daily (stars, title, reserve, gm$) and the streak when the daily page has them, else the event's own text; both lead to the page.</summary>
     RenderFragment DailyCard(string text, string id) => @<section class="card dailies" aria-labelledby="@id">
@@ -414,7 +414,7 @@
                     <AssetSlot Name="@t.Trophy" Width="128" Height="128" Alt="" />
                     <span class="min">@t.Min.ToString("N0")@if (t == coming && !big) { <span class="next-tag"> &larr; @L["Events.GiftNext"].Value.ToLowerInvariant()</span> }</span>
                     <span class="em">@t.Em.ToString("N0") em$</span>
-                    @if (big) { <span class="st">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span> }
+                    @if (big) { <span class="st"><span aria-hidden="true" class="g">@(t.Reached ? "\u2713" : t == coming ? "\u25B8" : "\u2013")</span><span class="tx">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span></span> }
                                     </li>
             }
         </ol>
@@ -648,7 +648,7 @@
         {
             var from = weeks[0].From; var span = (weeks[^1].Until - from).TotalSeconds; var at = Math.Clamp((DateTimeOffset.UtcNow - from).TotalSeconds / span * 100, 0, 100);
             <div class="wkbar" aria-hidden="true">
-                @foreach (var l in weeks) { <span style="flex:@Fmt.Num((l.Until - l.From).TotalSeconds, "0")">@Range(l.From, l.Until)</span> }
+                @foreach (var l in weeks) { <span style="flex:@Fmt.Num((l.Until - l.From).TotalSeconds, "0")">@Day(l.From)<span class="u"> – @Day(l.Until)</span></span> }
                 <i class="wk-fill" style="width:@Fmt.Num(at, "0.##")%"></i>
             </div>
         }
@@ -663,7 +663,9 @@
         }
     </div>;
 
-    string Range(DateTimeOffset from, DateTimeOffset until) => $"{Fmt.ShortDate(Fmt.Local(from.UtcDateTime, Zone), DateFormat)} – {Fmt.ShortDate(Fmt.Local(until.UtcDateTime, Zone), DateFormat)}";
+    string Day(DateTimeOffset at) => Fmt.ShortDate(Fmt.Local(at.UtcDateTime, Zone), DateFormat);
+
+    string Range(DateTimeOffset from, DateTimeOffset until) => $"{Day(from)} – {Day(until)}";
 
     /// <summary>"12-20, 14:00": the day and the time in the player's formats and zone, without the year.</summary>
     string Stamp(DateTimeOffset at) => $"{Fmt.ShortDate(Fmt.Local(at.UtcDateTime, Zone), DateFormat)}, {Fmt.Time(Fmt.Local(at.UtcDateTime, Zone), TimeFormat)}";
@@ -693,8 +695,7 @@
             {
                 var open = opened.Contains(comp.Id);
                 <button type="button" class="link toggle" aria-expanded="@(open ? "true" : "false")" aria-controls="top-@comp.Id" @onclick="() => { if (!opened.Remove(comp.Id)) opened.Add(comp.Id); }">@L["Events.TopThree"] @(open ? "\u25B4" : "\u25BE")</button>
-                @if (open) {
-                <ol class="top" id="top-@comp.Id">
+                <ol class="top" id="top-@comp.Id" hidden="@(!open)">
                     @foreach (var t in comp.Top)
                     {
                         <li class="@(t.Rank == standing?.Rank ? "mine" : "")" value="@t.Rank" aria-current="@(t.Rank == standing?.Rank ? "true" : null)">
@@ -712,7 +713,6 @@
                         </li>
                     }
                 </ol>
-                }
             }
         }
     </article>;
