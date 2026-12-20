@@ -152,7 +152,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Gdzie: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Polowanie może zacząć się między {0} a {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Polowania zaczynają się o {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Codziennie nowa misja dzienna. Gdy trwa Boże Narodzenie, do puli dołączają jego własne misje w Hemmeldal. Wykonaj misję dzienną w 10 dni trwania wydarzenia, aby zdobyć trofeum „Christmas 2026 Daily”.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Codziennie nowa misja dzienna. Gdy trwa Boże Narodzenie, do puli dołączają jego własne misje w Hemmeldal. Wykonaj misję dzienną w 10 różnych dniach wydarzenia, aby zdobyć trofeum „Christmas 2026 Daily”.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Czerwony</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Zielony</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Niebieski</value></data>
