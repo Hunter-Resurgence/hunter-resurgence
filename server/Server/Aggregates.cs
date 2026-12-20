@@ -49,6 +49,9 @@ public interface ICampaignCount
     /// <summary>The place of the account of <paramref name="con"/> on the board of <paramref name="c"/>, read in the caller's transaction; null when it is not on it.</summary>
     long? CompetitionPlace(Db con, Competition c);
 
+    /// <summary>The text of the notice that a harvest counted for <paramref name="c"/> (and, when <paramref name="place"/> is set, that the account's place changed), in the account's language.</summary>
+    string CountedToast(Db con, Competition c, long? place);
+
     /// <summary>The `update 3` notice of the game that shows <paramref name="text"/>.</summary>
     JsonObject Toast(string text);
 }

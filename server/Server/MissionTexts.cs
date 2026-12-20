@@ -87,6 +87,15 @@ public sealed class MissionTexts
     public static string? RequestLanguage(Req r) =>
         Replay.RequestParams(r.Query, r.Body, r.Header("Content-Type")).FirstOrDefault(p => p.Name is "lang" or "locale").Values?.FirstOrDefault();
 
+    /// <summary>A template (`{0}`, `{1}`) of <paramref name="key"/> in the language, else <paramref name="english"/>, filled with <paramref name="args"/>; a plain replace, so a stray brace in a translation is no error.</summary>
+    public string Say(string? lang, string key, string english, params string[] args)
+    {
+        var text = Text(lang, key, english);
+        for (var i = 0; i < args.Length; i++)
+            text = text.Replace($"{{{i}}}", args[i]);
+        return text;
+    }
+
     /// <summary>The text of <paramref name="key"/> in the language: the original's, else ours, else <paramref name="english"/>.</summary>
     public string Text(string? lang, string key, string english) =>
         Nearer(key, Code(lang) is { } code && (original.GetValueOrDefault(code)?.GetValueOrDefault(key) ?? ours.GetValueOrDefault(code)?.GetValueOrDefault(key)) is { Length: > 0 } text ? text : english);

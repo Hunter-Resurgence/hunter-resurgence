@@ -67,7 +67,9 @@ public class CompetitionTests : StateTestBase
     public void TestNamesComeBackInTheRequestsLanguageAndStayEnglishWhereTheTextsLackThem()
     {
         state = New();
-        state.Texts = new([], new() { ["fr"] = new() { ["k1000001.name"] = "Coupe d'essai", ["kplace.1"] = "{0} : 1re place", ["t.Test Medal"] = "Médaille d'essai" } });
+        state.Texts = new([], new() { ["fr"] = new() { ["k1000001.name"] = "Coupe d'essai", ["kplace.1"] = "{0} : 1re place", ["t.Test Medal"] = "Médaille d'essai", ["toast.comp"] = "Récolte comptée : {0}" } });
+        Assert.Equal("Récolte comptée : Coupe", state.Texts.Say("fr", "toast.comp", "Harvest counted: {0}", "Coupe"));
+        Assert.Equal("Harvest counted: Cup", state.Texts.Say("de", "toast.comp", "Harvest counted: {0}", "Cup"));
         Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""), Def(1_000_002, """{"species": 8, "metric": "score"}""", name: "Other Cup"));
         string Names(string? lang) => string.Join("|", state.CompetitionsList(A, lang)["competitions"]!.AsArray().OrderBy(c => (long)c!["id"]!).Select(c => (string)c!["name"]!));
         Assert.Equal("Coupe d'essai|Other Cup", Names("fr"));  // a missing key: English
@@ -78,7 +80,6 @@ public class CompetitionTests : StateTestBase
             PlayerRows.AddTrophy(con, "/v1/Trophy/list", "1", O("""{"id": 1, "name": "Test Cup: 1st place", "competition_id": 1000001, "competition_name": "Test Cup", "place": 1, "ts": 1}"""));
             PlayerRows.AddTrophy(con, "/v1/Trophy/list", "2", O("""{"id": 2, "name": "Test Medal", "ts": 2}"""));
             PlayerRows.AddTrophy(con, "/v1/Trophy/list", "3", O("""{"id": 3, "name": "Test Cup: 3rd place", "competition_id": 1000001, "competition_name": "Test Cup", "place": 3, "ts": 3}"""));
-            con.Commit();
         }
         string Trophies(string? lang) => string.Join("|", state.PublicTrophies(A, 1, lang)["rows"]!.AsArray().OrderBy(r => (string)r!["date"]!).Select(r => $"{r!["name"]}/{r["competition"]}"));
         // the medal (t.), place 1 (template) and place 3 (no template: English name, the competition still translated)

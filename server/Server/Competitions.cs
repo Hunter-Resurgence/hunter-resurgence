@@ -235,7 +235,7 @@ sealed class CompetitionEntriesTable : IAggregate
                 con.Exec("INSERT OR REPLACE INTO competition_entries (account_id, competition, kill, value, ts) VALUES (?, ?, ?, ?, ?)", con.Account, c.Id, kill, value, h.Ts);
                 if (!shown) continue;  // hidden: counted, not told
                 var after = server.CompetitionPlace(con, c);
-                var text = $"Harvest counted for competition {c.Name}" + (after is { } place && place != before ? $": you are now in place {place}" : "");
+                var text = server.CountedToast(con, c, after is { } place && place != before ? place : null);
                 con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(server.Toast(text)));
             }
     }
@@ -331,6 +331,9 @@ public sealed partial class State
     double ICampaignCount.Now => Clock();
 
     long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c).FindIndex(s => s.Account == con.Account) is >= 0 and var i ? i + 1 : null;
+
+    string ICampaignCount.CountedToast(Db con, Competition c, long? place) => MissionTexts.ForToast(lang =>
+        Texts.Say(lang, "toast.comp", "Harvest counted for competition {0}", CompetitionName(lang, c)) + (place is { } p ? Texts.Say(lang, "toast.comp.place", ": you are now in place {0}", $"{p}") : ""), LanguageOf(con));
 
     JsonObject ICampaignCount.Toast(string text) => new()
     {

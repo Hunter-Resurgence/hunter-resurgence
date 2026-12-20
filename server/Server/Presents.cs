@@ -63,8 +63,10 @@ public sealed partial class State
         if (lines.Count == 0)
             return;
         var (own, qualify) = (PresentOwn(con, key), p.Qualify);  // where the player stands, so the game says it too
-        var standing = own < qualify ? $" Your presents: {own} of {qualify}." : own == qualify ? $" Your presents: {own} - you share in the community gifts now!" : $" Your presents: {own}.";
-        Toast(con, $"{present.Colour} present: {string.Join(" and ", lines)}.{standing}");
+        string Standing(string? lang) => own < qualify ? Texts.Say(lang, "toast.stand.below", " Your presents: {0} of {1}.", $"{own}", $"{qualify}")
+            : own == qualify ? Texts.Say(lang, "toast.stand.equal", " Your presents: {0} - you share in the community gifts now!", $"{own}") : Texts.Say(lang, "toast.stand.above", " Your presents: {0}.", $"{own}");
+        Toast(con, lang => Texts.Say(lang, "toast.present", "{0} present: {1}.{2}", Texts.Text(lang, $"colour.{present.Colour}", present.Colour),
+            string.Join(Texts.Text(lang, "toast.and", " and "), lines), Standing(lang)));
     }
 
     /// <summary>The type of the present pickup the event row <paramref name="eventId"/> carries, when <see cref="PresentEvent"/> judged it (one row per pickup of its hunt, the row that first carried it: a resend is another
@@ -164,7 +166,7 @@ public sealed partial class State
                     Console.WriteLine($"present gift: {eventName} level {tier.Level}: item {string.Join(", ", missing)} is not in the catalogue, the tier is given to nobody until it is");
                 continue;
             }
-            var got = new List<string>();
+            var got = new List<Func<string?, string>>();
             foreach (var id in tier.Items)
             {
                 if (con.Exec("INSERT OR IGNORE INTO present_prizes (event, account_id, level, item, gm, ts) VALUES (?, $a, ?, ?, 0, ?)", eventName, tier.Level, id, (long)Clock()) == 0)
@@ -174,20 +176,23 @@ public sealed partial class State
                 if (Room(con, id) > 0)
                 {
                     Give(con, [id]);
-                    got.Add(name);
+                    got.Add(lang => ItemName(lang, item, name));
                 }
                 else if (Listed(item, "silver_price") * SellBackPercent / 100 is > 0 and var refund && AddCurrency(con, "gm", refund, $"{p.Label} gift ({name})") is { } balance)
                 {
                     Into(updates)(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
-                    got.Add($"{refund} gm$ for {name}, which you own already");
+                    got.Add(lang => Texts.Say(lang, "toast.refund", "{0} gm$ for {1}, which you own already", $"{refund}", ItemName(lang, item, name)));
                     con.Exec("UPDATE present_prizes SET gm = ? WHERE event = ? AND account_id = $a AND level = ? AND item = ?", refund, eventName, tier.Level, id);
                 }
             }
             if (got.Count > 0)
-                Toast(con, $"{p.Label} gift {tier.Level}: {string.Join(", ", got)}.");
+                Toast(con, lang => Texts.Say(lang, "toast.gift", "{0} gift {1}: {2}.", Texts.Text(lang, $"label.{p.Label}", p.Label), $"{tier.Level}", string.Join(", ", got.Select(g => g(lang)))));
         }
         con.Commit();
     }
+
+    /// <summary>The item's name in the language, without its parenthesis as the toast always had it.</summary>
+    string ItemName(string? lang, JsonObject item, string english) => ItemTexts.Name(lang, item) is { } n ? Py.Str(n).Split(" (")[0] : english;
 
     /// <summary>The panel's `presents` (null for an event without): `label`, `qualify`, `own` and `qualified` (the player's pickups), `community` (all accounts'), the `types` the connect places (`colour`, the `gm` and `em` a pickup
     /// pays, cheapest first) and the gift `tiers` (level, the divided `min`, the `items` with their names, `reached`, `given`: the player has had it).</summary>
