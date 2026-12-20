@@ -255,6 +255,20 @@ public class EventCampaignTests : StateTestBase
         Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 250: tier 1 only
     }
 
+    // a nosed rare bull (coat 95) is a campaign reindeer: its harvest raises the player's count
+    [Fact]
+    public void TestANosedRareBullRaisesTheChristmasCampaignCount()
+    {
+        var connect = CONNECT;
+        var ethical = (JsonArray)connect["ethical"]!;
+        while (ethical.Count <= 18) ethical.Add(new JsonArray());
+        ethical[18] = new JsonArray(1);
+        state = New(facts: Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")), season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
+        Hogs(A, 1, species: 18, coat: 95);
+        Hogs(A, 1, species: 8, coat: 95);  // another species does not count
+        Eq("[1, 1]", T(Campaign()["own"], Campaign()["community"]));
+    }
+
     // the animals block of the event window (#2028): the shipped list goes out as it is, an event without one sends null, a list that breaks its shape is refused at start
     [Fact]
     public void TestThePanelCarriesTheShippedChristmasAnimals()

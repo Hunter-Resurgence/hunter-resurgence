@@ -495,7 +495,14 @@ public sealed partial class State
 
         // a species' coats that the titles tell apart and the game does not: the Grey Wolf's (36) four common coats are all `Common`; by their colour 0 is grey (the title's
         // `common`), 1 and 42 (black and tan) dark and 3 brown
-        static readonly Dictionary<long, (string Word, long[] Ids)[]> SpeciesCoats = new() { [36] = [("common", [0]), ("dark", [1, 42]), ("brown", [3])] };
+        static readonly Dictionary<long, (string Word, long[] Ids)[]> SpeciesCoats = new()
+        {
+            [36] = [("common", [0]), ("dark", [1, 42]), ("brown", [3])],
+            // a rare animal wearing a Christmas look (content v19) is still its rare type: a Grey Hearth fox is a Grey red fox, a red-nosed Albino reindeer bull an Albino reindeer
+            [14] = [("grey", [12, 98, 99, 100]), ("cross", [13, 101, 102, 103]), ("silver tipped", [11, 104, 105, 106]), ("albino", [2, 107, 108])],
+            [18] = [("albino", [2, 96]), ("piebald", [5, 97]), ("leucistic", [16, 95])],
+            [49] = [("grey", [12, 109]), ("melanistic", [4, 110]), ("albino", [2, 111])],
+        };
 
         static readonly string CoatAlternatives = string.Join('|', CoatNames.Concat(CoatWords.Select(c => c.Word)).Concat(SpeciesCoats.Values.SelectMany(v => v.Select(c => c.Word)))
             .Distinct().OrderByDescending(w => w.Length).Select(Regex.Escape));  // the longest first: "dark red" before "dark"

@@ -184,6 +184,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}"""));
         Assert.Equal([62L, 1014, 1049, 49], Shown(state.LodgesReply(ACC, content: true)));
         Assert.Equal([18L, 14, 49, 49], Shown(state.LodgesReply(ACC)));
+        // a viewer without the content gets the Yule lynx as the plain coat 0
+        Assert.Equal(["0", "0", "4"], Reply(state.LodgesReply(ACC))[0]!["animal_slots"]!.AsArray().Skip(1).Select(x => (string)x!["trophy_details"]!["texture_id"]!.ToString()).ToArray());
     }
 
     [Fact]
