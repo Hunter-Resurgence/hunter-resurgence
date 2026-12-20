@@ -66,7 +66,7 @@ public sealed partial class State
         con.Exec("UPDATE trophy_posts SET state = 'deleting', due_ts = 0, tries = 0 WHERE account_id = ? AND photo_id = ? AND state = 'posted'", account, photoId);
     }
 
-    internal sealed record TrophyPost(string Content, string? Discord, string CardName);
+    internal sealed record TrophyPost(string Content, string CardName);
 
     /// <summary>Rules 1 and 7 for the shot as it is now: why not (a reason), else the post. The card is not drawn here.</summary>
     internal (string? Skip, TrophyPost? Post) JudgeTrophy(long account, long photoId, TrophyFeedConfig feed)
@@ -93,7 +93,7 @@ public sealed partial class State
         var content = $"{(discord is null ? Alerts.Handle(Store.HandleOf(account) ?? "") : $"<@{discord}>")}: {string.Join("; ", why)} \u2014 {species}, score {Num(sheet["score"]).ToString("0.0000", CultureInfo.InvariantCulture)}{(reserve.Length > 0 ? ", " + reserve : "")}";
         var lang = CardLanguage(PageLanguageOf(account));
         var name = CardLinkName(photoId, CardMac(account, file), lang, CardKey(CardInputsOf(account), lang));
-        return (null, new(content, discord, name));
+        return (null, new(content, name));
     }
 
     string TrophyCoat(long coat) => textures.TryGetValue(coat, out var n) && n.Length > 0 ? char.ToUpperInvariant(n[0]) + n[1..].Replace('_', ' ') : "Possessed";  // the coats without a texture name are Halloween's possessed ones (77 to 82)
@@ -224,7 +224,7 @@ public sealed partial class State
         var payload = new JsonObject
         {
             ["content"] = post.Content,
-            ["allowed_mentions"] = post.Discord is { } id ? new JsonObject { ["users"] = new JsonArray(id) } : new JsonObject { ["parse"] = new JsonArray() },
+            ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() },  // the mention names a linked member without pinging him
             ["attachments"] = new JsonArray(new JsonObject { ["id"] = 0, ["filename"] = "trophy.jpg" }),
         };
         using var form = new MultipartFormDataContent { { new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"), "payload_json" } };

@@ -165,7 +165,6 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.Equal(21L, (long)Assert.Single(Posts())[0]);
         await Drain();
         Assert.StartsWith("<@2100000000000021>:", (string)Only()["content"]!);
-        Assert.Equal(["2100000000000021"], Only()["allowed_mentions"]!["users"]!.AsArray().Select(u => (string)u!));
     }
 
     void Link(long account, string discord)
@@ -175,7 +174,7 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
-    public async Task AMentionNamesOnlyTheLinkedUserAndAHandleNeverPings()
+    public async Task AMentionNamesTheLinkedUserAndNoPostEverPings()
     {
         Feed();
         Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "linked");
@@ -187,8 +186,8 @@ public class TrophyFeedTests : SeasonTestBase
         var posts = hook.Sent.Select(s => Parts(s.Body).Json).ToList();
         Assert.Equal(2, posts.Count);
         var linked = posts.Single(p => ((string)p["content"]!).StartsWith("<@123456789>"));
-        Assert.Null(linked["allowed_mentions"]!["parse"]);
-        Assert.Equal(["123456789"], linked["allowed_mentions"]!["users"]!.AsArray().Select(u => (string)u!));
+        Assert.Empty(linked["allowed_mentions"]!["parse"]!.AsArray());
+        Assert.Null(linked["allowed_mentions"]!["users"]);
         var plain = posts.Single(p => p != linked);
         Assert.DoesNotContain("@everyone", (string)plain["content"]!);
         Assert.Empty(plain["allowed_mentions"]!["parse"]!.AsArray());
