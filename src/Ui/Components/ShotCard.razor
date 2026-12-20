@@ -74,8 +74,8 @@
                 <legend>@L["Card.Group.Text"]</legend>
                 <label class="row">@L["Card.Size"]
                     <span class="size">
-                        <input type="range" min="@Pct(HarvestCardSettings.SizeMin)" max="@Pct(HarvestCardSettings.SizeMax)" step="0.05" value="@Pct(card.Size)" @oninput="e => Preview(card with { Size = Fraction(e.Value) })" @onchange="Save" />
-                        <input type="number" min="@Pct(HarvestCardSettings.SizeMin)" max="@Pct(HarvestCardSettings.SizeMax)" step="0.05" value="@Pct(card.Size)" aria-label="@L["Card.Size"] %" @onchange="e => Change(card with { Size = Fraction(e.Value) })" />
+                        <input type="range" min="@Pct(HarvestCardSettings.SizeMin)" max="@Pct(HarvestCardSettings.SizeMax)" step="0.05" value="@Pct(card.Size)" @oninput="e => { if (Fraction(e.Value) is { } size) Preview(card with { Size = size }); }" @onchange="Save" />
+                        <input type="number" min="@Pct(HarvestCardSettings.SizeMin)" max="@Pct(HarvestCardSettings.SizeMax)" step="0.05" value="@Pct(card.Size)" aria-label="@L["Card.Size"] %" @onchange="e => Fraction(e.Value) is { } size ? Change(card with { Size = size }) : Task.CompletedTask" />
                     </span>
                 </label>
                 <label class="row"><span><input class="shadow" type="checkbox" checked="@card.Shadow" @onchange="e => Change(card with { Shadow = (bool)e.Value! })" /> @L["Card.Shadow"]</span></label>
@@ -233,7 +233,9 @@
 
     // the text size is saved as a fraction of the picture's width and edited in percent
     static string Pct(double fraction) => Num(Math.Round(fraction * 100, 2));
-    static double Fraction(object? percent) => Math.Round(Math.Clamp(Parse(percent), HarvestCardSettings.SizeMin * 100, HarvestCardSettings.SizeMax * 100) / 100, 4);
+    // null for a text that is no number: the size then keeps its value (an empty box must not become the smallest size)
+    static double? Fraction(object? percent) => double.TryParse((string?)percent, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && double.IsFinite(v)
+        ? Math.Round(Math.Clamp(v, HarvestCardSettings.SizeMin * 100, HarvestCardSettings.SizeMax * 100) / 100, 4) : null;
 
     public async ValueTask DisposeAsync()
     {

@@ -19,12 +19,13 @@ public class HarvestCardPlanTests
         new("organs", "Organs hit:", "Heart, Left lung, Right lung, Shoulder blade, Liver, Stomach"), new("shooter", "Shooter:", "Hunter01"), new("reserve", "Reserve:", "Place A"), new("date", "Date:", "2026-10-02"), new("weight", "Weight:", "130.0 kg"),
     ];
 
-    static HarvestCardSettings Card(Func<HarvestCardSettings, HarvestCardSettings>? change = null) => (change ?? (c => c))(HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys] });
+    static HarvestCardSettings Card(Func<HarvestCardSettings, HarvestCardSettings>? change = null) => (change ?? (c => c))(HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys], Place = "free", X = 0, Y = 1, Layout = "column", Size = 0.0195, Pad = 0.8 });  // a free card is the base: the corner, dragged and rounded cases below are free cards
 
     // a case per new setting, and per old preset (a quick start of the editor)
     static readonly (string Name, HarvestCardSettings Card)[] Cards =
     [
-        ("default", Card()),
+        ("free corner", Card()),
+        ("the default", HarvestCardSettings.Default),
         ("corner top-right", Card(c => c with { X = 1, Y = 0 })),
         ("dragged", Card(c => c with { X = 0.37, Y = 0.61 })),
         ("bottom band", Card(c => c with { Place = "band", Y = 1, Layout = "lines" })),

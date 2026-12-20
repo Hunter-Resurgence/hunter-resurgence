@@ -161,6 +161,12 @@ public sealed class HarvestCardViewerTests : UiPageContext
 
         Change(cut, ".editor .size input[type=number]", "3.5");  // the text size is edited in percent of the picture's width
         cut.WaitForAssertion(() => Assert.Equal(0.035, Saved().Size), Wait);
+        Change(cut, ".editor .size input[type=number]", "");  // no number: the size keeps its value, it is not saved as the smallest
+        Assert.Equal(0.035, Saved().Size);
+        Change(cut, ".editor .size input[type=number]", "3.6");
+        cut.WaitForAssertion(() => Assert.Equal(0.036, Saved().Size), Wait);
+        Change(cut, ".editor .size input[type=number]", "3.5");
+        cut.WaitForAssertion(() => Assert.Equal(0.035, Saved().Size), Wait);
         Change(cut, ".editor .size input[type=number]", "9");  // past the range: the end of it
         cut.WaitForAssertion(() => Assert.Equal(HarvestCardSettings.SizeMax, Saved().Size), Wait);
         Change(cut, ".editor .size input[type=number]", "0.2");
