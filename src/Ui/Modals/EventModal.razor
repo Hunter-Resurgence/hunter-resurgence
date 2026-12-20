@@ -326,7 +326,7 @@
         {
             var mission = cal.Missions[at];
             <p class="today-m"><span class="stars" role="img" aria-label="@today.Stars ★">@(new string('\u2605', today.Stars))</span> <b>@mission.Title</b></p>
-            <p class="today-r"><span>@mission.Reserve</span> <b>@L["Comp.PrizeGms", today.Gms.ToString("N0")]</b></p>
+            <p class="today-r"><span>@mission.Reserve</span> <b>@string.Join(", ", mission.Rewards)</b></p>
             <ol class="streak">
                 @foreach (var day in cal.Days)
                 {
@@ -339,6 +339,11 @@
             </ol>
         }
         else { <p class="desc">@text</p> }
+        @if (panel?.Daily is { } trophy)
+        {
+            <p class="dtr"><AssetSlot Name="@trophy.Trophy" Width="48" Height="48" Alt="" /><span>@trophy.Name</span><b>@L["Events.DailyDays", trophy.Days, trophy.Goal]</b></p>
+            <div class="bar mini" role="progressbar" aria-label="@trophy.Name" aria-valuemin="0" aria-valuemax="@trophy.Goal" aria-valuenow="@Math.Min(trophy.Days, trophy.Goal)"><i style="width:@Fmt.Num(Math.Min(100.0 * trophy.Days / Math.Max(trophy.Goal, 1), 100), "0.##")%"></i></div>
+        }
         <a class="btn btn-inverse" href="/missions/daily" @onclick="Modal.Close">@L["Events.Show"]</a>
     </section>;
 

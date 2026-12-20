@@ -287,6 +287,17 @@ public class EventCampaignTests : StateTestBase
 
     // a competition that ended since the event started stays in the window with its final top three (#2040); an older one does not
     [Fact]
+    public void TestThePanelCountsTheDaysOfTheEventsDailyTrophy()
+    {
+        state = New(facts: Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")), season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));
+        Eq("""{"days": 0, "goal": 10, "name": "Christmas 2026 Daily", "trophy": "trophy-christmas-2026-daily"}""", state.EventPanel(A)!["daily"]!);
+
+        using (var con = state.Store.Open(A)) con.Exec("INSERT INTO daily_missions (account_id, body) VALUES ($a, ?)", """{"events": {"christmas": 7, "other": 3}}""");
+
+        Assert.Equal(7, (long)state.EventPanel(A)!["daily"]!["days"]!);
+    }
+
+    [Fact]
     public void TestThePanelListsTheCompetitionsThatEndedDuringTheEventApart()
     {
         state = New(season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));

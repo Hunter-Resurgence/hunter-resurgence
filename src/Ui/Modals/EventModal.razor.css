@@ -265,6 +265,9 @@ h2, .card h2 { font: 600 .8125rem/1.3 var(--font-body); letter-spacing: .05em; t
 .today-m, .today-r { margin: 0; font-size: .875rem; color: var(--text-2); }
 .today-r { display: flex; justify-content: space-between; gap: .5rem; inline-size: 100%; }
 .today-r b { color: var(--text-1); font-variant-numeric: tabular-nums; }
+.dtr { display: grid; grid-template-columns: 3rem minmax(0, 1fr) auto; align-items: center; gap: .5rem; margin: 0; font-size: .875rem; color: var(--text-2); }
+.dtr b { color: var(--text-1); font-variant-numeric: tabular-nums; }
+.dtr + .bar { inline-size: 100%; }
 .toggle { align-self: start; padding: .375rem .625rem; min-block-size: 2rem; color: var(--text-2); }
 .today-m b { color: var(--text-1); }
 

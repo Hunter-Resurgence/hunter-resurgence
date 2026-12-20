@@ -1213,4 +1213,13 @@ public sealed class EventPanelTests : UiContext
         Assert.Contains(AssetImages.Key("event-halloween_2026-scene"), Services.GetRequiredService<AssetImages>().Missing.Keys);
         Assert.Equal("event-halloween_2026-background", cut.Find(".asset-slot.scene").TextContent);
     }
+
+    [Fact]
+    public async Task TheDailyCardShowsTheDaysOfTheEventsDailyTrophy()
+    {
+        var cut = Window(await Service("events:christmas:full", true));
+
+        Assert.Contains("6 of 10 days", cut.Find(".dailies .dtr").TextContent);
+        Assert.Equal("6", cut.Find(".dailies [role=progressbar]").GetAttribute("aria-valuenow"));
+    }
 }

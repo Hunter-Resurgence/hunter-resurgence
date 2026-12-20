@@ -2418,6 +2418,7 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanya</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Etkinliğim</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>henüz yok</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0}/{1} gün</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>elendi</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>{0} sonra biter</value></data>
   <data name="Events.CoatChance" xml:space="preserve"><value>En nadir – {0}: {1} %</value></data>

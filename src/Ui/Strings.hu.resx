@@ -2418,6 +2418,7 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampány</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Az eseményem</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>még nincs</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} / {1} nap</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>továbbjutott</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Vége: {0} múlva</value></data>
   <data name="Events.CoatChance" xml:space="preserve"><value>Legritkább – {0}: {1} %</value></data>

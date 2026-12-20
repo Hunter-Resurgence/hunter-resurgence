@@ -87,7 +87,7 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
             [new(new(1301, "Christmas in Hemmeldal", "active", "Hunt the event's animals in Hemmeldal and bring the Christmas spirit to the lodge.", objectives, "", "", "", ""), 12, rewards)],
             [new(971, "Santa Hat"), new(1176, "Holiday Beanie"), new(383, "Holiday Sweater"), new(1200, "Happy Camper Heated Tent")],
             new(15, 23, true, 1480, tiers, new(10, rows), end), "event-christmas-banner", "event-christmas-background", presents,
-            competitions, Animals);
+            competitions, Animals, new(6, 10, "Christmas 2026 Daily", "trophy-christmas-2026-daily"));
     }
 
     static EventPanelData ChristmasPanel(string mock, DateTimeOffset now)

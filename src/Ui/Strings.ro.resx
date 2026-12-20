@@ -2418,6 +2418,7 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Campanie</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Evenimentul meu</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>încă niciuna</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} din {1} zile</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>calificat</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Se încheie în {0}</value></data>
   <data name="Events.CoatChance" xml:space="preserve"><value>Cea mai rară – {0}: {1} %</value></data>

@@ -2418,6 +2418,7 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Campanha</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Meu evento</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>ainda nenhuma</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} de {1} dias</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>qualificado</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Termina em {0}</value></data>
   <data name="Events.CoatChance" xml:space="preserve"><value>Mais rara – {0}: {1} %</value></data>

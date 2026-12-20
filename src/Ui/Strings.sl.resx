@@ -2418,6 +2418,7 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Moj dogodek</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>še ni</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} od {1} dni</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>kvalificiran</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Konča se čez {0}</value></data>
   <data name="Events.CoatChance" xml:space="preserve"><value>Najredkejša – {0}: {1} %</value></data>

@@ -2418,6 +2418,7 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanje</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Mitt arrangement</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>ingen ennå</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} av {1} dager</value></data>
   <data name="Events.MyQualified" xml:space="preserve"><value>kvalifisert</value></data>
   <data name="Events.CompEndsIn" xml:space="preserve"><value>Slutter om {0}</value></data>
   <data name="Events.CoatChance" xml:space="preserve"><value>Sjeldnest – {0}: {1} %</value></data>

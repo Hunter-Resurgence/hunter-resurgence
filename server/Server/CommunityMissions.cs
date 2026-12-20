@@ -111,6 +111,9 @@ public sealed partial class State
                                     + " WHERE p.event = ? AND a.banned = 0 GROUP BY p.account_id ORDER BY n DESC, a.handle LIMIT 10", e.Name)
             .Select(r => new JsonObject { ["handle"] = (string)r[0], ["count"] = (long)r[1] }).ToList();
         var presents = PresentsPanel(con, e);
+        // the event's daily trophy: the days of the event this account has completed a daily (DailyMissions.CountForEvent), of the `count` that give it
+        JsonObject? dailyTrophy = facts.DailyTrophies.TryGetValue(e.Name, out var dt)
+            ? new() { ["days"] = con.Scalar("SELECT COALESCE(json_extract(body, '$.events.' || json_quote(?)), 0) FROM daily_missions WHERE account_id = $a", e.Name) is long d ? d : 0, ["goal"] = dt.Count, ["name"] = dt.Name, ["trophy"] = $"trophy-{dt.Image.Replace('_', '-')}" } : null;
         con.Commit();
         lap?.Invoke("missions");
         var available = Available(rows).Select(m => m.Id).ToHashSet();
@@ -137,7 +140,7 @@ public sealed partial class State
             ["start"] = e.Start.ToUnixTimeSeconds(), ["end"] = e.End.ToUnixTimeSeconds(),
             ["community"] = new JsonArray([.. shared]), ["contributors"] = new JsonArray([.. contributors]),
             ["missions"] = new JsonArray([.. personal]), ["items"] = new JsonArray([.. storeItems]),
-            ["campaign"] = campaign, ["presents"] = presents, ["competitions"] = CompetitionsPanel(account, site, content?["animals"]), ["ended_competitions"] = CompetitionsPanel(account, site, content?["animals"], e.Start.ToUnixTimeSeconds()), ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
+            ["campaign"] = campaign, ["presents"] = presents, ["competitions"] = CompetitionsPanel(account, site, content?["animals"]), ["daily"] = dailyTrophy, ["ended_competitions"] = CompetitionsPanel(account, site, content?["animals"], e.Start.ToUnixTimeSeconds()), ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
             ["animals"] = content?["animals"]?.DeepClone(),
         };
     }

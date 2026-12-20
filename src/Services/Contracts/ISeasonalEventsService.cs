@@ -41,7 +41,10 @@ public sealed record EventTop(int Rank, string Handle, string Avatar, string Val
 /// <summary>What the event window shows while an event runs for a player who plays events (<see cref="ServerAccountApi.EventPanel"/>). <paramref name="Banner"/> and <paramref name="Background"/> are picture slot
 /// names; <paramref name="Campaign"/> and <paramref name="Presents"/> are null for an event without one.</summary>
 public sealed record EventPanelData(string Name, string Title, DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<EventMission> Missions, IReadOnlyList<EventItem> Items,
-    EventCampaign? Campaign, string Banner, string Background, EventPresents? Presents = null, IReadOnlyList<EventCompetition>? Competitions = null, IReadOnlyList<EventAnimal>? Animals = null);
+    EventCampaign? Campaign, string Banner, string Background, EventPresents? Presents = null, IReadOnlyList<EventCompetition>? Competitions = null, IReadOnlyList<EventAnimal>? Animals = null, EventDaily? Daily = null);
+
+/// <summary>The event's daily trophy: <c>Days</c> of the event the player has completed a daily mission, of the <c>Goal</c> that give <c>Trophy</c> (a picture slot).</summary>
+public sealed record EventDaily(int Days, int Goal, string Name, string Trophy);
 
 public interface ISeasonalEventsService
 {
