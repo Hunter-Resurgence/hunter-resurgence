@@ -185,6 +185,7 @@ A tagger is `u32 stdcall (u32 number, const u8 *body_sha256, u8 *out, u32 cap)`:
 | `hr_core.dll` is missing, not a 32-bit DLL or has no `init`; the game's headers, imports or entry cannot be read; a write or its read-back fails | nothing is written, the game is ended | `Launch.Unsupported` |
 | The stub cannot load the DLL or `init` (status load failed), or no answer within 30 s (`HrCore.AnswerWithin`) | the game is ended (a stub that finds no launcher ends the game itself after 120 s) | `Launch.Unsupported` |
 | The host patch refuses | the game is ended, never resumed | `Launch.Unsupported` |
+| The game ends before hr_core answers (a crash, or another program ended it) | the refusal is `the game ended while hr_core ran: exit code <n> (0x<hex>), <ms> ms after the resume`; when the block cannot be read but the game still runs, `hr_core's status could not be read, the game still runs` and the game is ended | `Launch.Unsupported` |
 | A game with a content folder: the species fixes are not all applied and it joins a host that has content (or a server that does not say) | the game is ended before it runs: the server would refuse it at its connect | `Launch.SpeciesFixes` |
 | The same, with the fixes applied but the species report not taken by the server (no answer in 5 s, 200 with false, 401, 404, 409), or any start whose report got 409 | the game is ended before it runs | `Launch.SpeciesUnconfirmed` |
 | A fix's bytes differ from what it checks | that fix is skipped and logged, the game starts | nothing |

@@ -226,8 +226,9 @@ public static class HrCore
         uint status;
         for (; ; Thread.Sleep(Every))
         {
-            // a game that ended meanwhile has no memory left to read
-            if (game.Read(block + StatusAt, 4) is not { } s) return Refuse("the game ended while hr_core ran");
+            // a game that ended meanwhile has no memory left to read: how and when it ended tells a crash from a kill by another program (#2078)
+            if (game.Read(block + StatusAt, 4) is not { } s)
+                return Refuse(game.ExitCode is { } code ? $"the game ended while hr_core ran: exit code {code} (0x{code:X8}), {waited.ElapsedMilliseconds} ms after the resume" : "hr_core's status could not be read, the game still runs");
             if ((status = U32(s)) is not (Status.Pending or Status.Running)) break;
             if (waited.Elapsed >= within) return Refuse("hr_core did not answer");
         }

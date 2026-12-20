@@ -398,6 +398,15 @@ public class InstallChecksTests
         var defender = await Check(Make(In(@"D:\Games\Hunter"), events: [@"Windows Defender detected malware. Path: file:_D:\Games\Hunter\GAME\Patch.EXE; webfile:_x"]), "windows");
         Assert.Equal("Patch.EXE", Path.GetFileName(defender.Args!["file"]));
 
+        // a read event names itself, its time and what it found, never a folder: Defender's threat (not the process's "Name:"), Code Integrity's file and rule, an attack surface reduction rule's id
+        const string Threat = "Microsoft Defender Antivirus has detected malware.\r\n \tName: Behavior:Win32/Example.A!ml\r\n \tID: 2147\r\n \tPath: behavior:_process: C:\\Users\\someone\\Games\\Hunter\\game\\client.exe, pid:4\r\n \tProcess Name: C:\\Users\\someone\\x.exe";
+        var at = new DateTime(2026, 12, 20, 21, 10, 0, DateTimeKind.Utc);
+        Assert.Equal("1116 2026-12-20 21:10:00Z Behavior:Win32/Example.A!ml", InstallChecks.Summary(1116, at, Threat));
+        Assert.Equal(@"3033 2026-12-20 21:10:00Z crash.dll did not meet the Smart App Control requirements", InstallChecks.Summary(3033, at, BlockedRow));
+        Assert.Equal("1121 2026-12-20 21:10:00Z {d4f940ab-401b-4efc-aadc-ad5f3c50688a}", InstallChecks.Summary(1121, at, "Microsoft Defender Exploit Guard has blocked an operation.\r\n \tID: {d4f940ab-401b-4efc-aadc-ad5f3c50688a}\r\n \tProcess Name: C:\\Users\\someone\\x.exe"));
+        var named = await Check(Make(In(@"C:\Users\someone\Games\Hunter"), events: [$"event {InstallChecks.Summary(1116, at, Threat)}\n{Threat}"]), "windows");
+        Assert.Equal((@"game\client.exe", "1116 2026-12-20 21:10:00Z Behavior:Win32/Example.A!ml"), (named.Args!["file"], named.Args["event"]));
+
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Other"), events: [BlockedRow]), "windows")).Level); // another folder
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Hunter"), events: []), "windows")).Level);
         Assert.Equal("ok", (await Check(Make(In(@"C:\Games\Hunter"), events: [@"\Device\HarddiskVolume3\Games\Hunter\readme.txt"]), "windows")).Level); // not a program file
