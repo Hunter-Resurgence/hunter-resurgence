@@ -96,6 +96,18 @@ public class CompetitionTests : StateTestBase
     }
 
     [Fact]
+    public void TestTheAntlersKeyKeepsOnlyTheTypicalOrTheNonTypicalWhitetail()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 0, "antlers": "typical", "metric": "score"}"""), Def(1_000_002, """{"species": 0, "antlers": "non_typical", "metric": "score"}""", "Cup 2"), Def(1_000_003, """{"species": 0, "metric": "score"}""", "Cup 3"));
+        Kill(A, 10, species: 0);
+        Kill(B, 20, species: 100);
+        Assert.Equal("alpha:10", Board(1_000_001));
+        Assert.Equal("bravo:20", Board(1_000_002));
+        Assert.Equal("bravo:20 alpha:10", Board(1_000_003));
+    }
+
+    [Fact]
     public void TestTheRuleLeavesOutAnotherClientSpeciesCoatGenderReserveAndWeaponAndACrossbowFromABowRule()
     {
         state = New();
@@ -319,6 +331,8 @@ public class CompetitionTests : StateTestBase
     }
 
     [Theory]
+    [InlineData("""[{"id": 1000001, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 0, "metric": "score", "antlers": "big"}}]""", "antlers")]
+    [InlineData("""[{"id": 1000001, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 18, "metric": "score", "antlers": "typical"}}]""", "antlers")]
     [InlineData("""[{"id": 5, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 18, "metric": "score"}}]""", "at least 1000000")]
     [InlineData("""[{"id": 1000001, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 18, "metric": "size"}}]""", "metric")]
     [InlineData("""[{"id": 1000001, "name": "x", "from": "2031-01-01T00:00:00Z", "until": "2031-02-01T00:00:00Z", "rule": {"species": 18, "metric": "score", "colour": 1}}]""", "colour: not a key")]

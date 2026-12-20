@@ -149,6 +149,22 @@
   <data name="Events.Left" xml:space="preserve"><value>{0} jäljellä</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Viimeinen päivä: päättyy {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Missä: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Joulun eläimet</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Joulupeura</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Joulukettu: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Joulukettu: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Joulukettu: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Jouluhirvi</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Jouluhirvi: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Joulukauris</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Joulukauris: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Noin 1 / {0} naarasporoista</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Noin 1 / {0} punakettuista</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Noin 1 / {0} ilveksistä</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Noin 1 / {0} hirvistä</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Noin 1 / {0} kauriinpukeista</value></data>
   <data name="Events.When" xml:space="preserve"><value>Metsästys voi alkaa kello {0}–{1} välillä.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Metsästykset alkavat kello {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Joka päivä uusi päivittäinen tehtävä. Joulun aikana jokainen päivittäinen tehtävä on jouluinen: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Suorita päivittäinen tehtävä 10 päivänä tapahtuman aikana ja ansaitse pokaali ”Christmas 2026 Daily”.</value></data>
