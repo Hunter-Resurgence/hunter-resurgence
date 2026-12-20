@@ -242,7 +242,7 @@ public class EventCampaignTests : StateTestBase
         while (ethical.Count <= 18) ethical.Add(new JsonArray());
         ethical[18] = new JsonArray(1);
         state = New(facts: shipped, season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
-        foreach (var coat in new long[] { 0, 2, 5, 16, 83, 84, 85, 86, 90 })
+        foreach (var coat in new long[] { 0, 2, 5, 16, 83, 84, 85, 86, 90, 95, 96, 97 })
             Hogs(A, 1, species: 18, coat: coat);
         Hogs(A, 3, species: 18, coat: 14);  // the red nose does not spawn
         Hogs(A, 3, species: 8, coat: 83);  // another species
@@ -251,11 +251,25 @@ public class EventCampaignTests : StateTestBase
         HogHitWith(A, 1, species: 18, coat: 0);  // the species' own list permits it: counts
         HogHitWith(A, 99999, species: 18, coat: 0);  // ammunition outside the species' list: disqualified
         var campaign = Campaign();
-        Eq("[15, 250, 15, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
+        Eq("[18, 253, 15, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
         Eq("[250, 600, 1200, 2000, 3000]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["min"]!.DeepClone())]));
         Eq("[150, 300, 450, 650, 900]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["em"]!.DeepClone())]));
         state.Clock = () => End;
         Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 250: tier 1 only
+    }
+
+    // a nosed rare bull (coat 95) is a campaign reindeer: its harvest raises the player's count
+    [Fact]
+    public void TestANosedRareBullRaisesTheChristmasCampaignCount()
+    {
+        var connect = CONNECT;
+        var ethical = (JsonArray)connect["ethical"]!;
+        while (ethical.Count <= 18) ethical.Add(new JsonArray());
+        ethical[18] = new JsonArray(1);
+        state = New(facts: Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")), season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
+        Hogs(A, 1, species: 18, coat: 95);
+        Hogs(A, 1, species: 8, coat: 95);  // another species does not count
+        Eq("[1, 1]", T(Campaign()["own"], Campaign()["community"]));
     }
 
     // the animals block of the event window (#2028): the shipped list goes out as it is, an event without one sends null, a list that breaks its shape is refused at start
