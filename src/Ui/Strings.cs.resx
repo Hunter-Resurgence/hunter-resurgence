@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Barva zvýraznění</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Neprůhlednost pozadí</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Zobrazit značku serveru</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Zveřejňovat mé trofejní snímky na Discordu</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Obnovit výchozí</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Poloha a rozvržení</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>

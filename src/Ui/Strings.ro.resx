@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Culoarea de accent</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Opacitatea fundalului</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Afișează marca serverului</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Postează fotografiile mele cu trofee pe Discord</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Revino la implicit</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Poziție și aspect</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>

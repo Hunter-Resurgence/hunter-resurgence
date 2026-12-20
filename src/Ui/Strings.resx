@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Accent colour</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Background opacity</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Show the server mark</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Post my trophy shots to Discord</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Reset to default</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Position and layout</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>

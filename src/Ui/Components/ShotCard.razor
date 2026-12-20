@@ -51,6 +51,7 @@
                     }
                 </div>
                 <label class="row"><span><input type="checkbox" checked="@card.Mark" @onchange="e => Change(card with { Mark = (bool)e.Value! })" /> @L["Card.Mark"]</span></label>
+                <label class="row"><span><input class="trophy-feed" type="checkbox" checked="@(postTrophies == true)" disabled="@(postTrophies is null)" @onchange="e => SetTrophyFeed((bool)e.Value!)" /> @L["Card.TrophyFeed"]</span></label>
             </fieldset>
             <fieldset>
                 <legend>@L["Card.Group.Position"]</legend>
@@ -106,6 +107,7 @@
     List<CardLine>? lines;
     HarvestCardSettings card = HarvestCardSettings.Default;
     bool on, editing, busy, failed, signedIn, gone;
+    bool? postTrophies;  // null: not read yet or the server did not answer, the box is disabled
     (string Hunter, long Kill) loaded;
     bool imperial;
 
@@ -160,7 +162,12 @@
         catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { }  // a picture without its card, not a broken viewer
     }
 
-    async Task ToggleEditor() { editing = !editing; await OnEdit.InvokeAsync(editing); }
+    async Task ToggleEditor()
+    {
+        editing = !editing;
+        await OnEdit.InvokeAsync(editing);
+        if (editing) postTrophies = await Account.TrophyFeedAsync();  // read when the editor opens, not for every picture
+    }
 
     // Escape and the editor's own close button close the editor alone; the focus goes back to the Customize button so that Escape and the arrows reach the viewer again
     async Task CloseEditor()
@@ -177,6 +184,13 @@
     async Task Change(HarvestCardSettings next) { Preview(next); await Save(); }
 
     async Task Save() => failed = !(await Account.SetHarvestCardAsync(card)).Ok;
+
+    async Task SetTrophyFeed(bool post)
+    {
+        var before = postTrophies;
+        postTrophies = post;
+        if (failed = !(await Account.SetTrophyFeedAsync(post)).Ok) postTrophies = before;
+    }
 
     /// <summary>The card dragged or moved by the arrow keys to its new place (shell.js, once it settles).</summary>
     [JSInvokable]

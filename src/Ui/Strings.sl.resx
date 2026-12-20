@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Barva poudarka</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Prekrivnost ozadja</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Pokaži znak strežnika</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Objavi moje fotografije trofej na Discordu</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Ponastavi na privzeto</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Položaj in postavitev</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Besedilo</value></data>

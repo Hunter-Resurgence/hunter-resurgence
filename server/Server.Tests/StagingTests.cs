@@ -66,6 +66,7 @@ public class StagingSettingsTests : IDisposable
     [InlineData("review_webhook")]
     [InlineData("news_webhook")]
     [InlineData("signup_webhook")]
+    [InlineData("trophy_feed")]
     [InlineData("sentry_dsn")]
     [InlineData("steam_web_api_key")]
     [InlineData("steam_app_id")]
@@ -78,7 +79,7 @@ public class StagingSettingsTests : IDisposable
         {
             if (variable) On(); else Environment.SetEnvironmentVariable(Staging.Variable, null);
             var o = Staged();
-            o[key] = key is "bug_bounty" or "photo_store" or "backup_store" ? new JsonObject() : "x";
+            o[key] = key is "bug_bounty" or "photo_store" or "backup_store" or "trophy_feed" ? new JsonObject() : "x";
             var message = Assert.Throws<InvalidDataException>(() => Load(o)).Message;
             Assert.Equal($"staging: {key} is set; a staging server never holds it", message);
         }

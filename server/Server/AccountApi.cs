@@ -551,6 +551,26 @@ public static class AccountApi
             .WithDescription("Stored for the account; the game's next connect carries no event for a player who turned it off (a running hunt keeps the event it started with). Answers like `GET /account/events`. 409 `locked`, nothing stored, while the event's `opt_out` is false.")
             .Produces(200, contentType: "application/json");
 
+        group.MapGet("/trophy-feed", (HttpContext ctx) => Account(ctx) is { } account
+                ? Json(200, new JsonObject { ["post"] = state.Store.TrophyFeedOn(account) })
+                : Refuse(401, "signed_out", "Sign in first."))
+            .WithName("AccountTrophyFeed").WithSummary("Whether the player's notable trophy shots are posted to Discord")
+            .WithDescription("`{post}`: true until the player turned the trophy feed off (docs/server.md, Trophy feed).")
+            .Produces(200, contentType: "application/json");
+
+        group.MapPost("/trophy-feed", async (HttpContext ctx) =>
+            {
+                if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
+                if (!form.TryGetValue("post", out var post) || post[0] is not ("1" or "0")) return Refuse(400, "invalid", "This needs post=1 or post=0.");
+                state.Store.SetTrophyFeed(account, post[0] == "1");
+                return Json(200, new JsonObject { ["post"] = state.Store.TrophyFeedOn(account) });
+            })
+            .WithName("AccountTrophyFeedSet").WithSummary("Post the player's notable trophy shots to Discord or not (form `post=1` or `post=0`)")
+            .WithDescription("Stored for the account; turning it off stops later posts and deletes none (a picture deleted from the gallery deletes its post). Answers like `GET /account/trophy-feed`.")
+            .Produces(200, contentType: "application/json");
+
         group.MapPost("/settings", async (HttpContext ctx) =>
             {
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");

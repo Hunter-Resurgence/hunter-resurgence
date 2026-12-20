@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Accentkleur</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Dekking van de achtergrond</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Servermerk tonen</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Mijn trofeeënfoto's op Discord plaatsen</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Standaard herstellen</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Positie en indeling</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>

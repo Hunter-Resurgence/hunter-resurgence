@@ -1,0 +1,597 @@
+using System.Net;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Resurgence.Server;
+using SkiaSharp;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>The trophy feed (#2053): trophy shots queued at upload, judged and posted to a fake webhook. The players, kills and pictures are invented.</summary>
+public class TrophyFeedTests : SeasonTestBase
+{
+    const string Hook = "https://hooks.test/api/webhooks/1/secret";
+    static readonly long Now = Second + 100 * 86400;
+    long clock = Now;
+    readonly Webhook hook = new();
+
+    /// <summary>The fake Discord: records each request and answers with the next scripted reply (default 200 with a message id).</summary>
+    sealed class Webhook : HttpMessageHandler
+    {
+        public readonly List<(HttpMethod Method, string Url, byte[] Body)> Sent = [];
+        public readonly Queue<Func<HttpResponseMessage>> Replies = new();
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Sent.Add((request.Method, request.RequestUri!.ToString(), request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken)));
+            return Replies.Count > 0 ? Replies.Dequeue()() : request.Method == HttpMethod.Delete ? new(HttpStatusCode.NoContent) : Json(HttpStatusCode.OK, $$"""{"id": "m{{Sent.Count}}"}""");
+        }
+    }
+
+    static HttpResponseMessage Json(HttpStatusCode status, string body) => new(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+
+    static byte[] Picture()
+    {
+        using var bitmap = new SKBitmap(1600, 900);
+        bitmap.Erase(new SKColor(200, 200, 200));
+        using var image = SKImage.FromBitmap(bitmap);
+        return image.Encode(SKEncodedImageFormat.Jpeg, 90).ToArray();
+    }
+
+    void Feed(int delay = 15, int top = 100)
+    {
+        state.Clock = () => clock;
+        state.TrophyFeed = new(Hook, delay, top);
+        state.TrophyHttp = new HttpClient(hook);
+    }
+
+    /// <summary>An account with a kill of the species (score, coat), at the current season's time.</summary>
+    void Hunter(long id, long kill, long species, string score, long coat = 0, long? at = null, string? handle = null)
+    {
+        using (var known = state.Store.Open())
+            if (known.Scalar("SELECT 1 FROM accounts WHERE id = ?", id) is null) state.CreateAccount(id, handle ?? $"hunter{id}");
+        Harvest(id, kill, species, score, at ?? Now - 3600);
+        using var con = state.Store.Open(id);
+        con.Exec("UPDATE harvests SET body = json_set(body, '$.texture_id', ?) WHERE account_id = $a AND kill_id = ?", coat, kill);
+    }
+
+    /// <summary>A trophy shot (type 2) of the kill `kill`, uploaded as the game does: the row first, then the file through UploadReply. `by` is the account that uploads (another member than the owner for a harvest linked to the shooter).</summary>
+    long Shot(long owner, long kill, int type = 2, bool restored = false, long? by = null, bool individual = true)
+    {
+        long id;
+        using (var con = state.Store.Open(owner))
+            id = con.Insert("INSERT INTO photos (account_id, hash, photo_type, individual, kill_id, taker, ts, saved) VALUES ($a, 1, ?, ?, ?, ?, ?, ?)", type, individual ? kill : null, kill, by, (double)clock,
+                            restored ? """{"animal": "Test Deer", "label": "1"}""" : null);
+        Assert.Equal(200, state.UploadReply(by ?? owner, $"uploadType=resumable&upload_id={id}", Picture()).Status);
+        return id;
+    }
+
+    List<object[]> Posts()
+    {
+        using var con = state.Store.Open();
+        return con.Rows("SELECT account_id, individual, photo_id, state, tries, message_id FROM trophy_posts ORDER BY account_id, individual");
+    }
+
+    static string StateOf(object[] row) => (string)row[3];
+
+    async Task Drain()
+    {
+        clock += 15 * 60 + 1;
+        while (await state.PostTrophiesAsync()) { }
+    }
+
+    /// <summary>The parts of the one post sent: its JSON and its picture.</summary>
+    static (JsonNode Json, byte[] Picture) Parts(byte[] body)
+    {
+        var raw = Encoding.Latin1.GetString(body);  // one char a byte: its indexes are the bytes'
+        var start = raw.IndexOf("name=payload_json", StringComparison.Ordinal);
+        start = raw.IndexOf("\r\n\r\n", start, StringComparison.Ordinal) + 4;
+        var json = JsonNode.Parse(Encoding.UTF8.GetString(body, start, raw.IndexOf("\r\n--", start, StringComparison.Ordinal) - start))!;
+        var file = raw.IndexOf("\r\n\r\n", raw.IndexOf("name=\"files[0]\"", StringComparison.Ordinal), StringComparison.Ordinal) + 4;
+        return (json, body[file..raw.LastIndexOf("\r\n--", StringComparison.Ordinal)]);
+    }
+
+    JsonNode Only() => Parts(Assert.Single(hook.Sent, s => s.Method == HttpMethod.Post).Body).Json;
+
+    [Fact]
+    public async Task ATrophyShotIsQueuedAtUploadAndPostedOnceAfterTheDelayAndOtherPicturesNeverQueue()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1, type: 1);  // a camera photo
+        Shot(20, 1, type: 9);  // the game's own picture
+        Shot(20, 1, restored: true);  // unpacked by a restore
+        Shot(20, 1, individual: false);  // not a shot of a hunt's animal
+        Assert.Empty(Posts());
+        var shot = Shot(20, 1);
+        Assert.Equal("waiting", StateOf(Assert.Single(Posts())));
+        Assert.False(await state.PostTrophiesAsync());  // not due yet
+        Assert.Empty(hook.Sent);
+        await Drain();
+        var post = Assert.Single(Posts());
+        Assert.Equal(("posted", shot, "m1"), (StateOf(post), (long)post[2], (string)post[5]!));
+        var sent = Assert.Single(hook.Sent);
+        Assert.StartsWith(Hook + "?wait=true", sent.Url);
+        Assert.Equal(0, hook.Sent.Count(s => s.Method == HttpMethod.Post) - 1);
+        await Drain();
+        Assert.Single(hook.Sent);  // posted: no second post
+    }
+
+    [Fact]
+    public async Task ThreeShotsOfOneAnimalGiveOnePostOfTheNewest()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        clock += 600;
+        Shot(20, 1);
+        clock += 600;
+        var last = Shot(20, 1);
+        clock += 15 * 60 - 100;  // 15 minutes after the first shot's upload, 5 after the last: nothing is due
+        Assert.False(await state.PostTrophiesAsync());
+        await Drain();
+        Assert.Equal(last, (long)Assert.Single(Posts())[2]);
+        Assert.Single(hook.Sent);
+        var (json, picture) = Parts(hook.Sent[0].Body);
+        Assert.Equal("trophy.jpg", (string)json["attachments"]![0]!["filename"]!);
+        Assert.Equal(new byte[] { 0xFF, 0xD8 }, picture[..2]);
+    }
+
+    [Fact]
+    public async Task ThePostedPictureIsTheOneTheShareLinkDrawsForTheOwnerAndTheLanguage()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        await Drain();
+        var picture = Parts(Assert.Single(hook.Sent).Body).Picture;
+        using var con = state.Store.Open(20);
+        var file = (string)con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", shot)!;
+        var link = state.PublicGallery(20, 1, "https://web.test", 20)["rows"]!.AsArray().Single(r => (long)r!["id"]! == shot)!["cardShare"]!.ToString();
+        var reply = await state.CardPictureAsync(20, Path.GetFileName(link));
+        Assert.Equal(200, reply.Status);
+        Assert.Equal(reply.Body, picture);
+        Assert.NotEqual(state.Photos.Read(20, file), picture);  // the card is on it
+    }
+
+    [Fact]
+    public async Task AShotOfAHarvestLinkedToTheShooterPostsWithTheShootersCardAndMention()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "photographer");
+        Hunter(21, 1, Deer, "60.0000", coat: 2, handle: "shooter");
+        Link(21, "2100000000000021");
+        Shot(21, 1, by: 20);  // the shooter's row, uploaded by the member whose game took the shot
+        Assert.Equal(21L, (long)Assert.Single(Posts())[0]);
+        await Drain();
+        Assert.StartsWith("<@2100000000000021>:", (string)Only()["content"]!);
+        Assert.Equal(["2100000000000021"], Only()["allowed_mentions"]!["users"]!.AsArray().Select(u => (string)u!));
+    }
+
+    void Link(long account, string discord)
+    {
+        using var con = state.Store.Open(account);
+        con.Exec("INSERT INTO discord_links (account_id, discord_id, access_token, refresh_token, expires_ts, pushed_score, linked_ts) VALUES ($a, ?, 'a', 'r', 0, NULL, 0)", discord);
+    }
+
+    [Fact]
+    public async Task AMentionNamesOnlyTheLinkedUserAndAHandleNeverPings()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "linked");
+        Link(20, "123456789");
+        Hunter(21, 1, Deer, "50.0000", coat: 2, handle: "@everyone");
+        Shot(20, 1);
+        Shot(21, 1);
+        await Drain();
+        var posts = hook.Sent.Select(s => Parts(s.Body).Json).ToList();
+        Assert.Equal(2, posts.Count);
+        var linked = posts.Single(p => ((string)p["content"]!).StartsWith("<@123456789>"));
+        Assert.Null(linked["allowed_mentions"]!["parse"]);
+        Assert.Equal(["123456789"], linked["allowed_mentions"]!["users"]!.AsArray().Select(u => (string)u!));
+        var plain = posts.Single(p => p != linked);
+        Assert.DoesNotContain("@everyone", (string)plain["content"]!);
+        Assert.Empty(plain["allowed_mentions"]!["parse"]!.AsArray());
+        Assert.Null(plain["allowed_mentions"]!["users"]);
+    }
+
+    [Theory]
+    [InlineData("hidden or banned")]
+    [InlineData("held")]
+    [InlineData("disqualified")]
+    [InlineData("deleted")]
+    [InlineData("opted out")]
+    public async Task ASkippedShotIsCountedAndNeverPostedOrQueuedForLater(string why)
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        using (var con = state.Store.Open())
+            switch (why)
+            {
+                case "hidden or banned": con.Exec("UPDATE accounts SET banned = 1 WHERE id = 20"); break;
+                case "held":
+                    con.Exec("UPDATE accounts SET steam_id64 = '76561190000000020' WHERE id = 20");
+                    con.Exec("INSERT INTO held_accounts (steam_id64, ts, reason) VALUES ('76561190000000020', 0, 'test')");
+                    break;
+                case "disqualified":
+                    using (var owner = state.Store.Open(20)) owner.Exec("UPDATE harvests SET body = json_set(body, '$.score', -1) WHERE account_id = $a");
+                    break;
+                case "deleted": Assert.True(state.DeletePhoto(20, shot)); break;
+                case "opted out": state.Store.SetTrophyFeed(20, false); break;
+            }
+        await Drain();
+        Assert.Empty(hook.Sent);
+        Assert.Equal("skipped", StateOf(Assert.Single(Posts())));
+        Assert.Equal(1, state.TrophySkips[why]);
+        await Drain();
+        Assert.Equal(1, state.TrophySkips[why]);  // not tried again
+    }
+
+    [Fact]
+    public async Task RuleOneARareCoatAPlaceInTheTopAndNothingElse()
+    {
+        Feed(top: 1);
+        // species 1's coat 77 is Halloween's possessed one (an event coat), its coat 2 is albino, its coat 0 is none of the rare ones
+        Hunter(20, 1, Deer, "50.0000", coat: 77);
+        Hunter(21, 2, Deer, "50.0000", coat: 2);
+        Hunter(22, 3, Deer, "10.0000", coat: 0);
+        Shot(20, 1);
+        Shot(21, 2);
+        Shot(22, 3);  // a first harvest of the species, the board's third place under the top 1: none of the rules
+        await Drain();
+        Assert.Equal(2, hook.Sent.Count);
+        var texts = hook.Sent.Select(s => (string)Parts(s.Body).Json["content"]!).ToList();
+        Assert.Contains(texts, t => t.Contains("Rare coat: Possessed"));
+        Assert.Contains(texts, t => t.Contains("Rare coat: Albino"));
+        Assert.Equal(1, state.TrophySkips["not notable"]);
+    }
+
+    [Fact]
+    public async Task APlaceOf25PostsAndOf26DoesNot()
+    {
+        Feed(top: 25);
+        for (var i = 1; i <= 24; i++) Hunter(100 + i, 100 + i, Deer, (200 - i) + ".0000");  // 24 hunters above
+        Hunter(20, 1, Deer, "50.0000");  // place 25
+        Hunter(21, 2, Deer, "49.0000");  // place 26
+        Shot(20, 1);
+        Shot(21, 2);
+        await Drain();
+        var content = (string)Only()["content"]!;
+        Assert.StartsWith("`hunter20`:", content);
+        Assert.Contains("#25 on the", content);
+        Assert.Equal(1, state.TrophySkips["not notable"]);
+    }
+
+    [Fact]
+    public async Task TheTextNamesEveryReasonThatApplies()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "20.0000");
+        Hunter(20, 2, Deer, "80.0000", coat: 2, at: Now - 60);
+        Shot(20, 2);
+        await Drain();
+        var content = (string)Only()["content"]!;
+        Assert.Contains("Rare coat: Albino", content);
+        Assert.Contains("#1 on the", content);
+        Assert.Contains("score 80.0000", content);
+    }
+
+    [Fact]
+    public async Task A429WaitsRetryAfterAndPostsAfter()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        hook.Replies.Enqueue(() => Json((HttpStatusCode)429, """{"retry_after": 7.5}"""));
+        await Drain();
+        Assert.Equal("waiting", StateOf(Assert.Single(Posts())));
+        clock += 7;
+        Assert.False(await state.PostTrophiesAsync());
+        Assert.Single(hook.Sent);
+        clock += 1;
+        Assert.True(await state.PostTrophiesAsync());
+        Assert.Equal("posted", StateOf(Assert.Single(Posts())));
+    }
+
+    [Fact]
+    public async Task FiveServerErrorsLeaveTheRowFailedAndTheServerRunning()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        for (var i = 0; i < 5; i++) hook.Replies.Enqueue(() => new(HttpStatusCode.InternalServerError));
+        clock += 15 * 60 + 1;
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.True(await state.PostTrophiesAsync());
+            clock += 100;  // past the backoff
+        }
+        var row = Assert.Single(Posts());
+        Assert.Equal(("failed", 5L), (StateOf(row), (long)row[4]));
+        Assert.False(await state.PostTrophiesAsync());
+        Assert.Equal(5, hook.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A404StopsTheFeedWithOneReviewAlert()
+    {
+        Feed();
+        var alerts = new List<string>();
+        state.TrophyAlert = alerts.Add;
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Hunter(21, 2, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        Shot(21, 2);
+        hook.Replies.Enqueue(() => new(HttpStatusCode.NotFound));
+        await Drain();
+        Assert.Single(hook.Sent);
+        Assert.Single(alerts);
+        Assert.DoesNotContain("secret", alerts[0]);
+        await Drain();
+        Assert.Single(hook.Sent);  // stopped
+        state.TrophyFeed = new("https://hooks.test/api/webhooks/2/other", 15, 100);  // a new webhook starts it again
+        await Drain();
+        Assert.Equal(3, hook.Sent.Count);
+    }
+
+    [Fact]
+    public async Task DeletingAPostedPhotoDeletesTheDiscordMessageWithTheStoredId()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        await Drain();
+        Assert.True(state.DeletePhoto(20, shot));
+        await Drain();
+        Assert.Equal(Hook + "/messages/m1", hook.Sent.Single(s => s.Method == HttpMethod.Delete).Url);
+        Assert.Equal(["deleted"], Posts().Select(StateOf));
+        Assert.IsNotType<string>(Assert.Single(Posts())[5]);  // the id is gone
+    }
+
+    [Fact]
+    public async Task AFailedDeleteKeepsTheIdAndIsRetriedAndWithoutAWebhookTheIdWaitsForOne()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        await Drain();
+        state.TrophyFeed = null;
+        Assert.True(state.DeletePhoto(20, shot));
+        await Drain();
+        Assert.Equal(["deleting"], Posts().Select(StateOf));  // no webhook: nothing sent, the id is kept
+        Assert.DoesNotContain(hook.Sent, s => s.Method == HttpMethod.Delete);
+        Feed();
+        hook.Replies.Enqueue(() => new(HttpStatusCode.InternalServerError));
+        await Drain();
+        Assert.Equal(["deleting"], Posts().Select(StateOf));  // Discord answered 500: kept, tried again
+        Assert.Equal("m1", Assert.Single(Posts())[5]);
+        await Drain();
+        Assert.Equal(2, hook.Sent.Count(s => s.Method == HttpMethod.Delete));
+        Assert.Equal(["deleted"], Posts().Select(StateOf));
+    }
+
+    [Fact]
+    public async Task DeletingTheAccountDeletesItsPostsOnDiscordAndThenTheRows()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Hunter(20, 2, Deer, "10.0000");
+        Shot(20, 1);
+        await Drain();
+        Shot(20, 2);  // waiting, never posted: its row goes with the account
+        Assert.Single(hook.Sent, s => s.Method == HttpMethod.Post);
+        state.Store.DeleteAccount(20);
+        Assert.Equal(["deleting"], Posts().Select(StateOf));
+        await Drain();
+        Assert.Equal(Hook + "/messages/m1", hook.Sent.Single(s => s.Method == HttpMethod.Delete).Url);
+        Assert.Empty(Posts());
+    }
+
+    [Fact]
+    public async Task ANewerShotWhilePostingNeitherLosesTheMessageIdNorPostsAgain()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        long newer = 0;
+        hook.Replies.Enqueue(() => { newer = Shot(20, 1); return Json(HttpStatusCode.OK, """{"id": "mid"}"""); });
+        await Drain();
+        var row = Assert.Single(Posts());
+        Assert.Equal(("posted", "mid"), (StateOf(row), row[5] as string));
+        Assert.NotEqual(newer, (long)row[2]);  // the row says the shot that was posted
+        await Drain();
+        Assert.Single(hook.Sent, s => s.Method == HttpMethod.Post);
+    }
+
+    [Fact]
+    public async Task ADeleteWhilePostingDeletesTheMessageRightAfter()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        hook.Replies.Enqueue(() => { Assert.True(state.DeletePhoto(20, shot)); return Json(HttpStatusCode.OK, """{"id": "mid"}"""); });
+        await Drain();
+        Assert.Equal(Hook + "/messages/mid", hook.Sent.Single(s => s.Method == HttpMethod.Delete).Url);
+    }
+
+    [Fact]
+    public void AnErrorWhileQueuingNeverFailsTheUpload()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        using (var con = state.Store.Open()) con.Exec("DROP TABLE trophy_posts");
+        Shot(20, 1);  // asserts the upload's 200
+    }
+
+    [Theory]
+    [InlineData(0, true, "Rare coat", "board")]
+    [InlineData(25, false, "board", "Rare coat")]
+    public async Task TopZeroAndRareFalseTurnOneRuleOffEach(int top, bool rare, string posts, string never)
+    {
+        state.Clock = () => clock;
+        state.TrophyFeed = new(Hook, 15, top, rare);
+        state.TrophyHttp = new HttpClient(hook);
+        Hunter(20, 1, Deer, "50.0000", coat: 2);  // albino, first of the board
+        Shot(20, 1);
+        await Drain();
+        var content = (string)Only()["content"]!;
+        Assert.Contains(posts, content);
+        Assert.DoesNotContain(never, content);
+    }
+
+    [Fact]
+    public async Task BothRulesOffPostNothing()
+    {
+        state.Clock = () => clock;
+        state.TrophyFeed = new(Hook, 15, 0, false);
+        state.TrophyHttp = new HttpClient(hook);
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        await Drain();
+        Assert.Empty(hook.Sent);
+    }
+
+    [Theory]
+    [InlineData(404, 10008, true, false)]  // Unknown Message: gone
+    [InlineData(404, 0, false, false)]  // some other 404: kept, tried again
+    [InlineData(404, 10015, false, true)]  // Unknown Webhook: kept, the feed stops
+    [InlineData(401, 0, false, true)]
+    [InlineData(403, 0, false, true)]
+    public async Task OnlyUnknownMessageOr2xxMeansTheMessageIsGone(int status, int code, bool gone, bool stops)
+    {
+        Feed();
+        var alerts = new List<string>();
+        state.TrophyAlert = alerts.Add;
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        await Drain();
+        hook.Replies.Enqueue(() => Json((HttpStatusCode)status, $$"""{"message": "x", "code": {{code}}}"""));
+        Assert.True(state.DeletePhoto(20, shot));
+        await Drain();
+        var row = Assert.Single(Posts());
+        Assert.Equal(gone ? "deleted" : "deleting", StateOf(row));
+        Assert.Equal(!gone, row[5] is string);
+        Assert.Equal(stops ? 1 : 0, alerts.Count);
+    }
+
+    [Fact]
+    public async Task APostOfAnOlderWebhookIsKeptForTheOperatorAndNeverSentToTheNewOne()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        await Drain();
+        state.TrophyFeed = new("https://hooks.test/api/webhooks/2/other", 15, 25);
+        Assert.True(state.DeletePhoto(20, shot));
+        await Drain();
+        Assert.DoesNotContain(hook.Sent, s => s.Method == HttpMethod.Delete);
+        var row = Assert.Single(Posts());
+        Assert.Equal(("deleting", "m1"), (StateOf(row), row[5] as string));
+        var alerts = new List<string>();
+        state.TrophyAlert = alerts.Add;
+        state.TrophyFeed = new("https://hooks.test/api/webhooks/3/third", 15, 25);  // another webhook: one alert with the count
+        Assert.Contains("1", Assert.Single(alerts));
+        state.TrophyFeed = new(Hook, 15, 25);  // its own webhook again: deleted
+        await Drain();
+        Assert.Equal(["deleted"], Posts().Select(StateOf));
+    }
+
+    [Fact]
+    public async Task AnAcceptedPostWithAnAnswerThatIsNoJsonIsPostedWithoutAnIdAndNeverRetried()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        hook.Replies.Enqueue(() => new(HttpStatusCode.OK) { Content = new StringContent("<html>", Encoding.UTF8, "text/html") });
+        await Drain();
+        await Drain();
+        Assert.Single(hook.Sent);
+        Assert.Equal(["posted"], Posts().Select(StateOf));
+    }
+
+    [Fact]
+    public async Task TheStartUpCleanupDeletesThePostsOfGoneAccountsOnDiscordAndDropsTheirOtherRows()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        await Drain();
+        using (var con = state.Store.Open())
+        {
+            con.Exec("PRAGMA foreign_keys = OFF");
+            con.Exec("DELETE FROM accounts WHERE id = 20");  // an account that went without DeleteAccount
+            con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state) VALUES (20, 9, 9, 0, 'waiting')");
+            Resurgence.Server.Store.DropTrophyRowsOfGoneAccounts(con);
+        }
+        Assert.Equal(["deleting"], Posts().Select(StateOf));
+        await Drain();
+        Assert.Equal(Hook + "/messages/m1", hook.Sent.Single(s => s.Method == HttpMethod.Delete).Url);
+        Assert.Empty(Posts());
+    }
+
+    [Fact]
+    public async Task DeletingTheAccountWhileItsPostIsSendingDeletesTheMessageRightAfter()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        hook.Replies.Enqueue(() => { state.Store.DeleteAccount(20); return Json(HttpStatusCode.OK, """{"id": "mid", "channel_id": "5"}"""); });
+        await Drain();
+        Assert.Equal(Hook + "/messages/mid", hook.Sent.Single(s => s.Method == HttpMethod.Delete).Url);
+        Assert.Empty(Posts());
+    }
+
+    [Fact]
+    public async Task A403StopsTheFeedLikeA404()
+    {
+        Feed();
+        var alerts = new List<string>();
+        state.TrophyAlert = alerts.Add;
+        hook.Replies.Enqueue(() => new(HttpStatusCode.Forbidden));
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        await Drain();
+        await Drain();
+        Assert.Single(hook.Sent);
+        Assert.Single(alerts);
+    }
+
+    [Fact]
+    public async Task WithoutAWebhookNothingIsQueuedAndNothingIsSent()
+    {
+        state.Clock = () => clock;
+        state.TrophyHttp = new HttpClient(hook);
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        Assert.Empty(Posts());
+        await Drain();
+        Assert.Empty(hook.Sent);
+    }
+
+    [Fact]
+    public void TheSettingTakesAnHttpsWebhookAndDefaultsTheRest()
+    {
+        Assert.Null(Settings.ParseTrophyFeed(null));
+        Assert.Null(Settings.ParseTrophyFeed(JsonNode.Parse("{}")));
+        var feed = Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}"}"""))!;
+        Assert.Equal((15, 25, true), ((int)feed["delay_minutes"]!, (int)feed["top"]!, (bool)feed["rare"]!));
+        var off = Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}", "top": 0, "rare": false}"""))!;
+        Assert.Equal((0, false), ((int)off["top"]!, (bool)off["rare"]!));
+        Assert.Throws<InvalidDataException>(() => Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}", "rare": "no"}""")));
+        Assert.Throws<InvalidDataException>(() => Settings.ParseTrophyFeed(JsonNode.Parse("""{"webhook": "http://hooks.test/x"}""")));
+        Assert.Throws<InvalidDataException>(() => Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}", "top": -1}""")));
+        Assert.Throws<InvalidDataException>(() => Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}", "delay": 5}""")));
+    }
+
+    [Fact]
+    public void ThePlayerCanTurnTheFeedOffAndOn()
+    {
+        state.CreateAccount(20, "a");
+        Assert.True(state.Store.TrophyFeedOn(20));
+        state.Store.SetTrophyFeed(20, false);
+        Assert.False(state.Store.TrophyFeedOn(20));
+        state.Store.SetTrophyFeed(20, true);
+        Assert.True(state.Store.TrophyFeedOn(20));
+    }
+}

@@ -69,7 +69,7 @@ public sealed partial class State
     /// the same time, and only by a request that has a turn (<see cref="HarvestCardPainter.EnterAsync"/>: two at a time, a few waiting, the others 503 at once): the kill, the score sheet, the original and the draw are all behind it.
     /// What a copy was drawn from is in its name: the settings key and the account's card token, read before the facts the card shows. A drop of the copies (any process: the token is in the database) makes every name of before unasked for, and a
     /// draw that began before it is refused at its end (<see cref="Publish"/>), so no copy of old facts is served and none outlives its picture.</summary>
-    async Task<CardReply> CardPictureAsync(long owner, string name)
+    internal async Task<CardReply> CardPictureAsync(long owner, string name)
     {
         if (!HasCards(owner) || CardName.Match(name) is not { Success: true } m) return new(404, null);
         var (mac, lang) = (m.Groups[2].Value, m.Groups[3].Value);

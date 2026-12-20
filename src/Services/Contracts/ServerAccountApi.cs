@@ -74,6 +74,8 @@ public static class ServerAccountApi
     public const string Settings = "/account/settings";
     /// <summary>GET with the cookie: 200 the player's harvest card, <see cref="HarvestCardSettings"/> (camelCase JSON; the default card until one is saved); POST with <c>X-Requested-With</c> and the form <c>card=</c> the settings as JSON (400 for anything else than the exact shape), or <c>reset=1</c>: stores or clears it, 200 like the GET.</summary>
     public const string HarvestCard = "/account/harvest-card";
+    /// <summary>GET with the cookie: 200 <c>{"post": true}</c>, whether the player's notable trophy shots are posted to Discord (true until turned off); POST with <c>X-Requested-With</c> and the form <c>post=1</c> or <c>post=0</c>: stores it, 200 like the GET.</summary>
+    public const string TrophyFeed = "/account/trophy-feed";
     /// <summary>GET with the cookie: 200 <see cref="ServerNameChange"/>; POST with <c>X-Requested-With</c> and the form <c>handle</c> (and <c>check=1</c> to only check it): 200 <see cref="ServerRename"/>, 400 <c>invalid</c>, or 409 with the reason in <c>status</c> (<c>same</c>, <c>taken</c>, <c>cooldown</c> with <c>until</c>, <c>hunt</c>, <c>banned</c>, <c>claim</c>), or 429 past 60 checks or renames an hour.</summary>
     public const string Rename = "/account/rename";
     /// <summary>POST with <c>X-Requested-With</c>: 200 <see cref="ServerDiscordInvite"/>, <c>First</c> true only the first time for the account.</summary>

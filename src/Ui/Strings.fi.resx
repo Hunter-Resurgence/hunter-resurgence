@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Korostusväri</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Taustan peittävyys</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Näytä palvelimen tunnus</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Julkaise trofeekuvani Discordissa</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Palauta oletus</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Sijainti ja asettelu</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Teksti</value></data>
