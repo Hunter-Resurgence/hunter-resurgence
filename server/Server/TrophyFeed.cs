@@ -88,9 +88,9 @@ public sealed partial class State
         if (feed.Rare && facts.IsRareCoat(cand.Species, (long)Num(cand.Rec["texture"]))) why.Add($"Rare coat: {TrophyCoat((long)Num(cand.Rec["texture"]))}");
         if (feed.Top > 0 && Boards.Place(false, seasons[^1].No, cand.Species, account) is { } place && place.Kill == kill && place.Rank <= feed.Top) why.Add($"#{place.Rank} on the {species} board");
         if (why.Count == 0) return ("not notable", null);
-        var discord = Store.DiscordIdOf(account) is { Length: > 0 } id && id.All(char.IsAsciiDigit) ? id : null;
         var reserve = System.Text.RegularExpressions.Regex.Replace((string?)sheet["shotLocation"] ?? "", @"\s*\([^()]*\)\s*$", "");
-        var content = $"{(discord is null ? Alerts.Handle(Store.HandleOf(account) ?? "") : $"<@{discord}>")}: {string.Join("; ", why)} \u2014 {species}, score {Num(sheet["score"]).ToString("0.0000", CultureInfo.InvariantCulture)}{(reserve.Length > 0 ? ", " + reserve : "")}";
+        // the handle, never a Discord mention: with no ping allowed, Discord leaves the user out of the post, so a reader who hasn't loaded him sees "@unknown-user"
+        var content = $"{Alerts.Handle(Store.HandleOf(account) ?? "")}: {string.Join("; ", why)} \u2014 {species}, score {Num(sheet["score"]).ToString("0.0000", CultureInfo.InvariantCulture)}{(reserve.Length > 0 ? ", " + reserve : "")}";
         var lang = CardLanguage(PageLanguageOf(account));
         var name = CardLinkName(photoId, CardMac(account, file), lang, CardKey(CardInputsOf(account), lang));
         return (null, new(content, name));
