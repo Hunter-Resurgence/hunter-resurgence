@@ -508,7 +508,7 @@ public sealed class EventPanelTests : UiContext
         Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", true));
         var cut = Render<EventModal>(p => p.AddCascadingValue("Zone", TimeZoneInfo.FindSystemTimeZoneById("America/New_York")));   // the end is 2026-12-15 00:00 UTC
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        Assert.Contains("until Dec 14, 19:00", cut.Find(".until").TextContent);
+        Assert.Contains("until 2026-12-14 19:00", cut.Find(".until").TextContent);
     }
 
     // a tab of the window by its name
@@ -537,7 +537,7 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(await Service("events:running", true));
 
         Assert.Equal("Halloween 2026", cut.Find("#event-title").TextContent);
-        Assert.Contains("until Dec 15, 00:00", cut.Find(".until").TextContent);
+        Assert.Contains("until 2026-12-15 00:00", cut.Find(".until").TextContent);
         Assert.Equal("event-halloween_2026-background", cut.Find(".asset-slot.scene").TextContent);  // a picture slot without a picture shows its name
     }
 
@@ -562,9 +562,9 @@ public sealed class EventPanelTests : UiContext
 
     // the texts follow the event's name without its year: the Halloween ones, the reindeer ones, and the neutral ones (no species, no silver) for a name without texts of its own
     [Theory]
-    [InlineData("events:christmas", "christmas", "Hunt Christmas Reindeer in Hemmeldal", "Bring down as many Christmas reindeer as you can!", "Level 2 reward: 200 reindeer, +300 em$, trophy", "Each kill is judged by the species' own permitted ammunition.")]
-    [InlineData("events:running", "halloween_2026", "Hunt Halloween Feral Hogs", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, +300 em$, lantern", "Use the event's silver ammunition.")]
-    [InlineData("events:running", "easter_2027", "Hunt the event's animals", "Bring down as many of the event's animals as you can!", "Level 2 reward: 1,000 kills, +300 em$, trophy", "Each kill is judged by the species' own permitted ammunition.")]
+    [InlineData("events:christmas", "christmas", "Hunt Christmas Reindeer in Hemmeldal", "Bring down as many Christmas reindeer as you can!", "Level 2 reward: 200 reindeer, 300 em$, trophy", "Each kill is judged by the species' own permitted ammunition.")]
+    [InlineData("events:running", "halloween_2026", "Hunt Halloween Feral Hogs", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, 300 em$, lantern", "Use the event's silver ammunition.")]
+    [InlineData("events:running", "easter_2027", "Hunt the event's animals", "Bring down as many of the event's animals as you can!", "Level 2 reward: 1,000 kills, 300 em$, trophy", "Each kill is judged by the species' own permitted ammunition.")]
     public async Task TheWindowsTextsFollowTheRunningEvent(string mock, string name, string rule, string bring, string tip, string ammo)
     {
         using var _ = new Culture("en-US").Set();
@@ -586,10 +586,10 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(await Service("events:running", true));
 
         Assert.Equal([true, true, false, false, false], cut.FindAll(".hero .tier").Select(t => t.ClassList.Contains("reached")));
-        Assert.Equal(["+150 em$", "+300 em$", "+350 em$", "+400 em$", "+500 em$"], cut.FindAll(".hero .tier .em").Select(e => e.TextContent));  // each level pays its own em$, not a running total
-        Assert.StartsWith("Level 1 reward: 500 hogs, +150 em$, lantern", cut.FindAll(".hero .tier")[0].GetAttribute("title"));  // replaced by level 2: it says so
-        Assert.Equal("Level 3 reward: 1,500 hogs, +350 em$, lantern", cut.FindAll(".hero .tier")[2].GetAttribute("title"));
-        Assert.Equal("Level 5 reward: 2,500 hogs, +500 em$, lantern", cut.FindAll(".hero .tier")[4].GetAttribute("title"));
+        Assert.Equal(["150 em$", "300 em$", "350 em$", "400 em$", "500 em$"], cut.FindAll(".hero .tier .em").Select(e => e.TextContent));  // each level pays its own em$, not a running total
+        Assert.StartsWith("Level 1 reward: 500 hogs, 150 em$, lantern", cut.FindAll(".hero .tier")[0].GetAttribute("title"));  // replaced by level 2: it says so
+        Assert.Equal("Level 3 reward: 1,500 hogs, 350 em$, lantern", cut.FindAll(".hero .tier")[2].GetAttribute("title"));
+        Assert.Equal("Level 5 reward: 2,500 hogs, 500 em$, lantern", cut.FindAll(".hero .tier")[4].GetAttribute("title"));
         Assert.Equal("trophy-halloween-2026-campaign-gold", cut.FindAll(".hero .tier .asset-slot")[4].TextContent);
         Assert.Equal("width:49.6%", cut.Find(".hero .bar.seg i").GetAttribute("style"));  // two levels of five (40%) and 240 of the 500 hogs to the third
         Assert.Equal("--n:5", cut.Find(".hero .bar.seg").GetAttribute("style"));  // one segment for each level
@@ -608,8 +608,8 @@ public sealed class EventPanelTests : UiContext
 
         var cut = Window(new Fake(own));
 
-        Assert.Equal(["+10 em$", "+20 em$", "+40 em$", "+5 em$", "+1 em$"], cut.FindAll(".hero .tier .em").Select(e => e.TextContent));
-        Assert.Contains("+40 em$", cut.FindAll(".hero .tier")[2].GetAttribute("title"));
+        Assert.Equal(["10 em$", "20 em$", "40 em$", "5 em$", "1 em$"], cut.FindAll(".hero .tier .em").Select(e => e.TextContent));
+        Assert.Contains("40 em$", cut.FindAll(".hero .tier")[2].GetAttribute("title"));
     }
 
     [Theory]
@@ -645,7 +645,7 @@ public sealed class EventPanelTests : UiContext
     {
         var cut = Window(await Service("events:running", true));
 
-        Assert.Equal("Your score: 18 hogs - 12 to qualify", cut.Find(".ownrow .line").TextContent);
+        Assert.Equal("Your score: 18 hogs · 12 to qualify", cut.Find(".ownrow .line").TextContent);
         Assert.Equal("width:60%", cut.Find(".ownrow .bar i").GetAttribute("style"));
         Assert.Empty(cut.FindAll(".ownrow .chip"));  // not qualified: nothing is paid
         Assert.Equal("none yet", cut.FindAll(".mine .r b")[1].TextContent);
@@ -672,7 +672,7 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(new Fake(data with { Campaign = data.Campaign! with { Own = 0 } }));
 
         Assert.Equal("width:1%", cut.Find(".ownrow .bar i").GetAttribute("style"));
-        Assert.Equal("Your score: 0 hogs - 30 to qualify", cut.Find(".ownrow .line").TextContent);
+        Assert.Equal("Your score: 0 hogs · 30 to qualify", cut.Find(".ownrow .line").TextContent);
     }
 
     [Theory]

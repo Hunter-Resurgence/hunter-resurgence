@@ -39,7 +39,7 @@
                 @* the name, when it runs and how long is left (the last day says so) *@
                 <section class="facts" aria-labelledby="event-title">
                     <h1 id="event-title">@panel.Title</h1>
-                    @{ var left = panel.End - DateTimeOffset.UtcNow; var last = left > TimeSpan.Zero && left < TimeSpan.FromDays(1); var ends = Stamp(panel.End); }
+                    @{ var left = panel.End - DateTimeOffset.UtcNow; var last = left > TimeSpan.Zero && left < TimeSpan.FromDays(1); var ends = Fmt.Zoned(panel.End.UtcDateTime, Zone, DateFormat, TimeFormat); }
                     <p class="until @(last ? "last" : "")">@(last ? L["Events.LastDay", ends] : L["Events.Until", ends])</p>
                     @if (left > TimeSpan.Zero) { <p class="left">@L["Events.Left", L.Playtime((int)left.TotalSeconds)]</p> }
                 </section>
@@ -408,7 +408,7 @@
                 <li class="tier @(t.Reached ? "reached" : "") @(replaced ? "replaced" : "") @(t == coming ? "next" : "")" title="@label" style="--k:@i">
                     <AssetSlot Name="@t.Trophy" Width="128" Height="128" Alt="" />
                     <span class="min">@t.Min.ToString("N0")@if (t == coming) { <span class="next-tag"> &larr; @L["Events.GiftNext"].Value.ToLowerInvariant()</span> }</span>
-                    <span class="em">+@t.Em.ToString("N0") em$</span>
+                    <span class="em">@t.Em.ToString("N0") em$</span>
                                     </li>
             }
         </ol>
@@ -500,7 +500,7 @@
                             <li class="trow @(t.Reached ? "ok" : t == coming ? "nx" : "")">
                                 <AssetSlot Name="@t.Trophy" Width="56" Height="56" Alt="" />
                                 <div><b>@L["Events.Tier", t.Level]</b><span class="mut">@T("Count", t.Min.ToString("N0"))</span></div>
-                                <b class="em">+@t.Em.ToString("N0") em$</b>
+                                <b class="em">@t.Em.ToString("N0") em$</b>
                                 <span class="st">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span>
                             </li>
                         }
@@ -672,10 +672,10 @@
         }
     </div>;
 
-    string Range(DateTimeOffset from, DateTimeOffset until) => $"{EventWindow.Day(Fmt.Local(from.UtcDateTime, Zone))} – {EventWindow.Day(Fmt.Local(until.UtcDateTime, Zone))}";
+    string Range(DateTimeOffset from, DateTimeOffset until) => $"{Fmt.ShortDate(Fmt.Local(from.UtcDateTime, Zone), DateFormat)} – {Fmt.ShortDate(Fmt.Local(until.UtcDateTime, Zone), DateFormat)}";
 
-    /// <summary>"Dec 20, 14:00": the day by the page's culture and the time in the player's format, in the player's zone.</summary>
-    string Stamp(DateTimeOffset at) => $"{EventWindow.Day(Fmt.Local(at.UtcDateTime, Zone))}, {Fmt.Time(Fmt.Local(at.UtcDateTime, Zone), TimeFormat)}";
+    /// <summary>"12-20, 14:00": the day and the time in the player's formats and zone, without the year.</summary>
+    string Stamp(DateTimeOffset at) => $"{Fmt.ShortDate(Fmt.Local(at.UtcDateTime, Zone), DateFormat)}, {Fmt.Time(Fmt.Local(at.UtcDateTime, Zone), TimeFormat)}";
 
     string EndsIn(DateTimeOffset until) => L["Events.CompEndsIn", L.Playtime((int)Math.Max((until - DateTimeOffset.UtcNow).TotalSeconds, 0))];
 

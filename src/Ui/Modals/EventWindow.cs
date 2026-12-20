@@ -23,9 +23,6 @@ public static partial class EventWindow
     /// <summary>The em$ the campaign pays the player now: the highest level reached, not the sum (#2026), and only once he qualifies.</summary>
     public static int RewardNow(EventCampaign c) => c.Qualified ? c.Tiers.LastOrDefault(t => t.Reached)?.Em ?? 0 : 0;
 
-    /// <summary>"Dec 20": a day by the page's culture, without its year.</summary>
-    public static string Day(DateTime d) => d.ToString("MMM d", System.Globalization.CultureInfo.CurrentCulture);
-
     /// <summary>A share in percent as text ("60", "33.3"): the number the cards show before " %".</summary>
     public static string Percent(double percent) => percent.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture);
 

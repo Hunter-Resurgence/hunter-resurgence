@@ -7,7 +7,7 @@ namespace Resurgence.Services.Mocks;
 /// </summary>
 public sealed class MockMissionsService(string? mock = null) : IMissionsService
 {
-    static readonly string[] Reserves = ["Reserve 01", "Reserve 02", "Reserve 03", "Reserve 04", "Reserve 05"];
+    static readonly string[] Reserves = ["Whitehart Island", "Logger's Point", "Settler Creeks", "Redfeather Falls", "Hirschfelden"];
     static readonly string[] Weapons = ["Rifle Model A", "Shotgun Model B", "Bow Model C"];
 
     static Mission Make(int id, string name, string state, int i, string? species = null) => new(id, name, state, $"A short briefing for {name}: find the animal, take your time and make a clean shot.",
@@ -46,7 +46,7 @@ public sealed class MockMissionsService(string? mock = null) : IMissionsService
     public Task<IReadOnlyList<Mission>> ActiveAsync() => Task.FromResult<IReadOnlyList<Mission>>(missions.Where(m => m.State == "active").ToList());
 
     // only today's mission is opened (the server gives no other day's): the other days have none
-    static readonly DailyMission Today = new("Spot a male Rusa Deer", "Hello, I need a hand with a small job. Help me and you will be rewarded.", ["Spot a male Rusa Deer"], "Reserve 05", ["100 gm$"], false, Species: "RUSA_DEER", Giver: "vera_herzschlag");
+    static readonly DailyMission Today = new("Spot a male Rusa Deer", "Hello, I need a hand with a small job. Help me and you will be rewarded.", ["Spot a male Rusa Deer"], "Hirschfelden", ["100 gm$"], false, Species: "RUSA_DEER", Giver: "vera_herzschlag");
     static readonly DailyMission None = new("", "", [], "", [], false);
 
     public Task<DailyCalendar> DailyAsync()

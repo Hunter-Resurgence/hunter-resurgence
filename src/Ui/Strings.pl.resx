@@ -110,12 +110,12 @@
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
   <data name="Events.halloween.Rule" xml:space="preserve"><value>Poluj na Halloween Feral Hogs w dowolnym rezerwacie, sam lub ze znajomymi. Każda świnia liczy się dla całej społeczności. Zdobądź {0} świń, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Cel społeczności</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Społeczność: {0} świń - {1} do następnego poziomu</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Społeczność: {0} świń · {1} do następnego poziomu</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Wszystkie nagrody osiągnięte! Zostaną przyznane po zakończeniu wydarzenia.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} świń, +{2} em$, lampion</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} świń, {2} em$, lampion</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>osiągnięty</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Upoluj jak najwięcej świń!</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Twój wynik: {0} świń - {1} do kwalifikacji</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Twój wynik: {0} świń · {1} do kwalifikacji</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Zakwalifikowano do nagród społeczności!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Ranking</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Twoje miejsce: {0}</value></data>
@@ -127,19 +127,19 @@
   <data name="Events.Missions" xml:space="preserve"><value>Misje</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} świń</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Poluj na zwierzęta wydarzenia w dowolnym z jego rezerwatów, sam lub ze znajomymi. Każde upolowane zwierzę liczy się dla całej społeczności. Upoluj {0} zwierząt, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Społeczność: {0} zwierząt - {1} do następnego poziomu</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Społeczność: {0} zwierząt · {1} do następnego poziomu</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Upoluj jak najwięcej zwierząt wydarzenia!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Twój wynik: {0} zwierząt - {1} do kwalifikacji</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} zwierząt, +{2} em$, trofeum</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Twój wynik: {0} zwierząt · {1} do kwalifikacji</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} zwierząt, {2} em$, trofeum</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>nagroda nie jest przyznawana: osiągnięto wyższy poziom</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} zwierząt</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Każde upolowane zwierzę jest oceniane według amunicji dozwolonej dla jego gatunku.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Znajdź prezenty!</value></data>
   <data name="Events.PresentsRule" xml:space="preserve"><value>Na każdej mapie leżą prezenty. Podnieś jeden, a od razu zapłaci, zależnie od koloru.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Społeczność: znaleziono {0} prezentów - jeszcze {1} do następnego prezentu</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Społeczność: znaleziono {0} prezentów · jeszcze {1} do następnego prezentu</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Wszystkie prezenty są odblokowane!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Twoje prezenty: {0} z {1} - jeszcze {2}, by dostać udział w prezentach</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Twoje prezenty: {0} - dostajesz każdy prezent, który odblokuje społeczność!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Twoje prezenty: {0} z {1} · jeszcze {2}, by dostać udział w prezentach</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Twoje prezenty: {0} · dostajesz każdy prezent, który odblokuje społeczność!</value></data>
   <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odblokowane prezenty trafiają do twojego ekwipunku podczas polowania; gra pokazuje komunikat, gdy któryś dotrze.</value></data>
   <data name="Events.GiftLocked" xml:space="preserve"><value>Zablokowany</value></data>
   <data name="Events.GiftNext" xml:space="preserve"><value>Następny</value></data>
@@ -175,10 +175,10 @@
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Fioletowy</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Złoty</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Poluj na Christmas Reindeer w rezerwacie Hemmeldal, sam lub ze znajomymi. Każdy renifer liczy się dla całej społeczności. Zdobądź {0} reniferów, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Społeczność: {0} reniferów - {1} do następnego poziomu</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Społeczność: {0} reniferów · {1} do następnego poziomu</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Upoluj jak najwięcej świątecznych reniferów!</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Twój wynik: {0} reniferów - {1} do kwalifikacji</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} reniferów, +{2} em$, trofeum</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Twój wynik: {0} reniferów · {1} do kwalifikacji</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} reniferów, {2} em$, trofeum</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reniferów</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Przedmioty wydarzenia w sklepie</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>W rezerwatach wydarzenia zwierzęta są opętane: szarżują na ciebie, a zwykła amunicja tylko je drasnie. Używaj srebrnej amunicji wydarzenia. Tam jedno trafienie inną amunicją czyni odstrzał nieetycznym (zdyskwalifikowanym), nawet jeśli srebro go dobije, i dotyczy to każdego opętanego zwierzęcia, także drobnej zwierzyny. Kojot i jeleń czarnoogonowy w szacie wydarzenia też są uznawane za opętane: nie są bardziej wytrzymałe, ale wolno na nie używać tylko srebra.</value></data>
