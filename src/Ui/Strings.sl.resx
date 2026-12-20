@@ -2354,6 +2354,13 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Ni odstranjeno (okno sistema Windows je bilo zavrnjeno): {0}. Ne počne več ničesar: igra teh imen ne uporablja več, overitelj potrdil pa ne more ničesar podpisati (njegov ključ je bil ob nastanku uničen) in velja le za stara imena strežnikov igre. Pozneje ga lahko odstranite v Nastavitvah.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Strežnik skupnosti še ni pripravljen za ta launcher, zato se igra ne more zagnati. Poskusite znova pozneje.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Vaš launcher je prestar: prenesite novega.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Iskanje novejšega zaganjalnika…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Posodabljanje zaganjalnika… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Novi zaganjalnik je prenesen.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Znova zaženi zdaj</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zaprite jo in znova pritisnite Igraj.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Zaganjalnik ni mogel preveriti posodobitve: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Novejši zaganjalnik še ni bil najden.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopija igre ni podprta: njena izvršljiva datoteka ni tista, ki jo launcher pozna. Preverite datoteke igre v Steamu in jo znova zaženite.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Igra se ni mogla povezati s strežnikom skupnosti, čeprav strežnik launcherju odgovarja.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>NAGRADE</value></data>

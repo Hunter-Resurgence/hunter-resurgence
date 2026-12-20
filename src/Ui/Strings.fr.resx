@@ -2354,6 +2354,13 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Non supprimé (une fenêtre de Windows a été refusée) : {0}. Cela ne fait plus rien : le jeu n’utilise plus ces noms, et l’autorité de certification ne peut rien signer (sa clé a été détruite à sa création) et ne vaut que pour les anciens noms de serveur du jeu. Vous pourrez le supprimer plus tard dans les Paramètres.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Le serveur communautaire n’est pas encore prêt pour ce launcher : le jeu ne peut pas démarrer. Réessayez plus tard.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Votre launcher est trop ancien : téléchargez le nouveau.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Recherche d'un launcher plus récent…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Mise à jour du launcher… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Le nouveau launcher est téléchargé.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Redémarrer maintenant</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Une copie du jeu est en cours d'exécution ({0}), le launcher ne peut donc pas se mettre à jour. Fermez-la, puis appuyez de nouveau sur Jouer.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Le launcher n'a pas pu vérifier s'il existe une mise à jour : {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Aucun launcher plus récent n'a été trouvé pour l'instant.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Cette copie du jeu n’est pas prise en charge : son fichier exécutable n’est pas celui que le launcher connaît. Vérifiez les fichiers du jeu dans Steam, puis relancez.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Le jeu n’a pas pu se connecter au serveur communautaire, alors que le serveur répond au launcher.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>RÉCOMPENSES</value></data>

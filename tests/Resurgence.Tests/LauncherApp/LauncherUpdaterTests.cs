@@ -1,9 +1,13 @@
+using System.Net;
 using System.Security.Cryptography;
+using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using Resurgence.Launcher;
 using Resurgence.Services;
 using Velopack;
 using Velopack.Locators;
+using Velopack.Logging;
+using Velopack.Sources;
 
 namespace Resurgence.Tests.LauncherApp;
 
@@ -113,6 +117,223 @@ public class LauncherUpdaterTests
         Assert.Equal(PatchStatus.Idle, await u.StatusAsync());
         Assert.False(File.Exists(Path.Combine(packages, $"{Id}-1.1.0-full.nupkg")));
         Assert.False(u.ApplyAndRestart());
+    }
+
+    // #2041: a feed that can be made to fail, and that counts its questions
+    sealed class FakeSource(IUpdateSource inner) : IUpdateSource
+    {
+        public Exception? FeedFails { get; set; }
+        public Exception? DownloadFails { get; set; }
+        public int Asked;
+        public Task<VelopackAssetFeed> GetReleaseFeed(IVelopackLogger logger, string? appId, string? channel, Guid? stagingId = null, VelopackAsset? latestLocalRelease = null)
+        {
+            Interlocked.Increment(ref Asked);
+            return FeedFails is { } e ? Task.FromException<VelopackAssetFeed>(e) : inner.GetReleaseFeed(logger, appId, channel, stagingId, latestLocalRelease);
+        }
+        public Task DownloadReleaseEntry(IVelopackLogger logger, VelopackAsset releaseEntry, string localFile, Action<int> progress, CancellationToken cancelToken = default) =>
+            DownloadFails is { } e ? Task.FromException(e) : inner.DownloadReleaseEntry(logger, releaseEntry, localFile, progress, cancelToken);
+    }
+
+    static (LauncherUpdater Updater, FakeSource Source, LogLines Log) Fake(TempDir dir, string installed, string feedVersion, Func<bool> running, Func<string>? blockers = null)
+    {
+        var source = new FakeSource(new SimpleFileSource(new DirectoryInfo(Feed(dir, feedVersion))));
+        var manager = new UpdateManager(source, null, new TestVelopackLocator(Id, installed, Path.Combine(dir.Path, "packages")));
+        var log = new LogLines();
+        return (new LauncherUpdater(manager, running, null, log, blockers), source, log);
+    }
+
+    // a dev run or a portable copy: Velopack knows no installed version
+    sealed class NotInstalled(string id, string packages) : TestVelopackLocator(id, "1.0.0", packages)
+    {
+        public override SemanticVersion? CurrentlyInstalledVersion => null;
+    }
+
+    static HttpRequestException RateLimited() => new("Response status code does not indicate success: 403 (rate limit exceeded).", null, HttpStatusCode.Forbidden);
+
+    // one launcher.log line per outcome of a check
+    [Fact]
+    public async Task ALauncherThatIsNotInstalledSaysSoAndAsksNothing()
+    {
+        using var dir = new TempDir("updater-");
+        var source = new FakeSource(new SimpleFileSource(new DirectoryInfo(Feed(dir, "1.1.0"))));
+        var log = new LogLines();
+        var u = new LauncherUpdater(new UpdateManager(source, null, new NotInstalled(Id, Path.Combine(dir.Path, "packages"))), () => false, null, log);
+
+        Assert.False(await u.CheckAsync());
+
+        Assert.Equal(["Launcher update: not checked, this launcher was not installed by Velopack"], log.Seen);
+        Assert.Equal(0, source.Asked);
+    }
+
+    [Fact]
+    public async Task ACheckThatFindsNothingNewSaysSo()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, _, log) = Fake(dir, "1.1.0", "1.1.0", () => false);
+
+        Assert.False(await u.CheckAsync());
+
+        Assert.Equal(["Launcher update: up to date at 1.1.0"], log.Seen);
+        Assert.Equal(new UpdateCheck(UpdateOutcome.UpToDate), await u.CheckLauncherAsync());
+    }
+
+    [Fact]
+    public async Task AGameThatBlocksIsNamedInTheLogAndTheAnswer()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, source, log) = Fake(dir, "1.0.0", "1.1.0", () => true, () => "pid 41 (main, parent 7, running)");
+
+        Assert.False(await u.CheckAsync());
+
+        Assert.Equal(["Launcher update: not checked, a game client blocks it: pid 41 (main, parent 7, running)"], log.Seen);
+        Assert.Equal(new UpdateCheck(UpdateOutcome.Blocked, "pid 41 (main, parent 7, running)"), await u.CheckLauncherAsync());
+        Assert.Equal(0, source.Asked); // nothing was asked of the feed during a hunt
+    }
+
+    [Fact]
+    public async Task AFoundUpdateLogsThatItDownloadsAndThatItIsDownloaded()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, _, log) = Fake(dir, "1.0.0", "1.1.0", () => false);
+
+        Assert.True(await u.CheckAsync());
+
+        Assert.Collection(log.Seen,
+            l => Assert.StartsWith("Launcher update: found 1.1.0 (this is 1.0.0), downloading", l),
+            l => Assert.Equal("Launcher update: downloaded 1.1.0, waiting for the restart", l));
+        Assert.Equal(new UpdateCheck(UpdateOutcome.Ready), await u.CheckLauncherAsync());
+        Assert.Contains("Launcher update: 1.1.0 is downloaded, waiting for the restart", log.Seen); // asked again: nothing is downloaded twice
+    }
+
+    [Fact]
+    public async Task AFeedThatRefusesTheRateLimitIsLoggedWithItsStatusAndShownInOneLine()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, source, log) = Fake(dir, "1.0.0", "1.1.0", () => false);
+        source.FeedFails = RateLimited();
+
+        Assert.False(await u.CheckAsync());
+
+        var line = Assert.Single(log.Seen);
+        Assert.StartsWith("Launcher update: failed at 1.0.0: HttpRequestException: ", line);
+        Assert.Contains("403", line);
+        Assert.Equal(LogLevel.Warning, log.Levels[0]);
+        var shown = await u.CheckLauncherAsync();
+        Assert.Equal(UpdateOutcome.Failed, shown.Outcome);
+        Assert.DoesNotContain('\n', shown.Detail!);
+        Assert.Equal(PatchStatus.Idle, await u.StatusAsync());
+    }
+
+    [Fact]
+    public async Task AStatusThatTheMessageLacksIsAddedToTheLine()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, source, log) = Fake(dir, "1.0.0", "1.1.0", () => false);
+        source.FeedFails = new HttpRequestException("The feed could not be read.", null, HttpStatusCode.BadGateway);
+
+        await u.CheckAsync();
+
+        Assert.EndsWith("HttpRequestException: The feed could not be read. (HTTP 502)", Assert.Single(log.Seen));
+    }
+
+    [Fact]
+    public async Task ADownloadThatFailsIsLoggedAndLeavesNothingPending()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, source, log) = Fake(dir, "1.0.0", "1.1.0", () => false);
+        source.DownloadFails = new IOException("The process cannot access the file because it is being used by another process.");
+
+        Assert.False(await u.CheckAsync());
+
+        Assert.StartsWith("Launcher update: found 1.1.0", log.Seen[0]);
+        Assert.StartsWith("Launcher update: failed at 1.0.0: IOException: The process cannot access the file", log.Seen[1]);
+        Assert.False(u.Pending);
+        Assert.Equal(PatchStatus.Idle, await u.StatusAsync());
+    }
+
+    [Fact]
+    public async Task ACheckThatIsRunningIsTheOneAFurtherAskWaitsFor()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, source, _) = Fake(dir, "1.0.0", "1.1.0", () => false);
+
+        var both = await Task.WhenAll(u.CheckLauncherAsync(), u.CheckLauncherAsync(), u.CheckLauncherAsync());
+
+        Assert.All(both, c => Assert.Equal(UpdateOutcome.Ready, c.Outcome));
+        Assert.Equal(1, source.Asked);
+    }
+
+    // a failed or held-back check is made again, never when the launcher is up to date, and never during a hunt
+    [Fact]
+    public async Task AFailedCheckIsRetriedUntilItWorks()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, source, log) = Fake(dir, "1.0.0", "1.1.0", () => false);
+        source.FeedFails = RateLimited();
+        Assert.False(await u.CheckAsync());
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var retrying = u.RetryAsync(TimeSpan.FromMilliseconds(20), stop.Token);
+        while (source.Asked < 3 && !stop.IsCancellationRequested) await Task.Delay(10);
+        Assert.True(source.Asked >= 3, "the failure was retried");
+        Assert.Contains("Launcher update: the last check failed, checking again", log.Seen);
+
+        source.FeedFails = null;
+        while (!u.Pending && !stop.IsCancellationRequested) await Task.Delay(10);
+        Assert.True(u.Pending);
+
+        var asked = source.Asked;
+        await Task.Delay(150);
+        Assert.Equal(asked, source.Asked); // downloaded: nothing more to ask
+        stop.Cancel();
+        await retrying;
+    }
+
+    [Fact]
+    public async Task ACheckHeldBackByAGameWaitsForTheGameAndAsksNothingUntilItIsGone()
+    {
+        using var dir = new TempDir("updater-");
+        var hunting = true;
+        var (u, source, log) = Fake(dir, "1.0.0", "1.1.0", () => hunting, () => "pid 9");
+        Assert.False(await u.CheckAsync());
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var retrying = u.RetryAsync(TimeSpan.FromMilliseconds(20), stop.Token);
+
+        await Task.Delay(200);
+        Assert.Equal(0, source.Asked); // retried (the log says so), but a game runs: no feed, no download
+        Assert.True(log.Seen.Count(l => l.StartsWith("Launcher update: not checked, a game client blocks it")) >= 2);
+
+        hunting = false; // the hunt is over
+        while (!u.Pending && !stop.IsCancellationRequested) await Task.Delay(10);
+        Assert.True(u.Pending);
+        stop.Cancel();
+        await retrying;
+    }
+
+    [Fact]
+    public async Task AnUpToDateLauncherIsNotAskedAgain()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, source, _) = Fake(dir, "1.1.0", "1.1.0", () => false);
+        await u.CheckAsync();
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+
+        await u.RetryAsync(TimeSpan.FromMilliseconds(20), stop.Token);
+
+        Assert.Equal(1, source.Asked);
+    }
+
+    [Fact]
+    public async Task ARestartThatAGameHoldsBackIsLogged()
+    {
+        using var dir = new TempDir("updater-");
+        var running = false;
+        var (u, _, log) = Fake(dir, "1.0.0", "1.1.0", () => running);
+        await u.CheckAsync();
+        running = true;
+
+        Assert.False(u.ApplyAndRestart());
+
+        Assert.Equal("Launcher update: the restart waits, a game client runs", log.Seen[^1]);
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using System.Net.Http;
+using Microsoft.Extensions.Logging;
 using Resurgence.Services;
 using Velopack;
 using Velopack.Locators;
@@ -8,20 +10,32 @@ namespace Resurgence.Launcher;
 /// <summary>
 /// The launcher's own update, shown on the existing patch screens: check at start, download (Downloading, Kind Launcher), then the "launcher updated" notice;
 /// its OK button restarts into the new version (<see cref="ApplyAndRestart"/>). Nothing happens while the game runs, and any failure leaves the installed version.
+/// Every check writes one line to launcher.log (#2041); a check that failed or was held back by a game is tried again (<see cref="RetryAsync"/>), and a start refused for an old launcher asks for one at once (<see cref="CheckLauncherAsync"/>).
 /// </summary>
 /// <param name="gameRunning">Whether the game runs, asked fresh before a check and before an apply.</param>
 /// <param name="statusRunning">The same for the half-second status poll of the patch screens; null: <paramref name="gameRunning"/>. It may be a cached answer: only what is shown follows it, never what is done.</param>
-public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunning, Func<bool>? statusRunning = null) : IPatchService
+/// <param name="log">launcher.log; null: nothing is written.</param>
+/// <param name="blockers">Names the game processes that block ("pid 41 (main, parent 1, running)"), for the log and the refusal dialog; asked only when <paramref name="gameRunning"/> says a game runs.</param>
+public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunning, Func<bool>? statusRunning = null, ILogger? log = null, Func<string>? blockers = null) : IPatchService
 {
     const string Repo = "https://github.com/yinyin99/hunter-resurgence";
 
+    /// <summary>How long a failed or held-back check waits before the next one.</summary>
+    public static readonly TimeSpan RetryEvery = TimeSpan.FromMinutes(10);
+
     volatile PatchStatus status = PatchStatus.Idle;
     UpdateInfo? downloaded;
+    volatile UpdateCheck last = new(UpdateOutcome.NotInstalled);
+    volatile bool checkedOnce;
+    Task<bool>? running;
+    readonly object gate = new();
 
     /// <summary>The updater of an installed launcher, with the releases of this repository as its feed; null when the launcher was not installed by Velopack (a dev run, the tests).</summary>
     public static LauncherUpdater? Create() =>
         VelopackLocator.IsCurrentSet && new UpdateManager(new GithubSource(Repo, null, false)) is { IsInstalled: true } m
-            ? new(m, GameFiles.ClientBlocksNow, Every(TimeSpan.FromSeconds(10), GameFiles.ClientBlocksNow)) : null;
+            ? new(m, GameFiles.ClientBlocksNow, Every(TimeSpan.FromSeconds(10), GameFiles.ClientBlocksNow), LauncherLog.Default.CreateLogger(typeof(LauncherUpdater).FullName!), BlockingNow) : null;
+
+    static string BlockingNow() => ClientCopies.Describe(ClientCopies.Read(Settings.Load().ClientExe).Where(c => !c.Stuck));
 
     /// <summary>The probe's last answer for <paramref name="span"/>: the patch screens ask every half second, and the probe (<see cref="GameFiles.ClientBlocks"/>) queries WMI while a game runs.</summary>
     internal static Func<bool> Every(TimeSpan span, Func<bool> probe)
@@ -45,32 +59,112 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
 
     public Task<PatchStatus> StatusAsync() => Pending ? Task.Run(() => (statusRunning ?? gameRunning)() ? PatchStatus.Idle : status) : Task.FromResult(status); // off the page's thread: the probe queries WMI while a game runs
 
-    /// <summary>Check and download once. False when there was no update, the game runs, or something failed (the installed version stays).</summary>
-    public async Task<bool> CheckAsync()
+    /// <summary>
+    /// Check and download once; a check that is already running is the one waited for. False when there was no update, the game runs, or something failed (the installed version stays); true when an update is downloaded.
+    /// Every outcome writes its line to launcher.log and is kept for <see cref="CheckLauncherAsync"/> and <see cref="RetryAsync"/>.
+    /// </summary>
+    public Task<bool> CheckAsync()
     {
+        lock (gate) return running ??= Run();
+    }
+
+    async Task<bool> Run()
+    {
+        await Task.Yield(); // the caller has the task before it can end and clear itself
+        try { return await Check(); }
+        finally { lock (gate) running = null; }
+    }
+
+    bool Done(UpdateOutcome outcome, string? detail, string line, bool ok = false)
+    {
+        last = new(outcome, detail);
+        checkedOnce = true;
+        log?.LogInformation("Launcher update: {Line}", line);
+        return ok;
+    }
+
+    async Task<bool> Check()
+    {
+        var shown = "?";
         try
         {
-            if (!manager.IsInstalled || await Task.Run(gameRunning)) return false; // off the caller's thread: the start calls this synchronously
-            if (await manager.CheckForUpdatesAsync() is not { } update) return false;
+            if (!manager.IsInstalled) return Done(UpdateOutcome.NotInstalled, null, "not checked, this launcher was not installed by Velopack");
+            if (await Task.Run(gameRunning)) // off the caller's thread: the start calls this synchronously
+            {
+                var who = blockers is null ? "a game client" : await Task.Run(blockers);
+                return Done(UpdateOutcome.Blocked, who, $"not checked, a game client blocks it: {who}");
+            }
+            if (downloaded is { } waiting) return Done(UpdateOutcome.Ready, null, $"{waiting.TargetFullRelease.Version} is downloaded, waiting for the restart", true);
+            shown = manager.CurrentVersion?.ToString() ?? "?";
+            if (await manager.CheckForUpdatesAsync() is not { } update) return Done(UpdateOutcome.UpToDate, null, $"up to date at {shown}");
             var asset = update.TargetFullRelease;
+            log?.LogInformation("Launcher update: found {Version} (this is {Current}), downloading {Size} bytes", asset.Version, shown, asset.Size);
             status = new(PatchState.Downloading, DownloadKind.Launcher, 0, asset.Version.ToString(), asset.Size);
             await manager.DownloadUpdatesAsync(update, p => status = status with { Progress = p / 100.0 });
             downloaded = update;
             status = new(PatchState.Ready, Notice: LauncherNotice.LauncherReady);
-            return true;
+            return Done(UpdateOutcome.Ready, null, $"downloaded {asset.Version}, waiting for the restart", true);
         }
         // a feed or download that fails in any way (network, checksum, a locked package folder) must not stop the launcher
-        catch (Exception)
+        catch (Exception e)
         {
             status = PatchStatus.Idle;
+            var why = Failure(e);
+            last = new(UpdateOutcome.Failed, why);
+            checkedOnce = true;
+            log?.LogWarning("Launcher update: failed at {Current}: {Why}", shown, why);
             return false;
         }
+    }
+
+    /// <summary>The failure in one line: the exception's type and message, and the HTTP status of a feed or a download that answered one (the rate limit of GitHub's API is a 403).</summary>
+    internal static string Failure(Exception e)
+    {
+        var http = Chain(e).OfType<HttpRequestException>().Select(h => h.StatusCode).FirstOrDefault(s => s is not null);
+        var line = $"{e.GetType().Name}: {e.Message}".ReplaceLineEndings(" ").Trim() + (http is { } status && !e.Message.Contains(((int)status).ToString(), StringComparison.Ordinal) ? $" (HTTP {(int)status})" : "");
+        return line.Length > 240 ? line[..240] + "…" : line;
+    }
+
+    static IEnumerable<Exception> Chain(Exception? e) { for (; e is not null; e = e.InnerException) yield return e; }
+
+    /// <summary>
+    /// A start was refused for an old launcher: checks now (unless an update is downloaded, or a check runs: that one is waited for) and says what came of it. The download's progress is in <see cref="StatusAsync"/> meanwhile.
+    /// A game that runs holds it back as ever: nothing is applied during a hunt.
+    /// </summary>
+    public async Task<UpdateCheck> CheckLauncherAsync()
+    {
+        await CheckAsync();
+        return last;
+    }
+
+    /// <summary>
+    /// While the launcher stays open: a check that failed or that a game held back is made again every <paramref name="every"/> (default <see cref="RetryEvery"/>), never one that found the launcher up to date.
+    /// A check while a game runs is held back, so no update is downloaded during a hunt. Runs until <paramref name="stop"/>.
+    /// </summary>
+    public async Task RetryAsync(TimeSpan? every = null, CancellationToken stop = default)
+    {
+        using var timer = new PeriodicTimer(every ?? RetryEvery);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(stop))
+            {
+                if (!checkedOnce || last.Outcome is not (UpdateOutcome.Failed or UpdateOutcome.Blocked)) continue;
+                log?.LogInformation("Launcher update: the last check {Outcome}, checking again", last.Outcome == UpdateOutcome.Failed ? "failed" : "was held back by a game");
+                await CheckAsync();
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 
     /// <summary>Applies the downloaded update and starts the new launcher; false (nothing done) when none is waiting or the game runs.</summary>
     public bool ApplyAndRestart()
     {
-        if (downloaded is null || gameRunning()) return false;
+        if (downloaded is null) return false;
+        if (gameRunning())
+        {
+            log?.LogInformation("Launcher update: the restart waits, a game client runs");
+            return false;
+        }
         // the updater waits for this process to end; it ends through the window's clean close and Program's TerminateProcess (#1256), not through Velopack's Environment.Exit, which would run the DLL clean-up that crashes on Windows 10.
         // The log says that this stop is planned, not a crash
         LauncherLog.Default.Write(Microsoft.Extensions.Logging.LogLevel.Information, $"The launcher restarts to install version {downloaded.TargetFullRelease.Version}");

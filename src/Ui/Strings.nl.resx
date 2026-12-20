@@ -2354,6 +2354,13 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Niet verwijderd (een Windows-venster werd geweigerd): {0}. Het doet niets meer: het spel gebruikt die namen niet meer, en de certificeringsinstantie kan niets ondertekenen (haar sleutel is bij het maken vernietigd) en geldt alleen voor de oude servernamen van het spel. Je kunt het later in Instellingen verwijderen.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>De communityserver is nog niet klaar voor deze launcher, dus het spel kan niet starten. Probeer het later opnieuw.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Je launcher is te oud: download de nieuwe.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Zoeken naar een nieuwere launcher…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>De launcher wordt bijgewerkt… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>De nieuwe launcher is gedownload.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Nu herstarten</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Er draait een kopie van het spel ({0}), dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spelen.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>De launcher kon niet controleren op een update: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Er is nog geen nieuwere launcher gevonden.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Deze kopie van het spel wordt niet ondersteund: het programmabestand is niet het bestand dat de launcher kent. Controleer de spelbestanden in Steam en start opnieuw.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Het spel kon niet verbinden met de communityserver, hoewel de server de launcher antwoordt.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELONINGEN</value></data>

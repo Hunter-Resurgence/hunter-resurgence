@@ -2354,6 +2354,13 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>No se quitó (se rechazó una ventana de Windows): {0}. Ya no hace nada: el juego ya no usa esos nombres, y la autoridad de certificación no puede firmar nada (su clave se destruyó al crearla) y solo vale para los nombres de servidor antiguos del juego. Puedes quitarlo más tarde en Configuración.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>El servidor de la comunidad aún no está listo para este launcher, así que el juego no puede iniciarse. Inténtalo más tarde.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Tu launcher es demasiado antiguo: descarga el nuevo.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Buscando un launcher más reciente…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Actualizando el launcher… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>El nuevo launcher está descargado.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Reiniciar ahora</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Hay una copia del juego en ejecución ({0}), así que el launcher no puede actualizarse. Ciérrala y pulsa Jugar de nuevo.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>El launcher no pudo comprobar si hay una actualización: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Todavía no se ha encontrado un launcher más reciente.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Esta copia del juego no es compatible: su archivo ejecutable no es el que conoce el launcher. Verifica los archivos del juego en Steam y vuelve a iniciarlo.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>El juego no pudo conectarse al servidor de la comunidad, aunque el servidor responde al launcher.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>RECOMPENSAS</value></data>
