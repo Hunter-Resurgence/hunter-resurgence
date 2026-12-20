@@ -127,6 +127,8 @@ public sealed partial class State
     };
 
     public static string CoatName(long id) => id >= 0 && id < Reader.CoatNames.Length ? Reader.CoatNames[id] : "coat " + id;
+    /// <summary>The coat ids a coat name or word means in a mission title (for the animals of the objective, none: any).</summary>
+    public static long[] CoatIds(string word, params long[] animals) => Reader.CoatIds(word, animals);
 
     /// <summary>The rule of every objective in words, one line each, sorted by mission and objective: `mission 1 objective 0: <title> => <kind>; <species>; <gender>; ordered; <conditions>`, the
     /// conditions sorted; an objective not understood has `not understood, left over: <words>` before the conditions it did read; an overridden one (`mission_rules.json`, whose entries are

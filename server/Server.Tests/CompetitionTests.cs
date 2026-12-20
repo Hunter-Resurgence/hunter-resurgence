@@ -17,7 +17,7 @@ public class CompetitionTests : StateTestBase
     State New(SeasonalEvent? season = null)
     {
         var app = APP;
-        foreach (var species in new[] { """{"id": 18, "name": "Test Reindeer"}""", """{"id": 8, "name": "Test Moose"}""" })
+        foreach (var species in new[] { """{"id": 18, "name": "Test Reindeer"}""", """{"id": 8, "name": "Test Moose"}""", """{"id": 49, "name": "Test Lynx"}""" })
             app["species"]!.AsArray().Add(JsonNode.Parse(species));
         foreach (var item in new[]
                  {
@@ -25,7 +25,7 @@ public class CompetitionTests : StateTestBase
                      """{"id": 64, "name": "Test Crossbow", "cat": 1, "subcat": {"name": "Bows & Crossbows"}}""", """{"id": 52, "name": "Test Round", "cat": 3}""",
                  })
             app["items"]!.AsArray().Add(JsonNode.Parse(item));
-        var s = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, new() { [2] = "albino", [90] = "clarice", [87] = "hearth" }, offline: false, seasonal: season);
+        var s = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, app, LOCALE, new() { [2] = "albino", [90] = "clarice", [87] = "hearth", [109] = "yule_grey", [110] = "yule_melanistic" }, offline: false, seasonal: season);
         s.Clock = () => W0 + 3600;
         foreach (var (id, handle) in new[] { (A, "alpha"), (B, "bravo"), (C, "charlie"), (D, "delta"), (E, "echo") })
             s.CreateAccount(id, handle);
@@ -62,6 +62,18 @@ public class CompetitionTests : StateTestBase
 
     /// <summary>The board of a competition, "handle:value" in rank order.</summary>
     string Board(long id) => string.Join(" ", state.CompetitionDetails(id, A, 1, "")!["rows"]!.AsArray().Select(r => $"{r!["handle"]}:{r["value"]!.GetValue<double>().ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
+
+    // a rare Yule Cat (coat 109) counts where a rule lists it (the operator adds 109 to 111 to the Yule Cat rule); a coat the rule does not list does not
+    [Fact]
+    public void TestARareCoatCountsOnlyWhereTheRuleListsIt()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 49, "coats": [2, 109], "metric": "score"}""", "Yule Cat"));
+        Kill(A, 10, species: 49, coat: 109);
+        Kill(B, 20, species: 49, coat: 110);
+        Kill(C, 30, species: 49, coat: 2);
+        Assert.Equal("charlie:30 alpha:10", Board(1_000_001));
+    }
 
     [Fact]
     public void TestNamesComeBackInTheRequestsLanguageAndStayEnglishWhereTheTextsLackThem()
