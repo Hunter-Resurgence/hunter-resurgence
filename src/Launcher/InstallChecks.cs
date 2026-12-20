@@ -240,18 +240,19 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
     }
 
     /// <summary>
-    /// The first line of a row of <see cref="ReadBlocks"/> after <c>event </c>: the event's id, its time in UTC and what it names, without a folder: Defender's threat name (1116), else the file Code Integrity did not load and the rule (3033, 3077),
-    /// else the rule's id (1121, an attack surface reduction rule).
+    /// The first line of a row of <see cref="ReadBlocks"/> after <c>event </c>: the event's id, its time in UTC and what it names, from the event's own fields (their names do not depend on Windows' language), without a folder:
+    /// Defender's <c>Threat Name</c> (1116), else the <c>File Name</c> Code Integrity did not load and its <c>PolicyName</c> (3033, 3077), else the rule's <c>ID</c> (1121, an attack surface reduction rule).
     /// </summary>
-    internal static string Summary(int id, DateTime? utc, string text)
+    internal static string Summary(int id, DateTime? utc, IReadOnlyDictionary<string, string> data)
     {
-        var what = Regex.Match(text, @"(?m)^\s*Name: ([^\r\n]+)") is { Success: true } name ? name.Groups[1].Value.Trim()
-            : Regex.Match(text, @"load (.+?) that ((?:did not meet|violated)[^.\r\n]*)") is { Success: true } ci ? $"{Path.GetFileName(ci.Groups[1].Value)} {ci.Groups[2].Value}"
-            : Regex.Match(text, @"(?m)^\s*ID: (\S+)") is { Success: true } rule ? rule.Groups[1].Value : "";
+        string? Field(string name) => data.GetValueOrDefault(name) is { Length: > 0 } v ? v.Trim() : null;
+        var what = Field("Threat Name")
+            ?? (Field("File Name") is { } file ? $"{Path.GetFileName(file)} {Field("PolicyName")}".TrimEnd() : null)
+            ?? Field("ID") ?? "";
         return $"{id} {utc:u} {what}".TrimEnd();
     }
 
-    /// <summary>The last 7 days of Code Integrity blocks (3033, 3077) and Defender detections and blocks (1116, 1121), at most 200 of each log, newest first, each <c>event </c> and its <see cref="Summary"/>, a line break and the event's text. A log that is missing or not readable for this user adds nothing.</summary>
+    /// <summary>The last 7 days of Code Integrity blocks (3033, 3077) and Defender detections and blocks (1116, 1121), at most 200 of each log, newest first, each <c>event </c> and its <see cref="Summary"/>, then the event's field values, one per line. A log that is missing or not readable for this user adds nothing.</summary>
     internal static IEnumerable<string> ReadBlocks()
     {
         var age = (long)TimeSpan.FromDays(7).TotalMilliseconds;
@@ -262,7 +263,12 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
                 using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, $"*[System[({ids}) and TimeCreated[timediff(@SystemTime) <= {age}]]]") { ReverseDirection = true });
                 for (var n = 0; n < 200 && reader.ReadEvent() is { } e; n++)
                     using (e)
-                        if (e.FormatDescription() is { } text) found.Add($"event {Summary(e.Id, e.TimeCreated?.ToUniversalTime(), text)}\n{text}");
+                    {
+                        var data = new Dictionary<string, string>();
+                        foreach (var d in System.Xml.Linq.XDocument.Parse(e.ToXml()).Descendants().Where(x => x.Name.LocalName == "Data"))
+                            data[(string?)d.Attribute("Name") ?? data.Count.ToString(CultureInfo.InvariantCulture)] = d.Value;
+                        found.Add($"event {Summary(e.Id, e.TimeCreated?.ToUniversalTime(), data)}\n{string.Join('\n', data.Values)}");
+                    }
             }
             catch (Exception e) when (e is EventLogException or UnauthorizedAccessException) { }
         return found;
