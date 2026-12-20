@@ -88,7 +88,7 @@ public static class GameFiles
         return true;
     }
 
-    static readonly TimeSpan ReporterAge = TimeSpan.FromSeconds(10), ClientBlocksWithin = TimeSpan.FromSeconds(10), OrphanEndWithin = TimeSpan.FromSeconds(2);
+    static readonly TimeSpan ReporterAge = TimeSpan.FromSeconds(10), ClientBlocksWithin = TimeSpan.FromSeconds(10), OrphanEndWithin = TimeSpan.FromSeconds(1);
     static string? lastStuck, lastNoRow;
 
     /// <summary><see cref="ClientBlocks"/> for the configured client exe, logging to launcher.log: the launcher's own questions (update now?) ask it too.</summary>
