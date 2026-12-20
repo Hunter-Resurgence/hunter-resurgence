@@ -470,6 +470,17 @@ mod tests {
     }
 
     #[test]
+    fn the_pose_kin_agree_with_the_species_kin_records() {
+        // a static slice cannot be built from the records at compile time, so the two lists are kept equal here
+        let from_records: Vec<(usize, usize)> = super::super::species_kin::SpeciesKin::KNOWN
+            .records
+            .iter()
+            .flat_map(|r| r.kin.iter().map(|&k| (k as usize, r.own as usize)))
+            .collect();
+        assert_eq!(from_records, KNOWN.poses);
+    }
+
+    #[test]
     fn a_pose_kin_that_is_not_a_new_child_and_an_old_species_writes_nothing() {
         for poses in [&[(18, 8)][..], &[(62, 61)], &[(65, 18)], &[(61, 18)]] {
             let record = SpeciesSlots { poses, ..KNOWN };
