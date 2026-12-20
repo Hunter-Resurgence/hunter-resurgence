@@ -599,7 +599,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(replaced, cut.FindAll(".tier").Select(t => t.ClassList.Contains("replaced")));
         Assert.All(cut.FindAll(".tier"), t => Assert.Contains("hogs", t.GetAttribute("data-tip")));  // a replaced lantern keeps its tooltip
         var labels = cut.FindAll(".tier .visually-hidden").Select(l => l.TextContent).ToList();
-        Assert.Equal(replaced, labels.Select(l => l.Contains("lantern not given: a higher level is reached")));  // a screen reader hears it too
+        Assert.Equal(replaced, labels.Select(l => l.Contains("prize not given: a higher level is reached")));  // a screen reader hears it too
     }
 
     [Fact]
