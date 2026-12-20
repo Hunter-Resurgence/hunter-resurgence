@@ -151,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Kde: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Lov může začít mezi {0} a {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Lovy začínají v {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Každý den nová denní mise. Dokud trvají Vánoce, přidávají se do nabídky jejich vlastní mise v Hemmeldalu. Splň denní misi v 10 dnech během události a získej trofej „Christmas 2026 Daily“.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Každý den nová denní mise. Dokud trvají Vánoce, je každá denní mise vánoční, v lokalitách Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Splň denní misi v 10 dnech během události a získej trofej „Christmas 2026 Daily“.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Červený</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Zelený</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Modrý</value></data>

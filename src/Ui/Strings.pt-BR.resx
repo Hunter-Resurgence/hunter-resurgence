@@ -151,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Onde: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>A caçada pode começar entre {0} e {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>As caçadas começam às {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Uma nova missão diária todos os dias. Enquanto o Natal durar, as missões próprias dele em Hemmeldal entram no sorteio. Conclua a missão diária em 10 dias diferentes do evento para ganhar o troféu "Christmas 2026 Daily".</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Uma nova missão diária todos os dias. Enquanto o Natal durar, toda missão diária é natalina, em Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Conclua a missão diária em 10 dias diferentes do evento para ganhar o troféu "Christmas 2026 Daily".</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Vermelho</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Azul</value></data>

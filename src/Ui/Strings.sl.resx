@@ -151,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Kje: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Lov se lahko začne med {0} in {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Lov se začne ob {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Vsak dan nova dnevna misija. Medtem ko traja božič, se njegove lastne misije v Hemmeldalu pridružijo izboru. Opravi dnevno misijo v 10 dneh med dogodkom in prejmi trofejo »Christmas 2026 Daily«.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Vsak dan nova dnevna misija. Medtem ko traja božič, je vsaka dnevna misija božična, v Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Opravi dnevno misijo v 10 dneh med dogodkom in prejmi trofejo »Christmas 2026 Daily«.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rdeče</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Zeleno</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Modro</value></data>
