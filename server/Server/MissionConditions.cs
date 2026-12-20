@@ -493,8 +493,9 @@ public sealed partial class State
         public static readonly long[] Halloween = [43, 44, 45, 46, 47, 48, 54, 55, 56, 57, 58, 59, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82];
         static readonly (string Word, long[] Ids)[] CoatWords = [("blue", [23]), ("halloween", Halloween), ("hearth", [87, 98, 101, 104, 107]), ("evergreen", [88, 99, 102, 105, 108]), ("solstice", [89, 100, 103, 106])];
 
-        // a species' coats that the titles tell apart and the game does not: the Grey Wolf's (36) four common coats are all `Common`; by their colour 0 is grey (the title's
-        // `common`), 1 and 42 (black and tan) dark and 3 brown
+        // a species' own meaning of a coat word, before the global names: the Grey Wolf's (36) four common coats are all `Common`; by their colour 0 is grey (the title's
+        // `common`), 1 and 42 (black and tan) dark and 3 brown; the red fox (14), the reindeer (18) and the lynx (49) name a rare type (`grey`, `albino` ...) together with the
+        // Christmas looks of that rare type (content v19), as the Grey Hearth fox is a Grey one
         static readonly Dictionary<long, (string Word, long[] Ids)[]> SpeciesCoats = new()
         {
             [36] = [("common", [0]), ("dark", [1, 42]), ("brown", [3])],

@@ -54,15 +54,15 @@ public class MissionConditionTests : MissionTestBase
         Assert.DoesNotContain(98L, State.CoatIds("grey", 49));  // another species keeps its own list
     }
 
-    // the judge: a "Hearth" objective is finished by the rare grey Hearth fox (coat 98) and still not by a common coat
+    // the judge: a fox "Hearth" objective is finished by the rare Grey Hearth fox (coat 98), not by a common one
     [Fact]
     public void TestAHearthObjectiveIsFinishedByAGreyHearthFox()
     {
-        state = New("hearth.db", Catalogue(["Harvest a Test Deer with fur variation Hearth"]));
+        state = New("hearth.db", Catalogue(["Harvest a Test Fox with fur variation Hearth"]));
         ActivateAll();
-        Hb(Shot(1, texture: 0));
+        Hb(Shot(1, species: 5, texture: 0));
         Assert.Equal("", Completed());
-        Hb(Shot(2, texture: 98));
+        Hb(Shot(2, species: 5, texture: 98));
         Assert.Equal("1", Completed());
     }
 
