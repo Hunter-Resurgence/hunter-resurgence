@@ -2361,6 +2361,9 @@
   <data name="Update.Blocked" xml:space="preserve"><value>En kopi av spillet kjører ({0}), så launcheren kan ikke oppdatere seg. Lukk den, og trykk på Spill igjen.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcheren kunne ikke se etter en oppdatering: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Ingen nyere launcher er funnet ennå.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopi av spillet kjører, så launcheren kan ikke oppdatere seg. Lukk den, og trykk på Spill igjen.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcher-oppdateringen kunne ikke lastes ned: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>En kopi av spillet kjører, så launcheren kan ikke starte på nytt nå. Lukk den, og trykk på Start på nytt nå igjen.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Denne kopien av spillet støttes ikke: programfilen er ikke den launcheren kjenner. Bekreft spillfilene i Steam, og start på nytt.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spillet kunne ikke koble til fellesskapsserveren, selv om serveren svarer launcheren.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELØNNINGER</value></data>

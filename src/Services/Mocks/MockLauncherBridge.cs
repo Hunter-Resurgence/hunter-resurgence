@@ -199,6 +199,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     }
     public void ToggleDevTools() => log.LogInformation("toggle dev tools");
     public void RestartLauncher() => log.LogInformation("restart launcher");
+    public bool RestartForUpdate() { RestartLauncher(); return mock != "restart:held"; } // "restart:held": a game started since the download
     public Result FixDisplay() { log.LogInformation("fix display"); check = null; return Result.Success; }
 
     // problem reports: nothing is collected here; a start that "ran" five seconds counts as a short one

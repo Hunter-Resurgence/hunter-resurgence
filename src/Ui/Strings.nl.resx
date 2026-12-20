@@ -2361,6 +2361,9 @@
   <data name="Update.Blocked" xml:space="preserve"><value>Er draait een kopie van het spel ({0}), dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spelen.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>De launcher kon niet controleren op een update: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Er is nog geen nieuwere launcher gevonden.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Er draait een kopie van het spel, dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spelen.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>De launcher-update kon niet worden gedownload: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Er draait een kopie van het spel, dus de launcher kan nu niet herstarten. Sluit het af en druk dan opnieuw op Nu herstarten.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Deze kopie van het spel wordt niet ondersteund: het programmabestand is niet het bestand dat de launcher kent. Controleer de spelbestanden in Steam en start opnieuw.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Het spel kon niet verbinden met de communityserver, hoewel de server de launcher antwoordt.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELONINGEN</value></data>

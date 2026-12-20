@@ -15,8 +15,9 @@ namespace Resurgence.Launcher;
 /// <param name="gameRunning">Whether the game runs, asked fresh before a check and before an apply.</param>
 /// <param name="statusRunning">The same for the half-second status poll of the patch screens; null: <paramref name="gameRunning"/>. It may be a cached answer: only what is shown follows it, never what is done.</param>
 /// <param name="log">launcher.log; null: nothing is written.</param>
+/// <param name="namingWithin">How long naming the blockers may take (default 2 s): the game check just asked the same WMI service, which may hang; then the blocker stays unnamed.</param>
 /// <param name="blockers">Names the game processes that block ("pid 41 (main, parent 1, running)"), for the log and the refusal dialog; asked only when <paramref name="gameRunning"/> says a game runs.</param>
-public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunning, Func<bool>? statusRunning = null, ILogger? log = null, Func<string>? blockers = null) : IPatchService
+public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunning, Func<bool>? statusRunning = null, ILogger? log = null, Func<string?>? blockers = null, TimeSpan? namingWithin = null) : IPatchService
 {
     const string Repo = "https://github.com/yinyin99/hunter-resurgence";
 
@@ -25,8 +26,8 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
 
     volatile PatchStatus status = PatchStatus.Idle;
     UpdateInfo? downloaded;
+    bool downloading; // only the check's own task reads and writes it
     volatile UpdateCheck last = new(UpdateOutcome.NotInstalled);
-    volatile bool checkedOnce;
     Task<bool>? running;
     readonly object gate = new();
 
@@ -78,7 +79,6 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
     bool Done(UpdateOutcome outcome, string? detail, string line, bool ok = false)
     {
         last = new(outcome, detail);
-        checkedOnce = true;
         log?.LogInformation("Launcher update: {Line}", line);
         return ok;
     }
@@ -86,13 +86,14 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
     async Task<bool> Check()
     {
         var shown = "?";
+        downloading = false;
         try
         {
             if (!manager.IsInstalled) return Done(UpdateOutcome.NotInstalled, null, "not checked, this launcher was not installed by Velopack");
             if (await Task.Run(gameRunning)) // off the caller's thread: the start calls this synchronously
             {
-                var who = blockers is null ? "a game client" : await Task.Run(blockers);
-                return Done(UpdateOutcome.Blocked, who, $"not checked, a game client blocks it: {who}");
+                var who = await NameBlockersAsync();
+                return Done(UpdateOutcome.Blocked, who, who is null ? "not checked, a game client blocks it (it could not be named)" : $"not checked, a game client blocks it: {who}");
             }
             if (downloaded is { } waiting) return Done(UpdateOutcome.Ready, null, $"{waiting.TargetFullRelease.Version} is downloaded, waiting for the restart", true);
             shown = manager.CurrentVersion?.ToString() ?? "?";
@@ -100,6 +101,7 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
             var asset = update.TargetFullRelease;
             log?.LogInformation("Launcher update: found {Version} (this is {Current}), downloading {Size} bytes", asset.Version, shown, asset.Size);
             status = new(PatchState.Downloading, DownloadKind.Launcher, 0, asset.Version.ToString(), asset.Size);
+            downloading = true;
             await manager.DownloadUpdatesAsync(update, p => status = status with { Progress = p / 100.0 });
             downloaded = update;
             status = new(PatchState.Ready, Notice: LauncherNotice.LauncherReady);
@@ -110,11 +112,20 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
         {
             status = PatchStatus.Idle;
             var why = Failure(e);
-            last = new(UpdateOutcome.Failed, why);
-            checkedOnce = true;
+            last = new(downloading ? UpdateOutcome.DownloadFailed : UpdateOutcome.Failed, why);
             log?.LogWarning("Launcher update: failed at {Current}: {Why}", shown, why);
             return false;
         }
+    }
+
+    /// <summary>The blocking processes named, or null when there is no namer, it found none, or it took longer than <c>namingWithin</c> (it keeps running on its pool thread, and nothing waits for it).</summary>
+    async Task<string?> NameBlockersAsync()
+    {
+        if (blockers is null) return null;
+        var naming = Task.Run(blockers);
+        if (await Task.WhenAny(naming, Task.Delay(namingWithin ?? TimeSpan.FromSeconds(2))) != naming) return null;
+        try { return naming.Result is { Length: > 0 } who ? who : null; }
+        catch (Exception) { return null; }
     }
 
     /// <summary>The failure in one line: the exception's type and message, and the HTTP status of a feed or a download that answered one (the rate limit of GitHub's API is a 403).</summary>
@@ -144,16 +155,16 @@ public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunnin
     public async Task RetryAsync(TimeSpan? every = null, CancellationToken stop = default)
     {
         using var timer = new PeriodicTimer(every ?? RetryEvery);
-        try
-        {
-            while (await timer.WaitForNextTickAsync(stop))
-            {
-                if (!checkedOnce || last.Outcome is not (UpdateOutcome.Failed or UpdateOutcome.Blocked)) continue;
-                log?.LogInformation("Launcher update: the last check {Outcome}, checking again", last.Outcome == UpdateOutcome.Failed ? "failed" : "was held back by a game");
-                await CheckAsync();
-            }
-        }
+        try { while (await timer.WaitForNextTickAsync(stop)) await RetryOnceAsync(); }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>One tick of <see cref="RetryAsync"/>: checks again when the last check failed or was held back, else nothing.</summary>
+    internal async Task RetryOnceAsync()
+    {
+        if (last.Outcome is not (UpdateOutcome.Failed or UpdateOutcome.DownloadFailed or UpdateOutcome.Blocked)) return;
+        log?.LogInformation("Launcher update: the last check {Outcome}, checking again", last.Outcome == UpdateOutcome.Blocked ? "was held back by a game" : "failed");
+        await CheckAsync();
     }
 
     /// <summary>Applies the downloaded update and starts the new launcher; false (nothing done) when none is waiting or the game runs.</summary>

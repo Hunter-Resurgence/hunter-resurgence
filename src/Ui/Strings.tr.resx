@@ -2361,6 +2361,9 @@
   <data name="Update.Blocked" xml:space="preserve"><value>Oyunun bir kopyası çalışıyor ({0}), bu yüzden başlatıcı güncellenemiyor. Onu kapatın, ardından Oyna'ya tekrar basın.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Başlatıcı güncelleme denetimi yapamadı: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Henüz daha yeni bir başlatıcı bulunamadı.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Oyunun bir kopyası çalışıyor, bu yüzden başlatıcı güncellenemiyor. Onu kapatın, ardından Oyna'ya tekrar basın.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Başlatıcı güncellemesi indirilemedi: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Oyunun bir kopyası çalışıyor, bu yüzden başlatıcı şimdi yeniden başlatılamıyor. Onu kapatın, ardından Şimdi yeniden başlat'a tekrar basın.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Oyunun bu kopyası desteklenmiyor: program dosyası launcher'ın tanıdığı dosya değil. Steam'de oyunun dosyalarını doğrula, sonra yeniden başlat.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Sunucu launcher'a yanıt verse de oyun topluluk sunucusuna bağlanamadı.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>ÖDÜLLER</value></data>

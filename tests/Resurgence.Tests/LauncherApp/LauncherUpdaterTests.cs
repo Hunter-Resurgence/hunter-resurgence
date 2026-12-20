@@ -249,6 +249,27 @@ public class LauncherUpdaterTests
         Assert.StartsWith("Launcher update: failed at 1.0.0: IOException: The process cannot access the file", log.Seen[1]);
         Assert.False(u.Pending);
         Assert.Equal(PatchStatus.Idle, await u.StatusAsync());
+        Assert.Equal(UpdateOutcome.DownloadFailed, (await u.CheckLauncherAsync()).Outcome); // a failed download is not "could not check": the dialog says which
+    }
+
+    // the game check just asked the same WMI service; if it hangs, naming the blocker must not hold the shared check forever
+    [Fact]
+    public async Task ABlockerThatCannotBeNamedInTimeLeavesTheGameUnnamedAndTheCheckGoesOn()
+    {
+        using var dir = new TempDir("updater-");
+        var hang = new ManualResetEventSlim();
+        var source = new FakeSource(new SimpleFileSource(new DirectoryInfo(Feed(dir, "1.1.0"))));
+        var log = new LogLines();
+        var u = new LauncherUpdater(new UpdateManager(source, null, new TestVelopackLocator(Id, "1.0.0", Path.Combine(dir.Path, "packages"))), () => true, null, log,
+            () => { hang.Wait(); return "never"; }, TimeSpan.FromMilliseconds(50));
+        try
+        {
+            var shown = await u.CheckLauncherAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+            Assert.Equal(new UpdateCheck(UpdateOutcome.Blocked), shown); // no detail: the dialog has a text of its own
+            Assert.Equal(["Launcher update: not checked, a game client blocks it (it could not be named)"], log.Seen);
+        }
+        finally { hang.Set(); }
     }
 
     [Fact]
@@ -263,50 +284,58 @@ public class LauncherUpdaterTests
         Assert.Equal(1, source.Asked);
     }
 
-    // a failed or held-back check is made again, never when the launcher is up to date, and never during a hunt
+    // a failed or held-back check is made again at each tick of the retry timer, never when the launcher is up to date or has its update (a tick is driven by hand: no timer, no waiting)
     [Fact]
-    public async Task AFailedCheckIsRetriedUntilItWorks()
+    public async Task AFailedCheckIsRetriedAtEachTickUntilItWorks()
     {
         using var dir = new TempDir("updater-");
         var (u, source, log) = Fake(dir, "1.0.0", "1.1.0", () => false);
         source.FeedFails = RateLimited();
         Assert.False(await u.CheckAsync());
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var retrying = u.RetryAsync(TimeSpan.FromMilliseconds(20), stop.Token);
-        while (source.Asked < 3 && !stop.IsCancellationRequested) await Task.Delay(10);
-        Assert.True(source.Asked >= 3, "the failure was retried");
-        Assert.Contains("Launcher update: the last check failed, checking again", log.Seen);
+
+        await u.RetryOnceAsync();
+        await u.RetryOnceAsync();
+        Assert.Equal(3, source.Asked);
+        Assert.Equal(2, log.Seen.Count(l => l == "Launcher update: the last check failed, checking again"));
 
         source.FeedFails = null;
-        while (!u.Pending && !stop.IsCancellationRequested) await Task.Delay(10);
+        await u.RetryOnceAsync();
         Assert.True(u.Pending);
-
         var asked = source.Asked;
-        await Task.Delay(150);
+        await u.RetryOnceAsync();
         Assert.Equal(asked, source.Asked); // downloaded: nothing more to ask
-        stop.Cancel();
-        await retrying;
     }
 
     [Fact]
-    public async Task ACheckHeldBackByAGameWaitsForTheGameAndAsksNothingUntilItIsGone()
+    public async Task AFailedDownloadIsRetriedToo()
+    {
+        using var dir = new TempDir("updater-");
+        var (u, source, _) = Fake(dir, "1.0.0", "1.1.0", () => false);
+        source.DownloadFails = new IOException("locked");
+        await u.CheckAsync();
+        source.DownloadFails = null;
+
+        await u.RetryOnceAsync();
+
+        Assert.True(u.Pending);
+    }
+
+    [Fact]
+    public async Task ACheckHeldBackByAGameAsksNothingUntilTheGameIsGone()
     {
         using var dir = new TempDir("updater-");
         var hunting = true;
         var (u, source, log) = Fake(dir, "1.0.0", "1.1.0", () => hunting, () => "pid 9");
         Assert.False(await u.CheckAsync());
-        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        var retrying = u.RetryAsync(TimeSpan.FromMilliseconds(20), stop.Token);
 
-        await Task.Delay(200);
+        await u.RetryOnceAsync();
+        await u.RetryOnceAsync();
         Assert.Equal(0, source.Asked); // retried (the log says so), but a game runs: no feed, no download
-        Assert.True(log.Seen.Count(l => l.StartsWith("Launcher update: not checked, a game client blocks it")) >= 2);
+        Assert.Equal(3, log.Seen.Count(l => l.StartsWith("Launcher update: not checked, a game client blocks it")));
 
         hunting = false; // the hunt is over
-        while (!u.Pending && !stop.IsCancellationRequested) await Task.Delay(10);
+        await u.RetryOnceAsync();
         Assert.True(u.Pending);
-        stop.Cancel();
-        await retrying;
     }
 
     [Fact]
@@ -315,9 +344,9 @@ public class LauncherUpdaterTests
         using var dir = new TempDir("updater-");
         var (u, source, _) = Fake(dir, "1.1.0", "1.1.0", () => false);
         await u.CheckAsync();
-        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
 
-        await u.RetryAsync(TimeSpan.FromMilliseconds(20), stop.Token);
+        await u.RetryOnceAsync();
+        await u.RetryOnceAsync();
 
         Assert.Equal(1, source.Asked);
     }

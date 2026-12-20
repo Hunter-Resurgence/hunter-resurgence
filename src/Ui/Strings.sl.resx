@@ -2361,6 +2361,9 @@
   <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zaprite jo in znova pritisnite Igraj.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Zaganjalnik ni mogel preveriti posodobitve: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Novejši zaganjalnik še ni bil najden.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik ne more posodobiti. Zaprite jo in znova pritisnite Igraj.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Posodobitve zaganjalnika ni bilo mogoče prenesti: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik zdaj ne more znova zagnati. Zaprite jo in znova pritisnite Znova zaženi zdaj.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopija igre ni podprta: njena izvršljiva datoteka ni tista, ki jo launcher pozna. Preverite datoteke igre v Steamu in jo znova zaženite.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Igra se ni mogla povezati s strežnikom skupnosti, čeprav strežnik launcherju odgovarja.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>NAGRADE</value></data>

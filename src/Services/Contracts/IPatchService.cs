@@ -24,8 +24,8 @@ public sealed record PatchStatus(PatchState State, DownloadKind Kind = DownloadK
     public static readonly PatchStatus Idle = new(PatchState.Ready);
 }
 
-/// <summary>What a check for a newer launcher found (#2041). <see cref="Detail"/>: for <c>Blocked</c> the game process that blocks (pid and kind), for <c>Failed</c> the failure in one line; else null.</summary>
-public enum UpdateOutcome { NotInstalled, Blocked, UpToDate, Downloading, Ready, Failed }
+/// <summary>What a check for a newer launcher found (#2041). <see cref="Detail"/>: for <c>Blocked</c> the game process that blocks (pid and kind), null when it could not be named, for <c>Failed</c> and <c>DownloadFailed</c> the failure in one line; <c>Blocked</c> with no detail: a game blocks but could not be named; else null.</summary>
+public enum UpdateOutcome { NotInstalled, Blocked, UpToDate, Ready, Failed, DownloadFailed }
 public sealed record UpdateCheck(UpdateOutcome Outcome, string? Detail = null);
 
 public interface IPatchService

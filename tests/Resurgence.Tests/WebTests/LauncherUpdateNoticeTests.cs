@@ -103,6 +103,41 @@ public sealed class LauncherUpdateNoticeTests : UiContext
     }
 
     [Fact]
+    public void AGameThatCouldNotBeNamedStillSaysThatAGameBlocks()
+    {
+        Use(PatchStatus.Idle, Check(UpdateOutcome.Blocked));
+        var cut = Refused();
+
+        cut.WaitForAssertion(() => Assert.Equal("A copy of the game is running, so the launcher cannot update. Close it, then press Play again.", cut.Find("#update-blocked").TextContent));
+        Assert.Equal("Close the game", cut.Find("#update-close-game").TextContent);
+    }
+
+    [Fact]
+    public void ADownloadThatFailedIsNotCalledACheckThatFailed()
+    {
+        Use(PatchStatus.Idle, Check(UpdateOutcome.DownloadFailed, "IOException: locked"));
+        var cut = Refused();
+
+        cut.WaitForAssertion(() => Assert.Equal("The launcher update could not be downloaded: IOException: locked", cut.Find("#update-failed").TextContent));
+        Assert.Equal("Report a problem", cut.Find("#failed-report-link").TextContent);
+    }
+
+    [Fact]
+    public void RestartNowWhenAGameStartedSinceSaysSoInsteadOfDoingNothing()
+    {
+        var (_, restarts) = Use(Downloaded, Check(UpdateOutcome.Ready), mock: "restart:held");
+        var cut = Refused();
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#update-restart")));
+        Assert.Empty(cut.FindAll("#update-restart-held"));
+
+        cut.Find("#update-restart").Click();
+
+        Assert.Equal("A copy of the game is running, so the launcher cannot restart now. Close it, then press Restart now again.", cut.Find("#update-restart-held").TextContent);
+        Assert.Equal(1, restarts.Count); // it asked; the launcher refused
+        Assert.NotEmpty(cut.FindAll("#update-restart")); // and the button stays
+    }
+
+    [Fact]
     public void AFailedCheckShowsTheFailureInOneLineKeepsTheLinkAndOffersAProblemReport()
     {
         Use(PatchStatus.Idle, Check(UpdateOutcome.Failed, "HttpRequestException: 403 (rate limit exceeded)"));

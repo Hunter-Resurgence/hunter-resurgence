@@ -8,6 +8,7 @@
     @if (Status.Notice == LauncherNotice.LauncherReady || check is { Outcome: UpdateOutcome.Ready })
     {
         <p id="update-ready">@L["Update.Ready"]</p>
+        @if (restartHeld) { <p id="update-restart-held">@L["Update.RestartBlocked"]</p> }
         <button class="btn btn-primary" id="update-restart" @onclick="Restart">@L["Update.RestartNow"]</button>
     }
     else if (Status is { State: PatchState.Downloading, Kind: DownloadKind.Launcher })
@@ -20,12 +21,12 @@
     }
     else if (check.Outcome == UpdateOutcome.Blocked)
     {
-        <p id="update-blocked">@L["Update.Blocked", check.Detail ?? ""]</p>
+        <p id="update-blocked">@(check.Detail is null ? L["Update.BlockedUnnamed"] : L["Update.Blocked", check.Detail])</p>
         <button class="btn btn-primary" id="update-close-game" @onclick="CloseGame">@L["Launch.CloseGame"]</button>
     }
-    else if (check.Outcome == UpdateOutcome.Failed)
+    else if (check.Outcome is UpdateOutcome.Failed or UpdateOutcome.DownloadFailed)
     {
-        <p id="update-failed">@L["Update.Failed", check.Detail ?? ""]</p>
+        <p id="update-failed">@L[check.Outcome == UpdateOutcome.Failed ? "Update.Failed" : "Update.DownloadFailed", check.Detail ?? ""]</p>
         @if (Report is not null) { <p class="report" id="failed-report">@L.Frag("Report.Offer", Report)</p> }
     }
     else if (check.Outcome == UpdateOutcome.UpToDate)
@@ -39,6 +40,7 @@
     [Parameter] public RenderFragment? Report { get; set; }
 
     UpdateCheck? check;
+    bool restartHeld;
 
     protected override async Task OnInitializedAsync()
     {
@@ -52,7 +54,8 @@
         await InvokeAsync(StateHasChanged);
     }
 
-    void Restart() => Bridge.RestartLauncher();
+    // the restart waits while a game runs (a game may have started since the download): say so instead of doing nothing
+    void Restart() => restartHeld = !Bridge.RestartForUpdate();
 
     // a refused close opens its own dialog; once the game is closed the update can go ahead, so its download starts now and the next Play shows it
     Task CloseGame() => Modal.FixAsync("close-game", Bridge, () => { _ = Updater.CheckLauncherAsync(); Modal.Alert(L["Launch.Closed"].Value); });

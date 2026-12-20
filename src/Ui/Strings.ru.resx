@@ -2361,6 +2361,9 @@
   <data name="Update.Blocked" xml:space="preserve"><value>Запущена копия игры ({0}), поэтому лаунчер не может обновиться. Закройте её и снова нажмите «Играть».</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Лаунчеру не удалось проверить наличие обновления: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Более новый лаунчер пока не найден.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Запущена копия игры, поэтому лаунчер не может обновиться. Закройте её и снова нажмите «Играть».</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Не удалось скачать обновление лаунчера: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Запущена копия игры, поэтому лаунчер сейчас не может перезапуститься. Закройте её и снова нажмите «Перезапустить сейчас».</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Эта копия игры не поддерживается: её исполняемый файл не тот, который знает лаунчер. Проверьте файлы игры в Steam и запустите её снова.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Игре не удалось подключиться к серверу сообщества, хотя сервер отвечает лаунчеру.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>НАГРАДЫ</value></data>
