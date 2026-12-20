@@ -29,6 +29,8 @@ pub struct Record {
     pub white: bool,
     /// The kin's replace-texture flag follows the coat of the roe's heavy look.
     pub coat: bool,
+    /// The population setup sends the game's own unspawned animals to migrate by comparing their type with the species' name (the reindeer).
+    pub named: bool,
 }
 
 /// What the own-id way needs before it, if anything.
@@ -147,6 +149,7 @@ const REINDEER: Record = Record {
     pairs: true,
     white: false,
     coat: false,
+    named: true,
 };
 
 const MOOSE: Record = Record {
@@ -167,6 +170,7 @@ const MOOSE: Record = Record {
     pairs: true,
     white: true,
     coat: false,
+    named: false,
 };
 
 const ROE: Record = Record {
@@ -248,11 +252,16 @@ const ROE: Record = Record {
     pairs: true,
     white: false,
     coat: true,
+    named: false,
 };
 
 /// Where the game files the antler features of each species when it loads them: the shipped code takes the species' key from its type file, which a species built on the moose or the roe deer keeps at its base's, so its
 /// antlers replaced the base's and its own id had no antler maker (the game crashes on the first such bull or buck). The key is the species' own id instead, the same value for every game species. Written whenever a species
 /// with places that compare ids from data is applied, so for every kin (the reindeer's type file already holds its own id: nothing changes for it).
+/// Where the population setup compares the type with the reindeer's name to send its unspawned animals to migrate: `cmp edx, [eax]; sete bl`, and where it goes on.
+const MIGRATE_AT: u32 = 2553225;
+const MIGRATE_EXPECT: &str = "3B 10 0F 94 C3";
+const MIGRATE_BACK: u32 = 2553230;
 const FEATURE_AT: u32 = 2560714;
 const FEATURE_EXPECT: &str = "8B 44 24 20 8B 68 04";
 const FEATURE_NEW: &str = "8B 44 24 20 8B 28 4D";
@@ -339,6 +348,11 @@ impl SpeciesKin {
                     stubs::coat(a, image, c, r.kin)
                 });
             }
+        }
+        if let Some(r) = self.records.iter().find(|r| r.named) {
+            place(&mut plan, &mut a, image, MIGRATE_AT, MIGRATE_EXPECT, &|a| {
+                stubs::named(a, image, r.kin, MIGRATE_BACK)
+            });
         }
         if !pairs.is_empty() {
             plan.checks
@@ -565,13 +579,31 @@ mod tests {
     }
 
     #[test]
+    fn the_migration_compare_sets_bl_for_the_reindeer_and_each_kin_and_goes_on_after_the_shipped_sete()
+     {
+        let mut g = game(&only(&[REINDEER]), IMAGE);
+        assert_eq!(Ok(()), only(&[REINDEER]).apply(&mut g, true));
+        let (_, jump) = g
+            .writes
+            .iter()
+            .find(|(a, _)| *a == IMAGE + MIGRATE_AT)
+            .unwrap();
+        let stub = jump_target(IMAGE + MIGRATE_AT, jump);
+        let page = &g.writes[0];
+        let code = &page.1[(stub - page.0) as usize..][..17];
+        // cmp edx,[eax]; je L; cmp edx,63 (62's R0); je L; L: sete bl; jmp back
+        assert_eq!("3B10740583FA3F74000F94C3", hex(&code[..12]));
+        assert_eq!(IMAGE + MIGRATE_BACK, jump_target(stub + 12, &code[12..17]));
+    }
+
+    #[test]
     fn no_two_places_overlap() {
         let mut places = KNOWN.places(IMAGE);
         places.sort_by_key(|(at, _)| *at);
         for w in places.windows(2) {
             assert!(w[0].0 as usize + w[0].1.len() <= w[1].0 as usize, "{w:?}");
         }
-        assert_eq!(26, places.len());
+        assert_eq!(27, places.len());
     }
 
     #[test]
@@ -644,8 +676,17 @@ mod tests {
         let mut reindeer = game(&only(&[REINDEER]), IMAGE);
         assert_eq!(Ok(()), only(&[REINDEER]).apply(&mut reindeer, true));
         assert!(!reindeer.last_writable);
-        // the reindeer: its six places, the three data-keyed places, the features' place and the page; no colour, no coat
-        assert_eq!(11, reindeer.writes.len());
+        // the reindeer: its six places, the three data-keyed places, the migration's name compare, the features' place and the page; no colour, no coat
+        assert_eq!(12, reindeer.writes.len());
+        assert!(
+            reindeer
+                .writes
+                .iter()
+                .any(|(a, _)| *a == IMAGE + MIGRATE_AT)
+        );
+        for g in [&moose, &roe] {
+            assert!(g.writes.iter().all(|(a, _)| *a != IMAGE + MIGRATE_AT));
+        }
         for p in &PAIRS {
             for g in [&moose, &roe, &reindeer] {
                 assert!(g.writes.iter().any(|(a, _)| *a == IMAGE + p.at));
