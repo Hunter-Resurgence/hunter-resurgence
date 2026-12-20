@@ -29,14 +29,17 @@ public sealed record ClientCopy(int Id, int Parent, string? CommandLine, DateTim
     /// <summary>The WMI row (parent, command line, start) was taken by id alone because the process's own start could not be read (#1552): good for the report, never for deciding whose a copy is (#1829).</summary>
     public bool ByIdOnly { get; init; }
 
+    /// <summary>#1999: a browser helper (<c>--type=</c>) without a window whose parent game process no longer runs: a leftover of a game that quit, no game of anyone. It never keeps a start from going ahead (<see cref="Stuck"/>); the launcher ends it.</summary>
+    public bool Orphan { get; init; }
+
     /// <summary>The copy has an exit code: it is over, whatever still lists it (its handles may still be open: only a helper's are no reason to refuse, see <see cref="Stuck"/>).</summary>
     public bool Exiting => ExitCode is { } code && code != ClientCopies.StillActive;
 
     /// <summary>
-    /// A copy that cannot keep a new game from starting or the game's files from being written, and has no window: a copy <see cref="Unreadable"/> (#1552: the command line, so the kind, is often lost with it), or a browser helper (<c>--type=</c>) that is already exiting
-    /// or that Windows will not let the launcher end. Never the game's main process that can be read (no <c>--type=</c>: even an exiting one can still hold the game's files and its lock open) and never a copy with a window.
+    /// A copy that cannot keep a new game from starting or the game's files from being written, and has no window: a copy <see cref="Unreadable"/> (#1552: the command line, so the kind, is often lost with it), or a browser helper (<c>--type=</c>) that is already exiting,
+    /// that Windows will not let the launcher end, or that is an <see cref="Orphan"/> (#1999). Never the game's main process that can be read (no <c>--type=</c>: even an exiting one can still hold the game's files and its lock open) and never a copy with a window.
     /// </summary>
-    public bool Stuck => !HasWindow && (Unreadable || Type is not null && (Exiting || EndDenied));
+    public bool Stuck => !HasWindow && (Unreadable || Type is not null && (Exiting || EndDenied || Orphan));
 }
 
 /// <summary>#1552: the running copies of the game exe, for the decision "does the game's running refuse this?" (<see cref="GameFiles.ClientBlocks"/>) and for the problem report.</summary>
@@ -66,16 +69,37 @@ public static class ClientCopies
         var all = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(clientExe));
         try
         {
+            var name = Path.GetFileNameWithoutExtension(clientExe);
             return [.. all.Select(p =>
             {
                 var start = GameFiles.StartTime(p);
                 var why = WhyNoRow(details, p.Id, start);
-                return Copy(p.Id, why is null ? details[p.Id] : default, modules ? Overlays(p) : null, endDenied ?? TerminateDenied) with { NoRow = why, ByIdOnly = why is null && start is null };
+                var c = Copy(p.Id, why is null ? details[p.Id] : default, modules ? Overlays(p) : null, endDenied ?? TerminateDenied) with { NoRow = why, ByIdOnly = why is null && start is null };
+                return c with { Orphan = c.Type is not null && !c.HasWindow && !c.ByIdOnly && ParentGone(c.Parent, name, NameOf) };
             })];
         }
         finally { foreach (var p in all) p.Dispose(); }
     }
 
+
+    /// <summary>
+    /// Whether the parent of a helper is gone (#1999), judged without any clock (a clock set back must never make a running game look gone): its id is free, it has exited, or it now runs a program with another name than the game's
+    /// (<paramref name="exeName"/>, without extension: the id was reused). The same name, or a parent Windows will not let be read, counts as alive: the copy keeps blocking. <paramref name="nameOf"/>: the process's name, null once it has exited,
+    /// <see cref="ArgumentException"/> when no process has the id.
+    /// </summary>
+    internal static bool ParentGone(int parent, string exeName, Func<int, string?> nameOf)
+    {
+        if (parent <= 0) return false;
+        try { return nameOf(parent) is not { } name || !name.Equals(exeName, StringComparison.OrdinalIgnoreCase); }
+        catch (ArgumentException) { return true; }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException) { return false; }
+    }
+
+    static string? NameOf(int id)
+    {
+        using var p = Process.GetProcessById(id);
+        return p.HasExited ? null : p.ProcessName;
+    }
 
     /// <summary>Whether a process created at <paramref name="process"/> (its handle's creation time) is the one a WMI row says started at <paramref name="row"/>: both known and in the same microsecond, the row's precision (equal buckets, not a distance: the last tick of the previous microsecond is another time). No missing time, no tolerance (#1829): an id that went to another process is never taken for the one read.</summary>
     internal static bool SameCreation(DateTime? row, DateTime? process) => row is { } a && process is { } b && a.Ticks / 10 == b.Ticks / 10;
@@ -135,12 +159,12 @@ public static class ClientCopies
 
     /// <summary>"pid 41 (helper gpu-process, parent 40, cannot be ended: access denied)": for launcher.log.</summary>
     public static string Describe(IEnumerable<ClientCopy> copies) => string.Join(", ", copies.Select(c =>
-        $"pid {c.Id} ({(c.Type is { } t ? "helper " + t : c.CommandLine is null ? "kind unknown" : "main")}, parent {c.Parent}, {(c.Exiting ? $"already exiting, exit code {c.ExitCode}" : c.Unreadable ? "cannot be read or ended: access denied" : c.EndDenied ? "cannot be ended: access denied" : "running")}{(c.NoRow is { } no ? "; " + no : "")})"));
+        $"pid {c.Id} ({(c.Type is { } t ? (c.Orphan ? "orphaned helper " : "helper ") + t : c.CommandLine is null ? "kind unknown" : "main")}, parent {c.Parent}, {(c.Exiting ? $"already exiting, exit code {c.ExitCode}" : c.Unreadable ? "cannot be read or ended: access denied" : c.EndDenied ? "cannot be ended: access denied" : "running")}{(c.NoRow is { } no ? "; " + no : "")})"));
 
     /// <summary>The problem report's lines for one copy (system.txt): its kind, parent, start, session, whether it has a window and is already exiting, the overlay modules it holds, and its command line without the exe's path. No paths of the user's own: the report scrubs them.</summary>
     public static IEnumerable<string> Lines(ClientCopy c)
     {
-        var kind = c.Type is { } t ? $"helper (--type={t})" : c.CommandLine is null ? "kind unknown" : "main (no --type)";
+        var kind = c.Type is { } t ? $"helper (--type={t}{(c.Orphan ? ", orphaned" : "")})" : c.CommandLine is null ? "kind unknown" : "main (no --type)";
         var state = c.Exiting ? $"already exiting (exit code {unchecked((int)c.ExitCode!.Value)})" : c.ExitCode is null ? "state not readable" : c.EndDenied ? "running, Windows refuses to end it (access denied)" : "running";
         yield return $"  pid {c.Id}: {kind}, parent {c.Parent}, started {(c.Started is { } at ? at.ToString("yyyy-MM-dd HH:mm:ss'Z'", CultureInfo.InvariantCulture) : "unknown")}, session {c.Session?.ToString(CultureInfo.InvariantCulture) ?? "unknown"}, {(c.HasWindow ? "window" : "no window")}, {state}";
         if (c.Overlays is not null) yield return "    overlay modules: " + (c.Overlays.Count == 0 ? "none known" : string.Join(", ", c.Overlays));
