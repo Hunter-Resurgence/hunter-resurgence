@@ -152,7 +152,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Hvor: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Jakten kan starte mellom {0} og {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jakter starter kl. {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Et nytt daglig oppdrag hver dag. Mens julen pågår, kommer dens egne oppdrag i Hemmeldal med i utvalget. Fullfør det daglige oppdraget på 10 dager under arrangementet for å få trofeet «Christmas 2026 Daily».</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Et nytt daglig oppdrag hver dag. Mens julen pågår, er hvert daglige oppdrag et juleoppdrag, i Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Fullfør det daglige oppdraget på 10 dager under arrangementet for å få trofeet «Christmas 2026 Daily».</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rød</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Grønn</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Blå</value></data>

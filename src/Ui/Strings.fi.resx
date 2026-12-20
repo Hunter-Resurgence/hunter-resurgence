@@ -152,7 +152,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Missä: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Metsästys voi alkaa kello {0}–{1} välillä.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Metsästykset alkavat kello {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Joka päivä uusi päivittäinen tehtävä. Joulun aikana sen omat tehtävät Hemmeldalissa tulevat mukaan valikoimaan. Suorita päivittäinen tehtävä 10 päivänä tapahtuman aikana ja ansaitse pokaali ”Christmas 2026 Daily”.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Joka päivä uusi päivittäinen tehtävä. Joulun aikana jokainen päivittäinen tehtävä on jouluinen: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Suorita päivittäinen tehtävä 10 päivänä tapahtuman aikana ja ansaitse pokaali ”Christmas 2026 Daily”.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Punainen</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Vihreä</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Sininen</value></data>

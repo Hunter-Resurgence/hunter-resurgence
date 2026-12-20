@@ -72,7 +72,7 @@ public sealed partial class State
         return pool.Count > 0 ? pool : [.. inDifficulty.Where(d => d.Template.Event is null)];
     }
 
-    /// <summary>The mission of a date and difficulty: the templates of the difficulty in the file's order (the year-round ones, and the account's event's while it runs on `today`), one per day in turn; null when it has none.</summary>
+    /// <summary>The mission of a date and difficulty: the templates of the account's pool of the difficulty on `today` (<see cref="DailyPool"/>) in the file's order, one per day in turn; null when it has none.</summary>
     Daily? DailyOf(Db con, DateOnly today, DateOnly date, long difficulty)
     {
         var pool = DailyPool(con, today, difficulty);
@@ -113,7 +113,7 @@ public sealed partial class State
 
     /// <summary>The account's daily state, brought to today and saved when that changed it: `frozen` (only while the account waits after a broken streak for a Resume Streak
     /// card or ACTIVATE: any other streak starts by itself, here, at its first read), `day` (the streak's day today's mission belongs to, 0 first),
-    /// `date` (that day's date; a frozen account's is the stale one), `mission` (the template of the day: picked by the date when the day begins from the year-round templates and those of the event running that day, and kept while the
+    /// `date` (that day's date; a frozen account's is the stale one), `mission` (the template of the day: picked by the date when the day begins from the account's pool (the event's templates while an event runs, else the year-round ones), and kept while the
     /// account is frozen and when it starts), `done` and the finished `objectives`, `has_broken` and `larger` (the broken streak), `days` (the days completed
     /// here by difficulty id), `protected` and `protected_day` (the date of the last protected day and its streak day). A completed day is followed by the next one on the next date.
     /// One date missed (the last one the account read ended undone, or it read nothing on the day after a completed one) is a protected day when none was within the 14 days
@@ -178,7 +178,8 @@ public sealed partial class State
                 s["since"] = s["from"]!.DeepClone();
         }
         var shown = MissionOf(s);
-        if (shown is null || shown.Template.Event is { } ev && !EventDay(ev, today) && !Py.Truthy(s["done"]))  // an event's template is never kept outside the event's whole days, a frozen account's included; a day finished on it keeps it, so the page shows the day done
+        // an event's template is never kept outside the event's whole days, nor a year-round one on an event day that has the difficulty's event pool (a frozen account's included); a day finished on it keeps it, so the page shows the day done
+        if (shown is null || !Py.Truthy(s["done"]) && (shown.Template.Event is { } ev ? !EventDay(ev, today) : DailyPool(con, today, shown.Template.Difficulty).Any(d => d.Template.Event is not null)))
         {
             if (shown is not null)
                 s["objectives"] = new JsonArray();  // the objectives done belong to the template that goes

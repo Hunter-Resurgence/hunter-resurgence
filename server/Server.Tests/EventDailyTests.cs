@@ -119,6 +119,20 @@ public class EventDailyTests : StateTestBase
         Assert.Null(Today()["mission"]);
     }
 
+    [Fact]
+    public void TestAnAccountFrozenOnAYearRoundMissionBeforeTheEventGetsTheEventsOneAfterActivatingOnAnEventDay()
+    {
+        New(FactsOf(Full, Global + EventEasy));
+        Assert.Equal(0, DoDay(new DateOnly(2031, 3, 10), 43200));  // a year-round day done: a streak to break
+        At(new DateOnly(2031, 3, 13), 43200);  // two dates missed before the event: the account waits on a year-round mission
+        var frozen = Reply(state.DailyCalendarReply(ME)!);
+        Assert.Equal((1, true), ((int)frozen["is_frozen"]!, (long)TodayOf(frozen)["mission"]!["id"]! is 11 or 12));
+        At(new DateOnly(2031, 3, 17), 43200);  // the event runs now
+        Assert.Equal(1, (int)Reply(state.DailyCalendarReply(ME)!)["is_frozen"]!);
+        state.DailyActivate(ME);
+        Assert.Equal(15, (long)Today()["mission"]!["id"]!);
+    }
+
     static JsonNode TodayOf(JsonNode calendar) => calendar["calendar"]!.AsArray().Single(e => (bool)e!["today"]!)!;
 
     bool[] Completed() => [.. JsonNode.Parse((string)Today()["objectives"]!)!.AsArray().Select(o => o!["objective_data"]!["completed"] is not null)];

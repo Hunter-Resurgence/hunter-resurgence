@@ -152,7 +152,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Где: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Охота может начаться между {0} и {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Охота начинается в {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Каждый день — новая ежедневная миссия. Пока идёт Рождество, в набор попадают его собственные миссии на угодьях Hemmeldal. Выполните ежедневную миссию в любые 10 дней события, чтобы получить трофей «Christmas 2026 Daily».</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Каждый день — новая ежедневная миссия. Пока идёт Рождество, каждая ежедневная миссия — рождественская, на угодьях Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Выполните ежедневную миссию в любые 10 дней события, чтобы получить трофей «Christmas 2026 Daily».</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Красный</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Зелёный</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Синий</value></data>

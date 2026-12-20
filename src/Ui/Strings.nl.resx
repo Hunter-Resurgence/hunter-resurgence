@@ -152,7 +152,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Waar: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>De jacht kan beginnen tussen {0} en {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jachten starten om {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Elke dag een nieuwe dagelijkse missie. Zolang Kerstmis loopt, komen de eigen missies in Hemmeldal in de pool. Voltooi de dagelijkse missie op 10 dagen tijdens het evenement en verdien de trofee "Christmas 2026 Daily".</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Elke dag een nieuwe dagelijkse missie. Zolang Kerstmis loopt, is elke dagelijkse missie een kerstmissie, in Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Voltooi de dagelijkse missie op 10 dagen tijdens het evenement en verdien de trofee "Christmas 2026 Daily".</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rood</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Groen</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Blauw</value></data>

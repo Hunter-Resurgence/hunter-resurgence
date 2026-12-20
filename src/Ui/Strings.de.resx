@@ -152,7 +152,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Wo: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Jagden können zwischen {0} und {1} beginnen.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jagden starten um {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Jeden Tag eine neue Tagesmission. Solange Weihnachten läuft, kommen seine eigenen Missionen in Hemmeldal in den Pool. Schließe die Tagesmission an 10 Tagen während des Events ab und erhalte die Trophäe „Christmas 2026 Daily“.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Jeden Tag eine neue Tagesmission. Solange Weihnachten läuft, ist jede Tagesmission eine Weihnachtsmission, in Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Schließe die Tagesmission an 10 Tagen während des Events ab und erhalte die Trophäe „Christmas 2026 Daily“.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rot</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Grün</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Blau</value></data>
