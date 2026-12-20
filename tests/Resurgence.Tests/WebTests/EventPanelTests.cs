@@ -787,7 +787,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(["Roe Deer Week"], lanes[1].QuerySelectorAll("h3 a").Select(a => a.TextContent));  // the ended week, by its start
         Assert.Equal(["Moose of the Week: Heaviest"], lanes[2].QuerySelectorAll("h3 a").Select(a => a.TextContent));
         Assert.Equal(1, cut.FindAll(".lane.whole").Count);
-        Assert.Equal(5, cut.FindAll(".wkbar span").Count);  // the weeks of the other lanes, as the timeline
+        Assert.Equal(5, cut.FindAll(".wkbar > span").Count);  // the weeks of the other lanes, as the timeline
         var reindeer = cut.FindAll(".cc")[0];
         Assert.Equal("event-christmas-animal-reindeer", reindeer.QuerySelector(".cph .asset-slot")!.TextContent);  // the competition's animal
         Assert.Equal(["1 600 em$", "2 300 em$", "3 200 em$"], reindeer.QuerySelectorAll(".medal").Select(m => m.TextContent));
