@@ -86,8 +86,8 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
     static readonly EventAnimal[] Animals =
     [
         new("reindeer", 62, null, [5], null), new("clarice", 62, 90, [5], new(10, "female_reindeer")),
-        new("fox-hearth", 14, 87, [4, 5, 7, 8], new(6, "red_fox")), new("fox-evergreen", 14, 88, [4, 5, 7, 8], new(9, "red_fox")), new("fox-solstice", 14, 89, [4, 5, 7, 8], new(20, "red_fox")),
-        new("yule-cat", 49, 14, [5], new(20, "lynx")), new("moose", 63, null, [5, 9], null), new("moose-rime", 63, 92, [5, 9], new(10, "moose")),
+        new("fox-hearth", 14, 87, [4, 5, 7, 8], new(2, "red_fox")), new("fox-evergreen", 14, 88, [4, 5, 7, 8], new(10, "red_fox")), new("fox-solstice", 14, 89, [4, 5, 7, 8], new(20, "red_fox")),
+        new("yule-cat", 49, 14, [5], new(10, "lynx")), new("moose", 63, null, [5, 9], null), new("moose-rime", 63, 92, [5, 9], new(10, "moose")),
         new("roe", 64, null, [4, 5, 7], null), new("roe-snowy-spruce", 64, 94, [4, 5, 7], new(10, "roe_buck")),
     ];
 
