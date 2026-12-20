@@ -258,7 +258,7 @@ public sealed partial class State
             var days = (JsonObject)s["days"]!;
             var key = difficulty.Id.ToString();
             days[key] = Py.IsNum(days[key]) ? Py.L(days[key]) + 1 : 1;
-            if (PayMission(con, "gm", DailyReward(day), "Reward for Daily Mission", paidAt ?? Clock()) is { } balance)
+            if (PayMission(con, "gm", DailyReward(day), "Reward for Daily Mission", paidAt ?? Clock(), Pays.Daily) is { } balance)
                 now(new JsonObject { ["amount"] = balance, ["type"] = "gm", ["update"] = 15 });
             now(new JsonObject { ["update"] = 17, ["mission_id"] = d.Template.Id, ["difficulty_id"] = difficulty.Id });
             Toast(con, lang => MissionTexts.DailyDone(lang, Texts.Text(lang, $"d{d.Template.Id}.title", d.Template.Title)));
@@ -423,7 +423,7 @@ public sealed partial class State
             var index = day - day % CalendarDays + number - 1;
             var difficulty = DifficultyAt(index);
             // what a mission bonus makes of it, shown as it is paid: for today (not done yet) by the bonus running now, for a day to come by the one running when that UTC day starts; a day that is past, or done today, was paid at its time
-            var (reward, mark) = index > day ? Boosted(DailyReward(index), BeginOf(s) + (index - day) * 86400.0) : index == day && !Py.Truthy(s["done"]) ? Boosted(DailyReward(index), now) : (DailyReward(index), "");
+            var (reward, mark) = index > day ? Boosted(DailyReward(index), BeginOf(s) + (index - day) * 86400.0, Pays.Daily) : index == day && !Py.Truthy(s["done"]) ? Boosted(DailyReward(index), now, Pays.Daily) : (DailyReward(index), "");
             var entry = new JsonObject
             {
                 ["day_number"] = index + 1, ["today"] = index == day, ["protected"] = index == protectedDay, ["date"] = null, ["species"] = null, ["image"] = null,
