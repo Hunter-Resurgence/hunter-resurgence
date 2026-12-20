@@ -110,7 +110,7 @@ public static class ServerApp
         builder.Services.AddSingleton(new RequestLog(o.Console, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "misses.jsonl"), telemetryFile, crashHost, o.Game.State?.Store));
         builder.Services.AddSingleton(new SteamOpenId(o.SteamHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
         if (o.Game.State is { } ipState) IpBans.For(ipState, o.TrustedProxies, o.Game.Cfg, o.CloudflareHttp);  // the bans of addresses: the trusted proxies are never banned, the Cloudflare rule mirrors them (docs/server.md#network-logs)
-        if (o.Game.State is { } guarded)  // the rules against a copied cookie session, and their alerts to the review channel (docs/server.md#session-guard)
+        if (o.Game.State is { } guarded)  // the rules against a copied cookie session, and their alerts to the review channel (docs/server/sign-in.md#session-guard)
         {
             guarded.Guard.WebsitePeers = o.WebsitePeers ?? [];  // the rules are read from the settings by the caller (Program) or stay revoke
             guarded.Guard.Post = text => Alerts.Review(o.Game.Cfg, text);

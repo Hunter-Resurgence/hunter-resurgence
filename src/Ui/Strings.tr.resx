@@ -149,6 +149,22 @@
   <data name="Events.Left" xml:space="preserve"><value>{0} kaldı</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Son gün: {0} sona eriyor</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Nerede: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Noel hayvanları</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Noel Ren Geyiği</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Noel Tilkisi: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Noel Tilkisi: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Noel Tilkisi: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Noel Musu</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Noel Musu: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Noel Karacası</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Noel Karacası: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Yaklaşık {0} dişi ren geyiğinden 1'i</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Yaklaşık {0} kızıl tilkiden 1'i</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Yaklaşık {0} vaşaktan 1'i</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Yaklaşık {0} musdan 1'i</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Yaklaşık {0} erkek karacadan 1'i</value></data>
   <data name="Events.When" xml:space="preserve"><value>Av {0} ile {1} arasında başlayabilir.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Avlar şu saatlerde başlar: {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Her gün yeni bir günlük görev. Noel sürerken her günlük görev bir Noel görevidir: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Etkinlik sırasında 10 farklı günde günlük görevi tamamla ve “Christmas 2026 Daily” kupasını kazan.</value></data>

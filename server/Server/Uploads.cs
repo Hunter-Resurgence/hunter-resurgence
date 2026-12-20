@@ -1,4 +1,4 @@
-// The community upload: a signed-in player's backup zip and what the server does with it (docs/server.md#upload-a-backup-zip).
+// The community upload: a signed-in player's backup zip and what the server does with it (docs/server/restore.md#upload-a-backup-zip).
 // Every zip is kept for the operator and never restored automatically: `review approve <id>` runs the rules and the restore.
 // A Steam id match is shown to the operator as information, not proof of ownership.
 using System.Collections.Concurrent;
@@ -22,7 +22,7 @@ public sealed class Uploads(State state, string dataDir)
     public const int MaxPartBytes = 90 << 20;
     /// <summary>An open upload that gets no part for this long is deleted and frees its slots.</summary>
     public const double AbandonedSeconds = 30 * 60;
-    /// <summary>The settings `upload_account_files` ... `upload_min_free_bytes` (docs/server.md#upload-a-backup-zip) count the zips stored for the operator:
+    /// <summary>The settings `upload_account_files` ... `upload_min_free_bytes` (docs/server/restore.md#upload-a-backup-zip) count the zips stored for the operator:
     /// the ones waiting for review and the refused ones kept under refused/. Restored zips do not count.</summary>
     public const int AccountFilesDefault = 3;
     public const long AccountBytesDefault = 1L << 30, TotalBytesDefault = 5L << 30, MinFreeBytesDefault = 10L << 30;

@@ -149,6 +149,22 @@
   <data name="Events.Left" xml:space="preserve"><value>Zostało {0}</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Ostatni dzień: kończy się {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Gdzie: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Świąteczne zwierzęta</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Świąteczny renifer</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Świąteczny lis: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Świąteczny lis: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Świąteczny lis: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Świąteczny łoś</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Świąteczny łoś: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Świąteczna sarna</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Świąteczna sarna: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Około 1 na {0} samic renifera</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Około 1 na {0} lisów rudych</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Około 1 na {0} rysi</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Około 1 na {0} łosi</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Około 1 na {0} kozłów sarny</value></data>
   <data name="Events.When" xml:space="preserve"><value>Polowanie może zacząć się między {0} a {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Polowania zaczynają się o {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Codziennie nowa misja dzienna. Gdy trwa Boże Narodzenie, każda misja dzienna jest świąteczna: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Wykonaj misję dzienną w 10 różnych dniach wydarzenia, aby zdobyć trofeum „Christmas 2026 Daily”.</value></data>

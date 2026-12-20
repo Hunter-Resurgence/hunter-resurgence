@@ -52,6 +52,32 @@
                     }
                 }
             </section>
+            @if (panel.Animals is { Count: > 0 } animals)
+            {
+                @* what to look for: a card per animal, its picture 128 x 128, where it lives and how rare it is *@
+                <section class="animals" aria-labelledby="event-animals">
+                    <h2 id="event-animals" class="title">@L["Events.AnimalsTitle"]</h2>
+                    <ul class="creatures">
+                        @foreach (var a in animals)
+                        {
+                            var where = a.Reserves is not { Length: > 0 } ? L["Event.AllReserves"].Value : string.Join(", ", new SeasonalEvents(true, null, a.Reserves).ReserveNames(reserves));  // no catalogue: no line
+                            var detail = where.Length > 0 || a.Rarity is not null;
+                            @* the picture and the name show; where and how rare are a tip on hover, keyboard focus and tap (the card takes focus) *@
+                            <li class="creature" tabindex="@(detail ? 0 : null)" aria-describedby="@(detail ? $"animal-tip-{a.Key}" : null)">
+                                <AssetSlot Name="@($"event-{eventKey}-animal-{a.Key}")" Width="128" Height="128" Alt="" />
+                                <h3>@L[$"Events.Animal.{a.Key}"]</h3>
+                                @if (detail)
+                                {
+                                    <div class="tip" id="animal-tip-@a.Key" role="tooltip">
+                                        @if (where.Length > 0) { <p class="where">@L["Events.Where", where]</p> }
+                                        @if (a.Rarity is { } rarity) { <p class="rarity">@L[$"Events.Rarity.{rarity.Of}", rarity.OneIn.ToString("N0")]</p> }
+                                    </div>
+                                }
+                            </li>
+                        }
+                    </ul>
+                </section>
+            }
             @if (panel.Campaign is { } campaign)
             {
                 <div class="campaign">

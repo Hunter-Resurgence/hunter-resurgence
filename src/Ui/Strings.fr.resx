@@ -149,6 +149,22 @@
   <data name="Events.Left" xml:space="preserve"><value>Encore {0}</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Dernier jour : se termine {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Où : {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Animaux de Noël</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Renne de Noël</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Renard de Noël: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Renard de Noël: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Renard de Noël: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Élan de Noël</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Élan de Noël: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Chevreuil de Noël</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Chevreuil de Noël: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Environ 1 renne femelle sur {0}</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Environ 1 renard roux sur {0}</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Environ 1 lynx sur {0}</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Environ 1 élan sur {0}</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Environ 1 brocard sur {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Une chasse peut commencer entre {0} et {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Les chasses commencent à {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Une nouvelle mission quotidienne chaque jour. Pendant Noël, chaque mission quotidienne est une mission de Noël, à Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Termine la mission quotidienne pendant 10 jours de l'événement pour gagner le trophée « Christmas 2026 Daily ».</value></data>

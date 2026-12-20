@@ -1881,7 +1881,18 @@
     ]
    }
   }},
-  "christmas": {"title": "Christmas 2026", "missions": [1301], "items": [971, 973, 1196, 1197, 1198, 1199, 383, 581, 710, 1168, 974], "community": [], "mission_trophy": "Christmas 2026 Mission", "mission_items": {"Holiday Sweater": 383, "Holiday Mittens": 581, "Classicly Ugly Sweater": 1168, "Happy Camper Tent": 1194, "Trapper Tent": 1195, "Tripod Stand": 522},
+  "christmas": {"title": "Christmas 2026", "animals": [
+    {"key": "reindeer", "species": 62, "reserves": [5]},
+    {"key": "clarice", "species": 62, "coat": 90, "reserves": [5], "rarity": {"one_in": 10, "of": "female_reindeer"}},
+    {"key": "fox-hearth", "species": 14, "coat": 87, "reserves": [4, 5, 7, 8], "rarity": {"one_in": 2, "of": "red_fox"}},
+    {"key": "fox-evergreen", "species": 14, "coat": 88, "reserves": [4, 5, 7, 8], "rarity": {"one_in": 10, "of": "red_fox"}},
+    {"key": "fox-solstice", "species": 14, "coat": 89, "reserves": [4, 5, 7, 8], "rarity": {"one_in": 20, "of": "red_fox"}},
+    {"key": "yule-cat", "species": 49, "coat": 14, "reserves": [5], "rarity": {"one_in": 10, "of": "lynx"}},
+    {"key": "moose", "species": 63, "reserves": [5, 9]},
+    {"key": "moose-rime", "species": 63, "coat": 92, "reserves": [5, 9], "rarity": {"one_in": 10, "of": "moose"}},
+    {"key": "roe", "species": 64, "reserves": [4, 5, 7]},
+    {"key": "roe-snowy-spruce", "species": 64, "coat": 94, "reserves": [4, 5, 7], "rarity": {"one_in": 10, "of": "roe_buck"}}
+  ], "missions": [1301], "items": [971, 973, 1196, 1197, 1198, 1199, 383, 581, 710, 1168, 974], "community": [], "mission_trophy": "Christmas 2026 Mission", "mission_items": {"Holiday Sweater": 383, "Holiday Mittens": 581, "Classicly Ugly Sweater": 1168, "Happy Camper Tent": 1194, "Trapper Tent": 1195, "Tripod Stand": 522},
    "presents": {"label": "Christmas present", "qualify": 10,
     "types": {
      "1032": {"colour": "Green", "count": 100, "gm": 50},
