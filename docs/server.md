@@ -626,7 +626,7 @@ At start a list wrong in shape stops the start, as every setting does, and so do
 
 **Hidden until `visible_from`.** A competition may carry `visible_from`, one key in two forms: a UTC time (`"2026-12-20T13:00:00Z"`, as `from`) or how long before its `from` it shows, in whole days, hours or minutes (`"2d"`, `"36h"`, `"90m"`; `"0"` or `"0h"` at the start): `{"id": 1000009, "name": "New Year Roe", "from": "2027-01-03T13:00:00Z", "visible_from": "2d", ...}` shows from 2027-01-01T13:00:00Z. Absent: shown as soon as it is in the list. Before that time it is absent from `GET /account/competitions` and the event panel's `competitions`, `GET /account/competitions/<id>` answers 404 `no_competition`, and the game gets no `Harvest counted` notice; its harvests are counted all the same, so the board is complete when it shows. It shows by time alone, with no restart and no refill of `competition_entries`. A `visible_from` after `until`, or one that is neither form, stops the start (or is refused on a reload) naming the competition. `admin competition-check` prints each competition's `from`, `until` and `visible_from`. Prizes and the void do not depend on it.
 
-**The Christmas 2026 competitions** (the first definitions; W1 2026-12-20 13:00 to 12-27 13:00, W2 to 2027-01-03 13:00, W3 to 01-10 23:00 UTC; `reserves` are the catalogue's reserve ids of the harvest page, Hemmeldal 6 and Whiterime Ridge 10; the reindeer live in Hemmeldal only, the Christmas moose in both, the Christmas roe and fox coats on every reserve; the Yule Cat is the lynx's coat 14):
+**The Christmas 2026 competitions** (the first definitions; W1 2026-12-20 13:00 to 12-27 13:00, W2 to 2027-01-03 13:00, W3 to 01-10 23:00 UTC; `reserves` are the catalogue's reserve ids of the harvest page, Hemmeldal 6 and Whiterime Ridge 10; the reindeer live in Hemmeldal only, the Christmas moose in both, the Christmas roe and fox coats on every reserve; the Yule Cat is the lynx's coat 14, and its rare versions 109 to 111; the Christmas Fox takes the hat coats 87 to 89 and the rare hatted foxes 98 to 108):
 
 ```json
 "competitions": [
@@ -649,10 +649,10 @@ At start a list wrong in shape stops the start, as every setting does, and so do
    "rule": {"species": 18, "client_species": 62, "coats": [90], "reserves": [6], "metric": "score", "order": "lowest"},
    "prizes": [{"place": 1, "em": 400, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 200, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 100, "trophy": "christmas_2026_comp_bronze"}]},
   {"id": 1000007, "name": "Yule Cat", "from": "2026-12-27T13:00:00Z", "until": "2027-01-03T13:00:00Z", "visible_from": "2026-12-20T13:00:00Z",
-   "rule": {"species": 49, "coats": [14], "metric": "distance", "order": "lowest"},
+   "rule": {"species": 49, "coats": [14, 109, 110, 111], "metric": "distance", "order": "lowest"},
    "prizes": [{"place": 1, "em": 400, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 200, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 100, "trophy": "christmas_2026_comp_bronze"}]},
   {"id": 1000008, "name": "Christmas Fox", "from": "2027-01-03T13:00:00Z", "until": "2027-01-10T23:00:00Z", "visible_from": "2026-12-20T13:00:00Z",
-   "rule": {"species": 14, "coats": [87, 88, 89], "weapons": {"include": ["bow"], "exclude": ["crossbow"]}, "metric": "score"},
+   "rule": {"species": 14, "coats": [87, 88, 89, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108], "weapons": {"include": ["bow"], "exclude": ["crossbow"]}, "metric": "score"},
    "prizes": [{"place": 1, "em": 400, "trophy": "christmas_2026_comp_gold"}, {"place": 2, "em": 200, "trophy": "christmas_2026_comp_silver"}, {"place": 3, "em": 100, "trophy": "christmas_2026_comp_bronze"}]}
 ]
 ```

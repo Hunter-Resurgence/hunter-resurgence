@@ -32,6 +32,17 @@ public class MissionConditionTests : MissionTestBase
         "Harvest a Test Deer with a heart shot",                                                           // 18
     ];
 
+    // a Hearth / Evergreen / Solstice objective counts the rare hatted foxes too; a rare Yule Cat or a nosed rare has its own exact name
+    [Fact]
+    public void TestAHatWordNamesTheRareHattedFoxesAndAFullNameOneCoat()
+    {
+        Assert.Equal([87L, 98, 101, 104, 107], State.CoatIds("hearth").Distinct().Order());
+        Assert.Equal([89L, 100, 103, 106], State.CoatIds("solstice").Distinct().Order());
+        Assert.Equal([98L], State.CoatIds("grey hearth"));
+        Assert.Equal([110L], State.CoatIds("melanistic yule cat"));
+        Assert.Equal([96L], State.CoatIds("albino red-nose"));
+    }
+
     [Fact]
     public void TestAnObjectiveIsMetOnlyByAKillThatMeetsEveryConditionOfItsTitle()
     {

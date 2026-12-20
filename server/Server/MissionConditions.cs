@@ -472,7 +472,7 @@ public sealed partial class State
         public static readonly Regex MaleWord = new(@"\b(?:" + string.Join('|', Male) + @")\b", Rx), FemaleWord = new(@"\b(?:" + string.Join('|', Female) + @")\b", Rx);
 
         // The coat of an animal is its spawn's (event 7) `texture`. The name of each id, in id order, is the game's own English name of that coat, as its trophy and its harvest
-        // show it (several ids share a name: `Common`, `Dark`, `Piebald`, `Chocolate`, `Albino`); the ids from 77 to 82 are coats of the Halloween 2026 event that the game names nowhere; 83 to 94 are coats the community server's own content adds, named as it names them (none is a Halloween coat; 91 and 93 are unused).
+        // show it (several ids share a name: `Common`, `Dark`, `Piebald`, `Chocolate`, `Albino`); the ids from 77 to 82 are coats of the Halloween 2026 event that the game names nowhere; 83 to 111 are coats the community server's own content adds, named as it names them (none is a Halloween coat; 91 and 93 are unused).
         public static readonly string[] CoatNames =
         [
             "common", "common", "albino", "common", "melanistic", "piebald", "blonde", "chocolate", "cinnamon", "glacier", "gold", "silver tipped", "grey", "cross", "mythical",
@@ -483,13 +483,15 @@ public sealed partial class State
             "eikthyrnir", "anukite", "nanuq", "mahaha", "tulikettu", "jiibayaabooz", "black shuck", "dryad", "orange shuck",
             "coat 77", "coat 78", "coat 79", "coat 80", "coat 81", "coat 82",  // the Halloween coats with no name: the id is the index, as `MissionRules.CoatName` writes them
             "midnight", "nordic", "frost", "royal", "hearth", "evergreen", "solstice", "clarice", "coat 91", "rime", "coat 93", "snowy spruce",
+            "leucistic red-nose", "albino red-nose", "piebald red-nose", "grey hearth", "grey evergreen", "grey solstice", "cross hearth", "cross evergreen", "cross solstice",
+            "silver tipped hearth", "silver tipped evergreen", "silver tipped solstice", "albino hearth", "albino evergreen", "grey yule cat", "melanistic yule cat", "albino yule cat",
         ];
 
         // the words for a coat that the names lack: `blue` is the game's short name of `Common Blue` (the snow goose's blue phase, its only coat of that name); `halloween` is any coat
         // the game's Halloween 2026 event gives an animal (each species there has its own, and no animal has one of them outside the event), and also an animal its hunt's event possesses
         // without one (<see cref="Kill.Possessed"/>)
         public static readonly long[] Halloween = [43, 44, 45, 46, 47, 48, 54, 55, 56, 57, 58, 59, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82];
-        static readonly (string Word, long[] Ids)[] CoatWords = [("blue", [23]), ("halloween", Halloween)];
+        static readonly (string Word, long[] Ids)[] CoatWords = [("blue", [23]), ("halloween", Halloween), ("hearth", [87, 98, 101, 104, 107]), ("evergreen", [88, 99, 102, 105, 108]), ("solstice", [89, 100, 103, 106])];
 
         // a species' coats that the titles tell apart and the game does not: the Grey Wolf's (36) four common coats are all `Common`; by their colour 0 is grey (the title's
         // `common`), 1 and 42 (black and tan) dark and 3 brown

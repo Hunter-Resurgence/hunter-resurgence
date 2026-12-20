@@ -239,7 +239,7 @@ public class EventCampaignTests : StateTestBase
         while (ethical.Count <= 18) ethical.Add(new JsonArray());
         ethical[18] = new JsonArray(1);
         state = New(facts: shipped, season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())), connect: connect);
-        foreach (var coat in new long[] { 0, 2, 5, 16, 83, 84, 85, 86, 90 })
+        foreach (var coat in new long[] { 0, 2, 5, 16, 83, 84, 85, 86, 90, 95, 96, 97 })
             Hogs(A, 1, species: 18, coat: coat);
         Hogs(A, 3, species: 18, coat: 14);  // the red nose does not spawn
         Hogs(A, 3, species: 8, coat: 83);  // another species
@@ -248,7 +248,7 @@ public class EventCampaignTests : StateTestBase
         HogHitWith(A, 1, species: 18, coat: 0);  // the species' own list permits it: counts
         HogHitWith(A, 99999, species: 18, coat: 0);  // ammunition outside the species' list: disqualified
         var campaign = Campaign();
-        Eq("[15, 250, 15, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
+        Eq("[18, 253, 15, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
         Eq("[250, 600, 1200, 2000, 3000]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["min"]!.DeepClone())]));
         Eq("[150, 300, 450, 650, 900]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["em"]!.DeepClone())]));
         state.Clock = () => End;

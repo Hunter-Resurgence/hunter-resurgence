@@ -61,6 +61,9 @@ public class FactsTests
                 Assert.Null(facts.Proves(System.Text.Json.Nodes.JsonValue.Create(species), System.Text.Json.Nodes.JsonValue.Create(coat), out _));
         }
         Assert.Equal(["midnight", "nordic", "frost", "royal", "hearth", "evergreen", "solstice", "clarice", "rime", "snowy_spruce"], coats.Select(c => facts.Textures[(int)c]));
+        // the rare Christmas looks (95 to 111) are named too, each with a label that is the game's name of the coat, which the missions match
+        foreach (var coat in Enumerable.Range(95, 17))
+            Assert.Equal(State.CoatName(coat), ((string)facts.Labels["animal_texture_" + facts.Textures[coat]]!).ToLowerInvariant());
         Assert.Equal(["Clarice", "Rime", "Snowy Spruce"], new[] { 90, 92, 94 }.Select(c => (string)facts.Labels["animal_texture_" + facts.Textures[c]]!));
     }
 
