@@ -38,6 +38,46 @@ public sealed class ClientCopiesTests : IDisposable
     public void OnlyACopyThatIsExitingOrAWindowlessHelperWindowsWillNotEndIsStuck(string? commandLine, bool window, uint? exit, bool denied, bool stuck) =>
         Assert.Equal(stuck, Copy(commandLine, window, exit, denied).Stuck);
 
+    // #1999: a helper whose game is gone is stuck (no reason to refuse); the flag changes nothing for a copy with a window or for the main process
+    [Theory]
+    [InlineData(Helper, false, true)]
+    [InlineData(Helper, true, false)] // a window: someone's running game
+    [InlineData(Main, false, false)] // the game's main process never is an orphan, never ignored
+    public void AnOrphanedHelperWithoutAWindowIsStuckAndNothingElseIs(string commandLine, bool window, bool stuck) =>
+        Assert.Equal(stuck, (Copy(commandLine, window) with { Orphan = true }).Stuck);
+
+    // #1999: the leftover helper of a game that quit does not refuse a start, nor the update; the launcher ends it, alone, and says so. The same helper with its parent alive is another's game still running: it blocks, and is left alone (#1812)
+    [Fact]
+    public async Task ALeftOverHelperWhoseGameIsGoneIsEndedAndNeverBlocksButOneWithItsGameRunningDoes()
+    {
+        var game = Probe();
+        var helper = Probe();
+        using var parent = Process.Start(new ProcessStartInfo(game.Exe, $"/c \"\"{helper.Exe}\" /c set /p x= ^& rem --type=gpu-process\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        // the helper has to be named like the game exe for the copy check: read the probe it started by its own exe name
+        var log = new LogLines();
+        ClientCopy? copy = null;
+        for (var tries = 0; tries < 100 && copy is null; tries++)
+        {
+            copy = ClientCopies.Read(helper.Exe).FirstOrDefault(c => c.Type == "gpu-process");
+            if (copy is null) await Task.Delay(100);
+        }
+        Assert.NotNull(copy);
+        Assert.False(copy.Orphan, "its parent still runs");
+        Assert.True(GameFiles.ClientBlocks(helper.Exe, log, own: []));
+        Assert.Empty(log.Seen.Where(l => l.StartsWith("Ending the leftover helper")));
+
+        parent.Kill(); // not the tree: the helper stays, as after a game that quit
+        Assert.True(parent.WaitForExit(10000));
+        copy = Assert.Single(ClientCopies.Read(helper.Exe));
+        Assert.True(copy is { Orphan: true, Stuck: true }, copy.ToString());
+        Assert.False(GameFiles.ClientBlocks(helper.Exe, log)); // a question that ends nothing: not counted, not ended
+        Assert.NotNull(ClientCopies.Read(helper.Exe).SingleOrDefault());
+
+        Assert.False(GameFiles.ClientBlocks(helper.Exe, log, own: []));
+        Assert.Single(log.Seen, l => l.StartsWith("Ending the leftover helper of a game that quit") && l.Contains($"pid {copy.Id} (orphaned helper gpu-process"));
+        Assert.Empty(ClientCopies.Read(helper.Exe));
+    }
+
     [Fact]
     public void AStartIsRefusedByAnyCopyThatIsNotStuckAndNeverByNone()
     {

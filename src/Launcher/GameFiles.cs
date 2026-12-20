@@ -81,7 +81,7 @@ public static class GameFiles
     public static bool ClientBlocks(string? clientExe, ILogger? log = null, Func<int, bool>? endDenied = null, TimeSpan? reporterAge = null, IReadOnlyCollection<int>? own = null)
     {
         if (!ClientRunning(clientExe)) return false;
-        var asked = Task.Run(() => ClientBlocksAsync(clientExe!, log, endDenied, reporterAge ?? ReporterAge, own ?? []));
+        var asked = Task.Run(() => ClientBlocksAsync(clientExe!, log, endDenied, reporterAge ?? ReporterAge, own));
         // the WMI queries (their connecting is not covered by their own timeout) and a held client's grace run on a pool thread: a service that hangs must not freeze the caller. No answer in time: the game blocks, as before this check existed
         if (asked.Wait(ClientBlocksWithin)) return asked.Result;
         log?.LogWarning("The client check had no answer after {Seconds} s: the game is taken as running", (int)ClientBlocksWithin.TotalSeconds);
@@ -94,11 +94,18 @@ public static class GameFiles
     /// <summary><see cref="ClientBlocks"/> for the configured client exe, logging to launcher.log: the launcher's own questions (update now?) ask it too.</summary>
     internal static bool ClientBlocksNow() => ClientBlocks(Settings.Load().ClientExe, LauncherLog.Default.CreateLogger(typeof(GameFiles).FullName!), own: GameOwner.Launcher.Ids);
 
-    static async Task<bool> ClientBlocksAsync(string clientExe, ILogger? log, Func<int, bool>? endDenied, TimeSpan reporterAge, IReadOnlyCollection<int> own)
+    static async Task<bool> ClientBlocksAsync(string clientExe, ILogger? log, Func<int, bool>? endDenied, TimeSpan reporterAge, IReadOnlyCollection<int>? own)
     {
-        if (await EndHeldByErrorReportingAsync(own, TimeSpan.FromSeconds(3), log, reporterAge) is { Count: > 0 } ended)
+        if (await EndHeldByErrorReportingAsync(own ?? [], TimeSpan.FromSeconds(3), log, reporterAge) is { Count: > 0 } ended)
             log?.LogWarning("The client was held by Windows' error reporting, a crashed game: ended pid {Ended}", string.Join(", ", ended));
         var left = ClientCopies.Read(clientExe, endDenied: endDenied);
+        // #1999: a helper whose game is gone belongs to no game: ended alone (its grace lets one still winding down go by itself; never for a read-only question, own null), and no longer counted
+        if (own is not null && left.Where(c => c.Orphan && !c.Exiting && !c.EndDenied).ToArray() is { Length: > 0 } orphans)
+        {
+            log?.LogInformation("Ending the leftover helper of a game that quit: {Copies}", ClientCopies.Describe(orphans));
+            await StopCopiesAsync(orphans, TimeSpan.FromSeconds(3), log);
+            left = [.. left.Where(c => !orphans.Contains(c))];
+        }
         var blocking = ClientCopies.Blocking(left);
         // once per set of copies: the update poll asks every 10 s
         var key = blocking || left.Count == 0 ? null : string.Join(',', left.Select(c => c.Id).Order());
