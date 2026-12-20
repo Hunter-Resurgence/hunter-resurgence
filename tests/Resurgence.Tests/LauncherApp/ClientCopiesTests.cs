@@ -38,6 +38,107 @@ public sealed class ClientCopiesTests : IDisposable
     public void OnlyACopyThatIsExitingOrAWindowlessHelperWindowsWillNotEndIsStuck(string? commandLine, bool window, uint? exit, bool denied, bool stuck) =>
         Assert.Equal(stuck, Copy(commandLine, window, exit, denied).Stuck);
 
+    // #1999: a helper whose game is gone is stuck (no reason to refuse); the flag changes nothing for a copy with a window or for the main process
+    [Theory]
+    [InlineData(Helper, false, true)]
+    [InlineData(Helper, true, false)] // a window: someone's running game
+    [InlineData(Main, false, false)] // the game's main process never is an orphan, never ignored
+    public void AnOrphanedHelperWithoutAWindowIsStuckAndNothingElseIs(string commandLine, bool window, bool stuck) =>
+        Assert.Equal(stuck, (Copy(commandLine, window) with { Orphan = true }).Stuck);
+
+    // a stand-in game (same exe name as the stand-in helper, in another folder) that starts a child with the given switch; the child outlives it when the test kills only the game
+    (Process Game, ProbeProcess Child) GameWithChild(string childSwitch)
+    {
+        var child = Probe();
+        var game = new ProbeProcess(child.Name, Path.Combine(Path.GetDirectoryName(child.Exe)!, "game"));
+        probes.Add(game);
+        // the switch travels in the environment: the game's own command line must not hold it, or the game would read as a helper too
+        var info = new ProcessStartInfo(game.Exe, $"/c \"\"{child.Exe}\" /c set /p x= ^& rem %SW%\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true };
+        info.Environment["SW"] = childSwitch;
+        var parent = Process.Start(info)!;
+        return (parent, child);
+    }
+
+    static async Task<ClientCopy> WaitForChild(string exe, int parent)
+    {
+        for (var tries = 0; tries < 100; tries++)
+        {
+            if (ClientCopies.Read(exe).FirstOrDefault(c => c.Parent == parent) is { } c) return c;
+            await Task.Delay(100);
+        }
+        throw new TimeoutException("the child did not start");
+    }
+
+    // #1999: the leftover helper of a game that quit does not refuse a start, nor the update; the launcher ends it, alone, and says so. The same helper with its parent alive is another's game still running: it blocks, and is left alone (#1812)
+    [Fact]
+    public async Task ALeftOverHelperWhoseGameIsGoneIsEndedAndNeverBlocksButOneWithItsGameRunningDoes()
+    {
+        var (parent, helper) = GameWithChild("--type=gpu-process");
+        using var _ = parent;
+        var log = new LogLines();
+        var copy = await WaitForChild(helper.Exe, parent.Id);
+        Assert.False(copy.Orphan, "its parent still runs");
+        Assert.True(GameFiles.ClientBlocks(helper.Exe, log, own: []));
+        Assert.DoesNotContain(log.Seen, l => l.StartsWith("Ending the leftover helper"));
+
+        parent.Kill(); // not the tree: the helper stays, as after a game that quit
+        Assert.True(parent.WaitForExit(10000));
+        copy = Assert.Single(ClientCopies.Read(helper.Exe));
+        Assert.True(copy is { Orphan: true, Stuck: true }, copy.ToString());
+        Assert.False(GameFiles.ClientBlocks(helper.Exe, log)); // no list of own games: a read-only question, not counted, not ended
+        Assert.Single(ClientCopies.Read(helper.Exe));
+
+        Assert.False(GameFiles.ClientBlocks(helper.Exe, log, own: []));
+        Assert.Single(log.Seen, l => l.StartsWith("Ending the leftover helper of a game that quit") && l.Contains($"pid {copy.Id} (orphaned helper gpu-process"));
+        Assert.DoesNotContain(log.Seen, l => l.StartsWith("Close the game"));
+        for (var tries = 0; tries < 50 && ClientCopies.Read(helper.Exe).Count > 0; tries++) await Task.Delay(100);
+        Assert.Empty(ClientCopies.Read(helper.Exe));
+    }
+
+    // #1999: only a helper is ever an orphan: a game process (no --type=) whose parent died, with no window, still blocks and is never ended
+    [Fact]
+    public async Task AGameProcessWhoseParentDiedIsNeverEndedAndStillBlocks()
+    {
+        var (parent, child) = GameWithChild("-nosentry");
+        using var _ = parent;
+        var copy = await WaitForChild(child.Exe, parent.Id);
+        parent.Kill();
+        Assert.True(parent.WaitForExit(10000));
+        copy = Assert.Single(ClientCopies.Read(child.Exe));
+        Assert.True(copy is { Type: null, Orphan: false, Stuck: false }, copy.ToString());
+        var log = new LogLines();
+
+        Assert.True(GameFiles.ClientBlocks(child.Exe, log, own: []));
+
+        Assert.DoesNotContain(log.Seen, l => l.Contains("Ending"));
+        Assert.Single(ClientCopies.Read(child.Exe));
+    }
+
+    // #1999: the parent is judged without a clock: id free, exited, or another program under that id = gone; the same name or an unreadable parent = alive
+    [Theory]
+    [InlineData("client", false)] // the game itself
+    [InlineData("CLIENT", false)]
+    [InlineData("explorer", true)] // the id went to another program
+    [InlineData(null, true)] // exited
+    public void AParentIsGoneWhenItsIdIsFreeExitedOrNowAnotherProgram(string? name, bool gone) =>
+        Assert.Equal(gone, ClientCopies.ParentGone(40, "client", _ => name));
+
+    [Fact]
+    public void AFreeParentIdIsGoneAndAParentThatCannotBeReadIsAlive()
+    {
+        Assert.True(ClientCopies.ParentGone(40, "client", _ => throw new ArgumentException("no such process")));
+        Assert.False(ClientCopies.ParentGone(40, "client", _ => throw new System.ComponentModel.Win32Exception(5)));
+        Assert.False(ClientCopies.ParentGone(40, "client", _ => throw new InvalidOperationException()));
+        Assert.False(ClientCopies.ParentGone(0, "client", _ => null)); // no parent id given: not known to be gone
+    }
+
+    [Fact]
+    public void ACopyReadByIdAloneIsNeverAnOrphan()
+    {
+        // its start could not be read (#1829): what is known of its parent is no proof
+        Assert.False((Copy(Helper) with { ByIdOnly = true }).Orphan);
+    }
+
     [Fact]
     public void AStartIsRefusedByAnyCopyThatIsNotStuckAndNeverByNone()
     {
@@ -140,7 +241,7 @@ public sealed class ClientCopiesTests : IDisposable
         Assert.False(h.HasWindow);
         Assert.False(h.Exiting);
         Assert.False(h.EndDenied); // the launcher's own child: it can end it
-        Assert.False(h.Stuck);
+        Assert.True(h.Orphan && h.Stuck); // its parent is the test host: another program than the game (#1999)
         Assert.Null(Assert.Single(copies, c => c.Id == main.Id).Type);
         Assert.True(ClientCopies.Blocking(copies));
         Assert.Empty(ClientCopies.Read(null));
@@ -180,7 +281,7 @@ public sealed class ClientCopiesTests : IDisposable
             Assert.True(copy is { Type: "gpu-process", EndDenied: true, HasWindow: false, Stuck: true } && !copy.Exiting, copy.ToString());
             Assert.True(GameFiles.ClientRunning(probe.Exe)); // Windows lists it: this is what refused every Play
             Assert.False(GameFiles.ClientBlocks(probe.Exe, log, denied));
-            Assert.Single(log.Seen, l => l.StartsWith("Only copies of the game that cannot keep it from starting are left") && l.Contains($"pid {stuck.Id} (helper gpu-process, parent {Environment.ProcessId}, cannot be ended: access denied)"));
+            Assert.Single(log.Seen, l => l.StartsWith("Only copies of the game that cannot keep it from starting are left") && l.Contains($"pid {stuck.Id} (orphaned helper gpu-process, parent {Environment.ProcessId}, cannot be ended: access denied)"));
 
             // Play: no 20 s wait, no left-over refusal; the game it would start (a stand-in: the exe is not the game) then runs beside the stuck copy
             var started = new List<ProcessStartInfo>();
