@@ -45,6 +45,6 @@ public sealed record ServerCompetitionOwn(int Rank, double Value);
 public sealed record ServerCompetitionRow(int Rank, string Handle, string? Avatar, double Value, long Kill, long Ts);
 
 /// <summary>A competition of the event panel's <c>competitions</c>: <c>Top</c> is up to three rows of a running one, empty for an upcoming one.</summary>
-public sealed record ServerEventCompetition(long Id, string Name, string State, long From, long Until, string Metric, string? Order, ServerCompetitionOwn? Own, ServerEventTop[]? Top);
+public sealed record ServerEventCompetition(long Id, string Name, string State, long From, long Until, string Metric, string? Order, ServerCompetitionOwn? Own, ServerEventTop[]? Top, ServerCompetitionPrize[]? Prizes = null, string? Animal = null);
 
 public sealed record ServerEventTop(int Rank, string Handle, string? Avatar, double Value);

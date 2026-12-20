@@ -48,7 +48,8 @@ public sealed class ServerSeasonalEventsService(HttpClient http, ServerCookie co
         var format = CompetitionValue.Formatter(c.Metric, (c.Top ?? []).Select(t => t.Value).Concat(c.Own is { } own ? [own.Value] : []));
         return new(c.Id, c.Name, c.State == "running", DateTimeOffset.FromUnixTimeSeconds(c.From), DateTimeOffset.FromUnixTimeSeconds(c.Until),
             c.Own is { } o ? new Standing(o.Rank, format(o.Value)) : null,
-            [.. (c.Top ?? []).Select(t => new EventTop(t.Rank, t.Handle, Avatars.Slot(t.Avatar), format(t.Value)))]);
+            [.. (c.Top ?? []).Select(t => new EventTop(t.Rank, t.Handle, Avatars.Slot(t.Avatar), format(t.Value)))],
+            [.. (c.Prizes ?? []).Select(p => new EventPrize(p.Place, p.Em, p.Gm, p.Trophy))], c.Animal, c.Metric, c.Order ?? "highest");
     }
 
     async Task<EventPanelData?> ReadPanel()
