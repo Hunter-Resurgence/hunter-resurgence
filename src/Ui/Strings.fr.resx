@@ -1253,7 +1253,7 @@
   <data name="Prof.GalleryReady" xml:space="preserve"><value>Votre galerie est prête à être téléchargée !</value></data>
   <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Merci de ne pas fermer cette fenêtre</value></data>
   <data name="Prof.GalleryDelete" xml:space="preserve"><value>Voulez-vous vraiment supprimer cette image ? Cette action est irréversible !</value></data>
-  <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Abattu par {0}</value></data>
+  <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Prélevé par {0}</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Niveau :</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Compétences</value></data>
   <data name="Prof.DogNoSkills" xml:space="preserve"><value>Ce chien n’a pas encore débloqué de compétences.</value></data>
@@ -2168,7 +2168,7 @@
   <data name="Sheet.statistics_trophy_integrity" xml:space="preserve"><value>Intégrité du trophée :</value></data>
   <data name="Sheet.score_locality" xml:space="preserve"><value>Lieu du tir du joueur :</value></data>
   <data name="Sheet.statistics_weapon_stats_column_shots" xml:space="preserve"><value>Tirs :</value></data>
-  <data name="Sheet.score_harvest_time" xml:space="preserve"><value>Date de l'abattage :</value></data>
+  <data name="Sheet.score_harvest_time" xml:space="preserve"><value>Date du prélèvement :</value></data>
   <data name="Sheet.score_hunter" xml:space="preserve"><value>Chasseur :</value></data>
   <data name="Sheet.statistics_harvest_value" xml:space="preserve"><value>Valeur du prélèvement :</value></data>
   <data name="Sheet.trophy_shot" xml:space="preserve"><value>Photo du trophée</value></data>
