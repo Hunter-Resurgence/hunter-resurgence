@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Zobrazit značku serveru</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Obnovit výchozí</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kartu se nepodařilo uložit nebo stáhnout. Zkuste to prosím znovu.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Všechny šance</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Všech {0} soutěží</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Všechny mapy</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Všech {0} úkolů</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Zvláštní zvířata žijí na mapách události. Šance se počítá z jedinců daného druhu.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>1 z {0}</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>asi 1 z {0}</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Celá událost</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Také dar pro komunitu při {0} dárcích</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Dary komunity</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} splněných úkolů · skrýt</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} splněných úkolů · zobrazit</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Vyplácí se jen nejvyšší dosažený stupeň, ne součet stupňů.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Probíhající soutěže</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Mise {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampaň</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Moje událost</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>zatím nic</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Dárky</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Odměna nyní</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} z {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Otevřít v obchodě</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>předměty</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Odměna nyní: {0} em$ · jen nejvyšší stupeň</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Nastavení</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Předměty události, dokud trvá.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Zvířata</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampaň a dárky</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Přehled</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Obchod</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>Stupeň {0}</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Odměny podle stupňů</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} do dalšího stupně</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Kde lovit</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Půlnoční</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Severský</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Mráz</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Královský</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Běžný</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Srst Clarice</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Nahrazuje všechny losy na svých mapách</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Nahrazuje všechny srnce na svých mapách</value></data>
 </root>

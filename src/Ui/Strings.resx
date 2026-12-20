@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Show the server mark</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Reset to default</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>The card could not be saved or downloaded. Please try again.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>All chances</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>All {0} competitions</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>All maps</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>All {0} objectives</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Special animals live on the event's maps. A chance counts the animals of that kind.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>1 in {0}</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>about 1 in {0}</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Whole event</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Also a community gift at {0} presents</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Community gifts</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} objectives done · hide</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} objectives done · show</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Only the highest tier reached is paid, not the sum of the tiers.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Live competitions</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Mission {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Campaign</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>My event</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>none yet</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Presents</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Reward now</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Open in the store</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>items</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Reward now: {0} em$ · highest tier only</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Setting</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Items of the event, for as long as it runs.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Animals</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Campaign &amp; presents</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Overview</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Store</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>Tier {0}</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Rewards by tier</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} to the next tier</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Where to hunt</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnight</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordic</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Frost</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Royal</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Common</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice coat</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Replaces every moose on its maps</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Replaces every roe deer on its maps</value></data>
 </root>

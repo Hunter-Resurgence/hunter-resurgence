@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Pokaži znak strežnika</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Ponastavi na privzeto</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kartice ni bilo mogoče shraniti ali prenesti. Poskusi znova.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Vse možnosti</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Vseh {0} tekmovanj</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Vsi zemljevidi</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Vseh {0} ciljev</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Posebne živali živijo na zemljevidih dogodka. Možnost velja za živali te vrste.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>1 od {0}</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>okoli 1 od {0}</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Cel dogodek</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Tudi skupnostno darilo pri {0} darilih</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Darila skupnosti</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} opravljenih ciljev · skrij</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} opravljenih ciljev · pokaži</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Izplača se le najvišja dosežena stopnja, ne vsota stopenj.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Tekmovanja v teku</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Naloga {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Moj dogodek</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>še ni</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Darila</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Nagrada zdaj</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} od {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Odpri v trgovini</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>predmeti</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Nagrada zdaj: {0} em$ · samo najvišja stopnja</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Nastavitev</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Predmeti dogodka, dokler traja.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Živali</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanja in darila</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Pregled</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Trgovina</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>Stopnja {0}</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Nagrade po stopnjah</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} do naslednje stopnje</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Kje loviti</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Polnoč</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordijski</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Slana</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Kraljevski</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Navaden</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Dlaka Clarice</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Nadomesti vse losose na svojih zemljevidih</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Nadomesti vse srnjake na svojih zemljevidih</value></data>
 </root>

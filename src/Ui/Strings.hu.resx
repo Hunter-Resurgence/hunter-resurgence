@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Szervermárka megjelenítése</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Alaphelyzet</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>A kártyát nem sikerült elmenteni vagy letölteni. Próbáld újra.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Minden esély</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Mind a(z) {0} verseny</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Minden térkép</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Mind a(z) {0} cél</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Különleges állatok élnek az esemény térképein. Az esély az adott faj egyedeire vonatkozik.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>{0}-ből 1</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>kb. {0}-ből 1</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Az egész esemény</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Közösségi ajándék is {0} ajándéknál</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Közösségi ajándékok</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} cél kész · elrejtés</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} cél kész · mutatás</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Csak a legmagasabb elért szint jár, nem a szintek összege.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Zajló versenyek</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>{0}. küldetés</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampány</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Az eseményem</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>még nincs</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Ajándékok</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Jelenlegi jutalom</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Megnyitás az áruházban</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>tárgy</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Jelenlegi jutalom: {0} em$ · csak a legmagasabb szint</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Beállítás</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Az esemény tárgyai, amíg tart.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Állatok</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampány és ajándékok</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Áttekintés</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Áruház</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>{0}. szint</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Jutalmak szintenként</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} a következő szintig</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Hol vadásszunk</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Éjfél</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Északi</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Dér</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Királyi</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Szokásos</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-bunda</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Minden jávorszarvast leváltja a térképein</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Minden őzet leváltja a térképein</value></data>
 </root>

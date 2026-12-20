@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Sunucu işaretini göster</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Varsayılana sıfırla</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kart kaydedilemedi veya indirilemedi. Lütfen tekrar dene.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Tüm şanslar</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Tüm {0} yarışma</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Tüm haritalar</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Tüm {0} hedef</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Etkinliğin haritalarında özel hayvanlar yaşar. Şans, o türdeki hayvanlar için geçerlidir.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>{0} içinde 1</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>yaklaşık {0} içinde 1</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Tüm etkinlik</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>{0} hediyede ayrıca bir topluluk hediyesi</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Topluluk hediyeleri</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} hedef tamam · gizle</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} hedef tamam · göster</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Yalnızca ulaşılan en yüksek kademe ödenir, kademelerin toplamı değil.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Süren yarışmalar</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Görev {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanya</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Etkinliğim</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>henüz yok</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Hediyeler</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Şimdiki ödül</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Mağazada aç</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>eşya</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Şimdiki ödül: {0} em$ · yalnızca en yüksek kademe</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Ayar</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Etkinliğin eşyaları, sürdüğü müddetçe.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Hayvanlar</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanya ve hediyeler</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Genel bakış</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Mağaza</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>Kademe {0}</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Kademe ödülleri</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>Sonraki kademeye {0}</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Nerede avlanılır</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Gece yarısı</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Kuzey</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Kırağı</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Kraliyet</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Sıradan</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice tüyü</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Haritalarındaki tüm geyikleri değiştirir</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Haritalarındaki tüm karacaları değiştirir</value></data>
 </root>

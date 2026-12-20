@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Vis servermærket</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Nulstil til standard</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kortet kunne ikke gemmes eller downloades. Prøv igen.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Alle chancer</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Alle {0} konkurrencer</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Alle kort</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Alle {0} mål</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Særlige dyr lever på begivenhedens kort. En chance gælder dyrene af den art.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>1 af {0}</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>ca. 1 af {0}</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Hele begivenheden</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Også en fællesgave ved {0} gaver</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Fællesgaver</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} mål klaret · skjul</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} mål klaret · vis</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Kun det højeste opnåede trin udbetales, ikke summen af trinene.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Igangværende konkurrencer</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Mission {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampagne</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Min begivenhed</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>endnu intet</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Gaver</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Belønning nu</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} af {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Åbn i butikken</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>genstande</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Belønning nu: {0} em$ · kun højeste trin</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Indstilling</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Begivenhedens genstande, så længe den varer.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Dyr</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampagne og gaver</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Oversigt</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Butik</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>Trin {0}</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Belønninger pr. trin</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} til næste trin</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Hvor man jager</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnat</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordisk</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Frost</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Kongelig</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Almindelig</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-pels</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Erstatter alle elge på sine kort</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Erstatter alle rådyr på sine kort</value></data>
 </root>

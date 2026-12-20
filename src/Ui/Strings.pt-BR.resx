@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Mostrar a marca do servidor</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Restaurar padrão</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Não foi possível salvar ou baixar o cartão. Tente novamente.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Todas as chances</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Todas as {0} competições</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Todos os mapas</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Todos os {0} objetivos</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Animais especiais vivem nos mapas do evento. Cada chance vale para os animais dessa espécie.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>1 em {0}</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>cerca de 1 em {0}</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Evento inteiro</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Também um presente da comunidade com {0} presentes</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Presentes da comunidade</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} objetivos concluídos · ocultar</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} objetivos concluídos · mostrar</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Só o nível mais alto atingido é pago, não a soma dos níveis.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Competições em andamento</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Missão {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Campanha</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Meu evento</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>ainda nenhuma</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Presentes</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Recompensa agora</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} de {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Abrir na loja</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>itens</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Recompensa agora: {0} em$ · só o nível mais alto</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Configuração</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Os itens do evento, enquanto durar.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Animais</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Campanha e presentes</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Visão geral</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Loja</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>Nível {0}</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Recompensas por nível</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} para o próximo nível</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Onde caçar</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Meia-noite</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nórdico</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Geada</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Real</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Comum</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Pelagem Clarice</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Substitui todos os alces dos seus mapas</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Substitui todos os corços dos seus mapas</value></data>
 </root>

@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Показывать знак сервера</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Сбросить по умолчанию</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Не удалось сохранить или скачать карточку. Попробуйте ещё раз.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Все шансы</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Все конкурсы ({0})</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Все карты</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Все цели ({0})</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>На картах события живут особые животные. Шанс относится к животным этого вида.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>1 из {0}</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>около 1 из {0}</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Всё событие</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Также подарок сообщества при {0} подарках</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Подарки сообщества</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>Выполнено целей: {0} · скрыть</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>Выполнено целей: {0} · показать</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Выплачивается только высший достигнутый уровень, а не сумма уровней.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Идущие конкурсы</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Миссия {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Кампания</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Моё событие</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>пока нет</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Подарки</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Награда сейчас</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} из {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Открыть в магазине</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>предметы</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Награда сейчас: {0} em$ · только высший уровень</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Настройка</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Предметы события, пока оно идёт.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Животные</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Кампания и подарки</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Обзор</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Магазин</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>Уровень {0}</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Награды по уровням</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} до следующего уровня</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Где охотиться</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Полночь</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Северный</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Иней</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Королевский</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Обычный</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Окрас Кларис</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Заменяет всех лосей на своих картах</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Заменяет всех косуль на своих картах</value></data>
 </root>

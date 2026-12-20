@@ -2389,4 +2389,46 @@
   <data name="Card.Mark" xml:space="preserve"><value>Näytä palvelimen tunnus</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Palauta oletus</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Korttia ei voitu tallentaa tai ladata. Yritä uudelleen.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Kaikki todennäköisyydet</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Kaikki {0} kilpailua</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Kaikki kartat</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Kaikki {0} tavoitetta</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Erikoiseläimiä elää tapahtuman kartoilla. Todennäköisyys koskee kyseisen lajin eläimiä.</value></data>
+  <data name="Events.Chance" xml:space="preserve"><value>1 / {0}</value></data>
+  <data name="Events.ChanceAbout" xml:space="preserve"><value>noin 1 / {0}</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Koko tapahtuma</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Myös yhteisön lahja {0} lahjalla</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Yhteisön lahjat</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} tavoitetta tehty · piilota</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} tavoitetta tehty · näytä</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Maksetaan vain korkein saavutettu taso, ei tasojen summaa.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Käynnissä olevat kilpailut</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Tehtävä {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Oma tapahtumani</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>ei vielä</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Lahjat</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Palkinto nyt</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Avaa kaupassa</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>esinettä</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Palkinto nyt: {0} em$ · vain korkein taso</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Asetus</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Tapahtuman esineet niin kauan kuin se kestää.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Eläimet</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanja ja lahjat</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Yleiskatsaus</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Kauppa</value></data>
+  <data name="Events.Tier" xml:space="preserve"><value>Taso {0}</value></data>
+  <data name="Events.Tiers" xml:space="preserve"><value>Palkinnot tasoittain</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} seuraavaan tasoon</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Missä metsästää</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Keskiyö</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Pohjoinen</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Halla</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Kuninkaallinen</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Tavallinen</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-turkki</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Korvaa kaikki hirvet kartoillaan</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Korvaa kaikki metsäkauriit kartoillaan</value></data>
 </root>
