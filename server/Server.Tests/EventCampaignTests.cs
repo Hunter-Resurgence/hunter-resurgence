@@ -232,7 +232,7 @@ public class EventCampaignTests : StateTestBase
            new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => (JsonNode?)((string)t!["image"]!).Replace("halloween_2026_campaign_", ""))]));
     }
 
-    // the shipped Christmas entry (#1978): every reindeer the event spawns (the cow 0, the rare 2, 5 and 16, the winter coats 83 to 86, Clarice 90), no `ethical` rule, tiers 100 to 1,000 at divisor 20
+    // the shipped Christmas entry (#1978): every reindeer the event spawns (the cow 0, the rare 2, 5 and 16, the winter coats 83 to 86, Clarice 90), no `ethical` rule, tiers 1,000 to 11,000 at divisor 20
     [Fact]
     public void TestTheShippedChristmasCampaignCountsEveryReindeerOfTheEventAndPaysTheTiers()
     {
@@ -247,15 +247,15 @@ public class EventCampaignTests : StateTestBase
         Hogs(A, 3, species: 18, coat: 14);  // the red nose does not spawn
         Hogs(A, 3, species: 8, coat: 83);  // another species
         Hogs(A, 5, species: 18, coat: 90);
-        Hogs(B, 235, species: 18, coat: 90);
+        Hogs(B, 985, species: 18, coat: 90);
         HogHitWith(A, 1, species: 18, coat: 0);  // the species' own list permits it: counts
         HogHitWith(A, 99999, species: 18, coat: 0);  // ammunition outside the species' list: disqualified
         var campaign = Campaign();
-        Eq("[18, 253, 15, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
-        Eq("[250, 600, 1200, 2000, 3000]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["min"]!.DeepClone())]));
+        Eq("[18, 1003, 15, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
+        Eq("[1000, 2500, 4500, 7500, 11000]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["min"]!.DeepClone())]));
         Eq("[150, 300, 450, 650, 900]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["em"]!.DeepClone())]));
         state.Clock = () => End;
-        Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 250: tier 1 only
+        Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 1003: tier 1 only
     }
 
     // a nosed rare bull (coat 95) is a campaign reindeer: its harvest raises the player's count
