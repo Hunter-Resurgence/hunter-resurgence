@@ -225,7 +225,7 @@ impl SpeciesSlots {
             ));
         }
         let table = page.wrapping_add(TABLE as u32);
-        out.push((self.trophy[0], d(table + 4 * n as u32).to_vec()));
+        out.push((self.trophy[0], d(table.wrapping_add(4 * n as u32)).to_vec()));
         out.push((self.trophy[1], vec![n as u8]));
         out.push((self.dog[0], d(table).to_vec()));
         out.push((self.dog[1], vec![n as u8]));
@@ -425,46 +425,53 @@ mod tests {
 
     #[test]
     fn the_pose_menu_names_each_clone_by_its_kin_and_the_dog_tracks_keep_the_new_names() {
-        let mut g = game(&KNOWN, IMAGE);
-        assert_eq!(Ok(()), KNOWN.apply(&mut g));
-        let (page, bytes) = (g.writes[0].0, &g.writes[0].1);
-        let at = |w: u32| {
-            g.writes
-                .iter()
-                .find(|(a, _)| *a == IMAGE + w)
-                .unwrap()
-                .1
-                .clone()
-        };
-        let table = |w: u32| u32::from_le_bytes(at(w).try_into().unwrap()) - page;
-        let name = |t: u32, i: usize| {
-            let p = u32::from_le_bytes(bytes[t as usize + 4 * i..][..4].try_into().unwrap());
-            if p >= page {
-                let s = &bytes[(p - page) as usize..];
-                String::from_utf8(s[..s.iter().position(|&b| b == 0).unwrap()].to_vec()).unwrap()
-            } else {
-                OLD_NAMES[(p - IMAGE - STRINGS as u32) as usize / 32].to_string()
+        for page_at in [PAGE, 1_048_576] {
+            let mut g = game(&KNOWN, IMAGE);
+            g.page_at = page_at;
+            g.page_memory = vec![0; 8192];
+            assert_eq!(Ok(()), KNOWN.apply(&mut g));
+            assert_eq!(page_at, g.writes[0].0);
+            assert_eq!(20, g.writes.len());
+            let (page, bytes) = (g.writes[0].0, &g.writes[0].1);
+            let at = |w: u32| {
+                g.writes
+                    .iter()
+                    .find(|(a, _)| *a == IMAGE + w)
+                    .unwrap()
+                    .1
+                    .clone()
+            };
+            let table = |w: u32| u32::from_le_bytes(at(w).try_into().unwrap()) - page;
+            let name = |t: u32, i: usize| {
+                let p = u32::from_le_bytes(bytes[t as usize + 4 * i..][..4].try_into().unwrap());
+                if p.wrapping_sub(page) < bytes.len() as u32 {
+                    let s = &bytes[(p - page) as usize..];
+                    String::from_utf8(s[..s.iter().position(|&b| b == 0).unwrap()].to_vec())
+                        .unwrap()
+                } else {
+                    OLD_NAMES[(p - IMAGE - STRINGS as u32) as usize / 32].to_string()
+                }
+            };
+            let (poses, dogs) = (table(KNOWN.trophy[0]), table(KNOWN.dog[0]));
+            for (child, pose, dog) in [
+                (18, "REINDEER", "REINDEER"),
+                (61, "RESERVED_61", "RESERVED_61"),
+                (62, "REINDEER", "COMMUNITY_62"),
+                (63, "MOOSE", "COMMUNITY_63"),
+                (64, "ROE_DEER", "COMMUNITY_64"),
+            ] {
+                assert_eq!(
+                    (pose, dog),
+                    (name(poses, child).as_str(), name(dogs, child).as_str()),
+                    "{child}"
+                );
             }
-        };
-        let (poses, dogs) = (table(KNOWN.trophy[0]), table(KNOWN.dog[0]));
-        for (child, pose, dog) in [
-            (18, "REINDEER", "REINDEER"),
-            (61, "RESERVED_61", "RESERVED_61"),
-            (62, "REINDEER", "COMMUNITY_62"),
-            (63, "MOOSE", "COMMUNITY_63"),
-            (64, "ROE_DEER", "COMMUNITY_64"),
-        ] {
-            assert_eq!(
-                (pose, dog),
-                (name(poses, child).as_str(), name(dogs, child).as_str()),
-                "{child}"
-            );
         }
     }
 
     #[test]
     fn a_pose_kin_that_is_not_a_new_child_and_an_old_species_writes_nothing() {
-        for poses in [&[(18, 8)][..], &[(62, 61)], &[(65, 18)]] {
+        for poses in [&[(18, 8)][..], &[(62, 61)], &[(65, 18)], &[(61, 18)]] {
             let record = SpeciesSlots { poses, ..KNOWN };
             let mut g = game(&record, IMAGE);
             assert!(record.apply(&mut g).is_err(), "{poses:?}");
