@@ -131,34 +131,15 @@ public sealed partial class State
         : fetched || ImportedAvatarOf(read) is not null ? PhotoUrl(account, ImportedAvatar) : ListedAvatarUrl(DefaultAvatar);
 
     /// <summary>The avatar of an account as a page draws it: a URL on `site` (the website's) for the imported picture, the website's copy `<site>/images/avatars/256/<id>.png` for an avatar of the list
-    /// (the game host is the game's: a `game` reply, the in-game board pages, keeps it); null for anything else (an address that is none of the list), where the page shows its default. An own picture that is gone shows none.</summary>
+    /// (the game host is the game's: a `game` reply, the in-game board pages, keeps it); null for anything else (an address that is none of the list), where the page shows its default.
+    /// From the database alone, never a store call: a page or a game list draws one avatar per row, and a blocking bucket call each held a request thread per row (#2082: after a start, with every row
+    /// unknown, they starved the server for minutes). An own picture is stored before the address names it, and a reset or a replacement changes the address; a picture lost some other way shows as broken.</summary>
     public string? AvatarUrl(long account, string site, bool game = false)
     {
         if (Store.AvatarUrl(account) is not { Length: > 0 } url) return null;
-        if (OwnPictureName(account, url) is { } own)
-            return PictureThere(account, own) ? PhotoUrl(account, own, site) : null;
+        if (OwnPictureName(account, url) is { } own) return PhotoUrl(account, own, site);
         return new ItemCatalogue(items, avatars).AvatarId(url) is { } id ? game ? ListedAvatarUrl(id) : $"{site}/images/avatars/256/{id}.png" : null;
     }
-
-    readonly System.Collections.Concurrent.ConcurrentDictionary<(long Account, string Name), double> picturesSeen = new();
-
-    /// <summary>Whether the own picture `name` is in the store. A page draws one avatar per row, and a store call each would be a round trip each on an object store: a picture found is remembered for <see cref="PictureSeenFor"/>
-    /// (a reset and a replacement delete one and change the address, so a stale yes is for a picture lost some other way, shown as broken for that long); a missing one is asked again every time.</summary>
-    bool PictureThere(long account, string name)
-    {
-        var now = Clock();
-        if (picturesSeen.TryGetValue((account, name), out var at) && now - at < PictureSeenFor.TotalSeconds)
-            return true;
-        if (Photos.Stat(account, name) is null)
-        {
-            picturesSeen.TryRemove((account, name), out _);
-            return false;
-        }
-        picturesSeen[(account, name)] = now;
-        return true;
-    }
-
-    static readonly TimeSpan PictureSeenFor = TimeSpan.FromHours(4);  // the CDN keeps the same picture that long (docs/deploy.md, Cloudflare), so a store call per 10 minutes bought nothing
 
     /// <summary>The list's avatars the account can choose (key true: the free ones and those whose item it owns) and the others (key false: locked).</summary>
     ILookup<bool, (long Id, long? Item, string? Name)> AvatarsByUnlock(long account)

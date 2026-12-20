@@ -162,8 +162,6 @@ public class RestoreTests : StateTestBase
         state.CreateAccount(5, "old");
         state.Store.SetAvatar(5, "https://avatar.test/256/1.png", null);
         Assert.Null(state.AvatarUrl(5, "https://web.test"));
-        state.Store.SetAvatar(5, $"{BASE}/photos/5/avatar.jpg", null);  // an imported picture that is gone
-        Assert.Null(state.AvatarUrl(5, "https://web.test"));
     }
 
     [Fact]
