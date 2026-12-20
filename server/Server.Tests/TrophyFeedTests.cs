@@ -229,7 +229,7 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
-    public async Task RuleOneAnEventCoatAPlaceInTheTopAPersonalBestAndNothingElse()
+    public async Task RuleOneARareCoatAPlaceInTheTopAndNothingElse()
     {
         Feed(top: 1);
         // species 1's coat 77 is Halloween's possessed one (an event coat), its coat 2 is albino, its coat 0 is none of the rare ones
@@ -245,26 +245,6 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.Contains(texts, t => t.Contains("Rare coat: #77"));
         Assert.Contains(texts, t => t.Contains("Rare coat: Albino"));
         Assert.Equal(1, state.TrophySkips["not notable"]);
-    }
-
-    [Fact]
-    public async Task APersonalBestPostsAndAFirstHarvestOfASpeciesDoesNot()
-    {
-        Feed(top: 1);  // two hunters share the board: the second is under the top 1
-        Hunter(30, 1, Deer, "90.0000");  // the board's first place
-        Hunter(20, 2, Deer, "40.0000");  // its first harvest of the species
-        Shot(20, 2);
-        await Drain();
-        Assert.Equal(1, state.TrophySkips["not notable"]);
-        Hunter(20, 3, Deer, "30.0000", at: Now - 600);  // later and lower than the first: no best
-        Shot(20, 3);
-        await Drain();
-        Assert.Equal(2, state.TrophySkips["not notable"]);
-        Hunter(20, 4, Deer, "45.0000", at: Now - 300);  // beats the earlier ones
-        Shot(20, 4);
-        await Drain();
-        Assert.Equal("Personal best", Regex.Match((string)Only()["content"]!, "Personal best").Value);
-        Assert.DoesNotContain("board", (string)Only()["content"]!);
     }
 
     [Fact]
@@ -294,7 +274,6 @@ public class TrophyFeedTests : SeasonTestBase
         var content = (string)Only()["content"]!;
         Assert.Contains("Rare coat: Albino", content);
         Assert.Contains("#1 on the", content);
-        Assert.Contains("Personal best", content);
         Assert.Contains("score 80.0000", content);
     }
 
@@ -386,7 +365,7 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.Null(Settings.ParseTrophyFeed(null));
         Assert.Null(Settings.ParseTrophyFeed(JsonNode.Parse("{}")));
         var feed = Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}"}"""))!;
-        Assert.Equal((15, 100), ((int)feed["delay_minutes"]!, (int)feed["top"]!));
+        Assert.Equal((15, 25), ((int)feed["delay_minutes"]!, (int)feed["top"]!));
         Assert.Throws<InvalidDataException>(() => Settings.ParseTrophyFeed(JsonNode.Parse("""{"webhook": "http://hooks.test/x"}""")));
         Assert.Throws<InvalidDataException>(() => Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}", "top": 0}""")));
         Assert.Throws<InvalidDataException>(() => Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}", "delay": 5}""")));

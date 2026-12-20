@@ -99,8 +99,6 @@ public sealed partial class State
         var why = new List<string>();
         if (facts.IsRareCoat(cand.Species, (long)Num(cand.Rec["texture"]))) why.Add($"Rare coat: {TrophyCoat((long)Num(cand.Rec["texture"]))}");
         if (Boards.Place(false, seasons[^1].No, cand.Species, account) is { } place && place.Kill == kill && place.Rank <= feed.Top) why.Add($"#{place.Rank} on the {species} board");
-        var earlier = Candidates(db, seasons).Where(o => o.Species == cand.Species && o.Kill != kill && (o.Ts < cand.Ts || o.Ts == cand.Ts && o.Kill < kill)).ToList();
-        if (earlier.Count > 0 && cand.Score > earlier.Max(o => o.Score)) why.Add("Personal best");  // a first harvest of a species is none
         if (why.Count == 0) return ("not notable", null);
         var discord = Store.DiscordIdOf(account) is { Length: > 0 } id && id.All(char.IsAsciiDigit) ? id : null;
         var reserve = System.Text.RegularExpressions.Regex.Replace((string?)sheet["shotLocation"] ?? "", @"\s*\([^()]*\)\s*$", "");
