@@ -322,6 +322,14 @@ public class PresentsTests : StateTestBase
         Assert.Equal("True,True,True", Done());
     }
 
+    // the window says where the presents lie (#2040): the event's reserves, an empty list for every reserve
+    [Fact]
+    public void TestThePanelNamesTheReservesOfThePresents()
+    {
+        state = New();
+        Assert.Equal(state.Seasonal!.Reserves, System.Text.Json.JsonSerializer.Deserialize<int[]>(state.EventPanel(ME)!["presents"]!["reserves"]!.ToJsonString()));
+    }
+
     [Fact]
     public void TestAResentPickupFinishesNoSecondObjective()
     {

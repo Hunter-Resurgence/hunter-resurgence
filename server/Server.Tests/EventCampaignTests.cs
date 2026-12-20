@@ -285,6 +285,22 @@ public class EventCampaignTests : StateTestBase
         Eq("""[{"place": 1, "em": 600, "gm": 0, "trophy": "trophy-xmas-gold"}, {"place": 2, "em": 400, "gm": 0, "trophy": null}]""", block[0]!["prizes"]);
     }
 
+    // a competition that ended since the event started stays in the window with its final top three (#2040); an older one does not
+    [Fact]
+    public void TestThePanelKeepsTheCompetitionsThatEndedDuringTheEvent()
+    {
+        state = New(season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));
+        const string Rule = """{"species": 0, "metric": "score"}""";
+        string Def(int n, DateTimeOffset from, DateTimeOffset until) => $$"""{"id": {{1_000_000 + n}}, "name": "C{{n}}", "from": "{{from:yyyy-MM-dd'T'HH:mm:ss'Z'}}", "until": "{{until:yyyy-MM-dd'T'HH:mm:ss'Z'}}", "rule": {{Rule}}}""";
+        state.LoadCompetitions(JsonNode.Parse("[" + string.Join(",", Def(1, Start.AddDays(-9), Start.AddDays(-2)), Def(2, Start.AddMinutes(-5), Start.AddMinutes(10)), Def(3, Start.AddDays(1), Start.AddDays(2))) + "]"));
+
+        var block = state.EventPanel(A)!["competitions"]!.AsArray();
+
+        Eq("""["C2", "C3"]""", new JsonArray([.. block.Select(c => c!["name"]!.DeepClone())]));
+        Eq("""["ended", "upcoming"]""", new JsonArray([.. block.Select(c => c!["state"]!.DeepClone())]));
+        Assert.NotNull(block[0]!["top"]);
+    }
+
     [Fact]
     public void TestAnEventWithoutAnimalsSendsNull()
     {
