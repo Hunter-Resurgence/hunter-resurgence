@@ -89,6 +89,18 @@ h2.title { font: 400 24px/1.3 var(--font-heading); letter-spacing: -.01em; color
 .gifts .em { overflow-wrap: anywhere; }
 .gifts .tier.next ::deep .asset-slot { filter: grayscale(.5); opacity: .75; }
 
+/* the animals: a card each, 128 px pictures, 4 to a row in the window and fewer as it narrows */
+.animals { display: flex; flex-direction: column; gap: 12px; }
+.creatures { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.creature { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: var(--r-2); background: var(--surface-4); text-align: center; font-size: 13px; line-height: 1.4; }
+.creature ::deep .asset-slot { display: block; width: 128px !important; height: 128px !important; border-radius: var(--r-2); }
+.creature h3 { margin: 4px 0 0; font: 400 15px/1.3 var(--font-heading); color: var(--text-1); text-wrap: balance; overflow-wrap: anywhere; }
+/* the tip: the theme's tooltip look, as wide as the card so it never leaves a narrow window; shown on hover, keyboard focus and tap */
+.creature .tip { position: absolute; inset-inline: 0; top: calc(100% + 4px); z-index: 10; box-sizing: border-box; padding: 6px 10px; border-radius: var(--radius-md); background: var(--bg-tooltip); color: #fff; font: 500 var(--fs-tooltip)/1.4 var(--font-body); visibility: hidden; opacity: 0; pointer-events: none; }
+.creature:hover .tip, .creature:focus .tip { visibility: visible; opacity: 1; }
+.creature .tip p { margin: 0; overflow-wrap: anywhere; }
+.creature .tip p + p { margin-block-start: 2px; }
+
 /* the mission and the competitions: a card each */
 .mission, .comp { box-sizing: border-box; padding: 16px; border-radius: var(--r-2); background: var(--surface-4); }
 .mission { align-items: flex-start; gap: 8px; }
