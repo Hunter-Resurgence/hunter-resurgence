@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} nedlæggelser</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Hver nedlæggelse bedømmes efter den ammunition, der er tilladt for den pågældende art.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Find gaverne!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Gavebokse ligger rundt omkring på eventets reservater. Saml en op, og den betaler med det samme, efter farve.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Gavebokse ligger rundt omkring på alle kort. Saml en op, og den betaler med det samme, efter farve.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Fællesskab: {0} gaver fundet - {1} til næste gave</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gaver er låst op!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} af {1} - {2} mere for at få del i gaverne</value></data>
@@ -2390,13 +2390,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Bånd øverst</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bånd nederst</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Tekststørrelse</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Lille</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Stor</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Baggrundsfarve</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Tekstfarve</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Accentfarve</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Baggrundens uigennemsigtighed</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Vis servermærket</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Nulstil til standard</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Placering og layout</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Farver</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Vis etiket for</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Accentfarve på</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Tilpasset</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Layout</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolonne</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Flere linjer</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Én linje</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Afstand mellem elementer</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Indvendig margen</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Afrundede hjørner</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Tekstskygge</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Træk kortet rundt på billedet, eller flyt det med piletasterne.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kortet kunne ikke gemmes eller downloades. Prøv igen.</value></data>
 </root>

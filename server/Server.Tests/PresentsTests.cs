@@ -19,6 +19,15 @@ public class PresentsTests : StateTestBase
              "tiers": [{"level": 1, "min": 3, "items": [901]}, {"level": 2, "min": 5, "items": [901]}]}}}}
         """);
 
+    /// <summary>EventFacts with `reserves` (raw JSON: "all", a list, or a bad shape) in the presents.</summary>
+    static Facts PresentsOn(string reserves) => Facts.Parse("""
+        {"format": 1,
+         "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [],
+           "presents": {"label": "Test present", "qualify": 2, "reserves": RESERVES,
+             "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}, "1034": {"colour": "Red", "count": 200, "gm": 8}, "1037": {"colour": "Golden", "alias": "gold", "count": 50, "gm": 60, "em": 2}},
+             "tiers": [{"level": 1, "min": 3, "items": [901]}, {"level": 2, "min": 5, "items": [901]}]}}}}
+        """.Replace("RESERVES", reserves));
+
     static readonly DateTimeOffset Start = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
 
     static JsonObject Connect()
@@ -386,9 +395,61 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
-    public void TestAGuestAndHisHostEachPayTheirOwnPickupOnce()
+    public void TestThePresentsListOfTheFactsDecidesTheReservesNotTheEventsOwn()
     {
-        state = New();
+        const string None = "1032=0,1033=0,1034=0,1037=0,2000=75", Placed = "1032=100,1033=0,1034=200,1037=50,2000=75";
+        // the event is on reserve 3, the hunt (ME) on reserve 1
+        state = New(reserves: [3], db: "absent.db");
+        Assert.Equal(None, Counts(ME));
+        state = New(reserves: [3], facts: PresentsOn("\"all\""), db: "all.db");
+        Assert.Equal(Placed, Counts(ME));
+        state = New(reserves: [3], facts: PresentsOn("[0, 1]"), db: "listed.db");
+        Assert.Equal(Placed, Counts(ME));
+        state = New(reserves: [1], facts: PresentsOn("[2]"), db: "lacking.db");  // the list replaces the event's own reserves
+        Assert.Equal(None, Counts(ME));
+
+        // the window, the player's setting and the hunt's start still gate it
+        state = New(reserves: [3], facts: PresentsOn("\"all\""), started: false, db: "early.db");
+        Assert.Equal(None, Counts(ME));
+        state = New(reserves: [3], facts: PresentsOn("\"all\""), db: "off.db");
+        state.Store.SetPlaysEvents(B, false);
+        Assert.Equal(None, Counts(B));
+        state = New(reserves: [3], facts: PresentsOn("\"all\""), db: "ended.db");
+        state.Clock = () => Start.AddDays(11).ToUnixTimeSeconds();
+        Assert.Equal(None, Counts(ME));
+    }
+
+    [Fact]
+    public void TestAPickupOnAReserveOutsideTheEventPaysOnce()
+    {
+        state = New(reserves: [3], facts: PresentsOn("\"all\""));
+        state.ConnectReply(ME);
+        var gm = Gm(ME);
+        Hb(ME, Pickup(1, 1032));
+        Hb(ME, Pickup(1, 1032));
+        Assert.Equal(gm + 10, Gm(ME));
+        Assert.Equal(1, Rows(ME, "Test present (Green)"));
+    }
+
+    [Theory]
+    [InlineData("\"every\"")]
+    [InlineData("[]")]
+    [InlineData("[-1]")]
+    [InlineData("[100]")]
+    [InlineData("[4294967299]")]
+    [InlineData("3")]
+    public void TestAFactsFileWithABadPresentsReservesShapeIsRefused(string reserves) =>
+        Assert.Throws<InvalidDataException>(() => PresentsOn(reserves));
+
+    [Fact]
+    public void TestAGuestAndHisHostEachPayTheirOwnPickupOnce() => GuestAndHost(New());
+
+    [Fact]
+    public void TestAGuestAndHisHostOnAReserveOutsideTheEventEachPayTheirOwnPickupOnce() => GuestAndHost(New(reserves: [3], facts: PresentsOn("\"all\"")));
+
+    void GuestAndHost(State started)
+    {
+        state = started;
         state.Store.SetPlaysEvents(B, false);  // the guest follows the host's decision, whatever his own setting is
         var session = state.Store.CreateToken(ME, launch: Store.NewLaunch());
         const string Start101 = "start=101&loctype=LODGE";

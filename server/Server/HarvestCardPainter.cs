@@ -103,89 +103,122 @@ static class HarvestCardPainter
         return data is null ? (null, Retry) : (data.ToArray(), CardDraw.Drawn);
     }
 
-    // The layout of the website's card (`layoutCard` and `paintCard` of `shell.js`, #1961), item for item: sizes are fractions of the picture's width.
-    static readonly Dictionary<string, float> Sizes = new() { ["small"] = 0.0155f, ["medium"] = 0.0195f, ["large"] = 0.025f };
+    // The layout of the website's card (`planCard` and `paintCard` of `shell.js`, #1961 and #1994), item for item: sizes are fractions of the picture's width, the numbers of both are compared by a test.
+    // `Plan` is the arithmetic alone (where the box and every text go), with the width of a text given; `Paint` draws a plan.
+    internal sealed record PlanText(string Text, float X, float Y, float Size, bool Accent, float Alpha, float? MaxWidth);
 
-    // an item of the card: a label and its value (the species has no label, is bigger and in the accent colour), or the mark; Lw the label's width with its gap, Vw the value's, squeezed to fit the card's width
-    sealed record Item(string Label, string Value, bool Species, bool Mark, float Lw, float Vw, float H)
+    /// <summary>The card's box (a band is the picture's width; a corner of radius 0 is square) and its texts; <see cref="Shadow"/> the text shadow's offset and blur when the card has one.</summary>
+    internal sealed record CardPlan(float U, float X, float Y, float W, float H, float Radius, List<PlanText> Texts, (float Dx, float Dy, float Blur)? Shadow);
+
+    // an item of the card: a label and its value (the species is bigger), or the mark; Lw the label's width with its gap, Vw the value's, squeezed to fit the card's width
+    sealed record Item(string Label, string Value, bool Species, bool Accent, bool Mark, float Lw, float Vw, float H)
     {
         public float W => Lw + Vw;
     }
 
-    sealed record Layout(float U, float Pad, List<Item> Items, List<List<Item>>? Rows, float W, float H);
+    sealed record Layout(float Need, float W, float H, float Pad, float Margin, List<Item> Items, List<List<Item>>? Rows, float GapH, float GapV);
 
-    static Layout Measure(int width, HarvestCardSettings s, IReadOnlyList<CardLine> lines, bool mark, float u)
+    static Layout Measure(float width, HarvestCardSettings s, IReadOnlyList<CardLine> lines, string? mark, float u, Func<string, float, float> measure)
     {
-        var (pad, line) = (u * 0.8f, u * 1.4f);
+        var (pad, line, margin) = ((float)s.Pad * u, u * 1.4f, u * 0.9f);
+        var (gapH, gapV) = ((1.4f + (float)s.Gap) * u, (float)s.Gap * u);
         var band = IsBand(s);
-        var maxW = band ? width - 2 * pad : width * 0.62f - 2 * pad;
+        var maxW = band ? width - 2 * pad : s.Layout == "line" ? width - 2 * margin - 2 * pad : width * 0.62f - 2 * pad;
         var items = lines.Select(l =>
         {
             var species = l.Key == "species";
-            var lw = species ? 0 : Width(l.Label, u) + u * 0.4f;
-            return new Item(species ? "" : l.Label, l.Value, species, false, lw, Math.Max(1, Math.Min(Width(l.Value, species ? u * 1.25f : u), maxW - lw)), species ? line * 1.25f : line);
+            var label = species || s.Bare.Contains(l.Key) ? "" : l.Label;
+            var lw = label == "" ? 0 : measure(label, u) + u * 0.4f;
+            return new Item(label, l.Value, species, s.Accented.Contains(l.Key), false, lw, Math.Max(1, Math.Min(measure(l.Value, species ? u * 1.25f : u), maxW - lw)), species ? line * 1.25f : line);
         }).ToList();
-        if (mark) items.Add(new Item("", MarkText, false, true, 0, Width(MarkText, u * 0.8f), line * 0.8f));
-        if (!band) return new Layout(u, pad, items, null, items.Max(i => i.W) + 2 * pad, items.Sum(i => i.H) + 2 * pad);
-        // the items flow across the band and wrap; the mark ends the last row
+        if (mark is not null) items.Add(new Item("", mark, false, true, true, 0, measure(mark, u * 0.8f), line * 0.8f));
+        if (s.Layout == "column")
+            return new Layout(items.Max(i => i.W) + 2 * pad, items.Max(i => i.W) + 2 * pad, items.Sum(i => i.H) + gapV * (items.Count - 1) + 2 * pad, pad, margin, items, null, gapH, gapV);
+        // the items flow across the card and wrap (one line: they do not); the mark ends the last row
         var rows = new List<List<Item>> { new() };
         var x = 0f;
         foreach (var item in items)
         {
-            if (x > 0 && x + item.W > maxW) { rows.Add([]); x = 0; }
+            if (s.Layout == "lines" && x > 0 && x + item.W > maxW) { rows.Add([]); x = 0; }
             rows[^1].Add(item);
-            x += item.W + u * 1.4f;
+            x += item.W + gapH;
         }
-        return new Layout(u, pad, items, rows, width, rows.Sum(r => r.Max(i => i.H)) + 2 * pad);
+        var rowsWidth = rows.Max(r => r.Sum(i => i.W) + gapH * (r.Count - 1));
+        return new Layout(rowsWidth + 2 * pad, band ? width : rowsWidth + 2 * pad, rows.Sum(r => r.Max(i => i.H)) + gapV * (rows.Count - 1) + 2 * pad, pad, margin, items, rows, gapH, gapV);
     }
 
-    static bool IsBand(HarvestCardSettings s) => s.Place.EndsWith("band", StringComparison.Ordinal);
+    static bool IsBand(HarvestCardSettings s) => s.Place == "band";
 
-    static void Paint(SKCanvas canvas, int width, int height, HarvestCardSettings s, IReadOnlyList<CardLine> lines)
+    /// <summary>Where the card and its texts go on a picture of `width` x `height`; null when there is nothing to draw. `measure` is the width of a text at a size.</summary>
+    internal static CardPlan? Plan(float width, float height, HarvestCardSettings s, IReadOnlyList<CardLine> lines, Func<string, float, float> measure)
     {
-        if (lines.Count == 0 && !s.Mark) return;
-        // the size is a fraction of the picture's width, then made smaller until the card fits the picture's height too (a very wide picture)
-        var u = width * Sizes.GetValueOrDefault(s.Size, Sizes["medium"]);
-        var layout = Measure(width, s, lines, s.Mark, u);
-        for (var i = 0; i < 8 && layout.H > height * 0.9f; i++)
+        var mark = s.Mark ? MarkText : null;
+        if (lines.Count == 0 && mark is null) return null;
+        // the size is a fraction of the picture's width, then made smaller until the card fits the picture too (a very wide picture, a one-line card)
+        var band = IsBand(s);
+        var u = width * (float)s.Size;
+        var layout = Measure(width, s, lines, mark, u, measure);
+        for (var i = 0; i < 8; i++)
         {
-            u *= Math.Max(0.5f, height * 0.9f / layout.H * 0.98f);
-            layout = Measure(width, s, lines, s.Mark, u);
+            float tooTall = layout.H > height * 0.9f ? height * 0.9f / layout.H : 1, room = band ? width : width - 2 * layout.Margin, tooWide = layout.Need > room ? room / layout.Need : 1;
+            if (tooTall == 1 && tooWide == 1) break;
+            u *= Math.Max(0.5f, Math.Min(tooTall, tooWide) * 0.98f);
+            layout = Measure(width, s, lines, mark, u, measure);
         }
-        var (fg, accent) = (Color(s.Colors.Fg), Color(s.Colors.Accent));
-        void Draw(Item it, float x, float baseline)
+        var (pad, margin) = (layout.Pad, layout.Margin);
+        float x, y, radius = 0;
+        if (band) (x, y) = (0, (float)s.Y * Math.Max(0, height - layout.H));
+        else
         {
-            if (it.Label != "") Text(canvas, it.Label, x, baseline, u, fg.WithAlpha(204), float.MaxValue);
-            Text(canvas, it.Value, x + it.Lw, baseline, it.Mark ? u * 0.8f : it.Species ? u * 1.25f : u, it.Species || it.Mark ? accent : fg, it.Vw);
+            // X and Y are 0 to 1 across the room the card has inside the picture's margins
+            x = margin + (float)s.X * Math.Max(0, width - 2 * margin - layout.W);
+            y = margin + (float)s.Y * Math.Max(0, height - 2 * margin - layout.H);
+            radius = (float)s.Radius * u;
         }
-        using var fill = new SKPaint { Color = Color(s.Colors.Bg).WithAlpha((byte)Math.Round(255 * Math.Clamp(s.Opacity, 0, 1))), IsAntialias = true };
+        var texts = new List<PlanText>();
+        void Add(Item it, float left, float baseline)
+        {
+            if (it.Label != "") texts.Add(new(it.Label, left, baseline, u, false, 0.8f, null));
+            texts.Add(new(it.Value, left + it.Lw, baseline, it.Mark ? u * 0.8f : it.Species ? u * 1.25f : u, it.Accent, 1, it.Vw));
+        }
+        var top = y + pad;
         if (layout.Rows is { } rows)
-        {
-            var top = s.Place == "top-band" ? 0 : height - layout.H;
-            canvas.DrawRect(0, top, width, layout.H, fill);
-            var y = top + layout.Pad;
             foreach (var row in rows)
             {
                 var rowHeight = row.Max(i => i.H);
-                var x = layout.Pad;
+                var px = x + pad;
                 foreach (var it in row)
                 {
-                    Draw(it, x, y + rowHeight * 0.75f);
-                    x += it.W + u * 1.4f;
+                    Add(it, px, top + rowHeight * 0.75f);
+                    px += it.W + layout.GapH;
                 }
-                y += rowHeight;
+                top += rowHeight + layout.GapV;
             }
-            return;
-        }
-        var margin = u * 0.9f;
-        var left = s.Place.EndsWith("left", StringComparison.Ordinal) ? margin : width - margin - layout.W;
-        var boxTop = s.Place.StartsWith("top", StringComparison.Ordinal) ? margin : height - margin - layout.H;
-        canvas.DrawRoundRect(left, boxTop, layout.W, layout.H, u * 0.5f, u * 0.5f, fill);
-        var py = boxTop + layout.Pad;
-        foreach (var it in layout.Items)
+        else
+            foreach (var it in layout.Items)
+            {
+                Add(it, x + pad, top + it.H * 0.75f);
+                top += it.H + layout.GapV;
+            }
+        return new(u, x, y, band ? width : layout.W, layout.H, radius, texts, s.Shadow ? (u * 0.05f, u * 0.08f, u * 0.3f) : null);
+    }
+
+    static void Paint(SKCanvas canvas, int width, int height, HarvestCardSettings s, IReadOnlyList<CardLine> lines)
+    {
+        if (Plan(width, height, s, lines, Width) is not { } plan) return;
+        var (fg, accent) = (Color(s.Colors.Fg), Color(s.Colors.Accent));
+        var alpha = (byte)Math.Round(255 * Math.Clamp(s.Opacity, 0, 1));
+        if (alpha > 0)
         {
-            Draw(it, left + layout.Pad, py + it.H * 0.75f);
-            py += it.H;
+            using var fill = new SKPaint { Color = Color(s.Colors.Bg).WithAlpha(alpha), IsAntialias = true };
+            if (plan.Radius > 0) canvas.DrawRoundRect(plan.X, plan.Y, plan.W, plan.H, plan.Radius, plan.Radius, fill);
+            else canvas.DrawRect(plan.X, plan.Y, plan.W, plan.H, fill);
+        }
+        foreach (var t in plan.Texts)
+        {
+            // the shadow first, a blur of the same text (the canvas's `shadowBlur` is twice the blur's sigma; its colour's alpha is scaled by the text's)
+            if (plan.Shadow is var (dx, dy, blur)) Text(canvas, t.Text, t.X + dx, t.Y + dy, t.Size, SKColors.Black.WithAlpha((byte)Math.Round(255 * 0.75f * t.Alpha)), t.MaxWidth ?? float.MaxValue, blur / 2);
+            Text(canvas, t.Text, t.X, t.Y, t.Size, (t.Accent ? accent : fg).WithAlpha((byte)Math.Round(255 * t.Alpha)), t.MaxWidth ?? float.MaxValue);
         }
     }
 
@@ -204,11 +237,12 @@ static class HarvestCardPainter
     }
 
     // the text at `size`, squeezed horizontally to `maxWidth` when it is wider (the canvas does the same with `fillText`'s fourth argument)
-    static void Text(SKCanvas canvas, string text, float x, float baseline, float size, SKColor color, float maxWidth)
+    static void Text(SKCanvas canvas, string text, float x, float baseline, float size, SKColor color, float maxWidth, float blur = 0)
     {
         var width = Width(text, size);
         var scale = width > maxWidth ? maxWidth / width : 1f;
-        using var paint = new SKPaint { Color = color, IsAntialias = true };
+        using var filter = blur > 0 ? SKMaskFilter.CreateBlur(SKBlurStyle.Normal, blur) : null;
+        using var paint = new SKPaint { Color = color, IsAntialias = true, MaskFilter = filter };
         foreach (var (run, face) in Runs(text))
         {
             using var font = Font(face, size);

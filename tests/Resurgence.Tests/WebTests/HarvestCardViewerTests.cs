@@ -21,7 +21,8 @@ public sealed class HarvestCardViewerTests : UiPageContext
 
     IStringLocalizer<Strings> Texts => Services.GetRequiredService<IStringLocalizer<Strings>>();
 
-    static HarvestCardSettings All => HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys] };
+    // every field, in the corner, as the default was before #1994 (what most of these tests were written for)
+    static HarvestCardSettings All => HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys], Place = "free", X = 0, Y = 1, Layout = "column", Size = 0.0195, Pad = 0.8 };
 
     [Fact]
     public async Task TheCardNamesTheOrgansHitAndNeverTheBodyPartInTheViewersUnits()
@@ -49,12 +50,16 @@ public sealed class HarvestCardViewerTests : UiPageContext
         Assert.Equal(["date", "species"], HarvestCardLines.Lines(Texts, sheet with { DistanceM = 0, ShotRows = null }, "Hunter01", card, false, null, null).Select(l => l.Key));
     }
 
+    // the default card shows five fields; these tests read all of them
+    void AllFields() => Services.GetRequiredService<IAccountService>().SetHarvestCardAsync(All).GetAwaiter().GetResult();
+
     IRenderedComponent<ShotCard> Card(string hunter = "Hunter01") =>
         Render<ShotCard>(p => p.Add(c => c.Hunter, hunter).Add(c => c.Kill, Kill).Add(c => c.Url, Link));
 
     [Fact]
     public void TheInfoSwitchIsOffUntilPressedAndTheCardIsReadableAsText()
     {
+        AllFields();
         var cut = Card("Hunter02");
         cut.WaitForElement(".bar", Wait);
 
@@ -89,6 +94,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
     [Fact]
     public void ThePictureViewerOffersTheCardOnlyOnAPictureWithAKill()
     {
+        AllFields();
         // two pictures of a page: the first has no kill (a gallery-only shot), the second is another member's multiplayer kill
         var cut = Render<VideoModal>(p => p.Add(v => v.Title, "").Add(v => v.Titles, ["a", "b"]).Add(v => v.Urls, [Link, Link])
             .Add(v => v.Kills, new List<(string, long)> { ("Hunter01", 0), ("Hunter02", Kill) }));
@@ -118,10 +124,10 @@ public sealed class HarvestCardViewerTests : UiPageContext
         Click(cut, "button[aria-controls=card-editor]");
         Assert.Equal("true", cut.Find("button[aria-controls=card-editor]").GetAttribute("aria-expanded"));
         Assert.False(cut.Find("canvas").HasAttribute("hidden"));  // editing shows the card whatever the switch says
-        Assert.Equal((9, 8), (cut.FindAll(".editor .fields li").Count, cut.FindAll(".editor .fields input[checked]").Count));  // every field listed, the default card shows all but the weight
+        Assert.Equal((9, 5), (cut.FindAll(".editor .fields li").Count, cut.FindAll(".editor .fields input[checked]").Count));  // every field listed, the default card shows five
 
         Change(cut, ".editor select", "top-band");
-        cut.WaitForAssertion(() => Assert.Equal("top-band", account.HarvestCardAsync().Result.Place), Wait);
+        cut.WaitForAssertion(() => Assert.Equal("band", account.HarvestCardAsync().Result.Place), Wait);
 
         Click(cut, ".editor .fields li:first-child button:not(.up)");  // species down: score first
         cut.WaitForAssertion(() => Assert.Equal(["score", "species", "weapon"], account.HarvestCardAsync().Result.Fields.Take(3)), Wait);
@@ -130,14 +136,68 @@ public sealed class HarvestCardViewerTests : UiPageContext
         cut.WaitForAssertion(() => Assert.Equal("weight", account.HarvestCardAsync().Result.Fields[^1]), Wait);
 
         Click(cut, ".editor header button");
-        cut.WaitForAssertion(() => Assert.Equal((HarvestCardSettings.Default.Fields, "bottom-left"), (account.HarvestCardAsync().Result.Fields, account.HarvestCardAsync().Result.Place)), Wait);
+        cut.WaitForAssertion(() => Assert.Equal((HarvestCardSettings.Default.Fields, "top-band"), (account.HarvestCardAsync().Result.Fields, account.HarvestCardAsync().Result.Preset)), Wait);
 
         // the next viewer, as on another PC, starts from what is kept
-        await account.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "top-right" });
+        await account.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "free", X = 1, Y = 0, Layout = "column" });
         var again = Card();
         again.WaitForElement(".bar", Wait);
         Click(again, "button[aria-controls=card-editor]");
         Assert.Contains(again.FindAll(".editor option"), o => o.GetAttribute("value") == "top-right" && o.HasAttribute("selected"));
+    }
+
+    [Fact]
+    public void TheFreeSettingsChangeTheCardAreKeptInTheirRangesAndAMovedCardIsSaved()
+    {
+        AllFields();
+        var shell = JSInterop.SetupModule("./_content/Resurgence.Ui/shell.js");
+        shell.Mode = JSRuntimeMode.Loose;
+        var account = Services.GetRequiredService<IAccountService>();
+        var cut = Card();
+        cut.WaitForElement(".bar", Wait);
+        Assert.Empty(cut.FindAll(".handle"));
+        Click(cut, "button[aria-controls=card-editor]");
+        HarvestCardSettings Saved() => account.HarvestCardAsync().Result;
+
+        Change(cut, ".editor .size input[type=number]", "3.5");  // the text size is edited in percent of the picture's width
+        cut.WaitForAssertion(() => Assert.Equal(0.035, Saved().Size), Wait);
+        Change(cut, ".editor .size input[type=number]", "");  // no number: the size keeps its value, it is not saved as the smallest
+        Assert.Equal(0.035, Saved().Size);
+        Change(cut, ".editor .size input[type=number]", "3.6");
+        cut.WaitForAssertion(() => Assert.Equal(0.036, Saved().Size), Wait);
+        Change(cut, ".editor .size input[type=number]", "3.5");
+        cut.WaitForAssertion(() => Assert.Equal(0.035, Saved().Size), Wait);
+        Change(cut, ".editor .size input[type=number]", "9");  // past the range: the end of it
+        cut.WaitForAssertion(() => Assert.Equal(HarvestCardSettings.SizeMax, Saved().Size), Wait);
+        Change(cut, ".editor .size input[type=number]", "0.2");
+        cut.WaitForAssertion(() => Assert.Equal(HarvestCardSettings.SizeMin, Saved().Size), Wait);
+
+        Change(cut, ".editor select.layout", "line");
+        cut.WaitForAssertion(() => Assert.Equal("line", Saved().Layout), Wait);
+
+        Change(cut, ".editor .pills.labels label:nth-of-type(1) input", false);  // the first field with a label is the score: its value alone
+        cut.WaitForAssertion(() => Assert.Equal(["score"], Saved().Bare), Wait);
+        Change(cut, ".editor .pills.accents label:nth-of-type(2) input", true);  // the accent colour on the score too
+        cut.WaitForAssertion(() => Assert.Equal(["species", "score"], Saved().Accented), Wait);
+
+        Change(cut, ".editor input.shadow", true);
+        cut.WaitForAssertion(() => Assert.True(Saved().Shadow), Wait);
+        Assert.Empty(cut.FindAll(".editor input[type=range][disabled]"));
+        Change(cut, ".editor select", "top-band");  // a band has no corners to round
+        cut.WaitForAssertion(() => Assert.Single(cut.FindAll(".editor input[type=range][disabled]")), Wait);
+
+        // the card dragged or moved by the arrow keys comes back from the script as a place, kept to 4 decimals
+        Change(cut, ".editor select", "bottom-right");
+        cut.InvokeAsync(() => cut.Instance.CardMoved(0.123456, 0.7));
+        cut.WaitForAssertion(() => Assert.Equal((0.1235, 0.7, "free"), (Saved().X, Saved().Y, Saved().Place)), Wait);
+        cut.WaitForAssertion(() => Assert.Contains(cut.FindAll(".editor option"), o => o.GetAttribute("value") == "custom" && o.HasAttribute("selected")), Wait);  // not a quick start any more
+
+        // the handle is the script's to place: the script is given it (and the .NET side to tell the new place to) only while editing
+        var drawn = shell.Invocations["drawCard"].Last();
+        Assert.Equal(6, drawn.Arguments.Count);
+        Assert.NotNull(drawn.Arguments[4]);
+        Click(cut, ".editor header button.x");
+        Assert.Empty(cut.FindAll(".handle"));
     }
 
     [Fact]
@@ -191,6 +251,7 @@ public sealed class HarvestCardViewerTests : UiPageContext
     public void AnotherHuntersKillWithTheSameNumberLoadsItsOwnSheet()
     {
         TwoHuntersSameKill([], []);
+        AllFields();
         var cut = Card("Hunter01");
         cut.WaitForElement(".bar", Wait);
         Click(cut, "button[role=switch]");

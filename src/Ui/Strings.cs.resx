@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} úlovků</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Každý úlovek se posuzuje podle munice povolené pro daný druh.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Najdi dárky!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Na rezervacích události leží dárky. Seber jeden a hned vyplatí podle barvy.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na každé mapě leží dárky. Seber jeden a hned vyplatí podle barvy.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Komunita: nalezeno {0} dárků - do dalšího dárku zbývá {1}</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Všechny dárky jsou odemčeny!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvé dárky: {0} z {1} - ještě {2}, abys získal podíl na dárcích</value></data>
@@ -2390,13 +2390,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Pruh nahoře</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Pruh dole</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Velikost textu</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Malá</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Velká</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Barva pozadí</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Barva textu</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Barva zvýraznění</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Neprůhlednost pozadí</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Zobrazit značku serveru</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Obnovit výchozí</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Poloha a rozvržení</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Barvy</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Zobrazit popisek u</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Zvýrazňovací barva u</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Vlastní</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Rozvržení</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Sloupec</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Více řádků</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Jeden řádek</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Odstup mezi položkami</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Vnitřní okraj</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Zaoblení rohů</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Stín textu</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Přetáhněte kartu po obrázku nebo ji posouvejte šipkami.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kartu se nepodařilo uložit nebo stáhnout. Zkuste to prosím znovu.</value></data>
 </root>

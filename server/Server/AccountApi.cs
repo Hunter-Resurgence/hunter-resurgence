@@ -593,13 +593,14 @@ public static class AccountApi
                 var form = Py.ParseQs(text, keepBlank: true);
                 if (form.TryGetValue("reset", out var reset) && reset[0] == "1") state.Store.SetHarvestCard(account, null);
                 else if (form.TryGetValue("card", out var card) && HarvestCardSettings.Parse(card[0]) is { } settings) state.Store.SetHarvestCard(account, settings);
+                else if (form.TryGetValue("card", out var old) && HarvestCardSettings.Parse(old[0], stored: true) is not null) return Refuse(400, "invalid", "This card is in the old format (a corner or band name for place, a name for size): update the app or reload the page.");
                 else return Refuse(400, "invalid", "This needs card=<the settings as JSON>, or reset=1.");
                 state.DropCardCopies(account);  // the share links' server-drawn cards (#1962) were drawn from the old settings
                 return Json(200, state.Store.HarvestCardOf(account).ToJson());
             })
             .WithName("AccountHarvestCardSet").WithSummary("Save the harvest card (form `card`: the settings as JSON) or go back to the default one (form `reset=1`)")
-            .WithDescription("`card` is `{fields, place, colors: {bg, fg, accent}, opacity, size, mark}` with exactly these keys: `fields` the shown fields in their order (any of `species`, `score`, `weapon`, `distance`, `organs`, `shooter`, `reserve`, `date`, `weight`, none twice), "
-                             + "`place` (`bottom-left`, `bottom-right`, `top-left`, `top-right`, `top-band`, `bottom-band`), `colors` each `#rrggbb`, `opacity` 0 to 1, `size` (`small`, `medium`, `large`), `mark` true or false. Anything else is 400 `invalid` and nothing is stored; a body over 8 KB (by its length, or while it is read when chunked) is 413 `too_large`, unread. Answers like `GET /account/harvest-card`.")
+            .WithDescription("`card` is `{fields, place, x, y, layout, colors: {bg, fg, accent}, opacity, size, gap, pad, radius, shadow, bare, accented, mark}` (`x`, `y`, `layout`, `gap`, `pad`, `radius`, `shadow`, `bare` and `accented` may be left out, as today's card) with exactly these keys: `fields` the shown fields in their order (any of `species`, `score`, `weapon`, `distance`, `organs`, `shooter`, `reserve`, `date`, `weight`, none twice), "
+                             + "`place` (`free` at `x`, `y` 0 to 1, or `band` at `y`), `layout` (`column`, `lines`, `line`), `colors` each `#rrggbb`, `opacity` 0 to 1, `size` 0.01 to 0.05 of the picture's width, `gap` and `pad` 0 to 3, `radius` 0 to 2, `shadow`, `bare` and `accented` (lists of fields), `mark` true or false. The old names (a corner or `top-band`/`bottom-band` for `place`, `small`/`medium`/`large` for `size`) are read from a stored card only: saved, they are 400 `invalid`. Anything else is 400 `invalid` and nothing is stored; a body over 8 KB (by its length, or while it is read when chunked) is 413 `too_large`, unread. Answers like `GET /account/harvest-card`.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/rename", (HttpContext ctx) =>

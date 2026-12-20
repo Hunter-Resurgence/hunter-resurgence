@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} prises</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Chaque prise est jugée selon les munitions autorisées pour l'espèce concernée.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Trouvez les cadeaux !</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Des cadeaux sont posés sur les réserves de l'événement. Ramassez-en un : il paie aussitôt, selon sa couleur.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Des cadeaux sont posés sur toutes les cartes. Ramassez-en un : il paie aussitôt, selon sa couleur.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Communauté : {0} cadeaux trouvés - encore {1} avant le prochain cadeau</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Tous les cadeaux sont débloqués !</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Vos cadeaux : {0} sur {1} - encore {2} pour partager les cadeaux</value></data>
@@ -2390,13 +2390,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Bandeau en haut</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bandeau en bas</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Taille du texte</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Petite</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Grande</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Couleur du fond</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Couleur du texte</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Couleur d'accent</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Opacité du fond</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Afficher la marque du serveur</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Rétablir par défaut</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Position et disposition</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Texte</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Couleurs</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Afficher l'intitulé de</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Couleur d'accent sur</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Personnalisée</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Disposition</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Colonne</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Plusieurs lignes</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Une ligne</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Espacement entre les éléments</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Marge intérieure</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Coins arrondis</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Ombre du texte</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Faites glisser la carte sur l'image ou déplacez-la avec les touches fléchées.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>La carte n’a pas pu être enregistrée ou téléchargée. Réessayez.</value></data>
 </root>

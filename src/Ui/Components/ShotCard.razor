@@ -1,5 +1,6 @@
 @* The harvest card of a trophy shot's kill (#1961), in the picture viewer: an Info switch that draws the card over the picture (off until pressed), the download of the picture with the card in it, and the editor of the player's card, which is
-   saved on the account at every change. The card is drawn on a canvas by shell.js (drawCard), which the download uses at the picture's own size, so both look the same. The stored picture is never changed. *@
+   saved on the account at every change. The card is drawn on a canvas by shell.js (drawCard), which the download uses at the picture's own size, so both look the same. While it is edited a free card can be dragged on the picture or moved with the
+   arrow keys (#1994): the handle over it is shell.js's. The stored picture is never changed. *@
 @implements IAsyncDisposable
 @inject IProfileService Profile
 @inject IAccountService Account
@@ -9,6 +10,7 @@
 @if (lines is not null)
 {
     <canvas @ref="canvas" class="card" aria-hidden="true" hidden="@(!Shown)"></canvas>
+    @if (editing) { <div @ref="handle" class="handle" tabindex="0" role="application" aria-label="@L["Card.Drag"]" hidden></div> }
     <div class="bar">
         <button type="button" role="switch" class="btn btn-inverse switch @(on ? "on" : "")" aria-checked="@(on ? "true" : "false")" @onclick="() => on = !on">@L["Card.Info"]</button>
         <button type="button" class="btn btn-inverse" disabled="@busy" @onclick="Download"><Icon Name="download" /> @L["Card.Download"]</button>
@@ -41,28 +43,64 @@
                         <li @key="key"><label><input type="checkbox" @onchange="() => Toggle(key)" /> @HarvestCardLines.Label(L, key)</label></li>
                     }
                 </ul>
+                <div class="pills labels" role="group" aria-label="@L["Card.Labels"]">
+                    <span>@L["Card.Labels"]</span>
+                    @foreach (var key in HarvestCardSettings.FieldKeys.Where(k => k != "species"))
+                    {
+                        <label class="pill"><input type="checkbox" checked="@(!card.Bare.Contains(key))" @onchange="() => Change(card with { Bare = Flip(card.Bare, key) })" /> @HarvestCardLines.Label(L, key)</label>
+                    }
+                </div>
+                <label class="row"><span><input type="checkbox" checked="@card.Mark" @onchange="e => Change(card with { Mark = (bool)e.Value! })" /> @L["Card.Mark"]</span></label>
             </fieldset>
-            <label class="row">@L["Card.Place"]
-                <select @onchange="e => Change(card with { Place = (string)e.Value! })">
-                    @foreach (var p in HarvestCardSettings.Places) { <option value="@p" selected="@(p == card.Place)">@L["Card.Place." + p]</option> }
-                </select>
-            </label>
-            <label class="row">@L["Card.Size"]
-                <select @onchange="e => Change(card with { Size = (string)e.Value! })">
-                    @foreach (var s in HarvestCardSettings.Sizes) { <option value="@s" selected="@(s == card.Size)">@(s == "medium" ? L["GameSettings.Medium"] : L["Card.Size." + s])</option> }
-                </select>
-            </label>
-            <label class="row">@L["Card.Bg"]<input type="color" value="@card.Colors.Bg" @oninput="e => Preview(card with { Colors = card.Colors with { Bg = (string)e.Value! } })" @onchange="Save" /></label>
-            <label class="row">@L["Card.Fg"]<input type="color" value="@card.Colors.Fg" @oninput="e => Preview(card with { Colors = card.Colors with { Fg = (string)e.Value! } })" @onchange="Save" /></label>
-            <label class="row">@L["Card.Accent"]<input type="color" value="@card.Colors.Accent" @oninput="e => Preview(card with { Colors = card.Colors with { Accent = (string)e.Value! } })" @onchange="Save" /></label>
-            <label class="row">@L["Card.Opacity"]<input type="range" min="0" max="1" step="0.05" value="@Num(card.Opacity)" @oninput="e => Preview(card with { Opacity = double.Parse((string)e.Value!, System.Globalization.CultureInfo.InvariantCulture) })" @onchange="Save" /></label>
-            <label class="row"><span><input type="checkbox" checked="@card.Mark" @onchange="e => Change(card with { Mark = (bool)e.Value! })" /> @L["Card.Mark"]</span></label>
+            <fieldset>
+                <legend>@L["Card.Group.Position"]</legend>
+                <label class="row">@L["Card.Place"]
+                    <select @onchange="e => ChoosePlace((string)e.Value!)">
+                        @if (card.Preset is null) { <option value="custom" selected disabled>@L["Card.Place.custom"]</option> }
+                        @foreach (var p in HarvestCardSettings.Presets.Keys) { <option value="@p" selected="@(p == card.Preset)">@L["Card.Place." + p]</option> }
+                    </select>
+                </label>
+                <p class="hint">@L["Card.Drag"]</p>
+                <label class="row">@L["Card.Layout"]
+                    <select class="layout" @onchange="e => Change(card with { Layout = (string)e.Value! })">
+                        @foreach (var l in HarvestCardSettings.Layouts) { <option value="@l" selected="@(l == card.Layout)">@L["Card.Layout." + l]</option> }
+                    </select>
+                </label>
+                @Slider(L["Card.Gap"], card.Gap, 0, HarvestCardSettings.GapMax, (c, v) => c with { Gap = v })
+                @Slider(L["Card.Pad"], card.Pad, 0, HarvestCardSettings.PadMax, (c, v) => c with { Pad = v })
+                @Slider(L["Card.Radius"], card.Radius, 0, HarvestCardSettings.RadiusMax, (c, v) => c with { Radius = v }, disabled: card.Place != "free")
+            </fieldset>
+            <fieldset>
+                <legend>@L["Card.Group.Text"]</legend>
+                <label class="row">@L["Card.Size"]
+                    <span class="size">
+                        <input type="range" min="@Pct(HarvestCardSettings.SizeMin)" max="@Pct(HarvestCardSettings.SizeMax)" step="0.05" value="@Pct(card.Size)" @oninput="e => { if (Fraction(e.Value) is { } size) Preview(card with { Size = size }); }" @onchange="Save" />
+                        <input type="number" min="@Pct(HarvestCardSettings.SizeMin)" max="@Pct(HarvestCardSettings.SizeMax)" step="0.05" value="@Pct(card.Size)" aria-label="@L["Card.Size"] %" @onchange="e => Fraction(e.Value) is { } size ? Change(card with { Size = size }) : Task.CompletedTask" />
+                    </span>
+                </label>
+                <label class="row"><span><input class="shadow" type="checkbox" checked="@card.Shadow" @onchange="e => Change(card with { Shadow = (bool)e.Value! })" /> @L["Card.Shadow"]</span></label>
+            </fieldset>
+            <fieldset>
+                <legend>@L["Card.Group.Colours"]</legend>
+                <label class="row">@L["Card.Bg"]<input type="color" value="@card.Colors.Bg" @oninput="e => Preview(card with { Colors = card.Colors with { Bg = (string)e.Value! } })" @onchange="Save" /></label>
+                <label class="row">@L["Card.Fg"]<input type="color" value="@card.Colors.Fg" @oninput="e => Preview(card with { Colors = card.Colors with { Fg = (string)e.Value! } })" @onchange="Save" /></label>
+                <label class="row">@L["Card.Accent"]<input type="color" value="@card.Colors.Accent" @oninput="e => Preview(card with { Colors = card.Colors with { Accent = (string)e.Value! } })" @onchange="Save" /></label>
+                @Slider(L["Card.Opacity"], card.Opacity, 0, 1, (c, v) => c with { Opacity = v })
+                <div class="pills accents" role="group" aria-label="@L["Card.AccentOn"]">
+                    <span>@L["Card.AccentOn"]</span>
+                    @foreach (var key in HarvestCardSettings.FieldKeys)
+                    {
+                        <label class="pill"><input type="checkbox" checked="@card.Accented.Contains(key)" @onchange="() => Change(card with { Accented = Flip(card.Accented, key) })" /> @HarvestCardLines.Label(L, key)</label>
+                    }
+                </div>
+            </fieldset>
         </section>
     }
 }
 
 @code {
-    ElementReference canvas, customizeButton;
+    ElementReference canvas, customizeButton, handle;
+    DotNetObjectReference<ShotCard>? self;
     Task<IJSObjectReference>? module;
     ScoreSheet? sheet;
     List<CardLine>? lines;
@@ -117,7 +155,7 @@
         {
             var shell = await Module();
             if (gone) return;  // the viewer was closed while the script loaded: the canvas is gone
-            await shell.InvokeVoidAsync("drawCard", canvas, card, lines, card.Mark ? HarvestCardLines.Mark : null);
+            await shell.InvokeVoidAsync("drawCard", canvas, card, lines, card.Mark ? HarvestCardLines.Mark : null, editing ? handle : null, editing ? self ??= DotNetObjectReference.Create(this) : null);
         }
         catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { }  // a picture without its card, not a broken viewer
     }
@@ -139,6 +177,23 @@
     async Task Change(HarvestCardSettings next) { Preview(next); await Save(); }
 
     async Task Save() => failed = !(await Account.SetHarvestCardAsync(card)).Ok;
+
+    /// <summary>The card dragged or moved by the arrow keys to its new place (shell.js, once it settles).</summary>
+    [JSInvokable]
+    public async Task CardMoved(double x, double y)
+    {
+        Preview(card with { X = Math.Round(x, 4), Y = Math.Round(y, 4) });
+        await InvokeAsync(StateHasChanged);  // a call from the script is no event of the page: nothing renders by itself
+        await Save();
+    }
+
+    Task ChoosePlace(string preset) => HarvestCardSettings.Presets.TryGetValue(preset, out var p) ? Change(card with { Place = p.Place, X = p.X, Y = p.Y, Layout = p.Layout }) : Task.CompletedTask;
+
+    static List<string> Flip(IReadOnlyList<string> keys, string key) => keys.Contains(key) ? [.. keys.Where(k => k != key)] : [.. keys, key];
+
+    // a range of the editor over one number of the card: the preview follows at once, the change is kept when the control is let go
+    RenderFragment Slider(string text, double value, double min, double max, Func<HarvestCardSettings, double, HarvestCardSettings> set, bool disabled = false) =>
+        @<label class="row">@text<input type="range" min="@Num(min)" max="@Num(max)" step="0.05" value="@Num(value)" disabled="@disabled" @oninput="e => Preview(set(card, Parse(e.Value)))" @onchange="Save" /></label>;
 
     Task Toggle(string key) => Change(card with { Fields = card.Fields.Contains(key) ? [.. card.Fields.Where(k => k != key)] : [.. card.Fields, key] });
 
@@ -174,9 +229,18 @@
 
     static string Num(double v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+    static double Parse(object? value) => double.TryParse((string?)value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+    // the text size is saved as a fraction of the picture's width and edited in percent
+    static string Pct(double fraction) => Num(Math.Round(fraction * 100, 2));
+    // null for a text that is no number: the size then keeps its value (an empty box must not become the smallest size)
+    static double? Fraction(object? percent) => double.TryParse((string?)percent, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && double.IsFinite(v)
+        ? Math.Round(Math.Clamp(v, HarvestCardSettings.SizeMin * 100, HarvestCardSettings.SizeMax * 100) / 100, 4) : null;
+
     public async ValueTask DisposeAsync()
     {
         gone = true;
+        self?.Dispose();
         if (module is null) return;
         try { await (await module).DisposeAsync(); }
         catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { }  // the circuit is gone, or the script never loaded (the download said so)

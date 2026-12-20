@@ -1365,7 +1365,7 @@ public sealed class Store
     public HarvestCardSettings HarvestCardOf(long id)
     {
         using var con = Open();
-        return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string) ?? HarvestCardSettings.Default;
+        return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string, stored: true) ?? HarvestCardSettings.Default;
     }
 
     /// <summary>The account's card token (<see cref="RotateCardToken"/>): "0" for an account that has none yet, null for an account that is not there.</summary>

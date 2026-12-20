@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} av</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Her av, türün kendi izin verilen cephanesine göre değerlendirilir.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Hediyeleri bul!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Etkinliğin avlaklarında hediyeler duruyor. Birini al, rengine göre hemen ödeme yapar.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Her haritada hediyeler duruyor. Birini al, rengine göre hemen ödeme yapar.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Topluluk: {0} hediye bulundu - sonraki hediyeye {1} kaldı</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Tüm hediyeler açıldı!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Hediyelerin: {0} / {1} - hediyelerden pay almak için {2} tane daha</value></data>
@@ -2390,13 +2390,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Üst şerit</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Alt şerit</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Metin boyutu</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Küçük</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Büyük</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Arka plan rengi</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Metin rengi</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Vurgu rengi</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Arka plan opaklığı</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Sunucu işaretini göster</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Varsayılana sıfırla</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Konum ve düzen</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Metin</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Renkler</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Etiketi göster:</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Vurgu rengi:</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Özel</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Düzen</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Sütun</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Birden çok satır</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Tek satır</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Öğeler arası boşluk</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>İç boşluk</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Yuvarlatılmış köşeler</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Metin gölgesi</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Kartı resmin üzerinde sürükleyin veya ok tuşlarıyla taşıyın.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kart kaydedilemedi veya indirilemedi. Lütfen tekrar dene.</value></data>
 </root>

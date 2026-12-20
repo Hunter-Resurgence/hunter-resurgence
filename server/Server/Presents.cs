@@ -1,4 +1,4 @@
-// The presents of a seasonal event (facts `events.<name>.presents`, #1977; docs/server.md, "Presents"): the connect places them on the event's reserves for a hunt that plays the event, a pickup (heartbeat event 24) of one pays by colour,
+// The presents of a seasonal event (facts `events.<name>.presents`, #1977; docs/server.md, "Presents"): the connect places them on the presents' reserves (`presents.reserves`, default the event's) for a hunt that plays the event, a pickup (heartbeat event 24) of one pays by colour,
 // the missions read pickups, and the community's paid pickups open the event's gift tiers for every account with enough of its own.
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -16,7 +16,7 @@ public sealed partial class State
     static string PickupKey(JsonObject e, long type) =>
         Py.Dumps(new JsonArray(e["collectable_id"]?.DeepClone(), JsonValue.Create(type), e["x"]?.DeepClone(), e["y"]?.DeepClone(), e["z"]?.DeepClone()));
 
-    /// <summary>The connect of a hunt that plays <paramref name="e"/> on a reserve it covers: every present row of the reply (`collectables`, `extra.count_per_area`: the install's sample has 0) gets the event's count, and the hunt is recorded
+    /// <summary>The connect of a hunt that plays <paramref name="e"/> on a reserve the presents cover: every present row of the reply (`collectables`, `extra.count_per_area`: the install's sample has 0) gets the event's count, and the hunt is recorded
     /// (`present_hunts`) as one whose connect placed them: only a pickup in such a hunt pays. The row of a type the event does not list stays as it came.</summary>
     void PlacePresents(Db con, JsonObject reply, SeasonalEvent e, long hunt)
     {

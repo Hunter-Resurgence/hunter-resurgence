@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} zsákmány</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Minden zsákmányt az adott faj saját megengedett lőszere alapján bírálunk el.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Találd meg az ajándékokat!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Az esemény vadászterületein ajándékok hevernek. Szedj fel egyet, és azonnal fizet, szín szerint.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Minden pályán ajándékok hevernek. Szedj fel egyet, és azonnal fizet, szín szerint.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Közösség: {0} ajándék megtalálva - még {1} a következő ajándékig</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Minden ajándék feloldva!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Ajándékaid: {0} / {1} - még {2}, hogy részesülj az ajándékokból</value></data>
@@ -2390,13 +2390,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Felső sáv</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Alsó sáv</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Szövegméret</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Kicsi</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Nagy</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Háttérszín</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Szövegszín</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Kiemelőszín</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>A háttér átlátszatlansága</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Szervermárka megjelenítése</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Alaphelyzet</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Pozíció és elrendezés</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Szöveg</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Színek</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Címke megjelenítése itt</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Kiemelőszín itt</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Egyéni</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Elrendezés</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Oszlop</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Több sor</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Egy sor</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Elemek közti távolság</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Belső margó</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Lekerekített sarkok</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Szövegárnyék</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Húzd a kártyát a képen, vagy mozgasd a nyílbillentyűkkel.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>A kártyát nem sikerült elmenteni vagy letölteni. Próbáld újra.</value></data>
 </root>

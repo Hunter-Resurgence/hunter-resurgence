@@ -1,8 +1,11 @@
 .video { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(900px, 100vw - 112px, (100vh - 140px) * 900 / 506); outline: 0; color: #fff; container-type: inline-size; }
-/* with the harvest card's buttons under the caption the picture is a little smaller; while its editor is open on a wide window the viewer stands left of it (on a narrow one the editor covers the picture) */
+/* with the harvest card's buttons under the caption the picture is a little smaller; while its editor is open on a wide window the viewer stands left of it (on a narrow one the viewer moves up and the editor stands under it) */
 .video.with-card { width: min(900px, 100vw - 112px, (100vh - 200px) * 900 / 506); }
 @media (min-width: 1101px) {
     .video.editing { left: calc(50% - 182px); width: min(900px, 100vw - 112px - 364px, (100vh - 200px) * 900 / 506); }
+}
+@media (max-width: 1100px) {
+    .video.editing { top: 56px; translate: -50% 0; width: min(900px, 100vw - 112px, max(240px, (100vh - 400px) * 900 / 506)); }
 }
 .close { position: absolute; right: -4px; top: -44px; font-size: 36px; line-height: 40px; color: #fff; }
 .frame ::deep .asset-slot { display: block; width: 100% !important; height: auto !important; aspect-ratio: 900 / 506; }
