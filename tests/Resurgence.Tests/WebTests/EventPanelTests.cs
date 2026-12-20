@@ -562,21 +562,18 @@ public sealed class EventPanelTests : UiContext
 
     // the texts follow the event's name without its year: the Halloween ones, the reindeer ones, and the neutral ones (no species, no silver) for a name without texts of its own
     [Theory]
-    [InlineData("events:christmas", "christmas", "Hunt Christmas Reindeer in Hemmeldal", "Bring down as many Christmas reindeer as you can!", "Level 2 reward: 200 reindeer, 300 em$, trophy", "Each kill is judged by the species' own permitted ammunition.")]
-    [InlineData("events:running", "halloween_2026", "Hunt Halloween Feral Hogs", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, 300 em$, lantern", "Use the event's silver ammunition.")]
-    [InlineData("events:running", "easter_2027", "Hunt the event's animals", "Bring down as many of the event's animals as you can!", "Level 2 reward: 1,000 kills, 300 em$, trophy", "Each kill is judged by the species' own permitted ammunition.")]
-    public async Task TheWindowsTextsFollowTheRunningEvent(string mock, string name, string rule, string bring, string tip, string ammo)
+    [InlineData("events:christmas", "christmas", "Hunt Christmas Reindeer in Hemmeldal", "Level 2 reward: 200 reindeer, 300 em$, trophy")]
+    [InlineData("events:running", "halloween_2026", "Hunt Halloween Feral Hogs", "Level 2 reward: 1,000 hogs, 300 em$, lantern")]
+    [InlineData("events:running", "easter_2027", "Hunt the event's animals", "Level 2 reward: 1,000 kills, 300 em$, trophy")]
+    public async Task TheWindowsTextsFollowTheRunningEvent(string mock, string name, string rule, string tip)
     {
         using var _ = new Culture("en-US").Set();
         var cut = Window(new Fake((await Data(mock)) with { Name = name }));
         Open(cut, "Campaign & presents");
 
         Assert.StartsWith(rule, cut.Find(".phead .mut").TextContent);
-        Assert.Equal(bring, cut.Find("section.own h2").TextContent);
         Assert.Equal(tip, cut.FindAll(".hero .tier")[1].GetAttribute("title"));
-        Assert.Contains(ammo, cut.Find("section.own .note").TextContent);
         cut.WaitForAssertion(() => Assert.Contains("Turn off \"Play seasonal events\"", cut.Find(".setting").TextContent));  // the advice to turn the event off is with the setting, not with the ammunition
-        if (name.StartsWith("christmas")) Assert.DoesNotContain("silver", cut.Find("section.own .note").TextContent);
     }
 
     [Fact]
@@ -678,19 +675,16 @@ public sealed class EventPanelTests : UiContext
     [Theory]
     [InlineData("events:running", 9)]
     [InlineData("event:qualified", 5)]
-    public async Task TheBoardListsEveryHunterAndHighlightsTheOwnRow(string mock, int rank)
+    public async Task TheBoardListsTheTopThreeAndSaysAnOwnRankBelowThem(string mock, int rank)
     {
         var cut = Window(await Service(mock, true));
         Open(cut, "Campaign & presents");
 
         var rows = cut.FindAll(".board .row");
-        Assert.Equal(12, rows.Count);
-        Assert.Equal(Enumerable.Range(1, 12).Select(n => n.ToString()), rows.Select(r => r.QuerySelector(".n")!.TextContent));
+        Assert.Equal(["1", "2", "3"], rows.Select(r => r.QuerySelector(".n")!.TextContent));
         Assert.Equal("/profile/Nightfall", rows[0].QuerySelector("a")!.GetAttribute("href"));
-        var own = cut.FindAll(".board .row.own");
-        Assert.Equal("MockHunter", Assert.Single(own).QuerySelector("a")!.TextContent);
-        Assert.Equal(rank.ToString(), own[0].QuerySelector(".n")!.TextContent);
-        Assert.Empty(cut.FindAll(".board .rank"));  // inside the list: the highlighted row says it
+        Assert.Empty(cut.FindAll(".board .row.own"));
+        Assert.Equal($"Your rank: {rank}", cut.Find(".board .rank").TextContent);  // below the top 3: the line says it
         Assert.Equal("200 hogs", rows[0].QuerySelector(".count")!.TextContent);  // right-aligned count with its word
     }
 

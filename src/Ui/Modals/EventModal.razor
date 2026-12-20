@@ -499,9 +499,10 @@
             @Hero(campaign, true)
             <div class="one">
                 <section class="card board" aria-labelledby="event-board">
+                    @{ var shown = campaign.Leaderboard.Rows.Take(3).ToList(); }
                     <h2 id="event-board">@L["Events.Board"]</h2>
                     <ol>
-                        @foreach (var row in campaign.Leaderboard.Rows)
+                        @foreach (var row in shown)
                         {
                             <li class="row @(row.Rank == campaign.Leaderboard.Rank ? "own" : "")" value="@row.Rank" aria-current="@(row.Rank == campaign.Leaderboard.Rank ? "true" : null)">
                                 <span class="n">@row.Rank</span>
@@ -511,13 +512,9 @@
                         }
                     </ol>
                     @if (campaign.Leaderboard.Rank is null) { <p class="rank">@L["Events.NoRank"]</p> }
-                    else if (campaign.Leaderboard.Rows.All(r => r.Rank != campaign.Leaderboard.Rank)) { <p class="rank">@L["Events.YourRank", campaign.Leaderboard.Rank]</p> }
+                    else if (shown.All(r => r.Rank != campaign.Leaderboard.Rank)) { <p class="rank">@L["Events.YourRank", campaign.Leaderboard.Rank]</p> }
                 </section>
             </div>
-            <section class="card own" aria-labelledby="event-bring">
-                <h2 id="event-bring">@T("Bring")</h2>
-                <p class="note">@T("Ammo")</p>
-            </section>
         }
         @if (panel.Presents is { } presents) { @PresentsCard(presents, true) }
     </div>;
