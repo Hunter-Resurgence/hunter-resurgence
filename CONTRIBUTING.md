@@ -62,7 +62,7 @@ The git tag is the only version: `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-suf
 - Patch: fixes only.
 - Minor: anything new.
 - `-rc.N` (for example `v0.2.0-rc.1`): test builds. A tag with a suffix is published as a prerelease.
-- The device key's first launcher: the server counts a launcher below `DeviceKeys.FirstLauncher` (`server/Server/DeviceKeys.cs`, now 0.68.0) for neither side of rule E, because it never sends `hr_bound` ([docs/server.md](docs/server.md#device-key)). The first launcher release with the device key must carry that version (its numeric core: `v0.68.0-rc.1` counts); if it gets another one, set the constant to it before the next `server-X.Y.Z` deploy. Too low a constant revokes a player who goes back from the key's launcher to one at or above the constant that has no key; too high a one only leaves the key's first launchers outside rule E.
+- The device key's first launcher: the server counts a launcher below `DeviceKeys.FirstLauncher` (`server/Server/DeviceKeys.cs`, now 0.68.0) for neither side of rule E, because it never sends `hr_bound` ([docs/server.md](docs/server/sign-in.md#device-key)). The first launcher release with the device key must carry that version (its numeric core: `v0.68.0-rc.1` counts); if it gets another one, set the constant to it before the next `server-X.Y.Z` deploy. Too low a constant revokes a player who goes back from the key's launcher to one at or above the constant that has no key; too high a one only leaves the key's first launchers outside rule E.
 
 Tag with an annotated tag whose message lists the changes; it becomes the "Changes" section of the release notes:
 
