@@ -452,7 +452,7 @@ public sealed partial class State
             ["id"] = c.Id, ["name"] = CompetitionName(lang, c), ["from"] = c.From, ["until"] = c.Until, ["state"] = c.StateAt(Clock()),
             ["rule"] = new JsonObject
             {
-                ["species"] = r.Species, ["species_name"] = Texts.Text(lang, $"sp.{r.Species}", SpeciesName(JsonValue.Create(r.Species)) ?? ""), ["client_species"] = r.ClientSpecies,
+                ["species"] = r.Species, ["species_name"] = SpeciesName(JsonValue.Create(r.Species)) ?? "", ["client_species"] = r.ClientSpecies,
                 ["coats"] = new JsonArray([.. r.Coats.Select(x => (JsonNode?)new JsonObject { ["id"] = x, ["name"] = Texts.Text(lang, $"coat.{x}", textures.TryGetValue(x, out var t) ? Title(t) : "") })]),
                 ["gender"] = r.Gender switch { 0 => "male", 1 => "female", _ => null },
                 ["reserves"] = new JsonArray([.. r.Reserves.Select(x => (JsonNode?)new JsonObject { ["id"] = x, ["name"] = reserveNames.GetValueOrDefault(x, "") })]),

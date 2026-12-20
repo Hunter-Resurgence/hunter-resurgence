@@ -511,20 +511,22 @@ public sealed partial class State
     List<JsonNode?> TrophyList(long account, string? lang = null)
     {
         var rows = Restored(account, "trophies", "/v1/Trophy/list");
-        rows.ForEach(r => { facts.FixTrophyYear(r); Facts.FixTrophyPicture(r, baseUrl); InLanguage(lang, r); });
+        using var con = Store.Open(account);
+        rows.ForEach(r => { facts.FixTrophyYear(r); Facts.FixTrophyPicture(r, baseUrl); InLanguage(lang, r, con); });
         return rows;
     }
 
-    /// <summary>A trophy row's names in the language, additive (the same fields): a competition trophy's `competition_name` is the competition's (`k<id>.name`) and its `name` the template `kplace.<place>` (`{0}` the competition) when the texts have one;
-    /// any other trophy's `name` is the text of `t.<English name>`. A text that is missing stays English.</summary>
-    void InLanguage(string? lang, JsonNode? row)
+    /// <summary>A trophy row's names in the language, additive (the same fields): a competition trophy's `competition_name` is the competition's (`k<id>.name`) and its `name` the template `kplace.<place>` (`{0}` the competition) when the texts have one,
+    /// the place being the account's in `competition_prizes` (one place only; the English name is "<competition>: 1st place"); any other trophy's `name` is the text of `t.<English name>`. A text that is missing stays English.</summary>
+    void InLanguage(string? lang, JsonNode? row, Db con)
     {
         if (MissionTexts.Code(lang) is null || row is not JsonObject o || o["name"] is not JsonValue nv || !nv.TryGetValue<string>(out var name)) return;
         if (o["competition_id"] is JsonValue cv && cv.TryGetValue<long>(out var id) && o["competition_name"] is JsonValue cn && cn.TryGetValue<string>(out var english))
         {
             var shown = Texts.Text(lang, $"k{id}.name", english);
             o["competition_name"] = shown;
-            if (o["place"] is JsonValue pv && pv.TryGetValue<long>(out var place) && Texts.Text(lang, $"kplace.{place}", "") is { Length: > 0 } template)
+            if (con.Scalar("SELECT MIN(place) FROM competition_prizes WHERE competition = ? AND account_id = $a HAVING COUNT(DISTINCT place) = 1", id) is long place
+                && Texts.Text(lang, $"kplace.{place}", "") is { Length: > 0 } template)
                 o["name"] = template.Replace("{0}", shown);
         }
         else o["name"] = Texts.Text(lang, $"t.{name}", name);
@@ -547,6 +549,7 @@ public sealed partial class State
     /// null for anyone else.</summary>
     public byte[]? TrophyListReply(long account, byte[] formBody, string? lang = null)
     {
+        lang ??= LaunchLanguageOf(account);  // the game sends none: the language of the account's latest launch, as the toasts speak it
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         long Number(string key) => long.TryParse(Form1(form, key), out var n) && n > 0 ? n : 0;
         var own = IsOwn(account, formBody);

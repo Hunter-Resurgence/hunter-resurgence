@@ -87,6 +87,11 @@ public sealed class MissionTexts
     public static string? RequestLanguage(Req r) =>
         Replay.RequestParams(r.Query, r.Body, r.Header("Content-Type")).FirstOrDefault(p => p.Name is "lang" or "locale").Values?.FirstOrDefault();
 
+    static readonly System.Text.RegularExpressions.Regex OperatorKeys = new(@"^(k\d+\.name|kplace\.\d+|t\..+|coat\.\d+|colour\..+|label\..+|toast\..+)$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>A key of the operator's names (competitions, trophies, coats, colours, event labels, toasts of the event): the texts have no English file entry for it, the English being in the code or the settings.</summary>
+    public static bool IsOperatorKey(string key) => OperatorKeys.IsMatch(key);
+
     /// <summary>A template (`{0}`, `{1}`) of <paramref name="key"/> in the language, else <paramref name="english"/>, filled with <paramref name="args"/>; a plain replace, so a stray brace in a translation is no error.</summary>
     public string Say(string? lang, string key, string english, params string[] args)
     {
