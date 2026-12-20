@@ -1405,13 +1405,6 @@ public sealed class Store
         con.Exec("UPDATE accounts SET trophy_feed = ? WHERE id = ?", on ? null : 0L, id);
     }
 
-    /// <summary>The Discord id the account linked (Linked Roles), null without a link.</summary>
-    public string? DiscordIdOf(long id)
-    {
-        using var con = Open();
-        return con.Scalar("SELECT discord_id FROM discord_links WHERE account_id = ?", id) as string;
-    }
-
     /// <summary>The account's card token (<see cref="RotateCardToken"/>): "0" for an account that has none yet, null for an account that is not there.</summary>
     public string? CardToken(long id)
     {

@@ -224,7 +224,7 @@ public sealed partial class State
         var payload = new JsonObject
         {
             ["content"] = post.Content,
-            ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() },  // the mention names a linked member without pinging him
+            ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() },  // no post ever pings (a handle like `@everyone` stays text)
             ["attachments"] = new JsonArray(new JsonObject { ["id"] = 0, ["filename"] = "trophy.jpg" }),
         };
         using var form = new MultipartFormDataContent { { new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"), "payload_json" } };
