@@ -2380,14 +2380,27 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Band oben</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Band unten</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Textgröße</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Klein</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Groß</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Hintergrundfarbe</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Textfarbe</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Akzentfarbe</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Deckkraft des Hintergrunds</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Servermarke anzeigen</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Auf Standard zurücksetzen</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Position und Layout</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Farben</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Bezeichnung anzeigen bei</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Akzentfarbe bei</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Benutzerdefiniert</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Layout</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Spalte</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Mehrere Zeilen</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Eine Zeile</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Abstand zwischen den Einträgen</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Innenabstand</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Abgerundete Ecken</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Textschatten</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Ziehe die Karte auf dem Bild oder verschiebe sie mit den Pfeiltasten.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Die Karte konnte nicht gespeichert oder heruntergeladen werden. Bitte versuche es erneut.</value></data>
   <data name="Events.AllChances" xml:space="preserve"><value>Alle Chancen</value></data>
   <data name="Events.AllComps" xml:space="preserve"><value>Alle {0} Wettbewerbe</value></data>

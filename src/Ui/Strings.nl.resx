@@ -2380,14 +2380,27 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Balk boven</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Balk onder</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Tekstgrootte</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Klein</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Groot</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Achtergrondkleur</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Tekstkleur</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Accentkleur</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Dekking van de achtergrond</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Servermerk tonen</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Standaard herstellen</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Positie en indeling</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Kleuren</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Label tonen bij</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Accentkleur op</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Aangepast</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Indeling</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolom</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Meerdere regels</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Eén regel</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Ruimte tussen items</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Binnenmarge</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Afgeronde hoeken</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Tekstschaduw</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Sleep de kaart over de afbeelding of verplaats hem met de pijltoetsen.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>De kaart kon niet worden opgeslagen of gedownload. Probeer het opnieuw.</value></data>
   <data name="Events.AllChances" xml:space="preserve"><value>Alle kansen</value></data>
   <data name="Events.AllComps" xml:space="preserve"><value>Alle {0} wedstrijden</value></data>

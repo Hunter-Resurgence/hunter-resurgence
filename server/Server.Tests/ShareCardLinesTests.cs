@@ -46,7 +46,7 @@ public class ShareCardLinesTests : StateTestBase
             {
                 state.Store.SetUsesImperial(ME, imperial);
                 state.Store.SetDateFormat(ME, "dd/MM/yyyy");
-                var viewer = new Resurgence.Services.HarvestCardSettings([.. Resurgence.Services.HarvestCardSettings.FieldKeys], "bottom-left", Resurgence.Services.HarvestCardSettings.Default.Colors, 0.7, "medium", true);
+                var viewer = Resurgence.Services.HarvestCardSettings.Default with { Fields = [.. Resurgence.Services.HarvestCardSettings.FieldKeys] };
                 var server = HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys] };
                 Assert.Equal(Resurgence.Ui.HarvestCardLines.Lines(localizer, scoreSheet, state.Store.HandleOf(ME)!, viewer, imperial, null, "dd/MM/yyyy").Select(l => (l.Key, l.Label, l.Value)),
                              state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = server }, lang).Select(l => (l.Key, l.Label, l.Value)));

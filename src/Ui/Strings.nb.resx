@@ -2380,14 +2380,27 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Bånd øverst</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bånd nederst</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Tekststørrelse</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Liten</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Stor</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Bakgrunnsfarge</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Tekstfarge</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Aksentfarge</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Bakgrunnens ugjennomsiktighet</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Vis servermerket</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Tilbakestill til standard</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Plassering og oppsett</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Farger</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Vis etikett for</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Aksentfarge på</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Egendefinert</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Oppsett</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolonne</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Flere linjer</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Én linje</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Avstand mellom elementer</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Indre marg</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Avrundede hjørner</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Tekstskygge</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Dra kortet rundt på bildet, eller flytt det med piltastene.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kortet kunne ikke lagres eller lastes ned. Prøv igjen.</value></data>
   <data name="Events.AllChances" xml:space="preserve"><value>Alle sjanser</value></data>
   <data name="Events.AllComps" xml:space="preserve"><value>Alle {0} konkurranser</value></data>

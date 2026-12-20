@@ -2380,14 +2380,27 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Yläpalkki</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Alapalkki</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Tekstin koko</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Pieni</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Suuri</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Taustaväri</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Tekstin väri</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Korostusväri</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Taustan peittävyys</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Näytä palvelimen tunnus</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Palauta oletus</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Sijainti ja asettelu</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Teksti</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Värit</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Näytä nimike kentälle</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Korostusväri kentälle</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Mukautettu</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Asettelu</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Sarake</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Useita rivejä</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Yksi rivi</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Kohteiden väli</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Sisämarginaali</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Pyöristetyt kulmat</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Tekstin varjo</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Vedä korttia kuvan päällä tai siirrä sitä nuolinäppäimillä.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Korttia ei voitu tallentaa tai ladata. Yritä uudelleen.</value></data>
   <data name="Events.AllChances" xml:space="preserve"><value>Kaikki todennäköisyydet</value></data>
   <data name="Events.AllComps" xml:space="preserve"><value>Kaikki {0} kilpailua</value></data>
