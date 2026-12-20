@@ -207,6 +207,16 @@ public sealed class Facts
             throw new InvalidDataException($"{at}.campaign.coats: empty");
         if (ev["presents"] is { } presents)
             Presents[name] = ReadPresents($"{at}.presents", presents);
+        if (ev["animals"] is { } animals)
+        {
+            // the panel sends the list as it is (#2028): the card's `key` names its picture and its texts, `reserves` are the game's reserve numbers (empty: every reserve), `rarity` is `one_in` of `of`
+            if (animals is not JsonArray list || list.Count == 0 || list.Any(a => a is not JsonObject o || !Py.IsStr(o["key"]) || !Id(o["species"]) || (o["coat"] is { } c && !Id(c))
+                    || (o["rarity"] is { } q && (q is not JsonObject ro || !Id(ro["one_in"]) || Py.L(ro["one_in"]) < 2 || !Py.IsStr(ro["of"])))))
+                throw new InvalidDataException($"{at}.animals: a list of objects with a `key`, a whole `species`, an optional whole `coat`, `reserves` and a `rarity` of `one_in` (2 or more) and `of`");
+            foreach (var a in list)
+                if (a!["reserves"] is { } r)
+                    Ids(r, "animals.reserves", false);
+        }
         if (ev["ethical"] is null && ev["creatures"] is null && ev["coats"] is null)
             return;
         if (ev["ethical"] is not JsonObject ethical)

@@ -150,6 +150,22 @@
   <data name="Events.Left" xml:space="preserve"><value>Nog {0}</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Laatste dag: eindigt {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Waar: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Kerstdieren</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Kerstrendier</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Kerstvos: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Kerstvos: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Kerstvos: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Kersteland</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Kersteland: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Kerstree</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Kerstree: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Ongeveer 1 op {0} vrouwelijke rendieren</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Ongeveer 1 op {0} rode vossen</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Ongeveer 1 op {0} lynxen</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Ongeveer 1 op {0} elanden</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Ongeveer 1 op {0} reebokken</value></data>
   <data name="Events.When" xml:space="preserve"><value>De jacht kan beginnen tussen {0} en {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jachten starten om {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Elke dag een nieuwe dagelijkse missie. Zolang Kerstmis loopt, komen de eigen missies in Hemmeldal in de pool. Voltooi de dagelijkse missie op 10 dagen tijdens het evenement en verdien de trofee "Christmas 2026 Daily".</value></data>

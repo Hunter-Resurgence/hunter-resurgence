@@ -150,6 +150,22 @@
   <data name="Events.Left" xml:space="preserve"><value>Quedan {0}</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Último día: termina {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Dónde: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Animales de Navidad</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Reno navideño</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Zorro navideño: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Zorro navideño: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Zorro navideño: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Alce navideño</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Alce navideño: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Corzo navideño</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Corzo navideño: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Aprox. 1 de cada {0} renas hembra</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Aprox. 1 de cada {0} zorros rojos</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Aprox. 1 de cada {0} linces</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Aprox. 1 de cada {0} alces</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Aprox. 1 de cada {0} corzos macho</value></data>
   <data name="Events.When" xml:space="preserve"><value>La caza puede empezar entre las {0} y las {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Las cacerías empiezan a las {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Una nueva misión diaria cada día. Mientras dure la Navidad, sus propias misiones en Hemmeldal se suman al conjunto. Completa la misión diaria en 10 días distintos del evento para ganar el trofeo «Christmas 2026 Daily».</value></data>

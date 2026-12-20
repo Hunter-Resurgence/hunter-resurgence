@@ -150,6 +150,22 @@
   <data name="Events.Left" xml:space="preserve"><value>Zbývá {0}</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Poslední den: končí {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Kde: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Vánoční zvířata</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Vánoční sob</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Vánoční liška: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Vánoční liška: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Vánoční liška: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Vánoční los</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Vánoční los: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Vánoční srnec</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Vánoční srnec: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Zhruba 1 z {0} samic soba</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Zhruba 1 z {0} lišek obecných</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Zhruba 1 z {0} rysů</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Zhruba 1 z {0} losů</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Zhruba 1 z {0} srnců</value></data>
   <data name="Events.When" xml:space="preserve"><value>Lov může začít mezi {0} a {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Lovy začínají v {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Každý den nová denní mise. Dokud trvají Vánoce, přidávají se do nabídky jejich vlastní mise v Hemmeldalu. Splň denní misi v 10 dnech během události a získej trofej „Christmas 2026 Daily“.</value></data>

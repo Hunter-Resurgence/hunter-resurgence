@@ -150,6 +150,22 @@
   <data name="Events.Left" xml:space="preserve"><value>{0} van hátra</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Utolsó nap: vége {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Hol: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Karácsonyi állatok</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Karácsonyi rénszarvas</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Karácsonyi róka: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Karácsonyi róka: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Karácsonyi róka: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Karácsonyi jávorszarvas</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Karácsonyi jávorszarvas: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Karácsonyi őz</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Karácsonyi őz: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Kb. minden {0}. nőstény rénszarvas</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Kb. minden {0}. vörös róka</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Kb. minden {0}. hiúz</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Kb. minden {0}. jávorszarvas</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Kb. minden {0}. őzbak</value></data>
   <data name="Events.When" xml:space="preserve"><value>A vadászat {0} és {1} között indulhat.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>A vadászatok ekkor indulnak: {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Minden nap új napi küldetés. Amíg a karácsony tart, a saját hemmeldali küldetései is bekerülnek a készletbe. Teljesítsd a napi küldetést az esemény alatt 10 napon, és megkapod a „Christmas 2026 Daily” trófeát.</value></data>

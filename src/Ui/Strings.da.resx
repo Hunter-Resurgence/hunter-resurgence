@@ -150,6 +150,22 @@
   <data name="Events.Left" xml:space="preserve"><value>{0} tilbage</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Sidste dag: slutter {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Hvor: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Julens dyr</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Julerensdyr</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Julerræv: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Julerræv: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Julerræv: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Julelg</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Julelg: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Julerådyr</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Julerådyr: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Cirka 1 ud af {0} renhunner</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Cirka 1 ud af {0} rødræve</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Cirka 1 ud af {0} los</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Cirka 1 ud af {0} elge</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Cirka 1 ud af {0} rådyrbukke</value></data>
   <data name="Events.When" xml:space="preserve"><value>Jagten kan starte mellem {0} og {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jagter starter kl. {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>En ny daglig mission hver dag. Mens julen står på, kommer dens egne missioner i Hemmeldal med i puljen. Gennemfør den daglige mission på 10 dage under begivenheden for at få trofæet "Christmas 2026 Daily".</value></data>

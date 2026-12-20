@@ -150,6 +150,22 @@
   <data name="Events.Left" xml:space="preserve"><value>{0} igjen</value></data>
   <data name="Events.LastDay" xml:space="preserve"><value>Siste dag: slutter {0}</value></data>
   <data name="Events.Where" xml:space="preserve"><value>Hvor: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Julens dyr</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Julerein</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Julerev: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Julerev: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Julerev: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Juleelg</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Juleelg: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Julerådyr</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Julerådyr: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Omtrent 1 av {0} reinsimler</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Omtrent 1 av {0} rødrever</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Omtrent 1 av {0} gauper</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Omtrent 1 av {0} elger</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Omtrent 1 av {0} rådyrbukker</value></data>
   <data name="Events.When" xml:space="preserve"><value>Jakten kan starte mellom {0} og {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jakter starter kl. {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Et nytt daglig oppdrag hver dag. Mens julen pågår, kommer dens egne oppdrag i Hemmeldal med i utvalget. Fullfør det daglige oppdraget på 10 dager under arrangementet for å få trofeet «Christmas 2026 Daily».</value></data>

@@ -79,8 +79,17 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
         return new("christmas", "Christmas 2026", new(2026, 12, 20, 13, 0, 0, TimeSpan.Zero), end,
             [new(new(1301, "Christmas in Hemmeldal", state, "Hunt the event's animals in Hemmeldal and bring the Christmas spirit to the lodge.", objectives, "", "", "", ""), objectives.Count(o => o.Done), rewards)],
             [new(971, "Santa Hat"), new(1176, "Holiday Beanie"), new(383, "Holiday Sweater"), new(1200, "Happy Camper Heated Tent")],
-            new(10, own, own >= 10, community, tiers, new(4, rows), end), "event-christmas-banner", "event-christmas-background", Presents(mock), competitions);
+            new(10, own, own >= 10, community, tiers, new(4, rows), end), "event-christmas-banner", "event-christmas-background", Presents(mock), competitions, Animals);
     }
+
+    // the facts' christmas list (server/facts/facts.json events.christmas.animals)
+    static readonly EventAnimal[] Animals =
+    [
+        new("reindeer", 62, null, [5], null), new("clarice", 62, 90, [5], new(10, "female_reindeer")),
+        new("fox-hearth", 14, 87, [4, 5, 7, 8], new(6, "red_fox")), new("fox-evergreen", 14, 88, [4, 5, 7, 8], new(9, "red_fox")), new("fox-solstice", 14, 89, [4, 5, 7, 8], new(20, "red_fox")),
+        new("yule-cat", 49, 14, [5], new(20, "lynx")), new("moose", 63, null, [5, 9], null), new("moose-rime", 63, 92, [5, 9], new(10, "moose")),
+        new("roe", 64, null, [4, 5, 7], null), new("roe-snowy-spruce", 64, 94, [4, 5, 7], new(10, "roe_buck")),
+    ];
 
     static EventPresents Presents(string mock)
     {

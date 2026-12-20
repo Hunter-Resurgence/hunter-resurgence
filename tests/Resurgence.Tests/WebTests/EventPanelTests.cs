@@ -837,7 +837,7 @@ public sealed class EventPanelTests : UiContext
     {
         var cut = Window(await Service("events:christmas", true));
 
-        Assert.Equal(["facts", "campaign", "presents", "missions", "dailies", "comps", "board", "items", "note"], cut.FindAll(".content > *").Select(e => e.ClassList.First()));
+        Assert.Equal(["facts", "animals", "campaign", "presents", "missions", "dailies", "comps", "board", "items", "note"], cut.FindAll(".content > *").Select(e => e.ClassList.First()));
     }
 
     [Fact]
@@ -888,5 +888,34 @@ public sealed class EventPanelTests : UiContext
         var parts = cut.FindAll(".presents > ol.tiers, .presents > .bar, .presents > .own").Select(e => e.ClassList.Contains("own") ? "own" : e.ClassList.Contains("bar") ? "bar" : "tiers");
         Assert.Equal(["tiers", "bar", "own"], parts);
         Assert.Contains("6 more", cut.Find(".presents .own .line").TextContent);
+    }
+
+    [Fact]
+    public async Task TheAnimalsBlockSitsAfterTheFactsAndShowsEachCardsPictureNameWhereAndRarity()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas");
+
+        var cut = Window(new Fake(data));
+
+        var cards = cut.FindAll(".animals .creature");
+        Assert.Equal(data.Animals!.Count, cards.Count);
+        var roe = cards.Single(c => c.QuerySelector("h3")!.TextContent == "Christmas Roe Deer: Snowy Spruce");
+        Assert.Equal("About 1 in 10 roe bucks", roe.QuerySelector(".rarity")!.TextContent);
+        Assert.Equal("Where: Reserve 05, Reserve 06, Reserve 08", roe.QuerySelector(".where")!.TextContent);
+        Assert.Equal("0", roe.GetAttribute("tabindex"));  // the details are a tip: the card takes focus (keyboard, tap) and the tip is its description
+        Assert.Equal("animal-tip-roe-snowy-spruce", roe.GetAttribute("aria-describedby"));
+        Assert.Equal("animal-tip-roe-snowy-spruce", roe.QuerySelector(".tip")!.Id);
+        Assert.Null(cards.Single(c => c.QuerySelector("h3")!.TextContent == "Christmas Reindeer").QuerySelector(".rarity"));  // not rare: no rarity line
+    }
+
+    [Fact]
+    public async Task AnEventWithoutAnimalsHasNoAnimalsBlock()
+    {
+        var data = await Data("events:christmas");
+
+        var cut = Window(new Fake(data with { Animals = null }));
+
+        Assert.Empty(cut.FindAll(".animals"));
     }
 }

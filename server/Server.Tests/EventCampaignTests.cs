@@ -254,6 +254,32 @@ public class EventCampaignTests : StateTestBase
         Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 110: tier 1 only
     }
 
+    // the animals block of the event window (#2028): the shipped list goes out as it is, an event without one sends null, a list that breaks its shape is refused at start
+    [Fact]
+    public void TestThePanelCarriesTheShippedChristmasAnimals()
+    {
+        state = New(facts: Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")), season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));
+        var animals = state.EventPanel(A)!["animals"]!.AsArray();
+        Eq("""["reindeer", "clarice", "fox-hearth", "fox-evergreen", "fox-solstice", "yule-cat", "moose", "moose-rime", "roe", "roe-snowy-spruce"]""", new JsonArray([.. animals.Select(a => a!["key"]!.DeepClone())]));
+        Eq("""{"key": "clarice", "species": 62, "coat": 90, "reserves": [5], "rarity": {"one_in": 10, "of": "female_reindeer"}}""", animals[1]);
+        Eq("""{"key": "reindeer", "species": 62, "reserves": [5]}""", animals[0]);
+    }
+
+    [Fact]
+    public void TestAnEventWithoutAnimalsSendsNull()
+    {
+        state = New();
+        Assert.Null(state.EventPanel(A)!["animals"]);
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("""[{"key": "x", "species": 1, "rarity": {"one_in": 1, "of": "lynx"}}]""")]
+    [InlineData("""[{"key": "x", "species": 1, "reserves": [-1]}]""")]
+    [InlineData("""[{"species": 1}]""")]
+    public void TestAnAnimalsListThatBreaksItsShapeIsRefused(string animals) =>
+        Assert.Throws<InvalidDataException>(() => Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [], "items": [], "community": [], "animals": """ + animals + "}}}"));
+
     // ---- admin event-prizes
 
     /// <summary>Divisor 40: the tiers are 10, 20 and 30. A and B qualify (12 each), C opted out (10), D has too few (3): the community made 37, so all three tiers.</summary>
