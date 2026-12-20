@@ -8,6 +8,7 @@ using SkiaSharp;
 namespace Resurgence.Server.Tests;
 
 /// <summary>The trophy feed (#2053): trophy shots queued at upload, judged and posted to a fake webhook. The players, kills and pictures are invented.</summary>
+[Collection("CardDraws")]  // its posts draw cards through HarvestCardPainter's process-wide turns, which ShareCardTests takes and limits
 public class TrophyFeedTests : SeasonTestBase
 {
     const string Hook = "https://hooks.test/api/webhooks/1/secret";
