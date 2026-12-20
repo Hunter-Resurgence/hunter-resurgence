@@ -60,8 +60,8 @@ public interface IAccountService
     Task<HarvestCardSettings> HarvestCardAsync();
     /// <summary>Saves the player's harvest card on the account; null goes back to the default card.</summary>
     Task<Result> SetHarvestCardAsync(HarvestCardSettings? card);
-    /// <summary>Whether the player's notable trophy shots are posted to the community's Discord channel (#2053); true until the player turns it off, also without a session or when the server does not answer.</summary>
-    Task<bool> TrophyFeedAsync();
+    /// <summary>Whether the player's notable trophy shots are posted to the community's Discord channel (#2053); true until the player turns it off, null without a session or when the server does not answer.</summary>
+    Task<bool?> TrophyFeedAsync();
     /// <summary>Turns the posting of the player's trophy shots to Discord on or off; it stops later posts and deletes none.</summary>
     Task<Result> SetTrophyFeedAsync(bool post);
     /// <summary>The state of the rename control; null without a session or when the server does not answer.</summary>

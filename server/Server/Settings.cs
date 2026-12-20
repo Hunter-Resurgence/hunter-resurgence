@@ -344,18 +344,19 @@ public sealed class Settings
         _ => throw new InvalidDataException("rename_cooldown_days: a whole number of days from 0 to 3650"),
     };
 
-    /// <summary>`trophy_feed`: `{webhook, delay_minutes, top}`; InvalidDataException says what is wrong. No `webhook` (or no block): null, the feed is off. The webhook is a secret (its URL is never logged); `delay_minutes` defaults to 15 (0 to 1,440), `top` to 25 (1 to 10,000).</summary>
+    /// <summary>`trophy_feed`: `{webhook, delay_minutes, top, rare}`; InvalidDataException says what is wrong. No `webhook` (or no block): null, the feed is off. The webhook is a secret (its URL is never logged); `delay_minutes` defaults to 15 (0 to 1,440), `top` to 25 (0 to 10,000; 0 turns the board rule off), `rare` to true (false turns the rare-coat rule off).</summary>
     public static JsonNode? ParseTrophyFeed(JsonNode? node)
     {
         if (node is null) return null;
-        if (node is not JsonObject o || o.Any(kv => kv.Key is not ("webhook" or "delay_minutes" or "top")))
-            throw new InvalidDataException("trophy_feed: an object of webhook, delay_minutes and top");
+        if (node is not JsonObject o || o.Any(kv => kv.Key is not ("webhook" or "delay_minutes" or "top" or "rare")))
+            throw new InvalidDataException("trophy_feed: an object of webhook, delay_minutes, top and rare");
         if (o["webhook"] is null) return null;
         if (o["webhook"] is not JsonValue w || !w.TryGetValue<string>(out var url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
             throw new InvalidDataException("trophy_feed.webhook: an https URL");
         int Whole(string key, int fallback, int min, int max) =>
             o[key] is null ? fallback : o[key] is JsonValue v && v.TryGetValue<int>(out var n) && n >= min && n <= max ? n : throw new InvalidDataException($"trophy_feed.{key}: a whole number from {min} to {max}");
-        return new JsonObject { ["webhook"] = url, ["delay_minutes"] = Whole("delay_minutes", 15, 0, 1440), ["top"] = Whole("top", 25, 1, 10000) };
+        if (o["rare"] is not null && !(o["rare"] is JsonValue r && r.TryGetValue<bool>(out _))) throw new InvalidDataException("trophy_feed.rare: true or false");
+        return new JsonObject { ["webhook"] = url, ["delay_minutes"] = Whole("delay_minutes", 15, 0, 1440), ["top"] = Whole("top", 25, 0, 10000), ["rare"] = o["rare"]?.GetValue<bool>() ?? true };
     }
 
     /// <summary>`referral`: checked as <see cref="ReferralConfig.Parse"/> does (InvalidDataException says what is wrong; the item ids are checked by <see cref="State.LoadReferral"/>); returns the setting as it is, absent: null.</summary>

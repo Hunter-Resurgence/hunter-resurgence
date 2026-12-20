@@ -3676,7 +3676,7 @@ public sealed partial class State
                 owner = (long)taken[0];
             using (var con = Con(owner))
                 name = SavePhoto(con, id, data, Admit, part);
-            if (part == "" && !string.IsNullOrEmpty(name) && TrophyFeed is { } feed) QueueTrophy(owner, id, feed);  // #2053
+            if (part == "" && !string.IsNullOrEmpty(name) && TrophyFeed is { } feed) QueueTrophySafely(owner, id, feed);  // #2053
         }
         if (part == "thumb" && !string.IsNullOrEmpty(name))
             AdoptGamePicture(account, id, data);  // a look-at-self picture's thumbnail is the player's avatar (#1782)

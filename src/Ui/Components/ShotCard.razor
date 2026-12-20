@@ -51,7 +51,7 @@
                     }
                 </div>
                 <label class="row"><span><input type="checkbox" checked="@card.Mark" @onchange="e => Change(card with { Mark = (bool)e.Value! })" /> @L["Card.Mark"]</span></label>
-                <label class="row"><span><input class="trophy-feed" type="checkbox" checked="@postTrophies" @onchange="e => SetTrophyFeed((bool)e.Value!)" /> @L["Card.TrophyFeed"]</span></label>
+                <label class="row"><span><input class="trophy-feed" type="checkbox" checked="@(postTrophies == true)" disabled="@(postTrophies is null)" @onchange="e => SetTrophyFeed((bool)e.Value!)" /> @L["Card.TrophyFeed"]</span></label>
             </fieldset>
             <fieldset>
                 <legend>@L["Card.Group.Position"]</legend>
@@ -106,7 +106,8 @@
     ScoreSheet? sheet;
     List<CardLine>? lines;
     HarvestCardSettings card = HarvestCardSettings.Default;
-    bool on, editing, busy, failed, signedIn, gone, postTrophies = true;
+    bool on, editing, busy, failed, signedIn, gone;
+    bool? postTrophies;  // null: not read yet or the server did not answer, the box is disabled
     (string Hunter, long Kill) loaded;
     bool imperial;
 
@@ -135,14 +136,12 @@
         if (editing) await ToggleEditor();  // the editor is for the picture it was opened on
         var session = await Sessions.CurrentAsync();
         var mine = session is null ? card : await Account.HarvestCardAsync();
-        var post = session is null || await Account.TrophyFeedAsync();
         // a picture whose kill has no score sheet has no card, so no switch
         var found = await Profile.SheetAsync(hunter, "score", kill);
         if (loaded != key) return;  // the viewer moved on while this was loading: the latest picture's load is the one that shows
         signedIn = session is not null;
         imperial = session?.Imperial == true;
         card = mine;
-        postTrophies = post;
         sheet = found;
         Compose();
     }
@@ -163,7 +162,12 @@
         catch (Exception e) when (e is JSException or JSDisconnectedException or OperationCanceledException) { }  // a picture without its card, not a broken viewer
     }
 
-    async Task ToggleEditor() { editing = !editing; await OnEdit.InvokeAsync(editing); }
+    async Task ToggleEditor()
+    {
+        editing = !editing;
+        await OnEdit.InvokeAsync(editing);
+        if (editing) postTrophies = await Account.TrophyFeedAsync();  // read when the editor opens, not for every picture
+    }
 
     // Escape and the editor's own close button close the editor alone; the focus goes back to the Customize button so that Escape and the arrows reach the viewer again
     async Task CloseEditor()
@@ -183,8 +187,9 @@
 
     async Task SetTrophyFeed(bool post)
     {
+        var before = postTrophies;
         postTrophies = post;
-        failed = !(await Account.SetTrophyFeedAsync(post)).Ok;
+        if (failed = !(await Account.SetTrophyFeedAsync(post)).Ok) postTrophies = before;
     }
 
     /// <summary>The card dragged or moved by the arrow keys to its new place (shell.js, once it settles).</summary>
