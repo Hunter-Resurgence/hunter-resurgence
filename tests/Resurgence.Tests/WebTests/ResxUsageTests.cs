@@ -73,4 +73,12 @@ public partial class ResxUsageTests
         var wanted = Live.Keys.Select(k => "Store.Cat." + k).Concat(Live.SelectMany(p => p.Value.Split(' ').Select(k => k == p.Key ? (k is "all" or "46" ? "Store.Cat." : "Store.Sub.") + k : "Store.Cat." + k)));
         Assert.Equal([], wanted.Where(k => !keys.Contains(k)).Distinct().ToArray());
     }
+
+    [Fact]
+    public async Task EveryPresentColourHasItsText()
+    {
+        var keys = Keys();
+        var data = (await new MockSeasonalEventsService("events:christmas").PanelAsync())!;
+        Assert.Equal([], data.Presents!.Types.Select(t => "Events.Colour." + t.Colour).Where(k => !keys.Contains(k)).ToArray());
+    }
 }

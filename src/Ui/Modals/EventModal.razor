@@ -1,10 +1,12 @@
 @inject ISeasonalEventsService Events
 @inject IMissionsService Missions
+@inject IServersService Servers
 @inject HostMode Mode
 @inject ModalService Modal
 @implements IDisposable
 
-@* the window of the running event (docs/launcher.md#seasonal-events): the picture and intro, the lanterns and the community bar, the player's own bar, the event missions, the leaderboard and its store items *@
+@* the window of the running event (docs/launcher.md#seasonal-events), in the order of the original's campaign page: the picture; when it runs, the time left, where and when to hunt; the community goal with the player's own progress; the presents; the event mission; the
+   daily missions; the competitions; the leaderboard (folded); the store items; the setting *@
 <div class="event dialog-card" role="dialog" aria-modal="true" aria-labelledby="@(panel is null && off is null ? null : "event-title")" aria-label="@(panel is null && off is null ? L["Splash.Loading"].Value : null)" tabindex="-1" @onkeydown="Key" @ref="box">
     @if (off is { } state)
     {
@@ -26,71 +28,86 @@
     }
     else
     {
-        @* the window as the original lays it out: the picture is the header, our intro sits on its lower part, everything else is on a light page *@
         <header class="hero">
             <AssetSlot Name="@panel.Background" Width="1000" Height="701" Class="art" />
             <button type="button" class="close" aria-label="@L["Alert.Close"]" @onclick="Modal.Close">&times;</button>
-            <div class="intro">
-                <h1 id="event-title" class="visually-hidden">@panel.Title</h1>
-                <p class="until">@L["Events.Until", Fmt.Zoned(panel.End.UtcDateTime, Zone, DateFormat, TimeFormat)]</p>
-                @if (panel.Campaign is { } c) { <p>@T("Rule", c.Qualify.ToString("N0"))</p> }
-            </div>
+            <h1 id="event-title" class="visually-hidden">@panel.Title</h1>
         </header>
         <div class="content">
+            @* when it runs, how long is left (the last day says so), and where and at what hours to hunt *@
+            <section class="facts" aria-label="@panel.Title">
+                @{ var left = panel.End - DateTimeOffset.UtcNow; var last = left > TimeSpan.Zero && left < TimeSpan.FromDays(1); var ends = Fmt.Zoned(panel.End.UtcDateTime, Zone, DateFormat, TimeFormat); }
+                <p class="until @(last ? "last" : "")">@(last ? L["Events.LastDay", ends] : L["Events.Until", ends])</p>
+                @if (left > TimeSpan.Zero) { <p class="left">@L["Events.Left", L.Playtime((int)left.TotalSeconds)]</p> }
+                @if (status is { Event: not null } seasonal)
+                {
+                    var where = seasonal.Reserves.Count == 0 ? L["Event.AllReserves"].Value : string.Join(", ", seasonal.ReserveNames(reserves));  // no catalogue: no line, rather than "every reserve" for an event on some
+                    @if (where.Length > 0) { <p class="where">@L["Events.Where", where]</p> }
+                    @if (seasonal.Hours is { Count: > 0 } hours)
+                    {
+                        string Hour(int h) => Fmt.Time(new DateTime(1, 1, 1, h, 0, 0), TimeFormat);
+                        // one run of hours (18 to 0 wraps midnight) reads as a span; a single hour or hours with gaps are listed
+                        var run = hours.Count > 1 && hours.Zip(hours.Skip(1), (a, b) => (b - a + 24) % 24 == 1).All(x => x);
+                        <p class="when">@(run ? L["Events.When", Hour(hours[0]), Hour(hours[^1])] : L["Events.WhenAt", string.Join(", ", hours.Select(Hour))])</p>
+                    }
+                }
+            </section>
             @if (panel.Campaign is { } campaign)
             {
-                <section class="community" aria-label="@L["Events.CommunityTitle"]">
-                    <ol class="tiers">
-                        @{ var top = campaign.Tiers.Count(t => t.Reached); var total = 0L; }
-                        @foreach (var (i, t) in campaign.Tiers.Index())
-                        {
-                            total += t.Em;  // what the player gets when the community reaches this level: the em$ of every level up to it (the lantern is the highest level's only)
-                            var replaced = t.Reached && i < top - 1;
-                            var tip = T("TierTip", t.Level, t.Min.ToString("N0"), total.ToString("N0")).Value;
-                            var label = t.Reached ? $"{tip} ({L["Events.TierReached"]})" : tip;
-                            if (replaced) label += $" ({T("TierReplaced")})";
-                            <li class="tier @(t.Reached ? "reached" : "") @(replaced ? "replaced" : "")" data-tip="@tip">
-                                <AssetSlot Name="@t.Trophy" Width="128" Height="128" />
-                                <span class="min">@t.Min.ToString("N0")</span>
-                                <span class="em">+@total.ToString("N0") em$</span>
-                                <span class="visually-hidden">@label</span>
-                            </li>
-                        }
-                    </ol>
-                    <div class="bar" role="progressbar" aria-valuenow="@(Fmt.Num(Fill(campaign.Tiers.Select(t => (t.Min, t.Reached)), campaign.Community), "0.##"))" aria-valuemin="0" aria-valuemax="100">
-                        <i style="width:@(Fmt.Num(Fill(campaign.Tiers.Select(t => (t.Min, t.Reached)), campaign.Community), "0.##"))%"></i>
-                        <p class="line">@(Next(campaign) is { } next ? T("CommunityLine", campaign.Community.ToString("N0"), (next.Min - campaign.Community).ToString("N0")) : L["Events.AllReached"])</p>
-                    </div>
-                </section>
-                <section class="own" aria-labelledby="event-bring">
-                    <h2 id="event-bring">@T("Bring")</h2>
-                    <div class="bar" role="progressbar" aria-valuenow="@Own(campaign.Own, campaign.Qualify)" aria-valuemin="0" aria-valuemax="100">
-                        <i style="width:@(Own(campaign.Own, campaign.Qualify))%"></i>
-                        <p class="line">@(campaign.Qualified ? L["Events.Qualified"] : T("OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")))</p>
-                    </div>
-                    <p class="note">@T("Ammo")@if (status is { Locked: false }) { @(" " + L["Events.AmmoOff"].Value) }</p>
-                </section>
+                <div class="campaign">
+                    <section class="community" aria-labelledby="event-community">
+                        <h2 id="event-community" class="title">@L["Events.CommunityTitle"]</h2>
+                        <p class="rule">@T("Rule", campaign.Qualify.ToString("N0"))</p>
+                        <ol class="tiers">
+                            @{ var top = campaign.Tiers.Count(t => t.Reached); var total = 0L; var coming = Next(campaign); }
+                            @foreach (var (i, t) in campaign.Tiers.Index())
+                            {
+                                total += t.Em;  // what the player gets when the community reaches this level: the em$ of every level up to it (the lantern is the highest level's only)
+                                var replaced = t.Reached && i < top - 1;
+                                var tip = T("TierTip", t.Level, t.Min.ToString("N0"), total.ToString("N0")).Value;
+                                var label = tip;
+                                if (replaced) label += $" ({T("TierReplaced")})";
+                                <li class="tier @(t.Reached ? "reached" : "") @(replaced ? "replaced" : "") @(t == coming ? "next" : "")" data-tip="@tip">
+                                    <AssetSlot Name="@t.Trophy" Width="128" Height="128" />
+                                    <span class="min">@t.Min.ToString("N0")</span>
+                                    <span class="em">+@total.ToString("N0") em$</span>
+                                    <span class="status">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span>
+                                    <span class="visually-hidden">@label</span>
+                                </li>
+                            }
+                        </ol>
+                        <div class="bar" role="progressbar" aria-valuenow="@(Fmt.Num(Fill(campaign.Tiers.Select(t => (t.Min, t.Reached)), campaign.Community), "0.##"))" aria-valuemin="0" aria-valuemax="100">
+                            <i style="width:@(Fmt.Num(Fill(campaign.Tiers.Select(t => (t.Min, t.Reached)), campaign.Community), "0.##"))%"></i>
+                            <p class="line">@(coming is { } next ? T("CommunityLine", campaign.Community.ToString("N0"), (next.Min - campaign.Community).ToString("N0")) : L["Events.AllReached"])</p>
+                        </div>
+                    </section>
+                    <section class="own" aria-labelledby="event-bring">
+                        <h2 id="event-bring">@T("Bring")</h2>
+                        <div class="bar" role="progressbar" aria-valuenow="@Own(campaign.Own, campaign.Qualify)" aria-valuemin="0" aria-valuemax="100">
+                            <i style="width:@(Own(campaign.Own, campaign.Qualify))%"></i>
+                            <p class="line">@(campaign.Qualified ? L["Events.Qualified"] : T("OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")))</p>
+                        </div>
+                        @if (campaign.Leaderboard.Rank is { } rank) { <p class="standing">@L["Events.YourRank", rank]</p> }
+                        <p class="note">@T("Ammo")</p>
+                    </section>
+                </div>
             }
             @if (panel.Presents is { } presents)
             {
-                <section class="own presents" aria-labelledby="event-presents">
-                    <h2 id="event-presents">@L["Events.PresentsTitle"]</h2>
+                @* the same order as the campaign: what the community unlocks (the gifts, with the community's bar), then the player's own share *@
+                <section class="presents" aria-labelledby="event-presents">
+                    <h2 id="event-presents" class="title">@L["Events.PresentsTitle"]</h2>
                     <p class="note">@L["Events.PresentsRule"]</p>
                     <ul class="rewards colours">
                         @foreach (var t in presents.Types)
                         {
                             <li class="reward">
                                 <span class="dot @t.Colour.ToLowerInvariant()" aria-hidden="true"></span>
-                                <span>@t.Colour</span>
+                                <span>@Colour(t.Colour)</span>
                                 <span class="pay">@t.Gm.ToString("N0") gm$@(t.Em > 0 ? $" + {t.Em:N0} em$" : "")</span>
                             </li>
                         }
                     </ul>
-                    <div class="bar" role="progressbar" aria-valuenow="@Own(presents.Own, presents.Qualify)" aria-valuemin="0" aria-valuemax="100">
-                        <i style="width:@(Own(presents.Own, presents.Qualify))%"></i>
-                        <p class="line">@(presents.Qualified ? L["Events.PresentsQualified", presents.Own.ToString("N0")] : L["Events.PresentsOwn", presents.Own.ToString("N0"), presents.Qualify.ToString("N0"), (presents.Qualify - presents.Own).ToString("N0")])</p>
-                    </div>
-                    <p class="note lead">@L["Events.PresentsGifts", presents.Qualify.ToString("N0")]</p>
                     @{ var next = presents.Tiers.FirstOrDefault(t => !t.Reached); }
                     <ol class="tiers gifts">
                         @foreach (var t in presents.Tiers)
@@ -107,58 +124,88 @@
                         <i style="width:@(Fmt.Num(Fill(presents.Tiers.Select(t => (t.Min, t.Reached)), presents.Community), "0.##"))%"></i>
                         <p class="line">@(next is not null ? L["Events.PresentsLine", presents.Community.ToString("N0"), (next.Min - presents.Community).ToString("N0")] : L["Events.PresentsAll"])</p>
                     </div>
+                    <div class="own">
+                        <p class="note">@L["Events.PresentsGifts", presents.Qualify.ToString("N0")]</p>
+                        <div class="bar" role="progressbar" aria-valuenow="@Own(presents.Own, presents.Qualify)" aria-valuemin="0" aria-valuemax="100">
+                            <i style="width:@(Own(presents.Own, presents.Qualify))%"></i>
+                            <p class="line">@(presents.Qualified ? L["Events.PresentsQualified", presents.Own.ToString("N0")] : L["Events.PresentsOwn", presents.Own.ToString("N0"), presents.Qualify.ToString("N0"), (presents.Qualify - presents.Own).ToString("N0")])</p>
+                        </div>
+                    </div>
                     <p class="note">@L["Events.PresentsDelivery"]</p>
                 </section>
             }
-            @if (status is { Locked: true }) { <EventSwitch State="status" Line="false" /> }  @* also for an event without a campaign *@
             @if (panel.Missions.Count > 0)
             {
                 <section class="missions" aria-labelledby="event-missions">
                     <h2 id="event-missions" class="title">@L["Events.Missions"]</h2>
                     @foreach (var m in panel.Missions)
                     {
+                        var finished = m.Mission.State == "completed";  // nothing left to do: the title says so, the objectives and rewards are not repeated
                         <article class="mission">
-                            <h3>@m.Mission.Name <span class="count">@m.Done / @m.Mission.Objectives.Count</span></h3>
+                            <h3>@m.Mission.Name <span class="count">@m.Done / @m.Mission.Objectives.Count</span>@if (finished || m.Mission.State == "active") { <span class="state @(finished ? "done" : "")">@L[finished ? "Mis.Completed" : "Mis.ActiveRibbon"]</span> }</h3>
                             @if (m.Mission.Description.Length > 0) { <p class="desc">@m.Mission.Description</p> }
-                            <h4>@L["Mis.Objectives"]</h4>
-                            <ol class="objectives">@foreach (var o in m.Mission.Objectives) { <li class="@(o.Done ? "done" : "")"><input type="checkbox" disabled checked="@o.Done" /> @o.Title</li> }</ol>
-                            <h4>@L["Mis.Rewards"]</h4>
-                            <ul class="rewards">
-                                @foreach (var r in m.Rewards)
-                                {
-                                    <li class="reward @r.Kind">
-                                        @if (RewardSlot(r) is { } slot) { <AssetSlot Name="@slot" Width="24" Height="24" /> } else { <span class="dot" aria-hidden="true"></span> }
-                                        <span>@(r.Kind is "gm" or "em" ? $"{r.Amount} {r.Kind}$" : r.Name)</span>
-                                    </li>
-                                }
-                            </ul>
+                            @if (!finished)
+                            {
+                                <h4>@L["Mis.Objectives"]</h4>
+                                <ol class="objectives">@foreach (var o in m.Mission.Objectives) { <li class="@(o.Done ? "done" : "")"><input type="checkbox" disabled checked="@o.Done" /> @o.Title</li> }</ol>
+                                <h4>@L["Mis.Rewards"]</h4>
+                                <ul class="rewards">
+                                    @foreach (var r in m.Rewards)
+                                    {
+                                        <li class="reward @r.Kind">
+                                            @if (RewardSlot(r) is { } slot) { <AssetSlot Name="@slot" Width="24" Height="24" /> } else { <span class="dot" aria-hidden="true"></span> }
+                                            <span>@(r.Kind is "gm" or "em" ? $"{r.Amount} {r.Kind}$" : r.Name)</span>
+                                        </li>
+                                    }
+                                </ul>
+                            }
                             @if (m.Mission.State == "available") { <button type="button" class="btn btn-primary" @onclick="() => Activate(m.Mission.Id)">@L["Mis.Activate"]</button> }
                         </article>
                     }
+                </section>
+            }
+            @* the event's own daily missions are in the daily missions page: the panel does not list them, so the window says they exist and links there (only for an event whose text says so) *@
+            @if (T("Dailies") is { ResourceNotFound: false } dailies)
+            {
+                <section class="dailies" aria-labelledby="event-dailies">
+                    <h2 id="event-dailies" class="title">@L["Mis.Daily"]</h2>
+                    <p class="desc">@dailies</p>
+                    <a class="btn btn-inverse" href="/missions/daily" @onclick="Modal.Close">@L["Events.Show"]</a>
                 </section>
             }
             @if (panel.Competitions is { Count: > 0 } competitions)
             {
                 <section class="comps" aria-labelledby="event-comps">
                     <h2 id="event-comps" class="title">@L["Events.Competitions"]</h2>
-                    @foreach (var comp in competitions)
+                    @foreach (var comp in competitions.OrderByDescending(c => c.Running))  @* the running ones first *@
                     {
                         <article class="comp">
-                            <h3><a href="/competitions/details/@comp.Id" @onclick="Modal.Close">@comp.Name</a></h3>
+                            <h3><a href="/competitions/details/@comp.Id" @onclick="Modal.Close">@comp.Name</a> <span class="state @(comp.Running ? "on" : "")">@L[comp.Running ? "Comp.StateOngoing" : "Comp.StatusUpcoming"]</span> <span class="state">@L["Comp.OpenEntryTag"]</span></h3>
                             @if (comp.Running)
                             {
                                 <p class="desc">@L["Events.CompEnds", Fmt.ClockLong(comp.Until.UtcDateTime, Zone, DateFormat, TimeFormat)]</p>
-                                <p class="place">@(comp.Own is { } mine ? L["Events.CompOwn", mine.Rank, mine.Value] : L["Events.NoRank"])</p>
+                                var standing = comp.Own; var hint = standing is not { } me ? L["Comp.NotRankedHint"].Value : me.Rank <= 3 ? L["Comp.OnPodium"].Value : comp.Top.FirstOrDefault(t => t.Rank == 3) is { } third ? L["Comp.PodiumAt", third.Value].Value : null;
+                                @if (standing is { } mine) { <p class="place">@L["Events.CompOwn", mine.Rank, mine.Value]</p> }  @* an unranked player gets the hint alone: it says so *@
+                                @if (hint is not null) { <p class="note">@hint</p> }
                                 @if (comp.Top.Count > 0)
                                 {
                                     <ol class="top">
                                         @foreach (var t in comp.Top)
                                         {
-                                            <li value="@t.Rank">
+                                            <li class="@(t.Rank == standing?.Rank ? "mine" : "")" value="@t.Rank" aria-current="@(t.Rank == standing?.Rank ? "true" : null)">
                                                 <span class="n">@t.Rank</span>
                                                 <AssetSlot Name="@t.Avatar" Width="40" Height="40" Class="avatar" Alt="" />
                                                 <a href="/profile/@t.Handle" @onclick="Modal.Close">@t.Handle</a>
                                                 <span class="count">@t.Value</span>
+                                            </li>
+                                        }
+                                        @if (comp.Own is { Rank: > 3 } own)
+                                        {
+                                            <li class="mine" value="@own.Rank" aria-current="true">
+                                                <span class="n">@own.Rank</span>
+                                                <span></span>
+                                                <span>@L["Comp.You"]</span>
+                                                <span class="count">@own.Value</span>
                                             </li>
                                         }
                                     </ol>
@@ -178,9 +225,9 @@
                         <ol id="event-rows">
                             @foreach (var row in c2.Leaderboard.Rows)
                             {
-                                <li class="row @(row.Rank == c2.Leaderboard.Rank ? "own" : "")" value="@row.Rank">
+                                <li class="row @(row.Rank == c2.Leaderboard.Rank ? "own" : "")" value="@row.Rank" aria-current="@(row.Rank == c2.Leaderboard.Rank ? "true" : null)">
                                     <span class="n">@row.Rank</span>
-                                    <AssetSlot Name="@(row.Avatar ?? "avatar-default")" Width="50" Height="50" Class="avatar" />
+                                    <AssetSlot Name="@(row.Avatar ?? "avatar-default")" Width="40" Height="40" Class="avatar" />
                                     <a href="/profile/@row.Handle" @onclick="Modal.Close">@row.Handle</a>
                                     <span class="count">@T("Count", row.Count.ToString("N0"))</span>
                                 </li>
@@ -198,6 +245,9 @@
                     <p>@foreach (var i in panel.Items) { <a href="/store/item/@i.Id" @onclick="Modal.Close">@i.Name</a> }</p>
                 </section>
             }
+            @* the setting: the locked box (an event without opt-out, also for an event without a campaign), else the way to turn the event off *@
+            @if (status is { Locked: true }) { <EventSwitch State="status" Line="false" /> }
+            else if (status is not null) { <p class="note setting">@L["Events.AmmoOff"]</p> }
         </div>
     }
 </div>
@@ -211,7 +261,8 @@
     EventPanelData? shown;
     string eventKey = "";  // the event's name without its trailing year, read once per panel
     SeasonalEvents? off;  // the setting of a player who does not play events
-    bool boardOpen = true;
+    bool boardOpen;  // folded: the player's own rank is under the own bar, the full list is one click away
+    IReadOnlyList<Reserve> reserves = [];
 
     bool disposed;
     SeasonalEvents? status;  // the setting, read once when a panel shows: the advice to turn the event off, or the locked box, waits for it
@@ -234,9 +285,14 @@
 
     async Task ReadStatus()
     {
-        var read = await Events.GetAsync();
+        var (setting, catalogue) = (Events.GetAsync(), Servers.ReservesAsync());  // both reads at once; the setting shows as soon as it is read
+        var read = await setting;
         if (disposed) return;
         status = read;
+        await InvokeAsync(StateHasChanged);
+        var all = await catalogue;
+        if (disposed) return;
+        reserves = all;
         await InvokeAsync(StateHasChanged);
     }
 
@@ -246,6 +302,9 @@
         var own = L[$"Events.{eventKey}.{key}", args];
         return own.ResourceNotFound ? L[$"Events.{key}", args] : own;
     }
+
+    /// <summary>A present's colour as the server names it ("Golden"), in the player's language.</summary>
+    string Colour(string name) => L[$"Events.Colour.{name}"] is { ResourceNotFound: false } text ? text.Value : name;
 
     /// <summary>"halloween_2026" reads "Halloween 2026".</summary>
     static string EventTitle(string? id) => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase((id ?? "").Replace('_', ' '));

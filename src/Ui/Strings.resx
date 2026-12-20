@@ -147,6 +147,18 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Unlocked</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Received</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Every hunter with {0} presents of their own receives each gift the community unlocks.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} left</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Last day: ends {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Where: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Hunts can start between {0} and {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Hunts start at {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>A new daily mission every day. While Christmas runs, its own missions in Hemmeldal join the pool. Finish the daily mission on 10 days during the event to earn the "Christmas 2026 Daily" trophy.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Red</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Green</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blue</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Silver</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Purple</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Golden</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Hunt Christmas Reindeer in Hemmeldal, alone or with friends. Every reindeer counts for the whole community. Reach {0} reindeer to qualify for the community prizes, which are given out when the event ends.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} reindeer - {1} until next level</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Bring down as many Christmas reindeer as you can!</value></data>

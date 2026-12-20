@@ -147,6 +147,18 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odblokowany</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Odebrany</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Każdy łowca mający {0} własnych prezentów dostaje każdy prezent, który odblokuje społeczność.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Zostało {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Ostatni dzień: kończy się {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Gdzie: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Polowanie może zacząć się między {0} a {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Polowania zaczynają się o {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Codziennie nowa misja dzienna. Gdy trwa Boże Narodzenie, do puli dołączają jego własne misje w Hemmeldal. Wykonaj misję dzienną w 10 różnych dniach wydarzenia, aby zdobyć trofeum „Christmas 2026 Daily”.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Czerwony</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Zielony</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Niebieski</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Srebrny</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Fioletowy</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Złoty</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Poluj na Christmas Reindeer w rezerwacie Hemmeldal, sam lub ze znajomymi. Każdy renifer liczy się dla całej społeczności. Zdobądź {0} reniferów, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Społeczność: {0} reniferów - {1} do następnego poziomu</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Upoluj jak najwięcej świątecznych reniferów!</value></data>

@@ -147,6 +147,18 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Débloqué</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Reçu</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Chaque chasseur ayant {0} cadeaux à lui reçoit chaque cadeau que la communauté débloque.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Encore {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Dernier jour : se termine {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Où : {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Une chasse peut commencer entre {0} et {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Les chasses commencent à {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Une nouvelle mission quotidienne chaque jour. Pendant Noël, ses propres missions à Hemmeldal rejoignent la réserve de missions. Termine la mission quotidienne pendant 10 jours de l'événement pour gagner le trophée « Christmas 2026 Daily ».</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rouge</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Vert</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Bleu</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Argent</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Violet</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Doré</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Chassez des Christmas Reindeer à Hemmeldal, seul ou entre amis. Chaque renne compte pour toute la communauté. Atteignez {0} rennes pour vous qualifier aux récompenses communautaires, remises à la fin de l'événement.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Communauté : {0} rennes - encore {1} avant le niveau suivant</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Abattez le plus de rennes de Noël possible !</value></data>

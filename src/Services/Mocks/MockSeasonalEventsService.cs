@@ -6,7 +6,8 @@ namespace Resurgence.Services.Mocks;
 /// "events:christmas" a Christmas event on that reserve with the reindeer campaign (10 to qualify, levels 100 to 1,000, the community has 140, the player 6)
 /// and the presents (the community has 371 of the levels 300 to 1,500, the player 12 of the 10 that qualify, the first gift in his inventory);
 /// "events:christmas:short" the player has 4 presents and the community 129, ":qualified" 12 and 137, ":waiting" 12 and 371 with the first gift not given yet,
-/// ":late" 4 and 700 (two gifts open, none for him yet), ":all" 15 and 1,620.</summary>
+/// ":late" 4 and 700 (two gifts open, none for him yet), ":all" 15 and 1,620 (also every campaign level reached, the player qualified and the mission done);
+/// every Christmas mock also has the mission, a running and an upcoming competition and the evening start hours; ":qualified" has the player qualified in the campaign too, ":last" is its last day (6 hours left, no competition).</summary>
 public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEventsService
 {
     static readonly string[] Lanterns = ["turquoise", "hematite", "bronze", "silver", "gold"];
@@ -20,7 +21,7 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
 
     bool Locked => mock == "events:locked";
 
-    public Task<SeasonalEvents> GetAsync() => Task.FromResult(Christmas ? new SeasonalEvents(play, "christmas", [5])
+    public Task<SeasonalEvents> GetAsync() => Task.FromResult(Christmas ? new SeasonalEvents(play, "christmas", [5], [18, 19, 20, 21, 22, 23, 0])
         : Running ? new SeasonalEvents(play || Locked, "halloween_2026", [0, 1, 2, 8, 9], Locked: Locked)
         : mock == "events:evening" ? new SeasonalEvents(play, "christmas", [5], [18, 19, 20, 21, 22, 23, 0]) : new SeasonalEvents(play, null, []));
 
@@ -28,7 +29,7 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
     public Task<EventPanelData?> PanelAsync(bool fresh = false)
     {
         if (!Running || !(play || Locked)) return Task.FromResult<EventPanelData?>(null);
-        if (Christmas) return Task.FromResult<EventPanelData?>(ChristmasPanel(mock!));
+        if (Christmas) return Task.FromResult<EventPanelData?>(ChristmasPanel(mock!, DateTimeOffset.UtcNow));
         var (own, rank, state) = mock == "event:qualified" ? (34, 5, "active") : (18, 9, "available");
         string[] hunters = ["Nightfall", "OldTom", "PumpkinKing", "HogWhisperer", "Ironside", "SilverBullet", "Lantern99", "BigFoot", "RidgeRunner", "Moonshot", "Crowfeather", "Hollow"];
         var rows = hunters.Select((h, i) => new CampaignRow(i + 1, i == rank - 1 ? "MockHunter" : h, i % 3 == 0 ? null : $"avatar-{i + 1}", i < rank - 1 ? 200 - i * 10 : own - (i - rank + 1))).ToArray();
@@ -54,16 +55,31 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
             ]));
     }
 
-    static EventPanelData ChristmasPanel(string mock)
+    static EventPanelData ChristmasPanel(string mock, DateTimeOffset now)
     {
+        var (own, community, state) = mock switch { "events:christmas:qualified" => (12, 140, "active"), "events:christmas:all" => (14, 1100, "completed"), _ => (6, 140, "available") };
+        var end = mock == "events:christmas:last" ? now.AddHours(6) : new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero);
         string[] hunters = ["Frostbite", "OldTom", "Snowshoe", "Ironside", "Moonshot", "Hollow"];
         int[] counts = [40, 30, 20, 6, 4, 2];
         var rows = hunters.Select((h, i) => new CampaignRow(i + 1, i == 3 ? "MockHunter" : h, i % 2 == 0 ? null : $"avatar-{i + 1}", counts[i])).ToArray();
         int[] mins = [100, 200, 400, 700, 1000];
-        var tiers = Lanterns.Select((l, i) => new CampaignTier(i + 1, mins[i], Ems[i], $"trophy-christmas-2026-campaign-{l}", 140 >= mins[i])).ToArray();
-        return new("christmas", "Christmas 2026", new(2026, 12, 20, 13, 0, 0, TimeSpan.Zero), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero), [], [new(971, "Santa Hat")],
-            new(10, 6, false, 140, tiers, new(4, rows), new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero)), "event-christmas-banner", "event-christmas-background",
-            Presents(mock));
+        var tiers = Lanterns.Select((l, i) => new CampaignTier(i + 1, mins[i], Ems[i], $"trophy-christmas-2026-campaign-{l}", community >= mins[i])).ToArray();
+        MissionObjective[] objectives = [new("Harvest a Christmas Reindeer.", own > 6), new("Harvest a Christmas Fox.", own > 6), new("Pick up 10 presents.", state == "completed")];
+        MissionReward[] rewards =
+        [
+            new("gm", 20000, null, "20000 gm$", null), new("em", 375, null, "375 em$", null), new("item", null, 971, "Santa Hat", "item-971"), new("item", null, 383, "Holiday Sweater", "item-383"),
+            new("item", null, 581, "Holiday Mittens", "item-581"), new("item", null, 1168, "Classicly Ugly Sweater", "item-1168"), new("item", null, 1194, "Happy Camper Tent", "item-1194"),
+            new("item", null, 1195, "Trapper Tent", "item-1195"), new("item", null, 522, "Tripod Stand", "item-522"), new("trophy", null, null, "Christmas 2026 Mission", "trophy-christmas-2026-mission"),
+        ];
+        EventCompetition[]? competitions = mock == "events:christmas:last" ? null :
+        [
+            new(1000011, "Top Reindeer", true, now.AddDays(-1), now.AddDays(8), new(4, "30.5"), [new(1, "Frostbite", "avatar-2", "88.2"), new(2, "OldTom", "avatar-3", "71.9"), new(3, "Snowshoe", "avatar-5", "60.1")]),
+            new(1000012, "Moose of the Week", false, now.AddDays(8), now.AddDays(15), null, []),
+        ];
+        return new("christmas", "Christmas 2026", new(2026, 12, 20, 13, 0, 0, TimeSpan.Zero), end,
+            [new(new(1301, "Christmas in Hemmeldal", state, "Hunt the event's animals in Hemmeldal and bring the Christmas spirit to the lodge.", objectives, "", "", "", ""), objectives.Count(o => o.Done), rewards)],
+            [new(971, "Santa Hat"), new(1176, "Holiday Beanie"), new(383, "Holiday Sweater"), new(1200, "Happy Camper Heated Tent")],
+            new(10, own, own >= 10, community, tiers, new(4, rows), end), "event-christmas-banner", "event-christmas-background", Presents(mock), competitions);
     }
 
     static EventPresents Presents(string mock)

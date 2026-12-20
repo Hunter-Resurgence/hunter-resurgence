@@ -147,6 +147,18 @@
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Desbloqueado</value></data>
   <data name="Events.GiftReceived" xml:space="preserve"><value>Recibido</value></data>
   <data name="Events.PresentsGifts" xml:space="preserve"><value>Cada cazador con {0} regalos propios recibe cada regalo que desbloquea la comunidad.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Quedan {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Último día: termina {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Dónde: {0}</value></data>
+  <data name="Events.When" xml:space="preserve"><value>La caza puede empezar entre las {0} y las {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Las cacerías empiezan a las {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Una nueva misión diaria cada día. Mientras dure la Navidad, sus propias misiones en Hemmeldal se suman al conjunto. Completa la misión diaria en 10 días distintos del evento para ganar el trofeo «Christmas 2026 Daily».</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rojo</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Azul</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Plata</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Morado</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Dorado</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Caza Christmas Reindeer en Hemmeldal, solo o con amigos. Cada reno cuenta para toda la comunidad. Consigue {0} renos para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidad: {0} renos - faltan {1} para el siguiente nivel</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>¡Abate tantos renos navideños como puedas!</value></data>

@@ -11,6 +11,9 @@ public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int>
     /// <summary>The player sees the event's picture of the launch map's reserve <paramref name="reserve"/>: the event runs, covers it and the player did not opt out.</summary>
     public bool Shows(int reserve) => Play && Event is not null && (Reserves.Count == 0 || Reserves.Contains(reserve - 1));
 
+    /// <summary>The names of the event's reserves among <paramref name="all"/> (the launch map's reserves).</summary>
+    public IEnumerable<string> ReserveNames(IReadOnlyList<Reserve> all) => all.Where(r => Reserves.Contains(r.Id - 1)).Select(r => r.Name);
+
     /// <summary>The start hours a hunt on the launch map's reserve <paramref name="reserve"/> picks from (the server moves any other to the first), null when the event sets none there.</summary>
     public IReadOnlyList<int>? StartHours(int reserve) => Shows(reserve) ? Hours : null;
 
