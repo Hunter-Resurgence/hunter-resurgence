@@ -488,6 +488,10 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.DoesNotContain(hook.Sent, s => s.Method == HttpMethod.Delete);
         var row = Assert.Single(Posts());
         Assert.Equal(("deleting", "m1"), (StateOf(row), row[5] as string));
+        var alerts = new List<string>();
+        state.TrophyAlert = alerts.Add;
+        state.TrophyFeed = new("https://hooks.test/api/webhooks/3/third", 15, 25);  // another webhook: one alert with the count
+        Assert.Contains("1", Assert.Single(alerts));
         state.TrophyFeed = new(Hook, 15, 25);  // its own webhook again: deleted
         await Drain();
         Assert.Equal(["deleted"], Posts().Select(StateOf));

@@ -26,7 +26,7 @@ public sealed partial class State
         set
         {
             if (value?.Webhook != trophyFeed?.Webhook) { trophyFeedStopped = false; trophyFeed = value; ListStrayTrophyPosts(); }
-            trophyFeed = value;
+            else trophyFeed = value;
         }
     }
 
@@ -90,7 +90,7 @@ public sealed partial class State
         if (why.Count == 0) return ("not notable", null);
         var discord = Store.DiscordIdOf(account) is { Length: > 0 } id && id.All(char.IsAsciiDigit) ? id : null;
         var reserve = System.Text.RegularExpressions.Regex.Replace((string?)sheet["shotLocation"] ?? "", @"\s*\([^()]*\)\s*$", "");
-        var content = $"{(discord is null ? Alerts.Handle(Store.HandleOf(account) ?? "") : $"<@{discord}>")}: {string.Join("; ", why)} \u2014 {species}, score {Num(sheet["score"]).ToString("0.0000", CultureInfo.InvariantCulture)}, {reserve}";
+        var content = $"{(discord is null ? Alerts.Handle(Store.HandleOf(account) ?? "") : $"<@{discord}>")}: {string.Join("; ", why)} \u2014 {species}, score {Num(sheet["score"]).ToString("0.0000", CultureInfo.InvariantCulture)}{(reserve.Length > 0 ? ", " + reserve : "")}";
         var lang = CardLanguage(PageLanguageOf(account));
         var name = CardLinkName(photoId, CardMac(account, file), lang, CardKey(CardInputsOf(account), lang));
         return (null, new(content, discord, name));
@@ -136,8 +136,11 @@ public sealed partial class State
     {
         if (trophyFeed is not { } feed) return;
         using var con = Store.Open();
-        foreach (var r in con.Rows("SELECT channel_id, message_id FROM trophy_posts WHERE state = 'deleting' AND message_id IS NOT NULL AND webhook_id IS NOT ?", WebhookId(feed.Webhook)))
+        var rows = con.Rows("SELECT channel_id, message_id FROM trophy_posts WHERE state = 'deleting' AND message_id IS NOT NULL AND webhook_id IS NOT ?", WebhookId(feed.Webhook));
+        foreach (var r in rows)
             Console.Error.WriteLine($"trophy feed: a post of an older webhook must be deleted by hand: channel {r[0]}, message {r[1]}");
+        if (rows.Count > 0)
+            TrophyAlert?.Invoke(Alerts.Text("\U0001F3C6", "Trophy feed: posts to delete by hand", null, ("posts", rows.Count.ToString(CultureInfo.InvariantCulture)), ("how", "the server log lists channel and message ids; after deleting them in Discord, clear the rows (docs/server.md#trophy-feed)")));
     }
 
     void StopTrophies(int code)
