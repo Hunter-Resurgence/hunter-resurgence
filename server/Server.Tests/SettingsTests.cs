@@ -173,6 +173,16 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void ADailiesOnlyPeriodIsKeptAndRefusedWithCommunityOrANonBoolean()
+    {
+        var rows = Settings.ParseMissionRewardBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z", "dailies_only": true}"""), Now)!;
+        Assert.True((bool)rows[0]!["dailies_only"]!);
+        var both = Assert.Throws<InvalidDataException>(() => Settings.ParseMissionRewardBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z", "dailies_only": true, "community": true}"""), Now));
+        Assert.Contains("cannot both be true", both.Message);
+        Assert.Throws<InvalidDataException>(() => Settings.ParseMissionRewardBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z", "dailies_only": 1}"""), Now));
+    }
+
+    [Fact]
     public void TheMissionRewardBonusHasTheHarvestBonusShapeAndAnOptionalCommunityFlag()
     {
         var rows = Settings.ParseMissionRewardBonus(JsonNode.Parse("""

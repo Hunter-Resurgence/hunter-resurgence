@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Topluluk hedefi</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Topluluk: {0} domuz - sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Tüm ödüllere ulaşıldı! Etkinlik sonunda verilecek.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} domuz, toplam +{2} em$, fener</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} domuz, +{2} em$, fener</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>ulaşıldı</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>fener verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Elinden geldiğince çok domuz avla!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Skorun: {0} domuz - hak kazanmak için {1} kaldı</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Topluluk ödüllerine hak kazandın!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Topluluk: {0} av - sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Elinden geldiğince çok etkinlik hayvanı avla!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Skorun: {0} av - hak kazanmak için {1} kaldı</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} av, toplam +{2} em$, kupa</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>kupa verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} av, +{2} em$, kupa</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>ödül verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} av</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Her av, türün kendi izin verilen cephanesine göre değerlendirilir.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Hediyeleri bul!</value></data>
@@ -152,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Nerede: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Av {0} ile {1} arasında başlayabilir.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Avlar şu saatlerde başlar: {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Her gün yeni bir günlük görev. Noel sürerken, Hemmeldal'daki kendi görevleri havuza katılır. Etkinlik sırasında 10 farklı günde günlük görevi tamamla ve “Christmas 2026 Daily” kupasını kazan.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Her gün yeni bir günlük görev. Noel sürerken her günlük görev bir Noel görevidir: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Etkinlik sırasında 10 farklı günde günlük görevi tamamla ve “Christmas 2026 Daily” kupasını kazan.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Kırmızı</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Yeşil</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Mavi</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Topluluk: {0} ren geyiği - sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Elinden geldiğince çok Noel ren geyiği avla!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Skorun: {0} ren geyiği - hak kazanmak için {1} kaldı</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} ren geyiği, toplam +{2} em$, kupa</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} ren geyiği, +{2} em$, kupa</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} ren geyiği</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Etkinliğin mağaza ürünleri</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>Etkinliğin av alanlarında hayvanlar ele geçirilmiştir: üzerine saldırırlar ve normal mühimmat onları yalnızca sıyırır. Etkinliğin gümüş mühimmatını kullan. Orada başka bir mühimmatla tek bir isabet bile, gümüş işini bitirse de avı etik dışı (diskalifiye) yapar ve bu, küçük av dahil her ele geçirilmiş hayvan için geçerlidir. Etkinliğin postunu taşıyan koyot ve kara kuyruklu geyik de ele geçirilmiş sayılır: daha dayanıklı değildirler, ancak üzerlerinde yalnızca gümüşe izin verilir.</value></data>

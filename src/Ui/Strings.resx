@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Community goal</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} hogs - {1} until next level</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>All prizes reached! They are awarded at the end of the event.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Level {0} reward: {1} hogs, +{2} em$ in all, lantern</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Level {0} reward: {1} hogs, +{2} em$, lantern</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>reached</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lantern not given: a higher level is reached</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Bring down as many hogs as you can!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Your score: {0} hogs - {1} to qualify</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualified for the community prizes!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} kills - {1} until next level</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Bring down as many of the event's animals as you can!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} kills - {1} to qualify</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Level {0} reward: {1} kills, +{2} em$ in all, trophy</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trophy not given: a higher level is reached</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Level {0} reward: {1} kills, +{2} em$, trophy</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>prize not given: a higher level is reached</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} kills</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Each kill is judged by the species' own permitted ammunition.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Find the presents!</value></data>
@@ -152,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Where: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Hunts can start between {0} and {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Hunts start at {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>A new daily mission every day. While Christmas runs, its own missions in Hemmeldal join the pool. Finish the daily mission on 10 days during the event to earn the "Christmas 2026 Daily" trophy.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>A new daily mission every day. While Christmas runs, every daily mission is a Christmas one, in Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Finish the daily mission on 10 days during the event to earn the "Christmas 2026 Daily" trophy.</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Red</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Green</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Blue</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} reindeer - {1} until next level</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Bring down as many Christmas reindeer as you can!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Your score: {0} reindeer - {1} to qualify</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Level {0} reward: {1} reindeer, +{2} em$ in all, trophy</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Level {0} reward: {1} reindeer, +{2} em$, trophy</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reindeer</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Event store items</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>On the event's reserves the animals are possessed: they charge at you, and normal ammunition only scratches them. Use the event's silver ammunition. There, a single hit with any other ammunition makes the kill unethical (disqualified), even when silver finishes it, and this applies to every possessed animal, small game too. The coyote and the blacktail deer in their event coat count as possessed too: they are no tougher, but only silver is permitted on them.</value></data>

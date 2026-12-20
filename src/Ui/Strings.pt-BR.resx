@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Meta da comunidade</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Comunidade: {0} porcos - faltam {1} para o próximo nível</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Todos os prêmios alcançados! Eles são entregues no fim do evento.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} porcos, +{2} em$ no total, lanterna</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} porcos, +{2} em$, lanterna</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>alcançado</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>a lanterna não é dada: um nível superior foi alcançado</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Abata o máximo de porcos que puder!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Sua pontuação: {0} porcos - faltam {1} para se qualificar</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualificado para os prêmios da comunidade!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidade: {0} abates - faltam {1} para o próximo nível</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Abata o máximo de animais do evento que puder!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Sua pontuação: {0} abates - faltam {1} para se qualificar</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} abates, +{2} em$ no total, troféu</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>o troféu não é dado: um nível mais alto foi alcançado</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} abates, +{2} em$, troféu</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>o prêmio não é dado: foi alcançado um nível superior</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} abates</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Cada abate é avaliado pela munição permitida para a própria espécie.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Encontre os presentes!</value></data>
@@ -152,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Onde: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>A caçada pode começar entre {0} e {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>As caçadas começam às {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Uma nova missão diária todos os dias. Enquanto o Natal durar, as missões próprias dele em Hemmeldal entram no sorteio. Conclua a missão diária em 10 dias diferentes do evento para ganhar o troféu "Christmas 2026 Daily".</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Uma nova missão diária todos os dias. Enquanto o Natal durar, toda missão diária é natalina, em Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Conclua a missão diária em 10 dias diferentes do evento para ganhar o troféu "Christmas 2026 Daily".</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Vermelho</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Azul</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidade: {0} renas - faltam {1} para o próximo nível</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Abata o máximo de renas de Natal que puder!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Sua pontuação: {0} renas - faltam {1} para se qualificar</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} renas, +{2} em$ no total, troféu</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} renas, +{2} em$, troféu</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} renas</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Itens do evento na loja</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>Nas reservas do evento os animais estão possuídos: eles investem contra você, e a munição normal só os arranha. Use a munição de prata do evento. Lá, um único acerto com outra munição torna o abate antiético (desclassificado), mesmo que a prata o finalize, e isso vale para todos os animais possuídos, inclusive a caça miúda. O coiote e o cervo-de-cauda-preta com a pelagem do evento também contam como possuídos: não são mais resistentes, mas neles só é permitida a prata.</value></data>

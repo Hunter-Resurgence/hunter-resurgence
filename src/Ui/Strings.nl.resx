@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Communitydoel</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} varkens - nog {1} tot het volgende niveau</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Alle prijzen behaald! Ze worden aan het einde van het evenement uitgereikt.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} varkens, in totaal +{2} em$, lantaarn</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} varkens, +{2} em$, lantaarn</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>behaald</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>de lantaarn wordt niet gegeven: een hoger niveau is bereikt</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Schiet zoveel mogelijk varkens!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Jouw score: {0} varkens - nog {1} om je te kwalificeren</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Gekwalificeerd voor de communityprijzen!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} afschoten - nog {1} tot het volgende niveau</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Schiet zoveel dieren van het evenement als je kunt!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Je score: {0} afschoten - nog {1} om je te kwalificeren</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} afschoten, in totaal +{2} em$, trofee</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trofee wordt niet gegeven: een hoger niveau is bereikt</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} afschoten, +{2} em$, trofee</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>beloning wordt niet gegeven: een hoger niveau is bereikt</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} afschoten</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Elk afschot wordt beoordeeld op de munitie die voor de soort zelf is toegestaan.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Vind de cadeaus!</value></data>
@@ -152,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Waar: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>De jacht kan beginnen tussen {0} en {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Jachten starten om {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Elke dag een nieuwe dagelijkse missie. Zolang Kerstmis loopt, komen de eigen missies in Hemmeldal in de pool. Voltooi de dagelijkse missie op 10 dagen tijdens het evenement en verdien de trofee "Christmas 2026 Daily".</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Elke dag een nieuwe dagelijkse missie. Zolang Kerstmis loopt, is elke dagelijkse missie een kerstmissie, in Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Voltooi de dagelijkse missie op 10 dagen tijdens het evenement en verdien de trofee "Christmas 2026 Daily".</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rood</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Groen</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Blauw</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} rendieren - nog {1} tot het volgende niveau</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Schiet zoveel kerstrendieren als je kunt!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Je score: {0} rendieren - nog {1} om je te kwalificeren</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} rendieren, in totaal +{2} em$, trofee</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} rendieren, +{2} em$, trofee</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} rendieren</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Winkelitems van het evenement</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>In de reservaten van het evenement zijn de dieren bezeten: ze vallen je aan en gewone munitie schampt ze alleen. Gebruik de zilveren munitie van het evenement. Daar maakt één treffer met andere munitie het afschot onethisch (gediskwalificeerd), ook als zilver het dier afmaakt, en dat geldt voor elk bezeten dier, ook klein wild. De coyote en het zwartstaarthert met de vacht van het evenement tellen ook als bezeten: ze zijn niet taaier, maar alleen zilver is op hen toegestaan.</value></data>

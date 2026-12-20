@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Цель сообщества</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Сообщество: {0} свиней - ещё {1} до следующего уровня</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Все призы достигнуты! Их вручат по окончании события.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} свиней, всего +{2} em$, фонарь</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} свиней, +{2} em$, фонарь</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>достигнут</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>фонарь не выдаётся: достигнут более высокий уровень</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Добудьте как можно больше свиней!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} свиней - ещё {1} до квалификации</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Вы прошли квалификацию на призы сообщества!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Сообщество: {0} зверей - ещё {1} до следующего уровня</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Добудьте как можно больше зверей события!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} зверей - ещё {1} до квалификации</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} зверей, всего +{2} em$, трофей</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>трофей не выдаётся: достигнут более высокий уровень</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} зверей, +{2} em$, трофей</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>награда не выдаётся: достигнут более высокий уровень</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} зверей</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Каждая добыча оценивается по патронам, разрешённым для самого вида.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Найдите подарки!</value></data>
@@ -152,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Где: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>Охота может начаться между {0} и {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Охота начинается в {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Каждый день — новая ежедневная миссия. Пока идёт Рождество, в набор попадают его собственные миссии на угодьях Hemmeldal. Выполните ежедневную миссию в любые 10 дней события, чтобы получить трофей «Christmas 2026 Daily».</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Каждый день — новая ежедневная миссия. Пока идёт Рождество, каждая ежедневная миссия — рождественская, на угодьях Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Выполните ежедневную миссию в любые 10 дней события, чтобы получить трофей «Christmas 2026 Daily».</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Красный</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Зелёный</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Синий</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Сообщество: {0} оленей - ещё {1} до следующего уровня</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Добудьте как можно больше рождественских оленей!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} оленей - ещё {1} до квалификации</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} оленей, всего +{2} em$, трофей</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} оленей, +{2} em$, трофей</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} оленей</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Товары события в магазине</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>В угодьях события животные одержимы: они бросаются на вас, а обычные боеприпасы их лишь царапают. Используйте серебряные боеприпасы события. Там одно попадание другими боеприпасами делает добычу неэтичной (дисквалифицированной), даже если её добивает серебро, и это касается всех одержимых животных, включая мелкую дичь. Койот и чернохвостый олень в окраске события тоже считаются одержимыми: они не крепче обычных, но на них разрешено только серебро.</value></data>

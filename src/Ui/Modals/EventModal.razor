@@ -59,18 +59,17 @@
                         <h2 id="event-community" class="title">@L["Events.CommunityTitle"]</h2>
                         <p class="rule">@T("Rule", campaign.Qualify.ToString("N0"))</p>
                         <ol class="tiers">
-                            @{ var top = campaign.Tiers.Count(t => t.Reached); var total = 0L; var coming = Next(campaign); }
+                            @{ var top = campaign.Tiers.Count(t => t.Reached); var coming = Next(campaign); }
                             @foreach (var (i, t) in campaign.Tiers.Index())
                             {
-                                total += t.Em;  // what the player gets when the community reaches this level: the em$ of every level up to it (the lantern is the highest level's only)
                                 var replaced = t.Reached && i < top - 1;
-                                var tip = T("TierTip", t.Level, t.Min.ToString("N0"), total.ToString("N0")).Value;
+                                var tip = T("TierTip", t.Level, t.Min.ToString("N0"), t.Em.ToString("N0")).Value;
                                 var label = tip;
                                 if (replaced) label += $" ({T("TierReplaced")})";
                                 <li class="tier @(t.Reached ? "reached" : "") @(replaced ? "replaced" : "") @(t == coming ? "next" : "")" data-tip="@tip">
                                     <AssetSlot Name="@t.Trophy" Width="128" Height="128" />
                                     <span class="min">@t.Min.ToString("N0")</span>
-                                    <span class="em">+@total.ToString("N0") em$</span>
+                                    <span class="em">+@t.Em.ToString("N0") em$</span>
                                     <span class="status">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span>
                                     <span class="visually-hidden">@label</span>
                                 </li>

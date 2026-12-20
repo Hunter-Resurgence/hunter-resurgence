@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Obiettivo della comunità</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Comunità: {0} maiali - {1} al livello successivo</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Tutti i premi raggiunti! Vengono assegnati alla fine dell'evento.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Ricompensa del livello {0}: {1} maiali, +{2} em$ in totale, lanterna</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Ricompensa del livello {0}: {1} maiali, +{2} em$, lanterna</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>raggiunto</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>la lanterna non viene data: è stato raggiunto un livello superiore</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Abbatti più maiali che puoi!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Il tuo punteggio: {0} maiali - {1} per qualificarti</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualificato per i premi della comunità!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunità: {0} abbattimenti - {1} al livello successivo</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Abbatti quanti più animali dell'evento puoi!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Il tuo punteggio: {0} abbattimenti - {1} per qualificarti</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Ricompensa del livello {0}: {1} abbattimenti, +{2} em$ in totale, trofeo</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>il trofeo non viene dato: è stato raggiunto un livello superiore</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Ricompensa del livello {0}: {1} abbattimenti, +{2} em$, trofeo</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>il premio non viene dato: è stato raggiunto un livello superiore</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} abbattimenti</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Ogni abbattimento viene giudicato in base alle munizioni consentite per quella specie.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Trova i regali!</value></data>
@@ -152,7 +151,7 @@
   <data name="Events.Where" xml:space="preserve"><value>Dove: {0}</value></data>
   <data name="Events.When" xml:space="preserve"><value>La caccia può iniziare tra le {0} e le {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Le cacce iniziano alle {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Una nuova missione giornaliera ogni giorno. Finché dura il Natale, le sue missioni a Hemmeldal entrano nel gruppo. Completa la missione giornaliera in 10 giorni diversi dell'evento per ottenere il trofeo «Christmas 2026 Daily».</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Una nuova missione giornaliera ogni giorno. Finché dura il Natale, ogni missione giornaliera è natalizia, a Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Completa la missione giornaliera in 10 giorni diversi dell'evento per ottenere il trofeo «Christmas 2026 Daily».</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rosso</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Blu</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunità: {0} renne - {1} al livello successivo</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Abbatti quante più renne di Natale puoi!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Il tuo punteggio: {0} renne - {1} per qualificarti</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Ricompensa del livello {0}: {1} renne, +{2} em$ in totale, trofeo</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Ricompensa del livello {0}: {1} renne, +{2} em$, trofeo</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} renne</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Oggetti dell'evento nel negozio</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>Nelle riserve dell'evento gli animali sono posseduti: ti caricano e le munizioni normali li scalfiscono appena. Usa le munizioni d'argento dell'evento. Lì basta un colpo con un'altra munizione per rendere l'abbattimento non etico (squalificato), anche se l'argento lo finisce, e vale per ogni animale posseduto, selvaggina minuta compresa. Anche il coyote e il cervo dalla coda nera con il manto dell'evento contano come posseduti: non sono più resistenti, ma su di loro è permesso solo l'argento.</value></data>

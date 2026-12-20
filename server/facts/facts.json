@@ -1884,23 +1884,23 @@
   "christmas": {"title": "Christmas 2026", "missions": [1301], "items": [971, 973, 1196, 1197, 1198, 1199, 383, 581, 710, 1168, 974], "community": [], "mission_trophy": "Christmas 2026 Mission", "mission_items": {"Holiday Sweater": 383, "Holiday Mittens": 581, "Classicly Ugly Sweater": 1168, "Happy Camper Tent": 1194, "Trapper Tent": 1195, "Tripod Stand": 522},
    "presents": {"label": "Christmas present", "qualify": 10,
     "types": {
-     "1032": {"colour": "Green", "count": 100, "gm": 10},
-     "1033": {"colour": "Blue", "count": 90, "gm": 12},
-     "1034": {"colour": "Red", "count": 200, "gm": 8},
-     "1035": {"colour": "Purple", "count": 70, "gm": 30},
-     "1036": {"colour": "Silver", "count": 100, "gm": 20},
-     "1037": {"colour": "Golden", "alias": "gold", "count": 50, "gm": 60, "em": 2}},
+     "1032": {"colour": "Green", "count": 100, "gm": 50},
+     "1033": {"colour": "Blue", "count": 90, "gm": 60},
+     "1034": {"colour": "Red", "count": 200, "gm": 40},
+     "1035": {"colour": "Purple", "count": 70, "gm": 150},
+     "1036": {"colour": "Silver", "count": 100, "gm": 100},
+     "1037": {"colour": "Golden", "alias": "gold", "count": 50, "gm": 300, "em": 10}},
     "tiers": [
-     {"level": 1, "min": 6000, "items": [1176]},
-     {"level": 2, "min": 12000, "items": [383]},
-     {"level": 3, "min": 20000, "items": [1170, 581]},
+     {"level": 1, "min": 6000, "items": [383]},
+     {"level": 2, "min": 12000, "items": [811]},
+     {"level": 3, "min": 20000, "items": [521]},
      {"level": 4, "min": 30000, "items": [1200]}]},
-   "campaign": {"species": 18, "coats": [0, 2, 5, 16, 83, 84, 85, 86, 90], "qualify": 10, "tiers": [
-     {"level": 1, "min": 2000, "em": 150, "trophy_id": null, "name": "Christmas 2026 Campaign Turquoise", "image": "christmas_2026_campaign_turquoise"},
-     {"level": 2, "min": 4000, "em": 300, "trophy_id": null, "name": "Christmas 2026 Campaign Hematite", "image": "christmas_2026_campaign_hematite"},
-     {"level": 3, "min": 8000, "em": 350, "trophy_id": null, "name": "Christmas 2026 Campaign Bronze", "image": "christmas_2026_campaign_bronze"},
-     {"level": 4, "min": 14000, "em": 400, "trophy_id": null, "name": "Christmas 2026 Campaign Silver", "image": "christmas_2026_campaign_silver"},
-     {"level": 5, "min": 20000, "em": 500, "trophy_id": null, "name": "Christmas 2026 Campaign Gold", "image": "christmas_2026_campaign_gold"}]}}
+   "campaign": {"species": 18, "coats": [0, 2, 5, 16, 83, 84, 85, 86, 90], "qualify": 15, "tiers": [
+     {"level": 1, "min": 5000, "em": 150, "trophy_id": null, "name": "Christmas 2026 Campaign Turquoise", "image": "christmas_2026_campaign_turquoise"},
+     {"level": 2, "min": 12000, "em": 300, "trophy_id": null, "name": "Christmas 2026 Campaign Hematite", "image": "christmas_2026_campaign_hematite"},
+     {"level": 3, "min": 24000, "em": 450, "trophy_id": null, "name": "Christmas 2026 Campaign Bronze", "image": "christmas_2026_campaign_bronze"},
+     {"level": 4, "min": 40000, "em": 650, "trophy_id": null, "name": "Christmas 2026 Campaign Silver", "image": "christmas_2026_campaign_silver"},
+     {"level": 5, "min": 60000, "em": 900, "trophy_id": null, "name": "Christmas 2026 Campaign Gold", "image": "christmas_2026_campaign_gold"}]}}
  },
  "trophy_year_fixes": {"year": 2022, "wrong_year": 2026, "ids": [1756, 1757, 1758, 1759, 1760, 1761]},
  "start": {
@@ -2088,7 +2088,23 @@
    {"id":2115,"difficulty":3,"title":"Hunt a Bull Moose","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["ID 5 tracks from a Moose in Hemmeldal","Then spot a Moose in Hemmeldal","Then harvest a male Moose in Hemmeldal"],"event":"christmas"},
    {"id":2116,"difficulty":3,"title":"Hunt a Reindeer","giver":{"id":15,"alias":"VERA_HERZSCHLAG","image":"vera_herzschlag.jpg"},"objectives":["ID 4 tracks from a Reindeer in Hemmeldal","Then harvest a Reindeer from more than 40m (approx. 131ft) in Hemmeldal"],"event":"christmas"},
    {"id":2117,"difficulty":3,"title":"The Fox in the Hat","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["ID an audio clue from a Red Fox in Hemmeldal","Then spot an Evergreen Red Fox in Hemmeldal","Then harvest a Red Fox in Hemmeldal"],"event":"christmas","needs_content":true},
-   {"id":2118,"difficulty":3,"title":"Lynx Hunt","giver":{"id":17,"alias":"IGSIVALITAQ","image":"igsivalitaq.jpg"},"objectives":["ID tracks from a Eurasian Lynx in Hemmeldal","Then spot a Eurasian Lynx in Hemmeldal","Then harvest a male Eurasian Lynx in Hemmeldal"],"event":"christmas"}
+   {"id":2118,"difficulty":3,"title":"Lynx Hunt","giver":{"id":17,"alias":"IGSIVALITAQ","image":"igsivalitaq.jpg"},"objectives":["ID tracks from a Eurasian Lynx in Hemmeldal","Then spot a Eurasian Lynx in Hemmeldal","Then harvest a male Eurasian Lynx in Hemmeldal"],"event":"christmas"},
+   {"id":2119,"difficulty":1,"title":"Snow Moose","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["Spot a male Moose in Whiterime Ridge"],"event":"christmas"},
+   {"id":2120,"difficulty":1,"title":"Roe in the Frost","giver":{"id":6,"alias":"HARLEY_LOVEGROVE","image":"harley_lovegrove.jpg"},"objectives":["ID tracks from a Roe Deer in Hirschfelden"],"event":"christmas"},
+   {"id":2121,"difficulty":1,"title":"Valley Roe","giver":{"id":16,"alias":"BUCK_WILLIAMS","image":"sheriff_buck_williams.jpg"},"objectives":["Spot a female Roe Deer in Val-des-Bois"],"event":"christmas"},
+   {"id":2122,"difficulty":1,"title":"Fox in the Snow","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["ID tracks from a Red Fox in Val-des-Bois"],"event":"christmas"},
+   {"id":2123,"difficulty":1,"title":"Southern Fox","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["Spot a Red Fox in Bushrangers Run"],"event":"christmas"},
+   {"id":2124,"difficulty":1,"title":"Fox in the Forest","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["ID an audio clue from a Red Fox in Hirschfelden"],"event":"christmas"},
+   {"id":2125,"difficulty":2,"title":"Ridge Bull","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["Harvest a male Moose in Whiterime Ridge"],"event":"christmas"},
+   {"id":2126,"difficulty":2,"title":"Roe Buck","giver":{"id":6,"alias":"HARLEY_LOVEGROVE","image":"harley_lovegrove.jpg"},"objectives":["Harvest a male Roe Deer in Hirschfelden"],"event":"christmas"},
+   {"id":2127,"difficulty":2,"title":"Rime on the Ridge","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["Spot a Rime Moose in Whiterime Ridge"],"event":"christmas","needs_content":true},
+   {"id":2128,"difficulty":2,"title":"Spruce Roe","giver":{"id":6,"alias":"HARLEY_LOVEGROVE","image":"harley_lovegrove.jpg"},"objectives":["Spot a Snowy Spruce Roe Deer in Hirschfelden"],"event":"christmas","needs_content":true},
+   {"id":2129,"difficulty":2,"title":"Midwinter Fox","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["Spot a Solstice Red Fox in Val-des-Bois"],"event":"christmas","needs_content":true},
+   {"id":2130,"difficulty":2,"title":"Frosted Moose","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["Spot a Rime Moose in Hemmeldal"],"event":"christmas","needs_content":true},
+   {"id":2131,"difficulty":3,"title":"Hunt a Roe Buck","giver":{"id":16,"alias":"BUCK_WILLIAMS","image":"sheriff_buck_williams.jpg"},"objectives":["ID 4 tracks from a Roe Deer in Val-des-Bois", "Then spot a Roe Deer in Val-des-Bois", "Then harvest a male Roe Deer in Val-des-Bois"],"event":"christmas"},
+   {"id":2132,"difficulty":3,"title":"The Rime Bull","giver":{"id":13,"alias":"ANGELICA_RODRIGUEZ","image":"angelica_rodriguez.jpg"},"objectives":["ID 3 tracks from a Moose in Whiterime Ridge", "Then spot a Rime Moose in Whiterime Ridge", "Then harvest a Rime Moose in Whiterime Ridge"],"event":"christmas","needs_content":true},
+   {"id":2133,"difficulty":3,"title":"Spruce Buck","giver":{"id":6,"alias":"HARLEY_LOVEGROVE","image":"harley_lovegrove.jpg"},"objectives":["Spot a Snowy Spruce Roe Deer in Val-des-Bois", "Then harvest a male Roe Deer in Val-des-Bois"],"event":"christmas","needs_content":true},
+   {"id":2134,"difficulty":3,"title":"Solstice Night","giver":{"id":12,"alias":"TAXIDERMIST_MAX","image":"taxidermist_max.jpg"},"objectives":["Spot a Solstice Red Fox in Hirschfelden", "Then harvest a Red Fox in Hirschfelden"],"event":"christmas","needs_content":true}
   ],
   "event_trophies": {"christmas": {"count":10,"name":"Christmas 2026 Daily","image":"christmas_2026_daily"}}
  },

@@ -231,8 +231,8 @@ public sealed partial class State : ICampaignCount
         PlayerRows.AddTrophy(con, "/v1/Trophy/list", row["id"]!.ToString(), row);
     }
 
-    /// <summary>`admin event-prizes [--apply]`: after the event's end, each account that plays events and made at least `qualify` of the campaign's animals gets the em$ of every tier the community reached
-    /// (summed) and the lantern trophy of the highest one (a `Trophy/list` row, shown on the profile's trophies tab), once: `event_prizes` records what an account was given. Without `apply` it only lists them.</summary>
+    /// <summary>`admin event-prizes [--apply]`: after the event's end, each account that plays events and made at least `qualify` of the campaign's animals gets the em$ of the highest tier the community reached
+    /// (not the lower tiers') and the lantern trophy of the same tier (a `Trophy/list` row, shown on the profile's trophies tab), once: `event_prizes` records what an account was given. Without `apply` it only lists them.</summary>
     public List<string> EventPrizes(bool apply)
     {
         if (Seasonal is not { } e || CampaignOf(e.Name) is not { } c)
@@ -244,7 +244,8 @@ public sealed partial class State : ICampaignCount
         var reached = c.Tiers.Where(t => community >= t.Min).ToList();
         if (reached.Count == 0)
             return [$"the community made {community} (the first tier needs {c.Tiers.FirstOrDefault()?.Min}): no prize"];
-        var (em, top) = (reached.Sum(t => t.Em), reached[^1]);
+        var top = reached[^1];
+        var em = top.Em;
         var title = Py.Str(G(facts.EventOf(e.Name) ?? new JsonObject(), "title", e.Name));
         var lines = new List<string>();
         var (given, failed, backed) = (0, 0, 0);
