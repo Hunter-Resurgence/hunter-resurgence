@@ -498,6 +498,24 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
+    public async Task TheStartListsThePostsOfAnOlderWebhookOnceTheAlertIsWired()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        var shot = Shot(20, 1);
+        await Drain();
+        state.TrophyFeed = null;
+        Assert.True(state.DeletePhoto(20, shot));
+        state.TrophyAlert = null;  // a start: the settings are applied before the server wires the alert
+        state.TrophyFeed = new("https://hooks.test/api/webhooks/2/other", 15, 25);
+        var alerts = new List<string>();
+        state.TrophyAlert = alerts.Add;
+        Assert.Empty(alerts);
+        state.ListStrayTrophyPosts();
+        Assert.Single(alerts);
+    }
+
+    [Fact]
     public async Task AnAcceptedPostWithAnAnswerThatIsNoJsonIsPostedWithoutAnIdAndNeverRetried()
     {
         Feed();
