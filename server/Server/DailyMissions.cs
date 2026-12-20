@@ -58,15 +58,18 @@ public sealed partial class State
     bool EventDay(string name, DateOnly today) =>
         Seasonal is { } e && e.Name == name && today.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) is var begin && begin >= e.Start && begin.AddDays(1) <= e.End;
 
-    /// <summary>The event whose daily templates the account is offered on `today`: the server's seasonal event on a day it runs, for an account that plays events; else null.</summary>
-    string? EventDailies(Db con, DateOnly today) => Seasonal is { } e && EventDay(e.Name, today) && PlaysEvent(con.Account!.Value) ? e.Name : null;
+    /// <summary>The event whose daily templates are offered on `today`: the server's seasonal event on a day it runs, for every account (the player's "Play seasonal events" does not matter here); else null.</summary>
+    string? EventDailies(DateOnly today) => Seasonal is { } e && EventDay(e.Name, today) ? e.Name : null;
 
-    /// <summary>The account's pool of a difficulty on `today`: the year-round templates and, while its event runs, the event's; a template that `needs_content` only for an account with a game that has the event's content.</summary>
+    /// <summary>The account's pool of a difficulty on `today`: while an event runs, its templates alone (#2027); else, or when it has none of that difficulty for the account, the year-round ones. A template that `needs_content` is in only for an
+    /// account with a game that has the event's content and that plays events (without the switch the event's animals do not spawn, <see cref="PlaysEvent"/>).</summary>
     List<Daily> DailyPool(Db con, DateOnly today, long difficulty)
     {
-        var running = dailies.Any(d => d.Template.Event is not null) ? EventDailies(con, today) : null;
-        var content = running is not null && AccountHasSpeciesContent(con.Account!.Value);
-        return [.. dailies.Where(d => d.Template.Difficulty == difficulty && (d.Template.Event is null || d.Template.Event == running && (content || !d.Template.NeedsContent)))];
+        var running = dailies.Any(d => d.Template.Event is not null) ? EventDailies(today) : null;
+        var content = running is not null && PlaysEvent(con.Account!.Value) && AccountHasSpeciesContent(con.Account!.Value);
+        var inDifficulty = dailies.Where(d => d.Template.Difficulty == difficulty).ToList();
+        var pool = running is null ? [] : inDifficulty.Where(d => d.Template.Event == running && (content || !d.Template.NeedsContent)).ToList();
+        return pool.Count > 0 ? pool : [.. inDifficulty.Where(d => d.Template.Event is null)];
     }
 
     /// <summary>The mission of a date and difficulty: the templates of the difficulty in the file's order (the year-round ones, and the account's event's while it runs on `today`), one per day in turn; null when it has none.</summary>
@@ -268,11 +271,11 @@ public sealed partial class State
     }
 
     /// <summary>A day completed at `at` (Unix seconds) counts for the event that runs then (`daily_missions.event_trophies` of the facts), in the row's `events` (event name to days). The day that makes `count` gives the event's daily trophy,
-    /// a `Trophy/list` row, once: from `count` days on it is given when the account has no trophy of that name (a restore or claim clears the trophies, and the count stays: <see cref="GiveBackTrophies"/> gives it back). Only an account that plays events is counted.
+    /// a `Trophy/list` row, once: from `count` days on it is given when the account has no trophy of that name (a restore or claim clears the trophies, and the count stays: <see cref="GiveBackTrophies"/> gives it back). Every account is counted, whatever its "Play seasonal events" says (#2027).
     /// Call inside the transaction that saves the row.</summary>
     void CountForEvent(Db con, JsonObject s, double at)
     {
-        if (Seasonal is not { } e || !e.Running(at) || !facts.DailyTrophies.TryGetValue(e.Name, out var trophy) || !PlaysEvent(con.Account!.Value))
+        if (Seasonal is not { } e || !e.Running(at) || !facts.DailyTrophies.TryGetValue(e.Name, out var trophy))
             return;
         var counts = s["events"] as JsonObject ?? (JsonObject)(s["events"] = new JsonObject())!;
         var days = Py.IsNum(counts[e.Name]) ? Py.L(counts[e.Name]) + 1 : 1;

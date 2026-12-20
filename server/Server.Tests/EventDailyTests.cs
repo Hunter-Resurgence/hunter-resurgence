@@ -89,24 +89,19 @@ public class EventDailyTests : StateTestBase
     }
 
     [Fact]
-    public void TestAnEventTemplateIsOfferedOnlyOnTheDaysTheEventRunsAndOnlyToThoseWhoPlayIt()
+    public void TestOnEveryWholeDayOfTheEventEveryAccountGetsTheEventsTemplateAndTheDayBeforeAndAfterTheYearRoundOnes()
     {
         New(FactsOf(Full, Global + EventEasy));
-        var days = Enumerable.Range(0, 21).Select(i => D0.AddDays(i)).ToList();  // 03-10 to 03-30
-        var offered = new List<DateOnly>();
-        foreach (var (date, i) in days.Select((d, i) => (d, i)))
+        foreach (var (date, i) in Enumerable.Range(0, 21).Select(i => D0.AddDays(i)).Select((d, i) => (d, i)))
         {
             At(date, 43200);
             state.CreateAccount(100 + i, "player" + i);
             state.CreateAccount(200 + i, "quiet" + i);
             state.Store.SetPlaysEvents(200 + i, false);
-            if ((long)Today(100 + i)["mission"]!["id"]! == 15)
-                offered.Add(date);
-            Assert.NotEqual(15, (long)Today(200 + i)["mission"]!["id"]!);  // an account that opted out of events never gets one
+            var inside = date >= new DateOnly(2031, 3, 15) && date <= new DateOnly(2031, 3, 23);  // the whole days inside the window (13:00 of the 14th to 23:00 of the 24th), never a day it cuts
+            foreach (var account in new[] { 100 + i, 200 + i })  // an account that opted out of events gets it too
+                Assert.Equal(inside, (long)Today(account)["mission"]!["id"]! == 15);
         }
-        Assert.NotEmpty(offered);
-        Assert.All(offered, d => Assert.InRange(d, new DateOnly(2031, 3, 15), new DateOnly(2031, 3, 23)));  // the whole days inside the window (13:00 of the 14th to 23:00 of the 24th), never a day it cuts
-        Assert.True(offered.Count >= 3);  // it comes up in turn with the two year-round ones, so at least every third day of the nine
     }
 
     [Fact]
@@ -285,11 +280,12 @@ public class EventDailyTests : StateTestBase
     }
 
     [Fact]
-    public void TestAnAccountThatOptedOutOfEventsGetsNoTrophy()
+    public void TestAnAccountThatOptedOutOfEventsIsCountedAndGetsTheTrophyToo()
     {
         New(FactsOf("[1]", Global + EventEasy));
         state.Store.SetPlaysEvents(ME, false);
-        for (var d = 14; d <= 24; d++)
+        for (var d = 14; d <= 22; d++)
             Assert.Equal(0, DoDay(new DateOnly(2031, 3, d), 50000));
+        Assert.Equal(1, DoDay(new DateOnly(2031, 3, 23), 50000));
     }
 }

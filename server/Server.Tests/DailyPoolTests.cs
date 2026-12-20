@@ -119,4 +119,18 @@ public class DailyPoolTests : StateTestBase
         Eq("""{"id": 2, "title": "Medium", "alias": "MEDIUM", "mission_cooldown": 20, "color": "blue"}""", day["difficulty"]);
         Eq("""[131, "difficulty", 2, "SILVER", 500]""", T(day["rewards"]![0]!["id"], day["rewards"]![0]!["root_type"], day["rewards"]![0]!["root_id"], day["rewards"]![0]!["reward_type"], day["rewards"]![0]!["amount"]));
     }
+
+    /// <summary>The Christmas pool (#2027): enough templates of each difficulty for an account without the content too, every objective naming a coat of the event needs the content, and a rare coat (10 % or less) is never an easy one.</summary>
+    [Fact]
+    public void TestTheChristmasPoolHasEnoughTemplatesAndTheCoatsNeedTheContentAndTheRareOnesAreNotEasy()
+    {
+        var templates = Facts.Parse(FactsJson().ToJsonString()).DailyTemplates.Where(t => t.Event == "christmas").ToList();
+        string[] coats = ["Hearth", "Evergreen", "Solstice", "Rime", "Snowy Spruce", "Nordic", "Midnight", "Frost", "Royal", "Clarice"], rare = ["Solstice", "Rime", "Snowy Spruce"];
+        foreach (var (difficulty, atLeast) in new[] { (1L, 10), (2L, 6), (3L, 4) })
+        {
+            Assert.True(templates.Count(t => t.Difficulty == difficulty && !t.NeedsContent) >= atLeast, $"difficulty {difficulty}");
+            Assert.All(templates.Where(t => t.Difficulty == difficulty), t => Assert.Equal(t.Objectives.Any(o => coats.Any(o.Contains)), t.NeedsContent));
+        }
+        Assert.DoesNotContain(templates, t => t.Difficulty == 1 && t.Objectives.Any(o => rare.Any(o.Contains)));
+    }
 }
