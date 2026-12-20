@@ -277,6 +277,8 @@ public class EventCampaignTests : StateTestBase
     [InlineData("""[{"key": "x", "species": 1, "rarity": {"one_in": 1, "of": "lynx"}}]""")]
     [InlineData("""[{"key": "x", "species": 1, "reserves": [-1]}]""")]
     [InlineData("""[{"species": 1}]""")]
+    [InlineData("""[{"key": "x", "species": 1, "rarity": {"one_in": 5, "of": "unicorn"}}]""")]
+    [InlineData("""[{"key": "x", "species": 1}, {"key": "x", "species": 2}]""")]
     public void TestAnAnimalsListThatBreaksItsShapeIsRefused(string animals) =>
         Assert.Throws<InvalidDataException>(() => Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [], "items": [], "community": [], "animals": """ + animals + "}}}"));
 

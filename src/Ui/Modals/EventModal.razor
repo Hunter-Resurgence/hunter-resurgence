@@ -60,7 +60,7 @@
                     <ul class="creatures">
                         @foreach (var a in animals)
                         {
-                            var where = a.Reserves.Length == 0 ? L["Event.AllReserves"].Value : string.Join(", ", reserves.Where(r => a.Reserves.Contains(r.Id - 1)).Select(r => r.Name));  // no catalogue: no line
+                            var where = a.Reserves is not { Length: > 0 } ? L["Event.AllReserves"].Value : string.Join(", ", new SeasonalEvents(true, null, a.Reserves).ReserveNames(reserves));  // no catalogue: no line
                             var detail = where.Length > 0 || a.Rarity is not null;
                             @* the picture and the name show; where and how rare are a tip on hover, keyboard focus and tap (the card takes focus) *@
                             <li class="creature" tabindex="@(detail ? 0 : null)" aria-describedby="@(detail ? $"animal-tip-{a.Key}" : null)">

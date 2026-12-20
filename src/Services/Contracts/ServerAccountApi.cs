@@ -178,8 +178,8 @@ public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Com
 /// <summary>How rare an event animal is: about 1 in <c>OneIn</c> of <c>Of</c> (a word the window has a text for: <c>female_reindeer</c>, <c>red_fox</c>, <c>lynx</c>, <c>moose</c>, <c>roe_buck</c>).</summary>
 public sealed record EventRarity([property: System.Text.Json.Serialization.JsonPropertyName("one_in")] int OneIn, string Of);
 
-/// <summary>A card of the event's animals block: <c>Key</c> names its picture slot (<c>event-christmas-animal-&lt;key&gt;</c>) and its name, <c>Reserves</c> are the game's reserve numbers (empty: every reserve), <c>Rarity</c> is null for an animal that is not rare.</summary>
-public sealed record EventAnimal(string Key, int Species, int? Coat, int[] Reserves, EventRarity? Rarity);
+/// <summary>A card of the event's animals block: <c>Key</c> names its picture slot (<c>event-christmas-animal-&lt;key&gt;</c>) and its name, <c>Reserves</c> are the game's reserve numbers (null or empty: every reserve), <c>Rarity</c> is null for an animal that is not rare.</summary>
+public sealed record EventAnimal(string Key, int Species, int? Coat, int[]? Reserves, EventRarity? Rarity);
 
 /// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c>, <c>Presents</c> and <c>Animals</c> are null for an event without one.</summary>
 public sealed record ServerEventPanel(string? Name, string? Title, long Start, long End, ServerEventMission[]? Missions, ServerEventItem[]? Items, EventCampaign? Campaign = null, string? Banner = null, string? Background = null,

@@ -910,6 +910,17 @@ public sealed class EventPanelTests : UiContext
     }
 
     [Fact]
+    public async Task AnAnimalWithoutReservesLivesOnEveryReserve()
+    {
+        using var _ = new Culture("en-US").Set();
+        var data = await Data("events:christmas");
+
+        var cut = Window(new Fake(data with { Animals = [new("fox", 14, null, null, null)] }));
+
+        Assert.Equal("Where: every reserve", cut.Find(".animals .where").TextContent);
+    }
+
+    [Fact]
     public async Task AnEventWithoutAnimalsHasNoAnimalsBlock()
     {
         var data = await Data("events:christmas");

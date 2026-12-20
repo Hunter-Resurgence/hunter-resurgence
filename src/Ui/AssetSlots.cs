@@ -144,7 +144,7 @@ public static class AssetSlots
         new("dog-trophy-ribbon-", "dogs", "64x64", "DogsTab"),
         new("antler-diagram-", "score sheet", "380x220", "SheetTab"),
         new("antler-guide-", "score sheet", "560x460", "SheetTab"),
-        new("event-christmas-animal-", "events", "256x256", "EventModal"),  // event-christmas-animal-<key>, drawn at 128 x 128
+        new("event-christmas-animal-", "events", "256x256", "EventModal", Values("event-christmas-animal-", "reindeer", "clarice", "fox-hearth", "fox-evergreen", "fox-solstice", "yule-cat", "moose", "moose-rime", "roe", "roe-snowy-spruce")),  // drawn at 128 x 128; the keys are the facts' `events.christmas.animals`
         new("event-", "events", "1220x220", "ShellLayout (banner), EventModal (background)"),  // event-<name>-banner and -background; the running event's are listed in Literals
     ];
 
