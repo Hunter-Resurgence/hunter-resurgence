@@ -8,7 +8,7 @@ A **profile page** (in the game and on the website) exists for an account of the
 
 ## Considered options
 
-- **Show any backup that was uploaded or imported.** Rejected: a backup says nothing about who owns it. The backup tool's Public profile mode copies any player's profile by handle, and the Steam id in a zip is a hint that anyone holding the zip can edit ([Upload a backup zip](../server.md#upload-a-backup-zip)). Showing a zip would publish a player's data on the word of whoever uploaded it.
+- **Show any backup that was uploaded or imported.** Rejected: a backup says nothing about who owns it. The backup tool's Public profile mode copies any player's profile by handle, and the Steam id in a zip is a hint that anyone holding the zip can edit ([Upload a backup zip](../server/restore.md#upload-a-backup-zip)). Showing a zip would publish a player's data on the word of whoever uploaded it.
 - **Keep the mock hunter for an unknown handle.** Rejected: a fictional hunter looks like a real player, and the page of a handle that does not exist must say so.
 - **Show the recorded player's profile.** Rejected: the recorded player is the operator's recording, not a player here; no player owns it.
 

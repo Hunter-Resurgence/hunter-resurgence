@@ -292,7 +292,7 @@ public static class AdminApi
                 return TypedResults.Ok(tripped.ToArray());
             })
              .WithName("ResetSessionRules").WithSummary("Clear the circuit breakers of the session rules")
-             .WithDescription("A session rule (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`) that fired for more than 5 different accounts within an hour only alerts from then on (docs/server.md#session-guard). This lets every rule act by its setting again. The reply lists the rules that had tripped.")
+             .WithDescription("A session rule (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`) that fired for more than 5 different accounts within an hour only alerts from then on (docs/server/sign-in.md#session-guard). This lets every rule act by its setting again. The reply lists the rules that had tripped.")
              .ProducesProblem(503);
 
         admin.MapPost("/unban", Results<Ok<BanResult>, ProblemHttpResult> ([Description("The Steam id, 17 digits")] string? steam) =>
@@ -373,7 +373,7 @@ public static class AdminApi
              .WithDescription("Dry run unless `apply` is true: `{status, applied, message, counts}` with what the revoke removes and what the account did since the restore (see docs/server.md#archive-claims). "
                               + "Without `delete` the account is back to the starting profile, its restored user ids and the archived profile are free again, its claim row is `revoked` with the reason and the player gets the reason in the inbox. "
                               + "With `delete` the account is deleted as `POST /account/delete` does (its Steam id waits 24 hours before it can claim). 409 (nothing written): no restore to revoke, the account has played since its earliest restore or has a claim over a backup of its own and `force` is not true, "
-                              + "or the restored backup gave the account its user id (delete it); 500 (the account stays): the evidence archive of a held or banned account could not be written, or a picture of the account could not be deleted (some may be gone already), see docs/server.md#what-a-delete-keeps; 404 for an account that does not exist; 503 without claims. Boards read the `bests` table, which the same transaction makes again.")
+                              + "or the restored backup gave the account its user id (delete it); 500 (the account stays): the evidence archive of a held or banned account could not be written, or a picture of the account could not be deleted (some may be gone already), see docs/server/restore.md#what-a-delete-keeps; 404 for an account that does not exist; 503 without claims. Boards read the `bests` table, which the same transaction makes again.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
     }
 

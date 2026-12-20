@@ -1,4 +1,4 @@
-// The punch-through server's list of connected clients (docs/server.md#multiplayer): its snapshot file, one line "guid ip port unix-time" per client, which the server reads to learn the IPv4 address of a
+// The punch-through server's list of connected clients (docs/server/multiplayer.md#multiplayer): its snapshot file, one line "guid ip port unix-time" per client, which the server reads to learn the IPv4 address of a
 // host whose connect came over IPv6. Never an error: a missing, unreadable, partial or malformed file just knows nobody.
 using System.Net;
 using System.Net.Sockets;
