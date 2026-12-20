@@ -2354,6 +2354,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Ei poistettu (Windowsin kehote hylättiin): {0}. Se ei enää tee mitään: peli ei käytä niitä nimiä, eikä varmenteen myöntäjä voi allekirjoittaa mitään (sen avain tuhottiin, kun se luotiin), ja se kelpaa vain pelin vanhoille palvelinnimille. Voit poistaa sen myöhemmin Asetuksista.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Yhteisöpalvelin ei ole vielä valmis tälle launcherille, joten peliä ei voi käynnistää. Yritä myöhemmin uudelleen.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Launcherisi on liian vanha: lataa uusi.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Etsitään uudempaa launcheria…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Päivitetään launcheria… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Uusi launcher on ladattu.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Käynnistä uudelleen nyt</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Pelin kopio on käynnissä ({0}), joten launcher ei voi päivittyä. Sulje se ja paina sitten Pelaa uudelleen.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Launcher ei voinut tarkistaa päivitystä: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Uudempaa launcheria ei ole vielä löytynyt.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Pelin kopio on käynnissä, joten launcher ei voi päivittyä. Sulje se ja paina sitten Pelaa uudelleen.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcherin päivitystä ei voitu ladata: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Pelin kopio on käynnissä, joten launcher ei voi käynnistyä uudelleen nyt. Sulje se ja paina sitten Käynnistä uudelleen nyt.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Tätä pelin kopiota ei tueta: sen ohjelmatiedosto ei ole se, jonka launcher tuntee. Tarkista pelin tiedostot Steamissa ja käynnistä sitten uudelleen.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Peli ei voinut yhdistää yhteisöpalvelimeen, vaikka palvelin vastaa launcherille.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>PALKINNOT</value></data>

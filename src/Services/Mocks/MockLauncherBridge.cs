@@ -95,6 +95,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     {
         log.LogInformation("start game {Url}", launch.Url);
         if (mock == "start:elevation") return Result.Fail("Launch.StartElevation"); // Windows refused the start with error 740
+        if (mock?.StartsWith("tooold:") == true) return new(false, "Launch.TooOld", "/download"); // the server's minimum is above this launcher; the update the dialog shows is the patch service's (MockPatchService)
         // as the launcher: the game and the running game keep their older keys, version, files and exe say the check's text
         if (Checks().FirstOrDefault(c => c.Level == "block") is { } blocked)
             return Result.Fail(blocked.Id switch { "game" => "Launch.NoGame", "running" => "Launch.AlreadyRunning", _ => blocked.Text });
@@ -198,6 +199,7 @@ public sealed class MockLauncherBridge(ILogger<MockLauncherBridge> log, string? 
     }
     public void ToggleDevTools() => log.LogInformation("toggle dev tools");
     public void RestartLauncher() => log.LogInformation("restart launcher");
+    public bool RestartForUpdate() { RestartLauncher(); return mock != "restart:held"; } // "restart:held": a game started since the download
     public Result FixDisplay() { log.LogInformation("fix display"); check = null; return Result.Success; }
 
     // problem reports: nothing is collected here; a start that "ran" five seconds counts as a short one

@@ -2354,6 +2354,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Neodebráno (okno Windows bylo odmítnuto): {0}. Už nic nedělá: hra tyto názvy nepoužívá a certifikační autorita nemůže nic podepsat (její klíč byl při vytvoření zničen) a platí jen pro staré názvy serverů hry. Později to můžete odebrat v Nastavení.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Komunitní server zatím není pro tento launcher připraven, takže hru nelze spustit. Zkuste to později.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Váš launcher je příliš starý: stáhněte si nový.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Hledám novější launcher…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Aktualizuji launcher… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Nový launcher je stažen.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Restartovat nyní</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Běží kopie hry ({0}), proto se launcher nemůže aktualizovat. Zavřete ji a pak znovu stiskněte Hrát.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Launcher nemohl zjistit, zda je k dispozici aktualizace: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Novější launcher zatím nebyl nalezen.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Běží kopie hry, proto se launcher nemůže aktualizovat. Zavřete ji a pak znovu stiskněte Hrát.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Aktualizaci launcheru se nepodařilo stáhnout: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Běží kopie hry, proto se launcher teď nemůže restartovat. Zavřete ji a pak znovu stiskněte Restartovat nyní.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Tato kopie hry není podporována: její spustitelný soubor není ten, který launcher zná. Ověřte soubory hry ve službě Steam a spusťte ji znovu.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Hra se nemohla připojit ke komunitnímu serveru, přestože server launcheru odpovídá.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>ODMĚNY</value></data>

@@ -11,13 +11,17 @@ public class PresentsTests : StateTestBase
     const long B = 8, C = 9;
 
     // made-up numbers: 2 to qualify, two tiers at 3 and 5 pickups of the community (the divisor is 1 here); item 901 may be owned once
-    static readonly Facts EventFacts = Facts.Parse("""
+    const string EventJson = """
         {"format": 1,
          "events": {"season": {"title": "Season", "missions": [1], "items": [10], "community": [],
            "presents": {"label": "Test present", "qualify": 2,
              "types": {"1032": {"colour": "Green", "count": 100, "gm": 10}, "1034": {"colour": "Red", "count": 200, "gm": 8}, "1037": {"colour": "Golden", "alias": "gold", "count": 50, "gm": 60, "em": 2}},
              "tiers": [{"level": 1, "min": 3, "items": [901]}, {"level": 2, "min": 5, "items": [901]}]}}}}
-        """);
+        """;
+    static readonly Facts EventFacts = Facts.Parse(EventJson);
+
+    /// <summary>The event as one with content: a coat only a game with the event's content shows (its connect to any other game is the one without the event).</summary>
+    static readonly Facts WithContent = Facts.Parse(EventJson.Replace("\"events\"", "\"content_coats\": {\"18\": {\"event\": \"season\", \"base_texture\": \"reindeer.dds\", \"coats\": [83]}}, \"events\""));
 
     /// <summary>EventFacts with `reserves` (raw JSON: "all", a list, or a bad shape) in the presents.</summary>
     static Facts PresentsOn(string reserves) => Facts.Parse("""
@@ -85,7 +89,9 @@ public class PresentsTests : StateTestBase
 
     static JsonNode Pickup(int id, int type, int x = 1, int z = 3) => O($$"""{"event": 24, "collectable_id": {{id}}, "type": {{type}}, "x": {{x}}, "y": 2, "z": {{z}}, "scale": 100}""");
 
-    string Counts(long account) => string.Join(",", Reply(state.ConnectReply(account))["collectables"]!.AsArray().Select(c => $"{c!["id"]}={c["extra"]!["count_per_area"]}"));
+    string Counts(long account, string? session) => string.Join(",", Reply(state.ConnectReply(account, session))["collectables"]!.AsArray().Select(c => $"{c!["id"]}={c["extra"]!["count_per_area"]}"));
+
+    string Counts(long account) => Counts(account, null);
 
     double Gm(long account) => state.Wallet(account)["gm"]!.GetValue<double>();
 
@@ -122,6 +128,33 @@ public class PresentsTests : StateTestBase
         Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Counts(ME));
         early = false;
         Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Counts(ME));
+    }
+
+    string Launched(long account, bool? reported)
+    {
+        var session = state.Store.CreateToken(account, launch: Store.NewLaunch());
+        if (reported is { } ok) state.SetSpeciesContent(account, session, ok);
+        return session;
+    }
+
+    [Fact]
+    public void TestAGameWithoutTheContentKeepsThePresentsOnAReserveTheEventDoesNotRunOn()
+    {
+        var facts = Facts.Parse(EventJson.Replace("\"events\"", "\"content_coats\": {\"18\": {\"event\": \"season\", \"base_texture\": \"reindeer.dds\", \"coats\": [83]}}, \"events\"").Replace("\"qualify\": 2,", "\"qualify\": 2, \"reserves\": \"all\","));
+        state = New(reserves: [3], facts: facts);  // the hunt is on reserve 0: the event's content is for reserve 3 only
+        Assert.Equal("1032=100,1033=0,1034=200,1037=50,2000=75", Counts(ME, Launched(ME, null)));
+    }
+
+    [Fact]
+    public void TestAGameWithoutTheEventsContentGetsNoEventAndSoNoPresents()
+    {
+        state = New(facts: WithContent);
+        string Placed(long account, bool? reported) => Counts(account, Launched(account, reported));
+        Assert.Equal("1032=100,1033=0,1034=200,1037=50,2000=75", Placed(ME, true));
+        Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Placed(B, false));  // its launcher's fixes failed
+        Assert.Equal("1032=0,1033=0,1034=0,1037=0,2000=75", Placed(C, null));  // no report at all
+        Assert.Null(Reply(state.ConnectReply(B, Launched(B, false)))["ingame_event"]);
+        Assert.Equal("season", (string?)Reply(state.ConnectReply(ME, Launched(ME, true)))["ingame_event"]!["name"]);  // a game that reported its content
     }
 
     [Fact]

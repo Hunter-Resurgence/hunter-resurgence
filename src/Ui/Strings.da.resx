@@ -2354,6 +2354,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Ikke fjernet (en Windows-dialog blev afvist): {0}. Det gør ikke længere noget: spillet bruger ikke de navne mere, og certifikatmyndigheden kan ikke signere noget (dens nøgle blev destrueret, da den blev lavet) og gælder kun for spillets gamle servernavne. Du kan fjerne det senere under Indstillinger.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Fællesskabsserveren er endnu ikke klar til denne launcher, så spillet kan ikke starte. Prøv igen senere.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Din launcher er for gammel: download den nye.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Søger efter en nyere launcher…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Opdaterer launcheren… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Den nye launcher er hentet.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Genstart nu</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>En kopi af spillet kører ({0}), så launcheren kan ikke opdatere. Luk den, og tryk derefter på Spil igen.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Launcheren kunne ikke søge efter en opdatering: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Der er endnu ikke fundet en nyere launcher.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopi af spillet kører, så launcheren kan ikke opdatere. Luk den, og tryk derefter på Spil igen.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcher-opdateringen kunne ikke hentes: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>En kopi af spillet kører, så launcheren kan ikke genstarte nu. Luk den, og tryk derefter på Genstart nu igen.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Denne kopi af spillet understøttes ikke: dens programfil er ikke den, launcheren kender. Bekræft spillets filer i Steam, og start igen.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spillet kunne ikke forbinde til fællesskabsserveren, selvom serveren svarer launcheren.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELØNNINGER</value></data>

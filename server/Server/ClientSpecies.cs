@@ -30,6 +30,12 @@ public sealed partial class State
     /// <summary>Whether the request's <paramref name="launch"/> (<see cref="Store.LaunchOf(Store.Credential?)"/>) is a launch whose game the launcher reported to have the client-side species.</summary>
     public bool HasSpeciesContent(long account, string? launch) => launch is not null && speciesContent.TryGetValue((account, launch), out var report) && report.Ok;
 
+    static readonly long ProcessStart = Store.Now();
+
+    /// <summary>Whether the launch of <paramref name="session"/> began before this server process: reports are kept in memory only, so none can exist for it and its game is not judged by one (a restart must not take the event from a game that has the content).</summary>
+    bool LaunchPredatesProcess(long account, string? session) =>
+        session is not null && Store.LaunchOf(session) is { } launch && Store.LaunchDeadline(account, launch) is { } end && end - (long)Lifetimes.Refresh.TotalSeconds < ProcessStart;
+
     /// <summary>Whether the account's newest launch report says its game has the client-side species: what a page that belongs to no launch (the daily mission's pick) can ask.</summary>
     public bool AccountHasSpeciesContent(long account) => speciesContent.Where(r => r.Key.Account == account).OrderByDescending(r => r.Value.At).Select(r => r.Value.Ok).FirstOrDefault();
 
