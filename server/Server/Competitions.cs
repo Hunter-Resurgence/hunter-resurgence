@@ -16,8 +16,8 @@ public sealed record WeaponPick(string? Category, long? Item);
 
 /// <summary>What counts: the base species (a non-typical rack, species + 100, counts for it), the client-side species of the harvest's content record (null: any, none included), the coats, the gender (0 male, 1 female),
 /// the reserves (empty: any), the weapons of the killing hit to include (empty: any) and to exclude, the metric (`score`, `weight` in kg, `distance` in m), the order (lowest first or highest first) and how many of a hunter's
-/// best kills are summed (1: the best one).</summary>
-public sealed record CompetitionRule(long Species, long? ClientSpecies, long[] Coats, long? Gender, long[] Reserves, WeaponPick[] Include, WeaponPick[] Exclude, string Metric, bool Lowest, int Take, bool Sum);
+/// best kills are summed (1: the best one). `Typical` keeps only the base species (true), only the non-typical rack (false), or both (null).</summary>
+public sealed record CompetitionRule(long Species, long? ClientSpecies, long[] Coats, long? Gender, long[] Reserves, WeaponPick[] Include, WeaponPick[] Exclude, string Metric, bool Lowest, int Take, bool Sum, bool? Typical = null);
 
 /// <summary>A competition of settings.json `competitions`: `From` and `Until` are Unix seconds (`Until` excluded), `RuleJson` the rule as it is in the file. <see cref="Included"/> and <see cref="Excluded"/> are the weapon
 /// item ids the rule's weapons stand for, set by <see cref="State.LoadCompetitions"/> (Included null: any weapon). <see cref="VisibleFrom"/> (Unix seconds, null: always) hides it from every read, the event panel and the game's notice
@@ -57,7 +57,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
             if (visibleFrom > until) throw new InvalidDataException($"{where}.visible_from: must not be after until");
             var r = o["rule"] as JsonObject ?? throw new InvalidDataException($"{where}.rule: an object");
             var rw = $"{where}.rule";
-            Keys(r, rw, "species", "client_species", "coats", "gender", "reserves", "weapons", "metric", "order", "pick");
+            Keys(r, rw, "species", "client_species", "coats", "gender", "reserves", "weapons", "metric", "order", "pick", "antlers");
             var species = Whole(r["species"]) is { } s && s is >= 0 and < 100 ? s : throw new InvalidDataException($"{rw}.species: a base species id (0 to 99)");
             long? client = r["client_species"] is null ? null : Whole(r["client_species"]) is { } cs && cs is >= 0 and < 100 ? cs : throw new InvalidDataException($"{rw}.client_species: a species id (0 to 99)");
             long? gender = r["gender"] switch
@@ -74,6 +74,12 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
                 include = Weapons(w["include"], $"{rw}.weapons.include");
                 exclude = Weapons(w["exclude"], $"{rw}.weapons.exclude");
             }
+            bool? typical = r["antlers"] switch
+            {
+                null => null,
+                JsonValue av when av.TryGetValue<string>(out var at) && at is "typical" or "non_typical" && species is 0 or 1 or 6 => at == "typical",
+                _ => throw new InvalidDataException($"{rw}.antlers: \"typical\" or \"non_typical\", for whitetail (0), mule deer (1) or blacktail (6)"),
+            };
             var metric = r["metric"] is JsonValue mv && mv.TryGetValue<string>(out var m) && m is "score" or "weight" or "distance" ? m : throw new InvalidDataException($"{rw}.metric: \"score\", \"weight\" or \"distance\"");
             var lowest = r["order"] switch
             {
@@ -106,7 +112,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
                 }
             }
             list.Add(new(id, name, from, until,
-                new(species, client, r["coats"] is null ? [] : Ids(r["coats"], $"{rw}.coats"), gender, r["reserves"] is null ? [] : Ids(r["reserves"], $"{rw}.reserves"), include, exclude, metric, lowest, take, sum),
+                new(species, client, r["coats"] is null ? [] : Ids(r["coats"], $"{rw}.coats"), gender, r["reserves"] is null ? [] : Ids(r["reserves"], $"{rw}.reserves"), include, exclude, metric, lowest, take, sum, typical),
                 [.. prizes.OrderBy(p => p.Place)], r.ToJsonString())
             { VisibleFrom = visibleFrom });
         }
@@ -169,7 +175,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
 
     /// <summary>The part of the rule the harvest page alone decides (the hits are read only for a harvest that passes it).</summary>
     internal bool FitsPage(State.CompetitionHarvest h) =>
-        h.Ts >= From && h.Ts < Until && h.Species >= 0 && h.Species % 100 == Rule.Species
+        h.Ts >= From && h.Ts < Until && h.Species >= 0 && h.Species % 100 == Rule.Species && (Rule.Typical is not { } typ || (h.Species < 100) == typ)
         && (Rule.ClientSpecies is not { } client || h.ClientSpecies is { } hc && hc % 100 == client)
         && (Rule.Coats.Length == 0 || Rule.Coats.Contains(h.Coat))
         && (Rule.Gender is not { } gender || h.Gender == gender)

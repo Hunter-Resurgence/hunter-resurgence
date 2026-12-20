@@ -687,6 +687,7 @@ The operator defines competitions in `settings.json` (`competitions`, #1976). Th
 | `from`, `until` | ISO times (UTC without a zone): the kill's server time (the harvest page's `timestamp`) counts from `from` to before `until` |
 | `rule.species` | the base species id (0 to 99); a non-typical rack (the species + 100) counts for it |
 | `rule.client_species` | optional: the client-side species of the harvest's content record ([What a harvest of a client-side species keeps](#reward-bases-and-events)); a harvest without one is left out. A non-typical rack's 100 and up are read as its species |
+| `rule.antlers` | optional, species 0, 1, 6 only: `"typical"` (variant under 100) or `"non_typical"` (100 up); absent: both |
 | `rule.coats` | optional: coat ids (`texture_id` of the page); absent: any coat |
 | `rule.gender` | optional: `"male"` or `"female"` |
 | `rule.reserves` | optional: the catalogue's reserve ids (facts `reserves`, the harvest page's `reserve_id`; Whiterime Ridge is 10 here and 9 in the game's numbering of [`event.reserves`](#seasonal-events)); absent: any reserve |
