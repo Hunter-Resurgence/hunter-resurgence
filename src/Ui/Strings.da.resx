@@ -155,7 +155,7 @@
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Julerræv: Hearth</value></data>
   <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Julerræv: Evergreen</value></data>
   <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Julerræv: Solstice</value></data>
-  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Julekatten</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Julelg</value></data>
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Julelg: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Julerådyr</value></data>

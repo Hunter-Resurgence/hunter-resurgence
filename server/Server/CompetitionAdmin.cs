@@ -78,7 +78,7 @@ public sealed partial class State
                     if (balance is not null)
                         con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = balance.DeepClone(), ["type"] = type, ["update"] = 15 }));
                 if (p.Trophy is { } image)
-                    AddEventTrophy(con, $"{c.Name}: {Ordinal(p.Place)} place", image, null, competition: c);
+                    AddEventTrophy(con, $"{c.Name}: {Ordinal(p.Place)} place", image, null, competition: c, place: p.Place);
                 Uploads.Notify(con, $"Congratulations: you took {Ordinal(p.Place)} place in the competition {c.Name}." + (what == "" ? "" : $" Your prize: {what}."));
                 con.Exec("INSERT INTO competition_prizes (competition, place, account_id, kill, value, em, gm, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", c.Id, p.Place, w.Account, w.Kill, w.Value, p.Em, p.Gm, (long)now);
                 con.Commit();

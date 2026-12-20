@@ -2301,7 +2301,7 @@ public sealed partial class State
                 ["ems"] = ems, ["was"] = ems < full ? full : null,
                 ["gms"] = gms, ["gwas"] = gms < gfull ? gfull : null,
                 // a whole number (StoreSales.Pct): the website and launcher read it as an int, and 30.0 failed the whole store
-                ["sale"] = sale is null ? null : new JsonObject { ["name"] = sale.Sale.Name, ["percent"] = (int)sale.Percent, ["until"] = RewardEvents.Iso(sale.Until) },
+                ["sale"] = sale is null ? null : new JsonObject { ["name"] = Texts.Text(lang, $"s.{sale.Sale.Name}", sale.Sale.Name), ["percent"] = (int)sale.Percent, ["until"] = RewardEvents.Iso(sale.Until) },
                 ["buyable"] = Buyable(item),
                 ["unlimited"] = IsUnlimitedAmmo(item), ["fuel"] = IsUnlimitedFuel(Py.L(item["id"])), ["limit"] = LimitOf(item) ?? 0,
             });
@@ -2324,7 +2324,7 @@ public sealed partial class State
             {
                 ["id"] = C(b["id"]), ["name"] = ItemTexts.BundleName(lang, b.AsObject()), ["description"] = ItemTexts.BundleDescription(lang, b.AsObject()) ?? "",
                 ["price"] = price, ["was"] = price < list ? list : null, ["gms"] = gprice, ["gwas"] = gprice < glist ? glist : null, ["buyable"] = BundleSale(b) is not null,
-                ["sale"] = sale is null ? null : new JsonObject { ["name"] = sale.Sale.Name, ["percent"] = (int)sale.Percent, ["until"] = RewardEvents.Iso(sale.Until) },
+                ["sale"] = sale is null ? null : new JsonObject { ["name"] = Texts.Text(lang, $"s.{sale.Sale.Name}", sale.Sale.Name), ["percent"] = (int)sale.Percent, ["until"] = RewardEvents.Iso(sale.Until) },
                 ["items"] = new JsonArray([.. Arr(b["items"]).Select(id => (JsonNode?)new JsonObject { ["id"] = C(id), ["name"] = names.TryGetValue(Py.L(id), out var n) ? C(n) : "" })]),
             });
         }

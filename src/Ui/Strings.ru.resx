@@ -155,7 +155,7 @@
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Рождественская лиса: Hearth</value></data>
   <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Рождественская лиса: Evergreen</value></data>
   <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Рождественская лиса: Solstice</value></data>
-  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Йольский кот</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Рождественский лось</value></data>
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Рождественский лось: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Рождественская косуля</value></data>

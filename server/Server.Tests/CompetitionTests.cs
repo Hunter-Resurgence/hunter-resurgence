@@ -64,6 +64,29 @@ public class CompetitionTests : StateTestBase
     string Board(long id) => string.Join(" ", state.CompetitionDetails(id, A, 1, "")!["rows"]!.AsArray().Select(r => $"{r!["handle"]}:{r["value"]!.GetValue<double>().ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
 
     [Fact]
+    public void TestNamesComeBackInTheRequestsLanguageAndStayEnglishWhereTheTextsLackThem()
+    {
+        state = New();
+        state.Texts = new([], new() { ["fr"] = new() { ["k1000001.name"] = "Coupe d'essai", ["kplace.1"] = "{0} : 1re place", ["t.Test Medal"] = "Médaille d'essai" } });
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""), Def(1_000_002, """{"species": 8, "metric": "score"}""", name: "Other Cup"));
+        string Names(string? lang) => string.Join("|", state.CompetitionsList(A, lang)["competitions"]!.AsArray().OrderBy(c => (long)c!["id"]!).Select(c => (string)c!["name"]!));
+        Assert.Equal("Coupe d'essai|Other Cup", Names("fr"));  // a missing key: English
+        Assert.Equal("Test Cup|Other Cup", Names(null));  // an old launcher sends no language
+        Assert.Equal("Test Cup|Other Cup", Names("de"));
+        using (var con = state.Store.Open(A))
+        {
+            PlayerRows.AddTrophy(con, "/v1/Trophy/list", "1", O("""{"id": 1, "name": "Test Cup: 1st place", "competition_id": 1000001, "competition_name": "Test Cup", "place": 1, "ts": 1}"""));
+            PlayerRows.AddTrophy(con, "/v1/Trophy/list", "2", O("""{"id": 2, "name": "Test Medal", "ts": 2}"""));
+            PlayerRows.AddTrophy(con, "/v1/Trophy/list", "3", O("""{"id": 3, "name": "Test Cup: 3rd place", "competition_id": 1000001, "competition_name": "Test Cup", "place": 3, "ts": 3}"""));
+            con.Commit();
+        }
+        string Trophies(string? lang) => string.Join("|", state.PublicTrophies(A, 1, lang)["rows"]!.AsArray().OrderBy(r => (string)r!["date"]!).Select(r => $"{r!["name"]}/{r["competition"]}"));
+        // the medal (t.), place 1 (template) and place 3 (no template: English name, the competition still translated)
+        Assert.Equal(3, Trophies("fr").Split('|').Intersect(["Médaille d'essai/", "Coupe d'essai : 1re place/Coupe d'essai", "Test Cup: 3rd place/Coupe d'essai"]).Count());
+        Assert.Equal(3, Trophies(null).Split('|').Intersect(["Test Medal/", "Test Cup: 1st place/Test Cup", "Test Cup: 3rd place/Test Cup"]).Count());
+    }
+
+    [Fact]
     public void TestTheBestScoreRanksHighestFirstTiesGoToTheEarlierKillThenTheLowerAccountAndTheWindowExcludesItsEnd()
     {
         state = New();

@@ -516,7 +516,7 @@ public static class AccountApi
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/competitions", (HttpContext ctx) => Account(ctx) is { } account
-                ? Json(200, state.CompetitionsList(account))
+                ? Json(200, state.CompetitionsList(account, Lang(ctx)))
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountCompetitions").WithSummary("The operator's competitions, with the player's own place")
             .WithDescription("`{competitions: [Competition]}`, the latest start first, without those before their `visible_from`. `Competition` is `{id, name, from, until, state, rule, prizes, own}`: `from` and `until` Unix seconds (`until` excluded), `state` `upcoming`, `running` or `ended`, "
@@ -528,7 +528,7 @@ public static class AccountApi
         group.MapGet("/competitions/{id:long}", (long id, HttpContext ctx) =>
             {
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
-                return state.CompetitionDetails(id, account, int.TryParse(ctx.Request.Query["page"], out var p) ? p : 1, site) is { } details
+                return state.CompetitionDetails(id, account, int.TryParse(ctx.Request.Query["page"], out var p) ? p : 1, site, Lang(ctx)) is { } details
                     ? Json(200, details) : Refuse(404, "no_competition", "No such competition.");
             })
             .WithName("AccountCompetition").WithSummary("One competition and a page of its board")

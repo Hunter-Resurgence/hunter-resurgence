@@ -116,7 +116,7 @@ public static class ServerAccountApi
     /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the item names, variants and descriptions of
     /// <see cref="Inventory"/>, <see cref="ServerCatalogApi.Store"/> and <see cref="ServerCatalogApi.Item"/>) with <c>?lang=</c> the reader's <see cref="Language"/>, as the news feed gets it (the server falls back to English
     /// where it has no text); the path as it is without a culture.</summary>
-    public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}?lang={Uri.EscapeDataString(language)}" : path;
+    public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}{(path.Contains('?') ? '&' : '?')}lang={Uri.EscapeDataString(language)}" : path;
 }
 
 /// <summary>A conversation of <see cref="ServerAccountApi.Messages"/>: <c>Ts</c> is unix seconds, <c>Profile</c> whether the partner has a profile to link to (the server's notices have none; a server that does not say has one), <c>Blocked</c> whether the player blocked the partner, <c>Key</c> what the other calls take for it (the handle, but <c>@notice</c> for the server's notices: a player may have the notice sender's name); a server that does not say has the handle.</summary>

@@ -433,8 +433,11 @@ public sealed partial class State
 
     static string Title(string name) => string.Join(' ', name.Split('_').Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));
 
-    /// <summary>A competition as the reads send it: `{id, name, from, until, state, rule, prizes, own}` (times Unix seconds).</summary>
-    JsonObject CompetitionJson(Competition c, JsonObject? own)
+    /// <summary>The competition's name in the language (key `k<id>.name` of the mission texts), else the operator's.</summary>
+    string CompetitionName(string? lang, Competition c) => Texts.Text(lang, $"k{c.Id}.name", c.Name);
+
+    /// <summary>A competition as the reads send it: `{id, name, from, until, state, rule, prizes, own}` (times Unix seconds); `lang` the language of the name.</summary>
+    JsonObject CompetitionJson(Competition c, JsonObject? own, string? lang = null)
     {
         var r = c.Rule;
         JsonArray Picks(WeaponPick[] picks) => new([.. picks.Select(p => (JsonNode?)(p.Item is { } id
@@ -443,11 +446,11 @@ public sealed partial class State
         var reserveNames = facts.ReserveSpecies.ToDictionary(x => x.Id, x => x.Name);
         return new()
         {
-            ["id"] = c.Id, ["name"] = c.Name, ["from"] = c.From, ["until"] = c.Until, ["state"] = c.StateAt(Clock()),
+            ["id"] = c.Id, ["name"] = CompetitionName(lang, c), ["from"] = c.From, ["until"] = c.Until, ["state"] = c.StateAt(Clock()),
             ["rule"] = new JsonObject
             {
-                ["species"] = r.Species, ["species_name"] = SpeciesName(JsonValue.Create(r.Species)) ?? "", ["client_species"] = r.ClientSpecies,
-                ["coats"] = new JsonArray([.. r.Coats.Select(x => (JsonNode?)new JsonObject { ["id"] = x, ["name"] = textures.TryGetValue(x, out var t) ? Title(t) : "" })]),
+                ["species"] = r.Species, ["species_name"] = Texts.Text(lang, $"sp.{r.Species}", SpeciesName(JsonValue.Create(r.Species)) ?? ""), ["client_species"] = r.ClientSpecies,
+                ["coats"] = new JsonArray([.. r.Coats.Select(x => (JsonNode?)new JsonObject { ["id"] = x, ["name"] = Texts.Text(lang, $"coat.{x}", textures.TryGetValue(x, out var t) ? Title(t) : "") })]),
                 ["gender"] = r.Gender switch { 0 => "male", 1 => "female", _ => null },
                 ["reserves"] = new JsonArray([.. r.Reserves.Select(x => (JsonNode?)new JsonObject { ["id"] = x, ["name"] = reserveNames.GetValueOrDefault(x, "") })]),
                 ["weapons"] = new JsonObject { ["include"] = Picks(r.Include), ["exclude"] = Picks(r.Exclude) },
@@ -463,14 +466,14 @@ public sealed partial class State
     }
 
     /// <summary>`GET /account/competitions`: `{competitions: [competition]}`, the latest start first, each with the player's own place (<see cref="CompetitionJson"/>).</summary>
-    public JsonObject CompetitionsList(long account)
+    public JsonObject CompetitionsList(long account, string? lang = null)
     {
         using var con = Store.Open();
-        return new() { ["competitions"] = new JsonArray([.. Competitions.Where(c => c.VisibleAt(Clock())).OrderByDescending(c => c.From).ThenBy(c => c.Id).Select(c => (JsonNode?)CompetitionJson(c, Own(c, CompetitionBoard(con, c), account)))]) };
+        return new() { ["competitions"] = new JsonArray([.. Competitions.Where(c => c.VisibleAt(Clock())).OrderByDescending(c => c.From).ThenBy(c => c.Id).Select(c => (JsonNode?)CompetitionJson(c, Own(c, CompetitionBoard(con, c), account), lang))]) };
     }
 
     /// <summary>`GET /account/competitions/<id>?page=`: the competition and `{page, pages, total, rows: [{rank, handle, avatar, value, kill, ts}]}`, <see cref="CompetitionPageSize"/> a page; null for no such competition.</summary>
-    public JsonObject? CompetitionDetails(long id, long account, int page, string site)
+    public JsonObject? CompetitionDetails(long id, long account, int page, string site, string? lang = null)
     {
         if (Competitions.FirstOrDefault(c => c.Id == id && c.VisibleAt(Clock())) is not { } c) return null;
         List<Competition.Standing> board;
@@ -478,7 +481,7 @@ public sealed partial class State
             board = CompetitionBoard(con, c);
         var pages = Math.Max(1, (board.Count + CompetitionPageSize - 1) / CompetitionPageSize);
         page = Math.Clamp(page, 1, pages);
-        var o = CompetitionJson(c, Own(c, board, account));
+        var o = CompetitionJson(c, Own(c, board, account), lang);
         o["page"] = page;
         o["pages"] = pages;
         o["total"] = board.Count;
@@ -490,7 +493,7 @@ public sealed partial class State
     }
 
     /// <summary>The event panel's `competitions`: the running and upcoming ones, the earliest start first, `{id, name, state, from, until, metric, order, own, top}`, `top` the best 3 of a running one (`{rank, handle, avatar, value}`).</summary>
-    JsonArray CompetitionsPanel(long account, string site)
+    JsonArray CompetitionsPanel(long account, string site, string? lang = null)
     {
         var now = Clock();
         using var con = Store.Open();
@@ -500,7 +503,7 @@ public sealed partial class State
             var board = running ? CompetitionBoard(con, c) : [];
             return (JsonNode?)new JsonObject
             {
-                ["id"] = c.Id, ["name"] = c.Name, ["state"] = c.StateAt(now), ["from"] = c.From, ["until"] = c.Until, ["metric"] = c.Rule.Metric, ["order"] = c.Rule.Lowest ? "lowest" : "highest",
+                ["id"] = c.Id, ["name"] = CompetitionName(lang, c), ["state"] = c.StateAt(now), ["from"] = c.From, ["until"] = c.Until, ["metric"] = c.Rule.Metric, ["order"] = c.Rule.Lowest ? "lowest" : "highest",
                 ["own"] = Own(c, board, account),
                 ["top"] = new JsonArray([.. board.Take(3).Select((s, i) => (JsonNode?)new JsonObject { ["rank"] = i + 1, ["handle"] = s.Handle, ["avatar"] = AvatarUrl(s.Account, site), ["value"] = ShownValue(c, s.Value) })]),
             };

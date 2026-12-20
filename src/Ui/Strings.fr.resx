@@ -155,7 +155,7 @@
   <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Renard de Noël: Hearth</value></data>
   <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Renard de Noël: Evergreen</value></data>
   <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Renard de Noël: Solstice</value></data>
-  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Chat de Noël</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Élan de Noël</value></data>
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Élan de Noël: Rime</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Chevreuil de Noël</value></data>

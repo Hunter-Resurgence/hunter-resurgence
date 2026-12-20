@@ -251,7 +251,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
         var path = $"{ServerSessionApi.Hunters}/{Uri.EscapeDataString(handle)}{ServerSessionApi.TrophiesSuffix}?page={page}";
         try
         {
-            using var request = cookie.Request(HttpMethod.Get, path);
+            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.InLanguage(path));
             using var response = await Send(request);
             if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<ServerTrophies>() is { } t)
                 return new([.. (t.Rows ?? []).Select(r => new Trophy(r.Name, DateOnly.TryParse(r.Date, out var day) ? day : default, r.CompetitionId, r.Competition, r.Image))], t.Page, t.Pages, t.Total);
