@@ -152,14 +152,14 @@
   <data name="Events.AnimalsTitle" xml:space="preserve"><value>Noel hayvanları</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Noel Ren Geyiği</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
-  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Noel Tilkisi: Hearth</value></data>
-  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Noel Tilkisi: Evergreen</value></data>
-  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Noel Tilkisi: Solstice</value></data>
-  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Noel Tilkisi: Şömine</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Noel Tilkisi: Herdem yeşil</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Noel Tilkisi: Gündönümü</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Noel Kedisi</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Noel Musu</value></data>
-  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Noel Musu: Rime</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Noel Musu: Kırağı</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Noel Karacası</value></data>
-  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Noel Karacası: Snowy Spruce</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Noel Karacası: Karlı ladin</value></data>
   <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Yaklaşık %{0} dişi ren geyiği</value></data>
   <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Yaklaşık %{0} kızıl tilki</value></data>
   <data name="Events.Rarity.lynx" xml:space="preserve"><value>Yaklaşık %{0} vaşak</value></data>

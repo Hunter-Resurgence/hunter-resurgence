@@ -304,6 +304,9 @@ public class EventCampaignTests : StateTestBase
     {
         state = New(facts: Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")), season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));
         Eq("""{"days": 0, "goal": 10, "name": "Christmas 2026 Daily", "trophy": "trophy-christmas-2026-daily"}""", state.EventPanel(A)!["daily"]!);
+        state.Texts = new([], new() { ["fr"] = new() { ["t.Christmas 2026 Daily"] = "Noël 2026 Quotidien" } });
+        Assert.Equal("Noël 2026 Quotidien", (string?)state.EventPanel(A, "fr")!["daily"]!["name"]);  // the trophy's name in the player's language
+        Assert.Equal("Christmas 2026 Daily", (string?)state.EventPanel(A, "de")!["daily"]!["name"]);
 
         using (var con = state.Store.Open(A)) con.Exec("INSERT INTO daily_missions (account_id, body) VALUES ($a, ?)", """{"events": {"christmas": 7, "other": 3}}""");
 

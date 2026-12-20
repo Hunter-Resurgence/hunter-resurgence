@@ -397,7 +397,7 @@ public static class GameApi
                .WithName("InventoryDict").WithSummary("Owned items by item id")
                .WithDescription("`{<item id>: [{id, slot, units, metadata, location}]}` of the account's items, the rows of Inventory/list. Another player's `user_id`: `{}`.")
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");
-            api.MapExactPost(game, TROPHY_LIST, r => !s.Online ? null : Own(game, r, a => s.TrophyListReply(a, r.Body) is { } reply ? new(200, JsonAnyOrigin(), reply, "state") : null))
+            api.MapExactPost(game, TROPHY_LIST, r => !s.Online ? null : Own(game, r, a => s.TrophyListReply(a, r.Body, MissionTexts.RequestLanguage(r)) is { } reply ? new(200, JsonAnyOrigin(), reply, "state") : null))
                .WithName("TrophyList").WithSummary("A player's restored trophies, one page")
                .WithDescription("`{total, trophies}` of the `user_id`: the player's own, or without its hidden trophies those of a player he may see (his friends, whoever a board shows him); the empty reply for anyone else and an unknown or banned one.")
                .Body<UserForm>(Form).Produces(200, contentType: "application/json");

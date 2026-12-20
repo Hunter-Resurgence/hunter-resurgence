@@ -84,7 +84,7 @@ public sealed class ServerCompetitionsService(HttpClient http, ServerCookie cook
         if (cookie.Value is not { } sent) return [];
         try
         {
-            using var request = cookie.Request(HttpMethod.Get, ServerCompetitionsApi.List, sent);
+            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.InLanguage(ServerCompetitionsApi.List), sent);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode) return (await response.Content.ReadFromJsonAsync<ServerCompetitionList>())?.Competitions ?? [];
             log.LogWarning("The server answered {Path} with {Status}: no competitions", ServerCompetitionsApi.List, (int)response.StatusCode);
@@ -111,7 +111,7 @@ public sealed class ServerCompetitionsService(HttpClient http, ServerCookie cook
         var path = ServerCompetitionsApi.One(id, page);
         try
         {
-            using var request = cookie.Request(HttpMethod.Get, path, sent);
+            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.InLanguage(path), sent);
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode) return await response.Content.ReadFromJsonAsync<ServerCompetition>();
             log.LogWarning("The server answered {Path} with {Status}: no competition", path, (int)response.StatusCode);

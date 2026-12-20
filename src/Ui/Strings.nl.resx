@@ -152,14 +152,14 @@
   <data name="Events.AnimalsTitle" xml:space="preserve"><value>Kerstdieren</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Kerstrendier</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
-  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Kerstvos: Hearth</value></data>
-  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Kerstvos: Evergreen</value></data>
-  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Kerstvos: Solstice</value></data>
-  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Kerstvos: Haard</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Kerstvos: Altijdgroen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Kerstvos: Zonnewende</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Kerstkat</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Kersteland</value></data>
-  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Kersteland: Rime</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Kersteland: Rijm</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Kerstree</value></data>
-  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Kerstree: Snowy Spruce</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Kerstree: Besneeuwde spar</value></data>
   <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Ongeveer {0} % van de vrouwelijke rendieren</value></data>
   <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Ongeveer {0} % van de rode vossen</value></data>
   <data name="Events.Rarity.lynx" xml:space="preserve"><value>Ongeveer {0} % van de lynxen</value></data>

@@ -152,14 +152,14 @@
   <data name="Events.AnimalsTitle" xml:space="preserve"><value>Weihnachtstiere</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Weihnachtsrentier</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
-  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Weihnachtsfuchs: Hearth</value></data>
-  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Weihnachtsfuchs: Evergreen</value></data>
-  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Weihnachtsfuchs: Solstice</value></data>
-  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Weihnachtsfuchs: Kaminfeuer</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Weihnachtsfuchs: Immergrün</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Weihnachtsfuchs: Sonnenwende</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Weihnachtskater</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Weihnachtselch</value></data>
-  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Weihnachtselch: Rime</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Weihnachtselch: Raureif</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Weihnachtsreh</value></data>
-  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Weihnachtsreh: Snowy Spruce</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Weihnachtsreh: Verschneite Fichte</value></data>
   <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Etwa {0} % von weiblichen Rentieren</value></data>
   <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Etwa {0} % von Rotfüchsen</value></data>
   <data name="Events.Rarity.lynx" xml:space="preserve"><value>Etwa {0} % von Luchsen</value></data>

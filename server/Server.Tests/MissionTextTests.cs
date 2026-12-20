@@ -413,6 +413,16 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
         // a translation is loaded from the folder: the original wins, ours fills the rest
         File.WriteAllText(Path.Combine(dir, "de.mt.json"), """{"m1.title": "Unser Testhirsch bei Nirgendwo-Teich", "m2.title": "Zweite"}""");
         Assert.Empty(MissionTextsTool.Check(dir));
+        // the operator's names have no English file entry: check accepts every key family, and still refuses an empty text and a made-up key
+        var names = """
+            {"m2.title": "Zweite", "k1000001.name": "Oberes Rentier", "kplace.1": "{0}: 1. Platz", "t.Christmas 2026 Daily": "Weihnachten 2026 Täglich", "coat.87": "Kaminfeuer",
+             "colour.Red": "Rot", "label.Christmas present": "Weihnachtsgeschenk", "toast.present": "Geschenk ({0}): {1}.{2}", "toast.comp.place": ": Platz {0}"}
+            """;
+        File.WriteAllText(Path.Combine(dir, "de.mt.json"), names);
+        Assert.Empty(MissionTextsTool.Check(dir));
+        File.WriteAllText(Path.Combine(dir, "de.mt.json"), names.Replace("""{"m2.title""", """{"x1.name": "Nein", "toast.and": "", "m2.title"""));
+        Assert.Equal(["de toast.and: empty", "de x1.name: no such text"], MissionTextsTool.Check(dir).Order());
+        File.WriteAllText(Path.Combine(dir, "de.mt.json"), """{"m1.title": "Unser Testhirsch bei Nirgendwo-Teich", "m2.title": "Zweite"}""");
         var texts = MissionTexts.Load(dir);
         Assert.Equal(("Erlege einen Testhirsch bei Nirgendwo-Teich", "Zweite"), (texts.Text("de_DE", "m1.title", "x"), texts.Text("de", "m2.title", "x")));
         var output = new StringWriter();

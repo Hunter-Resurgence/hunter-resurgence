@@ -113,7 +113,7 @@ public sealed partial class State
         var presents = PresentsPanel(con, e);
         // the event's daily trophy: the days of the event this account has completed a daily (DailyMissions.CountForEvent), of the `count` that give it
         JsonObject? dailyTrophy = facts.DailyTrophies.TryGetValue(e.Name, out var dt)
-            ? new() { ["days"] = con.Scalar("SELECT COALESCE(json_extract(body, '$.events.' || json_quote(?)), 0) FROM daily_missions WHERE account_id = $a", e.Name) is long d ? d : 0, ["goal"] = dt.Count, ["name"] = dt.Name, ["trophy"] = $"trophy-{dt.Image.Replace('_', '-')}" } : null;
+            ? new() { ["days"] = con.Scalar("SELECT COALESCE(json_extract(body, '$.events.' || json_quote(?)), 0) FROM daily_missions WHERE account_id = $a", e.Name) is long d ? d : 0, ["goal"] = dt.Count, ["name"] = Texts.Text(lang, $"t.{dt.Name}", dt.Name), ["trophy"] = $"trophy-{dt.Image.Replace('_', '-')}" } : null;
         con.Commit();
         lap?.Invoke("missions");
         var available = Available(rows).Select(m => m.Id).ToHashSet();
@@ -140,7 +140,7 @@ public sealed partial class State
             ["start"] = e.Start.ToUnixTimeSeconds(), ["end"] = e.End.ToUnixTimeSeconds(),
             ["community"] = new JsonArray([.. shared]), ["contributors"] = new JsonArray([.. contributors]),
             ["missions"] = new JsonArray([.. personal]), ["items"] = new JsonArray([.. storeItems]),
-            ["campaign"] = campaign, ["presents"] = presents, ["competitions"] = CompetitionsPanel(account, site, content?["animals"]), ["daily"] = dailyTrophy, ["ended_competitions"] = CompetitionsPanel(account, site, content?["animals"], e.Start.ToUnixTimeSeconds()), ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
+            ["campaign"] = campaign, ["presents"] = presents, ["competitions"] = CompetitionsPanel(account, site, content?["animals"], lang: lang), ["daily"] = dailyTrophy, ["ended_competitions"] = CompetitionsPanel(account, site, content?["animals"], e.Start.ToUnixTimeSeconds(), lang), ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
             ["animals"] = content?["animals"]?.DeepClone(),
         };
     }

@@ -257,9 +257,9 @@ public static class MissionTextsTool
                 continue;
             }
             foreach (var (key, text) in ours)
-                if (!english.TryGetValue(key, out var source)) problems.Add($"{lang} {key}: no such text");
+                if (!english.TryGetValue(key, out var source) && !MissionTexts.IsOperatorKey(key)) problems.Add($"{lang} {key}: no such text");
                 else if (Blank(text)) problems.Add($"{lang} {key}: empty");
-                else if (matcher.Missing(source, text) is { Count: > 0 } lost) problems.Add($"{lang} {key}: protected name lost: {string.Join(", ", lost)}");
+                else if (source is not null && matcher.Missing(source, text) is { Count: > 0 } lost) problems.Add($"{lang} {key}: protected name lost: {string.Join(", ", lost)}");
         }
         return problems;
     }
