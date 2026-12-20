@@ -55,15 +55,15 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
             ]));
     }
 
-    /// <summary>"events:christmas:full": the numbers of the real event (campaign levels 250 to 3,000 with 150 to 900 em$, 15 to qualify; presents 40 to 300 gm$, gifts at 600 to 3,000; mission 1301 with 30 objectives, 12 done; the facts' animals with their coats; the competitions with prizes and animals) for the window's screenshots.</summary>
+    /// <summary>"events:christmas:full": the numbers of the real event (campaign levels 1,000 to 11,000 with 150 to 900 em$, 15 to qualify; presents 40 to 300 gm$, gifts at 600 to 3,000; mission 1301 with 30 objectives, 12 done; the facts' animals with their coats; the competitions with prizes and animals) for the window's screenshots.</summary>
     static EventPanelData FullPanel(DateTimeOffset now)
     {
         var end = now.AddDays(22);
         string[] hunters = ["Frostbite", "OldTom", "Snowshoe", "Ironside", "Moonshot", "Hollow", "RidgeRunner", "BigFoot", "Crowfeather", "SilverBullet"];
         int[] counts = [88, 71, 60, 52, 47, 40, 33, 29, 24, 23];
         var rows = hunters.Select((h, i) => new CampaignRow(i + 1, i == 9 ? "MockHunter" : h, i % 2 == 0 ? null : $"avatar-{i + 1}", counts[i])).ToArray();
-        int[] mins = [250, 600, 1200, 2000, 3000], ems = [150, 300, 450, 650, 900];
-        var tiers = Lanterns.Select((l, i) => new CampaignTier(i + 1, mins[i], ems[i], $"trophy-christmas-2026-campaign-{l}", 1480 >= mins[i])).ToArray();
+        int[] mins = [1000, 2500, 4500, 7500, 11000], ems = [150, 300, 450, 650, 900];
+        var tiers = Lanterns.Select((l, i) => new CampaignTier(i + 1, mins[i], ems[i], $"trophy-christmas-2026-campaign-{l}", 3000 >= mins[i])).ToArray();
         var objectives = Enumerable.Range(1, 30).Select(n => new MissionObjective(n % 3 == 0 ? $"Harvest a Christmas Fox (coat {n})." : n % 3 == 1 ? $"Harvest a Christmas Reindeer with a {(n % 2 == 0 ? "Frost" : "Nordic")} coat ({n})." : $"Pick up {n} presents.", n <= 12)).ToArray();
         MissionReward[] rewards =
         [
@@ -86,7 +86,7 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
         return new("christmas", "Christmas 2026", now.AddDays(-9), end,
             [new(new(1301, "Christmas in Hemmeldal", "active", "Hunt the event's animals in Hemmeldal and bring the Christmas spirit to the lodge.", objectives, "", "", "", ""), 12, rewards)],
             [new(971, "Santa Hat"), new(1176, "Holiday Beanie"), new(383, "Holiday Sweater"), new(1200, "Happy Camper Heated Tent")],
-            new(15, 23, true, 1480, tiers, new(10, rows), end), "event-christmas-banner", "event-christmas-background", presents,
+            new(15, 23, true, 3000, tiers, new(10, rows), end), "event-christmas-banner", "event-christmas-background", presents,
             competitions, Animals, new(6, 10, "Christmas 2026 Daily", "trophy-christmas-2026-daily"));
     }
 
