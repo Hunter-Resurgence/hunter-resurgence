@@ -8,6 +8,7 @@ using SkiaSharp;
 namespace Resurgence.Server.Tests;
 
 /// <summary>The trophy feed (#2053): trophy shots queued at upload, judged and posted to a fake webhook. The players, kills and pictures are invented.</summary>
+[Collection("CardDraws")]  // its posts draw cards through HarvestCardPainter's process-wide turns, which ShareCardTests takes and limits
 public class TrophyFeedTests : SeasonTestBase
 {
     const string Hook = "https://hooks.test/api/webhooks/1/secret";
@@ -155,7 +156,7 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
-    public async Task AShotOfAHarvestLinkedToTheShooterPostsWithTheShootersCardAndMention()
+    public async Task AShotOfAHarvestLinkedToTheShooterPostsWithTheShootersCardAndHandle()
     {
         Feed();
         Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "photographer");
@@ -164,7 +165,7 @@ public class TrophyFeedTests : SeasonTestBase
         Shot(21, 1, by: 20);  // the shooter's row, uploaded by the member whose game took the shot
         Assert.Equal(21L, (long)Assert.Single(Posts())[0]);
         await Drain();
-        Assert.StartsWith("<@2100000000000021>:", (string)Only()["content"]!);
+        Assert.StartsWith("`shooter`:", (string)Only()["content"]!);
     }
 
     void Link(long account, string discord)
@@ -174,7 +175,7 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
-    public async Task AMentionNamesTheLinkedUserAndNoPostEverPings()
+    public async Task ALinkedUserIsNamedByHandleAndNoPostEverPings()
     {
         Feed();
         Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "linked");
@@ -185,7 +186,7 @@ public class TrophyFeedTests : SeasonTestBase
         await Drain();
         var posts = hook.Sent.Select(s => Parts(s.Body).Json).ToList();
         Assert.Equal(2, posts.Count);
-        var linked = posts.Single(p => ((string)p["content"]!).StartsWith("<@123456789>"));
+        var linked = posts.Single(p => ((string)p["content"]!).StartsWith("`linked`:"));
         Assert.Empty(linked["allowed_mentions"]!["parse"]!.AsArray());
         Assert.Null(linked["allowed_mentions"]!["users"]);
         var plain = posts.Single(p => p != linked);
