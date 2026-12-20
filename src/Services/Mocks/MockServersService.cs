@@ -31,8 +31,11 @@ public sealed class MockServersService(ILogger<MockServersService> log, ILaunche
             "Bows, crossbows and tree stands, find out all about them here.", "Pick up the basics of waterfowling with some geese.", "Having trouble with your pointer or just wondering whether it is the right puppy for you? Find out right here." }[i - 1],
         new[] { 2, 4, 1, 12, 2 }[i - 1])).ToArray();
 
+    // the catalogue's names, by id
+    static readonly string[] Names = ["Whitehart Island", "Logger's Point", "Settler Creeks", "Redfeather Falls", "Hirschfelden", "Hemmeldal", "Rougarou Bayou", "Val-des-Bois", "Bushrangers Run", "Whiterime Ridge", "Timbergold Trails", "Piccabeen Bay"];
+
     public Task<IReadOnlyList<Reserve>> ReservesAsync() =>
-        Task.FromResult<IReadOnlyList<Reserve>>(Enumerable.Range(1, 12).Select(i => new Reserve(i, $"Reserve {i:00}")).ToList());
+        Task.FromResult<IReadOnlyList<Reserve>>(Names.Select((n, i) => new Reserve(i + 1, n)).ToList());
 
     /// <summary>The mock's two lodges: ids of the catalogue's lodges, so that the launcher's texts for them show (<c>Term.lodge.&lt;id&gt;</c>; the description here is only what an id without a text shows). Reserve 2's have ranges, the others' have none.</summary>
     static MapMarker[] Lodges(int reserve) => reserve == 2
