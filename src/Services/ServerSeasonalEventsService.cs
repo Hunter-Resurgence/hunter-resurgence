@@ -63,7 +63,7 @@ public sealed class ServerSeasonalEventsService(HttpClient http, ServerCookie co
                     [.. (p.Missions ?? []).Select(m => new EventMission(new(m.Id, m.Title, m.State, m.Desc ?? "", [.. m.Objectives.Select(o => new MissionObjective(o.Title, o.Done))], "", "", "", ""), m.Objectives.Count(o => o.Done), m.Rewards ?? []))],
                     [.. (p.Items ?? []).Select(i => new EventItem(i.Id, i.Name))],
                     p.Campaign, p.Banner ?? $"event-{p.Name}-banner", p.Background ?? $"event-{p.Name}-background", p.Presents,
-                    [.. (p.Competitions ?? []).Select(c => Competition(c))], p.Animals);
+                    [.. (p.Competitions ?? []).Concat(p.EndedCompetitions ?? []).Select(c => Competition(c))], p.Animals);
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
         {

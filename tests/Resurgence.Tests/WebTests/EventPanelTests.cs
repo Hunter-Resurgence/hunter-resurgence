@@ -504,14 +504,18 @@ public sealed class EventPanelTests : UiContext
     [Fact]
     public async Task TheEndIsTheTimeInTheViewersZone()
     {
+        using var culture = new Culture("en-US").Set();
         Services.AddSingleton<ISeasonalEventsService>(await Service("events:running", true));
         var cut = Render<EventModal>(p => p.AddCascadingValue("Zone", TimeZoneInfo.FindSystemTimeZoneById("America/New_York")));   // the end is 2026-12-15 00:00 UTC
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll(".content")));
-        Assert.Contains("until 2026-12-14 19:00", cut.Find(".until").TextContent);
+        Assert.Contains("until Dec 14, 19:00", cut.Find(".until").TextContent);
     }
 
     // a tab of the window by its name
     static void Open(IRenderedComponent<EventModal> cut, string name) => cut.FindAll(".nav button").First(b => b.TextContent.Trim() == name).Click();
+
+    // the top three of each competition is behind its button
+    static void OpenTops(IRenderedComponent<EventModal> cut) { for (var i = cut.FindAll(".cc .toggle").Count - 1; i >= 0; i--) cut.FindAll(".cc .toggle")[i].Click(); }
 
     static string[] Tabs(IRenderedComponent<EventModal> cut) => [.. cut.FindAll(".nav button").Select(b => b.TextContent.Trim())];
 
@@ -529,10 +533,11 @@ public sealed class EventPanelTests : UiContext
     [Fact]
     public async Task TheWindowShowsTheTitleTheEndAndThePictureOfTheEvent()
     {
+        using var culture = new Culture("en-US").Set();
         var cut = Window(await Service("events:running", true));
 
         Assert.Equal("Halloween 2026", cut.Find("#event-title").TextContent);
-        Assert.Contains("until 2026-12-15 00:00", cut.Find(".until").TextContent);
+        Assert.Contains("until Dec 15, 00:00", cut.Find(".until").TextContent);
         Assert.Equal("event-halloween_2026-background", cut.Find(".asset-slot.scene").TextContent);  // a picture slot without a picture shows its name
     }
 
@@ -656,7 +661,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal("width:100%", cut.Find(".ownrow .bar i").GetAttribute("style"));  // 34 of 30 is not above the bar
         Assert.Equal("Reward now: 300 em$ · highest tier only", cut.Find(".ownrow .chip").TextContent);  // levels 1 and 2 are reached: 300, not 450
         Assert.Equal("300 em$", cut.FindAll(".mine .r b")[1].TextContent);
-        Assert.Equal("34 of 30 ✓", cut.FindAll(".mine .r b")[0].TextContent);
+        Assert.Equal("qualified ✓ 34", cut.FindAll(".mine .r b")[0].TextContent);
     }
 
     [Fact]
@@ -813,6 +818,7 @@ public sealed class EventPanelTests : UiContext
     {
         var cut = Window(new Fake(await Data()));
         Open(cut, "Competitions");
+        OpenTops(cut);
 
         var items = cut.FindAll(".cc");
         Assert.Equal(["Moose of the Week 2", "Top Reindeer", "Yule Cat"], items.Select(a => a.QuerySelector("h3 a")!.TextContent));  // by their window: the moose week (5 days) ends first
@@ -847,6 +853,7 @@ public sealed class EventPanelTests : UiContext
 
         var cut = Window(new Fake(data with { Competitions = [comp] }));
         Open(cut, "Competitions");
+        OpenTops(cut);
 
         var rows = cut.FindAll(".cc ol.top li");
         Assert.Equal(3, rows.Count);
@@ -863,6 +870,7 @@ public sealed class EventPanelTests : UiContext
 
         var cut = Window(new Fake(data with { Competitions = [comp] }));
         Open(cut, "Competitions");
+        OpenTops(cut);
 
         Assert.Empty(cut.FindAll(".cc .note"));
         Assert.Equal("true", cut.Find(".cc ol.top li.mine").GetAttribute("aria-current"));
@@ -890,11 +898,11 @@ public sealed class EventPanelTests : UiContext
 
         var cut = Window(await Service("events:christmas", true));
 
-        cut.WaitForAssertion(() => Assert.Equal("Where: Reserve 06", cut.Find(".where .map").TextContent));
+        cut.WaitForAssertion(() => Assert.Equal("Where: Hemmeldal", cut.Find(".where .map").TextContent));
         Assert.Equal("Hunts can start between 18:00 and 00:00.", cut.Find(".where .when").TextContent);
         var rows = cut.FindAll(".where .wh dt").Zip(cut.FindAll(".where .wh dd"), (a, b) => a.TextContent + " | " + b.TextContent).ToList();
-        Assert.Contains("Christmas Reindeer, Clarice, Yule Cat | Reserve 06", rows);  // the animals of one set of reserves, from the facts' list
-        Assert.Contains("Christmas Roe Deer, Christmas Roe Deer: Snowy Spruce | Reserve 05, Reserve 06, Reserve 08", rows);
+        Assert.Contains("Christmas Reindeer, Clarice, Yule Cat | Hemmeldal", rows);  // the animals of one set of reserves, from the facts' list
+        Assert.Contains("Christmas Roe Deer, Christmas Roe Deer: Snowy Spruce | Hirschfelden, Hemmeldal, Val-des-Bois", rows);
     }
 
     [Theory]
@@ -971,7 +979,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(data.Animals!.Count, cards.Count);
         var roe = cards.Single(c => c.QuerySelector("h3")!.TextContent == "Christmas Roe Deer: Snowy Spruce");
         Assert.Equal("About 10 % of roe bucks", roe.QuerySelector(".callout")!.TextContent);
-        Assert.Equal("Reserve 05, Reserve 06, Reserve 08", roe.QuerySelector(".amaps")!.TextContent);
+        Assert.Equal("Hirschfelden, Hemmeldal, Val-des-Bois", roe.QuerySelector(".amaps")!.TextContent);
         Assert.Equal("event-christmas-animal-roe-snowy-spruce", roe.QuerySelector(".asset-slot")!.TextContent);
         var moose = cards.Single(c => c.QuerySelector("h3")!.TextContent == "Christmas Moose");
         Assert.Equal("Replaces every moose on its maps", moose.QuerySelector(".callout")!.TextContent);
@@ -998,10 +1006,10 @@ public sealed class EventPanelTests : UiContext
         var data = await Data("events:christmas:full");
         var cut = Window(new Fake(data with { Animals = [.. data.Animals!, new("fox", 14, null, null, null)] }));
         Open(cut, "Animals");
-        Assert.Equal(["All maps", "Reserve 05", "Reserve 06", "Reserve 08", "Reserve 09", "Reserve 10"], cut.FindAll(".chips .chip").Select(c => c.TextContent));
+        Assert.Equal(["All maps", "Hirschfelden", "Hemmeldal", "Val-des-Bois", "Bushrangers Run", "Whiterime Ridge"], cut.FindAll(".chips .chip").Select(c => c.TextContent));
         Assert.Equal(11, cut.FindAll(".acard").Count);
 
-        cut.FindAll(".chips .chip").First(c => c.TextContent == "Reserve 09").Click();
+        cut.FindAll(".chips .chip").First(c => c.TextContent == "Bushrangers Run").Click();
 
         Assert.Equal(["Christmas Fox: Hearth", "Christmas Fox: Evergreen", "Christmas Fox: Solstice", "fox"], cut.FindAll(".acard h3").Select(h => h.TextContent).Select(x => x == "Events.Animal.fox" ? "fox" : x));  // the three foxes live there, so does an animal without reserves
         Assert.Equal("true", cut.Find(".chips .chip.on").GetAttribute("aria-pressed"));
@@ -1138,6 +1146,7 @@ public sealed class EventPanelTests : UiContext
         using var _ = new Culture("en-US").Set();
         var cut = Window(await Service("events:christmas:full", true));
         Open(cut, "Competitions");
+        OpenTops(cut);
 
         var ended = cut.FindAll(".cc").Single(c => c.QuerySelector("h3 a")!.TextContent == "Roe Deer Week");
 
@@ -1150,7 +1159,7 @@ public sealed class EventPanelTests : UiContext
 
     [Theory]
     [InlineData(new int[0], "every reserve")]
-    [InlineData(new[] { 5, 8 }, "Reserve 06, Reserve 09")]
+    [InlineData(new[] { 5, 8 }, "Hemmeldal, Bushrangers Run")]
     public async Task ThePresentsRowSaysWhereTheyLie(int[] on, string where)
     {
         using var _ = new Culture("en-US").Set();
@@ -1177,4 +1186,31 @@ public sealed class EventPanelTests : UiContext
         Assert.All(cut.FindAll(".streak li"), li => Assert.Matches(@"^(Protected|[\d,]+ gm\$)$", li.QuerySelector("b")!.TextContent));
     }
 
+
+    [Fact]
+    public async Task TheTopThreeOfACompetitionIsBehindAButtonThatToggles()
+    {
+        var cut = Window(new Fake(await Data()));
+        Open(cut, "Competitions");
+        var first = cut.FindAll(".cc")[0];
+
+        Assert.Empty(cut.FindAll("ol.top"));
+        Assert.Equal("false", first.QuerySelector(".toggle")!.GetAttribute("aria-expanded"));
+
+        cut.FindAll(".cc .toggle")[0].Click();
+
+        Assert.Single(cut.FindAll("ol.top"));
+        Assert.Equal("true", cut.FindAll(".cc .toggle")[0].GetAttribute("aria-expanded"));
+        cut.FindAll(".cc .toggle")[0].Click();
+        Assert.Empty(cut.FindAll("ol.top"));
+    }
+
+    [Fact]
+    public async Task ASceneWithoutAFileIsListedAsWantedWhileTheBackgroundIsDrawn()
+    {
+        var cut = Window(await Service("events:running", true));
+
+        Assert.Contains(AssetImages.Key("event-halloween_2026-scene"), Services.GetRequiredService<AssetImages>().Missing.Keys);
+        Assert.Equal("event-halloween_2026-background", cut.Find(".asset-slot.scene").TextContent);
+    }
 }

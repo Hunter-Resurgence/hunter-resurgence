@@ -2418,6 +2418,10 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampagne</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Min begivenhed</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>endnu intet</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>kvalificeret</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Slutter om {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Sjældneste – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Top tre</value></data>
   <data name="Events.MyPresents" xml:space="preserve"><value>Gaver</value></data>
   <data name="Events.MyReward" xml:space="preserve"><value>Belønning nu</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} af {1}</value></data>

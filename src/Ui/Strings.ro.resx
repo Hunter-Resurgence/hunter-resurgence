@@ -2418,6 +2418,10 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Campanie</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Evenimentul meu</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>încă niciuna</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>calificat</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Se încheie în {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Cea mai rară – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Primii 3</value></data>
   <data name="Events.MyPresents" xml:space="preserve"><value>Cadouri</value></data>
   <data name="Events.MyReward" xml:space="preserve"><value>Recompensă acum</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} din {1}</value></data>

@@ -489,15 +489,15 @@ public sealed partial class State
         return o;
     }
 
-    /// <summary>The event panel's `competitions`: the running and upcoming ones and those that ended since the event started (`state` `ended`, with their final `top`), the earliest start first, `{id, name, state, from, until, metric, order, prizes, animal, own, top}`, `top` the best 3 of a running or ended one (`{rank, handle, avatar, value}`),
+    /// <summary>The event panel's `competitions`: the running and upcoming ones, the earliest start first (with <paramref name="endedSince"/>: only those that ended after it, `state` `ended` with their final `top`, for the panel's `ended_competitions`; an older launcher reads any other state as upcoming, so they never mix; a board is read for each one, a cache is the upgrade path), `{id, name, state, from, until, metric, order, prizes, animal, own, top}`, `top` the best 3 of a running or ended one (`{rank, handle, avatar, value}`),
     /// `prizes` as in <see cref="CompetitionJson"/>, `animal` the key of the event's animal (facts `animals`) the rule is about (its client species and coats), null when none is.</summary>
-    JsonArray CompetitionsPanel(long account, string site, JsonNode? animals, double since)
+    JsonArray CompetitionsPanel(long account, string site, JsonNode? animals, double? endedSince = null)
     {
         string? AnimalOf(CompetitionRule r) => (animals as JsonArray)?.OfType<JsonObject>()
             .FirstOrDefault(a => Py.L(a["species"]) == (r.ClientSpecies ?? r.Species) && (a["coat"] is { } coat ? r.Coats.Contains(Py.L(coat)) : r.Coats.Length == 0))?["key"]?.GetValue<string>();
         var now = Clock();
         using var con = Store.Open();
-        return new([.. Competitions.Where(c => (now < c.Until || c.Until > since) && c.VisibleAt(now)).OrderBy(c => c.From).ThenBy(c => c.Id).Select(c =>
+        return new([.. Competitions.Where(c => (endedSince is { } since ? c.Until <= now && c.Until > since : now < c.Until) && c.VisibleAt(now)).OrderBy(c => c.From).ThenBy(c => c.Id).Select(c =>
         {
             var board = now >= c.From ? CompetitionBoard(con, c) : [];
             return (JsonNode?)new JsonObject

@@ -2418,6 +2418,10 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Campaign</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>My event</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>none yet</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>qualified</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Ends in {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Rarest – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Top 3</value></data>
   <data name="Events.MyPresents" xml:space="preserve"><value>Presents</value></data>
   <data name="Events.MyReward" xml:space="preserve"><value>Reward now</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} of {1}</value></data>

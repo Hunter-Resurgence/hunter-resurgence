@@ -2418,6 +2418,10 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Oma tapahtumani</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>ei vielä</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>pätevöitynyt</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Päättyy {0} kuluttua</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Harvinaisin – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Kolme parasta</value></data>
   <data name="Events.MyPresents" xml:space="preserve"><value>Lahjat</value></data>
   <data name="Events.MyReward" xml:space="preserve"><value>Palkinto nyt</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>

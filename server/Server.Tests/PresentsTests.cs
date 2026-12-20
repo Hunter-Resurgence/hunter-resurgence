@@ -336,7 +336,12 @@ public class PresentsTests : StateTestBase
     public void TestThePanelNamesTheReservesOfThePresents()
     {
         state = New();
-        Assert.Equal(state.Seasonal!.Reserves, System.Text.Json.JsonSerializer.Deserialize<int[]>(state.EventPanel(ME)!["presents"]!["reserves"]!.ToJsonString()));
+        int[] Shown() => System.Text.Json.JsonSerializer.Deserialize<int[]>(state.EventPanel(ME)!["presents"]!["reserves"]!.ToJsonString())!;
+        Assert.Equal(state.Seasonal!.Reserves, Shown());  // no list in the facts: the event's own
+        state = New(reserves: [3], facts: PresentsOn("\"all\""), db: "all.db");
+        Assert.Empty(Shown());  // "all" is every map
+        state = New(reserves: [3], facts: PresentsOn("[0, 1]"), db: "listed.db");
+        Assert.Equal([0, 1], Shown());  // the facts' list first
     }
 
     [Fact]

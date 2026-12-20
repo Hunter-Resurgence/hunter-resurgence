@@ -2418,6 +2418,10 @@
   <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
   <data name="Events.MyEvent" xml:space="preserve"><value>Moj dogodek</value></data>
   <data name="Events.MyNone" xml:space="preserve"><value>še ni</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>kvalificiran</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Konča se čez {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Najredkejša – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Prvi trije</value></data>
   <data name="Events.MyPresents" xml:space="preserve"><value>Darila</value></data>
   <data name="Events.MyReward" xml:space="preserve"><value>Nagrada zdaj</value></data>
   <data name="Events.Of" xml:space="preserve"><value>{0} od {1}</value></data>

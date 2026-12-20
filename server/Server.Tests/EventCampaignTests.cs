@@ -287,18 +287,21 @@ public class EventCampaignTests : StateTestBase
 
     // a competition that ended since the event started stays in the window with its final top three (#2040); an older one does not
     [Fact]
-    public void TestThePanelKeepsTheCompetitionsThatEndedDuringTheEvent()
+    public void TestThePanelListsTheCompetitionsThatEndedDuringTheEventApart()
     {
         state = New(season: new("christmas", "CHRISTMAS", [5], Start, Start.AddSeconds(End - Start.ToUnixTimeSeconds())));
         const string Rule = """{"species": 0, "metric": "score"}""";
         string Def(int n, DateTimeOffset from, DateTimeOffset until) => $$"""{"id": {{1_000_000 + n}}, "name": "C{{n}}", "from": "{{from:yyyy-MM-dd'T'HH:mm:ss'Z'}}", "until": "{{until:yyyy-MM-dd'T'HH:mm:ss'Z'}}", "rule": {{Rule}}}""";
         state.LoadCompetitions(JsonNode.Parse("[" + string.Join(",", Def(1, Start.AddDays(-9), Start.AddDays(-2)), Def(2, Start.AddMinutes(-5), Start.AddMinutes(10)), Def(3, Start.AddDays(1), Start.AddDays(2))) + "]"));
 
-        var block = state.EventPanel(A)!["competitions"]!.AsArray();
+        var panel = state.EventPanel(A)!;
+        var (block, ended) = (panel["competitions"]!.AsArray(), panel["ended_competitions"]!.AsArray());
 
-        Eq("""["C2", "C3"]""", new JsonArray([.. block.Select(c => c!["name"]!.DeepClone())]));
-        Eq("""["ended", "upcoming"]""", new JsonArray([.. block.Select(c => c!["state"]!.DeepClone())]));
-        Assert.NotNull(block[0]!["top"]);
+        Eq("""["C3"]""", new JsonArray([.. block.Select(c => c!["name"]!.DeepClone())]));  // an older launcher reads any state but running as upcoming: never an ended row here
+        Eq("""["upcoming"]""", new JsonArray([.. block.Select(c => c!["state"]!.DeepClone())]));
+        Eq("""["C2"]""", new JsonArray([.. ended.Select(c => c!["name"]!.DeepClone())]));
+        Eq("""["ended"]""", new JsonArray([.. ended.Select(c => c!["state"]!.DeepClone())]));
+        Assert.NotNull(ended[0]!["top"]);
     }
 
     [Fact]
