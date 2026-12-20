@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Communitymål</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} svin - {1} kvar till nästa nivå</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Alla priser är nådda! De delas ut när eventet slutar.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} svin, totalt +{2} em$, lykta</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} svin, +{2} em$, lykta</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>nådd</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lyktan ges inte: en högre nivå är nådd</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Fäll så många svin du kan!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} svin - {1} kvar för att kvalificera dig</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificerad för communityns priser!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} fällningar - {1} till nästa nivå</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Fäll så många av eventets djur du kan!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} fällningar - {1} kvar för att kvalificera dig</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} fällningar, totalt +{2} em$, trofé</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trofén delas inte ut: en högre nivå är nådd</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} fällningar, +{2} em$, trofé</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>priset delas inte ut: en högre nivå är nådd</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} fällningar</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Varje fällning bedöms efter den ammunition som är tillåten för arten.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Hitta presenterna!</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} renar - {1} till nästa nivå</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Fäll så många julrenar du kan!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} renar - {1} kvar för att kvalificera dig</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} renar, totalt +{2} em$, trofé</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} renar, +{2} em$, trofé</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} renar</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Eventets butiksartiklar</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>I händelsens reservat är djuren besatta: de anfaller dig, och vanlig ammunition skrapar dem bara. Använd händelsens silverammunition. Där gör en enda träff med annan ammunition fällningen oetisk (diskvalificerad), även om silvret avslutar den, och det gäller alla besatta djur, även småvilt. Prärievargen och svartsvanshjorten i händelsens päls räknas också som besatta: de är inte segare, men bara silver är tillåtet på dem.</value></data>

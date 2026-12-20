@@ -536,10 +536,10 @@ public sealed class EventPanelTests : UiContext
 
     // the texts follow the event's name without its year: the Halloween ones, the reindeer ones, and the neutral ones (no species, no silver) for a name without texts of its own
     [Theory]
-    [InlineData("events:christmas", "christmas", "Hunt Christmas Reindeer in Hemmeldal", "Community: 140 reindeer - 60 until next level", "Bring down as many Christmas reindeer as you can!", "Level 2 reward: 200 reindeer, +450 em$ in all, trophy", "6 reindeer", "Each kill is judged by the species' own permitted ammunition.")]
-    [InlineData("events:running", "halloween", "Hunt Halloween Feral Hogs", "Community: 1,240 hogs - 260 until next level", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, +450 em$ in all, lantern", "18 hogs", "Use the event's silver ammunition.")]
-    [InlineData("events:running", "halloween_2026", "Hunt Halloween Feral Hogs", "Community: 1,240 hogs - 260 until next level", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, +450 em$ in all, lantern", "18 hogs", "Use the event's silver ammunition.")]
-    [InlineData("events:running", "easter_2027", "Hunt the event's animals", "Community: 1,240 kills - 260 until next level", "Bring down as many of the event's animals as you can!", "Level 2 reward: 1,000 kills, +450 em$ in all, trophy", "18 kills", "Each kill is judged by the species' own permitted ammunition.")]
+    [InlineData("events:christmas", "christmas", "Hunt Christmas Reindeer in Hemmeldal", "Community: 140 reindeer - 60 until next level", "Bring down as many Christmas reindeer as you can!", "Level 2 reward: 200 reindeer, +300 em$, trophy", "6 reindeer", "Each kill is judged by the species' own permitted ammunition.")]
+    [InlineData("events:running", "halloween", "Hunt Halloween Feral Hogs", "Community: 1,240 hogs - 260 until next level", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, +300 em$, lantern", "18 hogs", "Use the event's silver ammunition.")]
+    [InlineData("events:running", "halloween_2026", "Hunt Halloween Feral Hogs", "Community: 1,240 hogs - 260 until next level", "Bring down as many hogs as you can!", "Level 2 reward: 1,000 hogs, +300 em$, lantern", "18 hogs", "Use the event's silver ammunition.")]
+    [InlineData("events:running", "easter_2027", "Hunt the event's animals", "Community: 1,240 kills - 260 until next level", "Bring down as many of the event's animals as you can!", "Level 2 reward: 1,000 kills, +300 em$, trophy", "18 kills", "Each kill is judged by the species' own permitted ammunition.")]
     public async Task TheWindowsTextsFollowTheRunningEvent(string mock, string name, string rule, string community, string bring, string tip, string count, string ammo)
     {
         using var _ = new Culture("en-US").Set();
@@ -563,18 +563,18 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(await Service("events:running", true));
 
         Assert.Equal([true, true, false, false, false], cut.FindAll(".tier").Select(t => t.ClassList.Contains("reached")));
-        Assert.Equal(["+150 em$", "+450 em$", "+800 em$", "+1,200 em$", "+1,700 em$"], cut.FindAll(".tier .em").Select(e => e.TextContent));  // each level's prize is the sum of it and the lower ones
-        Assert.Equal("Level 1 reward: 500 hogs, +150 em$ in all, lantern", cut.FindAll(".tier")[0].GetAttribute("data-tip"));
-        Assert.Equal("Level 3 reward: 1,500 hogs, +800 em$ in all, lantern", cut.FindAll(".tier")[2].GetAttribute("data-tip"));
-        Assert.Equal("Level 5 reward: 2,500 hogs, +1,700 em$ in all, lantern", cut.FindAll(".tier")[4].GetAttribute("data-tip"));
-        Assert.Equal("Level 3 reward: 1,500 hogs, +800 em$ in all, lantern", cut.FindAll(".tier .visually-hidden")[2].TextContent);
+        Assert.Equal(["+150 em$", "+300 em$", "+350 em$", "+400 em$", "+500 em$"], cut.FindAll(".tier .em").Select(e => e.TextContent));  // each level pays its own em$, not a running total
+        Assert.Equal("Level 1 reward: 500 hogs, +150 em$, lantern", cut.FindAll(".tier")[0].GetAttribute("data-tip"));
+        Assert.Equal("Level 3 reward: 1,500 hogs, +350 em$, lantern", cut.FindAll(".tier")[2].GetAttribute("data-tip"));
+        Assert.Equal("Level 5 reward: 2,500 hogs, +500 em$, lantern", cut.FindAll(".tier")[4].GetAttribute("data-tip"));
+        Assert.Equal("Level 3 reward: 1,500 hogs, +350 em$, lantern", cut.FindAll(".tier .visually-hidden")[2].TextContent);
         Assert.Equal("trophy-halloween-2026-campaign-gold", cut.FindAll(".tier .asset-slot")[4].GetAttribute("aria-label"));
         Assert.Equal("width:49.6%", cut.Find(".community .bar i").GetAttribute("style"));  // two levels of five (40%) and 240 of the 500 hogs to the third
         Assert.Equal("Community: 1,240 hogs - 260 until next level", cut.Find(".community .line").TextContent);
     }
 
     [Fact]
-    public async Task TheLevelsEmIsTheSumOfTheLevelsUpToItWhateverTheFacts()
+    public async Task TheLevelsEmIsItsOwnWhateverTheFacts()
     {
         using var _ = new Culture("en-US").Set();
         var data = await Data();
@@ -583,8 +583,8 @@ public sealed class EventPanelTests : UiContext
 
         var cut = Window(new Fake(own));
 
-        Assert.Equal(["+10 em$", "+30 em$", "+70 em$", "+75 em$", "+76 em$"], cut.FindAll(".tier .em").Select(e => e.TextContent));
-        Assert.Contains("+70 em$ in all", cut.FindAll(".tier")[2].GetAttribute("data-tip"));
+        Assert.Equal(["+10 em$", "+20 em$", "+40 em$", "+5 em$", "+1 em$"], cut.FindAll(".tier .em").Select(e => e.TextContent));
+        Assert.Contains("+40 em$", cut.FindAll(".tier")[2].GetAttribute("data-tip"));
     }
 
     [Theory]
@@ -599,7 +599,7 @@ public sealed class EventPanelTests : UiContext
         Assert.Equal(replaced, cut.FindAll(".tier").Select(t => t.ClassList.Contains("replaced")));
         Assert.All(cut.FindAll(".tier"), t => Assert.Contains("hogs", t.GetAttribute("data-tip")));  // a replaced lantern keeps its tooltip
         var labels = cut.FindAll(".tier .visually-hidden").Select(l => l.TextContent).ToList();
-        Assert.Equal(replaced, labels.Select(l => l.Contains("lantern not given: a higher level is reached")));  // a screen reader hears it too
+        Assert.Equal(replaced, labels.Select(l => l.Contains("prize not given: a higher level is reached")));  // a screen reader hears it too
     }
 
     [Fact]

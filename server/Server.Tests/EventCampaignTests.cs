@@ -243,15 +243,16 @@ public class EventCampaignTests : StateTestBase
             Hogs(A, 1, species: 18, coat: coat);
         Hogs(A, 3, species: 18, coat: 14);  // the red nose does not spawn
         Hogs(A, 3, species: 8, coat: 83);  // another species
-        Hogs(B, 100, species: 18, coat: 90);
+        Hogs(A, 5, species: 18, coat: 90);
+        Hogs(B, 235, species: 18, coat: 90);
         HogHitWith(A, 1, species: 18, coat: 0);  // the species' own list permits it: counts
         HogHitWith(A, 99999, species: 18, coat: 0);  // ammunition outside the species' list: disqualified
         var campaign = Campaign();
-        Eq("[10, 110, 10, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
-        Eq("[100, 200, 400, 700, 1000]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["min"]!.DeepClone())]));
-        Eq("[150, 300, 350, 400, 500]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["em"]!.DeepClone())]));
+        Eq("[15, 250, 15, true]", T(campaign["own"], campaign["community"], campaign["qualify"], campaign["qualified"]));
+        Eq("[250, 600, 1200, 2000, 3000]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["min"]!.DeepClone())]));
+        Eq("[150, 300, 450, 650, 900]", new JsonArray([.. campaign["tiers"]!.AsArray().Select(t => t!["em"]!.DeepClone())]));
         state.Clock = () => End;
-        Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 110: tier 1 only
+        Assert.Contains("would give 150 em$", state.EventPrizes(false)[0]);  // the community made 250: tier 1 only
     }
 
     // ---- admin event-prizes
@@ -284,26 +285,26 @@ public class EventCampaignTests : StateTestBase
         state.Clock = () => End;
         var lines = state.EventPrizes(false);
         Assert.Equal(3, lines.Count);
-        Assert.Contains("second: 12: would give 800 em$ and Season Campaign Bronze", lines[0]);
-        Assert.Contains("hunter2: 12: would give 800 em$ and Season Campaign Bronze", lines[1]);
-        Assert.StartsWith("dry run: would give 800 em$ and Season Campaign Bronze to 2 accounts (the community made 37, tiers reached: 3)", lines[2]);
+        Assert.Contains("second: 12: would give 350 em$ and Season Campaign Bronze", lines[0]);
+        Assert.Contains("hunter2: 12: would give 350 em$ and Season Campaign Bronze", lines[1]);
+        Assert.StartsWith("dry run: would give 350 em$ and Season Campaign Bronze to 2 accounts (the community made 37, tiers reached: 3)", lines[2]);
         Assert.Equal(em0[A], Em(A));
         Assert.Equal(0, (int)state.PublicTrophies(A, 1)["total"]!);
         using var con = state.Store.Open();
         Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM event_prizes"));
     }
 
-    // the launcher's event window adds the panel's per-level em$ of the reached levels (EventModal): the sum is what the prizes pay each account
+    // the launcher's event window shows each level's own em$ (EventModal): the highest reached level's is what the prizes pay each account
     [Theory]
     [InlineData(5, 5, 150)]  // 10 hogs: level 1
-    [InlineData(10, 10, 450)]  // 20 hogs: levels 1 and 2
-    [InlineData(15, 15, 800)]  // 30 hogs: all three
-    public void TestThePanelsReachedEmSumIsWhatThePrizesPayEachAccount(int hogsA, int hogsB, int paid)
+    [InlineData(10, 10, 300)]  // 20 hogs: levels 1 and 2, the second pays alone
+    [InlineData(15, 15, 350)]  // 30 hogs: all three, the third pays alone
+    public void TestThePanelsHighestReachedTiersEmIsWhatThePrizesPayEachAccount(int hogsA, int hogsB, int paid)
     {
         state = New(40);
         Hogs(A, hogsA);
         Hogs(B, hogsB);
-        var shown = Campaign()["tiers"]!.AsArray().Where(t => t!["reached"]!.GetValue<bool>()).Sum(t => t!["em"]!.GetValue<long>());
+        var shown = Campaign()["tiers"]!.AsArray().Where(t => t!["reached"]!.GetValue<bool>()).Last()!["em"]!.GetValue<long>();
         state.Clock = () => End;
         var lines = state.EventPrizes(false);
         var pays = lines.Where(l => l.Contains("would give")).Select(l => Regex.Match(l, @"would give (\d+) em\$").Groups[1].Value).ToList();
@@ -312,19 +313,19 @@ public class EventCampaignTests : StateTestBase
     }
 
     [Fact]
-    public void TestApplyGivesTheSumOfTheTiersAndOnlyTheHighestLanternOnceToTheQualifiedWhoPlay()
+    public void TestApplyGivesTheHighestTiersEmAndOnlyTheHighestLanternOnceToTheQualifiedWhoPlay()
     {
         PrizeHunt();
         state.Clock = () => End + 5;
         Assert.Equal(3, state.EventPrizes(true).Count);
         foreach (var account in new[] { A, B })
         {
-            Assert.Equal(em0[account] + 800, Em(account));  // 150 + 300 + 350 = 800
+            Assert.Equal(em0[account] + 350, Em(account));  // the third tier only, not 150 + 300 + 350
             var trophies = state.PublicTrophies(account, 1);
             Assert.Equal(1, (int)trophies["total"]!);
             var row = trophies["rows"]![0]!;
             Eq("""["Season Campaign Bronze", "season_campaign_bronze"]""", T(row["name"], row["image"]));  // the trophies tab draws the slot trophy-season-campaign-bronze
-            Assert.Contains(state.WalletPage(account, "em", 0), r => (string)r!["summary"]! == "Season community prize" && (double)r["amount"]! == 800);
+            Assert.Contains(state.WalletPage(account, "em", 0), r => (string)r!["summary"]! == "Season community prize" && (double)r["amount"]! == 350);
         }
         Assert.Equal(em0[C], Em(C));  // opted out
         Assert.Equal(em0[D], Em(D));  // 3 is below the qualify count
@@ -338,7 +339,7 @@ public class EventCampaignTests : StateTestBase
         var again = state.EventPrizes(true);
         Assert.Single(again);
         Assert.Contains("to 0 accounts", again[0]);
-        Assert.Equal(em0[A] + 800, Em(A));
+        Assert.Equal(em0[A] + 350, Em(A));
         Assert.Equal(1, (int)state.PublicTrophies(A, 1)["total"]!);
         using var con = state.Store.Open();
         Assert.Equal(2L, con.Scalar("SELECT COUNT(*) FROM event_prizes"));
@@ -351,7 +352,7 @@ public class EventCampaignTests : StateTestBase
         state.Clock = () => End;
         state.EventPrizes(true);
         var paid = Em(A);
-        Assert.Equal(em0[A] + 800, paid);
+        Assert.Equal(em0[A] + 350, paid);
         void Reset(bool keepWallet)
         {
             using var con = state.Store.Open(A);
@@ -737,7 +738,7 @@ public class EventCampaignTests : StateTestBase
         state.Clock = () => End;
         var lines = state.EventPrizes(true);
         Assert.Contains(lines, l => l.StartsWith("8 second: 12: NOT given"));
-        Assert.Contains(lines, l => l.StartsWith("12 hunter2: 12: gave 800 em$"));
+        Assert.Contains(lines, l => l.StartsWith("12 hunter2: 12: gave 350 em$"));
         Assert.Contains("1 not given (no em$ wallet)", lines[^1]);
         using (var con = state.Store.Open())
             Eq("[12]", new JsonArray([.. con.Rows("SELECT account_id FROM event_prizes").Select(r => (JsonNode?)(long)r[0])]));
@@ -745,7 +746,7 @@ public class EventCampaignTests : StateTestBase
         // once it has a wallet row again the next run gives it the prize, and only it
         using (var con = state.Store.Open(B))
             con.Exec("INSERT INTO wallet (account_id, currency, amount) VALUES ($a, 'em', 0)");
-        Assert.Contains(state.EventPrizes(true), l => l.StartsWith("8 second: 12: gave 800 em$"));
+        Assert.Contains(state.EventPrizes(true), l => l.StartsWith("8 second: 12: gave 350 em$"));
         Assert.Equal(1, (int)state.PublicTrophies(B, 1)["total"]!);
     }
 
