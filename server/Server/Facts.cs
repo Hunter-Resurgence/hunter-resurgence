@@ -84,6 +84,9 @@ public sealed class Facts
             foreach (var coat in coats)
                 ContentCoats[(species, Py.L(coat))] = ((string)d["base_texture"]!, (string?)d["base_texture_female"]);
         }
+        foreach (var (sp, list) in Obj("rare_coats"))
+            RareCoats[long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var rareSpecies) ? rareSpecies : throw new InvalidDataException($"facts: rare_coats.{sp}: a species id")] =
+                list is JsonArray coatIds && coatIds.All(WholeId) ? [.. coatIds.Select(Py.L)] : throw new InvalidDataException($"facts: rare_coats.{sp}: [coat id, ...]");
         foreach (var (id, def) in Obj("client_species"))
         {
             var at = $"facts: client_species.{id}";
@@ -160,6 +163,11 @@ public sealed class Facts
 
     /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "base_texture_female": the female's, when it differs, "coats": [coat id, ...]}}`.</summary>
     readonly Dictionary<(long Species, long Coat), (string Plain, string? Female)> ContentCoats = [];
+
+    /// <summary>`rare_coats`: the coats of each species the trophy feed posts for (#2053): albino, melanistic, piebald, leucistic and dilute coats, the species' event coats and every coat of `content_coats`.</summary>
+    readonly Dictionary<long, HashSet<long>> RareCoats = [];
+
+    public bool IsRareCoat(long species, long coat) => RareCoats.TryGetValue(species, out var coats) && coats.Contains(coat);
 
     /// <summary>The events that have content a game must have installed (`content_coats` or `client_species` name them).</summary>
     readonly HashSet<string> ContentEvents = [];

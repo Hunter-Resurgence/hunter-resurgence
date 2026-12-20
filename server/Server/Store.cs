@@ -459,6 +459,17 @@ public sealed class Store
         }
     }
 
+    // #2053, the trophy feed (docs/server.md#trophy-feed): one row per animal (`individual` the game's id of it) whose trophy shot waits to be posted to Discord, was posted, or was skipped. `photo_id` is the newest shot of the animal, `due_ts` when it is
+    // posted (each new shot pushes it back), `state` waiting, posted, skipped or failed, `tries` the failed attempts, `message_id` Discord's id of the post (kept to delete it with the picture), `posted_ts` when. Shared, not in PlayerTables; every
+    // start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`: a restore that gives an account another user id would fail at commit on rows that stay with the old id; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
+    const string TrophyPosts = """
+        CREATE TABLE IF NOT EXISTS trophy_posts (
+            account_id INTEGER NOT NULL, individual INTEGER NOT NULL, photo_id INTEGER NOT NULL, due_ts INTEGER NOT NULL, state TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+            message_id TEXT, posted_ts INTEGER, PRIMARY KEY (account_id, individual)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS trophy_posts_due ON trophy_posts (state, due_ts);
+        CREATE INDEX IF NOT EXISTS trophy_posts_photo ON trophy_posts (account_id, photo_id);
+        """;
+
     // #1977, the Christmas presents (docs/server.md, "Presents"): `present_hunts` the hunts whose connect placed an event's presents (a pickup pays only in one, by the `event` it recorded), `present_pickups` one row per pickup the server judged
     // (`collectable` the game's id, type and place of the pickup, so a resend in another hunt is the same row; `event_id` its first event row, which the missions and the community total read), `present_prizes` the gift of each tier item an account
     // was given (a second pass gives nothing; `gm` the gm$ of an item it paid back instead, which a restore that keeps the wallet keeps). `event` is the event's name and the year of its start (`christmas@2026`). Shared, not in PlayerTables; every start and guarded
@@ -1040,6 +1051,10 @@ public sealed class Store
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
+        // additive column (#2053), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: 0 when the player turned the trophy feed off (NULL is on)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'trophy_feed'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN trophy_feed INTEGER");
+        con.Script(TrophyPosts);  // #2053, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS harvests_expedition ON harvests (account_id, json_extract(body, '$.expedition_id'))");
@@ -1368,6 +1383,26 @@ public sealed class Store
         return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string, stored: true) ?? HarvestCardSettings.Default;
     }
 
+    /// <summary>Whether the player's trophy shots may be posted to the Discord channel (#2053): on until the player turns it off.</summary>
+    public bool TrophyFeedOn(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT trophy_feed FROM accounts WHERE id = ?", id) is not 0L;
+    }
+
+    public void SetTrophyFeed(long id, bool on)
+    {
+        using var con = Open();
+        con.Exec("UPDATE accounts SET trophy_feed = ? WHERE id = ?", on ? null : 0L, id);
+    }
+
+    /// <summary>The Discord id the account linked (Linked Roles), null without a link.</summary>
+    public string? DiscordIdOf(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT discord_id FROM discord_links WHERE account_id = ?", id) as string;
+    }
+
     /// <summary>The account's card token (<see cref="RotateCardToken"/>): "0" for an account that has none yet, null for an account that is not there.</summary>
     public string? CardToken(long id)
     {
@@ -1452,6 +1487,7 @@ public sealed class Store
         foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
             con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
+        con.Exec("DELETE FROM trophy_posts WHERE account_id = ?", id);  // no foreign key (the table's comment)
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
         Aggregates.Rebuild(con, id);  // no account: its aggregate rows go
         con.Commit();

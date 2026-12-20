@@ -140,6 +140,7 @@ public static class ServerApp
         // the account's own pages (/account/) keep and delete files in the work folder; offline or without one they are off
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
+            state.TrophyAlert = text => Alerts.Review(o.Game.Cfg, text);
             state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
             state.WriteAlert = (account, limit) => Alerts.Review(o.Game.Cfg, Alerts.Text("\U0001F6A6", "Write limit hit", $"review diagnostics {account}",
                 ("handle", Alerts.Handle(state.Store.HandleOf(account) ?? "")), ("account", account), ("limit", limit)));  // its own dedupe (WriteLimit.cs): not the guard's hourly budget
@@ -352,6 +353,22 @@ public static class ServerApp
                             ErrorReports.Capture(e, "stale hunts");
                         }
                         finally { try { hunts.Places?.Expire(); } catch (Exception e) { ErrorReports.Capture(e, "places"); } }  // an idle server forgets the places too; a failure here never stops the sweep
+                }
+                catch (OperationCanceledException) { }
+            }));
+        if (o.Game.State is { } feeder)  // the trophy shots posted to Discord (docs/server.md#trophy-feed): one a tick, 5 s, far under the channel's 30 a minute
+            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            {
+                using var tick = new PeriodicTimer(TimeSpan.FromSeconds(5));
+                try
+                {
+                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                        try { await feeder.PostTrophiesAsync(); }
+                        catch (Exception e) when (e is not OperationCanceledException)  // logged, and tried again at the next tick
+                        {
+                            Console.Error.WriteLine("trophy feed: " + e.Message);
+                            ErrorReports.Capture(e, "trophy feed");
+                        }
                 }
                 catch (OperationCanceledException) { }
             }));

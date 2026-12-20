@@ -246,6 +246,7 @@ public static class Replay
         state.UnlimitedFuel = (bool?)cfg["unlimited_fuel"] ?? false;
         state.InventoryCapacity = cfg["default_inventory_capacity"] is { } capacity ? Py.L(capacity) : State.DefaultInventoryCapacity;
         state.AvatarUploads = (string?)cfg["avatar_uploads"];
+        state.TrophyFeed = cfg["trophy_feed"] is JsonObject feed ? new((string)feed["webhook"]!, (int)feed["delay_minutes"]!, (int)feed["top"]!) : null;
         state.PlaytimeSince = cfg["playtime_since"] is { } since ? Py.L(since) : State.DefaultPlaytimeSince;
     }
 
