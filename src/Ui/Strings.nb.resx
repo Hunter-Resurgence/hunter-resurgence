@@ -112,7 +112,7 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Fellesskapets mål</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} svin - {1} til neste nivå</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Alle premier er nådd! De deles ut når arrangementet er over.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} svin, til sammen +{2} em$, lykt</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} svin, +{2} em$, lykt</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>nådd</value></data>
   <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lykten gis ikke: et høyere nivå er nådd</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Fell så mange svin du kan!</value></data>
@@ -131,7 +131,7 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} fellinger - {1} til neste nivå</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Fell så mange av arrangementets dyr du kan!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Din poengsum: {0} fellinger - {1} igjen for å kvalifisere deg</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} fellinger, til sammen +{2} em$, trofé</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} fellinger, +{2} em$, trofé</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofeet gis ikke: et høyere nivå er nådd</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} fellinger</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Hver felling bedømmes etter ammunisjonen som er tillatt for arten.</value></data>
@@ -163,7 +163,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} reinsdyr - {1} til neste nivå</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Fell så mange julereinsdyr du kan!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Din poengsum: {0} reinsdyr - {1} igjen for å kvalifisere deg</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} reinsdyr, til sammen +{2} em$, trofé</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} reinsdyr, +{2} em$, trofé</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reinsdyr</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Butikkvarer for arrangementet</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>I begivenhetens reservater er dyrene besatt: de angriper deg, og vanlig ammunisjon bare skraper dem. Bruk begivenhetens sølvammunisjon. Der gjør ett eneste treff med annen ammunisjon fellingen uetisk (diskvalifisert), selv om sølv gjør det av med dyret, og det gjelder alle besatte dyr, også småvilt. Prærieulven og svarthalehjorten med begivenhetens pels regnes også som besatt: de er ikke tøffere, men bare sølv er tillatt på dem.</value></data>

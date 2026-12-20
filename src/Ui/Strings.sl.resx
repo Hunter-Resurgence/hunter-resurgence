@@ -112,7 +112,7 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Cilj skupnosti</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Skupnost: {0} svinj - še {1} do naslednje ravni</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Vse nagrade so dosežene! Podelijo se ob koncu dogodka.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} svinj, skupaj +{2} em$, svetilka</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} svinj, +{2} em$, svetilka</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>doseženo</value></data>
   <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>svetilka se ne podeli: dosežena je višja raven</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Ulovi čim več svinj!</value></data>
@@ -131,7 +131,7 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Skupnost: {0} ulovov - še {1} do naslednje ravni</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Ulovi čim več živali dogodka!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} ulovov - še {1} do kvalifikacije</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} ulovov, skupaj +{2} em$, trofeja</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} ulovov, +{2} em$, trofeja</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>trofeja se ne podeli: dosežena je višja raven</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} ulovov</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Vsak ulov se presoja glede na strelivo, dovoljeno za posamezno vrsto.</value></data>
@@ -163,7 +163,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Skupnost: {0} severnih jelenov - še {1} do naslednje ravni</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Ulovi čim več božičnih severnih jelenov!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} severnih jelenov - še {1} do kvalifikacije</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} severnih jelenov, skupaj +{2} em$, trofeja</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} severnih jelenov, +{2} em$, trofeja</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} severnih jelenov</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Predmeti dogodka v trgovini</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>V revirjih dogodka so živali obsedene: napadajo vas, običajno strelivo pa jih le oprasne. Uporabite srebrno strelivo dogodka. Tam en sam zadetek z drugim strelivom naredi uplenitev neetično (diskvalificirano), tudi če jo srebro dokonča, in to velja za vse obsedene živali, tudi za malo divjad. Kojot in črnorepi jelen v kožuhu dogodka štejeta prav tako za obsedena: nista bolj žilava, vendar je nanju dovoljeno le srebro.</value></data>

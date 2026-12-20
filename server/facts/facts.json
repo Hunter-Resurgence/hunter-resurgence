@@ -1895,12 +1895,12 @@
      {"level": 2, "min": 12000, "items": [383]},
      {"level": 3, "min": 20000, "items": [1170, 581]},
      {"level": 4, "min": 30000, "items": [1200]}]},
-   "campaign": {"species": 18, "coats": [0, 2, 5, 16, 83, 84, 85, 86, 90], "qualify": 10, "tiers": [
-     {"level": 1, "min": 2000, "em": 150, "trophy_id": null, "name": "Christmas 2026 Campaign Turquoise", "image": "christmas_2026_campaign_turquoise"},
-     {"level": 2, "min": 4000, "em": 300, "trophy_id": null, "name": "Christmas 2026 Campaign Hematite", "image": "christmas_2026_campaign_hematite"},
-     {"level": 3, "min": 8000, "em": 350, "trophy_id": null, "name": "Christmas 2026 Campaign Bronze", "image": "christmas_2026_campaign_bronze"},
-     {"level": 4, "min": 14000, "em": 400, "trophy_id": null, "name": "Christmas 2026 Campaign Silver", "image": "christmas_2026_campaign_silver"},
-     {"level": 5, "min": 20000, "em": 500, "trophy_id": null, "name": "Christmas 2026 Campaign Gold", "image": "christmas_2026_campaign_gold"}]}}
+   "campaign": {"species": 18, "coats": [0, 2, 5, 16, 83, 84, 85, 86, 90], "qualify": 15, "tiers": [
+     {"level": 1, "min": 5000, "em": 150, "trophy_id": null, "name": "Christmas 2026 Campaign Turquoise", "image": "christmas_2026_campaign_turquoise"},
+     {"level": 2, "min": 12000, "em": 300, "trophy_id": null, "name": "Christmas 2026 Campaign Hematite", "image": "christmas_2026_campaign_hematite"},
+     {"level": 3, "min": 24000, "em": 450, "trophy_id": null, "name": "Christmas 2026 Campaign Bronze", "image": "christmas_2026_campaign_bronze"},
+     {"level": 4, "min": 40000, "em": 650, "trophy_id": null, "name": "Christmas 2026 Campaign Silver", "image": "christmas_2026_campaign_silver"},
+     {"level": 5, "min": 60000, "em": 900, "trophy_id": null, "name": "Christmas 2026 Campaign Gold", "image": "christmas_2026_campaign_gold"}]}}
  },
  "trophy_year_fixes": {"year": 2022, "wrong_year": 2026, "ids": [1756, 1757, 1758, 1759, 1760, 1761]},
  "start": {
