@@ -2365,13 +2365,26 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Faixa superior</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Faixa inferior</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Tamanho do texto</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Pequeno</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Grande</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Cor do fundo</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Cor do texto</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Cor de destaque</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Opacidade do fundo</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Mostrar a marca do servidor</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Restaurar padrão</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Posição e layout</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Texto</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Cores</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Mostrar o rótulo de</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Cor de destaque em</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Personalizada</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Layout</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Coluna</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Várias linhas</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Uma linha</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Espaço entre os itens</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Margem interna</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Cantos arredondados</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Sombra do texto</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Arraste o cartão sobre a imagem ou mova-o com as teclas de seta.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Não foi possível salvar ou baixar o cartão. Tente novamente.</value></data>
 </root>

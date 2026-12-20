@@ -280,73 +280,90 @@ export function panZoom(map, ref) {
     });
 }
 
-// The harvest card (#1961): one painter draws it on the canvas over the picture in the viewer and, at the picture's own size, into the file of "Download with info", so the two look the same.
+// The harvest card (#1961, free placement and look #1994): one painter draws it on the canvas over the picture in the viewer and, at the picture's own size, into the file of "Download with info", so the two look the same.
 // card = the player's settings (fields are already in `lines`), lines = [{key, label, value}] in their order, mark = the server mark's text or null. Sizes are fractions of the width.
+// `planCard` is the arithmetic alone and is `HarvestCardPainter.Plan` of the server, line for line (a test compares their numbers): the share link's picture is drawn from the same settings.
 const CARD_FONT = 'Roboto, "Open Sans", Arial, sans-serif';
-const CARD_SIZE = { small: .0155, medium: .0195, large: .025 };
 
 function rgba(hex, a) {
     const n = parseInt(hex.slice(1), 16);
     return `rgba(${n >> 16}, ${n >> 8 & 255}, ${n & 255}, ${a})`;
 }
 
-// the card's items measured at the text size u, and how they sit in the rectangle of the picture: r = {x, y, w, h} in canvas pixels
-function layoutCard(ctx, r, card, lines, mark, u) {
-    const pad = u * .8, line = u * 1.4, band = card.place.endsWith('band'), maxW = band ? r.w - 2 * pad : r.w * .62 - 2 * pad;
-    const label = `400 ${u}px ${CARD_FONT}`, value = `500 ${u}px ${CARD_FONT}`, head = `500 ${u * 1.25}px ${CARD_FONT}`, small = `400 ${u * .8}px ${CARD_FONT}`;
-    // an item is [label, value] with its widths; the species stands without its label, bigger, in the accent colour
+// the card's items measured at the text size u: measure(text, size, weight) is a text's width
+function layoutCard(r, card, lines, mark, u, measure) {
+    const pad = card.pad * u, line = u * 1.4, margin = u * .9, gapH = (1.4 + card.gap) * u, gapV = card.gap * u, band = card.place === 'band';
+    const maxW = band ? r.w - 2 * pad : card.layout === 'line' ? r.w - 2 * margin - 2 * pad : r.w * .62 - 2 * pad;
+    // an item is a label and its value with their widths; the species stands bigger and has no label; a field may be shown as its value alone
     const items = lines.map(l => {
-        const species = l.key === 'species';
-        ctx.font = label; const lw = species ? 0 : ctx.measureText(l.label).width + u * .4;
-        ctx.font = species ? head : value; const vw = Math.min(ctx.measureText(l.value).width, maxW - lw);
-        return { species, text: species ? '' : l.label, value: l.value, lw, w: lw + vw, vw, h: species ? line * 1.25 : line };
+        const species = l.key === 'species', label = species || card.bare.includes(l.key) ? '' : l.label;
+        const lw = label === '' ? 0 : measure(label, u, 400) + u * .4;
+        const vw = Math.max(1, Math.min(measure(l.value, species ? u * 1.25 : u, 500), maxW - lw));
+        return { species, accent: card.accented.includes(l.key), text: label, value: l.value, lw, w: lw + vw, vw, h: species ? line * 1.25 : line };
     });
-    if (mark) { ctx.font = small; const w = ctx.measureText(mark).width; items.push({ mark: true, value: mark, lw: 0, vw: w, w, h: line * .8 }); }
-    const fonts = { label, value, head, small };
-    if (band) {
-        // the items flow across the band and wrap; the mark ends the last row
-        const rows = [[]];
-        let x = 0;
-        for (const it of items) {
-            if (x > 0 && x + it.w > maxW) { rows.push([]); x = 0; }
-            rows.at(-1).push(it); x += it.w + u * 1.4;
-        }
-        return { u, pad, items, rows, fonts, w: r.w, h: rows.reduce((t, row) => t + Math.max(...row.map(i => i.h)), 0) + 2 * pad };
+    if (mark) { const w = measure(mark, u * .8, 400); items.push({ mark: true, accent: true, value: mark, lw: 0, vw: w, w, h: line * .8 }); }
+    if (card.layout === 'column') return { pad, margin, gapH, gapV, items, need: Math.max(...items.map(i => i.w)) + 2 * pad, w: Math.max(...items.map(i => i.w)) + 2 * pad, h: items.reduce((t, i) => t + i.h, 0) + gapV * (items.length - 1) + 2 * pad };
+    // the items flow across the card and wrap (one line: they do not); the mark ends the last row
+    const rows = [[]];
+    let x = 0;
+    for (const it of items) {
+        if (card.layout === 'lines' && x > 0 && x + it.w > maxW) { rows.push([]); x = 0; }
+        rows.at(-1).push(it); x += it.w + gapH;
     }
-    return { u, pad, items, fonts, w: Math.max(...items.map(i => i.w)) + 2 * pad, h: items.reduce((t, i) => t + i.h, 0) + 2 * pad };
+    const rowsWidth = Math.max(...rows.map(row => row.reduce((t, i) => t + i.w, 0) + gapH * (row.length - 1)));
+    return { pad, margin, gapH, gapV, items, rows, need: rowsWidth + 2 * pad, w: band ? r.w : rowsWidth + 2 * pad, h: rows.reduce((t, row) => t + Math.max(...row.map(i => i.h)), 0) + gapV * (rows.length - 1) + 2 * pad };
+}
+
+// where the card's box and every text go in r = {x, y, w, h} (the picture's rectangle in canvas pixels); null when there is nothing to draw.
+// `move` says how a free card is dragged: its box is at x0 + card.x * aw, y0 + card.y * ah.
+export function planCard(r, card, lines, mark, measure) {
+    if (!lines.length && !mark) return null;
+    // the size is a fraction of the picture's width, then made smaller until the card fits the picture too (a very wide picture, a one-line card)
+    const band = card.place === 'band';
+    let u = r.w * card.size, L = layoutCard(r, card, lines, mark, u, measure);
+    for (let i = 0; i < 8; i++) {
+        const tooTall = L.h > r.h * .9 ? r.h * .9 / L.h : 1, room = band ? r.w : r.w - 2 * L.margin, tooWide = L.need > room ? room / L.need : 1;
+        if (tooTall === 1 && tooWide === 1) break;
+        u *= Math.max(.5, Math.min(tooTall, tooWide) * .98); L = layoutCard(r, card, lines, mark, u, measure);
+    }
+    const { pad, margin } = L;
+    const aw = Math.max(0, r.w - 2 * margin - L.w), ah = Math.max(0, r.h - 2 * margin - L.h);
+    // X and Y are 0 to 1 across the room the card has inside the picture's margins
+    const box = band ? { x: r.x, y: r.y + card.y * Math.max(0, r.h - L.h), w: r.w, h: L.h, r: 0 }
+        : { x: r.x + margin + card.x * aw, y: r.y + margin + card.y * ah, w: L.w, h: L.h, r: card.radius * u };
+    const texts = [];
+    const add = (it, x, y) => {
+        if (it.text) texts.push({ t: it.text, x, y, size: u, w: 400, accent: false, a: .8, mw: null });
+        texts.push({ t: it.value, x: x + it.lw, y, size: it.mark ? u * .8 : it.species ? u * 1.25 : u, w: it.mark ? 400 : 500, accent: it.accent, a: 1, mw: it.vw });
+    };
+    let y = box.y + pad;
+    if (L.rows) for (const row of L.rows) {
+        const rh = Math.max(...row.map(i => i.h));
+        let px = box.x + pad;
+        for (const it of row) { add(it, px, y + rh * .75); px += it.w + L.gapH; }
+        y += rh + L.gapV;
+    } else for (const it of L.items) { add(it, box.x + pad, y + it.h * .75); y += it.h + L.gapV; }
+    return { u, box, texts, shadow: card.shadow ? { dx: u * .05, dy: u * .08, blur: u * .3 } : null, move: band ? { x0: r.x, y0: r.y, aw: 0, ah: Math.max(0, r.h - L.h) } : { x0: r.x + margin, y0: r.y + margin, aw, ah } };
 }
 
 function paintCard(ctx, r, card, lines, mark) {
-    if (!lines.length && !mark) return;
-    // the size is a fraction of the picture's width, then made smaller until the card fits the picture's height too (a very wide picture)
-    let u = r.w * (CARD_SIZE[card.size] ?? CARD_SIZE.medium), L = layoutCard(ctx, r, card, lines, mark, u);
-    for (let i = 0; i < 8 && L.h > r.h * .9; i++) { u *= Math.max(.5, r.h * .9 / L.h * .98); L = layoutCard(ctx, r, card, lines, mark, u); }
-    const { pad, items, rows, fonts } = L;
-    const draw = (it, x, y) => {
-        ctx.textBaseline = 'alphabetic';
-        if (it.text) { ctx.font = fonts.label; ctx.globalAlpha = .8; ctx.fillStyle = card.colors.fg; ctx.fillText(it.text, x, y); ctx.globalAlpha = 1; }
-        ctx.font = it.mark ? fonts.small : it.species ? fonts.head : fonts.value;
-        ctx.fillStyle = it.species || it.mark ? card.colors.accent : card.colors.fg;
-        ctx.fillText(it.value, x + it.lw, y, it.vw);
-    };
+    const measure = (text, size, weight) => { ctx.font = `${weight} ${size}px ${CARD_FONT}`; return ctx.measureText(text).width; };
+    const plan = planCard(r, card, lines, mark, measure);
+    if (!plan) return null;
+    const { box } = plan;
     ctx.fillStyle = rgba(card.colors.bg, card.opacity);
-    if (rows) {
-        const top = card.place === 'top-band' ? r.y : r.y + r.h - L.h;
-        ctx.fillRect(r.x, top, r.w, L.h);
-        let y = top + pad;
-        for (const row of rows) {
-            const rh = Math.max(...row.map(i => i.h));
-            let px = r.x + pad;
-            for (const it of row) { draw(it, px, y + rh * .75); px += it.w + u * 1.4; }
-            y += rh;
-        }
-    } else {
-        const margin = u * .9;
-        const x = card.place.endsWith('left') ? r.x + margin : r.x + r.w - margin - L.w, y = card.place.startsWith('top') ? r.y + margin : r.y + r.h - margin - L.h;
-        ctx.beginPath(); ctx.roundRect(x, y, L.w, L.h, u * .5); ctx.fill();
-        let py = y + pad;
-        for (const it of items) { draw(it, x + pad, py + it.h * .75); py += it.h; }
+    if (box.r > 0) { ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, box.r); ctx.fill(); } else ctx.fillRect(box.x, box.y, box.w, box.h);
+    ctx.textBaseline = 'alphabetic';
+    if (plan.shadow) { ctx.shadowColor = 'rgba(0, 0, 0, .75)'; ctx.shadowOffsetX = plan.shadow.dx; ctx.shadowOffsetY = plan.shadow.dy; ctx.shadowBlur = plan.shadow.blur; }
+    for (const t of plan.texts) {
+        ctx.font = `${t.w} ${t.size}px ${CARD_FONT}`;
+        ctx.globalAlpha = t.a;
+        ctx.fillStyle = t.accent ? card.colors.accent : card.colors.fg;
+        if (t.mw === null) ctx.fillText(t.t, t.x, t.y); else ctx.fillText(t.t, t.x, t.y, t.mw);
     }
+    ctx.globalAlpha = 1;
+    ctx.shadowColor = 'transparent';
+    return plan;
 }
 
 // a font that cannot be loaded (offline, blocked) is no reason to lose the card: the fallback fonts of CARD_FONT draw it
@@ -361,16 +378,66 @@ function contained(w, h, nw, nh) {
 }
 
 // Draws the card on its canvas, which lies over the viewer's picture box: the card sits on the picture's own rectangle in it (a 4:3 picture leaves bands at its sides).
-export async function drawCard(canvas, card, lines, mark) {
+// While the card is edited, `handle` (a focusable box over the card) follows it and moves it: dragged with a mouse or a finger, or with the arrow keys while it has the focus. The new place is told to `dotnet` (`CardMoved`) once it settles.
+export async function drawCard(canvas, card, lines, mark, handle, dotnet) {
     await cardFonts();
     const img = canvas.closest('.video')?.querySelector('.frame img');
-    if (img && !img.complete) { img.addEventListener('load', () => drawCard(canvas, card, lines, mark), { once: true }); return; }
+    if (img && !img.complete) { img.addEventListener('load', () => drawCard(canvas, card, lines, mark, handle, dotnet), { once: true }); return; }
     const r = canvas.getBoundingClientRect(), k = window.devicePixelRatio || 1;
     canvas.width = Math.round(r.width * k); canvas.height = Math.round(r.height * k);
+    const own = img?.naturalWidth && img.naturalHeight ? contained(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight) : { x: 0, y: 0, w: canvas.width, h: canvas.height };
+    const state = { own, card, lines, mark, handle, plan: null };
+    cards.set(canvas, state);
+    redraw(canvas, state);
+    if (handle && !bound.has(handle)) { bound.add(handle); bindHandle(canvas, handle, dotnet); }
+}
+
+const cards = new WeakMap(), bound = new WeakSet();
+
+function redraw(canvas, state) {
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const own = img?.naturalWidth && img.naturalHeight ? contained(canvas.width, canvas.height, img.naturalWidth, img.naturalHeight) : { x: 0, y: 0, w: canvas.width, h: canvas.height };
-    paintCard(ctx, own, card, lines, mark);
+    state.plan = paintCard(ctx, state.own, state.card, state.lines, state.mark);
+    const { handle, plan } = state, k = canvas.width / canvas.getBoundingClientRect().width;
+    if (!handle) return;
+    handle.hidden = !plan;
+    if (handle.hidden) return;
+    const { x, y, w, h } = plan.box;
+    Object.assign(handle.style, { left: `${x / k}px`, top: `${y / k}px`, width: `${w / k}px`, height: `${h / k}px` });
+}
+
+function bindHandle(canvas, handle, dotnet) {
+    const clamp = v => Math.min(1, Math.max(0, v));
+    let drag = null, timer = 0;
+    const put = (x, y) => { const s = cards.get(canvas); s.card = { ...s.card, x: clamp(x), y: clamp(y) }; redraw(canvas, s); };
+    const settle = () => { const { x, y } = cards.get(canvas).card; dotnet?.invokeMethodAsync('CardMoved', x, y); };
+    handle.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary || e.button) return;
+        const { x, y } = cards.get(canvas).card;
+        drag = { px: e.clientX, py: e.clientY, x, y };
+        handle.setPointerCapture(e.pointerId);
+        handle.classList.add('dragging');
+        e.preventDefault();
+        handle.focus();
+    });
+    handle.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const { move } = cards.get(canvas).plan, k = canvas.width / canvas.getBoundingClientRect().width;
+        put(move.aw ? drag.x + (e.clientX - drag.px) * k / move.aw : drag.x, move.ah ? drag.y + (e.clientY - drag.py) * k / move.ah : drag.y);
+    });
+    const end = () => { if (!drag) return; drag = null; handle.classList.remove('dragging'); settle(); };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+    // an arrow moves the card by 1 % of the room it has, shift by 5 %; the viewer's own arrows (next and previous picture) do not see these
+    handle.addEventListener('keydown', (e) => {
+        const by = e.shiftKey ? .05 : .01, move = { ArrowLeft: [-by, 0], ArrowRight: [by, 0], ArrowUp: [0, -by], ArrowDown: [0, by] }[e.key];
+        if (!move || e.ctrlKey || e.altKey || e.metaKey) return;
+        e.preventDefault(); e.stopPropagation();
+        const { x, y, place } = cards.get(canvas).card;
+        put(place === 'band' ? x : x + move[0], y + move[1]);
+        clearTimeout(timer);
+        timer = setTimeout(settle, 400);
+    });
 }
 
 // the pictures the download takes: more pixels than the 8K pictures the server accepts (33 million) is refused before a second full-size surface is made

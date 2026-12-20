@@ -82,7 +82,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         Assert.Contains(("Content-Type", "image/jpeg"), reply.Headers);
         Assert.Contains(("Cache-Control", "public, max-age=14400"), reply.Headers);
         Assert.InRange(PixelAt(reply.Body, 800, 100).Red, 198, 202);  // the picture is there away from the card
-        Assert.True(PixelAt(reply.Body, 60, 860).Red < 120, "the default card, bottom left, darkens the picture there");
+        Assert.True(PixelAt(reply.Body, 60, 8).Red < 120, "the default card, a band across the top, darkens the picture there");
         Assert.Equal(original, state.Photos.Read(ME, Stored(photo)));
     }
 
@@ -156,10 +156,11 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     public async Task NewCardSettingsGiveANewLinkAndANewCardAndTheOldCopyGoes()
     {
         var photo = Photo(Picture());
+        state.Store.SetHarvestCard(ME, HarvestCardSettings.Default with { Place = "free", X = 0, Y = 1, Layout = "column", Size = 0.0195 });
         var link = CardLink(photo);
         var bottomLeft = (await Get(link!)).Body;
         var copy = Assert.Single(Copies());
-        state.Store.SetHarvestCard(ME, HarvestCardSettings.Default with { Place = "top-right", Colors = new HarvestCardColors("#ffffff", "#000000", "#ff0000"), Opacity = 1 });
+        state.Store.SetHarvestCard(ME, HarvestCardSettings.Default with { Place = "free", X = 1, Y = 0, Colors = new HarvestCardColors("#ffffff", "#000000", "#ff0000"), Opacity = 1 });
         var changed = CardLink(photo);
         Assert.NotEqual(link, changed);  // a chat that remembers the old link's picture asks again
         var moved = await Get(link!);  // and the old link goes to the new one, never to a card drawn for it
@@ -409,7 +410,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     public async Task ChangingTheRenderedInputsOverAndOverKeepsOneCopyAPictureAndLanguage()
     {
         var photo = Photo(Picture());
-        var settings = new[] { "top-right", "bottom-right", "top-band", "bottom-band", "top-left", "bottom-left" };
+        var settings = new[] { ("free", 1.0, 0.0), ("free", 1.0, 1.0), ("band", 0.0, 0.0), ("band", 0.0, 1.0), ("free", 0.0, 0.0), ("free", 0.0, 1.0) };
         for (var i = 0; i < 12; i++)
         {
             switch (i % 4)
@@ -417,7 +418,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
                 case 0: state.Store.SetUsesImperial(ME, i % 8 == 0); break;
                 case 1: state.Store.SetTimeZone(ME, $"Etc/GMT+{i}"); break;  // a zone name of the right shape: the list of zones is not bounded by the server
                 case 2: state.Store.SetDateFormat(ME, Store.DateFormats[i % 3]); break;
-                default: state.Store.SetHarvestCard(ME, HarvestCardSettings.Default with { Place = settings[i / 2 % 6] }); break;
+                default: state.Store.SetHarvestCard(ME, HarvestCardSettings.Default with { Place = settings[i / 2 % 6].Item1, X = settings[i / 2 % 6].Item2, Y = settings[i / 2 % 6].Item3 }); break;
             }
             using (var con = state.Store.Open())
                 con.Exec("UPDATE accounts SET handle = ? WHERE id = ?", $"renamed{i}", ME);
@@ -630,7 +631,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
     public void TheCardsTextsAreTheKillsFactsInTheOwnersLanguageAndUnits()
     {
         var sheet = state.PublicSheet(ME, 1)!;
-        var all = new HarvestCardSettings([.. HarvestCardSettings.FieldKeys, "nonsense"], "bottom-left", HarvestCardSettings.Default.Colors, 0.6, "medium", true);
+        var all = HarvestCardSettings.Default with { Fields = [.. HarvestCardSettings.FieldKeys, "nonsense"], Opacity = 0.6 };
         sheet["when"] = 0;
         // this kill has no score and (here) no harvest time: those fields are left out, and so is a field nobody knows; the labels are the language's
         var fr = state.CardLines(sheet, state.CardInputsOf(ME) with { Settings = all }, "fr");
@@ -672,7 +673,7 @@ public class ShareCardTests : StateTestBase, IAsyncLifetime
         Task<Reply> Post(string form) => server.SendAsync("POST", "web.test", "/account/harvest-card", [cookie, own], Encoding.ASCII.GetBytes(form));
         Assert.Equal(400, (await Post("nonsense=1")).Status);
         Assert.Equal(copy, Assert.Single(Copies()));  // a refused save changes nothing
-        var card = HarvestCardSettings.Default with { Place = "top-band" };
+        var card = HarvestCardSettings.Default with { Place = "band", Layout = "lines" };
         Assert.Equal(200, (await Post("card=" + Uri.EscapeDataString(card.ToJson().ToJsonString()))).Status);
         Assert.Empty(Copies());
         Assert.Equal(200, (await Get(CardLink(photo)!)).Status);
