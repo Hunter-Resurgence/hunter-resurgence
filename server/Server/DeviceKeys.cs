@@ -1,4 +1,4 @@
-// The launcher's device key (#1761, docs/server.md#device-key): the launcher keeps one key per Windows user that cannot leave the PC, and its session is bound to the key's thumbprint. Every 10 minutes it signs a nonce of
+// The launcher's device key (#1761, docs/server/sign-in.md#device-key): the launcher keeps one key per Windows user that cannot leave the PC, and its session is bound to the key's thumbprint. Every 10 minutes it signs a nonce of
 // this server and gets a proof (`hr_bound`, a cookie) that the session guard looks for on each request of the bound session: a copied session cookie has no key behind it. The nonce and the proof are HMACs of the server's
 // own time and secret, never of the PC's clock, and nothing of them is stored. The rules that act on a missing proof are the guard's (🔑, rule E).
 using System.Buffers.Text;

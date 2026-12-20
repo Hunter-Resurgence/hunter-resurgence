@@ -1,5 +1,5 @@
 // Sign-in with Steam on the website's host (its pages, /signin/..., are the website's) and the launcher's start page, the cookie session that
-// follows it, and the tokens the game is given (session, access, refresh, the JWT of User/jwt). docs/server.md#sign-in-and-tokens.
+// follows it, and the tokens the game is given (session, access, refresh, the JWT of User/jwt). docs/server/sign-in.md#sign-in-and-tokens.
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;

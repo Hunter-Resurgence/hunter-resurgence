@@ -38,7 +38,7 @@ public sealed record ArchivedProfile(string Handle, long Hunterscore, int Items,
 /// <param name="Status"><c>found</c>, <c>notfound</c>, <c>limit</c> (too many searches today) or <c>unavailable</c>.</param>
 public sealed record ArchiveFind(string Status, ArchivedProfile? Profile = null);
 
-/// <summary>The player's own backup and data on the community server (docs/server.md#upload-a-backup-zip).</summary>
+/// <summary>The player's own backup and data on the community server (docs/server/restore.md#upload-a-backup-zip).</summary>
 public interface IRestoreService
 {
     /// <summary>Null: signed out, or the server did not answer.</summary>

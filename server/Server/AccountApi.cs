@@ -1,6 +1,6 @@
 // The account's own data on the website's host, for the signed-in player (the session cookie): buy from the store, upload a backup zip, see
 // what became of it, delete everything. The website's pages call these from their server over SERVER_URL; the backup tool and the launcher
-// call them on the public domain, so the reverse proxy routes /account/ here. Online only. docs/server.md#upload-a-backup-zip.
+// call them on the public domain, so the reverse proxy routes /account/ here. Online only. docs/server/restore.md#upload-a-backup-zip.
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -744,7 +744,7 @@ public static class AccountApi
             .WithDescription("`{status: ok}`; 404 `invalid` for a handle the player has not banned (another player's ban cannot be lifted).")
             .Produces(200, contentType: "application/json");
 
-        // the sessions of the account (#1761, docs/server.md#session-guard): the player sees where he is signed in and ends any of them, or all of them and every game token with them
+        // the sessions of the account (#1761, docs/server/sign-in.md#session-guard): the player sees where he is signed in and ends any of them, or all of them and every game token with them
         group.MapGet("/devices", (HttpContext ctx) =>
             {
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");

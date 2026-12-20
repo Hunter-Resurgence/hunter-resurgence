@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
 
 namespace Resurgence.Services;
 
-/// <summary>Reads of player data (<c>/hunters/…</c>) a signed-in session may not repeat for a while: the server refused one with 429 and <c>Retry-After</c>, so the client waits instead of asking again (#1761, docs/server.md#session-guard).
+/// <summary>Reads of player data (<c>/hunters/…</c>) a signed-in session may not repeat for a while: the server refused one with 429 and <c>Retry-After</c>, so the client waits instead of asking again (#1761, docs/server/sign-in.md#session-guard).
 /// Keyed by the session, held by the process: every tab of the website and every page of the launcher stops together, and a script that ignores the 429 is the one the server's rule A sees.</summary>
 public sealed class ReadPause(TimeProvider? clock = null)
 {
