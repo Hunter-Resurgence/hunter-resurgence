@@ -114,7 +114,6 @@
   <data name="Events.AllReached" xml:space="preserve"><value>Tüm ödüllere ulaşıldı! Etkinlik sonunda verilecek.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} domuz, +{2} em$, fener</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>ulaşıldı</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>fener verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Elinden geldiğince çok domuz avla!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Skorun: {0} domuz - hak kazanmak için {1} kaldı</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Topluluk ödüllerine hak kazandın!</value></data>
@@ -132,7 +131,7 @@
   <data name="Events.Bring" xml:space="preserve"><value>Elinden geldiğince çok etkinlik hayvanı avla!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Skorun: {0} av - hak kazanmak için {1} kaldı</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} av, +{2} em$, kupa</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>kupa verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>ödül verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} av</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Her av, türün kendi izin verilen cephanesine göre değerlendirilir.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Hediyeleri bul!</value></data>

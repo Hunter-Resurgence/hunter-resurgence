@@ -114,7 +114,6 @@
   <data name="Events.AllReached" xml:space="preserve"><value>Všechny ceny jsou splněny! Udělují se na konci události.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} prasat, +{2} em$, lucerna</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>dosaženo</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lucerna se neuděluje: byla dosažena vyšší úroveň</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Ulov co nejvíc prasat!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} prasat - {1} do kvalifikace</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Máš nárok na komunitní ceny!</value></data>
@@ -132,7 +131,7 @@
   <data name="Events.Bring" xml:space="preserve"><value>Ulov co nejvíc zvířat události!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Tvé skóre: {0} úlovků - {1} do kvalifikace</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} úlovků, +{2} em$, trofej</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trofej se neuděluje: byla dosažena vyšší úroveň</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>odměna se neuděluje: byla dosažena vyšší úroveň</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} úlovků</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Každý úlovek se posuzuje podle munice povolené pro daný druh.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Najdi dárky!</value></data>

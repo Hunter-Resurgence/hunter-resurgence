@@ -114,7 +114,6 @@
   <data name="Events.AllReached" xml:space="preserve"><value>Alle premier er nådd! De deles ut når arrangementet er over.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} svin, +{2} em$, lykt</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>nådd</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lykten gis ikke: et høyere nivå er nådd</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Fell så mange svin du kan!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Din poengsum: {0} svin - {1} igjen for å kvalifisere deg</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalifisert til fellesskapets premier!</value></data>
@@ -132,7 +131,7 @@
   <data name="Events.Bring" xml:space="preserve"><value>Fell så mange av arrangementets dyr du kan!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Din poengsum: {0} fellinger - {1} igjen for å kvalifisere deg</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} fellinger, +{2} em$, trofé</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trofeet gis ikke: et høyere nivå er nådd</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>premien gis ikke: et høyere nivå er nådd</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} fellinger</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Hver felling bedømmes etter ammunisjonen som er tillatt for arten.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Finn gavene!</value></data>

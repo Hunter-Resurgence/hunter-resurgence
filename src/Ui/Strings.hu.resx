@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Közösségi cél</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Közösség: {0} disznó - még {1} a következő szintig</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Minden díj elérve! Az esemény végén kapjátok meg őket.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} disznó, összesen +{2} em$, lámpás</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} disznó, +{2} em$, lámpás</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>elérve</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>a lámpás nem jár: magasabb szintet értek el</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Ejts el minél több disznót!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Pontszámod: {0} disznó - még {1} a kvalifikációig</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalifikáltál a közösségi díjakra!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Közösség: {0} zsákmány - még {1} a következő szintig</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Ejts el minél több állatot az eseményből!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Eredményed: {0} zsákmány - még {1} a kvalifikációig</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} zsákmány, összesen +{2} em$, trófea</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>a trófea nem jár: magasabb szintet értek el</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} zsákmány, +{2} em$, trófea</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>a jutalom nem jár: magasabb szintet értek el</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} zsákmány</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Minden zsákmányt az adott faj saját megengedett lőszere alapján bírálunk el.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Találd meg az ajándékokat!</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Közösség: {0} rénszarvas - még {1} a következő szintig</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Ejts el minél több karácsonyi rénszarvast!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Eredményed: {0} rénszarvas - még {1} a kvalifikációig</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} rénszarvas, összesen +{2} em$, trófea</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} rénszarvas, +{2} em$, trófea</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} rénszarvas</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Az esemény bolti tárgyai</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>Az esemény vadászterületein az állatok megszállottak: rád rontanak, és a normál lőszer csak megkarcolja őket. Használd az esemény ezüst lőszerét. Ott egyetlen találat más lőszerrel is etikátlanná (kizárttá) teszi az elejtést, még ha az ezüst végez is vele, és ez minden megszállott állatra vonatkozik, az apróvadra is. Az esemény bundáját viselő prérifarkas és feketefarkú szarvas is megszállottnak számít: nem szívósabbak, de rájuk csak az ezüst megengedett.</value></data>

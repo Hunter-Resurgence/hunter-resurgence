@@ -114,7 +114,6 @@
   <data name="Events.AllReached" xml:space="preserve"><value>Alle Preise erreicht! Sie werden am Ende des Events vergeben.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belohnung Stufe {0}: {1} Schweine, +{2} em$, Laterne</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>erreicht</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>Laterne wird nicht vergeben: eine höhere Stufe ist erreicht</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Erlege so viele Schweine wie möglich!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Dein Ergebnis: {0} Schweine - noch {1} bis zur Qualifikation</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Für die Community-Preise qualifiziert!</value></data>
@@ -132,7 +131,7 @@
   <data name="Events.Bring" xml:space="preserve"><value>Erlege so viele Tiere des Events wie möglich!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Dein Ergebnis: {0} Abschüsse - noch {1} bis zur Qualifikation</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Belohnung Stufe {0}: {1} Abschüsse, +{2} em$, Trophäe</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>Trophäe wird nicht vergeben: eine höhere Stufe ist erreicht</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>Preis wird nicht vergeben: eine höhere Stufe ist erreicht</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} Abschüsse</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Jeder Abschuss wird nach der Munition beurteilt, die für die jeweilige Art erlaubt ist.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Finde die Geschenke!</value></data>

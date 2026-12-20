@@ -114,7 +114,6 @@
   <data name="Events.AllReached" xml:space="preserve"><value>Alla priser är nådda! De delas ut när eventet slutar.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} svin, +{2} em$, lykta</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>nådd</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lyktan ges inte: en högre nivå är nådd</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Fäll så många svin du kan!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} svin - {1} kvar för att kvalificera dig</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificerad för communityns priser!</value></data>
@@ -132,7 +131,7 @@
   <data name="Events.Bring" xml:space="preserve"><value>Fäll så många av eventets djur du kan!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Ditt resultat: {0} fällningar - {1} kvar för att kvalificera dig</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Belöning för nivå {0}: {1} fällningar, +{2} em$, trofé</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trofén delas inte ut: en högre nivå är nådd</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>priset delas inte ut: en högre nivå är nådd</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} fällningar</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Varje fällning bedöms efter den ammunition som är tillåten för arten.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Hitta presenterna!</value></data>

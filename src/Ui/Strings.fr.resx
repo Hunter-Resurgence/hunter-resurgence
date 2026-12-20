@@ -114,7 +114,6 @@
   <data name="Events.AllReached" xml:space="preserve"><value>Toutes les récompenses sont atteintes ! Elles sont remises à la fin de l'événement.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Récompense du niveau {0} : {1} cochons, +{2} em$, lanterne</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>atteint</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lanterne non donnée : un niveau supérieur est atteint</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Abattez le plus de cochons possible !</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Votre score : {0} cochons - encore {1} pour vous qualifier</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualifié pour les récompenses communautaires !</value></data>
@@ -132,7 +131,7 @@
   <data name="Events.Bring" xml:space="preserve"><value>Abattez le plus possible d'animaux de l'événement !</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Votre score : {0} prises - encore {1} pour vous qualifier</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Récompense du niveau {0} : {1} prises, +{2} em$, trophée</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trophée non donné : un niveau supérieur est atteint</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>prix non donné : un niveau supérieur est atteint</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} prises</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Chaque prise est jugée selon les munitions autorisées pour l'espèce concernée.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Trouvez les cadeaux !</value></data>

@@ -114,7 +114,6 @@
   <data name="Events.AllReached" xml:space="preserve"><value>¡Todos los premios conseguidos! Se entregan al final del evento.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa del nivel {0}: {1} cerdos, +{2} em$, linterna</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>conseguido</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>la linterna no se entrega: se ha alcanzado un nivel superior</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>¡Abate tantos cerdos como puedas!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tu puntuación: {0} cerdos - faltan {1} para clasificarte</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>¡Clasificado para los premios de la comunidad!</value></data>
@@ -132,7 +131,7 @@
   <data name="Events.Bring" xml:space="preserve"><value>¡Abate tantos animales del evento como puedas!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Tu puntuación: {0} piezas - faltan {1} para clasificarte</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Recompensa del nivel {0}: {1} piezas, +{2} em$, trofeo</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>el trofeo no se entrega: se ha alcanzado un nivel superior</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>el premio no se entrega: se ha alcanzado un nivel superior</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} piezas</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Cada pieza se juzga según la munición permitida para su propia especie.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>¡Encuentra los regalos!</value></data>

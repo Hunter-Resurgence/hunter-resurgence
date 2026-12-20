@@ -114,7 +114,6 @@
   <data name="Events.AllReached" xml:space="preserve"><value>All prizes reached! They are awarded at the end of the event.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Level {0} reward: {1} hogs, +{2} em$, lantern</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>reached</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lantern not given: a higher level is reached</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Bring down as many hogs as you can!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Your score: {0} hogs - {1} to qualify</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualified for the community prizes!</value></data>
@@ -132,7 +131,7 @@
   <data name="Events.Bring" xml:space="preserve"><value>Bring down as many of the event's animals as you can!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} kills - {1} to qualify</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Level {0} reward: {1} kills, +{2} em$, trophy</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trophy not given: a higher level is reached</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>prize not given: a higher level is reached</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} kills</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Each kill is judged by the species' own permitted ammunition.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Find the presents!</value></data>

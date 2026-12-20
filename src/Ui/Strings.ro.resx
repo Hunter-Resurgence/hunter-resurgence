@@ -112,9 +112,8 @@
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Obiectivul comunității</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Comunitate: {0} porci - încă {1} până la nivelul următor</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Toate premiile au fost atinse! Se oferă la sfârșitul evenimentului.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} porci, +{2} em$ în total, lanternă</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} porci, +{2} em$, lanternă</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>atins</value></data>
-  <data name="Events.halloween.TierReplaced" xml:space="preserve"><value>lanterna nu se oferă: a fost atins un nivel mai înalt</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Doboară cât mai mulți porci!</value></data>
   <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Scorul tău: {0} porci - încă {1} pentru calificare</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Calificat pentru premiile comunității!</value></data>
@@ -131,8 +130,8 @@
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunitate: {0} doborâri - încă {1} până la nivelul următor</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Doboară cât mai multe animale ale evenimentului!</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Scorul tău: {0} doborâri - încă {1} pentru calificare</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} doborâri, +{2} em$ în total, trofeu</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>trofeul nu se oferă: a fost atins un nivel mai înalt</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} doborâri, +{2} em$, trofeu</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>premiul nu se oferă: a fost atins un nivel mai înalt</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} doborâri</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Fiecare doborâre este judecată după muniția permisă pentru specia respectivă.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Găsește cadourile!</value></data>
@@ -163,7 +162,7 @@
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunitate: {0} reni - încă {1} până la nivelul următor</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Doboară cât mai mulți reni de Crăciun!</value></data>
   <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Scorul tău: {0} reni - încă {1} pentru calificare</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} reni, +{2} em$ în total, trofeu</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} reni, +{2} em$, trofeu</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reni</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Articole din magazin ale evenimentului</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>În rezervațiile evenimentului animalele sunt posedate: te atacă, iar muniția normală doar le zgârie. Folosește muniția de argint a evenimentului. Acolo, o singură lovitură cu altă muniție face vânătoarea neetică (descalificată), chiar dacă argintul o termină, și asta e valabil pentru orice animal posedat, inclusiv vânatul mic. Coiotul și cerbul cu coadă neagră cu blana evenimentului se socotesc și ei posedați: nu sunt mai rezistenți, dar pe ei este permis doar argintul.</value></data>
