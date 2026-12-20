@@ -47,6 +47,17 @@ public class FactsTests
         Assert.Contains(message, e.Message);
     }
 
+    // the trophy feed skips the reindeer's commonest Christmas coats (Midnight, Nordic), which are most of its Christmas harvests, and keeps its scarce ones
+    [Fact]
+    public void TheReindeersCommonestChristmasCoatsAreNotRare()
+    {
+        var facts = Facts.Default;
+        Assert.False(facts.IsRareCoat(18, 83));
+        Assert.False(facts.IsRareCoat(18, 84));
+        Assert.True(facts.IsRareCoat(18, 85));
+        Assert.True(facts.IsRareCoat(18, 90));
+    }
+
     // the community server's own coats (83 to 94) are named in the kill page's tables and belong to no event's rules: no event of the shipped facts calls them possessed or normal
     [Fact]
     public void TheCommunityCoatsAreNamedAndProveNothingAboutAnyShippedEvent()
