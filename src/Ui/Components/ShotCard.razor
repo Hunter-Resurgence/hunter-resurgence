@@ -51,6 +51,7 @@
                     }
                 </div>
                 <label class="row"><span><input type="checkbox" checked="@card.Mark" @onchange="e => Change(card with { Mark = (bool)e.Value! })" /> @L["Card.Mark"]</span></label>
+                <label class="row"><span><input class="trophy-feed" type="checkbox" checked="@postTrophies" @onchange="e => SetTrophyFeed((bool)e.Value!)" /> @L["Card.TrophyFeed"]</span></label>
             </fieldset>
             <fieldset>
                 <legend>@L["Card.Group.Position"]</legend>
@@ -105,7 +106,7 @@
     ScoreSheet? sheet;
     List<CardLine>? lines;
     HarvestCardSettings card = HarvestCardSettings.Default;
-    bool on, editing, busy, failed, signedIn, gone;
+    bool on, editing, busy, failed, signedIn, gone, postTrophies = true;
     (string Hunter, long Kill) loaded;
     bool imperial;
 
@@ -134,12 +135,14 @@
         if (editing) await ToggleEditor();  // the editor is for the picture it was opened on
         var session = await Sessions.CurrentAsync();
         var mine = session is null ? card : await Account.HarvestCardAsync();
+        var post = session is null || await Account.TrophyFeedAsync();
         // a picture whose kill has no score sheet has no card, so no switch
         var found = await Profile.SheetAsync(hunter, "score", kill);
         if (loaded != key) return;  // the viewer moved on while this was loading: the latest picture's load is the one that shows
         signedIn = session is not null;
         imperial = session?.Imperial == true;
         card = mine;
+        postTrophies = post;
         sheet = found;
         Compose();
     }
@@ -177,6 +180,12 @@
     async Task Change(HarvestCardSettings next) { Preview(next); await Save(); }
 
     async Task Save() => failed = !(await Account.SetHarvestCardAsync(card)).Ok;
+
+    async Task SetTrophyFeed(bool post)
+    {
+        postTrophies = post;
+        failed = !(await Account.SetTrophyFeedAsync(post)).Ok;
+    }
 
     /// <summary>The card dragged or moved by the arrow keys to its new place (shell.js, once it settles).</summary>
     [JSInvokable]

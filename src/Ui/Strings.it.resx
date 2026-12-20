@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Colore di risalto</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Opacità dello sfondo</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Mostra il marchio del server</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Pubblica le mie foto dei trofei su Discord</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Ripristina predefinito</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Posizione e disposizione</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Testo</value></data>

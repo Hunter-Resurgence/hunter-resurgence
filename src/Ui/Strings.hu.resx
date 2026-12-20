@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Kiemelőszín</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>A háttér átlátszatlansága</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Szervermárka megjelenítése</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Trófeafotóim közzététele a Discordon</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Alaphelyzet</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Pozíció és elrendezés</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Szöveg</value></data>

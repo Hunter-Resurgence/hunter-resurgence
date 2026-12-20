@@ -2395,6 +2395,7 @@
   <data name="Card.Accent" xml:space="preserve"><value>Kolor akcentu</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Krycie tła</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Pokaż znak serwera</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Publikuj moje zdjęcia trofeów na Discordzie</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Przywróć domyślne</value></data>
   <data name="Card.Group.Position" xml:space="preserve"><value>Położenie i układ</value></data>
   <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
