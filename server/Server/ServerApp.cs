@@ -141,6 +141,7 @@ public static class ServerApp
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
             state.TrophyAlert = text => Alerts.Review(o.Game.Cfg, text);
+            state.ListStrayTrophyPosts();  // the settings were applied before the alert existed: the posts of an older webhook that wait for a hand delete are alerted at the start
             state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
             state.WriteAlert = (account, limit) => Alerts.Review(o.Game.Cfg, Alerts.Text("\U0001F6A6", "Write limit hit", $"review diagnostics {account}",
                 ("handle", Alerts.Handle(state.Store.HandleOf(account) ?? "")), ("account", account), ("limit", limit)));  // its own dedupe (WriteLimit.cs): not the guard's hourly budget

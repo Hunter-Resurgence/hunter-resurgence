@@ -25,7 +25,7 @@ public sealed partial class State
         get => trophyFeed;
         set
         {
-            if (value?.Webhook != trophyFeed?.Webhook) { trophyFeedStopped = false; trophyFeed = value; ListStrayTrophyPosts(); }
+            if (value?.Webhook != trophyFeed?.Webhook) { trophyFeedStopped = false; trophyFeed = value; if (TrophyAlert is not null) ListStrayTrophyPosts(); }  // before the alert is wired (the start) the server lists them once it is
             else trophyFeed = value;
         }
     }
@@ -132,7 +132,7 @@ public sealed partial class State
     static string WebhookId(string url) => new Uri(url).Segments.SkipWhile(x => x != "webhooks/").Skip(1).FirstOrDefault()?.Trim('/') ?? "";
 
     /// <summary>The posts of an older webhook that are waiting to be deleted stay on Discord until the operator deletes them by hand: one log line each (channel and message id; never the webhook), when the webhook changes and at the start.</summary>
-    void ListStrayTrophyPosts()
+    internal void ListStrayTrophyPosts()
     {
         if (trophyFeed is not { } feed) return;
         using var con = Store.Open();
