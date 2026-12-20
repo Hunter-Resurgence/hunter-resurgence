@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} kills</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Each kill is judged by the species' own permitted ammunition.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Find the presents!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Gift boxes lie around on the event's reserves. Pick one up and it pays at once, by colour.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Gift boxes lie around on every map. Pick one up and it pays at once, by colour.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} presents found - {1} until the next gift</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Every gift is unlocked!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Your presents: {0} of {1} - {2} more to share in the gifts</value></data>

@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} afschoten</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Elk afschot wordt beoordeeld op de munitie die voor de soort zelf is toegestaan.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Vind de cadeaus!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Op de reservaten van het evenement liggen cadeaus. Raap er een op en hij betaalt meteen, naar kleur.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Op elke kaart liggen cadeaus. Raap er een op en hij betaalt meteen, naar kleur.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} cadeaus gevonden - nog {1} tot het volgende cadeau</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle cadeaus zijn ontgrendeld!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Jouw cadeaus: {0} van {1} - nog {2} om mee te delen in de cadeaus</value></data>

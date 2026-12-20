@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} zsákmány</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Minden zsákmányt az adott faj saját megengedett lőszere alapján bírálunk el.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Találd meg az ajándékokat!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Az esemény vadászterületein ajándékok hevernek. Szedj fel egyet, és azonnal fizet, szín szerint.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Minden pályán ajándékok hevernek. Szedj fel egyet, és azonnal fizet, szín szerint.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Közösség: {0} ajándék megtalálva - még {1} a következő ajándékig</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Minden ajándék feloldva!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Ajándékaid: {0} / {1} - még {2}, hogy részesülj az ajándékokból</value></data>

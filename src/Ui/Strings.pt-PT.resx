@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} abates</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Cada abate é avaliado pela munição permitida para a própria espécie.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Encontra as prendas!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Há presentes espalhados pelas reservas do evento. Apanha um e paga logo, consoante a cor.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Há presentes espalhados por todos os mapas. Apanha um e paga logo, consoante a cor.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Comunidade: {0} prendas encontradas - faltam {1} para a próxima prenda</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Todas as prendas estão desbloqueadas!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Os teus presentes: {0} de {1} - faltam {2} para partilhares os presentes</value></data>
