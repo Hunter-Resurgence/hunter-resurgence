@@ -2354,6 +2354,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Non rimosso (una richiesta di Windows è stata rifiutata): {0}. Non fa più nulla: il gioco non usa più quei nomi, e l'autorità di certificazione non può firmare niente (la sua chiave è stata distrutta alla creazione) e vale solo per i vecchi nomi dei server del gioco. Puoi rimuoverlo più tardi dalle Impostazioni.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Il server della community non è ancora pronto per questo launcher, quindi il gioco non può avviarsi. Riprova più tardi.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Il tuo launcher è troppo vecchio: scarica quello nuovo.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Ricerca di un launcher più recente…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Aggiornamento del launcher… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Il nuovo launcher è stato scaricato.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Riavvia ora</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Una copia del gioco è in esecuzione ({0}), quindi il launcher non può aggiornarsi. Chiudila, poi premi di nuovo Gioca.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Il launcher non ha potuto cercare un aggiornamento: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Non è ancora stato trovato un launcher più recente.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Una copia del gioco è in esecuzione, quindi il launcher non può aggiornarsi. Chiudila, poi premi di nuovo Gioca.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Non è stato possibile scaricare l'aggiornamento del launcher: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Una copia del gioco è in esecuzione, quindi il launcher non può riavviarsi ora. Chiudila, poi premi di nuovo Riavvia ora.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Questa copia del gioco non è supportata: il suo file eseguibile non è quello che il launcher conosce. Verifica i file del gioco in Steam, poi avvialo di nuovo.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Il gioco non è riuscito a connettersi al server della community, anche se il server risponde al launcher.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>PREMI</value></data>

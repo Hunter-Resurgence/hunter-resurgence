@@ -2354,6 +2354,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Inte borttaget (en Windows-ruta nekades): {0}. Det gör ingenting längre: spelet använder inte de namnen, och certifikatutfärdaren kan inte signera något (dess nyckel förstördes när den skapades) och gäller bara spelets gamla servernamn. Du kan ta bort det senare under Inställningar.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Communityservern är inte redo för den här launchern än, så spelet kan inte starta. Försök igen senare.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Din launcher är för gammal: ladda ner den nya.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Söker efter en nyare launcher…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Uppdaterar launchern… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Den nya launchern har laddats ned.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Starta om nu</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>En kopia av spelet körs ({0}), så launchern kan inte uppdateras. Stäng den och tryck på Spela igen.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Launchern kunde inte söka efter en uppdatering: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Ingen nyare launcher har hittats ännu.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopia av spelet körs, så launchern kan inte uppdateras. Stäng den och tryck på Spela igen.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcher-uppdateringen kunde inte laddas ned: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>En kopia av spelet körs, så launchern kan inte starta om nu. Stäng den och tryck på Starta om nu igen.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Den här kopian av spelet stöds inte: dess programfil är inte den som launchern känner till. Verifiera spelets filer i Steam och starta sedan igen.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spelet kunde inte ansluta till communityservern, trots att servern svarar launchern.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELÖNINGAR</value></data>

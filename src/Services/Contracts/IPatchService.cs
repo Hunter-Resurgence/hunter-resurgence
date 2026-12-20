@@ -24,8 +24,18 @@ public sealed record PatchStatus(PatchState State, DownloadKind Kind = DownloadK
     public static readonly PatchStatus Idle = new(PatchState.Ready);
 }
 
+/// <summary>What a check for a newer launcher found (#2041). <see cref="Detail"/>: for <c>Blocked</c> the game process that blocks (pid and kind), null when it could not be named, for <c>Failed</c> and <c>DownloadFailed</c> the failure in one line; <c>Blocked</c> with no detail: a game blocks but could not be named; else null.</summary>
+public enum UpdateOutcome { NotInstalled, Blocked, UpToDate, Ready, Failed, DownloadFailed }
+public sealed record UpdateCheck(UpdateOutcome Outcome, string? Detail = null);
+
 public interface IPatchService
 {
     /// <summary>Polled by the patch panel (bar and overlays) twice a second.</summary>
     Task<PatchStatus> StatusAsync();
+
+    /// <summary>
+    /// A start was refused because this launcher is below the server's minimum (#2041): checks for a newer launcher now and downloads it, unless one is already downloaded or a check is running (then it waits for that one).
+    /// Returns when the check is over; the download's progress is in <see cref="StatusAsync"/> meanwhile. Never applies the update.
+    /// </summary>
+    Task<UpdateCheck> CheckLauncherAsync() => Task.FromResult(new UpdateCheck(UpdateOutcome.NotInstalled));
 }

@@ -2354,6 +2354,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Nincs eltávolítva (egy Windows-ablakot elutasítottál): {0}. Már nem csinál semmit: a játék nem használja ezeket a neveket, a hitelesítésszolgáltató pedig semmit sem tud aláírni (a kulcsa a létrehozáskor megsemmisült), és csak a játék régi szerverneveire érvényes. Később a Beállításokban eltávolíthatod.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>A közösségi szerver még nem áll készen erre az indítóra, ezért a játék nem indulhat el. Próbáld újra később.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Az indítód túl régi: töltsd le az újat.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Újabb launcher keresése…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>A launcher frissítése… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Az új launcher letöltődött.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Újraindítás most</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>A játék egy példánya fut ({0}), ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék gombot.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>A launcher nem tudta ellenőrizni a frissítést: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Újabb launchert még nem találtunk.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék gombot.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>A launcher frissítését nem sikerült letölteni: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher most nem tud újraindulni. Zárd be, majd nyomd meg újra az Újraindítás most gombot.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>A játék ezen példánya nem támogatott: a programfájlja nem az, amelyet az indító ismer. Ellenőrizd a játékfájlokat a Steamben, majd indítsd újra.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>A játék nem tudott csatlakozni a közösségi szerverhez, pedig a szerver válaszol az indítónak.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>JUTALMAK</value></data>
