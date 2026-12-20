@@ -1883,8 +1883,8 @@
    }
   }},
   "christmas": {"title": "Christmas 2026", "animals": [
-    {"key": "reindeer", "species": 62, "reserves": [5]},
-    {"key": "clarice", "species": 62, "coat": 90, "reserves": [5], "rarity": {"one_in": 10, "of": "female_reindeer"}},
+    {"key": "reindeer", "species": 62, "reserves": [5], "coats": [{"key": "midnight", "percent": 60}, {"key": "nordic", "percent": 35}, {"key": "frost", "percent": 4}, {"key": "royal", "percent": 1}]},
+    {"key": "clarice", "species": 62, "coat": 90, "reserves": [5], "coats": [{"key": "common", "percent": 55}, {"key": "midnight", "percent": 20}, {"key": "nordic", "percent": 15}, {"key": "clarice", "percent": 10}], "rarity": {"one_in": 10, "of": "female_reindeer"}},
     {"key": "fox-hearth", "species": 14, "coat": 87, "reserves": [4, 5, 7, 8], "rarity": {"one_in": 2, "of": "red_fox"}},
     {"key": "fox-evergreen", "species": 14, "coat": 88, "reserves": [4, 5, 7, 8], "rarity": {"one_in": 10, "of": "red_fox"}},
     {"key": "fox-solstice", "species": 14, "coat": 89, "reserves": [4, 5, 7, 8], "rarity": {"one_in": 20, "of": "red_fox"}},

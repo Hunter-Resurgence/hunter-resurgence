@@ -174,18 +174,22 @@ public sealed record PresentType(string Colour, int Gm, int Em);
 /// <summary>A gift of the community: <c>Min</c> presents found by all hunters open it, <c>Reached</c> says they have, <c>Given</c> that the player has had it.</summary>
 public sealed record PresentTier(int Level, int Min, bool Reached, bool Given, PresentItem[] Items);
 
-/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; every pickup counts.</summary>
-public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, PresentType[] Types, PresentTier[] Tiers);
+/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; every pickup counts. <c>Reserves</c> are the reserves the presents lie on (empty: every reserve; null: the server does not say).</summary>
+public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, PresentType[] Types, PresentTier[] Tiers, int[]? Reserves = null);
 
 /// <summary>How rare an event animal is: about 1 in <c>OneIn</c> of <c>Of</c> (a word the window has a text for: <c>female_reindeer</c>, <c>red_fox</c>, <c>lynx</c>, <c>moose</c>, <c>roe_buck</c>).</summary>
 public sealed record EventRarity([property: System.Text.Json.Serialization.JsonPropertyName("one_in")] int OneIn, string Of);
 
 /// <summary>A card of the event's animals block: <c>Key</c> names its picture slot (<c>event-christmas-animal-&lt;key&gt;</c>) and its name, <c>Reserves</c> are the game's reserve numbers (null or empty: every reserve), <c>Rarity</c> is null for an animal that is not rare.</summary>
-public sealed record EventAnimal(string Key, int Species, int? Coat, int[]? Reserves, EventRarity? Rarity);
+public sealed record EventAnimal(string Key, int Species, int? Coat, int[]? Reserves, EventRarity? Rarity, EventCoat[]? Coats = null);
+
+/// <summary>A coat of an event animal and the share of that animal's kind that has it, in percent (<c>Key</c> names its text, <c>Events.Coat.&lt;key&gt;</c>).</summary>
+public sealed record EventCoat(string Key, double Percent);
 
 /// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c>, <c>Presents</c> and <c>Animals</c> are null for an event without one.</summary>
 public sealed record ServerEventPanel(string? Name, string? Title, long Start, long End, ServerEventMission[]? Missions, ServerEventItem[]? Items, EventCampaign? Campaign = null, string? Banner = null, string? Background = null,
-    EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null, EventAnimal[]? Animals = null);
+    EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null, EventAnimal[]? Animals = null, EventDaily? Daily = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("ended_competitions")] ServerEventCompetition[]? EndedCompetitions = null);
 /// <summary>An item of <see cref="ServerAccountApi.Inventory"/>: <c>Guid</c> names the copy; <c>Units</c> is null for an item that is not counted; <c>Category</c> and <c>CategoryName</c> are the store's sub-category, "" for none; <c>Slot</c> is above 0 when <c>Equipped</c>; <c>Expires</c> is unix seconds, 0 for an unlimited license, null for none;
 /// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold.</summary>
 public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null);
