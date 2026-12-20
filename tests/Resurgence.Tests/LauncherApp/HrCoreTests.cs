@@ -30,6 +30,7 @@ public class HrCoreTests
         public bool Resumed, Killed, ResumeFails;
         /// <summary>The game is gone: every read fails.</summary>
         public bool Gone;
+        public int? ExitCode { get; set; }
         /// <summary>What hr_core does once the game runs, given the block's address.</summary>
         public Action<Game, uint>? Init;
         public uint Image => image;
@@ -473,9 +474,16 @@ public class HrCoreTests
         Assert.Equal("hr_core did not answer", HrCore.Start(running, new(0), null, dll, TimeSpan.FromMilliseconds(20)).Refused);
 
         var gone = Exe();
-        gone.Init = (g, _) => g.Gone = true;
-        Assert.Equal(new HrCore.Outcome(false, "the game ended while hr_core ran"), HrCore.Start(gone, new(0), null, dll));
+        gone.Init = (g, _) => (g.Gone, g.ExitCode) = (true, -1073741819); // an access violation
+        var log = new LogLines();
+        // the reason stays one text, so that refusals group by it; how and when the game ended is its own line
+        Assert.Equal(new HrCore.Outcome(false, "the game ended while hr_core ran"), HrCore.Start(gone, new(0), log, dll));
+        Assert.Matches($@"^The game ended while hr_core ran: exit code -1073741819 \(0x{-1073741819:X8}\), \d+ ms after the resume$", Assert.Single(log.Seen));
         Assert.True(gone.Killed);
+        // a block that cannot be read in a game that still runs is not called an end
+        var unreadable = Exe();
+        unreadable.Init = (g, _) => g.Gone = true;
+        Assert.Equal("hr_core's status could not be read, the game still runs", HrCore.Start(unreadable, new(0), null, dll).Refused);
 
         var stuck = Exe();
         stuck.ResumeFails = true;
