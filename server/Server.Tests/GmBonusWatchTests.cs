@@ -160,12 +160,22 @@ public class GmBonusWatchTests : StateTestBase
         var watch = Start(from - 3600);
         Write("""{"mission_reward_bonus": {"multiplier": 2, "from": "2026-11-27T15:00:00Z", "until": "2026-11-30T07:00:00Z", "community": true}}""");
         watch.Check();
-        Assert.Equal([1.0, 2], new[] { from - 1, from }.Select(t => state.MissionAt(t, community: true).Multiplier));
+        Assert.Equal([1.0, 2], new[] { from - 1, from }.Select(t => state.MissionAt(t, State.Pays.Community).Multiplier));
         Assert.Equal(1, state.GmAt(from).Multiplier);  // the harvest bonus is a setting of its own
         Write("""{"mission_reward_bonus": [{"multiplier": 3, "until": "2026-12-01T00:00:00Z", "community": "yes"}]}""");
         watch.Check();
-        Assert.Equal(2, state.MissionAt(from, community: true).Multiplier);
+        Assert.Equal(2, state.MissionAt(from, State.Pays.Community).Multiplier);
         Assert.StartsWith("settings: not applied, every setting in force stays: mission_reward_bonus: ", log[^1]);
+    }
+
+    [Fact]
+    public void ADailiesOnlyPeriodIsReadAgainAndMultipliesOnlyTheDailies()
+    {
+        long from = T("2026-12-20T13:00:00Z");
+        var watch = Start(from - 3600);
+        Write("""{"mission_reward_bonus": {"multiplier": 2, "from": "2026-12-20T13:00:00Z", "until": "2027-01-10T23:00:00Z", "dailies_only": true}}""");
+        watch.Check();
+        Assert.Equal([1.0, 2, 1, 1], new[] { state.MissionAt(from).Multiplier, state.MissionAt(from, State.Pays.Daily).Multiplier, state.MissionAt(from, State.Pays.Community).Multiplier, state.MissionAt(from - 1, State.Pays.Daily).Multiplier });
     }
 
     [Fact]

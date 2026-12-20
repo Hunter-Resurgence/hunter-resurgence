@@ -63,6 +63,16 @@ public class MissionBonusTests : MissionTestBase
     }
 
     [Fact]
+    public void ADailiesOnlyPeriodLeavesACatalogueMissionAndItsPageAlone()
+    {
+        var fresh = New("dailies.db", Big);
+        fresh.Clock = () => T0;
+        fresh.SetMissionBonuses([new(2, T0 - 10, T0 + 100, DailiesOnly: true)]);
+        Assert.Equal("750 gm$, 5 em$", (string)fresh.WebMissions(ME)!["missions"]![0]!["reward"]!);
+        Assert.Equal([1.0, 2], new[] { fresh.MissionAt(T0).Multiplier, fresh.MissionAt(T0, State.Pays.Daily).Multiplier });
+    }
+
+    [Fact]
     public void ACompletedMissionShowsWhatItsCatalogueSaysWhileThePeriodRuns()
     {
         Hunted("done.db", T0, new State.GmBonus(2, T0, T0 + 100));
