@@ -18,7 +18,7 @@ public sealed partial class State
     /// <summary>Sets the periods from the settings' `mission_reward_bonus` (Settings.cs); a period with no `from` starts now.</summary>
     public void LoadMissionBonuses(JsonNode? cfg) => SetMissionBonuses(Periods(cfg));
 
-    /// <summary>The multiplier a mission reward has at `now` (1 outside every period; `community`: for a community mission, which the bonus multiplies only when its period says so) and the period's events_log id, from one lookup.</summary>
+    /// <summary>The multiplier a mission reward has at `now` (1 outside every period; by `kind`: a community mission only when its period has `community`, a catalogue mission not when it has `dailies_only`, a daily always) and the period's events_log id, from one lookup.</summary>
     internal (double Multiplier, long? Event) MissionAt(double now, Pays kind = Pays.Mission)
     {
         var running = Array.Find(missionScheduled, s => s.Bonus.From <= now && now < s.Bonus.Until);

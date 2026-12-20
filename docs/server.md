@@ -1771,7 +1771,7 @@ The bonuses are read again without a restart ([Settings reload](#settings-reload
 
 ```json
 "mission_reward_bonus": [
-  {"from": "2026-12-20T13:00:00Z", "until": "2027-01-10T23:00:00Z", "multiplier": 2, "dailies_only": true}
+  {"from": "2026-12-20T13:00:00Z", "until": "2027-01-10T23:00:00Z", "multiplier": 2, "name": "Christmas daily missions x2", "dailies_only": true}
 ]
 ```
 

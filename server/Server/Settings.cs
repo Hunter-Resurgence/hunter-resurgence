@@ -384,8 +384,8 @@ public sealed class Settings
     /// A time without a zone is UTC. Periods are half open (from ≤ t &lt; until), so one may start where another ends, but not overlap. Returns them by start, as Unix seconds (`from` null when left out); absent: null.</summary>
     public static JsonArray? ParseHarvestGmBonus(JsonNode? node, long now) => ParsePeriods(node, now, "harvest_gm_bonus", false);
 
-    /// <summary>`mission_reward_bonus`: the periods of <see cref="ParseHarvestGmBonus"/> (same fields, same rules) with an optional `"community": true|false` (default false) in each: whether the event's community missions are multiplied too
-    /// (docs/server.md#mission-reward-bonus). Every returned entry has `community`.</summary>
+    /// <summary>`mission_reward_bonus`: the periods of <see cref="ParseHarvestGmBonus"/> (same fields, same rules) with an optional `"community": true|false` (default false) in each: whether the event's community missions are multiplied too, and an optional `"dailies_only": true|false` (default false; not with `community`, which is refused): only the daily missions are multiplied
+    /// (docs/server.md#mission-reward-bonus). Every returned entry has `community` and `dailies_only`.</summary>
     public static JsonArray? ParseMissionRewardBonus(JsonNode? node, long now) => ParsePeriods(node, now, "mission_reward_bonus", true);
 
     static JsonArray? ParsePeriods(JsonNode? node, long now, string key, bool withCommunity)
