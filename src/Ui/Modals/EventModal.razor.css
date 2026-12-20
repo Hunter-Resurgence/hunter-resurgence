@@ -66,7 +66,7 @@ h2, .card h2 { font: 600 .8125rem/1.3 var(--font-body); letter-spacing: .05em; t
 .nav button { display: flex; align-items: center; gap: .625rem; min-block-size: 2.75rem; padding: .375rem .625rem; border: 1px solid transparent; border-radius: .75rem; background: color-mix(in srgb, var(--surface-1) 70%, transparent); text-align: start; font-weight: 500; color: var(--text-1); cursor: pointer; transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), scale var(--t-fast) var(--ease); }
 .nav button ::deep .asset-slot { flex: none; inline-size: 2rem !important; block-size: 2rem !important; object-fit: contain; border-radius: .375rem; }
 @media (hover: hover) { .nav button:hover { background: color-mix(in srgb, var(--surface-4) 80%, transparent); } }
-.nav button.on { border-color: var(--primary-bg); background: color-mix(in srgb, var(--primary-bg) 26%, transparent); font-weight: 700; }
+.nav button.on { border-color: var(--primary-bg); background: color-mix(in srgb, var(--primary-bg) 30%, var(--surface-1)); font-weight: 700; }
 @media (prefers-reduced-motion: no-preference) { .nav button:active { scale: .96; } }
 .mine { display: grid; gap: .375rem; padding: .625rem .75rem; font-size: .8125rem; }
 .mine h2 { margin: 0 0 .125rem; }
@@ -97,7 +97,7 @@ h2, .card h2 { font: 600 .8125rem/1.3 var(--font-body); letter-spacing: .05em; t
 .tier:not(.reached) ::deep .asset-slot { filter: grayscale(1) brightness(.75); opacity: .4; }
 .hero .tier.reached { color: var(--text-1); }
 .hero .tier.reached ::deep .asset-slot { filter: drop-shadow(0 0 .5rem rgb(255 215 122 / .6)); }
-.hero .tier .min { font-weight: 700; color: inherit; padding: 0 .25rem; border-radius: .25rem; background: rgb(0 0 0 / .55); }  /* the picture's glow reaches the number under it */
+.hero .tier .min { font-weight: 700; color: inherit; padding: 0 .25rem; border-radius: .25rem; background: rgb(0 0 0 / .75); }  /* the picture's glow reaches the number under it */
 .hero .tier.next { color: var(--text-1); }
 .hero .tier.next .min { color: var(--amber); }
 .hero .tier.next ::deep .asset-slot { opacity: 1; filter: drop-shadow(0 0 .625rem rgb(255 255 255 / .6)) brightness(1.15); }
