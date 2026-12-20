@@ -171,6 +171,23 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
 
     static long[] Shown(byte[] lodges) => [.. Reply(lodges)[0]!["animal_slots"]!.AsArray().Select(s => (long)s!["trophy_details"]!["species"]!)];
 
+    // the rare coats keep the killed look on the mount: a nosed bull on the reindeer clone's mount, a hatted rare fox on the hatted fox, a Yule lynx on its own alias
+    [Fact]
+    public void ARareChristmasCoatIsMountedWithItsOwnLook()
+    {
+        Kill(ACC, 1, 18, 96);
+        Kill(ACC, 2, 14, 101);
+        Kill(ACC, 3, 49, 110);
+        Kill(ACC, 4, 49, 4);
+        using var con = state.Store.Open(ACC);
+        var slots = string.Join(",", Enumerable.Range(1, 4).Select(k => $$"""{"slot_id": {{k}}, "trophy_id": {{k}}, "pose_id": 1}"""));
+        PlayerRows.AddLodge(con, "/game/user/lodges", "7", O($$"""{"id": 7, "name": "seven", "animal_slots": [{{slots}}], "weapon_slots": []}"""));
+        Assert.Equal([62L, 1014, 1049, 49], Shown(state.LodgesReply(ACC, content: true)));
+        Assert.Equal([18L, 14, 49, 49], Shown(state.LodgesReply(ACC)));
+        // a viewer without the content gets the Yule lynx as the plain coat 0
+        Assert.Equal(["0", "0", "4"], Reply(state.LodgesReply(ACC))[0]!["animal_slots"]!.AsArray().Skip(1).Select(x => (string)x!["trophy_details"]!["texture_id"]!.ToString()).ToArray());
+    }
+
     [Fact]
     public void ACoatOfTheBaseSpeciesIsMountedAsTheClientSideSpeciesOnlyForAGameThatHasIt()
     {
