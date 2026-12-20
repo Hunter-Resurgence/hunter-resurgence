@@ -164,7 +164,7 @@ public sealed class Facts
     /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "base_texture_female": the female's, when it differs, "coats": [coat id, ...]}}`.</summary>
     readonly Dictionary<(long Species, long Coat), (string Plain, string? Female)> ContentCoats = [];
 
-    /// <summary>`rare_coats`: the coats of each species the trophy feed posts for (#2053): albino, melanistic, piebald, leucistic and dilute coats, the species' event coats and every coat of `content_coats`.</summary>
+    /// <summary>`rare_coats`: the coats of each species the trophy feed posts for (#2053): albino, melanistic, piebald, leucistic and dilute coats, the species' event coats and the coats of `content_coats` but the commonest ones (the reindeer's Midnight 83 and Nordic 84).</summary>
     readonly Dictionary<long, HashSet<long>> RareCoats = [];
 
     public bool IsRareCoat(long species, long coat) => RareCoats.TryGetValue(species, out var coats) && coats.Contains(coat);
