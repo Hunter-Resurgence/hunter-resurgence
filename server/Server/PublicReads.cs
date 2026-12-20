@@ -511,16 +511,16 @@ public sealed partial class State
     List<JsonNode?> TrophyList(long account, string? lang = null)
     {
         var rows = Restored(account, "trophies", "/v1/Trophy/list");
-        using var con = Store.Open(account);
+        using var con = MissionTexts.Code(lang) is null ? null : Store.Open(account);  // a second connection only where a language translates
         rows.ForEach(r => { facts.FixTrophyYear(r); Facts.FixTrophyPicture(r, baseUrl); InLanguage(lang, r, con); });
         return rows;
     }
 
     /// <summary>A trophy row's names in the language, additive (the same fields): a competition trophy's `competition_name` is the competition's (`k<id>.name`) and its `name` the template `kplace.<place>` (`{0}` the competition) when the texts have one,
     /// the place being the account's in `competition_prizes` (one place only; the English name is "<competition>: 1st place"); any other trophy's `name` is the text of `t.<English name>`. A text that is missing stays English.</summary>
-    void InLanguage(string? lang, JsonNode? row, Db con)
+    void InLanguage(string? lang, JsonNode? row, Db? con)
     {
-        if (MissionTexts.Code(lang) is null || row is not JsonObject o || o["name"] is not JsonValue nv || !nv.TryGetValue<string>(out var name)) return;
+        if (con is null || row is not JsonObject o || o["name"] is not JsonValue nv || !nv.TryGetValue<string>(out var name)) return;
         if (o["competition_id"] is JsonValue cv && cv.TryGetValue<long>(out var id) && o["competition_name"] is JsonValue cn && cn.TryGetValue<string>(out var english))
         {
             var shown = Texts.Text(lang, $"k{id}.name", english);

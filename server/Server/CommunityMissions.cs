@@ -113,7 +113,7 @@ public sealed partial class State
         var presents = PresentsPanel(con, e);
         // the event's daily trophy: the days of the event this account has completed a daily (DailyMissions.CountForEvent), of the `count` that give it
         JsonObject? dailyTrophy = facts.DailyTrophies.TryGetValue(e.Name, out var dt)
-            ? new() { ["days"] = con.Scalar("SELECT COALESCE(json_extract(body, '$.events.' || json_quote(?)), 0) FROM daily_missions WHERE account_id = $a", e.Name) is long d ? d : 0, ["goal"] = dt.Count, ["name"] = dt.Name, ["trophy"] = $"trophy-{dt.Image.Replace('_', '-')}" } : null;
+            ? new() { ["days"] = con.Scalar("SELECT COALESCE(json_extract(body, '$.events.' || json_quote(?)), 0) FROM daily_missions WHERE account_id = $a", e.Name) is long d ? d : 0, ["goal"] = dt.Count, ["name"] = Texts.Text(lang, $"t.{dt.Name}", dt.Name), ["trophy"] = $"trophy-{dt.Image.Replace('_', '-')}" } : null;
         con.Commit();
         lap?.Invoke("missions");
         var available = Available(rows).Select(m => m.Id).ToHashSet();
