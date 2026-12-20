@@ -8,6 +8,7 @@ using static Resurgence.Server.Tests.Fixtures;
 namespace Resurgence.Server.Tests;
 
 /// <summary>The share link of a trophy shot with the owner's harvest card drawn on it (#1962). The player, the kill and the pictures are invented.</summary>
+[Collection("CardDraws")]  // takes HarvestCardPainter's process-wide draw turns and counts its waiters: TrophyFeedTests draws cards too
 public class ShareCardTests : StateTestBase, IAsyncLifetime
 {
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
