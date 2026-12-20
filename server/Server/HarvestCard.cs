@@ -41,8 +41,8 @@ public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Pl
     static readonly string[] Optional = ["x", "y", "layout", "gap", "pad", "radius", "shadow", "bare", "accented"];
 
     /// <summary>The settings a request or the store holds, or null when they are not the shape above: an unknown, missing (a required one) or repeated key, an unknown field, place, layout or size name, a field twice, a colour that is not <c>#rrggbb</c>,
-    /// a number outside its range. The shape before #1994 (a corner for <c>place</c>, a name for <c>size</c>, none of the optional keys) is read as the card it was.</summary>
-    public static HarvestCardSettings? Parse(string? json)
+    /// a number outside its range. The shape before #1994 (a corner for <c>place</c>, a name for <c>size</c>, none of the optional keys) is read as the card it was only when `stored` (a card already kept): a save in that shape is refused, so an old app or a stale page fails visibly instead of overwriting a card with its old idea of it.</summary>
+    public static HarvestCardSettings? Parse(string? json, bool stored = false)
     {
         if (json is null || json.Length > 3000) return null;
         try
@@ -55,10 +55,11 @@ public sealed record HarvestCardSettings(IReadOnlyList<string> Fields, string Pl
             if (o["opacity"] is not JsonValue ov || !ov.TryGetValue<double>(out var opacity) || opacity is < 0 or > 1) return null;
             if (o["mark"] is not JsonValue mv || !mv.TryGetValue<bool>(out var mark)) return null;
 
-            if (o["size"] is not JsonValue sv || !(sv.TryGetValue<double>(out var size) || Text(sv) is { } name && LegacySizes.TryGetValue(name, out size)) || size is < SizeMin or > SizeMax) return null;
+            if (o["size"] is not JsonValue sv || !(sv.TryGetValue<double>(out var size) || stored && Text(sv) is { } name && LegacySizes.TryGetValue(name, out size)) || size is < SizeMin or > SizeMax) return null;
             if (Text(o["place"]) is not { } place) return null;
             var (x, y) = Corners.TryGetValue(place, out var corner) ? corner : (0, place == "top-band" ? 0 : 1);
             var layout = place.EndsWith("band", StringComparison.Ordinal) ? "lines" : "column";
+            if (!stored && (Corners.ContainsKey(place) || place is "top-band" or "bottom-band")) return null;
             if (Corners.ContainsKey(place)) place = "free";
             else if (place is "top-band" or "bottom-band") place = "band";
             else if (!Places.Contains(place)) return null;

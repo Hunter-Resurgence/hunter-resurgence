@@ -10,7 +10,10 @@ public class HarvestCardTests : StateTestBase
 {
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
 
-    const string Valid = """{"fields":["weight","species","date"],"place":"top-band","colors":{"bg":"#102030","fg":"#FFFFFF","accent":"#ff8800"},"opacity":0.25,"size":"large","mark":false}""";
+    const string Valid = """{"fields":["weight","species","date"],"place":"free","colors":{"bg":"#102030","fg":"#FFFFFF","accent":"#ff8800"},"opacity":0.25,"size":0.025,"mark":false}""";
+
+    // the same card as it was saved before #1994: a stored card in this shape is still read, a save in it is refused
+    static readonly string Legacy = Valid.Replace("\"free\"", "\"top-band\"").Replace("0.025", "\"large\"");
 
     static string With(string from, string to) => Valid.Replace(from, to);
 
@@ -19,7 +22,7 @@ public class HarvestCardTests : StateTestBase
     {
         var card = HarvestCardSettings.Parse(Valid)!;
         Assert.Equal(["weight", "species", "date"], card.Fields);
-        Assert.Equal(("band", "#ffffff", 0.25, 0.025, false), (card.Place, card.Colors.Fg, card.Opacity, card.Size, card.Mark));
+        Assert.Equal(("free", "#ffffff", 0.25, 0.025, false), (card.Place, card.Colors.Fg, card.Opacity, card.Size, card.Mark));
         Assert.Equal(card.Fields, HarvestCardSettings.Parse(card.ToJson().ToJsonString())!.Fields);
         Assert.Equal([], HarvestCardSettings.Parse(With("[\"weight\",\"species\",\"date\"]", "[]"))!.Fields);  // no field at all is allowed: a card of the mark only
         Assert.Equal(1, HarvestCardSettings.Parse(With("0.25", "1"))!.Opacity);
@@ -39,8 +42,8 @@ public class HarvestCardTests : StateTestBase
     [InlineData("\"accent\":\"#ff8800\"", "\"accent\":\"#ff8800\",\"extra\":\"#000000\"")]
     [InlineData("\"weight\"", "\"body_part\"")]  // an unknown field
     [InlineData("\"weight\",\"species\"", "\"weight\",\"weight\"")]  // a field twice
-    [InlineData("\"top-band\"", "\"middle\"")]
-    [InlineData("\"large\"", "\"huge\"")]
+    [InlineData("\"free\"", "\"middle\"")]
+    [InlineData("0.025", "\"huge\"")]
     [InlineData("\"#102030\"", "\"red\"")]  // colours are #rrggbb
     [InlineData("\"#102030\"", "\"#123\"")]
     [InlineData("\"#102030\"", "\"102030\"")]
@@ -58,7 +61,7 @@ public class HarvestCardTests : StateTestBase
     // a key twice, at the top or inside colors, is refused like any other bad shape (the JSON parser throws on it)
     static readonly string[] RepeatedKeys =
     [
-        With("\"size\":\"large\"", "\"size\":\"large\",\"size\":\"small\""),
+        With("\"size\":0.025", "\"size\":0.025,\"size\":0.02"),
         With("\"bg\":\"#102030\"", "\"bg\":\"#102030\",\"bg\":\"#000000\""),
     ];
 
@@ -75,7 +78,7 @@ public class HarvestCardTests : StateTestBase
     [InlineData("bottom-band", "band", 0.0, 1.0, "lines")]
     public void AnOldPlaceIsTheSameCardInTheNewValues(string old, string place, double x, double y, string layout)
     {
-        var card = HarvestCardSettings.Parse(With("\"top-band\"", $"\"{old}\""))!;
+        var card = HarvestCardSettings.Parse(Legacy.Replace("\"top-band\"", $"\"{old}\""), stored: true)!;
         Assert.Equal((place, layout), (card.Place, card.Layout));
         if (place == "free") Assert.Equal((x, y), (card.X, card.Y));
         // the old look: no extra spacing, the padding and rounding of before, the species alone in the accent colour
@@ -88,12 +91,12 @@ public class HarvestCardTests : StateTestBase
     [InlineData("small", 0.0155)]
     [InlineData("medium", 0.0195)]
     [InlineData("large", 0.025)]
-    public void AnOldSizeNameIsItsFractionOfThePicturesWidth(string name, double size) => Assert.Equal(size, HarvestCardSettings.Parse(With("\"large\"", $"\"{name}\""))!.Size);
+    public void AnOldSizeNameIsItsFractionOfThePicturesWidth(string name, double size) => Assert.Equal(size, HarvestCardSettings.Parse(Legacy.Replace("\"large\"", $"\"{name}\""), stored: true)!.Size);
 
     [Fact]
     public void ACardKeepsItsNewValuesAndWritesThemAllBack()
     {
-        var json = With("\"size\":\"large\"", "\"size\":0.0333").Replace("\"top-band\"", "\"free\"").Replace("\"mark\":false", "\"mark\":false,\"x\":0.25,\"y\":0.75,\"layout\":\"line\",\"gap\":1.5,\"pad\":2,\"radius\":0,\"shadow\":true,\"bare\":[\"date\",\"weight\"],\"accented\":[\"date\"]");
+        var json = With("\"size\":0.025", "\"size\":0.0333").Replace("\"mark\":false", "\"mark\":false,\"x\":0.25,\"y\":0.75,\"layout\":\"line\",\"gap\":1.5,\"pad\":2,\"radius\":0,\"shadow\":true,\"bare\":[\"date\",\"weight\"],\"accented\":[\"date\"]");
         var card = HarvestCardSettings.Parse(json)!;
         Assert.Equal(("free", 0.25, 0.75, "line", 0.0333, 1.5, 2.0, 0.0, true), (card.Place, card.X, card.Y, card.Layout, card.Size, card.Gap, card.Pad, card.Radius, card.Shadow));
         Assert.Equal(["date", "weight"], card.Bare);
@@ -114,7 +117,7 @@ public class HarvestCardTests : StateTestBase
 
     [Theory]
     [InlineData("x", "0"), InlineData("x", "1"), InlineData("y", "0"), InlineData("y", "1"), InlineData("size", "0.01"), InlineData("size", "0.05"), InlineData("gap", "0"), InlineData("gap", "3"),
-     InlineData("pad", "0"), InlineData("pad", "3"), InlineData("radius", "0"), InlineData("radius", "2"), InlineData("layout", "\"lines\""), InlineData("layout", "\"column\""), InlineData("place", "\"bottom-band\"")]
+     InlineData("pad", "0"), InlineData("pad", "3"), InlineData("radius", "0"), InlineData("radius", "2"), InlineData("layout", "\"lines\""), InlineData("layout", "\"column\""), InlineData("place", "\"band\"")]
     public void TheEndsOfEveryRangeAreAllowed(string key, string value) => Assert.NotNull(HarvestCardSettings.Parse(Set(key, value)));
 
     [Theory]
@@ -132,9 +135,20 @@ public class HarvestCardTests : StateTestBase
         Assert.Equal(["species"], HarvestCardSettings.Parse(Ends.Replace("\"accented\":[],", ""))!.Accented);  // an optional key may be left out: it is today's behaviour
     }
 
+    // a stored card in the old shape is read; saved in it, it is refused (an old launcher or a stale page must fail visibly, not overwrite the card)
+    [Fact]
+    public void AnOldShapeIsReadFromTheStoreAndRefusedOnASave()
+    {
+        Assert.NotNull(HarvestCardSettings.Parse(Legacy, stored: true));
+        Assert.Null(HarvestCardSettings.Parse(Legacy));
+        Assert.Null(HarvestCardSettings.Parse(Valid.Replace("\"free\"", "\"top-left\"")));
+        Assert.Null(HarvestCardSettings.Parse(Valid.Replace("0.025", "\"large\"")));
+        Assert.NotNull(HarvestCardSettings.Parse(Valid));
+    }
+
     [Fact]
     public void AnOutOfRangePositionNextToAnOldPlaceIsRefused() =>
-        Assert.Null(HarvestCardSettings.Parse(With("\"top-band\"", "\"top-left\",\"x\":2")));
+        Assert.Null(HarvestCardSettings.Parse(Legacy.Replace("\"top-band\"", "\"top-left\",\"x\":2"), stored: true));
 
     [Fact]
     public void AMoreThanNineFieldsCardIsRefused() =>
@@ -179,7 +193,7 @@ public class HarvestCardTests : StateTestBase
         // the editor's quick starts are cards the server reads as they are
         foreach (var (name, p) in Resurgence.Services.HarvestCardSettings.Presets)
         {
-            var read = HarvestCardSettings.Parse(With("\"top-band\"", $"\"{p.Place}\",\"x\":{p.X},\"y\":{p.Y},\"layout\":\"{p.Layout}\""))!;
+            var read = HarvestCardSettings.Parse(With("\"free\"", $"\"{p.Place}\",\"x\":{p.X},\"y\":{p.Y},\"layout\":\"{p.Layout}\""))!;
             Assert.Equal((p.Place, p.X, p.Y, p.Layout), (read.Place, read.X, read.Y, read.Layout));
         }
     }
@@ -210,6 +224,13 @@ public class HarvestCardTests : StateTestBase
         Same(expected, Card(saved));
         Same(expected, Card(await Get(cookie)));
         Assert.Equal(["weight", "species", "date"], state.Store.HarvestCardOf(ME).Fields);
+        var refused = await Post("card=" + Uri.EscapeDataString(Legacy), cookie, own);  // the old shape: refused, with what to do, and the card is as it was
+        Assert.Equal(400, refused.Status);
+        Assert.Contains("old format", Encoding.UTF8.GetString(refused.Body));
+        Same(expected, Card(await Get(cookie)));
+        using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET harvest_card = ? WHERE id = ?", Legacy, ME);  // a card kept before #1994
+        Assert.Equal(("band", 0.025), (state.Store.HarvestCardOf(ME).Place, state.Store.HarvestCardOf(ME).Size));
+        Assert.Equal(200, (await Post("card=" + Uri.EscapeDataString(Valid), cookie, own)).Status);
         Assert.Equal(HarvestCardSettings.Default.Fields, state.Store.HarvestCardOf(other).Fields);  // another account's card is its own
 
         foreach (var bad in (string[])[With("#102030", "blue"), With("0.25", "2"), With("\"species\"", "\"body_part\""), With("\"mark\":false", "\"mark\":false,\"font\":1"), .. RepeatedKeys])
