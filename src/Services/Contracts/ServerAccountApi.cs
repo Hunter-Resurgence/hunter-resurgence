@@ -113,10 +113,10 @@ public static class ServerAccountApi
     /// <summary>The reader's language, as the server takes it (<c>de</c>, <c>pt-BR</c>); empty without a culture.</summary>
     public static string Language => System.Globalization.CultureInfo.CurrentUICulture.Name;
 
-    /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the item names, variants and descriptions of
+    /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the competitions <see cref="ServerCompetitionsApi.List"/> and <see cref="ServerCompetitionsApi.One"/> and a hunter's trophies; the item names, variants and descriptions of
     /// <see cref="Inventory"/>, <see cref="ServerCatalogApi.Store"/> and <see cref="ServerCatalogApi.Item"/>) with <c>?lang=</c> the reader's <see cref="Language"/>, as the news feed gets it (the server falls back to English
-    /// where it has no text); the path as it is without a culture.</summary>
-    public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}?lang={Uri.EscapeDataString(language)}" : path;
+    /// where it has no text); the path as it is without a culture. A path with a query gets <c>&amp;lang=</c>.</summary>
+    public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}{(path.Contains('?') ? '&' : '?')}lang={Uri.EscapeDataString(language)}" : path;
 }
 
 /// <summary>A conversation of <see cref="ServerAccountApi.Messages"/>: <c>Ts</c> is unix seconds, <c>Profile</c> whether the partner has a profile to link to (the server's notices have none; a server that does not say has one), <c>Blocked</c> whether the player blocked the partner, <c>Key</c> what the other calls take for it (the handle, but <c>@notice</c> for the server's notices: a player may have the notice sender's name); a server that does not say has the handle.</summary>

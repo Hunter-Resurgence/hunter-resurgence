@@ -158,6 +158,20 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void TestAPickupToastSpeaksTheLaunchLanguageAndStaysEnglishWithoutTexts()
+    {
+        state = New();
+        state.Texts = new([], new() { ["fr"] = new() { ["toast.present"] = "Cadeau ({0}) : {1}.{2}", ["colour.Green"] = "Vert", ["toast.stand.below"] = " Vos cadeaux : {0} sur {1}." } });
+        state.ConnectReply(ME);
+        state.NoteLanguage(ME, "fr_FR");
+        Hb(ME, Pickup(1, 1032));
+        Assert.Contains("Cadeau (Vert) : 10 gm$. Vos cadeaux : 1 sur 2.", Toasts(ME));
+        state.NoteLanguage(ME, "de_DE");  // no German text: the English toast
+        Hb(ME, Pickup(2, 1032));
+        Assert.Contains("Green present: 10 gm$. Your presents: 2 - you share in the community gifts now!", Toasts(ME));
+    }
+
+    [Fact]
     public void TestAPickupPaysItsColourOnceAndADayHasNoLimit()
     {
         state = New();

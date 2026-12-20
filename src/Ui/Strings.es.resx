@@ -152,14 +152,14 @@
   <data name="Events.AnimalsTitle" xml:space="preserve"><value>Animales de Navidad</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Reno navideño</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
-  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Zorro navideño: Hearth</value></data>
-  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Zorro navideño: Evergreen</value></data>
-  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Zorro navideño: Solstice</value></data>
-  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Zorro navideño: Hogar</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Zorro navideño: Siempreverde</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Zorro navideño: Solsticio</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Gato de Navidad</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Alce navideño</value></data>
-  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Alce navideño: Rime</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Alce navideño: Cencellada</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Corzo navideño</value></data>
-  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Corzo navideño: Snowy Spruce</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Corzo navideño: Abeto nevado</value></data>
   <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Aprox. {0} % de renas hembra</value></data>
   <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Aprox. {0} % de zorros rojos</value></data>
   <data name="Events.Rarity.lynx" xml:space="preserve"><value>Aprox. {0} % de linces</value></data>

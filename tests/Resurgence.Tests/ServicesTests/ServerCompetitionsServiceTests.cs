@@ -4,8 +4,12 @@ using Resurgence.Services;
 
 namespace Resurgence.Tests.ServicesTests;
 
-public class ServerCompetitionsServiceTests
+public class ServerCompetitionsServiceTests : IDisposable
 {
+    readonly System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentUICulture;  // the paths carry the reader's language
+    public ServerCompetitionsServiceTests() => System.Globalization.CultureInfo.CurrentUICulture = new("pt-BR");
+    public void Dispose() => System.Globalization.CultureInfo.CurrentUICulture = before;
+
     sealed class Fake(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
     {
         public List<(string PathAndQuery, string? Cookie)> Seen { get; } = [];
@@ -45,7 +49,7 @@ public class ServerCompetitionsServiceTests
         var ended = await service.PreviousAsync(1);
 
         Assert.True(service.Automatic);
-        Assert.Equal(["/account/competitions", "/account/competitions"], fake.Seen.Select(s => s.PathAndQuery));
+        Assert.Equal(["/account/competitions?lang=pt-BR", "/account/competitions?lang=pt-BR"], fake.Seen.Select(s => s.PathAndQuery));
         Assert.Equal([1, 3], current.Select(c => c.Id));
         Assert.Equal([2], ended.Rows.Select(c => c.Id));
         Assert.Equal(("Started", "Upcoming", "Finished"), (current[0].Status, current[1].Status, ended.Rows[0].Status));
@@ -68,7 +72,7 @@ public class ServerCompetitionsServiceTests
 
         var d = (await Make(fake).DetailsAsync(1))!;
 
-        Assert.Equal(["/account/competitions/1?page=1"], fake.Seen.Select(s => s.PathAndQuery));
+        Assert.Equal(["/account/competitions/1?page=1&lang=pt-BR"], fake.Seen.Select(s => s.PathAndQuery));
         Assert.Equal([new Prize(400, 0, true, "trophy-gold", 1), new Prize(200, 0, false, null, 2)], d.Prizes);
         Assert.Equal((2, new Standing(2, "812.5")), (d.Position, d.Competition.Own));
         Assert.Equal((0, 0), (d.Used, d.Max));
@@ -85,7 +89,7 @@ public class ServerCompetitionsServiceTests
         await service.ParticipantsAsync(1, 1);  // ... its first page is the same read
         var page = await service.ParticipantsAsync(1, 2);
 
-        Assert.Equal(["/account/competitions/1?page=1", "/account/competitions/1?page=2"], fake.Seen.Select(s => s.PathAndQuery));
+        Assert.Equal(["/account/competitions/1?page=1&lang=pt-BR", "/account/competitions/1?page=2&lang=pt-BR"], fake.Seen.Select(s => s.PathAndQuery));
         Assert.Equal((2, 3, 45), (page.Number, page.Pages, page.Total));
         Assert.Equal(new Participant(21, "Ann", "641 m", "avatar-12", 99, DateTimeOffset.FromUnixTimeSeconds(1_700_000_000)), page.Rows[0]);
         Assert.Equal(new Participant(22, "Bob", "600 m", Avatars.Default, 0, null), page.Rows[1]);
@@ -136,7 +140,7 @@ public class ServerCompetitionsServiceTests
         var page = await service.ParticipantsAsync(id, 1);
 
         Assert.Equal((id, 5_000_000_000L), (d.Competition.Id, d.Prizes[0].Ems));
-        Assert.Equal(["/account/competitions/3000000000?page=1"], fake.Seen.Select(s => s.PathAndQuery));
+        Assert.Equal(["/account/competitions/3000000000?page=1&lang=pt-BR"], fake.Seen.Select(s => s.PathAndQuery));
         Assert.Equal(["612.441 kg", "612.412 kg", "600.1 kg"], page.Rows.Select(r => r.Result));  // 612.4 would be shown twice
     }
 }
