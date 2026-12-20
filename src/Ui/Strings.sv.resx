@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanj och presenter</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Översikt</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Butik</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Nivå {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Belöningar per nivå</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} till nästa nivå</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Var man jagar</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnatt</value></data>

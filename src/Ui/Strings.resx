@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Campaign &amp; presents</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Overview</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Store</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Tier {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Rewards by tier</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} to the next tier</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Where to hunt</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnight</value></data>

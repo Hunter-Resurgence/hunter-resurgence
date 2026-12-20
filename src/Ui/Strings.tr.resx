@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanya ve hediyeler</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Genel bakış</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Mağaza</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Kademe {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Kademe ödülleri</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>Sonraki kademeye {0}</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Nerede avlanılır</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Gece yarısı</value></data>

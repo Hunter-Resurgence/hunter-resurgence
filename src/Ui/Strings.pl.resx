@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Kampania i prezenty</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Przegląd</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Sklep</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Próg {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Nagrody za progi</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} do następnego progu</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Gdzie polować</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Północ</value></data>

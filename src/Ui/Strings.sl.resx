@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanja in darila</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Pregled</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Trgovina</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Stopnja {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Nagrade po stopnjah</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} do naslednje stopnje</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Kje loviti</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Polnoč</value></data>

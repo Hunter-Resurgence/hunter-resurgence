@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Campagne en cadeaus</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Overzicht</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Winkel</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Trap {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Beloningen per trap</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} tot de volgende trap</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Waar te jagen</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Middernacht</value></data>

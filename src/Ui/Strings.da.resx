@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Kampagne og gaver</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Oversigt</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Butik</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Trin {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Belønninger pr. trin</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} til næste trin</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Hvor man jager</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnat</value></data>

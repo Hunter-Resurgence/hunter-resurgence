@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Campaña y regalos</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Resumen</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Tienda</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Nivel {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Recompensas por nivel</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} para el siguiente nivel</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Dónde cazar</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Medianoche</value></data>

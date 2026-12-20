@@ -714,9 +714,8 @@ public sealed class EventPanelTests : UiContext
         var cut = Window(await Service("events:running", true));
         Open(cut, "Campaign & presents");
 
-        Assert.Equal(["reached", "reached", "Next", "Locked", "Locked"], cut.FindAll(".trow .st").Select(s => s.TextContent));
-        Assert.Equal(["Tier 1", "Tier 2", "Tier 3", "Tier 4", "Tier 5"], cut.FindAll(".trow b:not(.em)").Select(b => b.TextContent));
-        Assert.Contains("Only the highest tier reached is paid", cut.Find(".trows + .note").TextContent);
+        Assert.Equal(["reached", "reached", "Next", "Locked", "Locked"], cut.FindAll(".hero.big .tier .st").Select(s => s.TextContent));
+        Assert.Contains("Only the highest tier reached is paid", cut.Find(".hero.big > .note").TextContent);
     }
 
     [Fact]

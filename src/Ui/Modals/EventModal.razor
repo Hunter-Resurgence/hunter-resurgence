@@ -412,12 +412,14 @@
                 var label = replaced ? $"{tip} ({T("TierReplaced")})" : tip;
                 <li class="tier @(t.Reached ? "reached" : "") @(replaced ? "replaced" : "") @(t == coming ? "next" : "")" title="@label" style="--k:@i">
                     <AssetSlot Name="@t.Trophy" Width="128" Height="128" Alt="" />
-                    <span class="min">@t.Min.ToString("N0")@if (t == coming) { <span class="next-tag"> &larr; @L["Events.GiftNext"].Value.ToLowerInvariant()</span> }</span>
+                    <span class="min">@t.Min.ToString("N0")@if (t == coming && !big) { <span class="next-tag"> &larr; @L["Events.GiftNext"].Value.ToLowerInvariant()</span> }</span>
                     <span class="em">@t.Em.ToString("N0") em$</span>
+                    @if (big) { <span class="st">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span> }
                                     </li>
             }
         </ol>
         <div class="bar seg" role="progressbar" style="--n:@campaign.Tiers.Length" aria-label="@L["Events.CommunityTitle"]" aria-valuenow="@fill" aria-valuemin="0" aria-valuemax="100"><i style="width:@fill%"></i></div>
+        @if (big) { <p class="note">@L["Events.HighestOnly"]</p> }
         <div class="ownrow">
             <span class="line">@(campaign.Qualified ? L["Events.Qualified"] : T("OwnScore", campaign.Own.ToString("N0"), (campaign.Qualify - campaign.Own).ToString("N0")))</span>
             <div class="bar mini" role="progressbar" aria-label="@L["Events.MyCampaign"]" aria-valuenow="@EventWindow.Own(campaign.Own, campaign.Qualify)" aria-valuemin="0" aria-valuemax="100"><i style="width:@(EventWindow.Own(campaign.Own, campaign.Qualify))%"></i></div>
@@ -495,23 +497,7 @@
         @if (panel.Campaign is { } campaign)
         {
             @Hero(campaign, true)
-            <div class="two">
-                <section class="card" aria-labelledby="event-tiers">
-                    <h2 id="event-tiers">@L["Events.Tiers"]</h2>
-                    <ol class="trows">
-                        @{ var coming = Next(campaign); }
-                        @foreach (var t in campaign.Tiers)
-                        {
-                            <li class="trow @(t.Reached ? "ok" : t == coming ? "nx" : "")">
-                                <AssetSlot Name="@t.Trophy" Width="56" Height="56" Alt="" />
-                                <div><b>@L["Events.Tier", t.Level]</b><span class="mut">@T("Count", t.Min.ToString("N0"))</span></div>
-                                <b class="em">@t.Em.ToString("N0") em$</b>
-                                <span class="st">@(t.Reached ? L["Events.TierReached"] : t == coming ? L["Events.GiftNext"] : L["Events.GiftLocked"])</span>
-                            </li>
-                        }
-                    </ol>
-                    <p class="note">@L["Events.HighestOnly"]</p>
-                </section>
+            <div class="one">
                 <section class="card board" aria-labelledby="event-board">
                     <h2 id="event-board">@L["Events.Board"]</h2>
                     <ol>

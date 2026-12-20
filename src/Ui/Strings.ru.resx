@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Кампания и подарки</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Обзор</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Магазин</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Уровень {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Награды по уровням</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} до следующего уровня</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Где охотиться</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Полночь</value></data>

@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanja ja lahjat</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Yleiskatsaus</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Kauppa</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Taso {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Palkinnot tasoittain</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} seuraavaan tasoon</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Missä metsästää</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Keskiyö</value></data>

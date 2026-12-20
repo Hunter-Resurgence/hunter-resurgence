@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Kampány és ajándékok</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Áttekintés</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Áruház</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>{0}. szint</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Jutalmak szintenként</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} a következő szintig</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Hol vadásszunk</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Éjfél</value></data>

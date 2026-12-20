@@ -2435,8 +2435,6 @@
   <data name="Events.TabCampaign" xml:space="preserve"><value>Kampaň a dárky</value></data>
   <data name="Events.TabOverview" xml:space="preserve"><value>Přehled</value></data>
   <data name="Events.TabStore" xml:space="preserve"><value>Obchod</value></data>
-  <data name="Events.Tier" xml:space="preserve"><value>Stupeň {0}</value></data>
-  <data name="Events.Tiers" xml:space="preserve"><value>Odměny podle stupňů</value></data>
   <data name="Events.ToNext" xml:space="preserve"><value>{0} do dalšího stupně</value></data>
   <data name="Events.WhereTitle" xml:space="preserve"><value>Kde lovit</value></data>
   <data name="Events.Coat.midnight" xml:space="preserve"><value>Půlnoční</value></data>
