@@ -485,8 +485,12 @@ public sealed class Facts
     public JsonObject? EventOf(string name) => Obj("events")[name] as JsonObject;
 
     /// <summary>The presents of an event (`events.<name>.presents`): the collectable types it scatters (`types`: the colour, how many the connect places per reserve `count`, the `gm` and `em` a pickup pays),
-    /// the pickups an account needs to share in the community gifts (`qualify`) and the gift `tiers` (`min` of the community's paid pickups, the item ids it gives).</summary>
-    public sealed record PresentsDef(string Label, Dictionary<long, PresentType> Types, long Qualify, PresentTier[] Tiers);
+    /// the pickups an account needs to share in the community gifts (`qualify`), the gift `tiers` (`min` of the community's paid pickups, the item ids it gives).</summary>
+    public sealed record PresentsDef(string Label, Dictionary<long, PresentType> Types, long Qualify, PresentTier[] Tiers, int[]? Reserves = null)
+    {
+        /// <summary>Whether the connect places the presents on the game's reserve number <paramref name="reserve"/> (`reserves`: a list, or `"all"` = empty; absent = the event's own reserves).</summary>
+        public bool On(SeasonalEvent e, int reserve) => Reserves is null ? e.Covers(reserve) : Reserves.Length == 0 || Reserves.Contains(reserve);
+    }
 
     /// <summary>One colour of present: <paramref name="Alias"/> is another word a mission title may use for it (`gold` for `Golden`); null for none.</summary>
     public sealed record PresentType(long Type, string Colour, string? Alias, long Count, long Gm, long Em);
@@ -517,7 +521,14 @@ public sealed class Facts
         }
         var read2 = tiers.Select(t => t as JsonObject is { } o && Count(o["level"]) && Count(o["min"]) && o["items"] is JsonArray items && items.Count > 0 && items.All(Count)
             ? new PresentTier(Py.L(o["level"]), Py.L(o["min"]), [.. items.Select(Py.L)]) : throw new InvalidDataException($"{at}.tiers: each tier has a whole `level` and `min` and a list of item ids")).OrderBy(t => t.Level).ToArray();
-        return new(Py.Str(p["label"]), read, Py.L(p["qualify"]), read2);
+        int[]? reserves = p["reserves"] switch
+        {
+            null => null,
+            JsonValue v when v.GetValueKind() == System.Text.Json.JsonValueKind.String && Py.Str(v) == "all" => [],
+            JsonArray a when a.Count > 0 && a.All(n => Count(n) && Py.L(n) < 100) => [.. a.Select(n => (int)Py.L(n))],
+            _ => throw new InvalidDataException($"{at}.reserves: \"all\" or a non-empty list of reserve numbers below 100"),
+        };
+        return new(Py.Str(p["label"]), read, Py.L(p["qualify"]), read2, reserves);
     }
 
     /// <summary>The names of the events the file has (`events`).</summary>

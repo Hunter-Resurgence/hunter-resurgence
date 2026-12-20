@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} nedlæggelser</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Hver nedlæggelse bedømmes efter den ammunition, der er tilladt for den pågældende art.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Find gaverne!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Gavebokse ligger rundt omkring på eventets reservater. Saml en op, og den betaler med det samme, efter farve.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Gavebokse ligger rundt omkring på alle kort. Saml en op, og den betaler med det samme, efter farve.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Fællesskab: {0} gaver fundet - {1} til næste gave</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gaver er låst op!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} af {1} - {2} mere for at få del i gaverne</value></data>

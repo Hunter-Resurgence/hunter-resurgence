@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} зверей</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Каждая добыча оценивается по патронам, разрешённым для самого вида.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Найдите подарки!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>На угодьях события лежат подарки. Подберите один, и он сразу заплатит, в зависимости от цвета.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>На каждой карте лежат подарки. Подберите один, и он сразу заплатит, в зависимости от цвета.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Сообщество: найдено подарков - {0}, до следующего подарка осталось {1}</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Все подарки открыты!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Ваши подарки: {0} из {1} - ещё {2}, чтобы получить долю в подарках</value></data>

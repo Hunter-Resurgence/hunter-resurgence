@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} saalista</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Jokainen saalis arvioidaan lajin oman sallitun ammuksen mukaan.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Löydä lahjat!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Tapahtuman alueilla on lahjoja. Poimi yksi, ja se maksaa heti värin mukaan.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Jokaisella kartalla on lahjoja. Poimi yksi, ja se maksaa heti värin mukaan.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Yhteisö: {0} lahjaa löydetty - {1} seuraavaan lahjaan</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Kaikki lahjat on avattu!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Lahjasi: {0} / {1} - vielä {2}, jotta saat osuuden lahjoista</value></data>

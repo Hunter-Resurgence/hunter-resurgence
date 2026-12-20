@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} fellinger</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Hver felling bedømmes etter ammunisjonen som er tillatt for arten.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Finn gavene!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Gaver ligger rundt omkring på arrangementets reservater. Plukk opp en, så betaler den med en gang, etter farge.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Gaver ligger rundt omkring på alle kartene. Plukk opp en, så betaler den med en gang, etter farge.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Fellesskap: {0} gaver funnet - {1} igjen til neste gave</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gavene er låst opp!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Gavene dine: {0} av {1} - {2} til for å få del i gavene</value></data>
