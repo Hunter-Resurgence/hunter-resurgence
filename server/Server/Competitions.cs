@@ -489,9 +489,12 @@ public sealed partial class State
         return o;
     }
 
-    /// <summary>The event panel's `competitions`: the running and upcoming ones, the earliest start first, `{id, name, state, from, until, metric, order, own, top}`, `top` the best 3 of a running one (`{rank, handle, avatar, value}`).</summary>
-    JsonArray CompetitionsPanel(long account, string site)
+    /// <summary>The event panel's `competitions`: the running and upcoming ones, the earliest start first, `{id, name, state, from, until, metric, order, prizes, animal, own, top}`, `top` the best 3 of a running one (`{rank, handle, avatar, value}`),
+    /// `prizes` as in <see cref="CompetitionJson"/>, `animal` the key of the event's animal (facts `animals`) the rule is about (its client species and coats), null when none is.</summary>
+    JsonArray CompetitionsPanel(long account, string site, JsonNode? animals)
     {
+        string? AnimalOf(CompetitionRule r) => (animals as JsonArray)?.OfType<JsonObject>()
+            .FirstOrDefault(a => Py.L(a["species"]) == (r.ClientSpecies ?? r.Species) && (a["coat"] is { } coat ? r.Coats.Contains(Py.L(coat)) : r.Coats.Length == 0))?["key"]?.GetValue<string>();
         var now = Clock();
         using var con = Store.Open();
         return new([.. Competitions.Where(c => now < c.Until && c.VisibleAt(now)).OrderBy(c => c.From).ThenBy(c => c.Id).Select(c =>
@@ -501,6 +504,8 @@ public sealed partial class State
             return (JsonNode?)new JsonObject
             {
                 ["id"] = c.Id, ["name"] = c.Name, ["state"] = c.StateAt(now), ["from"] = c.From, ["until"] = c.Until, ["metric"] = c.Rule.Metric, ["order"] = c.Rule.Lowest ? "lowest" : "highest",
+                ["prizes"] = new JsonArray([.. c.Prizes.Select(p => (JsonNode?)new JsonObject { ["place"] = p.Place, ["em"] = p.Em, ["gm"] = p.Gm, ["trophy"] = p.Trophy is { } t ? $"trophy-{t.Replace('_', '-')}" : null })]),
+                ["animal"] = AnimalOf(c.Rule),
                 ["own"] = Own(c, board, account),
                 ["top"] = new JsonArray([.. board.Take(3).Select((s, i) => (JsonNode?)new JsonObject { ["rank"] = i + 1, ["handle"] = s.Handle, ["avatar"] = AvatarUrl(s.Account, site), ["value"] = ShownValue(c, s.Value) })]),
             };

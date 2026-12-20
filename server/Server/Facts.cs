@@ -216,8 +216,14 @@ public sealed class Facts
             if (list.Select(a => Py.Str(a!["key"])).Distinct().Count() != list.Count)
                 throw new InvalidDataException($"{at}.animals: a `key` twice");
             foreach (var a in list)
+            {
                 if (a!["reserves"] is { } r)
                     Ids(r, "animals.reserves", false);
+                // `coats`: the animal's coats and the share of the animal's kind each has, in percent (the card's chance bars); the shares add up to 100 at most
+                if (a["coats"] is { } shares && (shares is not JsonArray cl || cl.Count == 0 || cl.Any(c => c is not JsonObject co || !Py.IsStr(co["key"]) || !Py.IsNum(co["percent"]) || Py.D(co["percent"]) is <= 0 or > 100)
+                        || cl.Select(c => Py.Str(c!["key"])).Distinct().Count() != cl.Count || cl.Sum(c => Py.D(c!["percent"])) > 100.001))
+                    throw new InvalidDataException($"{at}.animals: `coats` is a list of objects with a `key` (each once) and a `percent` above 0 and at most 100, adding up to 100 at most");
+            }
         }
         if (ev["ethical"] is null && ev["creatures"] is null && ev["coats"] is null)
             return;
