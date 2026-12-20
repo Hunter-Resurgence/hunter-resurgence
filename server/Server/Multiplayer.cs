@@ -600,10 +600,10 @@ public sealed partial class State
     readonly System.Collections.Concurrent.ConcurrentDictionary<(long Account, long Expedition), SeasonalEvent> huntBlocks = new();
 
     /// <summary>The decision a first connect of a hunt of a player who <paramref name="plays"/> seasonal events (his setting) on the game's reserve number <paramref name="reserve"/> makes at <paramref name="now"/> (the setting, the event's window and the reserve),
-    /// from one reading of the event in force. A game without the event's content (<paramref name="hasContent"/>, <see cref="HasSpeciesContent"/>) gets no event where the event's content is what it sends (<see cref="SendsContent"/>): its own built-in
+    /// from one reading of the event in force. A game without the event's content (<paramref name="hasContent"/>, <see cref="HasSpeciesContent"/>) gets no event on the event's own reserves (<see cref="SeasonalEvent.Covers"/>) when the event has content (<see cref="Facts.NeedsContent"/>): its own built-in
     /// Christmas settings would draw the event's creatures without the event's changes (red-nosed reindeer).</summary>
     EventDecision Decide(bool plays, bool hasContent, int reserve, double now) =>
-        plays && Seasonal is { } e && e.Running(now) && (hasContent || !SendsContent(e, reserve)) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name, e) : new("", "");
+        plays && Seasonal is { } e && e.Running(now) && (hasContent || !(facts.NeedsContent(e.Name) && e.Covers(reserve))) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name, e) : new("", "");
 
     /// <summary>The event a decision sent, as settings.json had it when the decision was made (an edit since reaches new hunts only, #1974); one the run does not know is the event in force of that name; null when it sent none.</summary>
     SeasonalEvent? EventOf(EventDecision d) =>

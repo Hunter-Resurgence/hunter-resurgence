@@ -138,6 +138,14 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void TestAGameWithoutTheContentKeepsThePresentsOnAReserveTheEventDoesNotRunOn()
+    {
+        var facts = Facts.Parse(EventJson.Replace("\"events\"", "\"content_coats\": {\"18\": {\"event\": \"season\", \"base_texture\": \"reindeer.dds\", \"coats\": [83]}}, \"events\"").Replace("\"qualify\": 2,", "\"qualify\": 2, \"reserves\": \"all\","));
+        state = New(reserves: [3], facts: facts);  // the hunt is on reserve 0: the event's content is for reserve 3 only
+        Assert.Equal("1032=100,1033=0,1034=200,1037=50,2000=75", Counts(ME, Launched(ME, null)));
+    }
+
+    [Fact]
     public void TestAGameWithoutTheEventsContentGetsNoEventAndSoNoPresents()
     {
         state = New(facts: WithContent);

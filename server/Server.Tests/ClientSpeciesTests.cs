@@ -502,6 +502,38 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void AGameWithoutTheContentKeepsTheEventOnTheReservesWhereOnlyAClientSpeciesIsDrawn()
+    {
+        foreach (var start in new[] { Hirschfelden, ValDesBois, Whiterime })  // 64 on 4 and 7, 63 on 9: the event does not run there, so no red nose either
+            Assert.Equal("christmas", (string?)Connect(Session(Store.NewLaunch()), start)["ingame_event"]!["name"]);
+    }
+
+    [Fact]
+    public void AServerRestartDoesNotTakeTheEventFromALaunchMadeBeforeIt()
+    {
+        var old = Session(L2);
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE tokens SET created_ts = created_ts - 86400 * 365 WHERE launch = ?", L2);  // a launch from before this process: no report can exist for it
+        Assert.Equal("christmas", (string?)Connect(old)["ingame_event"]!["name"]);
+        Assert.Null(Connect(Session(Store.NewLaunch()))["ingame_event"]);  // a launch of this run without a report is still plain
+    }
+
+    [Fact]
+    public void TheGamesListNamesTheHostsEventAndWhetherTheCallersOwnWouldDiffer()
+    {
+        var game = Host(Camp, reported: false);
+        Assert.Null(Reply(state.NetworkListReply(MATE, website: true))[0]!["event"]);
+        Assert.False((bool)Reply(state.NetworkListReply(MATE, website: true))[0]!["event_differs"]!);  // the caller has no content either: plain for him too
+        state.SetSpeciesContent(MATE, Session(L2, MATE), true);
+        Assert.True((bool)Reply(state.NetworkListReply(MATE, website: true))[0]!["event_differs"]!);
+        state.LeaveGame(ACC);
+        Host(Camp, reported: true);
+        var list = Reply(state.NetworkListReply(MATE, website: true))[0]!;
+        Assert.Equal("christmas", (string?)list["event"]);
+        Assert.False((bool)list["event_differs"]!);
+    }
+
+    [Fact]
     public void AGameHostedWithoutTheContentIsOnePlainGameForAJoinerWhoHasIt()
     {
         var game = Host(Camp, reported: false);
