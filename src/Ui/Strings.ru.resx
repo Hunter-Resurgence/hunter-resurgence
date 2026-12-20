@@ -152,14 +152,14 @@
   <data name="Events.AnimalsTitle" xml:space="preserve"><value>Рождественские животные</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Рождественский олень</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
-  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Рождественская лиса: Hearth</value></data>
-  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Рождественская лиса: Evergreen</value></data>
-  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Рождественская лиса: Solstice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Рождественская лиса: Очаг</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Рождественская лиса: Вечнозелёный</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Рождественская лиса: Солнцестояние</value></data>
   <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Йольский кот</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Рождественский лось</value></data>
-  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Рождественский лось: Rime</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Рождественский лось: Иней</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Рождественская косуля</value></data>
-  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Рождественская косуля: Snowy Spruce</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Рождественская косуля: Заснеженная ель</value></data>
   <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Примерно 1 из {0} самок северного оленя</value></data>
   <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Примерно 1 из {0} рыжих лис</value></data>
   <data name="Events.Rarity.lynx" xml:space="preserve"><value>Примерно 1 из {0} рысей</value></data>

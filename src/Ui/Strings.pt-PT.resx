@@ -152,14 +152,14 @@
   <data name="Events.AnimalsTitle" xml:space="preserve"><value>Animais de Natal</value></data>
   <data name="Events.Animal.reindeer" xml:space="preserve"><value>Rena de Natal</value></data>
   <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
-  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Raposa de Natal: Hearth</value></data>
-  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Raposa de Natal: Evergreen</value></data>
-  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Raposa de Natal: Solstice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Raposa de Natal: Lareira</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Raposa de Natal: Sempre-verde</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Raposa de Natal: Solstício</value></data>
   <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Gato de Natal</value></data>
   <data name="Events.Animal.moose" xml:space="preserve"><value>Alce de Natal</value></data>
-  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Alce de Natal: Rime</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Alce de Natal: Geada branca</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Corço de Natal</value></data>
-  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Corço de Natal: Snowy Spruce</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Corço de Natal: Abeto nevado</value></data>
   <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Cerca de 1 em {0} renas fêmeas</value></data>
   <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Cerca de 1 em {0} raposas-vermelhas</value></data>
   <data name="Events.Rarity.lynx" xml:space="preserve"><value>Cerca de 1 em {0} linces</value></data>
