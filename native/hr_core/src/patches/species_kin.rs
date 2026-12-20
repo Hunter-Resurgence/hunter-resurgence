@@ -259,9 +259,9 @@ const ROE: Record = Record {
 /// antlers replaced the base's and its own id had no antler maker (the game crashes on the first such bull or buck). The key is the species' own id instead, the same value for every game species. Written whenever a species
 /// with places that compare ids from data is applied, so for every kin (the reindeer's type file already holds its own id: nothing changes for it).
 /// Where the population setup compares the type with the reindeer's name to send its unspawned animals to migrate: `cmp edx, [eax]; sete bl`, and where it goes on.
-const MIGRATE_AT: u32 = 2553225;
+const MIGRATE_AT: u32 = 2553240;
 const MIGRATE_EXPECT: &str = "3B 10 0F 94 C3";
-const MIGRATE_BACK: u32 = 2553230;
+const MIGRATE_BACK: u32 = 2553245;
 const FEATURE_AT: u32 = 2560714;
 const FEATURE_EXPECT: &str = "8B 44 24 20 8B 68 04";
 const FEATURE_NEW: &str = "8B 44 24 20 8B 28 4D";
@@ -594,6 +594,37 @@ mod tests {
         // cmp edx,[eax]; je L; cmp edx,63 (62's R0); je L; L: sete bl; jmp back
         assert_eq!("3B10740583FA3F74000F94C3", hex(&code[..12]));
         assert_eq!(IMAGE + MIGRATE_BACK, jump_target(stub + 12, &code[12..17]));
+    }
+
+    /// The other tests build their image from the checks, so a place at a wrong offset passes them all; the game's own bytes around
+    /// every place (read once from the exe, at its own base) catch it.
+    #[test]
+    fn every_place_holds_its_expected_bytes_in_the_games_exe() {
+        #[derive(Deserialize)]
+        struct Exe {
+            base: u32,
+            context: Vec<(u32, String)>,
+        }
+        let exe: Exe = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests_data/vectors/species_kin_exe.json"
+        )))
+        .unwrap();
+        let places = KNOWN.places(exe.base);
+        assert_eq!(places.len(), exe.context.len());
+        for (at, bytes) in places {
+            let (start, hexed) = exe
+                .context
+                .iter()
+                .find(|(s, _)| *s + 8 == at)
+                .unwrap_or_else(|| panic!("no exe bytes recorded at {at}"));
+            let context = h(hexed);
+            assert_eq!(
+                hex(&bytes),
+                hex(&context[8..8 + bytes.len()]),
+                "place {at} (context from {start})"
+            );
+        }
     }
 
     #[test]
