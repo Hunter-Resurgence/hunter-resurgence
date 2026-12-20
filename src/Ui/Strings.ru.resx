@@ -110,12 +110,12 @@
   <data name="Events.Until" xml:space="preserve"><value>до {0}</value></data>
   <data name="Events.halloween.Rule" xml:space="preserve"><value>Охотьтесь на Halloween Feral Hogs в любых угодьях, в одиночку или с друзьями. Каждая свинья идёт в зачёт всему сообществу. Добудьте {0} свиней, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Цель сообщества</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Сообщество: {0} свиней - ещё {1} до следующего уровня</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Сообщество: {0} свиней · ещё {1} до следующего уровня</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Все призы достигнуты! Их вручат по окончании события.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} свиней, +{2} em$, фонарь</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} свиней, {2} em$, фонарь</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>достигнут</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Добудьте как можно больше свиней!</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} свиней - ещё {1} до квалификации</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} свиней · ещё {1} до квалификации</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Вы прошли квалификацию на призы сообщества!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Таблица лидеров</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Ваше место: {0}</value></data>
@@ -127,19 +127,19 @@
   <data name="Events.Missions" xml:space="preserve"><value>Миссии</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} свиней</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Охотьтесь на животных события в любых его угодьях, в одиночку или с друзьями. Каждый зверь идёт в зачёт всему сообществу. Добудьте {0} зверей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Сообщество: {0} зверей - ещё {1} до следующего уровня</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Сообщество: {0} зверей · ещё {1} до следующего уровня</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Добудьте как можно больше зверей события!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} зверей - ещё {1} до квалификации</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} зверей, +{2} em$, трофей</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} зверей · ещё {1} до квалификации</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} зверей, {2} em$, трофей</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>награда не выдаётся: достигнут более высокий уровень</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} зверей</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Каждая добыча оценивается по патронам, разрешённым для самого вида.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Найдите подарки!</value></data>
   <data name="Events.PresentsRule" xml:space="preserve"><value>На каждой карте лежат подарки. Подберите один, и он сразу заплатит, в зависимости от цвета.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Сообщество: найдено подарков - {0}, до следующего подарка осталось {1}</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Сообщество: найдено подарков · {0}, до следующего подарка осталось {1}</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Все подарки открыты!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ваши подарки: {0} из {1} - ещё {2}, чтобы получить долю в подарках</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Ваши подарки: {0} - вы получаете каждый подарок, который открывает сообщество!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ваши подарки: {0} из {1} · ещё {2}, чтобы получить долю в подарках</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Ваши подарки: {0} · вы получаете каждый подарок, который открывает сообщество!</value></data>
   <data name="Events.PresentsDelivery" xml:space="preserve"><value>Открытые подарки добавляются в ваш инвентарь во время охоты; игра покажет сообщение, когда подарок придёт.</value></data>
   <data name="Events.GiftLocked" xml:space="preserve"><value>Закрыто</value></data>
   <data name="Events.GiftNext" xml:space="preserve"><value>Следующий</value></data>
@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Рождественский лось: Иней</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Рождественская косуля</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Рождественская косуля: Заснеженная ель</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Примерно 1 из {0} самок северного оленя</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Примерно 1 из {0} рыжих лис</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Примерно 1 из {0} рысей</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Примерно 1 из {0} лосей</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Примерно 1 из {0} самцов косули</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Примерно {0} % самок северного оленя</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Примерно {0} % рыжих лис</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Примерно {0} % рысей</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Примерно {0} % лосей</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Примерно {0} % самцов косули</value></data>
   <data name="Events.When" xml:space="preserve"><value>Охота может начаться между {0} и {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Охота начинается в {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Каждый день — новая ежедневная миссия. Пока идёт Рождество, каждая ежедневная миссия — рождественская, на угодьях Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Выполните ежедневную миссию в любые 10 дней события, чтобы получить трофей «Christmas 2026 Daily».</value></data>
@@ -175,10 +175,10 @@
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Фиолетовый</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Золотой</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Охотьтесь на Christmas Reindeer на угодьях Hemmeldal, в одиночку или с друзьями. Каждый олень идёт в зачёт всему сообществу. Добудьте {0} оленей, чтобы претендовать на призы сообщества, которые вручаются по окончании события.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Сообщество: {0} оленей - ещё {1} до следующего уровня</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Сообщество: {0} оленей · ещё {1} до следующего уровня</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Добудьте как можно больше рождественских оленей!</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} оленей - ещё {1} до квалификации</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} оленей, +{2} em$, трофей</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Ваш счёт: {0} оленей · ещё {1} до квалификации</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Награда уровня {0}: {1} оленей, {2} em$, трофей</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} оленей</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Товары события в магазине</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>В угодьях события животные одержимы: они бросаются на вас, а обычные боеприпасы их лишь царапают. Используйте серебряные боеприпасы события. Там одно попадание другими боеприпасами делает добычу неэтичной (дисквалифицированной), даже если её добивает серебро, и это касается всех одержимых животных, включая мелкую дичь. Койот и чернохвостый олень в окраске события тоже считаются одержимыми: они не крепче обычных, но на них разрешено только серебро.</value></data>
@@ -2412,4 +2412,51 @@
   <data name="Card.Shadow" xml:space="preserve"><value>Тень текста</value></data>
   <data name="Card.Drag" xml:space="preserve"><value>Перетащите карточку по изображению или переместите её клавишами со стрелками.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Не удалось сохранить или скачать карточку. Попробуйте ещё раз.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Все шансы</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Все конкурсы ({0})</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Все карты</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Все цели ({0})</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>На картах события живут особые животные. Шанс относится к животным этого вида.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Всё событие</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Также подарок сообщества при {0} подарках</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Подарки сообщества</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>Выполнено целей: {0} · скрыть</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>Выполнено целей: {0} · показать</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Выплачивается только высший достигнутый уровень, а не сумма уровней.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Идущие конкурсы</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Миссия {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Кампания</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Моё событие</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>пока нет</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Олени</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Свиньи</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Звери</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} из {1} дней</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>квалифицирован</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Заканчивается через {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Самый редкий – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Тройка лидеров</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Подарки</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Награда сейчас</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} из {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Открыть в магазине</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>предметы</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Награда сейчас: {0} em$ · только высший уровень</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Награда сейчас: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Настройка</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Предметы события, пока оно идёт.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Животные</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Кампания и подарки</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Обзор</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Магазин</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} до следующего уровня</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Где охотиться</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Полночь</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Северный</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Иней</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Королевский</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Обычный</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Окрас Кларис</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Заменяет всех лосей на своих картах</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Заменяет всех косуль на своих картах</value></data>
 </root>

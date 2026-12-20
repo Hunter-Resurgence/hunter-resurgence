@@ -110,12 +110,12 @@
   <data name="Events.Until" xml:space="preserve"><value>{0} tarihine kadar</value></data>
   <data name="Events.halloween.Rule" xml:space="preserve"><value>Halloween Feral Hogs'u herhangi bir av sahasında, tek başına ya da arkadaşlarınla avla. Her domuz tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} domuza ulaş.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Topluluk hedefi</value></data>
-  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Topluluk: {0} domuz - sonraki seviyeye {1} kaldı</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Topluluk: {0} domuz · sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Tüm ödüllere ulaşıldı! Etkinlik sonunda verilecek.</value></data>
-  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} domuz, +{2} em$, fener</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} domuz, {2} em$, fener</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>ulaşıldı</value></data>
   <data name="Events.halloween.Bring" xml:space="preserve"><value>Elinden geldiğince çok domuz avla!</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Skorun: {0} domuz - hak kazanmak için {1} kaldı</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Skorun: {0} domuz · hak kazanmak için {1} kaldı</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Topluluk ödüllerine hak kazandın!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Sıralama</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Sıran: {0}</value></data>
@@ -127,19 +127,19 @@
   <data name="Events.Missions" xml:space="preserve"><value>Görevler</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} domuz</value></data>
   <data name="Events.Rule" xml:space="preserve"><value>Etkinliğin hayvanlarını sahalarının herhangi birinde, tek başına ya da arkadaşlarınla avla. Her av tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ava ulaş.</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Topluluk: {0} av - sonraki seviyeye {1} kaldı</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Topluluk: {0} av · sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.Bring" xml:space="preserve"><value>Elinden geldiğince çok etkinlik hayvanı avla!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Skorun: {0} av - hak kazanmak için {1} kaldı</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} av, +{2} em$, kupa</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Skorun: {0} av · hak kazanmak için {1} kaldı</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} av, {2} em$, kupa</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>ödül verilmez: daha yüksek bir seviyeye ulaşıldı</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} av</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Her av, türün kendi izin verilen cephanesine göre değerlendirilir.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Hediyeleri bul!</value></data>
   <data name="Events.PresentsRule" xml:space="preserve"><value>Her haritada hediyeler duruyor. Birini al, rengine göre hemen ödeme yapar.</value></data>
-  <data name="Events.PresentsLine" xml:space="preserve"><value>Topluluk: {0} hediye bulundu - sonraki hediyeye {1} kaldı</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Topluluk: {0} hediye bulundu · sonraki hediyeye {1} kaldı</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Tüm hediyeler açıldı!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Hediyelerin: {0} / {1} - hediyelerden pay almak için {2} tane daha</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Hediyelerin: {0} - topluluğun açtığı her hediyeden pay alırsın!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Hediyelerin: {0} / {1} · hediyelerden pay almak için {2} tane daha</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Hediyelerin: {0} · topluluğun açtığı her hediyeden pay alırsın!</value></data>
   <data name="Events.PresentsDelivery" xml:space="preserve"><value>Açılan hediyeler avlanırken envanterine eklenir; biri geldiğinde oyun bir mesaj gösterir.</value></data>
   <data name="Events.GiftLocked" xml:space="preserve"><value>Kilitli</value></data>
   <data name="Events.GiftNext" xml:space="preserve"><value>Sıradaki</value></data>
@@ -160,11 +160,11 @@
   <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Noel Musu: Kırağı</value></data>
   <data name="Events.Animal.roe" xml:space="preserve"><value>Noel Karacası</value></data>
   <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Noel Karacası: Karlı ladin</value></data>
-  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Yaklaşık {0} dişi ren geyiğinden 1'i</value></data>
-  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Yaklaşık {0} kızıl tilkiden 1'i</value></data>
-  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Yaklaşık {0} vaşaktan 1'i</value></data>
-  <data name="Events.Rarity.moose" xml:space="preserve"><value>Yaklaşık {0} musdan 1'i</value></data>
-  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Yaklaşık {0} erkek karacadan 1'i</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Yaklaşık %{0} dişi ren geyiği</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Yaklaşık %{0} kızıl tilki</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Yaklaşık %{0} vaşak</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Yaklaşık %{0} mus</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Yaklaşık %{0} erkek karaca</value></data>
   <data name="Events.When" xml:space="preserve"><value>Av {0} ile {1} arasında başlayabilir.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Avlar şu saatlerde başlar: {0}.</value></data>
   <data name="Events.christmas.Dailies" xml:space="preserve"><value>Her gün yeni bir günlük görev. Noel sürerken her günlük görev bir Noel görevidir: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Etkinlik sırasında 10 farklı günde günlük görevi tamamla ve “Christmas 2026 Daily” kupasını kazan.</value></data>
@@ -175,10 +175,10 @@
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Mor</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Altın</value></data>
   <data name="Events.christmas.Rule" xml:space="preserve"><value>Hemmeldal'de Christmas Reindeer'ları tek başına ya da arkadaşlarınla avla. Her ren geyiği tüm topluluk için sayılır. Etkinlik bittiğinde verilecek topluluk ödüllerine hak kazanmak için {0} ren geyiğine ulaş.</value></data>
-  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Topluluk: {0} ren geyiği - sonraki seviyeye {1} kaldı</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Topluluk: {0} ren geyiği · sonraki seviyeye {1} kaldı</value></data>
   <data name="Events.christmas.Bring" xml:space="preserve"><value>Elinden geldiğince çok Noel ren geyiği avla!</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Skorun: {0} ren geyiği - hak kazanmak için {1} kaldı</value></data>
-  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} ren geyiği, +{2} em$, kupa</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Skorun: {0} ren geyiği · hak kazanmak için {1} kaldı</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. seviye ödülü: {1} ren geyiği, {2} em$, kupa</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} ren geyiği</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Etkinliğin mağaza ürünleri</value></data>
   <data name="Events.halloween.Ammo" xml:space="preserve"><value>Etkinliğin av alanlarında hayvanlar ele geçirilmiştir: üzerine saldırırlar ve normal mühimmat onları yalnızca sıyırır. Etkinliğin gümüş mühimmatını kullan. Orada başka bir mühimmatla tek bir isabet bile, gümüş işini bitirse de avı etik dışı (diskalifiye) yapar ve bu, küçük av dahil her ele geçirilmiş hayvan için geçerlidir. Etkinliğin postunu taşıyan koyot ve kara kuyruklu geyik de ele geçirilmiş sayılır: daha dayanıklı değildirler, ancak üzerlerinde yalnızca gümüşe izin verilir.</value></data>
@@ -2412,4 +2412,51 @@
   <data name="Card.Shadow" xml:space="preserve"><value>Metin gölgesi</value></data>
   <data name="Card.Drag" xml:space="preserve"><value>Kartı resmin üzerinde sürükleyin veya ok tuşlarıyla taşıyın.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kart kaydedilemedi veya indirilemedi. Lütfen tekrar dene.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Tüm şanslar</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Tüm {0} yarışma</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Tüm haritalar</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Tüm {0} hedef</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Etkinliğin haritalarında özel hayvanlar yaşar. Şans, o türdeki hayvanlar için geçerlidir.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Tüm etkinlik</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>{0} hediyede ayrıca bir topluluk hediyesi</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Topluluk hediyeleri</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} hedef tamam · gizle</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} hedef tamam · göster</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Yalnızca ulaşılan en yüksek kademe ödenir, kademelerin toplamı değil.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Süren yarışmalar</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Görev {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanya</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Etkinliğim</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>henüz yok</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Ren geyiği</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Domuz</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Av</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0}/{1} gün</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>elendi</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>{0} sonra biter</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>En nadir – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>İlk 3</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Hediyeler</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Şimdiki ödül</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Mağazada aç</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>eşya</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Şimdiki ödül: {0} em$ · yalnızca en yüksek kademe</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Şimdiki ödül: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Ayar</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Etkinliğin eşyaları, sürdüğü müddetçe.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Hayvanlar</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanya ve hediyeler</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Genel bakış</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Mağaza</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>Sonraki kademeye {0}</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Nerede avlanılır</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Gece yarısı</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Kuzey</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Kırağı</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Kraliyet</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Sıradan</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice tüyü</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Haritalarındaki tüm geyikleri değiştirir</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Haritalarındaki tüm karacaları değiştirir</value></data>
 </root>

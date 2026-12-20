@@ -55,8 +55,44 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
             ]));
     }
 
+    /// <summary>"events:christmas:full": the numbers of the real event (campaign levels 250 to 3,000 with 150 to 900 em$, 15 to qualify; presents 40 to 300 gm$, gifts at 600 to 3,000; mission 1301 with 30 objectives, 12 done; the facts' animals with their coats; the competitions with prizes and animals) for the window's screenshots.</summary>
+    static EventPanelData FullPanel(DateTimeOffset now)
+    {
+        var end = now.AddDays(22);
+        string[] hunters = ["Frostbite", "OldTom", "Snowshoe", "Ironside", "Moonshot", "Hollow", "RidgeRunner", "BigFoot", "Crowfeather", "SilverBullet"];
+        int[] counts = [88, 71, 60, 52, 47, 40, 33, 29, 24, 23];
+        var rows = hunters.Select((h, i) => new CampaignRow(i + 1, i == 9 ? "MockHunter" : h, i % 2 == 0 ? null : $"avatar-{i + 1}", counts[i])).ToArray();
+        int[] mins = [250, 600, 1200, 2000, 3000], ems = [150, 300, 450, 650, 900];
+        var tiers = Lanterns.Select((l, i) => new CampaignTier(i + 1, mins[i], ems[i], $"trophy-christmas-2026-campaign-{l}", 1480 >= mins[i])).ToArray();
+        var objectives = Enumerable.Range(1, 30).Select(n => new MissionObjective(n % 3 == 0 ? $"Harvest a Christmas Fox (coat {n})." : n % 3 == 1 ? $"Harvest a Christmas Reindeer with a {(n % 2 == 0 ? "Frost" : "Nordic")} coat ({n})." : $"Pick up {n} presents.", n <= 12)).ToArray();
+        MissionReward[] rewards =
+        [
+            new("gm", 20000, null, "20000 gm$", null), new("em", 375, null, "375 em$", null), new("item", null, 971, "Santa Hat", "item-971"), new("item", null, 383, "Holiday Sweater", "item-383"),
+            new("item", null, 581, "2× Holiday Mittens", "item-581"), new("trophy", null, null, "Christmas 2026 Mission", "trophy-christmas-2026-mission"),
+        ];
+        PresentType[] types = [new("Red", 40, 0), new("Green", 50, 0), new("Blue", 60, 0), new("Silver", 100, 0), new("Purple", 150, 0), new("Golden", 300, 10)];
+        (int Min, PresentItem[] Items)[] gifts = [(600, [new(383, "Holiday Sweater")]), (1200, [new(811, "Holiday Backpack")]), (2000, [new(521, "Holiday Tripod Stand")]), (3000, [new(1200, "Happy Camper Heated Tent")])];
+        var presents = new EventPresents(10, 14, true, 1440, types, [.. gifts.Select((g, i) => new PresentTier(i + 1, g.Min, 1440 >= g.Min, 1440 >= g.Min, g.Items))], []);
+        EventPrize[] Prizes(int first, string name) => [new(1, first, 0, $"trophy-{name}-gold"), new(2, first / 2, 0, $"trophy-{name}-silver"), new(3, first / 3, 0, $"trophy-{name}-bronze")];
+        EventCompetition Comp(long id, string name, bool running, int from, int until, string? animal, string metric, string order, int first, bool ended = false) => new(id, name, running, now.AddDays(from), now.AddDays(until),
+            ended ? new(2, "54.2") : running ? new(14, "30.5") : null, running || ended ? [new(1, "Frostbite", "avatar-2", "88.2"), new(2, "OldTom", "avatar-3", "71.9"), new(3, "Snowshoe", "avatar-5", "60.1")] : [], Prizes(first, "christmas-2026-competition"), animal, metric, order, ended);
+        EventCompetition[] competitions =
+        [
+            Comp(1000011, "Top Reindeer", true, -9, 31, "reindeer", "score", "highest", 600), Comp(1000012, "Top Fox", true, -9, 31, "fox-hearth", "score", "highest", 600),
+            Comp(1000013, "Moose of the Week: Heaviest", true, -2, 5, "moose", "weight", "highest", 450), Comp(1000014, "Moose of the Week: Highest Score", false, 5, 12, "moose", "score", "highest", 450),
+            Comp(1000015, "Moose of the Week: Longest Shot", false, 12, 19, "moose", "distance", "highest", 450), Comp(1000016, "Yule Cat", true, -9, 31, "yule-cat", "score", "highest", 450),
+            Comp(1000017, "Whitetail Week", false, 19, 26, null, "weight", "highest", 450), Comp(1000018, "Roe Deer Week", false, -9, -2, "roe-snowy-spruce", "weight", "highest", 450, ended: true),
+        ];
+        return new("christmas", "Christmas 2026", now.AddDays(-9), end,
+            [new(new(1301, "Christmas in Hemmeldal", "active", "Hunt the event's animals in Hemmeldal and bring the Christmas spirit to the lodge.", objectives, "", "", "", ""), 12, rewards)],
+            [new(971, "Santa Hat"), new(1176, "Holiday Beanie"), new(383, "Holiday Sweater"), new(1200, "Happy Camper Heated Tent")],
+            new(15, 23, true, 1480, tiers, new(10, rows), end), "event-christmas-banner", "event-christmas-background", presents,
+            competitions, Animals, new(6, 10, "Christmas 2026 Daily", "trophy-christmas-2026-daily"));
+    }
+
     static EventPanelData ChristmasPanel(string mock, DateTimeOffset now)
     {
+        if (mock == "events:christmas:full") return FullPanel(now);
         var (own, community, state) = mock switch { "events:christmas:qualified" => (12, 140, "active"), "events:christmas:all" => (14, 1100, "completed"), _ => (6, 140, "available") };
         var end = mock == "events:christmas:last" ? now.AddHours(6) : new(2027, 1, 10, 23, 0, 0, TimeSpan.Zero);
         string[] hunters = ["Frostbite", "OldTom", "Snowshoe", "Ironside", "Moonshot", "Hollow"];
@@ -85,7 +121,8 @@ public sealed class MockSeasonalEventsService(string? mock = null) : ISeasonalEv
     // the facts' christmas list (server/facts/facts.json events.christmas.animals)
     static readonly EventAnimal[] Animals =
     [
-        new("reindeer", 62, null, [5], null), new("clarice", 62, 90, [5], new(10, "female_reindeer")),
+        new("reindeer", 62, null, [5], null, [new("midnight", 60), new("nordic", 35), new("frost", 4), new("royal", 1)]),
+        new("clarice", 62, 90, [5], new(10, "female_reindeer"), [new("common", 55), new("midnight", 20), new("nordic", 15), new("clarice", 10)]),
         new("fox-hearth", 14, 87, [4, 5, 7, 8], new(2, "red_fox")), new("fox-evergreen", 14, 88, [4, 5, 7, 8], new(10, "red_fox")), new("fox-solstice", 14, 89, [4, 5, 7, 8], new(20, "red_fox")),
         new("yule-cat", 49, 14, [5], new(10, "lynx")), new("moose", 63, null, [5, 9], null), new("moose-rime", 63, 92, [5, 9], new(10, "moose")),
         new("roe", 64, null, [4, 5, 7], null), new("roe-snowy-spruce", 64, 94, [4, 5, 7], new(10, "roe_buck")),

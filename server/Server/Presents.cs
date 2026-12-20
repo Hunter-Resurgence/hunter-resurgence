@@ -194,7 +194,7 @@ public sealed partial class State
     /// <summary>The item's name in the language, without its parenthesis as the toast always had it.</summary>
     string ItemName(string? lang, JsonObject item, string english) => ItemTexts.Name(lang, item) is { } n ? Py.Str(n).Split(" (")[0] : english;
 
-    /// <summary>The panel's `presents` (null for an event without): `label`, `qualify`, `own` and `qualified` (the player's pickups), `community` (all accounts'), the `types` the connect places (`colour`, the `gm` and `em` a pickup
+    /// <summary>The panel's `presents` (null for an event without): `label`, `reserves` (where they are placed: the facts' list, else the event's reserves; empty for every reserve), `qualify`, `own` and `qualified` (the player's pickups), `community` (all accounts'), the `types` the connect places (`colour`, the `gm` and `em` a pickup
     /// pays, cheapest first) and the gift `tiers` (level, the divided `min`, the `items` with their names, `reached`, `given`: the player has had it).</summary>
     JsonObject? PresentsPanel(Db con, SeasonalEvent e)
     {
@@ -206,7 +206,7 @@ public sealed partial class State
             .ToDictionary(r => Convert.ToInt64(r[0], System.Globalization.CultureInfo.InvariantCulture), r => Convert.ToInt64(r[1], System.Globalization.CultureInfo.InvariantCulture));
         return new JsonObject
         {
-            ["label"] = p.Label, ["qualify"] = p.Qualify, ["own"] = own, ["qualified"] = own >= p.Qualify, ["community"] = community,
+            ["label"] = p.Label, ["reserves"] = new JsonArray([.. (p.Reserves ?? e.Reserves).Select(r => (JsonNode?)JsonValue.Create(r))]), ["qualify"] = p.Qualify, ["own"] = own, ["qualified"] = own >= p.Qualify, ["community"] = community,
             ["types"] = new JsonArray([.. p.Types.Values.Where(t => t.Count > 0).OrderBy(t => t.Gm).ThenBy(t => t.Type)
                 .Select(t => (JsonNode?)new JsonObject { ["colour"] = t.Colour, ["gm"] = t.Gm, ["em"] = t.Em })]),
             ["tiers"] = new JsonArray([.. p.Tiers.Select(t => (JsonNode?)new JsonObject
