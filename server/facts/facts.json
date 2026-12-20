@@ -1893,7 +1893,7 @@
     {"key": "roe", "species": 64, "reserves": [4, 5, 7]},
     {"key": "roe-snowy-spruce", "species": 64, "coat": 94, "reserves": [4, 5, 7], "rarity": {"one_in": 10, "of": "roe_buck"}}
   ], "missions": [1301], "items": [971, 973, 1196, 1197, 1198, 1199, 383, 581, 710, 1168, 974], "community": [], "mission_trophy": "Christmas 2026 Mission", "mission_items": {"Holiday Sweater": 383, "Holiday Mittens": 581, "Classicly Ugly Sweater": 1168, "Happy Camper Tent": 1194, "Trapper Tent": 1195, "Tripod Stand": 522},
-   "presents": {"label": "Christmas present", "qualify": 10,
+   "presents": {"label": "Christmas present", "qualify": 10, "reserves": "all",
     "types": {
      "1032": {"colour": "Green", "count": 100, "gm": 50},
      "1033": {"colour": "Blue", "count": 90, "gm": 60},
@@ -1902,10 +1902,10 @@
      "1036": {"colour": "Silver", "count": 100, "gm": 100},
      "1037": {"colour": "Golden", "alias": "gold", "count": 50, "gm": 300, "em": 10}},
     "tiers": [
-     {"level": 1, "min": 6000, "items": [383]},
-     {"level": 2, "min": 12000, "items": [811]},
-     {"level": 3, "min": 20000, "items": [521]},
-     {"level": 4, "min": 30000, "items": [1200]}]},
+     {"level": 1, "min": 60000, "items": [383]},
+     {"level": 2, "min": 120000, "items": [811]},
+     {"level": 3, "min": 200000, "items": [521]},
+     {"level": 4, "min": 300000, "items": [1200]}]},
    "campaign": {"species": 18, "coats": [0, 2, 5, 16, 83, 84, 85, 86, 90], "qualify": 15, "tiers": [
      {"level": 1, "min": 5000, "em": 150, "trophy_id": null, "name": "Christmas 2026 Campaign Turquoise", "image": "christmas_2026_campaign_turquoise"},
      {"level": 2, "min": 12000, "em": 300, "trophy_id": null, "name": "Christmas 2026 Campaign Hematite", "image": "christmas_2026_campaign_hematite"},

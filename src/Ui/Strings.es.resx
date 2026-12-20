@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} piezas</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Cada pieza se juzga según la munición permitida para su propia especie.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>¡Encuentra los regalos!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Hay regalos por las reservas del evento. Recoge uno y paga al instante, según su color.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Hay regalos por todos los mapas. Recoge uno y paga al instante, según su color.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Comunidad: {0} regalos encontrados - faltan {1} para el siguiente regalo</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>¡Todos los regalos están desbloqueados!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Tus regalos: {0} de {1} - faltan {2} para compartir los regalos</value></data>

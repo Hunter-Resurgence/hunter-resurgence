@@ -251,7 +251,7 @@ public sealed class Store
             id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, account_id INTEGER REFERENCES accounts (id) ON DELETE CASCADE, recipients INTEGER NOT NULL, text TEXT NOT NULL);
         """;
 
-    // the host's multiplayer bans (#937, docs/server.md#the-hosts-bans): `host_id` banned `banned_id` from its games (the in-game Ban button, User/ban_player) at `ts`. Like friends, no foreign keys:
+    // the host's multiplayer bans (#937, docs/server/multiplayer.md#the-hosts-bans): `host_id` banned `banned_id` from its games (the in-game Ban button, User/ban_player) at `ts`. Like friends, no foreign keys:
     // DeleteAccount drops both directions, Restorer.Adopt moves both, and the reads join accounts.
     const string HostBans = """
         CREATE TABLE IF NOT EXISTS host_bans (
@@ -281,7 +281,7 @@ public sealed class Store
             account_id INTEGER NOT NULL, day INTEGER NOT NULL, reads INTEGER NOT NULL, peak INTEGER NOT NULL, PRIMARY KEY (account_id, day)) WITHOUT ROWID;
         """;
 
-    // the launchers' device keys of an account (#1761, docs/server.md#device-key): the RFC 7638 thumbprint of a key, its kind (`tpm`, `soft`) and its first and last use, purged <see cref="DeviceKeys.DeviceDays"/> days after the last one.
+    // the launchers' device keys of an account (#1761, docs/server/sign-in.md#device-key): the RFC 7638 thumbprint of a key, its kind (`tpm`, `soft`) and its first and last use, purged <see cref="DeviceKeys.DeviceDays"/> days after the last one.
     // No foreign key, like `read_days`: DeleteAccount drops the rows and Restorer.Adopt moves them
     const string DevicesTable = """
         CREATE TABLE IF NOT EXISTS devices (

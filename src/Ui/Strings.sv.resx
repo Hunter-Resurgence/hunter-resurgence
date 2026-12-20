@@ -135,7 +135,7 @@
   <data name="Events.Count" xml:space="preserve"><value>{0} fällningar</value></data>
   <data name="Events.Ammo" xml:space="preserve"><value>Varje fällning bedöms efter den ammunition som är tillåten för arten.</value></data>
   <data name="Events.PresentsTitle" xml:space="preserve"><value>Hitta presenterna!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Presenter ligger utspridda på eventets reservat. Plocka upp ett så betalar det direkt, efter färg.</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Presenter ligger utspridda på alla kartor. Plocka upp ett så betalar det direkt, efter färg.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} presenter hittade - {1} kvar till nästa present</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Alla presenter är upplåsta!</value></data>
   <data name="Events.PresentsOwn" xml:space="preserve"><value>Dina presenter: {0} av {1} - {2} till för att få del av presenterna</value></data>
