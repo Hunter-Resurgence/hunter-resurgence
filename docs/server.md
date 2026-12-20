@@ -573,7 +573,7 @@ A creature is only ever put on a density map the game ships for that reserve (a 
 
 ### Presents
 
-The presents of an event (#1977) are the gift boxes lying on the event's reserves: the install's collectables 1032 Green, 1033 Blue, 1034 Red, 1035 Purple, 1036 Silver and 1037 Golden. They are the facts file's `events.<name>.presents` (`label`, `qualify`, `types`, `tiers`, `reserves`; a file that breaks its shape is refused at start), which Christmas 2026 has:
+The presents of an event (#1977) are the gift boxes lying on the reserves the facts name (Christmas 2026: every one; the `Events.PresentsRule` text says "every map" and assumes `"all"`): the install's collectables 1032 Green, 1033 Blue, 1034 Red, 1035 Purple, 1036 Silver and 1037 Golden. They are the facts file's `events.<name>.presents` (`label`, `qualify`, `types`, `tiers`, `reserves`; a file that breaks its shape is refused at start), which Christmas 2026 has:
 
 | Colour (collectable) | Spawn count | Pays |
 |---|---|---|

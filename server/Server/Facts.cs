@@ -525,8 +525,8 @@ public sealed class Facts
         {
             null => null,
             JsonValue v when v.GetValueKind() == System.Text.Json.JsonValueKind.String && Py.Str(v) == "all" => [],
-            JsonArray a when a.Count > 0 && a.All(Count) => [.. a.Select(n => (int)Py.L(n))],
-            _ => throw new InvalidDataException($"{at}.reserves: \"all\" or a non-empty list of reserve numbers"),
+            JsonArray a when a.Count > 0 && a.All(n => Count(n) && Py.L(n) < 100) => [.. a.Select(n => (int)Py.L(n))],
+            _ => throw new InvalidDataException($"{at}.reserves: \"all\" or a non-empty list of reserve numbers below 100"),
         };
         return new(Py.Str(p["label"]), read, Py.L(p["qualify"]), read2, reserves);
     }

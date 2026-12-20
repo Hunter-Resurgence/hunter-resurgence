@@ -435,6 +435,8 @@ public class PresentsTests : StateTestBase
     [InlineData("\"every\"")]
     [InlineData("[]")]
     [InlineData("[-1]")]
+    [InlineData("[100]")]
+    [InlineData("[4294967299]")]
     [InlineData("3")]
     public void TestAFactsFileWithABadPresentsReservesShapeIsRefused(string reserves) =>
         Assert.Throws<InvalidDataException>(() => PresentsOn(reserves));
