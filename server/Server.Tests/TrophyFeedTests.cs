@@ -41,10 +41,11 @@ public class TrophyFeedTests : SeasonTestBase
         return image.Encode(SKEncodedImageFormat.Jpeg, 90).ToArray();
     }
 
-    void Feed(int delay = 15, int top = 100)
+    void Feed(int delay = 15, int top = 100, bool rare = true)
     {
+        state.TrophyLoopOff = true;  // the loop of this test's own server would otherwise post on its 5 s real-time tick, on this clock: a load that stretches a test past 5 s made it a second poster
         state.Clock = () => clock;
-        state.TrophyFeed = new(Hook, delay, top);
+        state.TrophyFeed = new(Hook, delay, top, rare);
         state.TrophyHttp = new HttpClient(hook);
     }
 
@@ -489,9 +490,7 @@ public class TrophyFeedTests : SeasonTestBase
     [InlineData(25, false, "board", "Rare coat")]
     public async Task TopZeroAndRareFalseTurnOneRuleOffEach(int top, bool rare, string posts, string never)
     {
-        state.Clock = () => clock;
-        state.TrophyFeed = new(Hook, 15, top, rare);
-        state.TrophyHttp = new HttpClient(hook);
+        Feed(top: top, rare: rare);
         Hunter(20, 1, Deer, "50.0000", coat: 2);  // albino, first of the board
         Shot(20, 1);
         await Drain();
@@ -503,9 +502,7 @@ public class TrophyFeedTests : SeasonTestBase
     [Fact]
     public async Task BothRulesOffPostNothing()
     {
-        state.Clock = () => clock;
-        state.TrophyFeed = new(Hook, 15, 0, false);
-        state.TrophyHttp = new HttpClient(hook);
+        Feed(top: 0, rare: false);
         Hunter(20, 1, Deer, "50.0000", coat: 2);
         Shot(20, 1);
         await Drain();
