@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>El servidor de la comunidad lo llevan voluntarios. No hay soporte oficial ni sistema de tickets: los jugadores y quienes llevan el servidor responden cuando pueden.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Dónde conseguir ayuda</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: pregunta en #🆘-help, o avisa de un fallo con una publicación en el foro #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>En el lanzador, abre {0} y luego {1}. Crea un zip con los registros y los ajustes del juego y algunos datos de tu PC. De los registros se quitan contraseñas y tokens; el volcado de fallo, si Windows hizo uno, se añade tal cual. Primero ves la lista y luego guardas el zip en Descargas o lo envías al servidor de la comunidad, que te da una referencia para citar.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>En el lanzador, abre {0} y luego {1}. Crea un zip con los registros y los ajustes del juego y algunos datos de tu PC. De los registros se quitan contraseñas y tokens; el volcado de fallo, si Windows hizo uno, se añade tal cual. El zip se envía enseguida al servidor de la comunidad, que te da una referencia para citar; también puedes guardar una copia en Descargas.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: también puedes abrir una incidencia con un fallo o una idea en el gestor de incidencias del proyecto. No es una ventanilla de soporte.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>¿Preguntas sobre tu copia de seguridad o tu cuenta? Pregunta en Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>El informe contiene estos archivos:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Estos no se pudieron leer y se han omitido:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Guardar</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Enviar</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Enviando…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Guardado como {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Enviado.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>No has iniciado sesión. Inicia sesión de nuevo e inténtalo otra vez.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>El servidor comunitario no aceptó el informe.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>El informe es demasiado grande para enviarlo. Guárdalo en su lugar.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Ya hay un informe en camino, o enviaste diez en las últimas 24 horas. Inténtalo más tarde.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Ya hay un informe en camino, o enviaste 10 en las últimas 24 horas. Inténtalo más tarde.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>El servidor comunitario no tiene espacio para informes ahora mismo. Guarda el informe en su lugar.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>No se pudo guardar el informe en Descargas. Envíalo en su lugar.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>No se pudo conectar con el servidor comunitario. Inténtalo de nuevo o guarda el informe en su lugar.</value></data>

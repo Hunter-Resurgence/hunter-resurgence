@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Serwer społeczności prowadzą wolontariusze. Nie ma oficjalnego wsparcia ani systemu zgłoszeń: gracze i osoby prowadzące serwer odpowiadają, gdy mogą.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Gdzie uzyskać pomoc</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: zapytaj na #🆘-help albo zgłoś błąd wpisem na forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>W launcherze otwórz {0}, a potem {1}. Powstaje zip z logami i ustawieniami gry oraz kilkoma informacjami o Twoim komputerze. Z logów usuwane są hasła i tokeny; zrzut awarii, jeśli Windows go utworzył, jest dodawany bez zmian. Najpierw widzisz listę, potem zapisujesz zip w Pobranych albo wysyłasz go na serwer społeczności, który daje Ci numer referencyjny do podania.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>W launcherze otwórz {0}, a potem {1}. Powstaje zip z logami i ustawieniami gry oraz kilkoma informacjami o Twoim komputerze. Z logów usuwane są hasła i tokeny; zrzut awarii, jeśli Windows go utworzył, jest dodawany bez zmian. Zip jest od razu wysyłany na serwer społeczności, który daje Ci numer referencyjny do podania; kopię możesz też zapisać w Pobranych.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: błąd lub pomysł możesz też zgłosić w trackerze issue projektu. To nie jest punkt wsparcia.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Pytania o kopię zapasową lub konto? Zapytaj na Discordzie</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Raport zawiera te pliki:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Tych plików nie udało się odczytać i zostały pominięte:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Zapisz</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Wyślij</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Wysyłanie…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Zapisano jako {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Wysłano.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nie jesteś zalogowany. Zaloguj się ponownie i spróbuj jeszcze raz.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Serwer społeczności nie przyjął raportu.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raport jest za duży, by go wysłać. Zapisz go zamiast tego.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Jeden raport jest już w drodze albo w ciągu ostatnich 24 godzin wysłano dziesięć. Spróbuj później.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Jeden raport jest już w drodze albo w ciągu ostatnich 24 godzin wysłano 10. Spróbuj później.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Serwer społeczności nie ma teraz miejsca na raporty. Zapisz raport zamiast tego.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Nie udało się zapisać raportu w Pobranych. Wyślij go zamiast tego.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Nie można połączyć się z serwerem społeczności. Spróbuj ponownie lub zapisz raport zamiast tego.</value></data>

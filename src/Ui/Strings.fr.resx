@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Le serveur communautaire est tenu par des bénévoles. Il n'y a ni support officiel ni système de tickets : les joueurs et les personnes qui gèrent le serveur répondent quand ils le peuvent.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Où obtenir de l'aide</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0} : posez votre question dans #🆘-help, ou signalez un bogue par un message dans le forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Dans le launcher, ouvrez {0}, puis {1}. Cela crée un zip des journaux et des réglages du jeu et de quelques informations sur votre PC. Les mots de passe et les jetons sont retirés des journaux ; un fichier de plantage, si Windows en a créé un, est ajouté tel quel. Vous voyez d'abord la liste, puis vous enregistrez le zip dans Téléchargements ou vous l'envoyez au serveur communautaire, qui vous donne une référence à citer.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Dans le launcher, ouvrez {0}, puis {1}. Cela crée un zip des journaux et des réglages du jeu et de quelques informations sur votre PC. Les mots de passe et les jetons sont retirés des journaux ; un fichier de plantage, si Windows en a créé un, est ajouté tel quel. Le zip est envoyé tout de suite au serveur communautaire, qui vous donne une référence à citer ; vous pouvez aussi en enregistrer une copie dans Téléchargements.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0} : vous pouvez aussi signaler un bogue ou une idée dans le suivi d'issues du projet. Ce n'est pas un guichet de support.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Des questions sur votre sauvegarde ou votre compte ? Demandez sur Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Le rapport contient ces fichiers :</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Ceux-ci n'ont pas pu être lus et sont absents :</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Enregistrer</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Envoyer</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Envoi…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Enregistré sous {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Envoyé.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Vous n'êtes pas connecté. Reconnectez-vous et réessayez.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Le serveur communautaire n'a pas accepté le rapport.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Le rapport est trop volumineux pour être envoyé. Enregistrez-le plutôt.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Un rapport est déjà en cours d'envoi, ou vous en avez envoyé dix au cours des dernières 24 heures. Réessayez plus tard.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Un rapport est déjà en cours d'envoi, ou vous en avez envoyé 10 au cours des dernières 24 heures. Réessayez plus tard.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Le serveur communautaire n'a pas de place pour des rapports en ce moment. Enregistrez plutôt le rapport.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Le rapport n'a pas pu être enregistré dans Téléchargements. Envoyez-le plutôt.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Le serveur communautaire est injoignable. Réessayez, ou enregistrez plutôt le rapport.</value></data>

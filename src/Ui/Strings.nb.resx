@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Fellesskapsserveren drives av frivillige. Det finnes ingen offisiell support og intet billettsystem: spillere og de som driver serveren svarer når de kan.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Hvor du får hjelp</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: spør i #🆘-help, eller meld fra om en feil med et innlegg i forumet #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Åpne {0} i starteren og deretter {1}. Det lager en zip med spillets logger og innstillinger og noen opplysninger om PC-en din. Passord og tokens fjernes fra loggene; en krasjdump, hvis Windows lagde en, legges ved uendret. Du ser listen først og lagrer så zip-filen i Nedlastinger eller sender den til fellesskapsserveren, som gir deg en referanse du kan oppgi.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Åpne {0} i starteren og deretter {1}. Det lager en zip med spillets logger og innstillinger og noen opplysninger om PC-en din. Passord og tokens fjernes fra loggene; en krasjdump, hvis Windows lagde en, legges ved uendret. Zip-filen sendes med en gang til fellesskapsserveren, som gir deg en referanse du kan oppgi; du kan også lagre en kopi i Nedlastinger.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: du kan også melde fra om en feil eller en idé i prosjektets issue-tracker. Det er ikke en supportskranke.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Spørsmål om sikkerhetskopien eller kontoen din? Spør på Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten inneholder disse filene:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Disse kunne ikke leses og er utelatt:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Lagre</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Send</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Sender…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Lagret som {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Sendt.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Du er ikke logget inn. Logg inn på nytt og prøv igjen.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Fellesskapsserveren godtok ikke rapporten.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapporten er for stor til å sendes. Lagre den i stedet.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>En rapport er allerede på vei, eller du har sendt ti de siste 24 timene. Prøv igjen senere.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>En rapport er allerede på vei, eller du har sendt 10 de siste 24 timene. Prøv igjen senere.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Fellesskapsserveren har ikke plass til rapporter akkurat nå. Lagre rapporten i stedet.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Rapporten kunne ikke lagres i Nedlastinger. Send den i stedet.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Fellesskapsserveren kunne ikke nås. Prøv igjen, eller lagre rapporten i stedet.</value></data>

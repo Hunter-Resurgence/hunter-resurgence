@@ -250,7 +250,7 @@ public static class AccountApi
             .WithName("AccountReport").WithSummary("Send a problem report: the zip as the body, header `X-Report-Trigger`")
             .WithDescription("The launcher's problem report (a zip of at most 6 MiB) from the signed-in player (`hr_session` cookie, header `X-Requested-With`). `X-Report-Trigger` is `manual`, `short`, `exitcode`, `nowindow` or `patch`. "
                              + "`200` `{reference}` (`p<account>-<8 hex>`; the same zip twice is one report); `401` not signed in; `400` a trigger that is none of those or a body that is no zip; `413` over 6 MiB; "
-                             + "`429` a report of the account is being received, or it sent 10 in the last 24 h; `507` the data disk has less than `upload_min_free_bytes` free. Kept 30 days for the operator; removed by `POST /account/delete`.")
+                             + "`429` a report of the account is being received, or it sent 10 in the last 24 h (`manual` reports and automatic ones are counted apart); `507` the data disk has less than `upload_min_free_bytes` free. Kept 30 days for the operator; removed by `POST /account/delete`.")
             .Produces(200, contentType: "application/json");
 
         group.MapPost("/buy", async (HttpContext ctx) =>

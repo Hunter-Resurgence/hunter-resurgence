@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>O servidor da comunidade é gerido por voluntários. Não há suporte oficial nem sistema de tickets: os jogadores e quem gere o servidor respondem quando podem.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Onde obter ajuda</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: pergunte em #🆘-help ou comunique um erro com uma publicação no fórum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>No lançador, abra {0} e depois {1}. Cria um zip com os registos e as definições do jogo e alguns dados do seu PC. As palavras-passe e os tokens são retirados dos registos; o ficheiro de falha, se o Windows criou um, é acrescentado tal como está. Vê primeiro a lista e depois guarda o zip em Transferências ou envia-o ao servidor da comunidade, que lhe dá uma referência para citar.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>No lançador, abra {0} e depois {1}. Cria um zip com os registos e as definições do jogo e alguns dados do seu PC. As palavras-passe e os tokens são retirados dos registos; o ficheiro de falha, se o Windows criou um, é acrescentado tal como está. O zip é enviado logo ao servidor da comunidade, que lhe dá uma referência para citar; também pode guardar uma cópia em Transferências.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: também pode registar um erro ou uma ideia no gestor de issues do projeto. Não é um balcão de suporte.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Dúvidas sobre a sua cópia de segurança ou conta? Pergunte no Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>O relatório contém estes ficheiros:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Estes não puderam ser lidos e ficaram de fora:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Guardar</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Enviar</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>A enviar…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Guardado como {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Enviado.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Não tem sessão iniciada. Inicie sessão novamente e tente outra vez.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>O servidor da comunidade não aceitou o relatório.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>O relatório é demasiado grande para ser enviado. Guarde-o em vez disso.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Já está um relatório a caminho, ou enviou dez nas últimas 24 horas. Tente novamente mais tarde.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Já está um relatório a caminho, ou enviou 10 nas últimas 24 horas. Tente novamente mais tarde.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>O servidor da comunidade não tem espaço para relatórios neste momento. Guarde o relatório em vez disso.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Não foi possível guardar o relatório em Transferências. Envie-o em vez disso.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Não foi possível contactar o servidor da comunidade. Tente novamente ou guarde o relatório em vez disso.</value></data>

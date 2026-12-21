@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Serverul comunității este administrat de voluntari. Nu există suport oficial și nici sistem de tichete: jucătorii și cei care administrează serverul răspund când pot.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Unde primești ajutor</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: întreabă pe #🆘-help sau raportează o eroare printr-o postare pe forumul #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>În launcher deschide {0}, apoi {1}. Se creează un zip cu jurnalele și setările jocului și câteva date despre PC-ul tău. Parolele și token-urile sunt scoase din jurnale; un dump de blocare, dacă Windows a făcut unul, este adăugat așa cum este. Vezi întâi lista, apoi salvezi zip-ul în Descărcări sau îl trimiți serverului comunității, care îți dă o referință de menționat.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>În launcher deschide {0}, apoi {1}. Se creează un zip cu jurnalele și setările jocului și câteva date despre PC-ul tău. Parolele și token-urile sunt scoase din jurnale; un dump de blocare, dacă Windows a făcut unul, este adăugat așa cum este. Zip-ul este trimis imediat serverului comunității, care îți dă o referință de menționat; poți salva și o copie în Descărcări.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: poți raporta o eroare sau o idee și în trackerul de issue-uri al proiectului. Nu este un ghișeu de suport.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Întrebări despre backup sau cont? Întreabă pe Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Raportul conține aceste fișiere:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Acestea nu au putut fi citite și au fost omise:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Salvează</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Trimite</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Se trimite…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Salvat ca {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Trimis.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nu sunteți autentificat. Autentificați-vă din nou și încercați încă o dată.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Serverul comunității nu a acceptat raportul.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raportul este prea mare pentru a fi trimis. Salvați-l în schimb.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Un raport este deja în curs de trimitere sau ați trimis zece în ultimele 24 de ore. Încercați mai târziu.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Un raport este deja în curs de trimitere sau ați trimis 10 în ultimele 24 de ore. Încercați mai târziu.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Serverul comunității nu are loc pentru rapoarte în acest moment. Salvați raportul în schimb.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Raportul nu a putut fi salvat în Descărcări. Trimiteți-l în schimb.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Serverul comunității nu a putut fi contactat. Încercați din nou sau salvați raportul în schimb.</value></data>
