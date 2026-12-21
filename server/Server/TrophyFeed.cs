@@ -165,7 +165,7 @@ public sealed partial class State
         {
             try
             {
-                using var reply = await (TrophyHttp ?? Alerts.Shared).DeleteAsync($"{feed.Webhook.TrimEnd('/')}/messages/{message}");
+                using var reply = await (TrophyHttp ?? Alerts.Shared).DeleteAsync(MessageUrl(feed.Webhook, message));
                 var code = (int)reply.StatusCode;
                 var body = reply.IsSuccessStatusCode ? "" : await reply.Content.ReadAsStringAsync();
                 var discord = body.Length == 0 ? null : TryParseCode(body);
@@ -265,6 +265,14 @@ public sealed partial class State
         return true;
     }
 
+    /// <summary>The webhook's message `message`, keeping the webhook's query (`thread_id`): a bare suffix after the query would hit the webhook itself.</summary>
+    internal static string MessageUrl(string webhook, string message)
+    {
+        var url = new UriBuilder(webhook);
+        url.Path = url.Path.TrimEnd('/') + "/messages/" + message;
+        return url.Uri.ToString();
+    }
+
     /// <summary>Puts the owner's clickable mention in place of his handle. An edit never notifies, and allowing his id makes Discord carry the user in the message,
     /// so no reader sees "@unknown-user" (#2084). A failure keeps the plain-handle post.</summary>
     async Task MentionAsync(TrophyFeedConfig feed, string message, TrophyPost post, string discord)
@@ -277,7 +285,7 @@ public sealed partial class State
         };
         try
         {
-            using var reply = await (TrophyHttp ?? Alerts.Shared).PatchAsync($"{feed.Webhook.TrimEnd('/')}/messages/{message}", new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
+            using var reply = await (TrophyHttp ?? Alerts.Shared).PatchAsync(MessageUrl(feed.Webhook, message), new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
             if (!reply.IsSuccessStatusCode) Console.Error.WriteLine($"trophy feed: the mention edit was refused ({(int)reply.StatusCode}); the post keeps the handle");
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Console.Error.WriteLine($"trophy feed: the mention edit failed ({e.GetType().Name}); the post keeps the handle"); }

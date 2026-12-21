@@ -175,6 +175,13 @@ public class TrophyFeedTests : SeasonTestBase
         con.Exec("INSERT INTO discord_links (account_id, discord_id, access_token, refresh_token, expires_ts, pushed_score, linked_ts) VALUES ($a, ?, 'a', 'r', 0, NULL, 0)", discord);
     }
 
+    // a message's edit and delete go to the message, also on a webhook that posts into a thread (its query kept)
+    [Theory]
+    [InlineData("https://discord.com/api/webhooks/1/t", "https://discord.com/api/webhooks/1/t/messages/9")]
+    [InlineData("https://discord.com/api/webhooks/1/t/", "https://discord.com/api/webhooks/1/t/messages/9")]
+    [InlineData("https://discord.com/api/webhooks/1/t?thread_id=5", "https://discord.com/api/webhooks/1/t/messages/9?thread_id=5")]
+    public void AMessageUrlKeepsTheWebhooksQuery(string webhook, string url) => Assert.Equal(url, State.MessageUrl(webhook, "9"));
+
     [Fact]
     // a linked hunter's handle becomes his clickable mention by an edit (edits never notify), which lets only him be mentioned; an unlinked one keeps his handle
     public async Task ALinkedUserGetsHisMentionByAnEditAndNoPostEverPings()
