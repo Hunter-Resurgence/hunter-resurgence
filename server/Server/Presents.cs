@@ -49,7 +49,12 @@ public sealed partial class State
         if (PresentHuntOf(con, eventId) is not { } hunt || con.Scalar("SELECT event FROM present_hunts WHERE account_id = $a AND hunt = ?", hunt) is not string key
             || HuntEventSent(con, eventId) != PresentName(key) || facts.PresentsOf(PresentName(key)) is not { } p
             || !p.Types.TryGetValue(type, out var present) || present.Count == 0)
+        {  // this hunt cannot pay it, but a resend of an already paid pickup (a reconnect into a hunt without presents) gets the reward text too
+            if (HuntEventSent(con, eventId) is { Length: > 0 } sent && facts.PresentsOf(sent) is { } q && q.Types.GetValueOrDefault(type) is { } paid
+                && con.Scalar("SELECT 1 FROM present_pickups WHERE account_id = $a AND collectable = ? AND event LIKE ?", PickupKey(e, type), sent + "@%") is not null)
+                SayReward(con, e, updates, paid);
             return;
+        }
         if (con.Exec("INSERT OR IGNORE INTO present_pickups (account_id, hunt, collectable, event, type, event_id) VALUES ($a, ?, ?, ?, ?, ?)",
                      hunt, PickupKey(e, type), key, type, eventId) == 0)
         {  // a resend of a paid pickup (this hunt or another): pays nothing, but its update 7 says the reward too

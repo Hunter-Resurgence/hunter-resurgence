@@ -182,7 +182,12 @@ public class PresentsTests : StateTestBase
         Assert.Equal("60 gm$ et 2 em$", Shown(Hb(ME, Pickup(1, 1037)), 1));  // a golden one: update 7 says the reward, not points
         state.NoteLanguage(ME, "en_US");
         Assert.Equal("10 gm$", Shown(Hb(ME, Pickup(2, 1032)), 2));
-        Assert.Equal("10 gm$", Shown(Hb(ME, Pickup(2, 1032)), 2));  // the same pickup resent: no second payment, the same text
+        var gm = Gm(ME);
+        var resent = Hb(ME, Pickup(2, 1032));  // the same pickup resent: the same text, no second payment, no second toast
+        Assert.Equal("10 gm$", Shown(resent, 2));
+        Assert.Equal(gm, Gm(ME));
+        Assert.DoesNotContain(resent, u => (long)u!["update"]! == 15);
+        Assert.DoesNotContain("present:", Toasts(ME));  // the toast of the first payment came with that reply; a resend queues none
         var antler = Shown(Hb(ME, O("""{"event": 36, "collectable_id": 3, "species_id": 0, "antlers_score_percentage": 0.5}""")), 3);
         Assert.True(double.TryParse(antler, System.Globalization.CultureInfo.InvariantCulture, out _), antler);
     }
@@ -252,6 +257,24 @@ public class PresentsTests : StateTestBase
         Assert.Equal(1L, (long)state.EventPanel(ME)!["presents"]!["own"]!);
 
         long Hunts() { using var con = state.Store.Open(ME); return (long)con.Scalar("SELECT COUNT(*) FROM present_hunts WHERE account_id = $a")!; }
+    }
+
+    [Fact]
+    public void TestAResentPickupInAHuntWithoutPresentsGetsTheRewardTextAndPaysNothing()
+    {
+        state = New();
+        state.ConnectReply(ME);
+        Hb(ME, Pickup(1, 1032));
+        var gm = Gm(ME);
+        state = New(reserves: [2]);  // the reserve the presents do not cover: the next hunt is not placed
+        var now = state.Clock();
+        state.Clock = () => now + 600;
+        state.ConnectReply(ME);
+        var resent = Hb(ME, Pickup(1, 1032));
+        Assert.Equal("10 gm$", (string)resent.Single(u => (long)u!["update"]! == 7)!["score"]!);
+        Assert.Equal(gm, Gm(ME));
+        Assert.DoesNotContain(resent, u => (long)u!["update"]! == 15);
+        Assert.DoesNotContain("present:", Toasts(ME));  // the toast of the first payment came with that reply; a resend queues none
     }
 
     [Fact]
