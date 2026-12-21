@@ -10,19 +10,19 @@ public static class PlayerRows
     /// <summary>The tables <see cref="ClearModel"/> empties.</summary>
     public static readonly string[] ModelTables = ["items", "purchases", "wallet", "skills", "profile", "statistics", "achievements", "trophies", "lodges", "extras", "loadouts", "missions", "mission_prefs", "challenges"];
 
-    /// <summary>The shared tables that record what an account was given and is made again by a restore: `mission_rewards` (#1356) and `event_prizes` (#962) go with the items, wallet and trophies they gave, so a completion after the restore gives them once more.
-    /// Except `event_prizes` when <see cref="ClearModel"/> keeps the wallet: its em$ are still in it.</summary>
-    static readonly string[] GivenTables = ["mission_rewards", "event_prizes"];
+    /// <summary>The shared tables that record what an account was given and is made again by a restore: `mission_rewards` (#1356), `event_prizes` (#962) and `present_prizes` (#1977) go with the items, wallet and trophies they gave, so a completion after the restore gives them once more.
+    /// Except, when <see cref="ClearModel"/> keeps the wallet, `event_prizes` (its em$ are still in it) and the `present_prizes` rows that paid gm$ (a gift paid back as gm$ must not be paid twice; one given as items is given again, as the items are).</summary>
+    static readonly string[] GivenTables = ["mission_rewards", "event_prizes", "present_prizes"];
 
     /// <summary>Delete the account's profile rows (<see cref="ModelTables"/>: items, wallet, skills, profile, statistics, achievements, trophies,
     /// lodges, extras, loadouts, missions, challenges, and what was recorded as given: <see cref="GivenTables"/>) before a restore writes them again. keepPrizes: the caller keeps the wallet (writes it again), so
-    /// `event_prizes` stays: the em$ it paid are in that wallet, and a second `admin event-prizes --apply` must not pay them again (it gives back a missing trophy only). Hunt history (events, expeditions, kills, harvests, photos,
-    /// messages, pending) and restore_audit stay, and so do the days of daily missions completed here (the calendar and streak are made again).</summary>
+    /// `event_prizes` stays: the em$ it paid are in that wallet, and a second `admin event-prizes --apply` must not pay them again (it gives back a missing trophy only); so do the `present_prizes` rows that paid gm$. Hunt history (events, expeditions, kills, harvests, photos,
+    /// messages, pending) and restore_audit stay, and so do the days of daily missions completed here and the days counted for an event (the calendar and streak are made again).</summary>
     public static void ClearModel(Db con, bool keepPrizes = false)
     {
         foreach (var table in ModelTables.Concat(keepPrizes ? GivenTables.Where(t => t != "event_prizes") : GivenTables))
-            con.Exec($"DELETE FROM {table} WHERE account_id = $a");
-        con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days')) WHERE account_id = $a");
+            con.Exec($"DELETE FROM {table} WHERE account_id = $a" + (keepPrizes && table == "present_prizes" ? " AND gm = 0" : ""));
+        con.Exec("UPDATE daily_missions SET body = json_object('days', json_extract(body, '$.days'), 'events', json_extract(body, '$.events')) WHERE account_id = $a");
     }
 
     /// <summary>guid comes from the zip; the client sees it as is. metadata carries anything else the item row has.</summary>
@@ -132,6 +132,16 @@ public static class PlayerRows
         con.Rows("SELECT body FROM extras WHERE account_id = $a AND path LIKE 'Public!_user!_expedition%' ESCAPE '!'")
             .Select(r => (JsonNode.Parse((string)r[0]) as JsonObject)?["kills"] as JsonArray).OfType<JsonArray>().SelectMany(k => k).OfType<JsonObject>()
             .FirstOrDefault(k => Py.IsNum(k["id"]) && Py.L(k["id"]) == killId);
+
+    /// <summary>Which of the kills `ids` a saved hunt (`Public_user/expedition`) lists: read in SQLite (`json_each`), none of the bodies is parsed or held here.</summary>
+    public static HashSet<long> RestoredKillIds(Db con, IEnumerable<long> ids)
+    {
+        var wanted = ids.ToList();
+        // what <see cref="RestoredKill"/> accepts: `kills` an array, an entry an object, its `id` a number (a string id, or an entry that is no object, is not a kill); CASE does not evaluate the branch it does not take
+        return wanted.Count == 0 ? [] : con.Rows("SELECT DISTINCT kid FROM (SELECT CASE WHEN k.type = 'object' AND json_type(k.value, '$.id') IN ('integer', 'real') THEN CAST(json_extract(k.value, '$.id') AS INTEGER) END AS kid"
+                                                 + " FROM extras e, json_each(e.body, '$.kills') k WHERE e.account_id = $a AND e.path LIKE 'Public!_user!_expedition%' ESCAPE '!' AND json_valid(e.body) AND json_type(e.body, '$.kills') = 'array')"
+                                                 + $" WHERE kid IN ({string.Join(',', wanted)})").Select(r => (long)r[0]).ToHashSet();
+    }
 
     /// <summary>The saved hunt (`Public_user/expedition`, with its `expedition.id`) that lists the shed antler `antlerId` as an `antler_collectables` entry; null when no saved hunt has it.</summary>
     public static JsonObject? RestoredAntlerHunt(Db con, long antlerId) =>

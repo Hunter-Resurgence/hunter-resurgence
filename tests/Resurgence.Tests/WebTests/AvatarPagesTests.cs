@@ -98,7 +98,7 @@ public sealed class AvatarPagesTests : UiContext
         Services.GetRequiredService<HostMode>().Live = true;
         var cut = Render<Settings>();
         cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("button.pick").Count));
-        Assert.Equal(["Avatar", "Name", "Multiplayer bans", "Profile settings"], cut.FindAll("nav.menu li a").Select(a => a.TextContent.Trim()));
+        Assert.Equal(["Avatar", "Name", "Multiplayer bans", "Profile settings", "Signed-in devices"], cut.FindAll("nav.menu li a").Select(a => a.TextContent.Trim()));
         Assert.Equal(Imported, cut.Find(".cur img").GetAttribute("src"));
         Assert.Equal(["pick", "pick", "pick on"], cut.FindAll("button.pick").Select(b => b.ClassName!.Trim()));  // the current one is marked
 
@@ -121,6 +121,22 @@ public sealed class AvatarPagesTests : UiContext
         Assert.Equal(classes, cut.FindAll("button.pick").Select(b => b.ClassName!));
         Assert.Equal(tags, cut.FindAll("button.pick .tag").Select(t => t.TextContent));
         Assert.Single(cut.FindAll("p.hint"));  // the player has a picture to choose: the hint says how the head changes
+    }
+
+    // #1782: the picture taken in game is listed with the day it was taken, the one imported from a backup beside it; each says where it is from
+    [Fact]
+    public void TheSettingsListThePictureTakenInGameWithItsDateBesideTheImportedOne()
+    {
+        const string Game = "https://site.test/photos/7/avatar-game-5.jpg";
+        var fake = new Fake(_ => Json($$"""{"current":"{{Game}}","ids":[1000000],"imported":"{{Imported}}","ingame":"{{Game}}","ingame_ts":1796000000,"face":1000000,"own":true}"""));
+        Services.AddSingleton<IAccountService>(new ServerAccountService(new HttpClient(fake) { BaseAddress = new Uri("http://server.test") }, new ServerCookie { Value = "abc" }, new MockAccountService(), NullLogger<ServerAccountService>.Instance));
+        Services.GetRequiredService<HostMode>().Live = true;
+        var cut = Render<Settings>();
+        cut.WaitForAssertion(() => Assert.Equal(3, cut.FindAll("button.pick").Count));
+        Assert.Equal(["Picture from the game", "Picture from your backup"], cut.FindAll("button.pick").Skip(1).Select(b => b.GetAttribute("title")));
+        Assert.Equal(["In game", "2026-11-30"], cut.FindAll("button.pick .tag").Select(t => t.TextContent));  // the head the game draws (the listed one), the day the picture was taken
+        cut.FindAll("button.pick")[2].Click();  // the backup's picture
+        cut.WaitForAssertion(() => Assert.Contains(fake.Seen, s => s.Request.Method == HttpMethod.Post && s.Body == "id=imported"));
     }
 
     [Fact]

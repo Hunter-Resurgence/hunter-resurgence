@@ -80,7 +80,7 @@ public class MockSmallServicesTests
         var plain = (await new MockSignInService().PendingAsync())!;
 
         Assert.NotEmpty(confirm.Code!);
-        Assert.NotEmpty(banned.Reason!);
+        Assert.Equal("banned", banned.Step);
         var taken = (await new MockSignInService("signin:taken").PendingAsync())!;
         Assert.Equal((true, "NobodyKnown", "unknown"), (restore.Offer, restore.Old, restore.Error));
         Assert.Equal((true, "taken"), (taken.Offer, taken.Error));

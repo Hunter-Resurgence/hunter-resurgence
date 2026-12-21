@@ -26,10 +26,16 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     string challenge = "";
     /// <summary>The exchange answers a proxy's page.</summary>
     bool exchangeBroken;
+    /// <summary>The exchange answers as for an account the operator locked.</summary>
+    bool exchangeLocked;
     /// <summary>The server never answers: only the client's timeout ends a request.</summary>
     bool slow;
+    /// <summary>How long the exchange takes to answer.</summary>
+    TimeSpan exchangeDelay;
     /// <summary>The browser's requests of the last sign-in: awaited before the answers it got are read.</summary>
     Task browser = Task.CompletedTask;
+    /// <summary>The last exchange's form.</summary>
+    System.Collections.Specialized.NameValueCollection exchanged = new();
 
     public async ValueTask InitializeAsync()
     {
@@ -56,9 +62,11 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
         (int, string) reply = (404, "{}");
         if (req.Method == "POST" && path == "/auth/app/exchange")
         {
-            var form = HttpUtility.ParseQueryString(await new StreamReader(req.Body).ReadToEndAsync());
+            var form = exchanged = HttpUtility.ParseQueryString(await new StreamReader(req.Body).ReadToEndAsync());
+            await Task.Delay(exchangeDelay);
             var hashed = form["verifier"] is { } v ? Base64Url.EncodeToString(SHA256.HashData(Encoding.ASCII.GetBytes(v))) : "";
             if (exchangeBroken) reply = (502, "<html>");
+            else if (exchangeLocked) reply = (403, """{"status":"locked"}""");
             else if (form["code"] == Code && hashed == challenge)
             {
                 res.Headers.Append("Set-Cookie", "hr_session=secret; Path=/; HttpOnly; Secure");
@@ -90,8 +98,8 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
         });
     };
 
-    LauncherSessionService Make(ServerCookie cookie, Action<string>? open = null, TimeSpan? wait = null, ILogger? log = null) =>
-        new(new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(root) }, cookie, File_, open ?? (_ => { }), log ?? NullLogger.Instance, wait);
+    LauncherSessionService Make(ServerCookie cookie, Action<string>? open = null, TimeSpan? wait = null, ILogger? log = null, DeviceKey? key = null) =>
+        new(new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(root) }, cookie, File_, open ?? (_ => { }), log ?? NullLogger.Instance, wait, key is null ? null : () => Task.FromResult<DeviceKey?>(key));
 
     [Fact]
     public async Task SignInOpensTheBrowserAnswersItAndKeepsTheCookieProtected()
@@ -162,6 +170,50 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task WithADeviceKeyTheExchangeCarriesItsPublicKeyAndItsSignatureOfTheCode()
+    {
+        using var key = new DeviceKey(System.Security.Cryptography.CngKey.Create(System.Security.Cryptography.CngAlgorithm.ECDsaP256), "soft");  // an ephemeral key: nothing kept
+        var (opened, answers) = (new List<string>(), new List<string>());
+        Assert.True((await Make(new ServerCookie(), Browser(opened, answers), key: key).SignInWithBrowserAsync()).Ok);
+        await browser;
+        Assert.Equal((key.Jwk, "soft"), (exchanged["key"], exchanged["kind"]));
+        var jwk = System.Text.Json.Nodes.JsonNode.Parse(key.Jwk)!;
+        using var ec = ECDsa.Create(new ECParameters { Curve = ECCurve.NamedCurves.nistP256, Q = new ECPoint { X = Base64Url.DecodeFromChars((string)jwk["x"]!), Y = Base64Url.DecodeFromChars((string)jwk["y"]!) } });
+        Assert.True(ec.VerifyData(Encoding.UTF8.GetBytes("hr-exchange\n" + Code), Base64Url.DecodeFromChars(exchanged["sig"]), HashAlgorithmName.SHA256));
+
+        await Make(new ServerCookie(), Browser(opened, answers)).SignInWithBrowserAsync();  // no key (an older launcher's form)
+        await browser;
+        Assert.Null(exchanged["key"]);
+    }
+
+    [Fact]
+    public async Task ABrowserThatComesBackJustBeforeTheDeadlineIsSignedInWithItsKeyHoweverLongTheSignatureAndTheExchangeTake()
+    {
+        using var key = new DeviceKey(CngKey.Create(CngAlgorithm.ECDsaP256), "soft");  // open from the start
+        var (cookie, opened, answers) = (new ServerCookie(), new List<string>(), new List<string>());
+        var late = Browser(opened, answers);
+        exchangeDelay = TimeSpan.FromSeconds(2);  // the signature and the exchange end well after the browser's deadline
+        var service = Make(cookie, url => Task.Delay(2000).ContinueWith(_ => late(url), TaskScheduler.Default), TimeSpan.FromSeconds(3), key: key);
+        Assert.True((await service.SignInWithBrowserAsync()).Ok);
+        await browser;
+        Assert.Equal(key.Jwk, exchanged["key"]);
+        Assert.Equal("secret", cookie.Value);
+    }
+
+    [Fact]
+    public async Task AKeyThatIsNotReadyWhenTheBrowserComesBackIsLeftOutAndNeverHoldsTheSignIn()
+    {
+        var never = new TaskCompletionSource<DeviceKey?>();  // a store that never answers
+        var (cookie, opened, answers) = (new ServerCookie(), new List<string>(), new List<string>());
+        var service = new LauncherSessionService(new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(root) }, cookie, File_, Browser(opened, answers), NullLogger.Instance,
+            TimeSpan.FromSeconds(2), () => never.Task);  // the browser comes back with less of the sign-in's time left than any wait for the key would take
+        Assert.True((await service.SignInWithBrowserAsync()).Ok);
+        await browser;
+        Assert.Null(exchanged["key"]);  // bound later by the first proof
+        Assert.Equal("secret", cookie.Value);
+    }
+
+    [Fact]
     public async Task ARefusedExchangeFailsAndKeepsNoCookie()
     {
         var cookie = new ServerCookie();
@@ -172,12 +224,23 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
         Assert.False(File.Exists(File_));
     }
 
+    [Fact]
+    public async Task AnExchangeOfALockedAccountSaysItIsLockedAndKeepsNoCookie()
+    {
+        var cookie = new ServerCookie();
+        var (opened, answers) = (new List<string>(), new List<string>());
+        exchangeLocked = true;
+        Assert.Equal(Result.Fail("Account.Locked"), await Make(cookie, Browser(opened, answers)).SignInWithBrowserAsync());
+        Assert.Null(cookie.Value);
+        Assert.False(File.Exists(File_));
+    }
+
     // #1546: no browser for https (or a broken association): the wait goes on, one log line names the error without the address, the page can offer the address,
     // and the address pasted into a browser signs in as the opened one would
     [Fact]
     public async Task ABrowserThatCannotBeOpenedKeepsWaitingLogsTheErrorAndTheCopiedAddressSignsIn()
     {
-        var (cookie, log, opened, answers) = (new ServerCookie(), new GooseCallTests.Lines(), new List<string>(), new List<string>());
+        var (cookie, log, opened, answers) = (new ServerCookie(), new LogLines(), new List<string>(), new List<string>());
         var service = Make(cookie, _ => throw new System.ComponentModel.Win32Exception(1155), log: log);
         Assert.Null(service.BrowserSignInUrl);
 
@@ -203,7 +266,7 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     [Fact]
     public async Task AFailedOpenThatIsNotAWin32ErrorIsLoggedWithoutACode()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var service = Make(new ServerCookie(), _ => throw new InvalidOperationException(), log: log);
 
         var wait = service.SignInWithBrowserAsync();
@@ -291,7 +354,7 @@ public sealed class LauncherSessionServiceTests : IAsyncLifetime
     public async Task ARefusedSavedSessionIsSignedOutOnceAndLoggedWithoutItsValue()
     {
         File.WriteAllBytes(File_, ProtectedData.Protect("stale"u8.ToArray(), null, DataProtectionScope.CurrentUser));
-        var (cookie, log) = (new ServerCookie(), new GooseCallTests.Lines());
+        var (cookie, log) = (new ServerCookie(), new LogLines());
         var service = Make(cookie, log: log);
         Assert.Equal("stale", cookie.Value);
 

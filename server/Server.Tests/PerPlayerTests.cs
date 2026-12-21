@@ -276,8 +276,8 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
         void Photo(long account, string json, bool upload = true, bool thumb = false)
         {
             var update = Reply(state.HeartbeatReply(account, Events(O(json))))["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!;  // the trophy score of the harvest may come first
-            if (upload) Assert.Equal(200, state.UploadReply(account, new Uri((string)update["url"]!).Query.TrimStart('?'), [1, 2]).Status);
-            if (thumb) Assert.Equal(200, state.UploadReply(account, new Uri((string)update["thumb_url"]!).Query.TrimStart('?'), [3]).Status);
+            if (upload) Assert.Equal(200, state.UploadReply(account, new Uri((string)update["url"]!).Query.TrimStart('?'), PhotoJpeg()).Status);
+            if (thumb) Assert.Equal(200, state.UploadReply(account, new Uri((string)update["thumb_url"]!).Query.TrimStart('?'), PhotoJpeg(160, 90)).Status);
         }
         Photo(8, """{"event": 4, "hash": 1, "photo_type": 2, "individual": 71}""", thumb: true);    // 1: the kill's trophy photo
         Photo(8, """{"event": 4, "hash": 2, "photo_type": 14, "individual": 71}""");                // 2: the shot's screenshot, no gallery picture
@@ -342,10 +342,10 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
 
         // Gallery/delete: an own photo only, its row and files
         Eq("false", await Api(Replay.GALLERY_DELETE, tokenA, "photo_id=3"));  // another player's
-        Assert.NotNull(state.PhotoFile("/photos/8/" + cameraFile));
+        Assert.NotNull(state.PhotoBytes("/photos/8/" + cameraFile));
         Eq("true", await Api(Replay.GALLERY_DELETE, tokenB, "photo_id=1"));
-        Assert.Null(state.PhotoFile("/photos/8/" + trophyFile));
-        Assert.Null(state.PhotoFile("/photos/8/" + trophyFile[..^".jpg".Length] + "-thumb.jpg"));
+        Assert.Null(state.PhotoBytes("/photos/8/" + trophyFile));
+        Assert.Null(state.PhotoBytes("/photos/8/" + trophyFile[..^".jpg".Length] + "-thumb.jpg"));
         Eq("false", await Api(Replay.GALLERY_DELETE, tokenB, "photo_id=1"));
         Eq("false", await Api(Replay.GALLERY_DELETE, tokenB, "photo_id=nope"));
         Eq("[3]", Ids((await Api(Replay.GALLERY_LIST, tokenB, "limit=1"))["photos"]!));
@@ -358,7 +358,7 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
     {
         state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
         state.HeartbeatReply(ME, Events(AccountIsolationTests.Harvest(71, 72270)));
-        void Photo(string json) => state.UploadReply(ME, new Uri((string)Reply(state.HeartbeatReply(ME, Events(O(json))))["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!["url"]!).Query.TrimStart('?'), [1]);
+        void Photo(string json) => state.UploadReply(ME, new Uri((string)Reply(state.HeartbeatReply(ME, Events(O(json))))["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!["url"]!).Query.TrimStart('?'), PhotoJpeg());
         Photo("""{"event": 4, "hash": 1, "photo_type": 2, "individual": 71}""");  // the first animal's
         Hb(O("""{"event": 7, "individual": 71, "species": 1, "gender": 0, "weight_grams": 5000, "texture": 0}"""));  // the id is used again
         Photo("""{"event": 4, "hash": 2, "photo_type": 2, "individual": 71}""");  // the second animal's: no kill
@@ -376,7 +376,7 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
         string Upload(int type)
         {
             var update = Reply(state.HeartbeatReply(8, Events(O($$"""{"event": 4, "hash": 1, "photo_type": {{type}}, "individual": 71}"""))))["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!;
-            return new Uri((string)Reply(state.UploadReply(8, new Uri((string)update["url"]!).Query.TrimStart('?'), [1]).Body)["mediaLink"]!).AbsolutePath;
+            return new Uri((string)Reply(state.UploadReply(8, new Uri((string)update["url"]!).Query.TrimStart('?'), PhotoJpeg()).Body)["mediaLink"]!).AbsolutePath;
         }
         JsonNode? KillPhoto() => Reply(state.ExpeditionReply(8, "{}"u8.ToArray()))["kills"]![0]!["kill"]!["photo"];
         async Task<JsonNode> Site() => JsonNode.Parse((await Web("/hunters/second/gallery", ME)).Body)!;
@@ -384,7 +384,7 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
         Assert.Null(KillPhoto());  // a screenshot is no kill's picture
         Eq("0", (await Api(Replay.GALLERY_LIST, tokenA, "user_id=8"))["total"]);
         Eq("0", (await Site())["total"]);
-        Assert.All(screenshots, path => Assert.NotNull(state.PhotoFile(path)));  // stored, only unlinked
+        Assert.All(screenshots, path => Assert.NotNull(state.PhotoBytes(path)));  // stored, only unlinked
 
         var trophy = Upload(2);
         Eq($"\"{BASE}{trophy}\"", KillPhoto());
@@ -405,7 +405,7 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
             var update = Reply(state.HeartbeatReply(account, Events(O($$"""{"event": 4, "hash": {{hash}}, "photo_type": 1, "individual": 99}"""))))["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!;
             return new Uri((string)Reply(state.UploadReply(account, new Uri((string)update["url"]!).Query.TrimStart('?'), bytes).Body)["mediaLink"]!).AbsolutePath;
         }
-        byte[] wide = [255, 216, 255, 224, 1, 2, 3, 4, 5, 6, 7, 8, 255, 217];
+        var wide = PhotoJpeg(1920, 1080, 1);
         var path = Upload(8, 1, wide);
         Task<Reply> Bare(string pathAndQuery, string host = "web.test") => community.SendAsync("GET", host, pathAndQuery);
         string PathOf(JsonNode? url) => new Uri((string)url!).PathAndQuery;
@@ -738,7 +738,7 @@ public class PerPlayerTests : StateTestBase, IAsyncLifetime
             Assert.Equal("state", (await Send(community, "POST", "api.test", Replay.STATISTICS_TOTAL, tokenB, "user_id=9")).Source);
         Assert.Equal("empty", (await Send(community, "POST", "api.test", Replay.STATISTICS_TOTAL, tokenB, "user_id=9")).Source);
         Assert.Equal("null", Encoding.ASCII.GetString((await Send(community, "POST", "api.test", Replay.PUBLIC_USER, tokenB, "hostname=third")).Body));
-        Assert.Equal([(8L, "120 profile or hunt reads a minute")], alerts);
+        Assert.Equal([(8L, "60 profile or hunt reads a minute (alert only)")], alerts);  // the 60th read alerted (once an hour per account: the refusal at 120 adds none)
         Assert.Equal("state", (await Send(community, "POST", "api.test", Replay.STATISTICS_TOTAL, tokenB, "user_id=8")).Source);  // the own
         Eq("\"second\"", (await Api(Replay.PUBLIC_USER, tokenB, "hostname=second"))["handle"]);
         now += 60;

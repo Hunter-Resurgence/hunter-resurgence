@@ -107,6 +107,30 @@ public class ClientAgentsTests
     }
 
     [Fact]
+    public void TheExceptionOfEveryErrorEntryOfACircuitIsReportedWithoutItsBrowserOrTheEntrysText()
+    {
+        var (agents, watch, output) = Make("c1", "Mozilla/5.0\n(X11)");
+        var reported = new List<Exception>();
+        agents.Report = reported.Add;
+        var render = BrowserFailure();
+        var cancelled = new TaskCanceledException("A task was canceled.");
+        var unknown = BrowserFailure();
+        var location = new InvalidOperationException("an application's LocationChanged handler failed");
+
+        Entry(watch, "c1", render);
+        Entry(watch, "c1", cancelled);                                       // not a render failure: reported all the same
+        Entry(watch, "gone", unknown);                                       // a circuit that is not known: reported all the same
+        LocationChangeFailed(watch, location);                                           // a failed location change: its own event id, the page's address in the entry's text
+        watch.Log(LogLevel.Warning, 111, State("c1"), BrowserFailure(), (_, _) => "");
+        watch.Log(LogLevel.Error, 111, State("c1"), null, (_, _) => "an error entry without an exception");
+
+        Assert.Equal([render, cancelled, unknown, location], reported);
+        Assert.Single(output.Written);                                       // the journal line of the render failure, once for the circuit: another entry names no browser
+    }
+
+    static void LocationChangeFailed(ILogger watch, Exception e) => watch.Log(LogLevel.Error, 219, new KeyValuePair<string, object?>[] { new("Uri", "https://web.test/profile/bob_x") }, e, (_, _) => "Location change to 'https://web.test/profile/bob_x' failed.");
+
+    [Fact]
     public void OnlyTheCircuitHostIsWatched()
     {
         var (agents, _, _) = Make("c1", "A");

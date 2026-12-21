@@ -104,26 +104,80 @@
   <data name="Events.Play" xml:space="preserve"><value>Play seasonal events</value></data>
   <data name="Events.Off" xml:space="preserve"><value>The event is off for you: your hunts have none of its content. Turn on "Play seasonal events" to join it from your next hunt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>The setting could not be saved. Try again.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>This event can't be turned off.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Open the {0} event</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Open</value></data>
   <data name="Events.Until" xml:space="preserve"><value>until {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Hunt Halloween Feral Hogs on any reserve, alone or with friends. Every hog counts for the whole community. Reach {0} hogs to qualify for the community prizes, which are given out when the event ends.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Hunt Halloween Feral Hogs on any reserve, alone or with friends. Every hog counts for the whole community. Reach {0} hogs to qualify for the community prizes, which are given out when the event ends.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Community goal</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} hogs - {1} until next level</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} hogs · {1} until next level</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>All prizes reached! They are awarded at the end of the event.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Level {0} reward: {1} hogs, +{2} em$ in all, lantern</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Level {0} reward: {1} hogs, {2} em$, lantern</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>reached</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lantern not given: a higher level is reached</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Bring down as many hogs as you can!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} hogs - {1} to qualify</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Your score: {0} hogs · {1} to qualify</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualified for the community prizes!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Leaderboard</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Your rank: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>You are not ranked yet.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Competitions</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Ends {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Starts {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Your place: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missions</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} hogs</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} hogs</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Hunt the event's animals on any of its reserves, alone or with friends. Every kill counts for the whole community. Reach {0} kills to qualify for the community prizes, which are given out when the event ends.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} kills · {1} until next level</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Your score: {0} kills · {1} to qualify</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Level {0} reward: {1} kills, {2} em$, trophy</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>prize not given: a higher level is reached</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} kills</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Find the presents!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Gift boxes lie around on every map. Pick one up and it pays at once, by colour.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} presents found · {1} until the next gift</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Every gift is unlocked!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Your presents: {0} of {1} · {2} more to share in the gifts</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Your presents: {0} · you share in every gift the community unlocks!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Unlocked gifts are added to your inventory while you hunt; the game shows a message when one arrives.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Locked</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Next</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Unlocked</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Received</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Every hunter with {0} presents of their own receives each gift the community unlocks.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} left</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Last day: ends {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Where: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Christmas animals</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Christmas Reindeer</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Christmas Fox: Hearth</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Christmas Fox: Evergreen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Christmas Fox: Solstice</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Yule Cat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Christmas Moose</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Christmas Moose: Rime</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Christmas Roe Deer</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Christmas Roe Deer: Snowy Spruce</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>About {0} % of female reindeer</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>About {0} % of red foxes</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>About {0} % of lynx</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>About {0} % of moose</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>About {0} % of roe bucks</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Hunts can start between {0} and {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Hunts start at {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>A new daily mission every day. While Christmas runs, every daily mission is a Christmas one, in Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Finish the daily mission on 10 days during the event to earn the "Christmas 2026 Daily" trophy.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Red</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Green</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blue</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Silver</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Purple</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Golden</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Hunt Christmas Reindeer in Hemmeldal, alone or with friends. Every reindeer counts for the whole community. Reach {0} reindeer to qualify for the community prizes, which are given out when the event ends.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} reindeer · {1} until next level</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Your score: {0} reindeer · {1} to qualify</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Level {0} reward: {1} reindeer, {2} em$, trophy</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reindeer</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Event store items</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>On the event's reserves the animals are possessed: they charge at you, and normal ammunition only scratches them. Use the event's silver ammunition. There, a single hit with any other ammunition makes the kill unethical (disqualified), even when silver finishes it, and this applies to every possessed animal, small game too. The coyote and the blacktail deer in their event coat count as possessed too: they are no tougher, but only silver is permitted on them. Turn off "Play seasonal events" to hunt the normal animals from your next hunt. In multiplayer, the host's setting applies.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Turn off "Play seasonal events" to hunt the normal animals from your next hunt. In multiplayer, the host's setting applies.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Event running: {0}, on {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>every reserve</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Seasonal event</value></data>
@@ -246,19 +300,23 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Something went wrong when creating your game session. Please reload the server list and try joining another game.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>The game is already running.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A copy of the game is still running in the background without a window, probably after a crash. Close it and start again.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>A copy of the game is running that this launcher did not start (another launcher, Steam, a shortcut, or this launcher before it was restarted), or another launcher is starting the game right now. Close that game yourself or wait a moment, then start again.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>The game is already starting.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Not enough free memory to start the game. Close other programs and try again.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>The Performance renderer's file could not be set up in the game folder because another program holds it. The game was not started: wait a moment and try again.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Close the game</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>The game is closed. Start it again from here.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows could not end the game; restart the PC.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>The game runs with administrator rights; close it from Task Manager or start the launcher as administrator.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows cannot end some background copies of the game. They are not the game itself, and the game can still start. Restarting the PC clears them. An overlay (Discord, NVIDIA, Steam, …) is a likely cause: turn it off in that program’s settings.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Closing the game…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Closing the previous game…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Downloading game content… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>The game was not found. Check its folder in the settings.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>The game could not be started.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>The game could not be started: Windows requires administrator rights for it. Open the Properties of the game's program file, go to Compatibility, untick "Run this program as an administrator" (also under "Change settings for all users"), then start again.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>The launcher could not connect this copy of the game to the community server, so it did not start. Try again; if it keeps failing, a security program may be blocking the launcher.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>The game fixes for this hunt's content could not be applied, so the game did not start. Try again.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>The server did not confirm this hunt's content, so the game did not start. Try again.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starting Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start without Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Started without Steam: Steam achievements are off for this session.</value></data>
@@ -497,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Prizes</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trophy</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ and a trophy</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ and {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ and a trophy</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ and a trophy</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Rules and Conditions</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Species: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Reserves: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>event variant only</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Description</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Weapons</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Scoring</value></data>
@@ -513,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Player</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Result</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>No results to display</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Running and upcoming competitions</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>No competitions yet.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Unlimited entries: every harvest that fits the rules counts by itself.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Open entry</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>No competition has ended yet.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Not ranked</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>You are not ranked yet. A harvest that fits the rules puts you on the board.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>You did not take part.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>You are on the podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>You finished on the podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>The podium starts at {0} (place 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nobody has a result yet. The first harvest that fits the rules takes first place.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nobody took part.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>You</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Show my place ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Upcoming</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Your result</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Result (lowest wins)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Date</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Any</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Coats: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Gender: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Male</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Female</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Any weapon</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Only {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>No {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>bows</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>crossbows</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>rifles</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>shotguns</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>handguns</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>muzzleloaders</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Highest score</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Smallest score</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Heaviest animal</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Lightest animal</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Longest kill</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Closest kill</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>The sum of your {0} best harvests.</value></data>
   <data name="League.Title" xml:space="preserve"><value>COMMUNITY LEAGUE</value></data>
   <data name="League.P1" xml:space="preserve"><value>Welcome to the Hunter Resurgence Community League which will be replacing our current weekend competition format.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Every Friday, hunt a different animal in the assigned reserve (animals hunted outside that reserve won't count). You have a full week and 7 attempts to make an entry. The competition is activated and deactivated like usual. For the week that an animal is being hunted, all regular competitions dedicated to that animal will be suspended. And yes, sales will now run for a full week. Rewards per League Competition will match the weekend competitions they're replacing.</value></data>
@@ -926,6 +1027,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>This avatar is locked. You can unlock it by buying it in the store.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Picture</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>In game</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Picture from the game</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Picture from your backup</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>While your picture is selected, the head the game uses is marked "In game". To change it, choose a listed avatar, then pick your picture again.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Welcome to Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Congratulations {0}, your brand new Hunter Resurgence account has been created!</value></data>
@@ -1160,6 +1263,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Share this trophy shot</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Copy the URL or the BBCode to share this trophy shot with your friends on a forum or on social media.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Image URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Show my harvest card on the picture</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Image BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Signing in...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Sign-in complete!</value></data>
@@ -1359,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>The community server is run by volunteers. There is no official support and no ticket system: players and the people who run the server answer when they can.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Where to get help</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: ask in #🆘-help, or report a bug as a post in the #bug-reports forum.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>In the launcher, open {0}, then {1}. It makes a zip of the game's logs and settings and a few facts about your PC. Passwords and tokens are removed from the logs; a crash dump, if Windows made one, is added as it is. You see the list first, then save the zip to Downloads or send it to the community server, which gives you a reference to quote.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>In the launcher, open {0}, then {1}. It makes a zip of the game's logs and settings and a few facts about your PC. Passwords and tokens are removed from the logs; a crash dump, if Windows made one, is added as it is. The zip is sent to the community server at once, which gives you a reference to quote; you can also save a copy to Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: you can also file a bug or an idea on the project's issue tracker. It is not a support desk.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Questions about your backup or account? Ask on Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1549,7 +1653,7 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>You can claim only one profile. If you have a backup zip, upload it instead.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Choose your backup zip and upload it.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Delete my data</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>This deletes your account on this server and everything stored with it: your name, your game data, the backup zips kept, and your photos. Only your Steam id and the time of the deletion stay, for 24 hours, so that a new account cannot claim an old profile at once; if the operator banned your Steam id, its ban record stays too. You are signed out, and the launcher's sign-in stops working. It cannot be undone.</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>This deletes your account on this server and everything stored with it: your name, your game data, the backup zips kept, and your photos. Only your Steam id and the time of the deletion stay, for 24 hours, so that a new account cannot claim an old profile at once; if the operator keeps a security record on your Steam id (a ban, a hold or a lock), that record stays too. You are signed out, and the launcher's sign-in stops working. It cannot be undone.</value></data>
   <data name="Restore.Delete.Discord" xml:space="preserve"><value>If you linked Discord, one more thing stays: a keyed hash of your Discord id, with no account, name or date, so that the reward for linking is never paid twice. Your Discord id and tokens are deleted.</value></data>
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>I understand, delete everything</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Delete my data</value></data>
@@ -1577,47 +1681,30 @@
   <data name="Data.Title" xml:space="preserve"><value>Your data</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>What this server keeps about you, and how to get rid of it.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>What is stored</value></data>
-  <data name="Data.Stored.Steam" xml:space="preserve"><value>Your Steam id, the number Steam gives when you sign in. Nothing else of your Steam profile is kept. Your Steam name is read once, only to suggest a name when you pick yours, and is not kept.</value></data>
-  <data name="Data.Stored.Handle" xml:space="preserve"><value>Your handle, the name other hunters see.</value></data>
-  <data name="Data.Stored.Game" xml:space="preserve"><value>The game data of your account: inventory, wallet, skills, statistics, achievements, trophies, hunts, kills and the photos you take in the game. Every signed-in player who opens your gallery, or a hunt page or score sheet of yours, gets the same public link to each photo, and anyone who has a link can open it, signed in or not; the link cannot be guessed. If you delete a photo its link stops working, but a copy that a browser or the CDN already holds can stay visible for up to 4 hours; copies others saved or a chat preview made are out of our hands.</value></data>
-  <data name="Data.Stored.Network" xml:space="preserve"><value>Where each hunt connected from: its country and network provider stay with the hunt, and the IP address is kept for 14 days for security and troubleshooting, then cleared. Deleting the account deletes all of it from the server's data; the operator's backup copies of the database (the daily ones are replaced within 7 days) can still hold it until they are deleted.</value></data>
-  <data name="Data.Stored.Zip" xml:space="preserve"><value>Each backup zip you upload, unchanged: kept for an operator to check, and after it is restored, so that the operator can reset your account and restore it again. A zip holds what the backup tool saved of your account.</value></data>
-  <data name="Data.Stored.Sessions" xml:space="preserve"><value>Sign-in cookies and game tokens, as hashes that cannot be read back.</value></data>
-  <data name="Data.Stored.Discord" xml:space="preserve"><value>Only if you link Discord: your Discord id and the tokens Discord gave the server to update your roles, kept encrypted. Nothing else of your Discord profile is kept. The server sends your handle and HunterScore to Discord for your roles.</value></data>
-  <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Only if you link Discord: a record that the 5000 gm$ and 250 em$ reward was paid for your Discord id, kept as a keyed hash that cannot be turned back into the id.</value></data>
-  <data name="Data.Stored.Messages" xml:space="preserve"><value>Private messages between friends: the text and the time of each message you sent or received, the players you blocked, and the messages you reported, which the operator keeps until they have read them. They are deleted with your account.</value></data>
-  <data name="Data.Place" xml:space="preserve"><value>To show how far a multiplayer game's host is, the server looks up the approximate place (about a city) of your connection's address. Other players see only a short, medium or long distance. The place is kept in the server's memory for at most an hour, and is never written to disk or shared.</value></data>
-  <data name="Data.Never.Title" xml:space="preserve"><value>What accounts do not hold</value></data>
-  <data name="Data.Never.Text" xml:space="preserve"><value>Your e-mail address, real name, postal address or phone number: they are not asked for and not kept in your account. If a backup holds a field like that, it is not restored.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Your account and game data (hunts, scores, messages), your pictures (and the copies of them with your harvest card for share links, deleted from our storage with the picture; previews that other sites cached expire there on their own), the backup zips and problem reports you send, your Discord id if you link it, and connection data. Other hunters can see your handle, hunts, scores and pictures.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Deleting your data</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data. It deletes the account, its game data, the kept zips and the photos, and signs you out. Your Steam id is then forgotten, with two exceptions: it stays with the time of the deletion and nothing else for 24 hours (removed by the next daily cleanup), so that a new account cannot claim an old profile at once; and if the operator banned it, its ban record stays (see below). Signing in again makes a new account. The photos leave the site at once, but copies already opened can outlive that: a browser or the CDN may keep one for up to 4 hours, and a copy someone saved or a chat preview made is out of our hands.</value></data>
-  <data name="Data.Operator" xml:space="preserve"><value>The operator of this server can see all of the above.</value></data>
-  <data name="Data.Reports.Title" xml:space="preserve"><value>Problem reports</value></data>
-  <data name="Data.Reports.Launcher" xml:space="preserve"><value>After a game start fails (it ran under a minute, ended with an error, or showed no window), the launcher puts together a report: the game's logs and settings, the launcher's own log, Windows crash events for the game, the launcher and its browser (WebView2), the names of antivirus, booster and overlay programs, your Windows version and language, graphics card and screens, and your recent starts. It also lists some of the launcher's own settings (for example the language, the display mode, Steam and rendering options, the game folder). Its text files hold no passwords or tokens. It is sent only if you chose "Send automatically" (asked once, changeable in Settings), otherwise only when you press Send. It is kept with your account for 30 days and the operators can read it. A notice with your handle, account number and the report's reference goes to the operators' private Discord channel. Delete my data removes your reports.</value></data>
-  <data name="Data.Reports.Dump" xml:space="preserve"><value>A report can also hold the game's last crash dump, a copy of part of the game's memory at the crash. Unlike the rest of the report, it is not cleaned: it can hold what the game had in memory.</value></data>
-  <data name="Data.Reports.Game" xml:space="preserve"><value>The game sends its own crash reports itself. The server keeps the crash and error ones for 30 days per account, with install paths and the device identifier removed.</value></data>
-  <data name="Data.Contacts.Title" xml:space="preserve"><value>What the game contacts</value></data>
-  <data name="Data.Contacts.Text" xml:space="preserve"><value>The game and its pages get almost everything they show from this server. A few requests still go elsewhere, outside this project's control: the game's built-in browser (Chromium) makes some requests of its own to Google (safe browsing and update checks, and DNS over HTTPS when your PC uses a Google DNS server); after a game crash Windows error reporting may send a report to Microsoft; a link you click in a page opens the original publisher's website, and a news or challenge picture can still be loaded from the publisher's picture server. The launcher turns the game's own crash reporter off only for a direct start on a PC without this project's hosts block; with the block, its reports go to this server.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Sign in, open Restore your backup and use Delete my data. It deletes your account, game data, pictures and zips, and signs you out. A few records stay a short time or for security (for example a ban), and your data leaves our backups as old ones are deleted.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Terms of use</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence is a free, unofficial fan project. It is not affiliated with the publisher of the game.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>The service is provided as it is, with no guarantee that it works, stays available or keeps your data.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>The service and its accounts can change or stop at any time.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Rules of conduct</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Do not harass or insult other hunters, use another person's account, attack or overload the service, or upload a backup that is not yours.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Do not harass or insult other hunters, use another person's account or let someone else use yours (this includes sharing your sign-in, cookies or tokens), claim an archived profile or upload a backup that is not yours, or attack or overload the service.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Do not use cheats, memory editing or modified game files.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend accounts that break these rules.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>The operator may suspend or ban every account involved when these rules are broken.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>The game itself stays under its own license; these terms do not change it.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>How your data is handled is explained on the {0} page.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Who runs this service</value></data>
   <data name="Data.Who.Text" xml:space="preserve"><value>Hunter Resurgence is a free fan project run by its operator. To reach the operator, write on the project's Discord server (link in the footer) or to contact@hunter-resurgence.com.</value></data>
   <data name="Data.Why.Title" xml:space="preserve"><value>Why it is kept</value></data>
-  <data name="Data.Why.Text" xml:space="preserve"><value>Your data is used to run the service you ask for: sign-in, your account and restoring your backup. The operator also has a legitimate interest in keeping the service working and safe (logs, checking uploads). Nothing is sold or used for advertising.</value></data>
+  <data name="Data.Why.Text" xml:space="preserve"><value>To run the game server and the website, and to keep them safe. Nothing is sold or used for advertising.</value></data>
+  <data name="Data.Helpers.Title" xml:space="preserve"><value>Who helps us</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Our hosting, network, storage and error-tracking providers. They handle the data only for us.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>How long it is kept</value></data>
-  <data name="Data.Keep.Account" xml:space="preserve"><value>Your account and its data stay until you use Delete my data. Delete my data removes your photos from the site; copies already opened can outlive it (see above).</value></data>
-  <data name="Data.Keep.Logs" xml:space="preserve"><value>Server and proxy logs can contain IP addresses, handles and browser user agents. They are kept for at most 30 days.</value></data>
-  <data name="Data.Keep.Steam" xml:space="preserve"><value>When an account is deleted, its Steam id and the time of the deletion are kept for 24 hours and then removed by the next daily cleanup. A ban by the operator is kept as a record of the Steam id, the time, the reason and, once lifted, the time it was lifted; the record stays after a lift, so that a later claim can show the Steam id was banned before, and it stays when the account is deleted.</value></data>
-  <data name="Data.Keep.Discord" xml:space="preserve"><value>Delete my data removes your Discord id and tokens. Only the keyed hash of your Discord id stays, with no account, name or date, so that the reward for linking is never paid twice. The server's secret key is needed to match it to a Discord id.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Until you delete it. Connection, security and error data go automatically after a few weeks, at most three months, unless kept for security (for example a ban).</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>The operator can keep a security record on a Steam id: a ban, or a hold used to watch an account for abuse without banning it. A hold record is the Steam id, the time and the operator's reason; it is kept until the operator lifts it and stays when the account is deleted. For an account on hold, the operator's private alert channel receives a line for each sign-in, game start and profile lookup with the account, the time and the IP address; those messages are not cleared after 14 or 30 days: they stay until the operator deletes them.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>If one of your bug reports was rewarded, we keep a scrambled mark of that report, so it cannot be rewarded twice. The mark holds no account, name or amount, and cannot be turned back into the report without the server's secret key.</value></data>
+  <data name="Data.Keep.Terms" xml:space="preserve"><value>Data needed to handle a breach of the Terms of use may be kept after a deletion, for the operator only.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Your browser is open. Sign in with Steam there.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>The browser didn't open? Copy this address into your browser.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Your browser could not be opened: copy this address into your browser.</value></data>
@@ -1695,9 +1782,9 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>This sign-in link is not valid. Start again from the launcher or the backup tool.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam did not confirm the sign-in. Start again.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>This Steam account is banned and cannot sign in.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Reason:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>This form is not from this server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>This sign-in was already confirmed.</value></data>
+  <data name="Account.Locked" xml:space="preserve"><value>This account is locked. Contact us on Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Linked</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Your Discord account is linked to your hunter and you received 5000 gm$ and 250 em$. Your roles on the Discord server follow your HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Your Discord account is linked to your hunter. You already received the 5000 gm$ and 250 em$ for linking, so there is no new reward. Your roles on the Discord server follow your HunterScore.</value></data>
@@ -1720,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>The report holds these files:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>These could not be read and are left out:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Save</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Send</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Sending…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Saved as {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Sent.</value></data>
@@ -1739,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>You are not signed in. Sign in again and try once more.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>The community server did not accept the report.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>The report is too big to send. Save it instead.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>A report is already on its way, or you sent ten in the last 24 hours. Try again later.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>A report is already on its way, or you sent 10 in the last 24 hours. Try again later.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>The community server has no room for reports right now. Save the report instead.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>The report could not be saved to Downloads. Send it instead.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>The community server could not be reached. Try again, or save the report instead.</value></data>
@@ -1831,6 +1917,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Host's network</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Not reachable yet</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>You cannot join this game: the host's connection is not supported (the game cannot connect over IPv6). Ask the host to update the launcher and start the game again.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>This hunt uses content your launcher hasn't downloaded yet. Restart the launcher to get it.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>The map and the host's setup are only shown to players who may join this game.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ at the normal rate, bonuses left out.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus events in this period:</value></data>
@@ -1846,6 +1933,25 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>You have not unlocked a header picture yet.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Unban</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Are you sure that you want to unban {0} from your games?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Signed-in devices</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Where your account is signed in. End a sign-in you do not recognise, or sign out everywhere.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>No sign-in found.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Website</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Launcher start page</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Earlier sign-in</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Signed in {0}, last used {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>this sign-in</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Sign out</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Sign out this device?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Sign out everywhere</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Ends every sign-in in the list and every game token of your account. A game that is running stops at its next request, and you sign in again with Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Sign out everywhere? Every sign-in and game token of your account ends, and a hunt in progress stops.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>Too many pages were read in a short time. Wait a little, then reload the page.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>That did not work, nothing was signed out. Try again.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Try again</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>The list of sign-ins could not be loaded.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Other app</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Language</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Language:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Only games in my language</value></data>
@@ -2241,6 +2347,17 @@
   <data name="Legacy.Done" xml:space="preserve"><value>The old connection setup is removed.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Not removed (a Windows prompt was refused): {0}. It does nothing any more: the game no longer uses those names, and the certificate authority cannot sign anything (its key was destroyed when it was made) and is valid only for the game's old server names. You can remove it later in Settings.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>The community server is not ready for this launcher yet, so the game cannot start. Try again later.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Your launcher is too old: download the new one.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Checking for a newer launcher…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Updating the launcher… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>The new launcher is downloaded.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Restart now</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>A copy of the game is running ({0}), so the launcher cannot update. Close it, then press Play again.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>The launcher could not check for an update: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>No newer launcher was found yet.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A copy of the game is running, so the launcher cannot update. Close it, then press Play again.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>The launcher update could not be downloaded: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>A copy of the game is running, so the launcher cannot restart now. Close it, then press Restart now again.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>This copy of the game is not supported: its program file is not the one the launcher knows. Verify the game's files in Steam, then start again.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>The game could not connect to the community server, although the server answers the launcher.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>REWARDS</value></data>
@@ -2251,4 +2368,90 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Visit</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Claimed</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Next reward: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Download with info</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Customize card</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Fields and their order</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Shot distance</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Organs hit</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Move up</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Move down</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Placement</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Bottom left</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Bottom right</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Top left</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Top right</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Top band</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bottom band</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Text size</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Background colour</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Text colour</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Accent colour</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Background opacity</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Show the server mark</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Post my trophy shots to Discord</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Reset to default</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Position and layout</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Colours</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Show the label of</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Accent colour on</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Custom</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Layout</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Column</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Several lines</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>One line</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Spacing between items</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Padding</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Corner rounding</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Text shadow</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Drag the card on the picture, or move it with the arrow keys.</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>The card could not be saved or downloaded. Please try again.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>All chances</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>All {0} competitions</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>All maps</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>All {0} objectives</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Special animals live on the event's maps. A chance counts the animals of that kind.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Whole event</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Also a community gift at {0} presents</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Community gifts</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} objectives done · hide</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} objectives done · show</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Only the highest tier reached is paid, not the sum of the tiers.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Live competitions</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Mission {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Campaign</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>My event</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>none yet</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Reindeer</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Hogs</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Kills</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} of {1} days</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>qualified</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Ends in {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Rarest – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Top 3</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Presents</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Reward now</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} of {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Open in the store</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>items</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Reward now: {0} em$ · highest tier only</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Reward now: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Setting</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Items of the event, for as long as it runs.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Animals</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Campaign &amp; presents</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Overview</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Store</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} to the next tier</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Where to hunt</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnight</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordic</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Frost</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Royal</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Common</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice coat</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Replaces every moose on its maps</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Replaces every roe deer on its maps</value></data>
 </root>

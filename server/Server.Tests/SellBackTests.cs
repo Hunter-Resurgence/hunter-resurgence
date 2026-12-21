@@ -131,8 +131,6 @@ public class SellBackTests : StateTestBase
 
         Assert.True(state.GrantItems(ME, 1));  // a grant is not a purchase
         Refused(LastGuid(), "no_proof");
-        Assert.NotNull(state.WebBuy(ME, 21, true, 1));  // nor is a bundle's copy: its price has no share per item
-        Refused(LastGuid(), "no_proof");
         Refused(100, "no_proof");  // the start kit is not a purchase
         Refused(999_999, "unknown");
 
@@ -321,6 +319,60 @@ public class SellBackTests : StateTestBase
         var sold = state.WebSell(1001, 9001);
         Assert.Equal(("gm", 1600L), (sold.Offer!.Currency, sold.Offer.Refund));
         Assert.Equal(gm + 1600, Balance("gm", 1001));
+    }
+
+    /// <summary>#1970: the launcher's call closes the caller's open hunt at its last heartbeat, as the stale timer does, at once, while its launch is the latest; another account's hunt stays open, a call of an older launch and a second call change nothing.</summary>
+    [Fact]
+    public async Task TheLaunchersHuntEndClosesOnlyTheCallersOpenHuntOfItsLatestLaunchAsTheTimerDoes()
+    {
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        var (now, other) = ((long)Py.Now(), state.Store.NextServerId());
+        state.CreateAccount(other, "playertwo", "76561190000000002");
+        foreach (var id in new[] { ME, other })
+            using (var con = state.Store.Open(id))
+                con.Exec("INSERT INTO expeditions (account_id, start_ts, last_seen) VALUES ($a, ?, ?)", now - 100, now - 10);
+        var (old, latest) = (state.Store.CreateToken(ME, launch: "L1"), state.Store.CreateToken(ME, launch: "L2"));
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        Task<Reply> End(string? session, bool signedIn = true, bool ownPage = true)
+        {
+            List<(string, string)> headers = [("Content-Type", "application/x-www-form-urlencoded")];
+            if (signedIn) headers.Add(cookie);
+            if (ownPage) headers.Add(("X-Requested-With", "XMLHttpRequest"));
+            return server.SendAsync("POST", "web.test", "/account/hunt/end", headers, System.Text.Encoding.ASCII.GetBytes(session is null ? "" : $"session={session}"));
+        }
+        double? EndOf(long id)
+        {
+            using var con = state.Store.Open(id);
+            return con.Scalar("SELECT end_ts FROM expeditions WHERE account_id = $a") is { } v and not DBNull ? Convert.ToDouble(v) : null;
+        }
+        async Task<string> Status(Task<Reply> reply) => (string)JsonNode.Parse((await reply).Body)!["status"]!;
+
+        Assert.Equal(401, (await End(latest, signedIn: false)).Status);
+        Assert.Equal(400, (await End(latest, ownPage: false)).Status);
+        Assert.Equal("none", await Status(End(null)));  // no launch named
+        Assert.Equal("none", await Status(End("nonsense")));
+        Assert.Equal("none", await Status(End(old)));  // the game of an older launch: a newer start has begun since
+        state.Store.CreateToken(ME, launch: "L1");  // a renewal of the older launch's token (a new row, a later time) does not make it the latest again
+        Assert.Equal("none", await Status(End(old)));
+        Assert.Null(EndOf(ME));
+        Assert.Equal("ended", await Status(End(latest)));
+        Assert.Equal(now - 10, EndOf(ME));  // at the last heartbeat, as the stale close
+        Assert.Null(EndOf(other));
+        Assert.False((bool)state.WebInventory(ME)["hunting"]!);
+        Assert.Equal("none", await Status(End(latest)));
+        Assert.Equal(now - 10, EndOf(ME));
+    }
+
+    /// <summary>#1970: a hunt that never had a heartbeat ends at its start with distance 0, as the timer's no-heartbeat close does.</summary>
+    [Fact]
+    public void AHuntWithNoHeartbeatYetEndsAtItsStartWithNoDistance()
+    {
+        var now = (long)Py.Now();
+        using (var con = state.Store.Open(ME))
+            con.Exec("INSERT INTO expeditions (account_id, start_ts) VALUES ($a, ?)", now - 5);
+        Assert.True(state.EndHunt(ME, state.Store.CreateToken(ME, launch: "L1")));
+        using var read = state.Store.Open(ME);
+        Assert.Equal((now - 5d, 0d), (Convert.ToDouble(read.Scalar("SELECT end_ts FROM expeditions WHERE account_id = $a")), Convert.ToDouble(read.Scalar("SELECT distance FROM expeditions WHERE account_id = $a"))));
     }
 
     [Fact]

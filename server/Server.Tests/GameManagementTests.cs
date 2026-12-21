@@ -124,7 +124,8 @@ public class GameManagementTests : StateTestBase
     void Restock(long units)
     {
         using var con = state.Store.Open(ME);
-        con.Exec("UPDATE items SET units = ? WHERE account_id = $a AND guid = 301", units);
+        con.Exec("DELETE FROM items WHERE account_id = $a AND guid = 301");  // a used-up stack is gone (#1802)
+        PlayerRows.AddItem(con, Bait, 137, 0, units, new JsonObject());
     }
 
     [Fact]

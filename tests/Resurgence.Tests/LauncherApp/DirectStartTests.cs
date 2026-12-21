@@ -20,7 +20,7 @@ public class DirectStartTests
     {
         readonly TempDir dir = new("direct-");
         public readonly Prefs Prefs = new() { DirectHost = Host, Dxvk = true };
-        public string? Sha = LogLock.Known.ExeSha256;
+        public string? Sha = KnownExe.Sha256;
         public bool Steam;
         /// <summary>The fresh read of the server's switch at each start; null: none.</summary>
         public Func<Task<bool>>? Read;
@@ -94,10 +94,10 @@ public class DirectStartTests
         /// <summary>How often the PC's WinHTTP setup was asked for (#1150); it answers with a fixed text.</summary>
         public int WinHttpCalls;
         public const string WinHttp = "proxy 64-bit none, 32-bit none; DefaultSecureProtocols 64-bit not set, 32-bit 2048";
-        public LauncherBridge Bridge(ProblemReporter? reports = null, TimeSpan? earlyWithin = null, InstallChecks? checks = null, ILogger? log = null, Func<string?, TimeSpan, Task<bool>>? stopClient = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<string?, TimeSpan, bool>? legacyDue = null, Func<bool, (bool, string?)>? display = null, Dxvk? dxvk = null) => new(() => new(dir.Path, Exe), Rest, _ => Listed().Count > 0,
+        public LauncherBridge Bridge(ProblemReporter? reports = null, TimeSpan? earlyWithin = null, InstallChecks? checks = null, ILogger? log = null, Func<GameProcess, TimeSpan, Task<bool>>? stopClient = null, TimeSpan? noWindowWithin = null, TimeSpan? routerWithin = null, Func<string?, TimeSpan, bool>? legacyDue = null, Func<bool, (bool, string?)>? display = null, Dxvk? dxvk = null) => new(() => new(dir.Path, Exe), Rest, _ => Listed().Count > 0,
             i => { Starts.Add("plain"); Args.Add(i.Arguments); return Listing(Exited(0)); }, LauncherFakes.Signed, null, poll: TimeSpan.FromMilliseconds(1), history: History, reports: reports, startWithSteam: () => Steam,
             direct: Mode(), earlyWithin: earlyWithin, checks: checks, processes: _ => Listed(), log: log, connectEvery: TimeSpan.FromMilliseconds(1), winHttp: () => { WinHttpCalls++; return WinHttp; }, stopClient: stopClient, noWindowWithin: noWindowWithin, routerWithin: routerWithin, legacyDue: legacyDue, display: display, dxvk: dxvk,
-            startDirect: (i, host) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; });
+            startDirect: (i, host, _, _) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; });
 
         /// <summary>A problem reporter that sends by itself (consent auto) into this PC's folder.</summary>
         public ProblemReporter Reports()
@@ -153,7 +153,7 @@ public class DirectStartTests
     public async Task EveryDirectStartTurnsTheCrashReporterOffAndRedirectsItsReports()
     {
         using var pc = new Pc();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = pc.Bridge(log: log);
         bool? retargeted = true; // the patch's own result: the call written and read back
         pc.Direct = () => new(new GameConnectTests.Fake(200).Game(), CrashRedirected: retargeted);
@@ -192,6 +192,28 @@ public class DirectStartTests
         var run = Assert.Single(pc.History.Load());
         Assert.Equal(("direct", "refused: the game's built-in host name is not game_web_host", false), (run.Connection, run.HostPatch, run.WindowSeen));
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
+    }
+
+    // a game ended because the content's species cannot be had (GameLaunch.SpeciesReport said no) fails with its own text: no problem report, no Steam retry
+    [Fact]
+    public void AGameEndedForItsSpeciesFixesFailsWithItsOwnTextAndSendsNoReport()
+    {
+        using var pc = new Pc { Direct = () => new(null, HrCore.SpeciesRefused) };
+        var b = pc.Bridge(pc.Reports());
+        Assert.Equal("Launch.SpeciesFixes", b.StartGame("srv://x").Error);
+        Assert.Equal(["direct:" + Host], pc.Starts);
+        Assert.Equal(("direct", "refused: " + HrCore.SpeciesRefused), (pc.History.Load()[0].Connection, pc.History.Load()[0].HostPatch));
+    }
+
+    // a game ended because the server did not take its species report says so (the fixes may be fine): its own text, nothing blamed on the patches
+    [Fact]
+    public void AGameEndedForAReportTheServerDidNotTakeFailsWithItsOwnText()
+    {
+        using var pc = new Pc { Direct = () => new(null, HrCore.SpeciesUnconfirmed) };
+        var b = pc.Bridge(pc.Reports());
+        Assert.Equal("Launch.SpeciesUnconfirmed", b.StartGame("srv://x").Error);
+        Assert.Equal(["direct:" + Host], pc.Starts);
+        Assert.Equal(("direct", "refused: " + HrCore.SpeciesUnconfirmed), (pc.History.Load()[0].Connection, pc.History.Load()[0].HostPatch));
     }
 
     [Fact]
@@ -247,6 +269,22 @@ public class DirectStartTests
         var exit = (await b.WhenGameExitsAsync().WaitAsync(TimeSpan.FromSeconds(10)))!;
         Assert.Equal(("nowindow", null), (exit.Cause, exit.Direct));
         Assert.Equal(["direct:" + Host], pc.Starts); // no second start
+    }
+
+    // #1970: the end of the hunt on the server and the UI's dialogs watch the same game: a second caller of the same start gets the same answer, and a new start has a new watch
+    [Fact]
+    public async Task EveryCallerOfAStartsWatchGetsTheSameExitAndANewStartWatchesItsOwnGame()
+    {
+        var ended = false;
+        using var pc = new Pc { Direct = () => new(new GameProcess(() => false, () => ended ? 1 : null)) };
+        var b = pc.Bridge(stopClient: (_, _) => { ended = true; return Task.FromResult(false); }, noWindowWithin: TimeSpan.FromMilliseconds(30));
+        Assert.True(b.StartGame("srv://x").Ok);
+        var (first, second) = (b.WhenGameExitsAsync(), b.WhenGameExitsAsync());
+        Assert.Same(first, second);
+        Assert.NotNull(await first.WaitAsync(TimeSpan.FromSeconds(10)));
+        ended = false;
+        Assert.True(b.StartGame("srv://x").Ok);
+        Assert.NotSame(first, b.WhenGameExitsAsync());
     }
 
     // #1217 with #1215: a game the watch ended for showing no window exits 1 too, in the netlog's network start-up: it is told as nowindow, never as a router close
@@ -317,7 +355,7 @@ public class DirectStartTests
     public async Task TheVulkanRendererIsPutInBeforeTheStartAndTheRunSaysSo()
     {
         using var pc = new Pc();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var dxvk = DxvkTests.Make(pc.Prefs, pc.Folder, log: log);
         var d3d9 = Path.Combine(pc.Folder, "d3d9.dll");
         var b = pc.Bridge(dxvk: dxvk, log: log);
@@ -358,7 +396,7 @@ public class DirectStartTests
     public async Task APcWithoutAVulkan14DeviceStartsTheGameNative()
     {
         using var pc = new Pc();
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var dxvk = DxvkTests.Make(pc.Prefs, pc.Folder, vulkan: () => new(null, 0, "no Vulkan 1.4 GPU (found: Old GPU 1.3.215)"), log: log);
         var b = pc.Bridge(dxvk: dxvk, log: log);
         Assert.True(b.StartGame("srv://x").Ok);
@@ -403,9 +441,11 @@ public class DirectStartTests
     [Fact]
     public async Task AnExitAfterCloseTheGameIsNoStartUpFailureOfTheRenderer()
     {
-        using var pc = new Pc { Direct = () => new(Exited(-1073741819)) };
+        // the game runs until the launcher closes it, then it has crashed with the code
+        var closed = false;
+        using var pc = new Pc { Direct = () => new(new GameProcess(() => true, () => closed ? -1073741819 : null)) };
         var dxvk = DxvkTests.Make(pc.Prefs, pc.Folder);
-        var b = pc.Bridge(dxvk: dxvk, stopClient: (_, _) => Task.FromResult(false));
+        var b = pc.Bridge(dxvk: dxvk, stopClient: (_, _) => { closed = true; return Task.FromResult(false); });
         Assert.True(b.StartGame("srv://x").Ok);
         await b.CloseGameAsync();
         var exit = (await b.WhenGameExitsAsync())!;
@@ -735,7 +775,7 @@ public class DirectStartTests
     {
         using var pc = new Pc();
         pc.Direct = () => new(new GameConnectTests.Fake(0, 12175).Game());
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = pc.Bridge(log: log);
         Assert.True(b.StartGame("srv://x").Ok);
         await b.WhenGameExitsAsync();
@@ -754,7 +794,7 @@ public class DirectStartTests
     {
         using var pc = new Pc();
         pc.Direct = () => new(new GameConnectTests.Fake(200).Game());
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = pc.Bridge(log: log);
         Assert.True(b.StartGame("srv://x").Ok);
         Assert.Null((await b.WhenGameExitsAsync())!.Direct);
@@ -782,7 +822,7 @@ public class DirectStartTests
             pc.Session(0);
             return new(fake.Game());
         };
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var b = pc.Bridge(log: log);
         Assert.True(b.StartGame("srv://x").Ok);
         await b.WhenGameExitsAsync();
@@ -1054,7 +1094,7 @@ public class DirectStartTests
         var json = Entry("report.json");
         Assert.Contains("\"connection\": \"direct\"", json);
         Assert.Contains($"\"direct_host\": \"{Host}\"", json);
-        Assert.Contains($"\"exe_sha256\": \"{LogLock.Known.ExeSha256}\"", json);
+        Assert.Contains($"\"exe_sha256\": \"{KnownExe.Sha256}\"", json);
     }
 
     // #1637: the report says whether the Vulkan renderer is on, native or off by fallback, with the reason and the device

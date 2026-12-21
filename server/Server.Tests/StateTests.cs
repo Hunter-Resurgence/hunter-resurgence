@@ -11,7 +11,17 @@ public abstract class StateTestBase : IDisposable, IAsyncDisposable
     protected readonly string tmp = Directory.CreateTempSubdirectory("state").FullName;
 
     protected string Db => Path.Combine(tmp, "state.db");
-    protected State state = null!;
+    /// <summary>The test's State; one without <see cref="State.ShotFreeBytes"/> gets a data volume with room, never the real temp drive's.</summary>
+    protected State state
+    {
+        get => current;
+        set
+        {
+            current = value;
+            current.ShotFreeBytes ??= () => long.MaxValue;
+        }
+    }
+    State current = null!;
 
     public virtual void Dispose() => DeleteDir(tmp);
 
@@ -177,23 +187,24 @@ public class InventoryTests : StateTestBase
         Eq("[11, 77, 2]", T(u11["update"], u11["hash"], u11["photo_type"]));
         var url = new Uri((string)u11["url"]!);
         Assert.Equal(BASE, url.GetLeftPart(UriPartial.Authority));
-        var (status, receiptBody) = state.UploadReply(ME, url.Query.TrimStart('?'), [0xff, 0xd8, .. "jpeg"u8]);
+        var (picture, thumb) = (PhotoJpeg(fill: 1), PhotoJpeg(160, 90, 2));
+        var (status, receiptBody) = state.UploadReply(ME, url.Query.TrimStart('?'), picture);
         var receipt = Reply(receiptBody);
-        Eq("""[200, "storage#object", "6"]""", T(status, receipt["kind"], receipt["size"]));
+        Eq($"""[200, "storage#object", "{picture.Length}"]""", T(status, receipt["kind"], receipt["size"]));
         var media = new Uri((string)receipt["mediaLink"]!).AbsolutePath;
-        Assert.Equal([0xff, 0xd8, .. "jpeg"u8], File.ReadAllBytes(state.PhotoFile(media)!));
-        Assert.Equal(404, state.UploadReply(ME, "upload_id=999", "x"u8.ToArray()).Status);
-        Assert.Null(state.PhotoFile("/photos/../state.db"));
-        state.UploadReply(ME, new Uri((string)u11["thumb_url"]!).Query.TrimStart('?'), "thumb"u8.ToArray());
-        Assert.Equal("thumb"u8.ToArray(), File.ReadAllBytes(state.PhotoFile(media[..^".jpg".Length] + "-thumb.jpg")!));
-        Assert.Equal([0xff, 0xd8, .. "jpeg"u8], File.ReadAllBytes(state.PhotoFile(media)!));
+        Assert.Equal(picture, state.PhotoBytes(media)!);
+        Assert.Equal(404, state.UploadReply(ME, "upload_id=999", PhotoJpeg()).Status);
+        Assert.Null(state.PhotoBytes("/photos/../state.db"));
+        state.UploadReply(ME, new Uri((string)u11["thumb_url"]!).Query.TrimStart('?'), thumb);
+        Assert.Equal(thumb, state.PhotoBytes(media[..^".jpg".Length] + "-thumb.jpg")!);
+        Assert.Equal(picture, state.PhotoBytes(media)!);
     }
 
     [Fact]
     public void TestAStoredPhotoNameHoldsATokenOfItsAccountThatItsThumbnailShares()
     {
         var u11 = Assert.Single(Hb(O("""{"event": 4, "hash": 77, "photo_type": 2, "individual": 97}""")))!;
-        string Upload(string url) => new Uri((string)Reply(state.UploadReply(ME, new Uri((string)u11[url]!).Query.TrimStart('?'), [1]).Body)["mediaLink"]!).AbsolutePath;
+        string Upload(string url) => new Uri((string)Reply(state.UploadReply(ME, new Uri((string)u11[url]!).Query.TrimStart('?'), PhotoJpeg()).Body)["mediaLink"]!).AbsolutePath;
         var thumb = Upload("thumb_url");  // the thumbnail may come first
         var picture = Upload("url");
         Assert.Matches(@"\A/photos/7/1-2-[0-9a-f]{32}\.jpg\z", picture);
@@ -240,7 +251,7 @@ public class InventoryTests : StateTestBase
     {
         // photo_type comes from the heartbeat: a string is never used as part of the file name
         var u11 = Assert.Single(Hb(O("""{"event": 4, "hash": 5, "photo_type": "..\\..\\escaped"}""")))!;
-        Assert.Equal(404, state.UploadReply(ME, new Uri((string)u11["url"]!).Query.TrimStart('?'), "x"u8.ToArray()).Status);
+        Assert.Equal(404, state.UploadReply(ME, new Uri((string)u11["url"]!).Query.TrimStart('?'), PhotoJpeg()).Status);
         Assert.Empty(Directory.GetFiles(tmp, "*escaped*", SearchOption.AllDirectories));
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(tmp)!, "*escaped*"));
     }
@@ -250,6 +261,35 @@ public class InventoryTests : StateTestBase
     {
         var u11 = Assert.Single(Hb(O("""{"event": 4, "hash": 1, "photo_type": 14, "shot_id": 3}""")))!;
         Assert.False(u11.AsObject().ContainsKey("thumb_url"));
+    }
+
+    // #1952: the game reports the Dall sheep's two looks and the wild boar's tset4 look with wrong coat numbers; the harvest's base texture tells them apart
+    [Theory]
+    [InlineData(41, "dall_sheep_dif.dds", 1, 0)]
+    [InlineData(41, "", 0, 1)]
+    [InlineData(41, "dall_sheep_halloween_2024_dif.dds", 71, 71)]
+    [InlineData(10, "wild_boar_tset4_dif.dds", 1, 3)]
+    [InlineData(10, "wild_boar_tset2_dif.dds", 1, 1)]
+    [InlineData(10, "wild_boar_tset3_dif.dds", 2, 2)]
+    [InlineData(10, "", 0, 0)]
+    [InlineData(1, "dall_sheep_dif.dds", 1, 1)]
+    public void TestHarvestCoatRemap(int species, string baseTexture, int reported, int stored)
+    {
+        state.NoteLaunch(ME, "start=101&reserve=2&oauth_access_token=x"u8.ToArray());
+        Hb(O($$"""{"event": 7, "individual": 81, "species": {{species}}, "gender": 1, "weight_grams": 64350, "texture": {{reported}}}"""),
+           O($$"""{"event": 3, "individual": 81, "extended_species": {{species}}, "base_texture": "{{baseTexture}}", "fur_texture": "", "scale": 1, "trophy_integrity": 91250}"""));
+        Assert.Equal(stored, (int)Reply(state.HarvestReply(ME, 1)!)["texture_id"]!);
+    }
+
+    [Fact]
+    public void TestOldHarvestKeepsItsCoat()
+    {
+        state.NoteLaunch(ME, "start=101&reserve=2&oauth_access_token=x"u8.ToArray());
+        Hb(O("""{"event": 7, "individual": 81, "species": 41, "gender": 1, "weight_grams": 64350, "texture": 1}"""),
+           O("""{"event": 3, "individual": 81, "extended_species": 41, "base_texture": "dall_sheep_dif.dds", "fur_texture": "", "scale": 1, "trophy_integrity": 91250}"""));
+        using (var con = state.Store.Open(ME)) con.Exec("UPDATE harvests SET body = json_set(body, '$.texture_id', 1) WHERE account_id = $a");  // as stored before the remap
+        var reopened = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES);  // same db: a start must not recount
+        Assert.Equal(1, (int)Reply(reopened.HarvestReply(ME, 1)!)["texture_id"]!);
     }
 
     [Fact]
@@ -687,7 +727,7 @@ public class InventoryTests : StateTestBase
     [Fact]
     public void TestConsumedUnitsFollowEvent6()
     {
-        // 7 shots from a 10-cartridge stack left 3; quantity -7 refilled it
+        // 7 uses of a 10-use stack left 3; quantity -7 refilled it
         Hb(Repeat(O("""{"event": 6, "item": "200", "parent_item": "300", "quantity": 1}"""), 7));
         Eq("3", Items()["200"]!["units"]);
         Hb(O("""{"event": 6, "item": "200", "parent_item": "", "quantity": -7}"""));
@@ -695,7 +735,10 @@ public class InventoryTests : StateTestBase
         Hb(O("""{"event": 6, "item": "200", "quantity": 10}"""), O("""{"event": 6, "item": "100", "quantity": 1}"""),
            O("""{"event": 6, "item": "999", "quantity": 1}"""));
         var items = Items();
-        Eq("[0, 0, null]", T(items["200"]!["units"], items["200"]!["slot"], items["100"]!["units"]));
+        Eq("0", items["200"]!["units"]);  // used up: the row stays at 0 until the game's quantity-0 report at the next connect deletes it (#1802)
+        Hb(O("""{"event": 6, "item": "200", "parent_item": "", "quantity": 0}"""));
+        Assert.False(Items().ContainsKey("200"));
+        Eq("null", items["100"]!["units"]);
     }
 
     [Fact]
@@ -1047,7 +1090,7 @@ public class DriveRelativePhotoNameTests : StateTestBase
         {
             Environment.CurrentDirectory = tmp;
             File.WriteAllText(Path.Combine(tmp, "secret.txt"), "x");
-            Assert.Null(state.PhotoFile($"/photos/{Path.GetPathRoot(tmp)![..2]}secret.txt"));
+            Assert.Null(state.PhotoBytes($"/photos/{Path.GetPathRoot(tmp)![..2]}secret.txt"));
         }
         finally
         {

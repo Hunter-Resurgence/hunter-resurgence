@@ -10,7 +10,7 @@ public class MissionAntlerTests : MissionTestBase
 {
     /// <summary>The kill with a trophy event (22) between its spawn and its harvest: `left` and `right` typical points (a main beam and its tines; no right antler at all for null) and an
     /// abnormal point on the left.</summary>
-    static JsonNode[] Rack(JsonNode[] kill, int individual, int left, int? right)
+    internal static JsonNode[] Rack(JsonNode[] kill, int individual, int left, int? right)
     {
         static string Side(int n) => "[" + string.Join(",", Enumerable.Range(0, n).Select(i => $"{{\"length\": 500, \"type\": {i}}}")) + "]";
         var rack = $"{{\"event\": 22, \"individual\": {individual}, \"left_antler\": {{\"points\": {Side(left)}, \"abnormals\": [{{\"length\": 40}}]}}"

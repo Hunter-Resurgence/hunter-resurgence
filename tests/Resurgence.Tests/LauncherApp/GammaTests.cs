@@ -569,7 +569,7 @@ public sealed class GammaTests : IDisposable
     [Fact]
     public void TheLogSaysWhenARampIsSetAndWhenItIsPutBack()
     {
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var g = new Gamma(display, prefs, () => true, log, Clock);
         g.Tick(7, true, 80);
         g.Tick(7, false, 80);

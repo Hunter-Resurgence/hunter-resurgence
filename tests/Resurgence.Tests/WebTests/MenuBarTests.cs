@@ -58,8 +58,8 @@ public sealed class MenuBarTests : UiContext
 
     [Theory]
     [InlineData(false, 1)]
-    [InlineData(true, 0)]  // the live site has no competitions
-    public void TheCompetitionsItemShowsOnlyOffTheLiveSite(bool live, int items)
+    [InlineData(true, 1)]  // the live site has the server's
+    public void TheCompetitionsItemShowsOnTheLiveSiteToo(bool live, int items)
     {
         Services.GetRequiredService<HostMode>().Live = live;
         var cut = Render<MenuBar>(p => p.Add(m => m.SignedIn, true));

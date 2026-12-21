@@ -20,6 +20,23 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     /// <summary>Where the exe is loaded and a read-only view of the process's memory (the bytes, null when they cannot all be read): set only for a game started through the patches (<see cref="GameConnect"/>), so the known exe; null for any other.</summary>
     public uint Image { get; init; }
     public Func<uint, int, byte[]?>? Read { get; init; }
+    /// <summary>When the process was created and, once it has exited, when (UTC), read from its handle (null without one: a test's). The launcher's own game is told apart from a process that later gets its id by these times (#1812).</summary>
+    public Func<(DateTime Created, DateTime? Exited)?>? Times { get; init; }
+
+    DateTime? created, exited;
+
+    /// <summary>When the process was created, from its handle; null when unknown. Kept once read, so it still answers after the handle is closed.</summary>
+    public DateTime? Created => created ??= ReadTimes()?.Created;
+
+    /// <summary>When the process exited, from its handle; null while it runs or when unknown. Read before the handle is closed (<see cref="Dispose"/>), so it still answers after.</summary>
+    public DateTime? Exited => exited ??= ReadTimes()?.Exited;
+
+    (DateTime Created, DateTime? Exited)? ReadTimes()
+    {
+        if (Times is null || disposed.IsCancellationRequested) return null;
+        try { return Times(); }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or ObjectDisposedException) { return null; }
+    }
 
     readonly CancellationTokenSource disposed = new();
 
@@ -55,97 +72,73 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     public void Dispose()
     {
         if (disposed.IsCancellationRequested) return;
+        _ = Created; // the times are read while the handle is still open
+        _ = Exited;
         disposed.Cancel();
         dispose?.Invoke();
     }
 
     /// <summary>
     /// Starts the client; null when Windows does not start it. This process is the launcher's own child, so its exit code is known however fast it quit.
-    /// The known exe is started suspended and gets the patches of <see cref="Patch"/>; any other exe starts as it is.
+    /// The known exe is started suspended and gets the patches of <see cref="Patch"/> with the server's <paramref name="launch"/> and time (<paramref name="now"/>, seconds since 1970, 0: not known); any other exe starts as it is.
     /// </summary>
-    public static GameProcess? Start(ProcessStartInfo info, ILogger? log)
+    public static GameProcess? Start(ProcessStartInfo info, ILogger? log, GameLaunch? launch = null, long now = 0)
     {
-        var sha = LogLock.Sha256(info.FileName);
-        if (sha != LogLock.Known.ExeSha256)
+        var sha = KnownExe.Sha256Of(info.FileName);
+        if (sha != KnownExe.Sha256)
         {
             log?.LogInformation("The game's patches are not applied, the game starts without them: not the known exe ({Sha256})", sha ?? "unreadable");
             return StartUnpatched(info, log);
         }
         if (SuspendedProcess.Create(info, log) is not { } game) return null;
-        return Patch(game, null, log).Resumed ? game.Started() : null;
+        var (resumed, refused, _) = Patch(game, null, log, launch: launch, now: now);
+        if (refused is not null) log?.LogWarning("The game was ended before it ran: {Why}", refused);
+        return resumed ? game.Started() : null;
     }
 
-    /// <summary>A direct start (docs/launcher.md#direct-connection) of the known exe (the caller checked its SHA-256): started suspended, pointed at <paramref name="host"/> instead of <paramref name="canonical"/> by the host patch, then patched as <see cref="Start(ProcessStartInfo, ILogger?)"/>
-    /// (<paramref name="compression"/>: the server's switch of <see cref="Decompression"/>).</summary>
-    public static GameStart StartDirect(ProcessStartInfo info, string canonical, string host, bool compression, ILogger? log)
+    /// <summary>A direct start (docs/launcher.md#direct-connection) of the known exe (the caller checked its SHA-256): started suspended, pointed at <paramref name="host"/> instead of <paramref name="canonical"/> by the host patch, then patched as <see cref="Start"/>
+    /// (<paramref name="compression"/>: the server's switch of the decompression patch hr_core applies, docs/hr-core.md) with the server's <paramref name="launch"/> and time (<paramref name="now"/>, seconds since 1970, 0: not known).</summary>
+    public static GameStart StartDirect(ProcessStartInfo info, string canonical, string host, bool compression, GameLaunch launch, long now, ILogger? log)
     {
-        // the crash reporter's redirect (CrashRedirect) is for a start whose arguments turn the reporter off; its DLLs are checked before the game exists (a throw leaves no suspended game), in the folder the loader reads them from
+        // the crash reporter's redirect (applied by hr_core) is for a start whose arguments turn the reporter off; its DLLs are checked before the game exists (a throw leaves no suspended game), in the folder the loader reads them from
         var off = info.Arguments.Contains(LauncherBridge.NoCrashReports, StringComparison.Ordinal);
-        var clean = off && Path.GetDirectoryName(info.FileName) is { } folder && CrashRedirect.Dlls.All(d => CleanDlls.Clean(Path.Combine(folder, d)));
+        var clean = off && Path.GetDirectoryName(info.FileName) is { } folder && HrCore.ReporterDlls.All(d => CleanDlls.Clean(Path.Combine(folder, d)));
         if (SuspendedProcess.Create(info, log) is not { } game) return new(null);
-        var (resumed, refused, redirected) = Patch(game, (canonical, host), log, off, clean, compression);
-        return new(resumed ? game.Started() : null, refused, redirected);
+        var (resumed, refused, redirected) = Patch(game, (canonical, host), log, off, clean, compression, launch, now);
+        return new(resumed ? game.Started() : null, refused, redirected, Tampered);
     }
 
     /// <summary>Whether the last <see cref="Patch"/> applied all three lodge patches (the join, the mark and the far one): the game then loads a lodge another player's host allows, so a join may say so to the server (<see cref="ILauncherBridge.JoinsLodges"/>). The start that wants the answer (<see cref="LauncherBridge"/>) clears it first and reads it after, on its own thread: a start that does not call <see cref="Patch"/> (another exe) leaves it false.</summary>
     [ThreadStatic] internal static bool LodgePatches;
 
-    /// <summary>Input of <see cref="Patch"/>, set by <see cref="LauncherBridge"/> around a start (false otherwise, and after it): the start's display mode is Borderless, so the window is created without a frame (<see cref="FramelessStart"/>). The start is synchronous, so the thread is the start's.</summary>
+    /// <summary>Input of <see cref="Patch"/>, set by <see cref="LauncherBridge"/> around a start (false otherwise, and after it): the start's display mode is Borderless, so the window is created without a frame (the frameless start patch hr_core applies, docs/hr-core.md). The start is synchronous, so the thread is the start's.</summary>
     [ThreadStatic] internal static bool Frameless;
 
-    /// <summary>The three lodge patches, each on its own (a refused one is logged and the others still apply); true when all three applied.</summary>
-    internal static bool ApplyLodgePatches(ISuspendedGame game, ILogger? log)
-    {
-        var join = LodgeJoin.Known.ApplyAndLog(game, log);
-        var mark = LodgeFlag.Known.ApplyAndLog(game, log);
-        var far = LodgeFar.Known.ApplyAndLog(game, log);
-        return join && mark && far;
-    }
+    /// <summary>Whether the last <see cref="Patch"/> on this thread was ended by the payload because it found the game's memory changed (<see cref="HrCore.Status.Tampered"/>); cleared by each <see cref="Patch"/>.</summary>
+    [ThreadStatic] internal static bool Tampered;
+
+    /// <summary>The launch block's flags for a start: the choices, <see cref="HrCore.Flag.Staging"/> for the staging profile only and <see cref="HrCore.Flag.NoContent"/> for a profile with a <see cref="LauncherProfile.Root"/> (the tests' sandbox, which never reads the Windows user's folders).</summary>
+    internal static uint Flags(bool direct, bool frameless, bool compression, bool reporterOff, bool dllsClean, bool noDayEnd, LauncherProfile profile) =>
+        (direct ? HrCore.Flag.Direct : 0) | (frameless ? HrCore.Flag.Frameless : 0) | (compression ? HrCore.Flag.Compression : 0) | (reporterOff ? HrCore.Flag.ReporterOff : 0) | (dllsClean ? HrCore.Flag.DllsClean : 0)
+        | (noDayEnd ? HrCore.Flag.NoDayEnd : 0) | (profile.Staging ? HrCore.Flag.Staging : 0) | (profile.Root is not null ? HrCore.Flag.NoContent : 0);
 
     /// <summary>
-    /// Patches the known exe started suspended and resumes it. In a direct start (<paramref name="direct"/>: the name the game has built in and the one to use) the host patch (<see cref="HostPatch"/>) comes first and must hold: when it refuses,
-    /// the game is ended, never resumed, and the reason returned. Then the goose call patch (<see cref="GooseCall"/>), the rabbit sound patch (<see cref="RabbitSound"/>), the coat table patch (<see cref="CoatTable"/>), the dog answer patch (<see cref="DogAnswer"/>), the joint guard (<see cref="JointGuard"/>), the empty fetch patch (<see cref="EmptyFetch"/>), the shot weapon name patch (<see cref="ShotWeaponName"/>), the help hint patch (<see cref="HelpHint"/>), the confirm kill score patch (<see cref="ConfirmScore"/>), the own-predator patch (<see cref="PredatorSelf"/>), the antler build patch (<see cref="RackDraw"/>), the pellet organ patch (<see cref="PelletOrgans"/>), the lodge join patch (<see cref="LodgeJoin"/>), the lodge mark patch (<see cref="LodgeFlag"/>), the far lodge patch (<see cref="LodgeFar"/>), the lodge visibility patch (<see cref="LodgeVisibility"/>), the lodge recount patch (<see cref="LodgeRecount"/>),
-    /// the remote kill patch (<see cref="RemoteKill"/>), the spawn fuel patch (<see cref="SpawnFuel"/>), in a Borderless start only (<see cref="Frameless"/>) the frameless start patch (<see cref="FramelessStart"/>),
-    /// in a direct start only the key binding patch (<see cref="KeyBindings"/>, under the server's switch like the host patch), the decompression patch (<see cref="Decompression"/>, under that switch too and its own remote switch,
-    /// <paramref name="compression"/>: when off the log says so and its places are not even read) and, when the start's arguments turn the crash reporter off (<paramref name="reporterOff"/>), its redirect
-    /// (<see cref="CrashRedirect"/>; <paramref name="dllsClean"/>: the reporter's two DLLs are the clean files), and the log lock (<see cref="LogLock"/>), each on its own: one that does not apply is logged and the game starts without it.
-    /// Only the host patch's refusal ends the game on purpose; every other patch that does not apply is logged and the game starts as it is, or with a harmless part of it (the joint guard's remove jump alone changes nothing that works today).
+    /// Patches the known exe started suspended and resumes it: hr_core applies the patches in the game's own process (<see cref="HrCore"/>, <paramref name="dll"/>: its DLL, default <see cref="HrCore.DllPath"/>), with the server's
+    /// <paramref name="launch"/> (its seed, launch id and payload) and time (<paramref name="now"/>), and the launcher logs each outcome as before. In a direct start (<paramref name="direct"/>: the name the game has built in and the one to use) the host patch comes first and must hold: when it refuses,
+    /// the game is ended, never resumed, and the reason returned. Then the other fixes hr_core applies (docs/hr-core.md): the frameless start patch in a Borderless start only (<see cref="Frameless"/>), in a direct start only the key binding patch and the decompression patch
+    /// (<paramref name="compression"/>: its remote switch; when off the log says so and its places are not even read) and, when the start's arguments turn the crash reporter off (<paramref name="reporterOff"/>), its redirect
+    /// (<paramref name="dllsClean"/>: the reporter's two DLLs are the clean files, <see cref="HrCore.ReporterDlls"/>), and, whatever the start, the content folder patch only when the profile's content folder (<see cref="LauncherProfile.Folder"/>, hr_core is told the profile with <see cref="HrCore.Flag.Staging"/>) holds an archive (otherwise it reports off and the game starts as it is), each on its own: one that does not apply is logged and the game starts without it.
+    /// Only the host patch's refusal, hr_core missing or silent, a payload that finds the game's memory changed and, for a game with a content folder, the species report (<see cref="GameLaunch.SpeciesReport"/>: a join whose species fixes are not applied or whose report the server did not take, or any report answered 409) end the game on purpose; every other patch that does not apply is logged and the game starts as it is, or with a harmless part of it (the joint guard's remove jump alone changes nothing that works today).
     /// A game that is not resumed, whatever the reason (a refusal, a failed resume, an exception), is ended: it is never left suspended. Redirected: whether the crash reporter's call was retargeted (written and read back); null when the redirect was not tried.
     /// </summary>
-    internal static (bool Resumed, string? Refused, bool? Redirected) Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true)
+    internal static (bool Resumed, string? Refused, bool? Redirected) Patch(ISuspendedGame game, (string Canonical, string Host)? direct, ILogger? log, bool reporterOff = false, bool dllsClean = false, bool compression = true,
+        GameLaunch? launch = null, long now = 0, string? dll = null)
     {
-        var resumed = false;
-        LodgePatches = false;
-        try
-        {
-            if (direct is { } d && HostPatch.Known.Apply(game, d.Canonical, d.Host) is { } why) return (false, why, null);
-            GooseCall.Known.ApplyAndLog(game, log);
-            RabbitSound.Known.ApplyAndLog(game, log);
-            CoatTable.Known.ApplyAndLog(game, log);
-            DogAnswer.Known.ApplyAndLog(game, log);
-            JointGuard.Known.ApplyAndLog(game, log);
-            EmptyFetch.Known.ApplyAndLog(game, log);
-            ShotWeaponName.Known.ApplyAndLog(game, log);
-            HelpHint.Known.ApplyAndLog(game, log);
-            ConfirmScore.Known.ApplyAndLog(game, log);
-            PredatorSelf.Known.ApplyAndLog(game, log);
-            RackDraw.Known.ApplyAndLog(game, log);
-            PelletOrgans.Known.ApplyAndLog(game, log);
-            LodgePatches = ApplyLodgePatches(game, log);
-            LodgeVisibility.Known.ApplyAndLog(game, log);
-            LodgeRecount.Known.ApplyAndLog(game, log);
-            RemoteKill.Known.ApplyAndLog(game, log);
-            SpawnFuel.Known.ApplyAndLog(game, log);
-            if (Frameless) FramelessStart.Known.ApplyAndLog(game, log);
-            if (direct is not null)
-            {
-                KeyBindings.Known.ApplyAndLog(game, log);
-                Decompression.Known.ApplyAndLog(game, compression, log);
-            }
-            bool? redirected = direct is { } to && reporterOff ? CrashRedirect.Known.ApplyAndLog(game, to.Host, dllsClean, log) : null;
-            return (resumed = LogLock.Known.ApplyAndResume(game, log), null, redirected);
-        }
-        finally { if (!resumed) game.Kill(); }
+        LodgePatches = Tampered = false;
+        var flags = Flags(direct is not null, Frameless, compression, reporterOff, dllsClean, launch?.NoDayEnd == true, LauncherProfile.Current);
+        var outcome = HrCore.Start(game, new(flags, direct?.Canonical, direct?.Host, launch, now), log, dll);
+        (LodgePatches, Tampered) = (outcome.LodgePatches, outcome.Tampered);
+        return (outcome.Resumed, outcome.Refused, outcome.CrashRedirected);
     }
 
     static GameProcess? StartUnpatched(ProcessStartInfo info, ILogger? log)
@@ -153,7 +146,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         try
         {
             if (Process.Start(info) is not { } p) return null;
-            return new(() => !p.HasExited && HasVisibleWindow((uint)p.Id), () => p.HasExited ? p.ExitCode : null, p.Dispose) { Id = p.Id, Memory = () => GameMemory.Read(p.Handle) };
+            return new(() => !p.HasExited && HasVisibleWindow((uint)p.Id), () => p.HasExited ? p.ExitCode : null, p.Dispose) { Id = p.Id, Memory = () => GameMemory.Read(p.Handle), Times = () => TimesOf(p.Handle) };
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
@@ -170,24 +163,9 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         SetForegroundWindow(window);
     }
 
-    /// <summary>The process named like the client exe (without extension), or null; the same match as <see cref="GameFiles.ClientRunning"/>.</summary>
-    public static GameProcess? Find(string clientExe)
-    {
-        var all = GameFiles.Named(clientExe);
-        foreach (var other in all.Skip(1)) other.Dispose();
-        if (all.FirstOrDefault() is not { } p) return null;
-        var id = (uint)p.Id;
-        // a handle held from now on: the exit code is read from it after the process is gone (a process looked up by name holds none)
-        var handle = OpenProcess(QueryLimited, false, id);
-        return new(() => HasVisibleWindow(id), () => handle != 0 && GetExitCodeProcess(handle, out var code) && code != StillActive ? unchecked((int)code) : null, () =>
-        {
-            if (handle != 0) CloseHandle(handle);
-            p.Dispose();
-        })
-        {
-            Memory = () => handle != 0 ? GameMemory.Read(handle) : null,
-        };
-    }
+    /// <summary>The creation and, once exited, the exit time (UTC) of the process <paramref name="handle"/> holds; null when Windows does not tell.</summary>
+    internal static (DateTime Created, DateTime? Exited)? TimesOf(nint handle) =>
+        GetProcessTimes(handle, out var created, out var exited, out _, out _) && created > 0 ? (DateTime.FromFileTimeUtc(created), exited > 0 ? DateTime.FromFileTimeUtc(exited) : null) : null;
 
     internal static bool HasVisibleWindow(uint pid)
     {
@@ -211,7 +189,7 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
         finally { CloseHandle(handle); }
     }
 
-    const uint Synchronize = 1048576; // SYNCHRONIZE
+    internal const uint Synchronize = 1048576; // SYNCHRONIZE
     const int InvalidParameter = 87;
 
     internal const uint QueryLimited = 4096, StillActive = 259; // PROCESS_QUERY_LIMITED_INFORMATION; the "has no exit code yet" value
@@ -226,12 +204,15 @@ public sealed class GameProcess(Func<bool> windowVisible, Func<int?> exitCode, A
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(nint window);
     [DllImport("kernel32.dll", SetLastError = true)] internal static extern nint OpenProcess(uint access, bool inherit, uint pid);
     [DllImport("kernel32.dll")] internal static extern bool GetExitCodeProcess(nint process, out uint code);
+    [DllImport("kernel32.dll")] static extern bool GetProcessTimes(nint process, out long created, out long exited, out long kernel, out long user);
     [DllImport("kernel32.dll")] internal static extern bool CloseHandle(nint handle);
-    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(nint handle, uint milliseconds);
+    [DllImport("kernel32.dll")] internal static extern uint WaitForSingleObject(nint handle, uint milliseconds);
+    [DllImport("kernel32.dll", SetLastError = true)] internal static extern bool TerminateProcess(nint process, uint exitCode);
 }
 
-/// <summary>A direct start: the game, null when it did not start; <paramref name="Refused"/> is why the host patch refused (that game was ended, never resumed); <paramref name="CrashRedirected"/> whether the crash reporter's call was retargeted, null when not tried.</summary>
-public sealed record GameStart(GameProcess? Game, string? Refused = null, bool? CrashRedirected = null);
+/// <summary>A direct start: the game, null when it did not start; <paramref name="Refused"/> is why the host patch refused (that game was ended, never resumed); <paramref name="CrashRedirected"/> whether the crash reporter's call was retargeted, null when not tried;
+/// <paramref name="Tampered"/>: the payload found the game's memory changed while it started, and that game was ended.</summary>
+public sealed record GameStart(GameProcess? Game, string? Refused = null, bool? CrashRedirected = null, bool Tampered = false);
 
 /// <summary>The last game starts the launcher watched, in runs.json next to launcher.json (at most <see cref="Keep"/>). A missing or damaged file is no history.</summary>
 public sealed class RunHistory(string path, ILogger? log = null)

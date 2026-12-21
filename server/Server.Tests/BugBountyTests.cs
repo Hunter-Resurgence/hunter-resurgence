@@ -15,7 +15,7 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
     const string Secret = "whsec-0123456789abcdef-invented";
     const string Repo = "example-org/example-repo";
     const string Guild = "910000000000000001", Forum = "910000000000000002", OtherForum = "910000000000000003", RewardedTag = "910000000000000004", OldTag = "910000000000000005";
-    const string Reporter = "910000000000000006", Maintainer = "910000000000000007", Stranger = "910000000000000008", Banned = "910000000000000009";
+    const string Reporter = "910000000000000006", Maintainer = "910000000000000007", Stranger = "910000000000000008", Banned = "910000000000000009", Locked = "910000000000000010";
     const string Closer = "maintainer-one";
     const long DiscordEpoch = 1420070400000;
     static readonly DateTimeOffset ThreadAt = new(2026, 12, 1, 18, 0, 0, TimeSpan.Zero), IssueAt = new(2026, 12, 2, 9, 30, 0, TimeSpan.Zero);
@@ -451,7 +451,7 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
             ("its thread is not older than the issue", true, n => { var t = Snowflake(IssueAt); Open(t, Reporter); return Delivery(n, t); }),  // the same millisecond is not "first"
             ("its thread is a skipped reporter's", true, n => { var t = ThreadOf((int)n); Open(t, Maintainer); return Delivery(n, t); }),
             ("the owner of its thread has no account with Discord linked", true, n => { var t = ThreadOf((int)n); Open(t, Stranger); return Delivery(n, t); }),
-            ($"account {bob} is banned", true, n => { var t = ThreadOf((int)n); Open(t, Banned); return Delivery(n, t); }),
+            ($"account {bob} is banned or locked", true, n => { var t = ThreadOf((int)n); Open(t, Banned); return Delivery(n, t); }),
         };
         var gm = Gm(alice);
         for (var i = 0; i < cases.Length; i++)
@@ -791,8 +791,14 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         Link(carol, Banned);
         state.Store.Ban("steam-carol", "test", (long)at);
         Assert.Equal((false, "no account has linked that Discord id"), state.PayBountyByHand(510, Stranger, "P3", null, apply: true));
-        Assert.Equal((false, $"account {carol} carol is banned"), state.PayBountyByHand(510, Banned, "P3", null, apply: true));
-        Assert.Equal((false, $"account {carol} carol is banned"), state.PayBountyByHand(510, "carol", "P3", null, apply: true));
+        Assert.Equal((false, $"account {carol} carol is banned or locked"), state.PayBountyByHand(510, Banned, "P3", null, apply: true));
+        Assert.Equal((false, $"account {carol} carol is banned or locked"), state.PayBountyByHand(510, "carol", "P3", null, apply: true));
+        var dave = Account("dave");
+        Link(dave, Locked);
+        Assert.Equal(200, Locks.LockAccount(state, "dave", null).Status);
+        Assert.Equal((false, $"account {dave} dave is banned or locked"), state.PayBountyByHand(510, Locked, "P3", null, apply: true));
+        Locks.UnlockAccount(state, "dave");
+        Assert.True(state.PayBountyByHand(510, Locked, "P3", null, apply: false).Done);  // the lock only held it back
         Assert.Equal((false, "no account nobody"), state.PayBountyByHand(510, "nobody", "P3", null, apply: true));
         var unknown = state.PayBountyByHand(510, "bob", "P9", null, apply: true);
         Assert.False(unknown.Done);
@@ -821,7 +827,7 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         var edits = 0;
         void Write(string json)
         {
-            File.WriteAllText(file, json);
+            File.WriteAllText(file, SettingsJson(json));
             File.SetLastWriteTimeUtc(file, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
         }
         var watch = new GmBonusWatch(state, file, null) { Log = Say };
@@ -851,14 +857,14 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         }
         var lines = Lines();
         Assert.Equal(9, lines.Length);
-        Assert.All(lines, l => Assert.StartsWith("bug_bounty: not applied, the bug bounty settings in force stay: ", l));
+        Assert.All(lines, l => Assert.Matches("^(settings: not applied, every setting in force stays: bug_bounty|bug_bounty: not applied, the bug bounty settings in force stay: )", l));  // the file's check refuses the file, the catalogue's the block alone
         Assert.Contains(lines, l => l.Contains("bug_bounty.weekly_cap: unknown"));
         Assert.Contains(lines, l => l.Contains("item 99999 is not in the catalogue"));
         Assert.True(state.PayBountyByHand(601, "alice", "P3", null, apply: false).Done);  // the block in force still pays
         Assert.Equal("P3", state.BugBounty!.KeyOf("p3"));
 
         lock (log) log.Clear();
-        Write("""{"max_body_bytes": 5}""");  // the block removed: off
+        Write("""{"rename_cooldown_days": 30}""");  // the block removed: off
         watch.Check();
         Assert.Null(state.BugBounty);
         Assert.Equal($"bug_bounty: off, read from {file}", Assert.Single(Lines()));
@@ -873,7 +879,7 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         string[] messages = [];
         foreach (var bad in new[] { Config(extra: ", \"nope\": 1"), Config(levels: """{"P3": {"gm": -1}}"""), Config().Replace(Repo, "x"), Config().Replace(Forum, "1"), Config(levels: """{"P3": {"items": [{"id": 99999, "count": 1}]}}"""), Config().Replace($"[\"{Closer}\"", "[1") })
         {
-            File.WriteAllText(file, $$"""{"bug_bounty": {{bad}}}""");
+            File.WriteAllText(file, SettingsJson($$"""{"bug_bounty": {{bad}}}"""));
             File.SetLastWriteTimeUtc(file, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
             watch.Check();
             try { BugBountyConfig.Parse(JsonNode.Parse(bad)); }

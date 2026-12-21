@@ -102,6 +102,25 @@ public class SeasonalEventGameTests : StateTestBase
     }
 
     [Fact]
+    public void TestAGuestsHuntRecordsTheHostsDecisionAsItsSourceAndTheHostsOwnAConnect()
+    {
+        var s = Server();
+        Game(s, hostPlays: true, guestPlays: false);
+        var hostAt = at;
+        at += 30;  // the guest connects later: his adoption time is his own
+        GuestConnects(s);
+        var (host, guest) = (Decision(s, HOST), Decision(s, GUEST));
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", hostAt), host);
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "host", hostAt + 30), guest);
+    }
+
+    static State.HuntDecision Decision(State s, long account)
+    {
+        using var con = s.Store.Open(account);
+        return State.HuntDecisionOf(con, (long)con.Scalar("SELECT MAX(id) FROM expeditions WHERE account_id = $a")!)!.Value;
+    }
+
+    [Fact]
     public void TestAGuestWithTheEventOnGetsNoEventFromAHostWhoDoesNotPlayIt()
     {
         var s = Server();
@@ -242,6 +261,41 @@ public class SeasonalEventGameTests : StateTestBase
         AssertJudgedByEvent(again, false, 401);
     }
 
+    /// <summary>settings.json's `event` changed while a game runs (<see cref="State.SetSeasonal"/>): the hunts that decided keep the block they decided under, a guest who joins later takes his host's, a new hunt the new one.</summary>
+    [Fact]
+    public void TestAHuntInProgressKeepsTheEventBlockItDecidedUnderAndTheNextHuntTakesTheNewOne()
+    {
+        var s = Server();
+        var host = Game(s, hostPlays: true, guestPlays: true);
+        Eq(Halloween, host["ingame_event"]);
+        at += 30;
+        s.SetSeasonal(Event with { Reserves = [8], End = Opens.AddDays(1) });  // no longer on this game's reserve
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);  // a guest who joins after the edit takes the host's block
+        at += 30;
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);  // and keeps it at every connect of his hunt
+        Eq(Halloween, Reply(s.ConnectReply(HOST, "host-session", "203.0.113.1"))["ingame_event"]);  // the host's game connects again
+        AssertJudgedByEvent(s, true, 401);
+        s.NoteLaunch(GUEST, "start=100&reserve=2"u8.ToArray());
+        var next = Reply(s.ConnectReply(GUEST));
+        Eq("""{"name": "halloween_2026", "define": "HALLOWEEN_2026", "reserves": [8]}""", next["ingame_event"]);
+        Eq("[241, 14]", next["ethical"]![17]);
+        AssertJudgedByEvent(s, false, 501);
+    }
+
+    /// <summary>A hunt that runs through a restart takes the block in force at its first connect since the restart and keeps it through a later edit.</summary>
+    [Fact]
+    public void TestAHuntThatRunsThroughARestartKeepsTheBlockOfItsFirstConnectSinceTheRestart()
+    {
+        var s = Server();
+        Game(s, hostPlays: true, guestPlays: true);
+        var restarted = Server(Db);
+        at += 30;
+        Eq(Halloween, Reply(restarted.ConnectReply(HOST))["ingame_event"]);
+        restarted.SetSeasonal(Event with { Reserves = [8], End = Opens.AddDays(1) });
+        at += 30;
+        Eq(Halloween, Reply(restarted.ConnectReply(HOST))["ingame_event"]);
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -273,6 +327,20 @@ public class SeasonalEventGameTests : StateTestBase
         Assert.Equal((expected, differs), ((string?)listed["event"], (bool)listed["event_differs"]!));
         var anonymous = Reply(s.NetworkListReply(website: true))[0]!;
         Assert.Equal((expected, false), ((string?)anonymous["event"], (bool)anonymous["event_differs"]!));  // no caller: nothing to differ from
+    }
+
+    static SeasonalEvent LockedEvent => Event with { OptOut = false };
+
+    [Fact]
+    public void TestALockedEventIsInTheGameOfAHostWhoOptedOutAndInTheGamesList()
+    {
+        var s = Server(seasonal: LockedEvent);
+        Game(s, hostPlays: false, guestPlays: false, hostConnects: false);
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);  // the host has not connected: the server decides for him, and a locked event is played by all
+        s.Store.SetPlaysEvents(THIRD, false);
+        var listed = Reply(s.NetworkListReply(THIRD, website: true))[0]!;
+        Assert.Equal(("halloween_2026", false), ((string?)listed["event"], (bool)listed["event_differs"]!));
+        Assert.False(s.Store.PlaysEvents(HOST));  // the stored choice is kept
     }
 
     [Fact]

@@ -17,11 +17,14 @@ namespace Resurgence.Server;
 /// TrustedProxies: peers whose HostHeader names the game host the client asked for (a proxy between client and server).
 /// MaxBodyBytes: the request body limit of every endpoint but the admin API's. AdminListeners: the only listeners that
 /// serve the admin API (null: every listener). SteamHttp and DiscordHttp: how the sign-in asks Steam to confirm an assertion and how Linked Roles talk to
-/// Discord (default: a plain client; tests pass a fake one). LicenceHttp: how the licence check asks Steam's Web API (<see cref="SteamLicence"/>).</summary>
+/// Discord (default: a plain client; tests pass a fake one). LicenceHttp: how the licence check asks Steam's Web API (<see cref="SteamLicence"/>). CloudflareHttp: how the IP bans reach Cloudflare (<see cref="CloudflareRules"/>).
+/// WebsitePeers: the website's own addresses, which tell its requests from a copied cookie's (<see cref="SessionGuard"/>); none: the website-session rule is off.
+/// SentryTransport: where the error reports go with `sentry_dsn` set (default: the DSN's service; tests pass a fake one).</summary>
 public sealed record ServerOptions(Replay.Game Game, string? WorkDir, bool Console,
     IReadOnlyList<IPNetwork>? TrustedProxies = null, string HostHeader = Settings.DefaultHostHeader, long MaxBodyBytes = Settings.DefaultMaxBodyBytes,
     IReadOnlyList<(IPAddress Address, int Port)>? AdminListeners = null,
-    HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null);
+    HttpClient? SteamHttp = null, HttpClient? DiscordHttp = null, HttpClient? LicenceHttp = null, HttpClient? CloudflareHttp = null,
+    IReadOnlyList<IPNetwork>? WebsitePeers = null, Sentry.Extensibility.ITransport? SentryTransport = null);
 
 public static class ServerApp
 {
@@ -88,6 +91,17 @@ public static class ServerApp
             builder.Logging.AddProvider(new TlsFailureLog());
             builder.Logging.AddFilter<TlsFailureLog>(TlsFailureLog.Category, LogLevel.Debug);
         }
+        // error tracking (docs/server.md#error-tracking): only with sentry_dsn, else the SDK is never started. Its middleware reports an exception of any host and rethrows it, so every
+        // host answers as without it; the settings are applied after the SDK's own defaults
+        if ((string?)o.Game.Cfg["sentry_dsn"] is { } sentryDsn)
+        {
+            builder.WebHost.UseSentry();
+            builder.Services.PostConfigure<Sentry.AspNetCore.SentryAspNetCoreOptions>(s =>
+            {
+                ErrorReports.Configure(s, sentryDsn, (string?)o.Game.Cfg["sentry_environment"]);
+                if (o.SentryTransport is { } transport) s.Transport = transport;
+            });
+        }
         // a crash host with player state: its reports go to the account's rows, so they are not appended to telemetry.jsonl; the file of an older server is trimmed once
         var crashHost = o.Game.State is null ? null : o.Game.CrashHost;
         var telemetryFile = o.WorkDir is null ? null : Path.Combine(o.WorkDir, "telemetry.jsonl");
@@ -95,6 +109,12 @@ public static class ServerApp
             CrashReports.TrimTelemetry(telemetryFile, crashHost, o.Game.State!.Store, Store.Now());
         builder.Services.AddSingleton(new RequestLog(o.Console, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "misses.jsonl"), telemetryFile, crashHost, o.Game.State?.Store));
         builder.Services.AddSingleton(new SteamOpenId(o.SteamHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
+        if (o.Game.State is { } ipState) IpBans.For(ipState, o.TrustedProxies, o.Game.Cfg, o.CloudflareHttp);  // the bans of addresses: the trusted proxies are never banned, the Cloudflare rule mirrors them (docs/server.md#network-logs)
+        if (o.Game.State is { } guarded)  // the rules against a copied cookie session, and their alerts to the review channel (docs/server/sign-in.md#session-guard)
+        {
+            guarded.Guard.WebsitePeers = o.WebsitePeers ?? [];  // the rules are read from the settings by the caller (Program) or stay revoke
+            guarded.Guard.Post = text => Alerts.Review(o.Game.Cfg, text);
+        }
         if (o.Game.State is { Online: true } && SteamLicence.FromCfg(o.Game.Cfg, o.LicenceHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(5), MaxResponseContentBufferSize = 1 << 20 }) is { } licence)
             builder.Services.AddSingleton(licence);  // docs/server.md#steam-licence
         // Linked Roles (docs/server.md#discord-linked-roles): on only with the Discord application's id and secret in the settings; the role bot only with its token, the guild and both roles too
@@ -111,27 +131,40 @@ public static class ServerApp
         if (roleBot is null && o.Game.Cfg["bug_bounty"] is not null)  // the bug bounty reads the forum with the role bot: without it the hook is not served
             Console.Error.WriteLine("bug_bounty: pays nothing (POST /hooks/github is not served) until discord_client_id, discord_client_secret and the role bot (discord_role_bot_token, discord_guild_id, discord_role_verified, discord_role_veteran) are all set on an online server");
         if (o.Game.State is { } news && o.WorkDir is not null) builder.Services.AddSingleton(new News(news.Store, o.WorkDir));  // the posts of the feed (docs/server.md#news)
+        if (o.WorkDir is not null)
+        {
+            var content = new ContentFolder(Path.Combine(o.WorkDir, "content"));
+            builder.Services.AddSingleton(content);  // the content packages the launcher downloads (docs/server.md#content-packages)
+            if (o.Game.State is { } recording) recording.Content = content;  // a harvest of a client-side species records the list it was made under
+        }
         // the account's own pages (/account/) keep and delete files in the work folder; offline or without one they are off
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
-            var up = o.Game.Cfg;
-            state.ReadAlert = (account, limit) => Alerts.ReadLimit(up, account, state.Store.HandleOf(account) ?? "", limit);
-            var uploads = new Uploads(state, o.WorkDir)
-            {
-                Alert = text => Alerts.Review(up, text), Pictures = PictureLinks.FromCfg(up),
-                AccountFiles = (int?)(long?)up["upload_account_files"] ?? Uploads.AccountFilesDefault,
-                AccountBytes = (long?)up["upload_account_bytes"] ?? Uploads.AccountBytesDefault,
-                TotalBytes = (long?)up["upload_total_bytes"] ?? Uploads.TotalBytesDefault,
-                MinFreeBytes = (long?)up["upload_min_free_bytes"] ?? Uploads.MinFreeBytesDefault,
-            };
+            state.TrophyAlert = text => Alerts.Review(o.Game.Cfg, text);
+            state.ListStrayTrophyPosts();  // the settings were applied before the alert existed: the posts of an older webhook that wait for a hand delete are alerted at the start
+            state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
+            state.WriteAlert = (account, limit) => Alerts.Review(o.Game.Cfg, Alerts.Text("\U0001F6A6", "Write limit hit", $"review diagnostics {account}",
+                ("handle", Alerts.Handle(state.Store.HandleOf(account) ?? "")), ("account", account), ("limit", limit)));  // its own dedupe (WriteLimit.cs): not the guard's hourly budget
+            var uploads = new Uploads(state, o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text) };
             builder.Services.AddSingleton(uploads);
-            builder.Services.AddSingleton(new ProblemReports(state, o.WorkDir)
+            var reports = new ProblemReports(state, o.WorkDir)
             {
-                Alert = (account, handle, reference, trigger, bytes) => Alerts.ProblemReport(up, account, handle, reference, trigger, bytes),
-                MinFreeBytes = uploads.MinFreeBytes, FreeBytes = uploads.FreeBytes,
-            });
+                Alert = (account, handle, reference, trigger, bytes) => Alerts.ProblemReport(o.Game.Cfg, account, handle, reference, trigger, bytes), FreeBytes = uploads.FreeBytes,
+            };
+            builder.Services.AddSingleton(reports);
             // the operator's archive of public profiles to claim (Settings sets archive_db; tests leave it out and put archive.db in the work folder)
-            builder.Services.AddSingleton(new Claims(state, new Archive((string?)o.Game.Cfg["archive_db"] ?? Path.Combine(o.WorkDir, "archive.db")), o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text), Signup = text => Alerts.Signup(o.Game.Cfg, text), Pictures = PictureLinks.FromCfg(o.Game.Cfg) });
+            var claims = new Claims(state, new Archive((string?)o.Game.Cfg["archive_db"] ?? Path.Combine(o.WorkDir, "archive.db")), o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text), Signup = text => Alerts.Signup(o.Game.Cfg, text) };
+            builder.Services.AddSingleton(claims);
+            void Limits(System.Text.Json.Nodes.JsonObject up)  // at the start and at every change of the file
+            {
+                uploads.AccountFiles = (int?)(long?)up["upload_account_files"] ?? Uploads.AccountFilesDefault;
+                uploads.AccountBytes = (long?)up["upload_account_bytes"] ?? Uploads.AccountBytesDefault;
+                uploads.TotalBytes = (long?)up["upload_total_bytes"] ?? Uploads.TotalBytesDefault;
+                reports.MinFreeBytes = uploads.MinFreeBytes = (long?)up["upload_min_free_bytes"] ?? Uploads.MinFreeBytesDefault;
+                (uploads.Pictures, claims.Pictures) = (PictureLinks.FromCfg(up), PictureLinks.FromCfg(up));
+            }
+            Limits(o.Game.Cfg);
+            o.Game.Reloaded += Limits;
         }
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi("game", d =>
@@ -173,6 +206,7 @@ public static class ServerApp
         });
 
         var app = builder.Build();
+        _ = app.Services.GetService<Sentry.IHub>();  // with sentry_dsn the SDK starts here, so the purge below and an alert before the first request are reported too
         var directHost = (string?)o.Game.Cfg["game_direct_host"] is { } directName ? new DirectHost(o.Game.GameWeb, directName) : null;
         app.Use(async (ctx, next) =>
         {
@@ -239,6 +273,50 @@ public static class ServerApp
             await next();
         });
         app.UseRouting();  // after the middleware above: routing matches the host it may have rewritten
+        // the session guard: after routing, which says whether the request is for a real data endpoint
+        app.Use(async (ctx, next) =>
+        {
+            // a signed-in request records its account's address; one from a banned address ends the session (the player is signed out)
+            var signedIn = o.Game.State;
+            string? sessionCookie = null;
+            var readRefused = new System.Runtime.CompilerServices.StrongBox<bool>();
+            State.ReadRefusal.Value = null;  // not the box of an earlier request on this connection
+            if (signedIn is not null && SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), SignIn.SessionCookie) is { } cookie)
+            {
+                var (ip, from, network) = (ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
+                // what routing found: a real data endpoint is one with this method that is no catch-all (a stale link, a GET of a POST-only route and the replay's fallback are not)
+                var endpoint = ctx.GetEndpoint() as RouteEndpoint;
+                var dataEndpoint = endpoint is not null && !endpoint.RoutePattern.Parameters.Any(p => p.IsCatchAll) && endpoint.Metadata.GetMetadata<HttpMethodMetadata>() is { } methods && methods.HttpMethods.Contains(ctx.Request.Method);
+                var headers = ctx.Request.Headers;
+                // a browser's document navigation; one without Fetch Metadata (an older browser, a proxy that drops it) asks for HTML
+                var navigation = HttpMethods.IsGet(ctx.Request.Method) || HttpMethods.IsHead(ctx.Request.Method)
+                    ? headers["Sec-Fetch-Mode"].ToString() == "navigate" || headers["Sec-Fetch-Dest"].ToString() is "document" or "iframe" or "frame"
+                      || headers["Sec-Fetch-Mode"].Count == 0 && headers.Accept.ToString().Contains("text/html", StringComparison.OrdinalIgnoreCase) : false;
+                var outcome = signedIn.Ips.WebRequest(cookie, ip) ? SessionGuard.Outcome.Revoked
+                    : signedIn.Guard.Before(new(cookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Connection.RemoteIpAddress, ctx.Request.Headers.UserAgent.ToString(), WebClient.From(ctx.Request.Headers), ip, from, network, dataEndpoint, navigation,
+                        SignIn.CookieOf(ctx.Request.Headers.Cookie.ToString(), DeviceKeys.Cookie)));
+                if (outcome is SessionGuard.Outcome.Refused or SessionGuard.Outcome.Rejected)
+                {
+                    // the website-session rule: the guard answers itself, the route never runs (a route that serves without a session, like the catalogue, would otherwise answer a copied cookie)
+                    if (outcome == SessionGuard.Outcome.Rejected) ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);
+                    ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    ctx.Response.Headers.CacheControl = "no-store";
+                    await ctx.Response.WriteAsJsonAsync(new { status = "signed_out", error = "signed_out", message = "Sign in first." });
+                    return;
+                }
+                if (outcome != SessionGuard.Outcome.Pass)
+                {
+                    // this request goes on without the session whatever the database says at this moment (a parallel one may not have ended it yet), and the browser stops sending it
+                    ctx.Request.Headers.Cookie = string.Join("; ", ctx.Request.Headers.Cookie.ToString().Split(';').Where(p => p.Split('=')[0].Trim() != SignIn.SessionCookie));
+                    if (outcome == SessionGuard.Outcome.Revoked) ctx.Response.Headers.Append("Set-Cookie", SignIn.ClearSession);
+                }
+                else (sessionCookie, State.ReadRefusal.Value) = (cookie, readRefused);
+            }
+            await next();
+            // a refused profile or hunt read (429 from the read limit, not any other cap) of a session: the website and the launcher stop at "wait a minute", a script does not (rule A)
+            if (sessionCookie is not null && readRefused.Value && ctx.Response.StatusCode == StatusCodes.Status429TooManyRequests)
+                signedIn!.Guard.Refused(sessionCookie, ctx.Request.Method, ctx.Request.Path.Value ?? "", ctx.Items[Req.IpKey] as string, ctx.Items[Req.CountryKey] as string, ctx.Items[Req.AsnKey] as string);
+        });
         // failures, binding failures and unknown admin paths as problem details too; scoped, the replay's empty replies
         // and the game hosts' failures stay as they were. A bad request keeps its status: a Development host
         // (ASPNETCORE_ENVIRONMENT) throws on a body it cannot bind instead of answering 400
@@ -260,6 +338,9 @@ public static class ServerApp
         // the admin API with the requesting origin echoed, and the browser would then send the POST
         app.MapFallback("/{**path}", () => TypedResults.NotFound()).RequireHost(LocalHosts).ExcludeFromDescription();
         app.MapGame(o.Game);
+        if (o.Game.State?.Ips is { HasCloudflare: true } mirror)  // the one process that talks to Cloudflare (docs/server.md#ip-bans)
+            app.Lifetime.ApplicationStarted.Register(() => mirror.StartLoop(app.Lifetime.ApplicationStopping));
+        o.Game.State?.MarkReady();  // before the first request: the server's own downtime is no hunt's silence (#2114)
         if (o.Game.State is { } hunts)
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {
@@ -268,8 +349,28 @@ public static class ServerApp
                 {
                     while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
                         try { hunts.CloseStaleHunts(); }
-                        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("stale hunts: " + e.Message); }  // retried at the next tick
-                        finally { try { hunts.Places?.Expire(); } catch (Exception) { } }  // an idle server forgets the places too; a failure here never stops the sweep
+                        catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried at the next tick
+                        {
+                            Console.Error.WriteLine("stale hunts: " + e.Message);
+                            ErrorReports.Capture(e, "stale hunts");
+                        }
+                        finally { try { hunts.Places?.Expire(); } catch (Exception e) { ErrorReports.Capture(e, "places"); } }  // an idle server forgets the places too; a failure here never stops the sweep
+                }
+                catch (OperationCanceledException) { }
+            }));
+        if (o.Game.State is { } feeder)  // the trophy shots posted to Discord (docs/server.md#trophy-feed): one a tick, 5 s, far under the channel's 30 a minute
+            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            {
+                using var tick = new PeriodicTimer(TimeSpan.FromSeconds(5));
+                try
+                {
+                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                        try { if (!feeder.TrophyLoopOff) await feeder.PostTrophiesAsync(); }
+                        catch (Exception e) when (e is not OperationCanceledException)  // logged, and tried again at the next tick
+                        {
+                            Console.Error.WriteLine("trophy feed: " + e.Message);
+                            ErrorReports.Capture(e, "trophy feed");
+                        }
                 }
                 catch (OperationCanceledException) { }
             }));
@@ -282,7 +383,11 @@ public static class ServerApp
                     while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
                     {
                         try { await linked.SweepAsync(); }
-                        catch (Exception e) when (e is not OperationCanceledException) { Console.Error.WriteLine("discord sweep: " + e.Message); }  // a failed push is logged and tried again at the next tick
+                        catch (Exception e) when (e is not OperationCanceledException)  // a failed push is logged and tried again at the next tick
+                        {
+                            Console.Error.WriteLine("discord sweep: " + e.Message);
+                            ErrorReports.Capture(e, "discord sweep");
+                        }
                     }
                 }
                 catch (OperationCanceledException) { }
@@ -293,23 +398,52 @@ public static class ServerApp
             void Purge()
             {
                 try { kept.Store.ClearOldIps(Store.Now()); }  // first and on its own: a failure of the others never skips the privacy rule
-                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("clearing of old addresses: " + e.Message); }  // retried the next day
+                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried the next day
+                {
+                    Console.Error.WriteLine("clearing of old addresses: " + e.Message);
+                    ErrorReports.Capture(e, "clearing of old addresses");
+                }
                 try
                 {
                     CrashReports.Purge(kept.Store, Store.Now());
                     app.Services.GetService<ProblemReports>()?.Purge(Store.Now());
                     kept.Store.PurgeDeletions(Store.Now());
                 }
-                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException) { Console.Error.WriteLine("purge of reports and deletion records: " + e.Message); }  // retried the next day
+                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried the next day
+                {
+                    Console.Error.WriteLine("purge of reports and deletion records: " + e.Message);
+                    ErrorReports.Capture(e, "purge");
+                }
             }
-            Purge();
-            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            // the read counts (14 days from the day's start), the sessions' browser details (gone with the session, 30 days after its last use) and the device keys (90 days after their last use) go within the hour
+            void PurgeSessions()
             {
-                using var daily = new PeriodicTimer(TimeSpan.FromDays(1));
                 try
                 {
-                    while (await daily.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
-                        Purge();
+                    kept.FlushReadDays();  // today's counts so far (the day's end saves the rest)
+                    kept.Store.PurgeReadDays(Store.Now());
+                    kept.Store.PurgeDevices(Store.Now());
+                    kept.Store.PurgeExpired();
+                }
+                catch (Exception e) when (e is Microsoft.Data.Sqlite.SqliteException or IOException)  // retried within the hour
+                {
+                    Console.Error.WriteLine("purge of read counts, device keys and expired sessions: " + e.Message);
+                    ErrorReports.Capture(e, "session purge");
+                }
+            }
+            Purge();
+            PurgeSessions();
+            app.Lifetime.ApplicationStopping.Register(kept.FlushReadDays);  // a restart loses at most what the day counted since the last purge if the process is killed
+            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            {
+                using var hourly = new PeriodicTimer(TimeSpan.FromHours(1));
+                try
+                {
+                    for (var tick = 1; await hourly.WaitForNextTickAsync(app.Lifetime.ApplicationStopping); tick++)
+                    {
+                        PurgeSessions();
+                        if (tick % 24 == 0) Purge();
+                    }
                 }
                 catch (OperationCanceledException) { }
             }));
@@ -376,9 +510,11 @@ public sealed class Loopback : IAsyncDisposable
     Loopback(WebApplication app, HttpClient http) => (this.app, Http) = (app, http);
 
     public static async Task<Loopback> StartAsync(Replay.Game game, string? workDir = null, IReadOnlyList<IPNetwork>? trustedProxies = null, long maxBodyBytes = Settings.DefaultMaxBodyBytes,
-        IReadOnlyList<(IPAddress Address, int Port)>? adminListeners = null, HttpClient? steamHttp = null, HttpClient? discordHttp = null, HttpClient? licenceHttp = null, bool console = false)
+        IReadOnlyList<(IPAddress Address, int Port)>? adminListeners = null, HttpClient? steamHttp = null, HttpClient? discordHttp = null, HttpClient? licenceHttp = null, bool console = false, HttpClient? cloudflareHttp = null,
+        IReadOnlyList<IPNetwork>? websitePeers = null, Sentry.Extensibility.ITransport? sentryTransport = null)
     {
-        var app = ServerApp.Build(new ServerOptions(game, workDir, Console: console, trustedProxies, MaxBodyBytes: maxBodyBytes, AdminListeners: adminListeners, SteamHttp: steamHttp, DiscordHttp: discordHttp, LicenceHttp: licenceHttp), k => k.Listen(IPAddress.Loopback, 0));
+        var app = ServerApp.Build(new ServerOptions(game, workDir, Console: console, trustedProxies, MaxBodyBytes: maxBodyBytes, AdminListeners: adminListeners, SteamHttp: steamHttp, DiscordHttp: discordHttp, LicenceHttp: licenceHttp, CloudflareHttp: cloudflareHttp,
+            WebsitePeers: websitePeers, SentryTransport: sentryTransport), k => k.Listen(IPAddress.Loopback, 0));
         await app.StartAsync();
         var port = new Uri(app.Urls.First()).Port;
         var http = new HttpClient(new SocketsHttpHandler

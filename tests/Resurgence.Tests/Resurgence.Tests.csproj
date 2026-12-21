@@ -31,4 +31,9 @@
     <ProjectReference Include="..\..\src\Web\Resurgence.Web.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- the walk cases hr_core's content folder module is tested on too -->
+    <None Include="..\..\native\hr_core\tests_data\vectors\content_walk.json" Link="content_walk.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

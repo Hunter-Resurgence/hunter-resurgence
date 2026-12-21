@@ -143,7 +143,7 @@ public sealed partial class State
         using var con = Con(account);
         con.Begin(apply);
         if (discordId is not null && con.Scalar("SELECT 1 FROM discord_links WHERE account_id = $a AND discord_id = ?", discordId) is null) return new(BountyResult.Unlinked);
-        if (IsBanned(con, account)) return new(BountyResult.Banned);
+        if (PaysNothing(con, account)) return new(BountyResult.Banned);
         if (BountyHeld(con, issue, thread) is not null) return new(BountyResult.Already);
         if (!apply) return new(BountyResult.WouldPay, PlanReferral(con, reward).Paid);  // what apply pays: items given, items paid in gm$ instead
         var paid = PayReferral(con, reward, BugBountySummary);  // what was really paid: the gm$ include the price of an item the reporter may not own more of
@@ -197,7 +197,7 @@ public sealed partial class State
             BountyResult.Paid => (true, $"issue #{issue}: paid {key} ({DescribeReward(outcome.Reward!)}) to account {found} {handle}"),
             BountyResult.WouldPay => (true, $"issue #{issue}: would pay {key} ({DescribeReward(outcome.Reward!)}) to account {found} {handle}; add --apply to pay"),
             BountyResult.Already => (false, $"issue #{issue} or its thread was already paid"),
-            BountyResult.Banned => (false, $"account {found} {handle} is banned"),
+            BountyResult.Banned => (false, $"account {found} {handle} is banned or locked"),
             _ => (false, "no account has linked that Discord id"),
         };
     }
@@ -361,7 +361,7 @@ public sealed class BugBountyHook(State state, LinkedRoles discord)
                 _ = Announce(number, thread, level, paid, cfg.RewardedTag, cfg.Forum, account, channel);  // after the reply: GitHub waits 10 s, Discord may take longer; a failure is only logged
                 return Answer(200, "paid");
             case BountyResult.Already: return Skip(number, "already paid: it was paid before");
-            case BountyResult.Banned: return Skip(number, $"account {account} is banned");
+            case BountyResult.Banned: return Skip(number, $"account {account} is banned or locked");
             case BountyResult.NoLevel: return Failed(number, $"the level {level} has no reward now: the settings changed during the delivery", "settings");
             default: return Failed(number, $"account {account} is no longer linked to that Discord id: it changed during the delivery", "account");
         }

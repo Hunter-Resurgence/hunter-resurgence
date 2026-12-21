@@ -104,26 +104,80 @@
   <data name="Events.Play" xml:space="preserve"><value>Spil sæsonbegivenheder</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Begivenheden er slået fra for dig: dine jagter har intet af dens indhold. Slå „Spil sæsonbegivenheder“ til for at deltage fra din næste jagt.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Indstillingen kunne ikke gemmes. Prøv igen.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Denne begivenhed kan ikke slås fra.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Åbn begivenheden {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åbn</value></data>
   <data name="Events.Until" xml:space="preserve"><value>indtil {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Nedlæg Halloween Feral Hogs på et vilkårligt reservat, alene eller sammen med venner. Hvert svin tæller for hele fællesskabet. Nå {0} svin for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Nedlæg Halloween Feral Hogs på et vilkårligt reservat, alene eller sammen med venner. Hvert svin tæller for hele fællesskabet. Nå {0} svin for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Fællesskabets mål</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} svin - {1} til næste niveau</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} svin · {1} til næste niveau</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Alle præmier er nået! De uddeles, når begivenheden slutter.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Belønning for niveau {0}: {1} svin, i alt +{2} em$, lanterne</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belønning for niveau {0}: {1} svin, {2} em$, lanterne</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>nået</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lanternen gives ikke: et højere niveau er nået</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Nedlæg så mange svin, du kan!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Din score: {0} svin - {1} til kvalifikation</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Din score: {0} svin · {1} til kvalifikation</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificeret til fællesskabets præmier!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Rangliste</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Din placering: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Du er endnu ikke på ranglisten.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Konkurrencer</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Slutter {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Starter {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Din placering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missioner</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Nedlæg begivenhedens dyr på et vilkårligt af dens reservater, alene eller sammen med venner. Hver nedlæggelse tæller for hele fællesskabet. Nå {0} nedlæggelser for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} nedlæggelser · {1} til næste niveau</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Din score: {0} nedlæggelser · {1} til kvalifikation</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Belønning for niveau {0}: {1} nedlæggelser, {2} em$, trofæ</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>præmien gives ikke: et højere niveau er nået</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} nedlæggelser</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Find gaverne!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Gavebokse ligger rundt omkring på alle kort. Saml en op, og den betaler med det samme, efter farve.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Fællesskab: {0} gaver fundet · {1} til næste gave</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gaver er låst op!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Dine gaver: {0} af {1} · {2} mere for at få del i gaverne</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Dine gaver: {0} · du får del i hver gave, fællesskabet låser op!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Oplåste gaver lægges i dit lager, mens du jager; spillet viser en besked, når en ankommer.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Låst</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Næste</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Låst op</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Modtaget</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Hver jæger med {0} egne gaver får hver gave, fællesskabet låser op.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} tilbage</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Sidste dag: slutter {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Hvor: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Julens dyr</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Julerensdyr</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Julerræv: Ildsted</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Julerræv: Stedsegrøn</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Julerræv: Solhverv</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Julekatten</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Julelg</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Julelg: Rimfrost</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Julerådyr</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Julerådyr: Snedækket gran</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Cirka {0} % af renhunner</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Cirka {0} % af rødræve</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Cirka {0} % af losser</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Cirka {0} % af elge</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Cirka {0} % af rådyrbukke</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Jagten kan starte mellem {0} og {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Jagter starter kl. {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>En ny daglig mission hver dag. Mens julen står på, er hver daglig mission en julemission, i Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Gennemfør den daglige mission på 10 dage under begivenheden for at få trofæet "Christmas 2026 Daily".</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rød</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Grøn</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blå</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Sølv</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Lilla</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Guld</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Nedlæg Christmas Reindeer i Hemmeldal, alene eller sammen med venner. Hvert rensdyr tæller for hele fællesskabet. Nå {0} rensdyr for at kvalificere dig til fællesskabets præmier, som uddeles, når begivenheden slutter.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fællesskab: {0} rensdyr · {1} til næste niveau</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Din score: {0} rensdyr · {1} til kvalifikation</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belønning for niveau {0}: {1} rensdyr, {2} em$, trofæ</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} rensdyr</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Begivenhedens butiksvarer</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>I begivenhedens reservater er dyrene besatte: de angriber dig, og almindelig ammunition skraber dem kun. Brug begivenhedens sølvammunition. Dér gør et enkelt træf med anden ammunition nedlæggelsen uetisk (diskvalificeret), selv når sølv gør det af med dyret, og det gælder alle besatte dyr, også småvildt. Prærieulven og sorthalehjorten med begivenhedens pels regnes også for besatte: de er ikke sejere, men kun sølv er tilladt på dem. Slå "Spil sæsonbegivenheder" fra for at jage de normale dyr fra din næste jagt. I multiplayer gælder værtens indstilling.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Slå "Spil sæsonbegivenheder" fra for at jage de normale dyr fra din næste jagt. I multiplayer gælder værtens indstilling.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Begivenhed i gang: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alle reservater</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sæsonbegivenhed</value></data>
@@ -246,19 +300,23 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Noget gik galt under oprettelsen af din spilsession. Genindlæs serverlisten, og prøv at deltage i et andet spil.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Spillet kører allerede.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>En kopi af spillet kører stadig i baggrunden uden vindue, sandsynligvis efter et nedbrud. Luk den, og start igen.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>En kopi af spillet kører, som denne launcher ikke har startet (en anden launcher, Steam, en genvej eller denne launcher før den blev genstartet), eller en anden launcher starter spillet lige nu. Luk det spil selv, eller vent et øjeblik, og start igen.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Spillet starter allerede.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Der er ikke nok ledig hukommelse til at starte spillet. Luk andre programmer, og prøv igen.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Ydelsesrendererens fil kunne ikke sættes op i spilmappen, fordi et andet program holder den. Spillet blev ikke startet: vent lidt og prøv igen.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Luk spillet</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Spillet er lukket. Start det igen herfra.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows kunne ikke afslutte spillet. Genstart pc'en.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Spillet kører med administratorrettigheder. Luk det fra Jobliste, eller start launcheren som administrator.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>Windows kan ikke afslutte nogle kopier af spillet i baggrunden. De er ikke selve spillet, og spillet kan stadig starte. En genstart af pc’en fjerner dem. Et overlay (Discord, NVIDIA, Steam, …) er en sandsynlig årsag: slå det fra i det pågældende programs indstillinger.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Lukker spillet…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Lukker det forrige spil…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Henter spilindhold… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Spillet blev ikke fundet. Tjek dets mappe i indstillingerne.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Spillet kunne ikke startes.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Spillet kunne ikke startes: Windows kræver administratorrettigheder til det. Åbn Egenskaber for spillets programfil, fanen Kompatibilitet, fjern markeringen i "Kør dette program som administrator" (også under "Skift indstillinger for alle brugere"), og start igen.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcheren kunne ikke forbinde denne kopi af spillet til fællesskabsserveren, så den startede ikke. Prøv igen; hvis det bliver ved, blokerer et sikkerhedsprogram måske launcheren.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Spilrettelserne til denne jagts indhold kunne ikke anvendes, så spillet startede ikke. Prøv igen.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serveren bekræftede ikke denne jagts indhold, så spillet blev ikke startet. Prøv igen.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Starter Steam…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Start uden Steam</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Startet uden Steam: Steam-præstationer er slået fra i denne session.</value></data>
@@ -497,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Præmier</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofæ</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ og et trofæ</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ og {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ og et trofæ</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ og et trofæ</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Regler og betingelser</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Arter: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Jagtområder: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>kun begivenhedsvarianten</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Beskrivelse</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Våben</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Pointgivning</value></data>
@@ -513,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Spiller</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Ingen resultater at vise</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Igangværende og kommende konkurrencer</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Der er ingen konkurrencer endnu.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Ubegrænset deltagelse: hvert nedlagt dyr, der passer til reglerne, tæller automatisk.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Åben deltagelse</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Ingen konkurrence er slut endnu.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Ikke placeret</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du er ikke placeret endnu. Et nedlagt dyr, der passer til reglerne, sætter dig på listen.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Du deltog ikke.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Du er på podiet.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du sluttede på podiet.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Podiet starter ved {0} (plads 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ingen har et resultat endnu. Det første nedlagte dyr, der passer til reglerne, tager førstepladsen.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ingen deltog.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Du</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Vis min placering ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommende</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Dit resultat</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultat (laveste vinder)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Dato</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Alle</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Pelsfarver: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Køn: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Han</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Hun</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Alle våben</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Kun {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Ingen {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>buer</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>armbrøster</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>rifler</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>haglgeværer</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistoler</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>forladere</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Højeste score</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Laveste score</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Tungeste dyr</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Letteste dyr</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Længste skud</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Korteste skud</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Summen af dine {0} bedste nedlagte dyr.</value></data>
   <data name="League.Title" xml:space="preserve"><value>FÆLLESSKABSLIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Velkommen til Hunter Resurgence-fællesskabsligaen, som erstatter vores nuværende weekendkonkurrenceformat.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Hver fredag skal du jage et nyt dyr i det tildelte jagtområde (dyr nedlagt uden for dette jagtområde tæller ikke med). Du har en hel uge og 7 forsøg til at deltage. Konkurrencen aktiveres og deaktiveres som normalt. I den uge, hvor et dyr jages, er alle almindelige konkurrencer for det pågældende dyr sat på pause. Og ja, tilbud varer nu en hel uge. Præmierne for hver ligakonkurrence svarer til de weekendkonkurrencer, de erstatter.</value></data>
@@ -926,6 +1027,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Denne avatar er låst. Du kan låse den op ved at købe den i butikken.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Billede</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>I spillet</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Billede fra spillet</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Billede fra din sikkerhedskopi</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Når dit billede er valgt, er det hoved, spillet bruger, markeret „I spillet“. Vil du ændre det, så vælg en avatar fra listen og vælg derefter dit billede igen.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Velkommen til Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Tillykke, {0}! Din splinternye Hunter Resurgence-konto er oprettet!</value></data>
@@ -1160,6 +1263,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Del dette trofæ skud</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Kopiér URL’en eller BBCode for at dele dette trofæbillede med dine venner i et forum eller på sociale medier.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Billede URL</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Vis mit nedlægningskort på billedet</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Billede BBCode</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Logger ind...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Login gennemført!</value></data>
@@ -1359,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Fællesskabsserveren drives af frivillige. Der er ingen officiel support og intet ticketsystem: spillere og dem, der driver serveren, svarer, når de kan.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Hvor du får hjælp</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: spørg i #🆘-help, eller meld en fejl med et opslag i forummet #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Åbn {0} i launcheren og derefter {1}. Det laver en zip med spillets logfiler og indstillinger og nogle oplysninger om din pc. Adgangskoder og tokens fjernes fra logfilerne; et nedbrudsdump, hvis Windows lavede et, tilføjes uændret. Du ser først listen og gemmer så zip-filen i Downloads eller sender den til fællesskabsserveren, som giver dig en reference at henvise til.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Åbn {0} i launcheren og derefter {1}. Det laver en zip med spillets logfiler og indstillinger og nogle oplysninger om din pc. Adgangskoder og tokens fjernes fra logfilerne; et nedbrudsdump, hvis Windows lavede et, tilføjes uændret. Zip-filen sendes straks til fællesskabsserveren, som giver dig en reference at henvise til; du kan også gemme en kopi i Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: du kan også indberette en fejl eller en idé i projektets issue-tracker. Det er ikke en supportskranke.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Spørgsmål om din backup eller konto? Spørg på Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1549,7 +1653,7 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Du kan kun gøre krav på én profil. Har du en backup-zip, så upload den i stedet.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Vælg din backup-zip, og upload den.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Slet mine data</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Dette sletter din konto på denne server og alt, der er gemt med den: dit navn, dine spildata, de gemte backup-zips og dine fotos. Kun dit Steam-id og tidspunktet for sletningen bliver i 24 timer, så en ny konto ikke straks kan overtage en gammel profil; hvis operatøren har udelukket dit Steam-id, bliver udelukkelsesposten også. Du bliver logget ud, og launcherens login holder op med at virke. Det kan ikke fortrydes.</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Dette sletter din konto på denne server og alt, der er gemt med den: dit navn, dine spildata, de gemte backup-zips og dine fotos. Kun dit Steam-id og tidspunktet for sletningen bliver i 24 timer, så en ny konto ikke straks kan overtage en gammel profil; hvis operatøren fører en sikkerhedspost på dit Steam-id (en udelukkelse, en overvågning eller en låsning), bliver posten også. Du bliver logget ud, og launcherens login holder op med at virke. Det kan ikke fortrydes.</value></data>
   <data name="Restore.Delete.Discord" xml:space="preserve"><value>Hvis du har forbundet Discord, bliver der én ting mere: en nøglet hash af dit Discord-id, uden konto, navn eller dato, så belønningen for at forbinde aldrig udbetales to gange. Dit Discord-id og dine tokens slettes.</value></data>
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Jeg forstår det, slet alt</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Slet mine data</value></data>
@@ -1577,47 +1681,30 @@
   <data name="Data.Title" xml:space="preserve"><value>Dine data</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Hvad denne server gemmer om dig, og hvordan du slipper af med det.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Hvad der gemmes</value></data>
-  <data name="Data.Stored.Steam" xml:space="preserve"><value>Dit Steam-id, det nummer, Steam giver, når du logger ind. Intet andet fra din Steam-profil gemmes. Dit Steam-navn læses kun én gang for at foreslå et navn, når du vælger dit eget, og gemmes ikke.</value></data>
-  <data name="Data.Stored.Handle" xml:space="preserve"><value>Dit handle, det navn, andre jægere ser.</value></data>
-  <data name="Data.Stored.Game" xml:space="preserve"><value>Spildataene på din konto: inventar, tegnebog, færdigheder, statistik, milepæle, trofæer, jagter, nedlagte dyr og de fotos, du tager i spillet. Hver loggede spiller, der åbner dit galleri eller en af dine jagtsider eller pointark, får det samme offentlige link til hvert billede, og alle, der har et link, kan åbne det, logget ind eller ej; linket kan ikke gættes. Hvis du sletter et billede, holder linket op med at virke, men en kopi, som en browser eller CDN'en allerede har, kan være synlig i op til 4 timer; kopier, som andre har gemt, eller som en chat-forhåndsvisning har lavet, er uden for vores kontrol.</value></data>
-  <data name="Data.Stored.Network" xml:space="preserve"><value>Hvorfra hver jagt blev forbundet: landet og netværksudbyderen bliver hos jagten, og IP-adressen gemmes i 14 dage af hensyn til sikkerhed og fejlfinding og slettes derefter. Når kontoen slettes, slettes alt dette fra serverens data; operatørens sikkerhedskopier af databasen (de daglige erstattes inden for 7 dage) kan stadig indeholde det, indtil de slettes.</value></data>
-  <data name="Data.Stored.Zip" xml:space="preserve"><value>Hver backup-zip, du uploader, uændret: gemt, så en operatør kan tjekke den, og efter gendannelsen, så operatøren kan nulstille din konto og gendanne den igen. En zip indeholder det, backupværktøjet har gemt fra din konto.</value></data>
-  <data name="Data.Stored.Sessions" xml:space="preserve"><value>Login-cookies og spiltokens, som hashes, der ikke kan læses tilbage.</value></data>
-  <data name="Data.Stored.Discord" xml:space="preserve"><value>Kun hvis du forbinder Discord: dit Discord-id og de tokens, Discord gav serveren til at opdatere dine roller, gemt krypteret. Intet andet fra din Discord-profil gemmes. Serveren sender dit handle og din HunterScore til Discord til dine roller.</value></data>
-  <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Kun hvis du forbinder Discord: en registrering af, at belønningen på 5000 gm$ og 250 em$ er udbetalt for dit Discord-id, gemt som en nøglet hash, der ikke kan omdannes tilbage til id'et.</value></data>
-  <data name="Data.Stored.Messages" xml:space="preserve"><value>Private beskeder mellem venner: teksten og tidspunktet for hver besked, du har sendt eller modtaget, de spillere, du har blokeret, og de beskeder, du har anmeldt, som operatøren gemmer, indtil vedkommende har læst dem. De slettes sammen med din konto.</value></data>
-  <data name="Data.Place" xml:space="preserve"><value>For at vise, hvor langt væk værten for et multiplayer-spil er, slår serveren den omtrentlige placering (cirka en by) af din forbindelses adresse op. Andre spillere ser kun en kort, mellemlang eller lang afstand. Placeringen gemmes i serverens hukommelse i højst en time og skrives aldrig til disk eller deles.</value></data>
-  <data name="Data.Never.Title" xml:space="preserve"><value>Hvad konti ikke indeholder</value></data>
-  <data name="Data.Never.Text" xml:space="preserve"><value>Din e-mailadresse, dit rigtige navn, din postadresse eller dit telefonnummer: der spørges ikke efter dem, og de gemmes ikke på din konto. Hvis en backup indeholder et sådant felt, gendannes det ikke.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Din konto og dine spildata (jagter, point, beskeder), dine billeder (og kopier af dem med dit nedlægningskort til delingslinks, slettet fra vores lager sammen med billedet; forhåndsvisninger, som andre websteder har cachet, udløber dér af sig selv), de backup-zips og problemrapporter du sender, dit Discord-id hvis du forbinder det, og forbindelsesdata. Andre jægere kan se dit handle, dine jagter, point og billeder.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Sletning af dine data</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Log ind, åbn Gendan din backup, og brug Slet mine data. Det sletter kontoen, dens spildata, de gemte zips og fotos og logger dig ud. Dit Steam-id glemmes derefter, med to undtagelser: det bliver i 24 timer sammen med tidspunktet for sletningen og intet andet (slettes ved næste daglige oprydning), så en ny konto ikke straks kan overtage en gammel profil; og hvis operatøren har udelukket det, bliver udelukkelsesposten (se nedenfor). Hvis du logger ind igen, oprettes en ny konto. Billederne forsvinder straks fra siden, men kopier, der allerede er åbnet, kan overleve det: en browser eller CDN'en kan beholde en i op til 4 timer, og en kopi, som nogen har gemt, eller som en chat-forhåndsvisning har lavet, er uden for vores kontrol.</value></data>
-  <data name="Data.Operator" xml:space="preserve"><value>Operatøren af denne server kan se alt ovenstående.</value></data>
-  <data name="Data.Reports.Title" xml:space="preserve"><value>Fejlrapporter</value></data>
-  <data name="Data.Reports.Launcher" xml:space="preserve"><value>Når en spilstart mislykkes (den kørte under et minut, endte med en fejl eller viste intet vindue), samler launcheren en rapport: spillets logfiler og indstillinger, launcherens egen logfil, Windows-nedbrudshændelser for spillet, launcheren og dens browser (WebView2), navnene på antivirus-, booster- og overlay-programmer, din Windows-version og dit sprog, grafikkort og skærme samt dine seneste starter. Den indeholder også nogle af launcherens egne indstillinger (for eksempel sprog, visningstilstand, Steam- og gengivelsesvalg, spilmappen). Dens tekstfiler indeholder ingen adgangskoder eller tokens. Den sendes kun, hvis du har valgt "Send automatisk" (spørges én gang, kan ændres under Indstillinger), ellers kun når du trykker på Send. Den gemmes sammen med din konto i 30 dage, og operatørerne kan læse den. En besked med dit handle, dit kontonummer og rapportens reference sendes til operatørernes private Discord-kanal. Slet mine data fjerner dine rapporter.</value></data>
-  <data name="Data.Reports.Dump" xml:space="preserve"><value>En rapport kan også indeholde spillets seneste nedbrudsdump, en kopi af en del af spillets hukommelse ved nedbruddet. I modsætning til resten af rapporten bliver den ikke renset: den kan indeholde det, spillet havde i hukommelsen.</value></data>
-  <data name="Data.Reports.Game" xml:space="preserve"><value>Spillet sender selv sine egne nedbrudsrapporter. Serveren beholder nedbruds- og fejlrapporterne i 30 dage pr. konto, med installationsstier og enhedsidentifikatoren fjernet.</value></data>
-  <data name="Data.Contacts.Title" xml:space="preserve"><value>Hvad spillet kontakter</value></data>
-  <data name="Data.Contacts.Text" xml:space="preserve"><value>Spillet og dets sider henter næsten alt, hvad de viser, fra denne server. Nogle få forespørgsler går stadig andre steder hen, uden for dette projekts kontrol: spillets indbyggede browser (Chromium) sender nogle egne forespørgsler til Google (tjek af sikker browsing og opdateringer samt DNS over HTTPS, hvis din pc bruger en DNS-server fra Google); efter et spilnedbrud kan Windows' fejlrapportering sende en rapport til Microsoft; et link, du klikker på en side, åbner den oprindelige udgivers websted, og et nyheds- eller udfordringsbillede kan stadig indlæses fra udgiverens billedserver. Launcheren slår spillets egen nedbrudsrapportering fra, kun ved en direkte start på en pc uden dette projekts hosts-blok; med blokken går rapporterne til denne server.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Log ind, åbn Gendan din backup, og brug Slet mine data. Det sletter din konto, dine spildata, billeder og zips, og logger dig ud. Nogle få poster bliver en kort tid eller af sikkerhedshensyn (for eksempel en udelukkelse), og dine data forsvinder fra vores backups, efterhånden som gamle slettes.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Brugsvilkår</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence er et gratis, uofficielt fanprojekt. Det er ikke tilknyttet spillets udgiver.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Tjenesten leveres, som den er, uden garanti for, at den virker, forbliver tilgængelig eller beholder dine data.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Tjenesten og dens konti kan ændres eller stoppe når som helst.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Adfærdsregler</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Du må ikke chikanere eller fornærme andre jægere, bruge en anden persons konto, angribe eller overbelaste tjenesten eller uploade en backup, der ikke er din.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Du må ikke chikanere eller fornærme andre jægere, bruge en anden persons konto eller lade andre bruge din (det gælder også deling af dit login, dine cookies eller tokens), gøre krav på en arkiveret profil eller uploade en backup, der ikke er din, og du må ikke angribe eller overbelaste tjenesten.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Du må ikke bruge snydekoder, hukommelsesredigering eller ændrede spilfiler.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operatøren kan suspendere konti, der overtræder disse regler.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operatøren kan suspendere eller udelukke alle involverede konti, når disse regler overtrædes.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Selve spillet forbliver under sin egen licens; disse vilkår ændrer det ikke.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Hvordan dine data behandles, forklares på siden {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Hvem driver denne tjeneste</value></data>
   <data name="Data.Who.Text" xml:space="preserve"><value>Hunter Resurgence er et gratis fanprojekt, der drives af sin operatør. For at kontakte operatøren skal du skrive på projektets Discord-server (link i sidefoden) eller til contact@hunter-resurgence.com.</value></data>
   <data name="Data.Why.Title" xml:space="preserve"><value>Hvorfor det gemmes</value></data>
-  <data name="Data.Why.Text" xml:space="preserve"><value>Dine data bruges til at drive den tjeneste, du beder om: login, din konto og gendannelse af din backup. Operatøren har også en legitim interesse i at holde tjenesten kørende og sikker (logs, kontrol af uploads). Intet sælges eller bruges til reklamer.</value></data>
+  <data name="Data.Why.Text" xml:space="preserve"><value>For at drive spilserveren og hjemmesiden og holde dem sikre. Intet sælges eller bruges til reklamer.</value></data>
+  <data name="Data.Helpers.Title" xml:space="preserve"><value>Hvem hjælper os</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Vores udbydere af hosting, netværk, lagring og fejlsporing. De behandler kun data for os.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Hvor længe det gemmes</value></data>
-  <data name="Data.Keep.Account" xml:space="preserve"><value>Din konto og dens data bliver, indtil du bruger Slet mine data. Slet mine data fjerner dine billeder fra siden; kopier, der allerede er åbnet, kan overleve det (se ovenfor).</value></data>
-  <data name="Data.Keep.Logs" xml:space="preserve"><value>Server- og proxy-logs kan indeholde IP-adresser, handles og browserens user agent. De gemmes højst 30 dage.</value></data>
-  <data name="Data.Keep.Steam" xml:space="preserve"><value>Når en konto slettes, gemmes dens Steam-id og tidspunktet for sletningen i 24 timer og fjernes derefter ved næste daglige oprydning. En udelukkelse fra operatøren gemmes som en post med Steam-id, tidspunkt, begrundelse og, når den er ophævet, tidspunktet for ophævelsen; posten bliver efter en ophævelse, så en senere overtagelse af en profil kan vise, at Steam-id'et var udelukket før, og den bliver, når kontoen slettes.</value></data>
-  <data name="Data.Keep.Discord" xml:space="preserve"><value>Slet mine data fjerner dit Discord-id og dine tokens. Kun den nøglede hash af dit Discord-id bliver tilbage, uden konto, navn eller dato, så belønningen for at forbinde aldrig udbetales to gange. Serverens hemmelige nøgle skal bruges for at koble den til et Discord-id.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Indtil du sletter dem. Forbindelses-, sikkerheds- og fejldata slettes automatisk efter nogle uger, senest efter tre måneder, medmindre de gemmes af sikkerhedshensyn (for eksempel en udelukkelse).</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operatøren kan føre en sikkerhedspost på et Steam-id: en udelukkelse eller en overvågning (hold), som bruges til at holde øje med en konto for misbrug uden at udelukke den. En overvågningspost er Steam-id'et, tidspunktet og operatørens begrundelse; den bevares, indtil operatøren ophæver den, og den bliver, når kontoen slettes. For en overvåget konto modtager operatørens private alarmkanal en linje for hvert login, hvert spilstart og hvert profilopslag med kontoen, tidspunktet og IP-adressen; de beskeder ryddes ikke efter 14 eller 30 dage, de bliver, til operatøren sletter dem.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Hvis en af dine fejlrapporter blev belønnet, gemmer vi et kodet mærke af den rapport, så den ikke kan belønnes to gange. Mærket indeholder ingen konto, intet navn og intet beløb og kan ikke laves om til rapporten igen uden serverens hemmelige nøgle.</value></data>
+  <data name="Data.Keep.Terms" xml:space="preserve"><value>Data, der er nødvendige for at håndtere et brud på Brugsvilkårene, kan blive gemt efter en sletning, kun til operatøren.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Din browser er åben. Log ind med Steam der.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Åbnede browseren ikke? Kopiér denne adresse ind i din browser.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Din browser kunne ikke åbnes: kopiér denne adresse ind i din browser.</value></data>
@@ -1695,9 +1782,9 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Dette loginlink er ikke gyldigt. Start forfra fra launcheren eller backupværktøjet.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam bekræftede ikke login. Start forfra.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Denne Steam-konto er udelukket og kan ikke logge ind.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Årsag:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Denne formular kommer ikke fra denne server.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Dette login er allerede bekræftet.</value></data>
+  <data name="Account.Locked" xml:space="preserve"><value>Denne konto er låst. Kontakt os på Discord.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Forbundet</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Din Discord-konto er forbundet med din jæger, og du har modtaget 5000 gm$ og 250 em$. Dine roller på Discord-serveren følger din HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Din Discord-konto er forbundet med din jæger. Du har allerede modtaget de 5000 gm$ og 250 em$ for at forbinde, så der er ingen ny belønning. Dine roller på Discord-serveren følger din HunterScore.</value></data>
@@ -1720,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten indeholder disse filer:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Disse kunne ikke læses og er udeladt:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Gem</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Send</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Sender…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Gemt som {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Sendt.</value></data>
@@ -1739,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Du er ikke logget ind. Log ind igen, og prøv igen.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Fællesskabsserveren accepterede ikke rapporten.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapporten er for stor til at blive sendt. Gem den i stedet.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>En rapport er allerede på vej, eller du har sendt ti inden for de seneste 24 timer. Prøv igen senere.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>En rapport er allerede på vej, eller du har sendt 10 inden for de seneste 24 timer. Prøv igen senere.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Fællesskabsserveren har ikke plads til rapporter lige nu. Gem rapporten i stedet.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Rapporten kunne ikke gemmes i Downloads. Send den i stedet.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Fællesskabsserveren kunne ikke nås. Prøv igen, eller gem rapporten i stedet.</value></data>
@@ -1831,6 +1917,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Værtens netværk</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ikke tilgængelig endnu</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan ikke deltage i dette spil: værtens forbindelse understøttes ikke (spillet kan ikke forbinde via IPv6). Bed værten om at opdatere launcheren og starte spillet igen.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Denne jagt bruger indhold, som din launcher endnu ikke har hentet. Genstart launcheren for at få det.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kortet og værtens udstyr vises kun for spillere, der må deltage i dette spil.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ til normal sats, bonusser er udeladt.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonusbegivenheder i perioden:</value></data>
@@ -1846,6 +1933,25 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Du har endnu ikke låst noget overskriftsbillede op.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Ophæv udelukkelse</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Er du sikker på, at du vil ophæve udelukkelsen af {0} fra dine spil?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Loggede ind-enheder</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Hvor din konto er logget ind. Afslut et login, du ikke genkender, eller log ud overalt.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Intet login fundet.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Hjemmeside</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Launcherens startside</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Tidligere login</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Logget ind {0}, sidst brugt {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>dette login</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Log ud</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Log denne enhed ud?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Log ud overalt</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Afslutter alle login på listen og alle spiltokens på din konto. Et spil, der kører, stopper ved sin næste forespørgsel, og du logger ind igen med Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Log ud overalt? Alle login og alle spiltokens på din konto ophører, og en jagt, der kører, stopper.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>Der blev læst for mange sider på kort tid. Vent lidt, og genindlæs så siden.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Det lykkedes ikke, intet blev logget ud. Prøv igen.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Prøv igen</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Listen over login kunne ikke hentes.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Anden app</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Sprog</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Sprog:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Kun spil på mit sprog</value></data>
@@ -2241,6 +2347,17 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Den gamle forbindelsesopsætning er fjernet.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Ikke fjernet (en Windows-dialog blev afvist): {0}. Det gør ikke længere noget: spillet bruger ikke de navne mere, og certifikatmyndigheden kan ikke signere noget (dens nøgle blev destrueret, da den blev lavet) og gælder kun for spillets gamle servernavne. Du kan fjerne det senere under Indstillinger.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Fællesskabsserveren er endnu ikke klar til denne launcher, så spillet kan ikke starte. Prøv igen senere.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Din launcher er for gammel: download den nye.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Søger efter en nyere launcher…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Opdaterer launcheren… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Den nye launcher er hentet.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Genstart nu</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>En kopi af spillet kører ({0}), så launcheren kan ikke opdatere. Luk den, og tryk derefter på Spil igen.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Launcheren kunne ikke søge efter en opdatering: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Der er endnu ikke fundet en nyere launcher.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopi af spillet kører, så launcheren kan ikke opdatere. Luk den, og tryk derefter på Spil igen.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcher-opdateringen kunne ikke hentes: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>En kopi af spillet kører, så launcheren kan ikke genstarte nu. Luk den, og tryk derefter på Genstart nu igen.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Denne kopi af spillet understøttes ikke: dens programfil er ikke den, launcheren kender. Bekræft spillets filer i Steam, og start igen.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spillet kunne ikke forbinde til fællesskabsserveren, selvom serveren svarer launcheren.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELØNNINGER</value></data>
@@ -2251,4 +2368,90 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Besøg</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Hentet</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Næste belønning: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Info</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Download med info</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Tilpas kort</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Felter og deres rækkefølge</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Skudafstand</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Ramte organer</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Flyt op</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Flyt ned</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Placering</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Nederst til venstre</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Nederst til højre</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Øverst til venstre</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Øverst til højre</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Bånd øverst</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bånd nederst</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Tekststørrelse</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Baggrundsfarve</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Tekstfarve</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Accentfarve</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Baggrundens uigennemsigtighed</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Vis servermærket</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Del mine trofæbilleder på Discord</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Nulstil til standard</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Placering og layout</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Farver</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Vis etiket for</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Accentfarve på</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Tilpasset</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Layout</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolonne</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Flere linjer</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Én linje</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Afstand mellem elementer</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Indvendig margen</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Afrundede hjørner</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Tekstskygge</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Træk kortet rundt på billedet, eller flyt det med piletasterne.</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Kortet kunne ikke gemmes eller downloades. Prøv igen.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Alle chancer</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Alle {0} konkurrencer</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Alle kort</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Alle {0} mål</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Særlige dyr lever på begivenhedens kort. En chance gælder dyrene af den art.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Hele begivenheden</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Også en fællesgave ved {0} gaver</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Fællesgaver</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} mål klaret · skjul</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} mål klaret · vis</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Kun det højeste opnåede trin udbetales, ikke summen af trinene.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Igangværende konkurrencer</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Mission {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampagne</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Min begivenhed</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>endnu intet</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Rensdyr</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Svin</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Nedlæggelser</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} af {1} dage</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>kvalificeret</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Slutter om {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Sjældneste – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Top tre</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Gaver</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Belønning nu</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} af {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Åbn i butikken</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>genstande</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Belønning nu: {0} em$ · kun højeste trin</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Belønning nu: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Indstilling</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Begivenhedens genstande, så længe den varer.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Dyr</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampagne og gaver</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Oversigt</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Butik</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} til næste trin</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Hvor man jager</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnat</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordisk</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Frost</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Kongelig</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Almindelig</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-pels</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Erstatter alle elge på sine kort</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Erstatter alle rådyr på sine kort</value></data>
 </root>

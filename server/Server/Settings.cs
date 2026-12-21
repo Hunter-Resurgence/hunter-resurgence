@@ -18,6 +18,8 @@ public sealed class Settings
 
     /// <summary>The host keys of Replay.HostKeys and install_dir, as Replay.Game, ArchiveFile and Scoring read them.</summary>
     public required JsonObject Cfg { get; init; }
+    /// <summary>The settings file as it was read, before anything was worked out of it: what <see cref="State.SettingsStart"/> is made from.</summary>
+    public JsonObject? Raw { get; init; }
     public required string DataDir { get; init; }
     public required string MirrorDir { get; init; }
     public string? VariantsFile { get; init; }
@@ -26,14 +28,19 @@ public sealed class Settings
     public IReadOnlyList<(IPAddress Address, int Port)> AdminListeners => [.. Listeners.Where(l => l.Admin).Select(l => (l.Address, l.Port))];
     /// <summary>Peers whose HostHeader is believed: the proxies of this server.</summary>
     public IReadOnlyList<IPNetwork> TrustedProxies { get; init; } = [];
+    /// <summary>The website's own addresses (`website_peers`): the peers a website session may be shown from on the data routes (<see cref="SessionGuard"/>); none: that rule is off.</summary>
+    public IReadOnlyList<IPNetwork> WebsitePeers { get; init; } = [];
     public string HostHeader { get; init; } = DefaultHostHeader;
     public long MaxBodyBytes { get; init; } = DefaultMaxBodyBytes;
 
-    /// <summary>Reads and checks the file; InvalidDataException says what is wrong.</summary>
-    public static Settings Load(string path)
+    /// <summary>Reads and checks the file; InvalidDataException says what is wrong. <paramref name="now"/> (Unix seconds, default the wall clock): when the bonus periods are checked from (<see cref="GmBonusWatch"/> passes the state's clock).</summary>
+    public static Settings Load(string path, long? now = null) => Of(Read(path), path, now);
+
+    /// <summary>Checks <paramref name="root"/>, the object of the file <paramref name="path"/> (relative paths are relative to it); InvalidDataException says what is wrong.</summary>
+    public static Settings Of(JsonObject root, string path, long? now = null)
     {
         path = Path.GetFullPath(path);
-        var root = Read(path);
+        var at = now ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         var baseDir = Path.GetDirectoryName(path)!;
         string Path_(string key, string? fallback = null)
         {
@@ -48,9 +55,12 @@ public sealed class Settings
         cfg["nat_host"] = Text(root, "nat_host");  // optional: the punch-through server's name (Install.PtServer)
         cfg["game_direct_host"] = GameDirectHost(root, cfg);  // optional: the project's public name the patched game talks to (DirectHost.cs); unset: no such host
         cfg["game_direct"] = ParseGameDirect(root);  // whether GET /stats/game announces it, read again by GmBonusWatch
-        cfg["game_direct_min_launcher"] = ParseGameDirectMinLauncher(root)?.ToString(3);  // the oldest launcher it is announced to, read again by GmBonusWatch; unset: every requester
+        cfg["game_direct_min_launcher"] = ParseLauncherVersion(root, "game_direct_min_launcher")?.ToString(3);  // the oldest launcher it is announced to, read again by GmBonusWatch; unset: every requester
+        cfg["min_launcher"] = ParseLauncherVersion(root, "min_launcher")?.ToString(3);  // the oldest launcher allowed to start a hunt, read again by GmBonusWatch; unset: every launcher
         cfg["game_compression"] = ParseGameCompression(root);  // false: GET /stats/game turns the launcher's decompression patch off, read again by GmBonusWatch
         cfg["rename_cooldown_days"] = ParseRenameCooldown(root);  // days between a player's own renames and for which the handle he left stays his, read again by GmBonusWatch
+        cfg["session_rules"] = ParseSessionRules(root);  // what each rule of the session guard does (SessionGuard.cs), read again by GmBonusWatch
+        cfg["read_refuse_per_day"] = ParseReadRefusePerDay(root);  // profile and hunt reads a day past which they are refused; 0 off, read again by GmBonusWatch
         cfg["geoip_file"] = Text(root, "geoip_file") is { } geoip ? Path.GetFullPath(geoip, baseDir) : null;  // optional: the offline city-level IP database (MMDB) behind the multiplayer list's distance dots (HostDistance.cs); unset or missing: no dots
         cfg["natpt_clients_file"] = Text(root, "natpt_clients_file") is { } clients ? Path.GetFullPath(clients, baseDir) : null;  // optional: the punch-through server's list of connected clients (NatClients.cs): an IPv6 host's IPv4 address; unset: an IPv6 host is not joinable
         cfg["install_dir"] = Path_("install_dir");
@@ -90,12 +100,15 @@ public sealed class Settings
             _ => throw new InvalidDataException("spawn_named_animals: true or false"),
         };
         // scheduled gm$ multipliers for harvests (docs/server.md#harvest-gm-bonus): a list of periods, stored as Unix seconds
-        cfg["harvest_gm_bonus"] = ParseHarvestGmBonus(root["harvest_gm_bonus"], DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-        cfg["mission_reward_bonus"] = ParseMissionRewardBonus(root["mission_reward_bonus"], DateTimeOffset.UtcNow.ToUnixTimeSeconds());  // the same for the rewards of missions (docs/server.md#mission-reward-bonus)
+        cfg["harvest_gm_bonus"] = ParseHarvestGmBonus(root["harvest_gm_bonus"], at);
+        cfg["mission_reward_bonus"] = ParseMissionRewardBonus(root["mission_reward_bonus"], at);  // the same for the rewards of missions (docs/server.md#mission-reward-bonus)
         cfg["store_sales"] = ParseStoreSales(root["store_sales"]);  // the store's sales (docs/server.md#store-sales), read again by State.LoadStoreSales and when the file changes
         cfg["referral"] = ParseReferral(root["referral"]);  // the referral codes' rules and rewards (docs/server.md#referrals), read again by State.LoadReferral and when the file changes
         cfg["bug_bounty"] = ParseBugBounty(root["bug_bounty"]);  // the bug bounty's levels, repository, forum, closers and secret (docs/server.md#bug-bounty), read again by State.LoadBugBounty and when the file changes
         cfg["daily_links"] = ParseDailyLinks(root["daily_links"]);  // the operator's links with a daily reward (docs/server.md#daily-links), read again by State.LoadDailyLinks and when the file changes
+        cfg["competitions"] = ParseCompetitions(root["competitions"]);  // the operator's competitions (docs/server.md#competitions), read again by State.LoadCompetitions and when the file changes
+        cfg["harvest_checks"] = HarvestRules.Normalize(root["harvest_checks"], root["harvest_bounds"]);  // the harvest checks and bounds (docs/server.md#harvest-checks), read again by GmBonusWatch
+        cfg["write_limits"] = State.WriteLimitsOf(root["write_limits"]);  // the write routes' caps (docs/server.md#harvest-checks), read again by GmBonusWatch
         // a seasonal event (docs/server.md#seasonal-events): checked here, read again from cfg by Replay.LoadState
         cfg["event"] = SeasonalEvent.Parse(root["event"]) is null ? null : root["event"]!.DeepClone();
         cfg["event_community_divisor"] = root["event_community_divisor"] switch
@@ -116,6 +129,7 @@ public sealed class Settings
         cfg["link_discord"] = (Environment.GetEnvironmentVariable("LINK_DISCORD")?.Trim() is { Length: > 0 } env ? env : Text(root, "link_discord")) is { } discord && discord.StartsWith("https://", StringComparison.Ordinal) ? discord : null;  // an https invite shown on the launcher's start page (AuthPages.cs), LINK_DISCORD (set by the deploy) winning over the file; anything else: none
         cfg["review_webhook"] = Text(root, "review_webhook");  // an https URL; unset: no alert (Alerts.cs)
         cfg["signup_webhook"] = Text(root, "signup_webhook");  // an https URL; unset: no alert (Alerts.cs)
+        cfg["trophy_feed"] = ParseTrophyFeed(root["trophy_feed"]);  // the trophy shots posted to a Discord channel (TrophyFeed.cs, docs/server.md#trophy-feed); no webhook: off
         cfg["news_webhook"] = Text(root, "news_webhook");  // an https URL of the announcements channel's webhook, for `admin news add --discord` (NewsCommand.cs); unset: --discord is refused
         // Discord Linked Roles (LinkedRoles.cs): the Discord application's id and client secret, both or neither; the secret is the operator's, never committed. Unset: /discord/link and /discord/callback are off
         string? discordId = Text(root, "discord_client_id"), discordSecret = Text(root, "discord_client_secret");
@@ -143,6 +157,17 @@ public sealed class Settings
             throw new InvalidDataException("steam_app_id: the game's Steam app id, digits only");
         cfg["steam_web_api_key"] = steamKey;
         cfg["steam_app_id"] = steamApp;
+        // the Cloudflare mirror of the IP bans (IpBans.cs): the operator's API token (scope Zone: Firewall Services Edit, never committed, never logged) and the zone's id (32 hex digits), both or neither. Unset: a ban holds in the server only and Cloudflare is never called
+        string? cloudflareToken = Text(root, "cloudflare_api_token"), cloudflareZone = Text(root, "cloudflare_zone_id");
+        if ((cloudflareToken is null) != (cloudflareZone is null))
+            throw new InvalidDataException("cloudflare_api_token and cloudflare_zone_id go together");
+        if (cloudflareZone is not null && !(cloudflareZone.Length == 32 && cloudflareZone.All(char.IsAsciiHexDigit)))
+            throw new InvalidDataException("cloudflare_zone_id: the zone's id, 32 hex digits");
+        cfg["cloudflare_api_token"] = cloudflareToken;
+        cfg["cloudflare_zone_id"] = cloudflareZone;
+        // error tracking (ErrorReports.cs, docs/server.md#error-tracking): the operator's DSN (never committed) and the environment its events are filed under. No DSN: the SDK is never started
+        cfg["sentry_dsn"] = SentryDsn(root);
+        cfg["sentry_environment"] = Text(root, "sentry_environment");
         // what the server stores for the operator (Uploads.cs): zips and bytes an account may have waiting or refused, bytes on the whole server, and the data disk's free bytes below which uploads stop
         cfg["upload_account_files"] = Whole(root, "upload_account_files", Uploads.AccountFilesDefault, 1);
         cfg["upload_account_bytes"] = Whole(root, "upload_account_bytes", Uploads.AccountBytesDefault, 1);
@@ -150,6 +175,10 @@ public sealed class Settings
         cfg["upload_min_free_bytes"] = Whole(root, "upload_min_free_bytes", Uploads.MinFreeBytesDefault, 0);
         cfg["picture_link_hosts"] = PictureHosts(root["picture_link_hosts"]);  // the hosts a backup's gallery links are fetched from (PictureLinks.cs); none: nothing is fetched
         cfg["avatar_uploads"] = AvatarUploads(root);  // where a player's uploaded avatar is fetched from by user id (State.AvatarFetchUrl); unset: the avatar list's own base
+        // the players' pictures in a private R2 bucket (R2PhotoStore.cs): endpoint, bucket and the bucket's access key; the secret is the operator's, never committed. Read at the start only: a change needs a restart. Unset: the pictures stay on the local disk
+        cfg["photo_store"] = R2Config.Parse(root["photo_store"]) is { } photoStore ? JsonValue.Create(photoStore) : null;  // as a value that writes no key: a dump of the cfg never holds the secret
+        // the database backups in a private R2 bucket of their own (BackupStore.cs): the four keys of photo_store and keep_local; the job is a new process at every run, so it is read when the process starts. Unset: the backups stay on the local disk
+        cfg["backup_store"] = BackupStoreConfig.Parse(root["backup_store"]) is { } backupStore ? JsonValue.Create(backupStore) : null;  // redacted as photo_store is
 
         if (root["listeners"] is not JsonArray { Count: > 0 } rows)
             throw new InvalidDataException("listeners: needs at least one {address, port}");
@@ -171,14 +200,7 @@ public sealed class Settings
             listeners.Add(new(address, port, cert is null ? null : Path.GetFullPath(cert, baseDir), key is null ? null : Path.GetFullPath(key, baseDir), admin));
         }
 
-        var proxies = new List<IPNetwork>();
-        foreach (var n in root["trusted_proxies"] as JsonArray ?? [])
-        {
-            var text = (n as JsonValue)?.TryGetValue<string>(out var s) == true ? s : null;
-            if (text is null || !TryNetwork(text, out var net))
-                throw new InvalidDataException("trusted_proxies: each entry is an IP address or an address/prefix");
-            proxies.Add(net);
-        }
+        var proxies = Networks(root, "trusted_proxies");
 
         var hostHeader = Text(root, "host_header") ?? DefaultHostHeader;
         var maxBody = root["max_body_bytes"] is JsonValue m ? (m.TryGetValue<long>(out var bytes) && bytes > 0 ? bytes : throw new InvalidDataException("max_body_bytes: a positive number")) : DefaultMaxBodyBytes;
@@ -195,11 +217,13 @@ public sealed class Settings
         return new Settings
         {
             Cfg = cfg,
+            Raw = root,
             DataDir = dataDir,
             MirrorDir = mirrorDir,
             VariantsFile = Text(root, "variants_file") is { } v ? Path.GetFullPath(v, baseDir) : null,
             Listeners = listeners,
             TrustedProxies = proxies,
+            WebsitePeers = Networks(root, "website_peers", strict: true),
             HostHeader = hostHeader,
             MaxBodyBytes = maxBody,
         };
@@ -215,7 +239,9 @@ public sealed class Settings
         {
             throw new InvalidDataException($"{path}: {e.Message}", e);  // the cause stays: GmBonusWatch retries a read that failed (an IOException), not a file that is wrong
         }
-        return parsed as JsonObject ?? throw new InvalidDataException($"{path}: not a JSON object");  // valid JSON that is no object (`[]`, `2`, `null`) is a wrong file too
+        var root = parsed as JsonObject ?? throw new InvalidDataException($"{path}: not a JSON object");  // valid JSON that is no object (`[]`, `2`, `null`) is a wrong file too
+        Staging.Check(root);  // here, so the start, every command and every look of GmBonusWatch refuse the same file
+        return root;
     }
 
     /// <summary>`game_direct_host`: a lower-case DNS name with a dot, 1 to 127 letters, digits, dots and hyphens, that the game accepts (no `dev` or `beta`, no `map_host` in it) and that is no other host of the settings; absent: null.</summary>
@@ -235,13 +261,13 @@ public sealed class Settings
         return name;
     }
 
-    /// <summary>`game_direct_min_launcher`: a launcher version of three numbers (`0.48.1`), the oldest launcher `GET /stats/game` names the direct host to; absent: null, no minimum.
+    /// <summary>`game_direct_min_launcher` and `min_launcher`: a launcher version of three numbers (`0.48.1`), the oldest launcher `GET /stats/game` names the direct host to, and the oldest allowed to start a hunt; absent: null, no minimum.
     /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
-    public static Version? ParseGameDirectMinLauncher(JsonObject root) => root["game_direct_min_launcher"] switch
+    public static Version? ParseLauncherVersion(JsonObject root, string key) => root[key] switch
     {
         null => null,
         JsonValue v when v.TryGetValue<string>(out var s) && StatsApi.LauncherVersion.IsMatch(s) && Version.TryParse(s, out var version) => version,
-        _ => throw new InvalidDataException("game_direct_min_launcher: a launcher version of three numbers, such as \"0.48.1\""),
+        _ => throw new InvalidDataException($"{key}: a launcher version of three numbers, such as \"0.48.1\""),
     };
 
     /// <summary>`game_direct`: true or false (absent: false); true needs `game_direct_host`. Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
@@ -260,6 +286,55 @@ public sealed class Settings
         _ => throw new InvalidDataException("game_compression: true or false"),
     };
 
+    /// <summary>The addresses and `address/prefix` entries of the list setting <paramref name="key"/> (`trusted_proxies`, `website_peers`); absent: none. InvalidDataException says what is wrong.</summary>
+    public static List<IPNetwork> Networks(JsonObject root, string key, bool strict = false)
+    {
+        var nets = new List<IPNetwork>();
+        if (strict && root[key] is not (null or JsonArray)) throw new InvalidDataException($"{key}: a list of IP addresses or address/prefix entries");
+        foreach (var n in root[key] as JsonArray ?? [])
+        {
+            var text = (n as JsonValue)?.TryGetValue<string>(out var s) == true ? s : null;
+            if (text is null || !TryNetwork(text, out var net))
+                throw new InvalidDataException($"{key}: each entry is an IP address or an address/prefix");
+            nets.Add(net);
+        }
+        return nets;
+    }
+
+    /// <summary>`website_peers` as the array of its entries written out (`172.30.10.3/32`), the form <see cref="GmBonusWatch"/> compares. Read at the start and again by the watch.</summary>
+    public static JsonArray ParseWebsitePeers(JsonObject root) => new([.. Networks(root, "website_peers", strict: true).Select(n => (JsonNode?)JsonValue.Create(n.ToString()))]);
+
+    /// <summary>`web_cookie_outside` (`revoke`, `refuse`, `alert` or `off`) and `session_rule_a`, `session_rule_c`, `session_rule_d`, `session_rule_e` (`revoke`, `alert` or `off`): what each rule of the session guard does when it fires; absent: `revoke`.
+    /// `session_bind` (`observe` or `off`; absent: `observe`): whether the launcher's sessions are bound to its device key. All as one object (<see cref="SessionRules.Of"/>).
+    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
+    public static JsonObject ParseSessionRules(JsonObject root)
+    {
+        var rules = new JsonObject();
+        foreach (var (key, refuse) in new[] { ("web_cookie_outside", true), ("session_rule_a", false), ("session_rule_c", false), ("session_rule_d", false), ("session_rule_e", false) })
+            rules[key] = root[key] switch
+            {
+                null => "revoke",
+                JsonValue v when v.TryGetValue<string>(out var mode) && (mode is "revoke" or "alert" or "off" || refuse && mode == "refuse") => mode,
+                _ => throw new InvalidDataException($"{key}: " + (refuse ? "revoke, refuse, alert or off" : "revoke, alert or off")),
+            };
+        rules["session_bind"] = root["session_bind"] switch
+        {
+            null => "observe",
+            JsonValue v when v.TryGetValue<string>(out var mode) && mode is "observe" or "off" => mode,
+            _ => throw new InvalidDataException("session_bind: observe or off"),
+        };
+        return rules;
+    }
+
+    /// <summary>`read_refuse_per_day`: the profile and hunt reads of an account in a UTC day past which they are refused until 00:00 UTC (absent or 0: off, the default until weeks of logging confirm the daily maximum). A whole number from 0 to 1000000.
+    /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
+    public static int ParseReadRefusePerDay(JsonObject root) => root["read_refuse_per_day"] switch
+    {
+        null => 0,
+        JsonValue v when v.TryGetValue<int>(out var reads) && reads is >= 0 and <= 1_000_000 => reads,
+        _ => throw new InvalidDataException("read_refuse_per_day: a whole number of reads from 0 (off) to 1000000"),
+    };
+
     /// <summary>`rename_cooldown_days`: the days between two renames of a player's own, and for which the handle he left stays reserved for him (absent: <see cref="State.DefaultRenameCooldownDays"/>; 0: no cooldown and no reservation). A whole number from 0 to 3650.
     /// Read at the start and again by <see cref="GmBonusWatch"/>; InvalidDataException says what is wrong.</summary>
     public static int ParseRenameCooldown(JsonObject root) => root["rename_cooldown_days"] switch
@@ -268,6 +343,21 @@ public sealed class Settings
         JsonValue v when v.TryGetValue<int>(out var days) && days is >= 0 and <= 3650 => days,
         _ => throw new InvalidDataException("rename_cooldown_days: a whole number of days from 0 to 3650"),
     };
+
+    /// <summary>`trophy_feed`: `{webhook, delay_minutes, top, rare}`; InvalidDataException says what is wrong. No `webhook` (or no block): null, the feed is off. The webhook is a secret (its URL is never logged); `delay_minutes` defaults to 15 (0 to 1,440), `top` to 25 (0 to 10,000; 0 turns the board rule off), `rare` to true (false turns the rare-coat rule off).</summary>
+    public static JsonNode? ParseTrophyFeed(JsonNode? node)
+    {
+        if (node is null) return null;
+        if (node is not JsonObject o || o.Any(kv => kv.Key is not ("webhook" or "delay_minutes" or "top" or "rare")))
+            throw new InvalidDataException("trophy_feed: an object of webhook, delay_minutes, top and rare");
+        if (o["webhook"] is null) return null;
+        if (o["webhook"] is not JsonValue w || !w.TryGetValue<string>(out var url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)
+            throw new InvalidDataException("trophy_feed.webhook: an https URL");
+        int Whole(string key, int fallback, int min, int max) =>
+            o[key] is null ? fallback : o[key] is JsonValue v && v.TryGetValue<int>(out var n) && n >= min && n <= max ? n : throw new InvalidDataException($"trophy_feed.{key}: a whole number from {min} to {max}");
+        if (o["rare"] is not null && !(o["rare"] is JsonValue r && r.TryGetValue<bool>(out _))) throw new InvalidDataException("trophy_feed.rare: true or false");
+        return new JsonObject { ["webhook"] = url, ["delay_minutes"] = Whole("delay_minutes", 15, 0, 1440), ["top"] = Whole("top", 25, 0, 10000), ["rare"] = o["rare"]?.GetValue<bool>() ?? true };
+    }
 
     /// <summary>`referral`: checked as <see cref="ReferralConfig.Parse"/> does (InvalidDataException says what is wrong; the item ids are checked by <see cref="State.LoadReferral"/>); returns the setting as it is, absent: null.</summary>
     public static JsonNode? ParseReferral(JsonNode? node)
@@ -280,6 +370,14 @@ public sealed class Settings
     public static JsonNode? ParseDailyLinks(JsonNode? node)
     {
         DailyLinkEntry.Parse(node);
+        return node?.DeepClone();
+    }
+
+    /// <summary>`competitions`: checked as <see cref="Competition.Parse"/> does (InvalidDataException says what is wrong; the species, coats, reserves and weapons are checked by <see cref="State.LoadCompetitions"/>); returns the setting
+    /// as it is, absent: null.</summary>
+    public static JsonNode? ParseCompetitions(JsonNode? node)
+    {
+        Competition.Parse(node);
         return node?.DeepClone();
     }
 
@@ -302,16 +400,16 @@ public sealed class Settings
     /// A time without a zone is UTC. Periods are half open (from ≤ t &lt; until), so one may start where another ends, but not overlap. Returns them by start, as Unix seconds (`from` null when left out); absent: null.</summary>
     public static JsonArray? ParseHarvestGmBonus(JsonNode? node, long now) => ParsePeriods(node, now, "harvest_gm_bonus", false);
 
-    /// <summary>`mission_reward_bonus`: the periods of <see cref="ParseHarvestGmBonus"/> (same fields, same rules) with an optional `"community": true|false` (default false) in each: whether the event's community missions are multiplied too
-    /// (docs/server.md#mission-reward-bonus). Every returned entry has `community`.</summary>
+    /// <summary>`mission_reward_bonus`: the periods of <see cref="ParseHarvestGmBonus"/> (same fields, same rules) with an optional `"community": true|false` (default false) in each: whether the event's community missions are multiplied too, and an optional `"dailies_only": true|false` (default false; not with `community`, which is refused): only the daily missions are multiplied
+    /// (docs/server.md#mission-reward-bonus). Every returned entry has `community` and `dailies_only`.</summary>
     public static JsonArray? ParseMissionRewardBonus(JsonNode? node, long now) => ParsePeriods(node, now, "mission_reward_bonus", true);
 
     static JsonArray? ParsePeriods(JsonNode? node, long now, string key, bool withCommunity)
     {
         if (node is null) return null;
-        var shape = $"{key}: a list of {{\"multiplier\": a number above 0, \"from\": an ISO time, \"until\": an ISO time after it, \"name\": optional{(withCommunity ? ", \"community\": true or false, optional" : "")}}}; times look like \"2026-11-23T05:00:00Z\"";
+        var shape = $"{key}: a list of {{\"multiplier\": a number above 0, \"from\": an ISO time, \"until\": an ISO time after it, \"name\": optional{(withCommunity ? ", \"community\": true or false, optional, \"dailies_only\": true or false, optional" : "")}}}; times look like \"2026-11-23T05:00:00Z\"";
         var rows = node as JsonArray ?? (node is JsonObject ? [node.DeepClone()] : throw new InvalidDataException(shape));
-        var found = new List<(double Multiplier, long? From, long Until, string? Name, bool Community)>();
+        var found = new List<(double Multiplier, long? From, long Until, string? Name, bool Community, bool DailiesOnly)>();
         foreach (var row in rows)
         {
             if (row is not JsonObject b || b["multiplier"] is not JsonValue factor || !factor.TryGetValue<double>(out var times) || !(times > 0) || !double.IsFinite(times)
@@ -326,12 +424,16 @@ public sealed class Settings
             var community = false;
             if (withCommunity && b["community"] is { } c)
                 community = c is JsonValue cv && cv.TryGetValue<bool>(out var flag) ? flag : throw new InvalidDataException(shape);
+            var dailiesOnly = false;
+            if (withCommunity && b["dailies_only"] is { } d)
+                dailiesOnly = d is JsonValue dv && dv.TryGetValue<bool>(out var only) ? only : throw new InvalidDataException(shape);
+            if (community && dailiesOnly) throw new InvalidDataException($"{key}: community and dailies_only cannot both be true (dailies_only multiplies the daily missions alone)");
             if (from >= until) throw new InvalidDataException($"{key}: until must be after from ({untilText})");
-            found.Add((times, from, until, name, community));
+            found.Add((times, from, until, name, community, dailiesOnly));
         }
         // an entry without `from` starts when the file is read, so it is checked from `now`, and not at all once it is over
         var running = found.Where(b => (b.From ?? now) < b.Until).OrderBy(b => b.From ?? now).ToList();
-        string Span((double Multiplier, long? From, long Until, string? Name, bool Community) b) =>
+        string Span((double Multiplier, long? From, long Until, string? Name, bool Community, bool DailiesOnly) b) =>
             $"x{b.Multiplier.ToString(CultureInfo.InvariantCulture)} from {(b.From is { } s ? RewardEvents.Iso(s) : "the time the file is read (no from)")} until {RewardEvents.Iso(b.Until)}";
         for (var i = 1; i < running.Count; i++)
             if (running[i - 1].Until > (running[i].From ?? now))
@@ -339,10 +441,13 @@ public sealed class Settings
         return [.. found.OrderBy(b => b.From ?? Math.Min(now, b.Until)).Select(b =>
         {
             var period = new JsonObject { ["multiplier"] = b.Multiplier, ["from"] = b.From, ["until"] = b.Until, ["name"] = b.Name };
-            if (withCommunity) period["community"] = b.Community;
+            if (withCommunity) { period["community"] = b.Community; period["dailies_only"] = b.DailiesOnly; }
             return period;
         })];
     }
+
+    /// <summary>`sentry_dsn`: a Sentry DSN, `https://&lt;key&gt;@&lt;host&gt;/&lt;project id&gt;` (https only: the reports name accounts); absent or empty: null. The error never quotes it.</summary>
+    static string? SentryDsn(JsonObject o) => Text(o, "sentry_dsn") is { } s ? ErrorReports.CheckDsn("sentry_dsn", s) : null;
 
     /// <summary>`avatar_uploads`: an https base URL (no query or fragment; a trailing `/` is dropped); absent: null.</summary>
     static string? AvatarUploads(JsonObject o) =>

@@ -72,6 +72,89 @@ public class ProgramCommandTests : IDisposable
         holder.Rollback();
     }
 
+    /// <summary>`admin ban-ip --list <range>` (the preview before a ban) opens an existing database of this schema and writes nothing: no database is made, none is migrated or purged (a row the start's passes delete stays), no byte of the file or its log changes, for a valid and for an invalid target.</summary>
+    [Fact]
+    public void TheBanPreviewCreatesNoDatabaseAndWritesNothingToAnExistingOne()
+    {
+        var file = Path.Combine(host.Data, "state.db");
+        Assert.Equal($"no database at {file}", Fails("admin", "ban-ip", "--list", "203.0.113.7"));
+        Assert.False(File.Exists(file));
+
+        var state = Seed();
+        state.Ips.Seen(Alice, "203.0.113.7");
+        using (var con = state.Store.Open()) con.Exec("INSERT INTO daily_link_claims (account_id, link, day, ts) VALUES (?, 'profile', '2020-01-01', 0)", Alice);  // the start's migration step deletes a claim this old
+        byte[] Snapshot()  // the database file and its write-ahead log, after every pooled connection is closed so that nothing is waiting in memory
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            using var db = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var all = new MemoryStream();
+            db.CopyTo(all);
+            if (File.Exists(file + "-wal"))
+            {
+                using var wal = new FileStream(file + "-wal", FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                wal.CopyTo(all);
+            }
+            return all.ToArray();
+        }
+        var before = Snapshot();
+
+        Assert.Equal([$"203.0.113.7/32\tmay be banned\taccounts {Alice}"], Ok("admin", "ban-ip", "--list", "203.0.113.7"));
+        Assert.Contains("is not an IP address or a range", Fails("admin", "ban-ip", "--list", "nobody"));
+        Assert.Equal(before, Snapshot());
+        using var check = state.Store.Open();  // not host.Open(): that migrates, as the server's start does, and would delete the row
+        Assert.Equal(1L, check.Scalar("SELECT COUNT(*) FROM daily_link_claims"));
+    }
+
+    /// <summary>`admin ban --list` prints the bans in force with the operator's reason (private to him: no answer to a player has it), and none once they are lifted.</summary>
+    [Fact]
+    public void TheBanListShowsTheOperatorsReasonOfEveryBanInForce()
+    {
+        Seed();
+        Assert.Equal(["no banned Steam id"], Ok("admin", "ban", "--list"));
+        Ok("admin", "ban", "alice", "speed", "check", "pictures");
+        Ok("admin", "ban", "76561190000000099");
+        var lines = Ok("admin", "ban", "--list").Select(l => l.Split('\t')).ToList();
+        Assert.Equal([(AliceSteam, "speed check pictures"), ("76561190000000099", "-")], lines.Select(l => (l[0], l[2])));
+        Ok("admin", "unban", AliceSteam);
+        Assert.Equal(["76561190000000099"], Ok("admin", "ban", "--list").Select(l => l.Split('\t')[0]));
+    }
+
+    /// <summary>`admin backfill-bundle-shares` (#1729) opens an existing database of this schema and never creates or migrates one: its dry run beside the live server takes no write lock, and `--apply` writes only the rows.</summary>
+    [Fact]
+    public void TheBundleBackFillCreatesNoDatabaseAndPreviewsWhileAnotherConnectionHoldsTheWriteLock()
+    {
+        var file = Path.Combine(host.Data, "state.db");
+        Assert.Equal($"no database at {file}", Fails("admin", "backfill-bundle-shares"));
+        Assert.Equal($"no database at {file}", Fails("admin", "backfill-bundle-shares", "--apply"));
+        Assert.False(File.Exists(file));
+
+        Seed();
+        using var holder = host.Open().Store.Open(Alice);
+        holder.Begin();
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Equal(["""{"accounts":0,"payments":0,"copies":0,"em":0,"gm":0,"done":0,"doubtful":0,"applied":false}"""], Ok("admin", "backfill-bundle-shares"));
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), "the dry run waited for the write lock");
+        holder.Rollback();
+    }
+
+    [Fact]
+    public void TheBundleBackFillTakesExcludeAndForceRunOnlyWithAnAccountAndAPaymentAndNeverAnEmptyValue()
+    {
+        Seed();
+        Assert.Contains("--force-run needs --account and --payment", Fails("admin", "backfill-bundle-shares", "--force-run"));
+        Assert.Contains("--force-run needs --account and --payment", Fails("admin", "backfill-bundle-shares", "--force-run", "--account", "alice"));
+        Assert.Contains("only goes with --force-run", Fails("admin", "backfill-bundle-shares", "--account", "alice", "--payment", "5"));
+        Assert.Contains("a wallet row number", Fails("admin", "backfill-bundle-shares", "--account", "alice", "--force-run", "--payment", "x"));
+        Assert.Equal("no account nobody", Fails("admin", "backfill-bundle-shares", "--exclude", "nobody"));
+        foreach (var empty in new[] { "", "  " })
+        {
+            Assert.Contains("an empty value", Fails("admin", "backfill-bundle-shares", "--account", empty));
+            Assert.Contains("an empty value", Fails("admin", "backfill-bundle-shares", "--exclude", empty));
+        }
+        Assert.Equal(["""{"accounts":0,"payments":0,"copies":0,"em":0,"gm":0,"done":0,"doubtful":0,"applied":false}"""], Ok("admin", "backfill-bundle-shares", "--exclude", "alice", "--exclude", "bob"));
+        Assert.Contains("not a payment of that account", Fails("admin", "backfill-bundle-shares", "--account", "alice", "--force-run", "--payment", "5"));  // exit 1, no zero total
+    }
+
     [Fact]
     public void ReviewShotsApprovesARangeInOneCallAndExits1WhenOneIdIsRefused()
     {
@@ -89,8 +172,8 @@ public class ProgramCommandTests : IDisposable
     [Fact]
     public void AnUnknownCommandAndMissingWordsStopWithExit1AndTheirUsage()
     {
-        Assert.Equal("unknown command bogus: serve | admin | import | review | claim | coverage | backup | check-hosts | mission-texts", Fails("bogus"));
-        Assert.Equal("usage: backup <folder> [keep, default 7]", Fails("backup"));
+        Assert.Equal("unknown command bogus: serve | admin | import | review | claim | coverage | backup | check-hosts | check-facts | mission-texts", Fails("bogus"));
+        Assert.Equal("usage: backup <folder> [keep, default 7] [--offsite]", Fails("backup"));
         Assert.Equal("usage: check-hosts [--allow <host name or source>]...", Fails("check-hosts", "--bogus"));
         Assert.StartsWith("Server-side admin: give the player items or currency", Fails("admin", "nonsense"));
         Assert.StartsWith("Restore a backup zip into an account of state.db", Fails("import"));
@@ -108,6 +191,15 @@ public class ProgramCommandTests : IDisposable
         var (code, _, err) = host.RunBare("--settings", Path.Combine(host.Root, "none.json"), "backup", Path.Combine(host.Root, "bk"));
         Assert.Equal(1, code);
         Assert.Contains("none.json", err);
+        File.WriteAllText(Path.Combine(host.Root, "half.json"), "{\"data_dir\": ");  // a settings file caught while it is written
+        foreach (var file in new[] { "none.json", "half.json" })
+        {
+            var (offsite, _, why) = host.RunBare("--settings", Path.Combine(host.Root, file), "backup", Path.Combine(host.Root, "bk"), "7", "--offsite");
+            Assert.Equal(3, offsite);  // never 1: compose's loop would take it for an image from before --offsite and make a copy without the upload
+            Assert.NotEmpty(why);
+            Assert.Equal(1, host.RunBare("--settings", Path.Combine(host.Root, file), "backup", Path.Combine(host.Root, "bk"), "7").Code);
+        }
+        Assert.False(Directory.Exists(Path.Combine(host.Root, "bk")));
         File.WriteAllText(host.SettingsFile, host.Config.ToJsonString());
         var old = Environment.GetEnvironmentVariable("SERVER_SETTINGS");
         Environment.SetEnvironmentVariable("SERVER_SETTINGS", host.SettingsFile);
@@ -221,7 +313,7 @@ public class ProgramCommandTests : IDisposable
         var state = Seed();
         state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
         state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81, ammo: 10)));  // ammunition 10 is not permitted on a rabbit
-        Assert.Equal(["{\"changes\":{},\"flags\":{},\"reasons\":{},\"lostScore\":0,\"boards\":0,\"boardRows\":0,\"top10\":0,\"unscored\":0,\"gmsKept\":0,\"gmsPaid\":0,\"recountHunts\":0,\"recountAccounts\":0,\"applied\":false}",
+        Assert.Equal(["{\"changes\":{},\"flags\":{},\"reasons\":{},\"lostScore\":0,\"boards\":0,\"boardRows\":0,\"top10\":0,\"unscored\":0,\"gmsKept\":0,\"gmsPaid\":0,\"recountHunts\":0,\"recountAccounts\":0,\"huntStored\":0,\"applied\":false}",
                       "dry run: nothing written; add --apply to write"], Ok("admin", "ethics"));
 
         File.WriteAllText(host.SampleFile, File.ReadAllText(host.SampleFile).Replace("[14, 15]]", "[14, 15, 10]]"));
@@ -229,8 +321,19 @@ public class ProgramCommandTests : IDisposable
         Assert.Equal(3, dry.Count);
         Assert.StartsWith($"{{\"account\":{Alice},\"kill\":1,\"species\":17,\"change\":\"requalify\"", dry[0]);
         Assert.Contains("\"score\":1200,", dry[0]);
+        Assert.Contains("\"context\":{", dry[0]);
+        Assert.Contains("\"verdict\":{\"disqualified\":true,\"reason\":\"not_permitted\",\"ammo\":10", dry[0]);  // what the kill stored at its harvest, beside today's "requalify"
         Assert.Contains("\"changes\":{\"requalify\":1}", dry[1]);
         Assert.Equal("dry run: nothing written; add --apply to write", dry[2]);
+        using (var con = state.Store.Open(Alice))
+            con.Exec("UPDATE kills SET context = json_set(context, '$.hunt', json('{\"event\": \"no_such_event\"}')) WHERE account_id = $a");  // its hunt row has no decision: the stored hunt stands in
+        var stored = Ok("admin", "ethics");
+        Assert.Contains("\"huntStored\":true", stored[0]);
+        Assert.Contains("\"changes\":{},", stored[1]);  // listed, but the totals are what --apply writes
+        Assert.Contains("\"gmsPaid\":0,", stored[1]);
+        Assert.Contains("\"huntStored\":1,", stored[1]);
+        using (var con = state.Store.Open(Alice))
+            con.Exec("UPDATE kills SET context = json_remove(context, '$.hunt') WHERE account_id = $a");
         Eq("15000.0", Wallet(Alice)["gm"]);
 
         var applied = Ok("admin", "ethics", "--apply");
@@ -244,6 +347,65 @@ public class ProgramCommandTests : IDisposable
 
     [Fact]
     [Trait("Category", "Integration")]
+    public void KillPrintsWhatWasStoredOfTheKillItsHitsAndItsHuntAndTheScoreSheetStaysAsIs()
+    {
+        var state = Seed();
+        state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
+        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81)));
+        var sheet = state.PublicSheet(Alice, 1, 0, "https://example.test")!.ToJsonString();
+        var read = JsonNode.Parse(Assert.Single(Ok("admin", "kill", "alice", "1")))!;
+        Assert.Equal((Alice, 1, 17), ((long)read["account"]!, (int)read["kill"]!, (int)read["species"]!));
+        Assert.False((bool)read["context"]!["verdict"]!["disqualified"]!);
+        var hit = Assert.Single(read["hits"]!.AsArray())!;
+        Assert.Equal(14, (int)hit["context"]!["ammunition"]!);
+        Assert.Null(read["hunt"]!["event"]);  // a hunt no connect decided: no record, no source
+        Assert.Null(read["hunt"]!["source"]);
+        Assert.Equal(sheet, state.PublicSheet(Alice, 1, 0, "https://example.test")!.ToJsonString());  // nothing a player reads changed
+        Assert.DoesNotContain("context", sheet);
+
+        using (var con = state.Store.Open(Alice))
+            con.Exec("UPDATE expeditions SET event = 'halloween_2026', event_source = 'connect', event_at = 1700000000 WHERE account_id = $a");
+        var decided = JsonNode.Parse(Assert.Single(Ok("admin", "kill", "alice", "1")))!["hunt"]!;
+        Assert.Equal(("halloween_2026", "connect", "2023-11-14T22:13:20Z"), ((string)decided["event"]!, (string)decided["source"]!, (string)decided["at"]!));
+
+        using (var con = state.Store.Open(Alice))
+        {
+            con.Exec("UPDATE kills SET context = NULL WHERE account_id = $a");  // a kill from before the context was stored
+            con.Exec("DELETE FROM hit_context WHERE account_id = $a");
+        }
+        read = JsonNode.Parse(Assert.Single(Ok("admin", "kill", "alice", "1")))!;
+        Assert.Null(read["context"]);
+        Assert.Null(Assert.Single(read["hits"]!.AsArray())!["context"]);
+
+        Assert.EndsWith("no kill 99 of account alice", Fails("admin", "kill", "alice", "99"));  // after the start-up's diagnostics, which go to stderr for this read
+        Assert.EndsWith("no account nobody", Fails("admin", "kill", "nobody", "1"));
+        Assert.StartsWith("Server-side admin:", Fails("admin", "kill", "alice"));
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void KillReadsACopyMadeBeforeTheContextAndTheDecisionSourceWereStoredAsNull()
+    {
+        var state = Seed();
+        state.NoteLaunch(Alice, "start=0&reserve=1"u8.ToArray());
+        state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81)));
+        using (var all = state.Store.Open())
+        {
+            all.Exec("ALTER TABLE kills DROP COLUMN context");  // a copy of this schema from before #1965 and #1964: the read opens it without adding them
+            all.Exec("DROP TABLE hit_context");
+            all.Exec("ALTER TABLE expeditions DROP COLUMN event_source");
+            all.Exec("ALTER TABLE expeditions DROP COLUMN event_at");
+            all.Exec("ALTER TABLE expeditions DROP COLUMN client_version");
+        }
+        var read = JsonNode.Parse(Assert.Single(Ok("admin", "kill", "alice", "1")))!;
+        Assert.Equal((1, 17), ((int)read["kill"]!, (int)read["species"]!));
+        Assert.Null(read["context"]);
+        Assert.Null(read["hunt"]);
+        Assert.Null(Assert.Single(read["hits"]!.AsArray())!["context"]);
+    }
+
+    [Fact]
+    [Trait("Category", "Integration")]
     public void RescoreIsADryRunUntilApplyAndRefusesAnUnknownAccountAndAKillWithoutAnAccount()
     {
         var state = Seed();
@@ -251,6 +413,11 @@ public class ProgramCommandTests : IDisposable
         state.HeartbeatReply(Alice, ProgramHost.Events(ProgramHost.RabbitKill(81)));
         var dry = Ok("admin", "rescore");
         Assert.Equal(["dry run: nothing written; add --apply to write"], dry);
+        using (var con = state.Store.Open(Alice))
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 1) WHERE account_id = $a");  // a stale score: a changed line
+        var changed = JsonNode.Parse(Ok("admin", "rescore")[0])!;
+        Assert.Equal((1.0, 1200.0, false), ((double)changed["oldScore"]!, (double)changed["newScore"]!, (bool)changed["huntStored"]!));
+        Assert.Equal(1200.0, (double)changed["context"]!["score"]!["value"]!);  // what it was paid by, beside the old and new score
         Assert.Equal("applied (the boards of a running server show it at once)", Ok("admin", "rescore", "--apply", "--account", "alice")[^1]);
         Assert.Equal("no account nobody", Fails("admin", "rescore", "--account", "nobody"));
         Assert.StartsWith("Server-side admin:", Fails("admin", "rescore", "--kill", "1"));  // a kill id is per account

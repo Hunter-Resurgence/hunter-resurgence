@@ -13,9 +13,12 @@ services:
       LINK_SOURCE: ${LINK_SOURCE:-} # the project's repository, written like LINK_DISCORD: the feed's posts that link `link:source` and the download page link it
       SETUP_RELEASE: ${SETUP_RELEASE:-} # the release tag whose Setup the download page links (docs/deploy.md#the-pinned-setup), written into .env by every deploy from the repository variable of the same name; empty: the latest release
       IMAGES_DIR: /images # the operator's pictures, never committed (docs/images.md); an empty folder: the labelled boxes
+      SENTRY_DSN: ${SENTRY_DSN:-} # error tracking (docs/deploy.md#error-tracking): the DSN of the website's project, a line of .env written by the operator; empty: off
+      SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-} # empty: production
+      SENTRY_RELEASE: ${WEB_TAG:-} # the deployed commit, the release its error reports are filed under
     volumes: ["dataprotection:/home/app/.aspnet/DataProtection-Keys", "${SERVER_DIR}/images:/images:ro"] # cookie-signing keys, kept across deploys; SERVER_DIR/images: the slot pictures
     networks:
-      internal: { ipv4_address: 172.30.10.3 } # fixed too: a container that starts before Caddy would otherwise take Caddy's .2 and Caddy could not start
+      internal: { ipv4_address: 172.30.10.3 } # fixed too: a container that starts before Caddy would otherwise take Caddy's .2 and Caddy could not start; the server's trusted_proxies lists it (the website passes its visitor's address on)
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
@@ -28,6 +31,7 @@ services:
     restart: unless-stopped
     environment:
       LINK_DISCORD: ${LINK_DISCORD:-} # the Discord invite on the launcher's start page, written into .env by every deploy; empty: settings.json decides
+      SENTRY_RELEASE: ${SERVER_TAG:-} # the deployed commit, the release its error reports are filed under (they are on with sentry_dsn of settings.json, docs/deploy.md#error-tracking)
     volumes:
       - serverdata:/data # the SQLite databases (ADR 0001); the image gives /data to the app user
       - ${SERVER_DIR}:/srv:ro # the operator's files, never committed: settings.json, the game install, mirror (docs/deploy.md); the data files are in the data volume
@@ -41,21 +45,35 @@ services:
       interval: 30s
       start_period: 300s # it loads the data files and the state first (the recount and the missions check run after it listens): about 10 s on the live data, more after a schema change; rollout.sh waits as long
       start_interval: 5s # the checks during start_period: a fast start is healthy within 5 s
-  server-backup: # a consistent copy of every database once a day, seven kept (docs/deploy.md, "Backups")
+  server-backup: # a consistent copy of every database once a day, seven kept, sent to the backup bucket when settings.json has backup_store (docs/deploy.md, "Backups")
     logging: *logging
     image: ${SERVER_IMAGE}:${SERVER_TAG:-latest}
     restart: unless-stopped
     init: true # PID 1 is then docker's init, which passes SIGTERM on: the shell loop alone ignores it as PID 1 and the stop waited 10 s (#1308). A backup in progress is cut off; DbBackup writes a .part file and renames it, so no half copy stays
-    entrypoint: ["sh", "-c", "while true; do dotnet server.dll backup /backups 7 || echo backup failed; sleep 86400; done"]
+    # exit 1 is only a refused command line: an image from before --offsite (#1871, the deploy's automatic rollback keeps this file) then makes the plain copy;
+    # exit 2 (the copy is made, an upload failed), 3 (settings.json unreadable) and any other failure only say so, never a second copy
+    entrypoint: ["sh", "-c", "while true; do dotnet server.dll backup /backups 7 --offsite; case $$? in 0) ;; 1) dotnet server.dll backup /backups 7 || echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"]
     volumes:
       - serverdata:/data # read-write only because a database in WAL mode is opened through its -shm file
       - serverbackups:/backups
       - ${SERVER_DIR}:/srv:ro
-    network_mode: none
+    networks: [egress] # an outbound bridge with no destination allowlist (the backup bucket, the alert webhook), apart from the stack's network: it reaches neither web nor server (#1871)
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     depends_on:
       server: { condition: service_healthy }
+  server-warm: # reads state.db once a minute, so the host keeps it in memory (docs/deploy.md, "The database in memory")
+    logging: *logging
+    image: ${SERVER_IMAGE}:${SERVER_TAG:-latest}
+    restart: unless-stopped
+    init: true # as server-backup: the shell loop alone ignores SIGTERM as PID 1
+    entrypoint: ["sh", "-c", "while true; do cat /data/state.db > /dev/null; sleep 60; done"]
+    volumes: ["serverdata:/data:ro"]
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      server: { condition: service_healthy } # the server creates state.db
   natpt: # the multiplayer punch-through server (docs/deploy.md, "Punch-through server"): UDP 10000 straight on the host, not behind Caddy
     logging: *logging
     image: ${NATPT_IMAGE}:${NATPT_TAG:-latest}
@@ -94,6 +112,7 @@ volumes:
 networks:
   internal:
     ipam: { config: [{ subnet: 172.30.10.0/24 }] }
+  egress: {} # server-backup's way out to the backup bucket: a plain bridge (not internal), default address pool
   edge: # shared with other projects; created once: docker network create edge
     external: true
     name: edge

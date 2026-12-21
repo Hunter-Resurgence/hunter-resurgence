@@ -26,6 +26,7 @@ sealed class EventCountsTable : IAggregate
     {
         if (con.Campaign is not { Event: { } e } campaign || campaign.Count(con, kill) == 0) return;
         con.Exec("INSERT INTO event_counts (account_id, event, count) VALUES (?, ?, 1) ON CONFLICT (account_id, event) DO UPDATE SET count = count + 1", con.Account, e);
+        con.Campaigned = (kill, e);
     }
 
     public void Rebuild(Db con)

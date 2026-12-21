@@ -38,10 +38,7 @@ public static class ShotJpeg
         var pos = 2;
         for (var n = 0; n < Order.Length; n++)
         {
-            if (pos + 4 > b.Length || b[pos] != 0xFF || b[pos + 1] != Order[n]) return NotGame;
-            var len = b[pos + 2] << 8 | b[pos + 3];
-            if (len < 2 || pos + 2 + len > b.Length) return NotGame;
-            var body = b.AsSpan(pos + 4, len - 2);
+            if (!Segment(b, pos, out var marker, out var body) || marker != Order[n]) return NotGame;
             if (n switch
             {
                 0 => !body.SequenceEqual(Jfif),
@@ -57,7 +54,7 @@ public static class ShotJpeg
                 if (width is < MinWidth or > MaxWidth || height is < MinHeight or > MaxHeight || width * 5 < height * 6 || width * 5 > height * 12)
                     return $"The picture is {width} x {height}: a trophy shot has the size of a game window.";
             }
-            pos += 2 + len;
+            pos += 4 + body.Length;
         }
         // the entropy-coded data of the scan, then the end marker as the file's last two bytes
         var start = pos;
@@ -71,6 +68,36 @@ public static class ShotJpeg
         }
         return pos > start && pos + 2 == b.Length && b[pos + 1] == 0xD9 ? null : NotGame;
     }
+
+    /// <summary>The width and height of a baseline, extended or progressive JPEG: its frame's (the first start-of-frame segment, reached through the segments after the start of image and before the scan); null when `b` is not one, or has another kind of frame. Nothing else is checked.</summary>
+    public static (int Width, int Height)? Size(byte[] b)
+    {
+        if (b.Length < 4 || b[0] != 0xFF || b[1] != 0xD8) return null;
+        var pos = 2;
+        while (Segment(b, pos, out var marker, out var body))
+        {
+            // fill bytes and the markers without a segment (and an end of image) would put the walk out of step with a decoder's, which could then find another frame
+            if (marker is 0xFF or 0x00 or 0x01 or >= 0xD0 and <= 0xD9) return null;
+            if (marker is >= 192 and <= 194)  // SOF0 baseline, SOF1 extended, SOF2 progressive: the game writes SOF0; hierarchical, lossless and arithmetic frames are not read
+                return body.Length >= 5 ? (body[3] << 8 | body[4], body[1] << 8 | body[2]) : null;
+            if (marker == 0xDA) return null;  // the scan, and no frame before it
+            pos += 4 + body.Length;
+        }
+        return null;
+    }
+
+    /// <summary>The segment at `pos`: its marker and its body (after the two length bytes); false when there is none there (no marker, or a length past the end).</summary>
+    static bool Segment(byte[] b, int pos, out byte marker, out ReadOnlySpan<byte> body)
+    {
+        marker = 0;
+        body = default;
+        if (pos + 4 > b.Length || b[pos] != 0xFF) return false;
+        var len = b[pos + 2] << 8 | b[pos + 3];
+        if (len < 2 || pos + 2 + len > b.Length) return false;
+        marker = b[pos + 1];
+        body = b.AsSpan(pos + 4, len - 2);
+        return true;
+    }
 }
 
 public sealed partial class State
@@ -79,16 +106,23 @@ public sealed partial class State
     public const int ShotMaxBytes = 6 << 20;
     /// <summary>The files one account may send in a day, whatever became of them (in memory: <see cref="ShotAllowed"/>), the files it may have waiting for the operator, and the files it may be sending at the same moment.</summary>
     public const int ShotsPerDay = 50, ShotReviewMax = 100, ShotsAtOnce = 2;
-    /// <summary>No file is taken while the data volume has less than this free (with the file).</summary>
+    /// <summary>No file is taken while the data volume has less than this free (with the file); nor is a game photo (<see cref="UploadReply"/>).</summary>
     public const long ShotMinFreeBytes = 2L << 30;
 
     /// <summary>The free bytes of the data volume; the tests replace it.</summary>
     internal Func<long>? ShotFreeBytes { get; set; }
 
-    long ShotFree() => ShotFreeBytes?.Invoke() ?? new DriveInfo(Path.GetFullPath(Path.GetDirectoryName(photosDir) is { Length: > 0 } dir ? dir : ".")).AvailableFreeSpace;
+    long ShotFree() => ShotFreeBytes?.Invoke() ?? new DriveInfo(Path.GetFullPath(dataFolder.Length > 0 ? dataFolder : ".")).AvailableFreeSpace;
 
-    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the route asks before it reads the body, with the most a body can be.</summary>
+    /// <summary>Whether the data volume can take a file of `add` bytes and still keep <see cref="ShotMinFreeBytes"/> free: the shots' route asks before it reads the body, with the most a body can be; the writes (<see cref="Keep"/>, and <see cref="SavePhoto"/> while the pictures are on this disk) ask again with the file, under <see cref="DiskRoom"/>, which makes the check and the write one step, so two writers never both fit in what is left.</summary>
     public bool ShotDiskRoom(long add) => ShotFree() - add >= ShotMinFreeBytes;
+
+    readonly object diskRoom = new();
+
+    /// <summary>What a writer into the data volume holds from its room check to the end of its write (<see cref="ShotDiskRoom"/>). Whoever holds it never waits for the database's write lock (<see cref="SavePhoto"/> takes it with none held, <see cref="Keep"/> takes it inside that lock),
+    /// so the two cannot deadlock. An object store has no room to share: its writers get a lock of their own and never wait for each other.</summary>
+    object DiskRoom => Photos is DiskPhotoStore ? diskRoom : new();
+
     // the time of a file's name (the PC's clock) against the kill's (UTC): the file is named when the player accepts the picture, a few minutes at most after the kill, and the kill's own time can be
     // a little later than the picture's; the zone is any a PC can have (whole hours, and the half and three-quarter hours of a few countries), which is all the time tells apart
     const int ShotBefore = 180, ShotAfter = 600;
@@ -104,19 +138,27 @@ public sealed partial class State
     static readonly Regex ShotFile = new(@"\A([0-9]{4}-[0-9]{2}-[0-9]{2}) ([0-9]{2})([0-9]{2}) - ([^\\/:*?""<>|\p{Cc}]+?) - ([^\\/:*?""<>|\p{Cc}]+) \(([^()]*)\)\.jpe?g\z",
                                          RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>The name as the game's file API wrote it, read back (#1564): the game writes its file names from UTF-8 text through the ANSI file API, so on a PC with a Western code page the file is named with the UTF-8 bytes read as Windows-1252
-    /// (`Élan` is `Ã‰lan`). When the name encodes as Windows-1252 and those bytes are UTF-8 text, that text; any other name (already correct, or no such bytes) unchanged.</summary>
+    /// <summary>The name as the game's file API wrote it, read back (#1564, #1828): the game writes its file names from UTF-8 text through the ANSI file API, so on a PC with a single-byte code page the file is named with the UTF-8 bytes read in it
+    /// (`Élan` is `Ã‰lan` in Windows-1252, `Дикий кабан` is `Р”РёРєРёР№ РєР°Р±Р°РЅ` in Windows-1251). For each of <see cref="GarbleCodePages"/> in turn: the name encodes strictly in it and those bytes are strictly UTF-8 text, and that text differs from the name:
+    /// the first such text wins; any other name (already correct, or no such bytes) unchanged.</summary>
     internal static string RepairShotName(string name)
     {
-        try { return new UTF8Encoding(false, true).GetString(Windows1252.GetBytes(name)); }
-        catch (Exception e) when (e is EncoderFallbackException or DecoderFallbackException) { return name; }
+        foreach (var page in GarbleCodePages)
+            try
+            {
+                var text = new UTF8Encoding(false, true).GetString(page.GetBytes(name));
+                if (text != name) return text;
+            }
+            catch (Exception e) when (e is EncoderFallbackException or DecoderFallbackException) { }
+        return name;
     }
 
     /// <summary>A stored name as `admin shot-names` repairs it, as a new file's name is (<see cref="CleanShotName"/>: read back, then without format characters, so a hidden character the garbled bytes held
     /// never reaches the stored text). A name that then has a control character (a repair can make U+0080) stays as it is: nothing that parsed is made to fail.</summary>
     internal static string RepairStoredName(string name) => CleanShotName(name) is var cleaned && !cleaned.Any(char.IsControl) ? cleaned : name;
 
-    static readonly Encoding Windows1252 = CodePagesEncodingProvider.Instance.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!;
+    /// <summary>The single-byte code pages of the game's languages, in the order they are tried: 1252 (Western), 1250 (Czech, Hungarian, Polish, Romanian, Slovenian), 1251 (Russian), 1254 (Turkish: byte 9E hex is undefined in 1254, so the garble of `Ş` and `Ğ` holds U+009E, which no earlier page encodes; every other Turkish letter garbles as in 1252). A real garble holds characters of its own code page that an earlier one cannot encode, so the order does not matter for real text.</summary>
+    static readonly Encoding[] GarbleCodePages = new[] { 1252, 1250, 1251, 1254 }.Select(n => CodePagesEncodingProvider.Instance.GetEncoding(n, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!).ToArray();
 
     /// <summary>The name repaired (<see cref="RepairShotName"/>, before anything is removed: a soft hyphen of the bytes is a format character) without its format characters (zero width and direction marks, which can make a name read as another) and line or paragraph separators; letters, digits and the rest stay.</summary>
     internal static string CleanShotName(string name) => string.Concat(RepairShotName(name).Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)));
@@ -184,7 +226,7 @@ public sealed partial class State
             return shotLocks.TryGetValue(account, out var l) ? l : shotLocks[account] = new();
     }
 
-    string ShotsDir => Path.Combine(Path.GetDirectoryName(photosDir) ?? "", "shots");
+    string ShotsDir => Path.Combine(dataFolder, "shots");
 
     /// <summary>Count one file of the account: false, nothing counted, past <see cref="ShotsPerDay"/> in the last day.</summary>
     public bool ShotAllowed(long account) => Take(account, Cap.Shot, ShotsPerDay, 86400);
@@ -241,20 +283,23 @@ public sealed partial class State
     }
 
     /// <summary>Whether the kill shows a picture now: a trophy shot of this account (made here, or restored with the kill's id), or a kill photo the backup brought. Read at each decision, never cached.</summary>
-    bool HasShotPicture(Db con, long account, ShotKill k)
-    {
-        if (k.Played) return KillPhoto(con, account, k.Individual, k.Harvest, k.Id) is not null;
-        return con.Scalar($"SELECT 1 FROM photos WHERE account_id = $a AND file IS NOT NULL AND photo_type = {TrophyShot} AND CAST(json_extract(saved, '$.kill_id') AS TEXT) = ?", k.Id.ToString(CultureInfo.InvariantCulture)) is not null
-               || (k.Photo is not null && Importer.MediaPath("kills", k.Photo) is { } path && File.Exists(Path.Combine(AccountPhotos(account), Importer.CleanName(path))));
-    }
+    bool HasShotPicture(Db con, long account, ShotKill k) => HasShotRow(con, account, k) || HasBackupPicture(account, k);
+
+    /// <summary>The database's half of <see cref="HasShotPicture"/>: no store call, so a transaction may ask it.</summary>
+    bool HasShotRow(Db con, long account, ShotKill k) =>
+        k.Played ? KillPhoto(con, account, k.Individual, k.Harvest, k.Id) is not null
+        : con.Scalar($"SELECT 1 FROM photos WHERE account_id = $a AND file IS NOT NULL AND photo_type = {TrophyShot} AND CAST(json_extract(saved, '$.kill_id') AS TEXT) = ?", k.Id.ToString(CultureInfo.InvariantCulture)) is not null;
+
+    /// <summary>The store's half: a saved kill whose photo the backup brought is a picture in the store (one Stat, never inside a transaction).</summary>
+    bool HasBackupPicture(long account, ShotKill k) =>
+        !k.Played && k.Photo is not null && Importer.MediaPath("kills", k.Photo) is { } path && Importer.CleanName(path) is var stored && PhotoStores.ValidName(stored) && Photos.Stat(account, stored) is not null;
 
     /// <summary>The photo a record `attached` names, when it is still that picture: the row exists and its file is the very bytes the record holds (the SHA-256). A photo id is reused once the newest photo is deleted, so the id alone
     /// proves nothing; the bytes do. Null for a photo that is gone, replaced by a restore, or another picture under the same id.</summary>
     long? ShotPhoto(Db con, long account, object? photo, string sha)
     {
         if (photo is not long id || con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", id) is not string file) return null;
-        var path = Path.Combine(AccountPhotos(account), file);
-        return File.Exists(path) && Restorer.Sha256(path) == sha ? id : null;
+        return Photos.Read(account, file) is { } bytes && Convert.ToHexStringLower(SHA256.HashData(bytes)) == sha ? id : null;
     }
 
     /// <summary>The kill a file named `shot` is proposed for: the one of the account's kills that fits (the same animal, the same reserve, a time that fits under a time zone) and has no picture, when it is the only such kill (the others it fits
@@ -278,11 +323,12 @@ public sealed partial class State
         return [.. ShotKills(con, account).Where(k => ShotDelay(shot.Local, k.Ts) is not null && reserves.Contains(k.Reserve) && (k.Species.Intersect(wanted).Any() || k.Defines.Intersect(defines).Any()))];
     }
 
-    /// <summary>Whether the account already has this very picture among its stored photos (same bytes): only the photos of the size of the file are read, so it costs a few reads however many photos there are.</summary>
+    /// <summary>Whether the account already has this very picture among its stored photos (same bytes): one listing of its pictures, and only those of the size of the file are read, so it costs a few reads however many photos there are.</summary>
     bool HasStoredPicture(Db con, long account, int length, string sha)
     {
+        var sizes = Photos.List(account).ToDictionary(p => p.Name, p => p.Length);
         foreach (var r in con.Rows("SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL"))
-            if (Path.Combine(AccountPhotos(account), (string)r[0]) is var path && File.Exists(path) && new FileInfo(path).Length == length && Restorer.Sha256(path) == sha) return true;
+            if (sizes.TryGetValue((string)r[0], out var size) && size == length && Photos.Read(account, (string)r[0]) is { } bytes && Convert.ToHexStringLower(SHA256.HashData(bytes)) == sha) return true;
         return false;
     }
 
@@ -320,7 +366,6 @@ public sealed partial class State
         name = CleanShotName(name);  // the name is shown to the operator: no character that hides or reorders text
         if (ParseShotName(name) is not { } shot) return new(400, "invalid", "The file name is not a trophy shot's: `date time - reserve - animal (score).jpg`.");
         if (ShotJpeg.Refuse(data) is { } why) return new(400, "invalid", why);
-        if (!ShotDiskRoom(data.Length)) return ShotPaused;
         var sha = Convert.ToHexStringLower(SHA256.HashData(data));  // its segments are the game's encoder's: it is stored as it is
         lock (ShotLock(account))
         {
@@ -436,32 +481,60 @@ public sealed partial class State
         return lines;
     }
 
-    /// <summary>Make `clean` the trophy shot of the kill, in one transaction that sees the kill has none yet; the row `at` (a kept file) becomes the record of it. False: the kill has one.
+    /// <summary>Make `clean` the trophy shot of the kill, in one transaction that sees the kill has none yet; the row `at` (a kept file) becomes the record of it. False: the kill has one, or the file was approved or rejected meanwhile.
     /// With no kill, a gallery picture of what the file's name says (`imported`): a photo with no `kill_id`, its `saved` holding `imported`, the animal, reserve, local date and score text, so nothing counts it and no kill shows it.
-    /// A file written for a transaction that does not commit is deleted again.</summary>
+    /// No store call is made inside a transaction (`review shots` approves up to 10 000 files in a row from its own process, and a slow store would hold the database's write lock against every player): the photo's id is taken in a short transaction
+    /// of its own (a burnt id is harmless, ids never come back), the object is written with none open, then the transaction that checks the kill and the record inserts the row and commits.
+    /// An object written for a transaction that does not commit is deleted again, under <see cref="PhotoLock"/> (the account's deletion waits for it): a refusal whose delete fails fails the approval, since an object of a deleted account must not be left unnoticed;
+    /// after a failure the one that got here is the one reported (at worst an unlinked object stays, under an id nothing uses again).</summary>
     bool Attach(Db con, long account, ShotKill? kill, ShotName? imported, byte[] clean, string sha, long at)
     {
-        con.Begin();
-        string? written = null;
+        lock (PhotoLock(account))
+        {
+            if (!Store.AccountExists(account))  // deleted: nothing is written for it
+                return false;
+            var backup = kill is not null && HasBackupPicture(account, kill);  // the store's half of the check, asked before the transaction
+            con.Begin();
+            var photo = NextPhotoId(con);
+            con.Commit();
+            var file = PhotoName(account, photo, TrophyShot.ToString(CultureInfo.InvariantCulture));
+            bool done;
+            try { done = AttachRow(con, account, kill, imported, clean, file, photo, at, backup); }
+            catch
+            {
+                try { Photos.Delete(account, file); }
+                catch (Exception) { }  // the failure that got here is the one reported
+                throw;
+            }
+            if (!done)
+                Photos.Delete(account, file);
+            return done;
+        }
+    }
+
+    /// <summary>The write and the transaction of <see cref="Attach"/>: false (the object stays written; the caller deletes it) when the account is gone, the kill has a picture or the record was decided meanwhile.</summary>
+    bool AttachRow(Db con, long account, ShotKill? kill, ShotName? imported, byte[] clean, string file, long photo, long at, bool backup)
+    {
         try
         {
-            if (kill is not null && HasShotPicture(con, account, kill))
+            Photos.Write(account, file, clean);
+            con.Begin();
+            if (!Store.AccountExists(account))  // deleted meanwhile (its rows are gone): no row for it; the object goes in the end
+            {
+                con.Rollback();
+                return false;
+            }
+            if (kill is not null && (backup || HasShotRow(con, account, kill)))
             {
                 con.Rollback();
                 return false;
             }
             var saved = kill is null ? Py.Dumps(ImportedSaved(imported!))
                       : kill.Played ? null : Py.Dumps(new JsonObject { ["label"] = kill.Label, ["animal"] = kill.Name, ["kill_id"] = kill.Id.ToString(CultureInfo.InvariantCulture) });
-            var photo = con.Insert($"INSERT INTO photos (id, account_id, photo_type, kill_id, saved, ts) VALUES ({NextPhotoId(con)}, $a, ?, ?, ?, ?)", TrophyShot, kill is { Played: true } ? (long?)kill.Id : null, saved, kill is null ? ShotUnix(imported!.Local) : Clock());
-            var file = PhotoName(account, photo, TrophyShot.ToString(CultureInfo.InvariantCulture));
-            con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", file, photo);
-            Directory.CreateDirectory(AccountPhotos(account));
-            written = Path.Combine(AccountPhotos(account), file);
-            File.WriteAllBytes(written, clean);
+            con.Exec("INSERT INTO photos (id, account_id, photo_type, kill_id, saved, ts, file) VALUES (?, $a, ?, ?, ?, ?, ?)", photo, TrophyShot, kill is { Played: true } ? (long?)kill.Id : null, saved, kill is null ? ShotUnix(imported!.Local) : Clock(), file);
             if (con.Exec("UPDATE local_shots SET state = 'attached', photo_id = ?, proposed = NULL WHERE id = ? AND state = 'review'", photo, at) == 0)
             {
                 con.Rollback();  // approved or rejected meanwhile: this approval adds no second picture
-                File.Delete(written);
                 return false;
             }
             con.Commit();
@@ -469,8 +542,9 @@ public sealed partial class State
         }
         catch
         {
-            if (written is not null) File.Delete(written);
-            throw;  // the connection's dispose rolls the transaction back
+            try { con.Rollback(); }  // the object is deleted by the caller with no transaction open
+            catch (Microsoft.Data.Sqlite.SqliteException) { }  // none was open (the write failed)
+            throw;
         }
     }
 
@@ -480,15 +554,26 @@ public sealed partial class State
         if ((long)con.Scalar("SELECT COUNT(*) FROM local_shots WHERE account_id = ? AND state = 'review'", account)! >= ShotReviewMax)
             return new(429, "full", $"{ShotReviewMax} of your files wait for the operator already. Send more once he has looked at them.");
         if (!Store.AccountExists(account)) return new(404, "invalid", "The account is gone.");  // the account was deleted while the file came in
-        var row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
+        con.Begin();  // the write lock: the record and the file are one step; a refusal or a failed write rolls the record back
+        long row;
         try
         {
-            Directory.CreateDirectory(ShotsDir);
-            File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
+            lock (diskRoom)  // the room check and the file are one step with every other writer into the volume (see ShotDiskRoom)
+            {
+                if (!ShotDiskRoom(clean.Length + (Photos is DiskPhotoStore ? PhotoReservedBytes() : 0)))  // the room kept for game pictures is the volume's only when they are written to it
+                {
+                    con.Rollback();
+                    return ShotPaused;
+                }
+                row = con.Insert("INSERT INTO local_shots (account_id, ts, sha256, name, state, size, proposed) VALUES (?, ?, ?, ?, 'review', ?, ?)", account, (long)Clock(), sha, name, clean.Length, proposal?.Id);
+                Directory.CreateDirectory(ShotsDir);
+                File.WriteAllBytes(Path.Combine(ShotsDir, sha + ".jpg"), clean);
+            }
+            con.Commit();
         }
         catch
         {
-            con.Exec("DELETE FROM local_shots WHERE id = ?", row);  // a file that cannot be written takes its record with it
+            con.Rollback();  // a file that cannot be written takes its record with it
             throw;
         }
         if (!Store.AccountExists(account))  // deleted after the check: its record and file go (Uploads.Delete had passed this file already)

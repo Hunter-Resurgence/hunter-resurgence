@@ -22,6 +22,9 @@ The person who runs the community server and checks backups and large claims by 
 **Planned downtime**:
 A restart the operator announces once with its time, so that players out hunting are told in the game and every page shows a banner.
 
+**Picture store**:
+Where the community server keeps the players' pictures: the data volume's `photos/` folder or, when the operator has set it up, a private bucket the server alone reads and writes; players see no difference.
+
 ## Backup
 
 **Backup tool**:
@@ -151,6 +154,23 @@ _Avoid_: new connection, kitless mode
 The player kit as the launcher's texts name it to players: what older launchers left on a PC, which the launcher removes by itself, once, after a hunt that connected.
 _Avoid_: legacy setup, kit (in player-facing text)
 
+**hr_core**:
+The launcher's DLL (`hr_core.dll`, built from `native/`) that the game loads from the launcher's folder while it starts: it applies the game's fixes and the host patch in the game's own process, and may host a payload.
+_Avoid_: patcher, core DLL
+
+**Launch block**:
+What the launcher writes into the starting game for hr_core: what the start asks for (the fixes, the names of a direct start, the server's seed, launch id and payload) and where hr_core answers (its status and report).
+
+**Entry stub**:
+The few instructions the launcher writes into the starting game, in a page that cannot be written afterwards, and points the exe's entry at: they load hr_core through the game's own imports, call it with the launch block, then go on to the game's entry. When the load fails they wait up to 120 seconds for the launcher to end the game, then end it themselves.
+
+**Payload**:
+Optional code the server may name in a launch, which hr_core runs after the fixes only when it is signed with the key built into the release; a fork or a local build has no key and accepts none, and the launcher never fetches one for it.
+_Avoid_: plugin, module
+
+**Heartbeat tag**:
+A few bytes a game's heartbeat may carry to show the server that it runs with the payload. Only a payload makes one: without a payload there is no tag.
+
 **Game check**:
 The launcher's read-only checks of the game's install (the code calls it the install check), shown on the Hunt now pages as one line with a button that fixes the first problem; a red one stops **Start Game**.
 
@@ -233,6 +253,9 @@ One collectable picked up; pickups count in the rank rows of their kind.
 **Trophy shot**:
 The photo a player takes of their harvest at its body.
 
+**Harvest card**:
+The card of facts about a kill (species, score, weapon, distance, organs hit, shooter, reserve, date, weight) that the picture viewer draws over a trophy shot on request, with the look the player chose; the stored picture is never changed.
+
 **Local trophy shot**:
 The picture of a trophy shot the game saved on the player's own PC; sent back from the restore page, it waits for an operator, who approves it as the picture of one of the player's own kills that has none, or puts it in the player's gallery with no kill and no score (an imported picture).
 
@@ -302,8 +325,14 @@ The small UDP server that introduces a joiner to a host behind a home router, so
 **Host ban**:
 A multiplayer host's own ban of a player from the host's games (the Ban button of the in-game players page); never a ban from the server, and only that host lifts it.
 
+**Hold** (held profile, held account):
+The operator's reversible mark that delays and watches without banning. A held archived profile sends every claim of it to the operator; a held account (kept by Steam id, like a ban) has its claims and renames wait and posts an alert for each sign-in, start and claim lookup. The player sees nothing different. `admin hold-profile`, `hold-account`, `unhold-…`, `hold --list`; listed by `review list`.
+
+**Locked account** (lock):
+An account the operator froze, for a dispute, a legal request or a takeover: its owner cannot sign in, start the game or play (the website and the launcher say "This account is locked"), every other player finds it as a handle that does not exist, and none of its data changes; an unlock gives everything back (the player signs in again). Kept by Steam id, like a ban; not a ban, which ends the account's access for good (its reason is the operator's, never shown to the player). `admin lock-account`, `unlock-account`, `lock --list`; listed by `review list`.
+
 **Seasonal event**:
-A themed event the operator switches on for a window of time on some reserves, with its own creatures and missions. Each player can turn it off ("Play seasonal events").
+A themed event the operator switches on for a window of time on some reserves, with its own creatures and missions. Each player can turn it off ("Play seasonal events"), unless the operator locked that event.
 
 **Event creature**:
 A creature that lives only on the reserves of a seasonal event while it runs, such as the werewolf or the wendigo.

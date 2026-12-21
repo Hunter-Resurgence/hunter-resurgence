@@ -11,9 +11,10 @@ public sealed partial class State
     /// whose verdict under the rule depends on that: it keeps the verdict it was made under, <see cref="KindOf"/>); null for none. Reason, Ammo, Basis: why it is unethical (<see cref="Unethical"/>; for "undecided"
     /// the ammunition of the hit that one of the two kinds refuses). Score: the score it loses (disqualify), gets (requalify) or has. BoardRows, Top10: its rows on the leaderboards now (every board and season) and
     /// how many are in a top 10. Taxidermied, Lodge and Slot (the lodge mount), Photo (a trophy shot): what it keeps. Gms: the gm$ its kill was paid (kept), for "requalify" the gm$ paid now. IfNormal,
-    /// IfPossessed: the two verdicts of an undecided kill.</summary>
+    /// IfPossessed: the two verdicts of an undecided kill. Context: what the kill stored when it was made (<see cref="StoredKillContext"/>; null for a kill from before #1965), shown beside today's verdict.
+    /// HuntStored: the hunt row had no event decision, so the verdict was judged by the hunt rule the kill's context stored (<see cref="AdminHunt"/>).</summary>
     public sealed record JudgedKill(long Account, long Kill, long? Species, string Change, string? Flag, string? Reason, long? Ammo, string? Basis, long? Coat, double Score, int BoardRows, int Top10,
-                                    bool Taxidermied, long? Lodge, long? Slot, bool Photo, long Gms, string? IfNormal = null, string? IfPossessed = null)
+                                    bool Taxidermied, long? Lodge, long? Slot, bool Photo, long Gms, string? IfNormal = null, string? IfPossessed = null, JsonObject? Context = null, bool HuntStored = false)
     {
         public bool Board => BoardRows > 0;
     }
@@ -48,24 +49,31 @@ public sealed partial class State
                 if (r[1] is long trophy)
                     mounts[trophy] = ((long)r[0], r[2] as long?);
             var cached = new Known(k => mounts.TryGetValue(k, out var m) ? m : null, k => paid.GetValueOrDefault($"CSS Reward (Animal Id: {k})"), k => paid.ContainsKey($"CSS Reward (Animal Id: {k})"));
+            var written = false;
             foreach (var killId in con.Rows("SELECT kill_id FROM kills WHERE account_id = $a ORDER BY kill_id").Select(r => (long)r[0]).ToList())
             {
                 if (JudgeKill(con, id, killId, places, cached, ruleStep, write: false) is not { } judged)
                     continue;
-                if (!dryRun)
+                if (!dryRun && !judged.HuntStored)  // a kill judged by its stored hunt is reported, never written (<see cref="AdminHunt"/>)
                 {
                     beforeWrite?.Invoke(killId);
-                    // judged again inside the write, with the mounts and payments read again: a heartbeat may have changed the kill (a taxidermy, a mount) since the read
+                    // judged again inside the write, with the mounts and payments read again: a heartbeat may have changed the kill (a taxidermy, a mount, its hunt's decision) since the read; the second judging decides what is written
                     con.Begin();
                     judged = JudgeKill(con, id, killId, places, Live(con), ruleStep, write: true);
-                    if (judged?.Change is "disqualify" or "requalify")
-                        Aggregates.Rebuild(con, id);  // in the kill's transaction: a kill that left the boards, or came back to them, never stays on the wrong side of a failure or a stop
+                    var wrote = judged is { HuntStored: false };
+                    if (wrote && judged!.Change is "disqualify" or "requalify")
+                        Aggregates.Rebuild(con, id);
+                    if (wrote)
+                        Store.RotateCardToken(con);  // the share link's card shows the kill's score and verdict: in the kill's transaction, so a stop never leaves a card of the old verdict asked for  // in the kill's transaction: a kill that left the boards, or came back to them, never stays on the wrong side of a failure or a stop
                     con.Commit();
                     if (judged is null)
                         continue;
+                    written |= wrote;
                 }
                 result.Add(judged);
             }
+            if (written && TrySweepCards(id) is { } sweepFailure)
+                Console.Error.WriteLine(sweepFailure);  // the share link's card shows the kill's score and verdict; the kills are committed: the run goes on
             // the closed hunts' statistics were stored under the rule of their time: a kill whose verdict flipped without a line (an unmounted doe, a kill with no score) moves them too
             if (dryRun)
                 recounted = Plus(recounted, RecountHunts(con, id, write: false));
@@ -130,7 +138,8 @@ public sealed partial class State
         var stored = Num(page["score"]);
         var scored = stored != 0 || Py.Truthy(page["score_type"]);
         var (rows, top10) = places.GetValueOrDefault((id, killId));
-        var hunt = HarvestEvent(con, harvest);
+        var (hunt, context, huntStored) = AdminHunt(con, harvest, killId);
+        write &= !huntStored;  // a kill judged by its stored hunt is never written, whatever the caller asks
         if (KindOf(sp, coat, hunt) is ({ } maybe, "undecided"))
         {
             // the kill keeps the verdict it was made under (its species' list and the event's silver); flagged when the rule, judging it as a normal or as a possessed animal, could say otherwise
@@ -145,11 +154,11 @@ public sealed partial class State
                 if (write)
                     con.Exec("INSERT OR REPLACE INTO unethical_kills (account_id, kill_id, kind, species, coat, reason, ammo, basis, if_normal, if_possessed, lost_score, ts) VALUES ($a, ?, 'undecided', ?, ?, 'undecided', ?, 'undecided', ?, ?, 0, ?)",
                              killId, species, coatId, (asNormal ?? asPossessed)!.Ammo, Verdict(asNormal), Verdict(asPossessed), (long)Clock());
-                return new(id, killId, species, "flag", "undecided", "undecided", (asNormal ?? asPossessed)!.Ammo, "undecided", coatId, stored, rows, top10, false, null, null, false, 0, Verdict(asNormal), Verdict(asPossessed));
+                return new(id, killId, species, "flag", "undecided", "undecided", (asNormal ?? asPossessed)!.Ammo, "undecided", coatId, stored, rows, top10, false, null, null, false, 0, Verdict(asNormal), Verdict(asPossessed), context, huntStored);
             }
         }
         var e3 = Parse(harvest);
-        var (_, _, score, type, css, why) = ScoreKill(con, e3, harvest, Trophy, AmmoCheck);
+        var (_, _, score, type, css, why) = ScoreKill(con, e3, harvest, Trophy, AmmoCheck, huntRule: hunt);
         if (why is not null)
         {
             var (taxidermied, mount) = (Py.Truthy(page["taxidermized"]), known.Mount(killId));
@@ -174,7 +183,7 @@ public sealed partial class State
                     con.Exec("DELETE FROM unethical_kills WHERE account_id = $a AND kill_id = ?", killId);
             }
             return new(id, killId, species, change, keeps ? "kept" : null, why.Reason, why.Ammo, why.Basis, coatId, stored, rows, top10,
-                       taxidermied, mount?.Lodge, mount?.Slot, KillPhoto(con, id, k[0], harvest, killId) is not null, known.Gms(killId));
+                       taxidermied, mount?.Lodge, mount?.Slot, KillPhoto(con, id, k[0], harvest, killId) is not null, known.Gms(killId), Context: context, HuntStored: huntStored);
         }
         var requalify = !scored && Py.Truthy(score);
         if (flag is null && !requalify)
@@ -192,7 +201,21 @@ public sealed partial class State
                     con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = C(balance), ["type"] = "gm", ["update"] = 15 }));
             }
         }
-        return new(id, killId, species, requalify ? "requalify" : "unflag", null, null, null, null, coatId, requalify ? Num(score) : stored, rows, top10, false, null, null, false, amount);
+        return new(id, killId, species, requalify ? "requalify" : "unflag", null, null, null, null, coatId, requalify ? Num(score) : stored, rows, top10, false, null, null, false, amount, Context: context, HuntStored: huntStored);
+    }
+
+    /// <summary>What `admin ethics` and `admin rescore` judge the stored kill <paramref name="killId"/> by (#1966): the hunt rule (<see cref="HarvestEvent"/>), its stored context (<see cref="StoredKillContext"/>), and whether the rule
+    /// came from that context: when the kill's own hunt (`expedition_id` of its page, not the hunt before the harvest row) has no event decision (<see cref="HuntDecisionOf"/>: no record, or the row is gone), the `hunt` the kill
+    /// stored when it was made stands in; with a decision the hunt row is the rule, as it is everywhere else, and a kill whose page names no hunt keeps that rule. The rest of the server (kill page, taxidermy, hunterscore, the
+    /// recount) never reads the context, so a kill judged this way is only reported: the commands never write it.</summary>
+    static (HuntRule Hunt, JsonObject? Context, bool Stored) AdminHunt(Db con, string harvest, long killId)
+    {
+        var (hunt, context) = (HarvestEvent(con, harvest), StoredKillContext(con, killId));
+        if (context?["hunt"] is JsonObject stored
+            && con.Scalar("SELECT json_extract(body, '$.expedition_id') FROM harvests WHERE account_id = $a AND kill_id = ?", killId) is long own
+            && HuntDecisionOf(con, own)?.Event is null)
+            return (new((string?)stored["event"], (string?)stored["undecided"]), context, true);
+        return (hunt, context, false);
     }
 
     /// <summary>Whether an unethical kill with no stored score is one this change turned unethical: harvested before the schema-41 step (its harvest's event row at most <paramref name="ruleStep"/>, `schema_marks`;

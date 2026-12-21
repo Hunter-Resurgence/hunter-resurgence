@@ -5,6 +5,7 @@
   "options_file": "<options-file>",
   "server_url": "<url>",
   "game_web_host": "<game-web-host>",
+  "content_key": "<content-key>",
   "link_support": "<url>",
   "link_support_connections": "<url>",
   "link_wiki": "<url>",

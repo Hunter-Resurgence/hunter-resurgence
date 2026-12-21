@@ -33,6 +33,22 @@ public class MissionOverrideTests : MissionTestBase
     }
 
     [Fact]
+    public void TestTheCommunityCoatWordsReadAsTheirIdsInATitleAndInAnEntry()
+    {
+        var catalogue = Catalogue(["Harvest a Midnight Test Deer", "Harvest a Test Deer with a color other than Frost", "Harvest a Test Deer while whistling"]);
+        state = New("coats.db", catalogue, rules: Rules(("3/0", "harvest; species: Test Deer; coat: midnight")));
+        var lines = RuleLines(state);
+        Assert.Contains(lines, l => l.StartsWith("mission 1 objective 0: Harvest a Midnight Test Deer => harvest;", StringComparison.Ordinal) && l.Contains("coat: midnight", StringComparison.Ordinal));
+        Assert.Contains(lines, l => l.StartsWith("mission 2 objective 0:", StringComparison.Ordinal) && l.Contains("not coat: frost", StringComparison.Ordinal));
+        Assert.Contains("mission 3 objective 0 (override): Harvest a Test Deer while whistling => harvest; species: Test Deer; coat: midnight", lines);
+        ActivateAll();
+        Hb(Shot(1, texture: 84));
+        Assert.Equal("2", Completed());  // coat 84 is not Frost: only the title that excludes it
+        Hb(Shot(2, texture: 83));  // coat 83 is Midnight, for the title's rule and the entry's
+        Assert.Equal("1,2,3", Completed());
+    }
+
+    [Fact]
     public void TestAnEntryForAnUnderstoodObjectiveReplacesItsRule()
     {
         state = New("widen.db", Catalogue(["Harvest a Test Deer with the Test Carbine", "Harvest a Test Deer with the Test Carbine"]),

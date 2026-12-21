@@ -90,14 +90,14 @@ public class ServerSignInSignupTests
 
     [Fact]
     [Trait("Category", "Integration")]
-    public async Task ABannedStepComesThroughARealServerWithItsReason()
+    public async Task ABannedStepComesThroughARealServer()
     {
         using var server = new Loopback(r => r.Path == "/auth/pending" && r.Cookie == "hr_login=L1" && r.Marked
-            ? (200, """{"step": "banned", "csrf": "", "reason": "Invented reason."}""") : (404, "{}"));
+            ? (200, """{"step": "banned", "csrf": "", "reason": ""}""") : (404, "{}"));
 
         var step = await SignIn(server.Client()).PendingAsync();
 
-        Assert.Equal(("banned", "Invented reason."), (step!.Step, step.Reason));
+        Assert.Equal("banned", step!.Step);
     }
 
     [Fact]

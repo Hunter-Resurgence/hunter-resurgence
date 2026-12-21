@@ -88,6 +88,53 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         return (string)Json(r)["session"]!;
     }
 
+    long TokensOf(long account)
+    {
+        using var con = state.Store.Open();
+        return (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE account_id = ?", account)!;
+    }
+
+    /// <summary>The command line's Sign out everywhere of <paramref name="who"/> (#1761), its write lock taken before <paramref name="request"/> starts and committed while it runs: the request authenticates on what was committed, then waits to write.</summary>
+    async Task<Reply> SignedOutMeanwhile(long who, Func<Task<Reply>> request)
+    {
+        using var cli = new Store(Db).Open();
+        cli.Begin();
+        cli.Exec("DELETE FROM web_sessions WHERE account_id = ?", who);
+        cli.Exec("DELETE FROM tokens WHERE account_id = ?", who);
+        var reply = Task.Run(request);
+        await Task.Delay(300);
+        cli.Commit();
+        return await reply;
+    }
+
+    [Fact]
+    public async Task EveryGameTokenIssuerKeepsNothingWhenSignOutEverywhereCommitsAfterTheRequestAuthenticated()
+    {
+        await ReadyHost();
+        var join = $"start=101&loctype=LODGE&network_id={await NetworkId()}&loadout_id=0";
+        foreach (var (path, body) in new[] { (Replay.LAUNCH_START, Start), (Replay.LAUNCH_START_MP, $"{Start}&name=Second+Camp"), (Replay.LAUNCH_JOIN, join), (Replay.START_SINGLE_PLAYER, Start), (Replay.START_TUTORIAL, "tutorial_id=0") })
+        {
+            tokens[GUEST] = state.Store.CreateToken(GUEST);
+            var reply = await SignedOutMeanwhile(GUEST, () => Send("POST", Api, path, GUEST, body));
+            Assert.Equal((path, "denied"), (path, reply.Source));  // the expired-token reply: the game asks the player to sign in
+            Assert.Equal((path, 0L), (path, TokensOf(GUEST)));
+            if (path == Replay.LAUNCH_JOIN) Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);  // the join never put the guest in the host's list
+        }
+    }
+
+    [Fact]
+    public async Task AJoinWhoseLaunchLosesToSignOutEverywhereLeavesTheHostsList()
+    {
+        await ReadyHost();
+        using (var con = state.Store.Open())  // Sign out everywhere commits right after the join's session token was written, before the launch's tokens
+            con.Script($"CREATE TRIGGER sign_out AFTER INSERT ON tokens WHEN NEW.account_id = {GUEST} BEGIN DELETE FROM tokens WHERE account_id = {GUEST}; DELETE FROM web_sessions WHERE account_id = {GUEST}; END");
+        Assert.Equal("denied", (await Join(GUEST)).Source);
+        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+        Assert.Equal((401, "signed out", null), await PageJoin(GUEST, $"mp=join&network_id={await NetworkId()}&lodge=101&loadout=0"));  // the start page's join, under its cookie session
+        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+        Assert.Equal(0L, TokensOf(GUEST));
+    }
+
     [Fact]
     public async Task TestAHostOpensASessionThatIsListedAndItsConnectNamesTheHost()
     {
@@ -1035,6 +1082,49 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.Null(Why(GUEST, 150, true, "pw"));
     }
 
+    /// <summary>#1970: the launcher's end of a hunt closes the caller's own hunt only and leaves the session and the other member's hunt as the stale timer leaves them: a host's exit keeps the guest's hunt and the session, a guest's keeps the host's.</summary>
+    [Fact]
+    public async Task TestTheLaunchersHuntEndClosesOnlyTheCallersHuntAndLeavesTheSession()
+    {
+        var (host, guest) = (await ReadyHost(), Joined(await Join(GUEST)));  // the sessions of the two launches
+        state.Store.SetLaunch(host, "LH");
+        state.Store.SetLaunch(guest, "LG");
+        bool Open(long id) { using var con = state.Store.Open(id); return con.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a AND end_ts IS NULL") is > 0L; }
+        Assert.True(Open(HOST) && Open(GUEST));
+
+        Assert.True(state.EndHunt(HOST, host));
+        Assert.False(Open(HOST));
+        Assert.True(Open(GUEST));  // the guest's hunt goes on
+        Assert.Single(await List());  // and the session stays, as with the timer
+
+        Assert.True(state.EndHunt(GUEST, guest));
+        Assert.False(Open(GUEST));
+        Assert.Single(await List());
+    }
+
+    [Fact]
+    public void TestAJoinMakesItsSessionTokenWithTheGamesLockFree()
+    {
+        // the token is a database write: a heartbeat holding the write lock asks the games lock (a harvest's credit), so a join holding the games lock while it waits for the write lock deadlocked both until its command timed out (35 s, #1785)
+        var games = new Games();
+        var g = new Games.Game { Host = HOST, Public = true, Max = 3 };
+        games.Create(now, g, "host");
+        (g.Members[0].Port, g.Members[0].Guid) = (32303, Guid1);
+        var free = false;
+        List<string> dropped = [];
+        var (joined, error, session) = games.Join(now, g.Id, GUEST, "", 0, _ => false, _ => false, () =>
+        {
+            free = Task.Run(() => games.SnapshotOf(HOST)).Wait(TimeSpan.FromSeconds(10));
+            return "guest";
+        }, dropped.Add);
+        Assert.True(free);
+        Assert.Equal((null, "guest", 2), (error, session, joined?.Members.Count));
+        // the host left while the token was made: the join is refused after all and its token dropped
+        var late = games.Join(now, g.Id, THIRD, "", 0, _ => false, _ => false, () => Task.Run(() => games.Leave(now, HOST)).Wait(TimeSpan.FromSeconds(10)) ? "third" : null, dropped.Add);
+        Assert.Equal((null, "gone", null), late);
+        Assert.Equal(["third"], dropped);
+    }
+
     Task<Reply> Online() => Send("GET", "web.test", "/stats/online");
 
     [Fact]
@@ -1220,6 +1310,39 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
             Encoding.UTF8.GetBytes($"mp=join&network_id={await NetworkId()}&lodge=101&loadout=0"));
         Assert.Equal((400, "host_not_ready"), (page.Status, (string)Json(page)["error"]!));
         Assert.Equal("punch", (string?)(await Listed(GUEST))["why"]);
+    }
+
+    // run by MultiplayerConsoleTests: the lines are the server's, written on its own threads
+    internal async Task TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers()
+    {
+        var file = Natpt($"{Guid1} 192.0.2.8 32303 1000000");  // the port the game announced
+        await ReadyHost();
+        var (old, output) = (Console.Out, new StringWriter());
+        Console.SetOut(output);
+        try
+        {
+            await Beat(Joined(await Join(GUEST)), GUEST, Port(Guid2));
+            Natpt($"{Guid1} 192.0.2.8 40001 1000000");  // another port
+            await FailedJoin(THIRD);
+            File.Delete(file);  // no list
+            Account(14);
+            await FailedJoin(14);
+            Natpt($"{Guid1} 192.0.2.8 40001 1000000", "damaged");
+            await FailedJoin(THIRD);
+            var pending = Joined(await Join(14));  // a list without the host refuses a new join (`punch`), so this one starts before it
+            Natpt($"{Guid2} 192.0.2.8 40001 1000000");
+            await Beat(pending, 14, $$"""{"event": 30, "guid": "{{Guid1}}"}""");
+            Natpt($"{Guid1} 192.0.2.8 40001 1000000");
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow - NatClients.Stale - TimeSpan.FromMinutes(1));
+            await FailedJoin(14);
+        }
+        finally
+        {
+            Console.SetOut(old);
+        }
+        Assert.Equal(["worked, host port differs: no, retry: no", "failed, host port differs: yes, retry: no", "failed, host port differs: unknown, retry: no",
+            "failed, host port differs: unknown, retry: yes", "failed, host port differs: unknown, retry: no", "failed, host port differs: unknown, retry: yes"],
+            output.ToString().Split('\n', StringSplitOptions.TrimEntries).Where(l => l.StartsWith("multiplayer: join ")).Select(l => l["multiplayer: join ".Length..]));
     }
 
     [Fact]
@@ -1426,7 +1549,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         {
             Console.SetOut(old);
         }
-        Assert.Equal(["multiplayer: a host's IPv6 address was replaced by the punch-through server's IPv4 address", "multiplayer: a joiner is in the hunt of a host whose IPv6 address was replaced"],
+        Assert.Equal(["multiplayer: a host's IPv6 address was replaced by the punch-through server's IPv4 address", "multiplayer: join worked, host port differs: no, retry: no", "multiplayer: a joiner is in the hunt of a host whose IPv6 address was replaced"],
             output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("multiplayer:", StringComparison.Ordinal)));  // the guest's start logs its loadout too
         foreach (var leak in new[] { "192.0.2", "2001:db8", Guid1 })
             Assert.DoesNotContain(leak, output.ToString());
@@ -1466,6 +1589,14 @@ public class MultiplayerConsoleTests
         await using var multiplayer = new MultiplayerTests();
         await multiplayer.InitializeAsync();
         await multiplayer.TestTheListWritesNoAddressOrPlaceToTheConsoleOrTheRequestLog();
+    }
+
+    [Fact]
+    public async Task TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers()
+    {
+        await using var multiplayer = new MultiplayerTests();
+        await multiplayer.InitializeAsync();
+        await multiplayer.TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers();
     }
 
     [Fact]

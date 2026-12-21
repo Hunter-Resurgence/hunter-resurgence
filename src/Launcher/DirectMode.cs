@@ -6,11 +6,11 @@ using Microsoft.Extensions.Logging;
 namespace Resurgence.Launcher;
 
 /// <summary>
-/// The direct connection (#654, docs/launcher.md#direct-connection): every start points the game at the public name the server announces (<see cref="HostPatch"/>). Decided at each start; one instance per launcher
+/// The direct connection (#654, docs/launcher.md#direct-connection): every start points the game at the public name the server announces (the host patch hr_core applies, docs/hr-core.md). Decided at each start; one instance per launcher
 /// (<see cref="LauncherEnv.Direct"/>), the announced name in launcher.json.
 /// </summary>
 /// <param name="canonical">The name the game has built in (<c>game_web_host</c> of settings.json); null: no start.</param>
-/// <param name="sha">The SHA-256 of an exe (lowercase hex, null when unreadable); default <see cref="LogLock.Sha256"/>, remembered by path, size and write time.</param>
+/// <param name="sha">The SHA-256 of an exe (lowercase hex, null when unreadable); default <see cref="KnownExe.Sha256Of"/>, remembered by path, size and write time.</param>
 /// <param name="log">Where a malformed announced name is logged (once per name).</param>
 /// <param name="read">Asks the server now (<c>GET /stats/game</c>, a short time-out) and announces its <c>direct_host</c> (<see cref="Announce"/>); true when it answered. Null: nothing is asked, the saved name is used.</param>
 /// <param name="probe">The pre-flight: asks the announced name itself (<see cref="ProbeAsync"/>), for the problem report. Null: none.</param>
@@ -23,8 +23,8 @@ public sealed class DirectMode(Prefs prefs, Action save, string? canonical, Func
     public static readonly TimeSpan Lasting = TimeSpan.FromMinutes(5);
     /// <summary>The game's own connect time-out: a connect request without an answer in a session shorter than this is no failure yet.</summary>
     public static readonly TimeSpan ConnectWait = TimeSpan.FromSeconds(30);
-    /// <summary>The name the server announced last (kept in launcher.json, so a server that does not answer leaves it as it was) when it is a name the game can be pointed at (<see cref="HostPatch.Valid"/>); null: off, or malformed.</summary>
-    public string? Announced => prefs.DirectHost is { } h && HostPatch.Valid(h) ? h : null;
+    /// <summary>The name the server announced last (kept in launcher.json, so a server that does not answer leaves it as it was) when it is a name the game can be pointed at (<see cref="HostName.Valid"/>); null: off, or malformed.</summary>
+    public string? Announced => prefs.DirectHost is { } h && HostName.Valid(h) ? h : null;
 
     /// <summary>The malformed name last logged: each is logged once.</summary>
     string? warned;
@@ -170,7 +170,7 @@ public sealed class DirectMode(Prefs prefs, Action save, string? canonical, Func
         canonical is null ? ("game_web_host is not set", "Launch.NoDirect")
         : prefs.DirectHost is null ? ("the server does not announce it", "Launch.NoDirect")
         : Announced is null ? (Malformed(prefs.DirectHost), "Launch.NoDirect")
-        : Sha(exe) != LogLock.Known.ExeSha256 ? ("not the known exe", "Launch.UnknownGame")
+        : Sha(exe) != KnownExe.Sha256 ? ("not the known exe", "Launch.UnknownGame")
         : null;
 
     /// <summary>
@@ -212,7 +212,7 @@ public sealed class DirectMode(Prefs prefs, Action save, string? canonical, Func
         var f = new FileInfo(exe);
         if (!f.Exists) return null;
         if (hashed is { } h && h.Exe == exe && h.Length == f.Length && h.Written == f.LastWriteTimeUtc) return h.Sha;
-        var s = LogLock.Sha256(exe);
+        var s = KnownExe.Sha256Of(exe);
         hashed = new(exe, f.Length, f.LastWriteTimeUtc, s);
         return s;
     }

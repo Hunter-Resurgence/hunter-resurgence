@@ -39,7 +39,8 @@ public sealed partial class State
     static readonly Regex OldPhotoName = new(@"\A[0-9]+-([0-9]+)\.jpg\z", RegexOptions.ECMAScript);
 
     /// <summary>Once, at start: every photo stored as `&lt;id&gt;-&lt;photo_type&gt;.jpg` (the names before <see cref="PhotoName"/>, which anyone could guess) is renamed to its new name,
-    /// its thumbnail with it, and its row follows; a file that is gone just updates the row. Files of every type are renamed (the automatic screenshots stay stored, only unlinked). A second start changes nothing.</summary>
+    /// its thumbnail with it, and its row follows; a file that is gone just updates the row. Files of every type are renamed (the automatic screenshots stay stored, only unlinked). A second start changes nothing, and asks the store nothing:
+    /// only a row with an old name does. A picture is copied to its new name before the old one is deleted, so a stop in between leaves both and the next start finishes.</summary>
     public void MigratePhotoNames()
     {
         List<long> accounts;
@@ -47,7 +48,6 @@ public sealed partial class State
             accounts = [.. all.Rows("SELECT id FROM accounts").Select(r => (long)r[0])];
         foreach (var account in accounts)
         {
-            var dir = AccountPhotos(account);
             using var con = Con(account);
             foreach (var r in con.Rows("SELECT id, file FROM photos WHERE account_id = $a AND file IS NOT NULL").ToList())
             {
@@ -55,10 +55,16 @@ public sealed partial class State
                 if (OldPhotoName.Match(old) is not { Success: true } m)
                     continue;
                 var name = PhotoName(account, (long)r[0], m.Groups[1].Value);
-                foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
-                    if (File.Exists(Path.Combine(dir, from)))
-                        File.Move(Path.Combine(dir, from), Path.Combine(dir, to), overwrite: true);
-                con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, (long)r[0]);
+                lock (PhotoLock(account))
+                {
+                    foreach (var (from, to) in new[] { (old, name), (ThumbName(old), ThumbName(name)) })
+                        if (Photos.Read(account, from) is { } bytes)
+                        {
+                            Photos.Write(account, to, bytes);
+                            Photos.Delete(account, from);
+                        }
+                    con.Exec("UPDATE photos SET file = ? WHERE account_id = $a AND id = ?", name, (long)r[0]);
+                }
             }
         }
     }
@@ -107,10 +113,11 @@ public sealed partial class State
     }
 
     /// <summary>The account's gallery pictures, newest first (by `photos.ts`, then `id`; a NULL `ts` last), each `{id, type, url, thumbnail, label, animal}` with the account whose picture it is (`Owner`): its own (<see cref="OwnRows"/>), and the trophy shots
-    /// its game took of other members' kills (`taker`), which are theirs, but not those of a banned member (hidden like everywhere else, <see cref="Store.Listed"/>); with `kills` such a row also has `hunter`, the handle of the member whose kill it shows.</summary>
-    List<(long Owner, JsonObject Row)> GalleryRows(long account, string? site = null, bool kills = false)
+    /// its game took of other members' kills (`taker`), which are theirs, but not those of a banned member (hidden like everywhere else, <see cref="Store.Listed"/>); with `kills` such a row also has `hunter`, the handle of the member whose kill it shows.
+    /// `thumbnails`: see <see cref="OwnRows"/>.</summary>
+    List<(long Owner, JsonObject Row, double? Ts)> GalleryRows(long account, string? site = null, bool kills = false, bool thumbnails = false)
     {
-        var rows = OwnRows(account, site, kills).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
+        var rows = OwnRows(account, site, kills, thumbnails).Select(r => (Owner: account, r.Ts, r.Row)).ToList();
         List<object[]> taken;
         using (var con = Con(account))
             taken = con.Rows("SELECT account_id, id FROM photos WHERE taker = $a AND file IS NOT NULL");
@@ -119,26 +126,29 @@ public sealed partial class State
             if (Store.Listed(owner.Key, null) is null)
                 continue;
             var handle = Store.HandleOf(owner.Key);
-            foreach (var row in OwnRows(owner.Key, site, kills).Where(r => owner.Contains((long)r.Row["id"]!)))
+            foreach (var row in OwnRows(owner.Key, site, kills, thumbnails).Where(r => owner.Contains((long)r.Row["id"]!)))
             {
                 if (kills) row.Row["hunter"] = handle;
                 rows.Add((owner.Key, row.Ts, row.Row));
             }
         }
-        return [.. rows.OrderByDescending(r => r.Ts ?? double.MinValue).ThenByDescending(r => (long)r.Row["id"]!).Select(r => (r.Owner, r.Row))];
+        return [.. rows.OrderByDescending(r => r.Ts ?? double.MinValue).ThenByDescending(r => (long)r.Row["id"]!).Select(r => (r.Owner, r.Row, r.Ts))];
     }
 
     /// <summary>The account's own gallery pictures, newest first (`photos.ts`, then `id`; a NULL `ts` last), each with its `Ts` and `{id, type, url, thumbnail, label, animal}`: an uploaded camera photo or trophy shot (<see cref="GalleryTypes"/>), or a picture a restore unpacked;
     /// `animal` is the species of the kill the photo shows (its `kill_id`, a trophy shot another member took of the kill, else the kill with the photo's individual; "" without one), `label` that kill's score ("" without one); an imported picture
     /// (an operator put a kept trophy shot here with no kill, <see cref="AttachShot"/>) has no kill: its `animal`, `reserve` and local `date` are as saved, its `label` is "" (the number in its file's name is not its score; the saved `label` is never sent), and the row says `imported` (true); `thumbnail` is the
-    /// picture's own link when the game sent no thumbnail; with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read and each thumbnail looked up on disk per request; page it in SQL if galleries grow past a few hundred photos.</summary>
-    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills)
+    /// picture's own link when the game sent no thumbnail, and always without `thumbnails` (#1877: finding the thumbnail lists the account's whole folder in the store, thousands of keys, pages of 1,000 one after another in the bucket; only `Gallery/list` sends it);
+    /// with `kills`, `kill` is the id of the kill whose score sheet page the website has (<see cref="PublicSheet"/>), else null. The links are on the game's host, or on `site` (the website's) when given. ponytail: the whole gallery is read, and with `thumbnails` the account's pictures are listed once per request (not one lookup per thumbnail); page it in SQL if galleries grow past a few hundred photos.</summary>
+    List<(double? Ts, JsonObject Row)> OwnRows(long account, string? site, bool kills, bool thumbnails, long? only = null)
     {
+        var stored = new Lazy<HashSet<string>>(() => thumbnails ? [.. Photos.List(account).Select(p => p.Name)] : []);  // an account without a picture row lists nothing
+        var pages = new Lazy<HashSet<string>>(() => SavedPages(account));  // listed only for a restored picture whose kill is not here
         using var con = Con(account);
         return [.. con.Rows("SELECT p.id, p.photo_type, p.file, k.species, json_extract(h.body, '$.score'), p.saved, k.kill_id, p.ts FROM photos p"
                             + " LEFT JOIN kills k ON k.account_id = $a AND (k.kill_id = p.kill_id OR k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + ")"
                             + " LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                            + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL) GROUP BY p.id ORDER BY p.ts DESC, p.id DESC")
+                            + $" WHERE p.account_id = $a AND p.file IS NOT NULL AND (p.photo_type IN ({GalleryTypes}) OR p.saved IS NOT NULL){(only is null ? "" : " AND p.id = ?")} GROUP BY p.id ORDER BY p.ts DESC, p.id DESC", only is { } one ? new object?[] { one } : [])
             .Select(r =>
             {
                 var file = (string)r[2];
@@ -147,7 +157,7 @@ public sealed partial class State
                 var row = new JsonObject
                 {
                     ["id"] = (long)r[0], ["type"] = Py.FromSql(r[1]), ["url"] = url,
-                    ["thumbnail"] = File.Exists(Path.Combine(AccountPhotos(account), ThumbName(file))) ? PhotoUrl(account, ThumbName(file), site) : url,
+                    ["thumbnail"] = stored.Value.Contains(ThumbName(file)) ? PhotoUrl(account, ThumbName(file), site) : url,
                     ["label"] = r[4] is DBNull ? C(saved?["label"]) ?? "" : Py.Str(Py.FromSql(r[4])),
                     ["animal"] = r[3] is DBNull ? C(saved?["animal"]) ?? "" : BoardName(Py.FromSql(r[3])),
                 };
@@ -160,7 +170,7 @@ public sealed partial class State
                     row["date"] = C(saved?["date"]) ?? "";
                 }
                 if (kills)
-                    row["kill"] = r[6] is not DBNull ? (long?)(long)r[6] : long.TryParse((string?)saved?["kill_id"], out var kill) && SavedPage(account, kill) is not null ? kill : (long?)null;
+                    row["kill"] = r[6] is not DBNull ? (long?)(long)r[6] : long.TryParse((string?)saved?["kill_id"], out var kill) && pages.Value.Contains(SavedPageName(kill)) ? kill : (long?)null;
                 return (r[7] is double ts ? ts : (double?)null, row);
             })];
     }
@@ -177,45 +187,69 @@ public sealed partial class State
                 return null;
             account = other;
         }
-        var all = GalleryRows(account).Select(r => r.Row).ToList();
+        var all = GalleryRows(account, thumbnails: true).Select(r => r.Row).ToList();
         var page = all.Skip((int)Math.Min(Number("offset"), int.MaxValue));
         var limit = Number("limit");
         return Py.DumpBytes(new JsonObject { ["total"] = all.Count, ["photos"] = new JsonArray((limit > 0 ? page.Take((int)Math.Min(limit, int.MaxValue)) : page).Cast<JsonNode?>().ToArray()) });
     }
 
     /// <summary>What a profile page's gallery tab shows of an account to `viewer`: one page of its gallery, `{page, pages, total, rows: [{id, type, url, thumbnail, label, animal, kill, hunter, share}]}`; `url` and `thumbnail` are both
-    /// the picture's link (<see cref="DisplayLink"/>): the original under its opaque name, which anyone who has it opens (#1573). `hunter` (a trophy shot of another member's kill only) is that member's handle. `share` (the owner's rows only) is the same link, for the Share window.</summary>
-    public JsonObject PublicGallery(long account, int page, string site, long viewer)
+    /// the picture's link (<see cref="DisplayLink"/>): the original under its opaque name, which anyone who has it opens (#1573). `hunter` (a trophy shot of another member's kill only) is that member's handle. `share` (the owner's rows only) is the same link, for the Share window,
+    /// and `cardShare` (an owner's row with a kill only) the link of the picture with the owner's harvest card on it (<see cref="CardLink"/>, #1962), its texts in `lang` (<see cref="CardLanguage"/>).</summary>
+    public JsonObject PublicGallery(long account, int page, string site, long viewer, string? lang = null)
     {
         var all = GalleryRows(account, site, kills: true);
         var pages = Math.Max(1, (all.Count + GalleryPageSize - 1) / GalleryPageSize);
         page = Math.Clamp(page, 1, pages);
         var rows = all.Skip((page - 1) * GalleryPageSize).Take(GalleryPageSize).ToList();
-        foreach (var (owner, r) in rows)  // the game's square crop is not the tile: the page scales the picture, as for a restored one
+        string? cardLang = null, cardKey = null;  // made for the first row that has a card
+        var sheets = new Dictionary<long, HashSet<long>>();  // by owner: the kills of the page's rows that have a score sheet
+        foreach (var (owner, r, _) in rows)  // the game's square crop is not the tile: the page scales the picture, as for a restored one
         {
             var file = Path.GetFileName((string)r["url"]!);
             var link = DisplayLink(owner, file, site);
             r["url"] = link;
             r["thumbnail"] = link;
-            if (viewer == owner) r["share"] = link;
+            if (viewer != owner) continue;
+            r["share"] = link;
+            if (HasCards(owner) && r["kill"] is JsonValue kill && (sheets.TryGetValue(owner, out var have) ? have : sheets[owner] = KillsWithSheet(owner, rows.Where(x => x.Owner == owner && x.Row["kill"] is JsonValue).Select(x => (long)x.Row["kill"]!))).Contains((long)kill))
+                r["cardShare"] = CardLink(owner, (long)r["id"]!, file, site, cardLang ??= CardLanguage(lang), cardKey ??= CardKey(CardInputsOf(owner), cardLang));
         }
         return new JsonObject { ["page"] = page, ["pages"] = pages, ["total"] = all.Count, ["rows"] = new JsonArray([.. rows.Select(r => (JsonNode?)r.Row)]) };
     }
 
-    /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos.</summary>
+    /// <summary>Of the kills `ids` of an account's gallery rows, those that have a score sheet to draw a card from: a kill made here (its harvest is stored), or one of a saved hunt of a restore (<see cref="PlayerRows.RestoredKillIds"/>). A restored picture's `kill` is
+    /// that of its saved score page, which does not say a saved hunt has it. Two reads for the whole page, never one per tile.</summary>
+    HashSet<long> KillsWithSheet(long account, IEnumerable<long> ids)
+    {
+        var wanted = ids.Distinct().ToList();
+        using var con = Con(account);
+        var have = wanted.Count == 0 ? [] : con.Rows($"SELECT k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a AND k.kill_id IN ({string.Join(',', wanted)})").Select(r => (long)r[0]).ToHashSet();
+        have.UnionWith(PlayerRows.RestoredKillIds(con, wanted.Where(k => !have.Contains(k))));
+        return have;
+    }
+
+    /// <summary>Delete the account's photo (its row and files): true, false for an id that is not one of the account's photos. Under <see cref="PhotoLock"/>, so an upload of its parts is not in flight: one that comes after finds no row and writes nothing,
+    /// and its name is never served other bytes.</summary>
     public bool DeletePhoto(long account, long photoId)
     {
-        using var con = Con(account);
-        con.Begin();
-        var file = con.Scalar("SELECT file FROM photos WHERE account_id = $a AND id = ?", photoId) as string;
-        var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
-        con.Commit();
-        if (file is not null)
-            foreach (var name in new[] { file, ThumbName(file) })
-            {
-                File.Delete(Path.Combine(AccountPhotos(account), name));
-            }
-        return found;
+        lock (PhotoLock(account))
+        {
+            using var con = Con(account);
+            var row = con.Rows($"SELECT file, photo_type, COALESCE(file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL), 0) FROM photos WHERE account_id = $a AND id = ?", photoId).FirstOrDefault();
+            if (row is not null && (long)row[2] == 1) DeleteCardCopies(account, photoId);  // only a picture that can have a card has copies (no listing for the others)  // the drawn copies (#1962) go first: a store that fails here fails the request with the row still there, so the delete can be tried again
+            con.Begin();
+            var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
+            con.Commit();
+            if (found) DeleteTrophyPost(account, photoId);  // #2053: a posted trophy shot's Discord message goes with the picture
+            if (row is null) return found;
+            // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
+            string[] names = row[0] is string file ? [file, ThumbName(file)]
+                : row[1] is long type ? [.. Photos.List(account, $"{photoId}-{type}-").Select(p => p.Name).Where(n => new Regex($@"\A{photoId}-{type}-[0-9a-f]{{32}}(-thumb)?\.jpg\z", RegexOptions.ECMAScript).IsMatch(n))] : [];
+            foreach (var name in names)
+                Photos.Delete(account, name);  // the row is gone already: a store that fails here fails the request and leaves unreferenced pictures, which the account's deletion removes
+            return found;
+        }
     }
 
     /// <summary>The account's gallery as a zip of its pictures. ponytail: built in memory; stream it if galleries grow past a few hundred MiB.</summary>
@@ -223,11 +257,18 @@ public sealed partial class State
     {
         using var ms = new MemoryStream();
         using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
-            foreach (var (owner, row) in GalleryRows(account))
+            foreach (var (owner, row, ts) in GalleryRows(account))
             {
                 var name = Path.GetFileName((string)row["url"]!);
-                if (PhotoFile($"{PHOTO_PREFIX}{owner}/{name}") is { } path)
-                    zip.CreateEntryFromFile(path, name, CompressionLevel.NoCompression);  // a JPEG does not compress
+                if (PhotoBytes($"{PHOTO_PREFIX}{owner}/{name}") is { } bytes)
+                {
+                    var entry = zip.CreateEntry(name, CompressionLevel.NoCompression);  // a JPEG does not compress
+                    // dated by the picture's own time (`photos.ts`), as the file's date was before the store: the store's modification time is a copy's once the pictures moved. A zip holds 1980 to 2107 only; a picture without a time keeps the download's
+                    if (ts is { } at && DateTimeOffset.FromUnixTimeSeconds((long)at).ToLocalTime() is { Year: >= 1980 and <= 2107 } taken)
+                        entry.LastWriteTime = taken;
+                    using var stream = entry.Open();
+                    stream.Write(bytes);
+                }
             }
         return ms.ToArray();
     }
@@ -240,16 +281,30 @@ public sealed partial class State
     string DisplayName(long account, string file) =>
         "display-" + Convert.ToHexStringLower(HMACSHA256.HashData(Store.JwtKey, Encoding.UTF8.GetBytes($"photo-display:{account}/{file}")))[..32] + ".jpg";
 
-    /// <summary>GET of the website's `/photos/&lt;account&gt;/&lt;name&gt;` by `viewer` (the session's account, if any): the status and the file to send. `Public` says anyone may keep the answer. A gallery picture's display name (<see cref="DisplayName"/>) opens for anyone who has the link, signed in or not (#1573): 404 for a deleted picture, a wrong name
+    /// <summary>GET of the website's `/photos/&lt;account&gt;/&lt;name&gt;` by `viewer` (the session's account, if any): the status and the picture's bytes to send. `Public` says anyone may keep the answer. A gallery picture's display name (<see cref="DisplayName"/>) opens for anyone who has the link, signed in or not (#1573): 404 for a deleted picture, a wrong name
     /// or a banned owner. The stored file names need a viewer (401 without) and every read of another player's counts in <see cref="PictureAllowed"/> (429 past it); a display-link read is not counted (the gallery and hunt reads that hand the names out are limited, and a signed-out read has no account).
-    /// The imported avatar stays everyone's. 404 for no such picture.</summary>
-    public (int Status, string? File, bool Public) WebPhoto(string name, long? viewer)
+    /// The imported avatar stays everyone's; the in-game one (`avatar-game-<photo id>.jpg`, #1782) is everyone's while it is the avatar, else its owner's only (<see cref="PhotoRef"/>). 404 for no such picture, and for a banned or locked owner's (<see cref="PhotoRef"/>).
+    /// A store that fails throws (a 500), never a 404.</summary>
+    public async Task<(int Status, byte[]? Body, bool Public)> WebPhotoAsync(string name, long? viewer)
     {
-        var file = PhotoFile(PHOTO_PREFIX + name);
-        if (file is not null && Path.GetFileName(file) == ImportedAvatar) return (200, file, true);
+        // the card version of a trophy shot (#1962): the same rules as the display link; its draw waits for its turn without holding a thread
+        if (name.IndexOf('/') is var slash and >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out var owner) && name.AsSpan(slash + 1).StartsWith(CardPrefix, StringComparison.Ordinal))
+        {
+            if (name[..slash] != owner.ToString(CultureInfo.InvariantCulture)) return (404, null, false);  // the account without leading zeros: one picture, one cached path
+            var reply = Store.Listed(owner, null) is not null ? await CardPictureAsync(owner, name[(slash + 1)..]) : new CardReply(404, null);
+            return (reply.Status, reply.Body, reply.Cache);  // 302: the body is the current link's path
+        }
+        return WebPhoto(name, viewer);
+    }
+
+    /// <summary>Every other name of <see cref="WebPhotoAsync"/>.</summary>
+    public (int Status, byte[]? Body, bool Public) WebPhoto(string name, long? viewer)
+    {
+        var picture = PhotoRef(PHOTO_PREFIX + name, viewer);
         var slash = name.IndexOf('/');
         long owner = 0;
         var parsed = slash >= 0 && long.TryParse(name[..slash], NumberStyles.None, CultureInfo.InvariantCulture, out owner);
+        if (picture is var (account, file) && IsOwnPicture(file) && Photos.Read(account, file) is { } own) return (200, own, file == ImportedAvatar || IsCurrentAvatar(owner, file));
         if (parsed && name.AsSpan(slash + 1).StartsWith("display-", StringComparison.Ordinal))
         {
             return Store.Listed(owner, null) is not null && DisplayedPicture(owner, name[(slash + 1)..]) is { } original ? (200, original, true) : (404, null, false);
@@ -257,18 +312,33 @@ public sealed partial class State
         if (viewer is not { } v) return (401, null, false);
         if (!parsed) return (404, null, false);
         if (owner != v && !PictureAllowed(v)) return (429, null, false);  // a refused or missing one counts too
-        return file is not null ? (200, file, false) : (404, null, false);
+        return picture is var (a, n) && !IsOwnPicture(n) && Photos.Read(a, n) is { } bytes ? (200, bytes, false) : (404, null, false);  // an own picture was read above
     }
 
-    /// <summary>The stored file of the gallery picture, or of the restored kill photo (`kills_*`, which has no row: <see cref="LinkPhotos"/>), whose opaque name is `name`; null for none. ponytail: one HMAC per gallery picture per request; keep a name column if galleries grow past a few thousand. The lookup is open to anyone (#1573), so a signed-out walk of wrong names costs that scan each; the 128-bit name stops a guess, but nothing caps the volume today (no proxy or Cloudflare rule covers `/photos/`): add a per-IP limit at the proxy or Cloudflare if a walk of wrong names shows in the logs.</summary>
-    string? DisplayedPicture(long account, string name)
+    /// <summary>The bytes of the gallery picture, or of the restored kill photo (`kills_*`, which has no row: <see cref="LinkPhotos"/>), whose opaque name is `name`; null for none. A kill photo is found in the account's name list (<see cref="PhotoNames"/>), which a bucket lists once an hour
+    /// however many wrong names are asked, so a signed-out walk of them costs the store nothing (#1876). ponytail: one HMAC per gallery picture per request; keep a name column if galleries grow past a few thousand. The lookup is open to anyone (#1573); the 128-bit name stops a guess.</summary>
+    byte[]? DisplayedPicture(long account, string name)
     {
         if (!name.StartsWith("display-", StringComparison.Ordinal)) return null;
         using var con = Con(account);
-        var files = con.Rows($"SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL)").Select(r => (string)r[0]);
-        if (Directory.Exists(AccountPhotos(account)))
-            files = files.Concat(Directory.EnumerateFiles(AccountPhotos(account), "kills_*").Where(f => Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").Select(f => Path.GetFileName(f)));
-        return files.FirstOrDefault(f => DisplayName(account, f) == name) is { } file ? PhotoFile($"{PHOTO_PREFIX}{account}/{file}") : null;
+        var file = con.Rows($"SELECT file FROM photos WHERE account_id = $a AND file IS NOT NULL AND (photo_type IN ({GalleryTypes}) OR saved IS NOT NULL)").Select(r => (string)r[0]).FirstOrDefault(f => DisplayName(account, f) == name)
+            ?? PhotoNames(account, "kills_").Where(f => Path.GetExtension(f).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png" or ".webp").FirstOrDefault(f => DisplayName(account, f) == name);
+        return file is null ? null : PhotoBytes($"{PHOTO_PREFIX}{account}/{file}");
+    }
+
+    /// <summary>The names of the account's pictures that start with `prefix`: from the name list of <see cref="KnownNamesPhotoStore"/> (no store call once it is made), else one listing.</summary>
+    IEnumerable<string> PhotoNames(long account, string prefix) =>
+        Photos is KnownNamesPhotoStore known ? known.Names(account, prefix) : Photos.List(account, prefix).Select(p => p.Name);
+
+    /// <summary>Whether `name` may be read from the store for a request that no session limits. A name of a `photos` row (or its thumbnail) is: the database accounts for it, and the list is not asked, so the game's own reads cost no listing.
+    /// Any other name is looked for in the name list (<see cref="KnownNamesPhotoStore"/>): false for a picture the account has none of, and for an account that does not exist (a listing a walk of ids could repeat).
+    /// True when the store keeps no name list (the disk answers a miss for free).</summary>
+    bool PhotoKnown(long account, string name)
+    {
+        if (Photos is not KnownNamesPhotoStore known) return true;
+        using (var con = Con(account))
+            if (con.Scalar("SELECT 1 FROM photos WHERE account_id = $a AND file = ?", name.EndsWith("-thumb.jpg", StringComparison.Ordinal) ? name[..^"-thumb.jpg".Length] + ".jpg" : name) is not null) return true;
+        return Store.Listed(account, null) is not null && known.Has(account, name);
     }
 
     /// <summary>The website link of a kill's photo (<see cref="DisplayLink"/>) for a signed-in `viewer`; null without a viewer, and for a photo that is not one of this account's stored pictures (a restored kill's picture the zip did not hold keeps its link on the official host).</summary>

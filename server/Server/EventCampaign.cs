@@ -1,4 +1,4 @@
-// The running event's campaign (facts `events.<name>.campaign`): every harvest of the event's animal with one of its possessed coats (`events.<name>.coats.<species>.possessed`) made between the event's
+// The running event's campaign (facts `events.<name>.campaign`): every harvest of the event's animal with one of its counted coats (`events.<name>.campaign.coats` when the campaign has it, else `events.<name>.coats.<species>.possessed`) made between the event's
 // start and end counts toward one community total, by any account on any reserve. The panel shows the total, the player's own count, the tiers reached and the board; `admin event-prizes` pays the
 // prizes after the end. docs/server.md, "Seasonal events".
 using System.Text.Json.Nodes;
@@ -25,7 +25,7 @@ public sealed partial class State : ICampaignCount
         if (content?["campaign"] is not JsonObject c)
             return null;
         var species = Py.L(c["species"]);
-        return new(species, Ids(content["coats"]?[species.ToString()]?["possessed"]), Py.L(c["qualify"]),
+        return new(species, Ids(c["coats"] ?? content["coats"]?[species.ToString()]?["possessed"]), Py.L(c["qualify"]),
                    [.. Arr(c["tiers"]).OfType<JsonObject>().Select(t => new TierDef(Py.L(t["level"]), (Py.L(t["min"]) + CommunityDivisor - 1) / CommunityDivisor, Py.L(t["em"]), Py.Str(t["name"]), Py.Str(t["image"]), Py.IsNum(t["trophy_id"]) ? Py.L(t["trophy_id"]) : null))
                          .OrderBy(t => t.Level)]);
     }
@@ -41,7 +41,7 @@ public sealed partial class State : ICampaignCount
     {
         using var con = Store.Open();
         return StandingOf([.. con.Rows("SELECT a.id, a.handle, a.seasonal_events, n.count FROM event_counts n JOIN accounts a ON a.id = n.account_id WHERE n.event = ? AND n.count > 0 AND a.banned = 0 AND a.id IS NOT ?",
-                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], (long)r[2] != 0, (long)r[3]))]);
+                                       e.Name, LocalAccount).Select(r => new HogCount((long)r[0], (string)r[1], Locked || (long)r[2] != 0, (long)r[3]))]);
     }
 
     string? ICampaignCount.Event => Seasonal is { } e && CampaignOf(e.Name) is not null ? e.Name : null;
@@ -57,7 +57,7 @@ public sealed partial class State : ICampaignCount
         var coats = string.Join(',', c.Coats);
         object?[] args = kill is { } k ? [c.Species, e.Start.ToUnixTimeSeconds(), e.End.ToUnixTimeSeconds(), k] : [c.Species, e.Start.ToUnixTimeSeconds(), e.End.ToUnixTimeSeconds()];
         foreach (var r in con.Rows($"SELECT h.body, k.individual, k.harvest FROM harvests h LEFT JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id"
-                                   + $" WHERE h.account_id = $a AND json_extract(h.body, '$.species') = ? AND json_extract(h.body, '$.texture_id') IN ({coats})"
+                                   + $" WHERE h.account_id = $a AND {Unflagged} AND json_extract(h.body, '$.species') = ? AND json_extract(h.body, '$.texture_id') IN ({coats})"
                                    + " AND CAST(strftime('%s', json_extract(h.body, '$.timestamp')) AS INTEGER) >= ? AND CAST(strftime('%s', json_extract(h.body, '$.timestamp')) AS INTEGER) < ?"
                                    + (kill is null ? "" : " AND h.kill_id = ?"), args))
             try
@@ -80,7 +80,7 @@ public sealed partial class State : ICampaignCount
     {
         List<(long Id, string Handle, bool Plays)> accounts;
         using (var all = Store.Open())
-            accounts = [.. all.Rows("SELECT id, handle, seasonal_events FROM accounts WHERE banned = 0 AND id IS NOT ?", LocalAccount).Select(a => ((long)a[0], (string)a[1], (long)a[2] != 0))];
+            accounts = [.. all.Rows("SELECT id, handle, seasonal_events FROM accounts WHERE banned = 0 AND id IS NOT ?", LocalAccount).Select(a => ((long)a[0], (string)a[1], Locked || (long)a[2] != 0))];
         var counts = new List<HogCount>();
         foreach (var (id, handle, plays) in accounts)
         {
@@ -99,15 +99,23 @@ public sealed partial class State : ICampaignCount
 
     static string AmmoOf(JsonArray? ammo) => ammo is null ? "none" : string.Join(',', ammo.Select(a => a?.ToJsonString() ?? "null").Order(StringComparer.Ordinal));
 
-    /// <summary>`event_counts` made again from every account's harvests under the rule of today, in one transaction, as the schema step does when the rule changed; returns the milliseconds it took (`admin campaign-check` prints it).</summary>
-    public long RefillCampaignCounts()
+    /// <summary>settings.json `event` changed (<see cref="GmBonusWatch"/>): new hunts decide by <paramref name="e"/>, a hunt that decided already keeps the event it decided under (<see cref="EventOf"/>), the community missions
+    /// are the new event's, and `event_counts` is filled again when its rule changed (what the next start would do).</summary>
+    public void SetSeasonal(SeasonalEvent? e)
+    {
+        seasonal = e;
+        LoadCommunity();
+        string? mark;
+        using (var con = Store.Open()) mark = con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;
+        if (mark != ((ICampaignCount)this).Rule && RefillCampaignCounts() is { } ms)
+            Console.WriteLine($"event_counts: filled from every account's harvests in {ms} ms (the event changed)");
+    }
+
+    /// <summary>`event_counts` made again from every account's harvests under the rule of today, outside the write lock and swapped in by one short transaction, as the schema step does when the rule changed; returns the milliseconds it took (`admin campaign-check` prints it), null when another refill took over.</summary>
+    public long? RefillCampaignCounts()
     {
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        using var con = Store.Open();
-        con.Begin();
-        Aggregates.Fill(con, EventCountsTable.Instance, ((ICampaignCount)this).Rule);
-        con.Commit();
-        return timer.ElapsedMilliseconds;
+        return Aggregates.FillSwapped(Store, EventCountsTable.Instance, ((ICampaignCount)this).Rule) is null ? null : timer.ElapsedMilliseconds;
     }
 
     /// <summary>The time of the whole panel answer for <paramref name="account"/>, the median of <paramref name="runs"/> in milliseconds, three ways: as it was with the standing kept (the 60 s copy), as it was right after the copy expired (a recount of every
@@ -203,13 +211,14 @@ public sealed partial class State : ICampaignCount
     JsonArray RewardList(JsonNode? rewards, string eventName, bool boosted = false) => new([.. RewardLines(rewards, eventName, boosted).Select(l => (JsonNode?)l.ToJson())]);
 
     /// <summary>A trophy of an event on the account's trophies tab: a `Trophy/list` row like the restored award rows, the picture on the game web host's award route (Facts.TrophyPicturePath, as Facts.FixTrophyPicture writes it for the
-    /// restored rows); `trophy_id` only where the original's id is known; `prizeOf`: the event whose campaign prize it is (`prize`). Call inside a transaction.</summary>
-    void AddEventTrophy(Db con, string name, string image, long? trophyId, string? prizeOf = null)
+    /// restored rows); `trophy_id` only where the original's id is known; `prizeOf`: the event whose campaign prize it is (`prize`); `competition`: the competition whose place it is (`competition_id`, `competition_name`).
+    /// Call inside a transaction.</summary>
+    void AddEventTrophy(Db con, string name, string image, long? trophyId, string? prizeOf = null, Competition? competition = null)
     {
         var row = new JsonObject
         {
             ["id"] = (long)con.Scalar("SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0) + 1 FROM trophies WHERE account_id = $a AND source = '/v1/Trophy/list'")!,
-            ["image"] = $"{baseUrl}{Facts.TrophyPicturePath}{image}.png", ["name"] = name, ["competition_id"] = null, ["competition_name"] = null, ["ts"] = (long)Clock(),
+            ["image"] = $"{baseUrl}{Facts.TrophyPicturePath}{image}.png", ["name"] = name, ["competition_id"] = competition?.Id, ["competition_name"] = competition?.Name, ["ts"] = (long)Clock(),
         };
         if (trophyId is { } id)
             row["trophy_id"] = id;
@@ -218,8 +227,8 @@ public sealed partial class State : ICampaignCount
         PlayerRows.AddTrophy(con, "/v1/Trophy/list", row["id"]!.ToString(), row);
     }
 
-    /// <summary>`admin event-prizes [--apply]`: after the event's end, each account that plays events and made at least `qualify` of the campaign's animals gets the em$ of every tier the community reached
-    /// (summed) and the lantern trophy of the highest one (a `Trophy/list` row, shown on the profile's trophies tab), once: `event_prizes` records what an account was given. Without `apply` it only lists them.</summary>
+    /// <summary>`admin event-prizes [--apply]`: after the event's end, each account that plays events and made at least `qualify` of the campaign's animals gets the em$ of the highest tier the community reached
+    /// (not the lower tiers') and the lantern trophy of the same tier (a `Trophy/list` row, shown on the profile's trophies tab), once: `event_prizes` records what an account was given. Without `apply` it only lists them.</summary>
     public List<string> EventPrizes(bool apply)
     {
         if (Seasonal is not { } e || CampaignOf(e.Name) is not { } c)
@@ -231,7 +240,8 @@ public sealed partial class State : ICampaignCount
         var reached = c.Tiers.Where(t => community >= t.Min).ToList();
         if (reached.Count == 0)
             return [$"the community made {community} (the first tier needs {c.Tiers.FirstOrDefault()?.Min}): no prize"];
-        var (em, top) = (reached.Sum(t => t.Em), reached[^1]);
+        var top = reached[^1];
+        var em = top.Em;
         var title = Py.Str(G(facts.EventOf(e.Name) ?? new JsonObject(), "title", e.Name));
         var lines = new List<string>();
         var (given, failed, backed) = (0, 0, 0);

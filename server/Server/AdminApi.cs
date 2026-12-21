@@ -2,6 +2,7 @@
 // grants of items and currency, item definitions and the latest misses. Errors are RFC 7807 problem details.
 using System.ComponentModel;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Resurgence.Server;
@@ -14,7 +15,7 @@ public static class AdminApi
         var state = game.State;
         var log = app.Services.GetRequiredService<RequestLog>();
         var reports = app.Services.GetService<ProblemReports>();
-        if (app.Services.GetService<News>() is { } news) admin.MapNewsAdmin(news, game.Cfg);
+        if (app.Services.GetService<News>() is { } news) admin.MapNewsAdmin(news, () => game.Cfg);
 
         admin.MapGet("/status", () => TypedResults.Ok(new Status(
                 state is null || workDir is null ? null : Path.Combine(workDir, "state.db"),
@@ -103,7 +104,7 @@ public static class AdminApi
              .WithDescription("Each stored harvest is scored with today's rules. A changed score updates the harvest page; round(css) gm$ is paid "
                               + "once per kill (never when a `CSS Reward (Animal Id: <kill>)` wallet row exists) and a reward already paid is not taken back. "
                               + "A harvest that now scores nothing gets 0. Disqualified harvests stay as they are. Repeating pays nothing more. "
-                              + "`harvests` lists each changed harvest with its old and new score and the gm$ its kill was paid. dry_run (default true) reports without writing; a real run drops the kept boards. kill (with account) rescores that harvest alone.")
+                              + "`harvests` lists each changed harvest with its old and new score and the gm$ its kill was paid, and the stored `context` of the kill. A harvest with `huntStored` true (its hunt has no event decision, so it was judged by the hunt its context stored) is report-only: listed, also when only a payment is missing, never updated or paid, and in no count. dry_run (default true) reports without writing; a real run drops the kept boards. kill (with account) rescores that harvest alone.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
 
         admin.MapPost("/season/start", Results<Ok<Store.Season>, ProblemHttpResult> () =>
@@ -207,7 +208,8 @@ public static class AdminApi
                 : TypedResults.Ok(Diagnostics.Of(state.Store, id, Store.Now())))
              .WithName("GetDiagnostics").WithSummary("The account's last 30 days: crash reports, hunts without a disconnect, hunts under 60 s, event 30 count; the networks of its hunts of the last 14 days")
              .WithDescription("`crashes`: the kept crash and error reports (time, kind, module, frames with the crashing one first, message); `noDisconnect`: hunts that ended without the game's disconnect call; "
-                              + "`short`: closed hunts under 60 s (both newest first, at most 100); `event30`: how many times the game said the connection to the host failed; `networks`: the hunts of the last 14 days by `country`, `asn` and `ip` (null: not known, or the address cleared), with their count and the latest start.").ProducesProblem(404).ProducesProblem(503);
+                              + "`short`: closed hunts under 60 s (both newest first, at most 100); `event30`: how many times the game said the connection to the host failed; `networks`: the hunts of the last 14 days by `country`, `asn` and `ip` (null: not known, or the address cleared), with their count and the latest start; "
+                              + "`addresses`: the addresses the account used at a sign-in, a launch, a connect or a signed-in request, newest first, each with `first` and `last` seen (docs/server.md#network-logs).").ProducesProblem(404).ProducesProblem(503);
 
         admin.MapGet("/hunting", Results<Ok<JsonObject>, ProblemHttpResult> () => state is null ? NoState() : TypedResults.Ok(state.HuntingAdmin()))
              .WithName("GetHuntingStatistics").WithSummary("Every player's server playtime and hunting figures, with names")
@@ -216,16 +218,82 @@ public static class AdminApi
                               + "most playtime first: the hunts since `playtime_since`, the gm$ of the harvests (`CSS Reward` wallet rows) on the hunts' reserves and, apart, the mission, community, daily and dog rewards since then. No 5-player floor. "
                               + "Computed on demand and kept an hour, like `GET /stats/hunting`.").ProducesProblem(503);
 
-        admin.MapPost("/ban", Results<Ok<BanResult>, ProblemHttpResult> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the ban, at most 200 characters")] string? reason) =>
+        admin.MapPost("/ban", async Task<Results<Ok<BanResult>, ProblemHttpResult>> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the ban, at most 200 characters")] string? reason,
+                                                                                    [Description("true: also ban every address the account used in the stored window (an IPv6 address as its /64), as `POST /admin/ban-ip` does")] bool? withIps) =>
             {
                 if (state is null) return NoState();
-                var (done, status, error) = Ban(state, who ?? "", reason);
+                var (done, status, error) = await BanAsync(state, who ?? "", reason, withIps ?? false);
                 return done is { } ban ? TypedResults.Ok(ban) : TypedResults.Problem(error, statusCode: status, title: status == 404 ? "Unknown account" : "No Steam id");
             })
              .WithName("BanSteamId").WithSummary("Ban a Steam id and its current account")
              .WithDescription("The Steam id can sign in no more, deleting the account does not lift the ban, and `banned` is set on its current account (its tokens stop working, public reads skip it). "
-                              + "`who` is an account (user id or handle) or a Steam id itself, 17 digits. Repeating replaces the reason. `{steam, account}`; 404 for an account that does not exist, 409 for one without a Steam id.")
+                              + "`who` is an account (user id or handle) or a Steam id itself, 17 digits. Repeating replaces the reason. `{steam, account}`; 404 for an account that does not exist, 409 for one without a Steam id. "
+                              + "With `withIps` the reply also has `addresses`: `{banned: [{range, mirrored}], skipped: [why]}`, the ranges banned and the addresses of the account that may not be banned.")
              .ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
+
+        admin.MapPost("/ban-ip", async Task<Results<Ok<IpBanResult>, ProblemHttpResult>> ([Description("An IP address or a range (`address/prefix`)")] string? target, [Description("Why; kept with the ban, at most 200 characters")] string? reason) =>
+            {
+                if (state is null) return NoState();
+                var (done, error) = await state.Ips.BanAsync(target ?? "", reason ?? "");
+                return done is { } ban ? TypedResults.Ok(ban) : TypedResults.Problem(error, statusCode: 400, title: "Not banned");
+            })
+             .WithName("BanIp").WithSummary("Ban an IP address or a range")
+             .WithDescription("An IPv4 address bans that address, an IPv6 address its /64, a range exactly that range. Sign-in, Start game and every request of the game with a token from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. "
+                              + "The ban is also made a Cloudflare IP Access Rule (settings `cloudflare_api_token` and `cloudflare_zone_id`); the server makes the rule itself and the reply waits for it: `mirrored` is false when the settings are unset, or with `pending` true when Cloudflare refused (`error` says why; the server tries again within a minute, `POST /admin/ban-ip/sync` at once). "
+                              + "Repeating replaces the reason. 400 for something that is not an address or range, and for a range with a private, loopback, link-local or shared address or a `trusted_proxies` entry in it.")
+             .ProducesProblem(400).ProducesProblem(503);
+
+        admin.MapPost("/unban-ip", async Task<Results<Ok<IpUnbanResult>, ProblemHttpResult>> ([Description("The address or range as it was banned")] string? target) =>
+            {
+                if (state is null) return NoState();
+                var (done, pending, error) = await state.Ips.UnbanAsync(target ?? "");
+                return done ? TypedResults.Ok(new IpUnbanResult(IpRange.Parse(target)!.Value.ToString(), pending)) : TypedResults.Problem(error, statusCode: error!.EndsWith("banned") ? 404 : 400, title: "Not lifted");
+            })
+             .WithName("UnbanIp").WithSummary("Lift the ban of an IP address or a range")
+             .WithDescription("`{range, pending}`: `pending` is true when its Cloudflare rule could not be removed (logged; `POST /admin/ban-ip/sync` removes it). 400 for something that is not an address or range, 404 for one that is not banned.")
+             .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
+
+        admin.MapGet("/ban-ip", Results<Ok<List<IpBanRow>>, ProblemHttpResult> () => state is null ? NoState() : TypedResults.Ok(state.Ips.List()))
+             .WithName("GetIpBans").WithSummary("The banned IP addresses and ranges, newest first")
+             .WithDescription("Each `{range, ts, reason, mirrored, lifted, accounts, pending, error}`: `mirrored` is whether Cloudflare has the rule, `lifted` a lifted ban whose rule is still at Cloudflare, `pending` that the server has still to settle the row with Cloudflare, `error` (when there is one) what its last try failed with, `accounts` the accounts with a stored address in the range.").ProducesProblem(503);
+
+        admin.MapGet("/ban-ip/preview", Results<Ok<IpBanPreview>, ProblemHttpResult> ([Description("An IP address or a range (`address/prefix`)")] string? target) =>
+            {
+                if (state is null) return NoState();
+                var (done, error) = state.Ips.Preview(target ?? "");
+                return done is { } preview ? TypedResults.Ok(preview) : TypedResults.Problem(error, statusCode: 400, title: "Not a range");
+            })
+             .WithName("PreviewIpBan").WithSummary("What a ban of an IP address or range would reach, before it is made")
+             .WithDescription("Writes nothing. `{range, accounts, refusal?}`: the range as `POST /admin/ban-ip` would ban it, the accounts with a stored address in it (`account_ips` and the hunts' addresses, an IPv6 address as its /64) and, when the ban would be refused, why. 400 for something that is not an address or range.")
+             .ProducesProblem(400).ProducesProblem(503);
+
+        admin.MapPost("/ban-ip/sync", async Task<Results<Ok<IpSyncResult>, ProblemHttpResult>> () =>
+            {
+                if (state is null) return NoState();
+                try
+                {
+                    var (created, removed, failed) = await state.Ips.SyncAsync();
+                    return TypedResults.Ok(new IpSyncResult(created, removed, failed));
+                }
+                catch (InvalidOperationException e)
+                {
+                    return TypedResults.Problem(e.Message, statusCode: 409, title: "No Cloudflare settings");
+                }
+            })
+             .WithName("SyncIpBans").WithSummary("Make Cloudflare's IP Access Rules match the bans")
+             .WithDescription("The server's pass over the whole zone now: creates the rule of every ban that has none, removes the rules of lifted bans and every rule of ours that no ban names: `{created, removed, failed}` (a failure is logged, kept on the ban's row and tried again within a minute). 409 without `cloudflare_api_token` and `cloudflare_zone_id`.")
+             .ProducesProblem(409).ProducesProblem(503);
+
+        admin.MapPost("/session-rules/reset", Results<Ok<string[]>, ProblemHttpResult> () =>
+            {
+                if (state is null) return NoState();
+                var tripped = state.Guard.Tripped();
+                state.Guard.Reset();
+                return TypedResults.Ok(tripped.ToArray());
+            })
+             .WithName("ResetSessionRules").WithSummary("Clear the circuit breakers of the session rules")
+             .WithDescription("A session rule (`web_cookie_outside`, `session_rule_a`, `session_rule_c`, `session_rule_d`) that fired for more than 5 different accounts within an hour only alerts from then on (docs/server/sign-in.md#session-guard). This lets every rule act by its setting again. The reply lists the rules that had tripped.")
+             .ProducesProblem(503);
 
         admin.MapPost("/unban", Results<Ok<BanResult>, ProblemHttpResult> ([Description("The Steam id, 17 digits")] string? steam) =>
             {
@@ -236,6 +304,32 @@ public static class AdminApi
              .WithName("UnbanSteamId").WithSummary("Lift the ban of a Steam id and of its current account")
              .WithDescription("`{steam, account}`; 400 for a value that is not 17 digits, 404 for a Steam id that is not banned. The ban stays on record with its lift time: the review list says the id was banned before.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
+
+        admin.MapPost("/lock", Results<Ok<Locks.LockResult>, ProblemHttpResult> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who, [Description("Why; kept with the lock, at most 200 characters")] string? reason) =>
+            {
+                if (state is null) return NoState();
+                var (done, status, error) = Locks.LockAccount(state, who ?? "", reason);
+                return done is { } locked ? TypedResults.Ok(locked) : TypedResults.Problem(error, statusCode: status, title: status == 404 ? "Unknown account" : "No Steam id");
+            })
+             .WithName("LockAccount").WithSummary("Lock an account: its owner cannot sign in or play, and nobody else sees it")
+             .WithDescription("The Steam id is locked (docs/server.md#account-locks) and so is its current account: its web sessions and game tokens are deleted now, sign-in, the app exchange, `/auth/me`, Start game and the game refuse it, and every other player's read finds it as a handle that does not exist. "
+                              + "Nothing of the account is deleted. Kept by Steam id: a new account of it is locked too, and deleting the account does not lift it. `who` is an account (user id or handle) or a Steam id itself, 17 digits. Repeating replaces the reason. "
+                              + "`{steam, account}`; 404 for an account that does not exist, 409 for one without a Steam id.")
+             .ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
+
+        admin.MapPost("/unlock", Results<Ok<Locks.LockResult>, ProblemHttpResult> ([Description("User id or handle of the account, or a Steam id (17 digits)")] string? who) =>
+            {
+                if (state is null) return NoState();
+                var (done, status, error, notLocked) = Locks.UnlockAccount(state, who ?? "");
+                return done is { } unlocked ? TypedResults.Ok(unlocked) : TypedResults.Problem(error, statusCode: status, title: status == 409 ? "No Steam id" : notLocked ? "Not locked" : "Unknown account");
+            })
+             .WithName("UnlockAccount").WithSummary("Lift the lock of an account")
+             .WithDescription("Everything of the account is shown and works again; its sessions are not given back (the player signs in again), and what was skipped while it was locked is not paid by itself (`admin referral pay-qualified --apply`, `admin referral pay-welcome --apply`, `admin bounty pay`). `{steam, account}`; 404 for an account that does not exist or a Steam id that is not locked, 409 for an account without a Steam id.")
+             .ProducesProblem(404).ProducesProblem(409).ProducesProblem(503);
+
+        admin.MapGet("/lock", Results<Ok<List<Locks.LockRow>>, ProblemHttpResult> () => state is null ? NoState() : TypedResults.Ok(state.Store.LockRows()))
+             .WithName("GetLocks").WithSummary("The locked accounts, oldest first")
+             .WithDescription("Each `{steam, account, handle, ts, reason}`: `account` and `handle` are the Steam id's account now, null when it has none.").ProducesProblem(503);
 
         admin.MapPost("/accounts/{account}/message", Results<Ok<MessageSent>, ProblemHttpResult> ([Description("User id or handle of the account")] string account, MessageText body) =>
                 Message(state, account, body.Text))
@@ -279,7 +373,7 @@ public static class AdminApi
              .WithDescription("Dry run unless `apply` is true: `{status, applied, message, counts}` with what the revoke removes and what the account did since the restore (see docs/server.md#archive-claims). "
                               + "Without `delete` the account is back to the starting profile, its restored user ids and the archived profile are free again, its claim row is `revoked` with the reason and the player gets the reason in the inbox. "
                               + "With `delete` the account is deleted as `POST /account/delete` does (its Steam id waits 24 hours before it can claim). 409 (nothing written): no restore to revoke, the account has played since its earliest restore or has a claim over a backup of its own and `force` is not true, "
-                              + "or the restored backup gave the account its user id (delete it); 404 for an account that does not exist; 503 without claims. Boards read the `bests` table, which the same transaction makes again.")
+                              + "or the restored backup gave the account its user id (delete it); 500 (the account stays): the evidence archive of a held or banned account could not be written, or a picture of the account could not be deleted (some may be gone already), see docs/server/restore.md#what-a-delete-keeps; 404 for an account that does not exist; 503 without claims. Boards read the `bests` table, which the same transaction makes again.")
              .ProducesProblem(400).ProducesProblem(404).ProducesProblem(503);
     }
 
@@ -295,6 +389,9 @@ public static class AdminApi
         string.IsNullOrWhiteSpace(who) ? state.LocalAccount
         : long.TryParse(who, out var id) && state.Store.AccountExists(id) ? id
         : state.Store.AccountByHandle(who);
+
+    /// <summary>The account an operator names for `admin signout`: a user id, a handle or a Steam id (17 digits).</summary>
+    public static long? ResolveAccountOrSteam(State state, string who) => IsSteamId(who.Trim()) ? state.Store.AccountBySteam(who.Trim()) : ResolveAccount(state, who.Trim());
 
     /// <summary>A Steam id is 17 digits.</summary>
     public static bool IsSteamId(string s) => s.Length == 17 && s.All(char.IsAsciiDigit);
@@ -316,6 +413,15 @@ public static class AdminApi
         var why = (reason ?? "").Trim();
         var account = state.Store.Ban(steam, why.Length > 200 ? why[..200] : why, (long)state.Clock());
         return (new BanResult(steam, account), 200, null);
+    }
+
+    /// <summary><see cref="Ban"/> and, with <paramref name="withIps"/>, the ban of every address of the account it banned (<see cref="IpBans.BanAccountAsync"/>); a Steam id with no account (deleted) is reached through the Steam id its kept rows carry.</summary>
+    public static async Task<(BanResult? Done, int Status, string? Error)> BanAsync(State state, string who, string? reason, bool withIps)
+    {
+        var (done, status, error) = Ban(state, who, reason);
+        if (done is not null && withIps)
+            done = done with { Addresses = await state.Ips.BanAccountAsync(done.Account, done.Steam, (reason ?? "").Trim()) };
+        return (done, status, error);
     }
 
     /// <summary>`admin unban`: lifts the ban of a Steam id (17 digits) and of its current account. Status 400: not a Steam id, 404: it was not banned.</summary>
@@ -429,7 +535,13 @@ public static class AdminApi
         [property: Description("Amount to add; negative takes (at most 2^53 either way)")] double? Amount);
 
     public sealed record Balance(string Currency, double Amount);
-    public sealed record BanResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was banned or unbanned; null: it has none")] long? Account);
+    public sealed record BanResult([property: Description("The Steam id (17 digits)")] string Steam, [property: Description("The account of that Steam id that was banned or unbanned; null: it has none")] long? Account,
+        [property: Description("With `withIps`: the ranges banned and the addresses skipped"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AccountIpBans? Addresses = null);
+
+    public sealed record IpUnbanResult([property: Description("The range lifted")] string Range, [property: Description("True: its Cloudflare rule is still there")] bool Pending);
+
+    public sealed record IpSyncResult(int Created, int Removed, int Failed);
+
     public sealed record RenameResult([property: Description("The account's user id")] long Account, [property: Description("Its handle before")] string Old, [property: Description("Its handle now (dry run: the one it would get)")] string New,
                                       [property: Description("true: written; false: a dry run")] bool Applied);
     public sealed record MessageText([property: Description("Plain text, 1 to 2000 characters")] string? Text);

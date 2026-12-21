@@ -78,23 +78,24 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         Assert.Equal(Account, state.Store.ResolveToken(access));  // kept like every token: a ban or a delete ends it
 
         var refresh = tokens.Refresh(Account, 1);
-        Assert.Equal(Account, tokens.RefreshedAccount(refresh));
-        Assert.Equal(2_592_000, (long)Claims(refresh)["exp"]! - (long)Claims(refresh)["iat"]!);
-        Assert.Null(tokens.RefreshedAccount(access));  // an access token does not refresh
+        Assert.Equal(Account, tokens.UseRefresh(refresh)?.Account);
+        Assert.Equal(604_800, (long)Claims(refresh)["exp"]! - (long)Claims(refresh)["iat"]!);  // 7 days
+        Assert.Null(tokens.UseRefresh(access));  // an access token does not refresh
         var parts = refresh.Split('.');
         var tampered = (parts[2][0] == 'A' ? 'B' : 'A') + parts[2][1..];  // always differs from the real signature
-        Assert.Null(tokens.RefreshedAccount($"{parts[0]}.{parts[1]}.{tampered}"));  // wrong signature
-        Assert.Null(tokens.RefreshedAccount(tokens.Sign(Account, "refresh", 1, TimeSpan.FromSeconds(-5))));  // expired
-        Assert.Null(tokens.RefreshedAccount("not.a.jwt"));
-        Assert.Null(tokens.RefreshedAccount("x"));
+        Assert.Null(tokens.UseRefresh($"{parts[0]}.{parts[1]}.{tampered}"));  // wrong signature
+        Assert.Null(tokens.UseRefresh(tokens.Sign(Account, "refresh", 1, TimeSpan.FromSeconds(-5))));  // expired
+        Assert.Null(tokens.UseRefresh("not.a.jwt"));
+        Assert.Null(tokens.UseRefresh("x"));
         using (var con = state.Store.Open()) con.Exec("UPDATE accounts SET banned = 1 WHERE id = ?", Account);
-        Assert.Null(tokens.RefreshedAccount(refresh));  // a banned account's tokens end
+        Assert.Null(tokens.UseRefresh(refresh));  // a banned account's tokens end
     }
 
     [Fact]
     public async Task TestThePhotoUploaderRefreshesWithItsPlaceholderAndTheSession()
     {
-        var session = state.Store.CreateToken(Account, Lifetimes.Session);
+        var launch = Store.NewLaunch();
+        var session = state.Store.CreateToken(Account, Lifetimes.Session, launch: launch);
         (string, string)[] client = [("X-Hun-Session", session), ("X-App-Id", "client")];
         // the game's photo uploader starts with the text "refresh_token" as its refresh token and asks before its first upload
         var refresh = await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, [.. client, Cookie(ProtocolLiterals.RefreshCookie, "refresh_token")]);
@@ -103,15 +104,88 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         Assert.Equal(Account, state.Store.ResolveToken(access));
         var beat = await Post(ProtocolLiterals.WebRpcBase + "/heartbeat", new JsonObject { ["events"] = new JsonArray(new JsonObject { ["event"] = 4, ["hash"] = 5, ["photo_type"] = 2 }) }, ("X-Hun-Session", session));
         var url = new Uri((string)Body(beat)["updates"]![0]!["url"]!);
-        var upload = await server.SendAsync("POST", Host, url.PathAndQuery, [.. client, Bearer(access), ("Content-Type", "application/json")], [0xff, 0xd8]);
+        var upload = await server.SendAsync("POST", Host, url.PathAndQuery, [.. client, Bearer(access), ("Content-Type", "application/json")], PhotoJpeg());
         Assert.Equal(("state", 200), (upload.Source, upload.Status));
-        Assert.NotNull(state.PhotoFile(new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath));
+        Assert.NotNull(state.PhotoBytes(new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath));
         // the refresh JWT lasts as long as the session (7 days), not 30
         Assert.InRange((long)Claims((string)Body(refresh)["refresh_token"]!)["exp"]! - DateTimeOffset.UtcNow.ToUnixTimeSeconds(), 604700, 604800);
+        // its tokens carry the launch of the game session it sends, never a launch of their own; presenting its refresh JWT later keeps that
+        var uploaderRefresh = (string)Body(refresh)["refresh_token"]!;
+        Assert.Equal((launch, launch), (state.Store.LaunchOf(access), state.Store.LaunchOf(uploaderRefresh)));
+        Assert.Equal(200, (await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, Cookie(ProtocolLiterals.RefreshCookie, uploaderRefresh), ("X-App-Id", "client"))).Status);
+        using (var con = state.Store.Open())
+            Assert.Equal(1L, con.Scalar("SELECT COUNT(DISTINCT launch) FROM tokens WHERE account_id = ? AND launch IS NOT NULL", Account));
         // the placeholder alone, with a session that is not the server's, or with a JWT in the session header, is no credential
         Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-Hun-Session", game.Tokens!.Access(Account, 4)), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
         Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
         Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-Hun-Session", "nope"), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
+    }
+
+    [Fact]
+    public async Task TestTheUploadersTokensEndWithTheLaunchOfItsSessionNotSevenDaysAfterTheirOwnCreation()
+    {
+        var launch = Store.NewLaunch();
+        var session = state.Store.CreateToken(Account, Lifetimes.Session, launch: launch);
+        var start = Store.Now() - 6 * 86400 - 43200;  // the game started 6.5 days ago
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = ? WHERE hash = ?", start, start + 7 * 86400, Store.Hash(session));
+        var reply = await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, [("X-Hun-Session", session), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token")]);
+        Assert.Equal(200, reply.Status);
+        var (access, refresh) = ((string)Body(reply)["access_token"]!, (string)Body(reply)["refresh_token"]!);
+        var left = start + 7 * 86400 - Store.Now();  // 12 hours
+        Assert.InRange((long)Claims(refresh)["exp"]! - Store.Now(), left - 5, left);
+        Assert.InRange((long)Claims(access)["exp"]! - Store.Now(), 890, 900);
+        Assert.Matches($@"Max-Age=4[23]\d\d\d;", Cookie(reply, ProtocolLiterals.RefreshCookie));
+        // a use slides it only to the launch's deadline
+        Assert.Equal(200, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"))).Status);
+        using (var con = state.Store.Open())
+            Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(refresh))!, start + 7 * 86400 - 5, start + 7 * 86400);
+        // its last minute: nothing is issued that the game could hold for seconds only
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = ? WHERE launch = ?", Store.Now() - 7 * 86400 + 30, Store.Now() + 3600, launch);
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"))).Status);
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-Hun-Session", session), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
+        // a launch past its seven days: neither the session nor a refresh JWT of it refreshes
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = created_ts - 86400, expires_ts = ? WHERE launch = ?", Store.Now() + 3600, launch);
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"))).Status);
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), ("X-Hun-Session", session), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token"))).Status);
+    }
+
+    [Fact]
+    public async Task TestAHuntStartedLateInTheRunEndsWithTheRunSoThePurgeOfTheRunsFirstRowsLeavesNothingToRefreshWith()
+    {
+        var first = game.Tokens!.Launch(Account);
+        var access = (string)first["access_token"]!;
+        var launch = state.Store.LaunchOf(access)!;
+        var start = Store.Now() - 6 * 86400 - 43200;  // the game started 6.5 days ago: its session ends in 12 hours
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = MIN(expires_ts, ?) WHERE launch = ?", start, start + 7 * 86400, launch);
+        // a hunt started now in that game: its session ends with the run, not 7 days from now
+        var hunt = (string)Body(await Post("/v1/session/start_single_player", new JsonObject { ["oauth_access_token"] = access, ["lodge_id"] = 101, ["reserve"] = 2 }, Bearer(access)))["session_id"]!;
+        using (var con = state.Store.Open())
+            Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(hunt))!, start + 7 * 86400 - 5, start + 7 * 86400);
+        // 12 hours later every row of the run has ended and the purge takes them all: the uploader finds no session to refresh with
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET created_ts = created_ts - 43201, expires_ts = expires_ts - 43201 WHERE launch = ?", launch);
+        state.Store.PurgeExpired();
+        using (var con = state.Store.Open()) Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM tokens WHERE launch = ?", launch));
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, [("X-Hun-Session", hunt), ("X-App-Id", "client"), Cookie(ProtocolLiterals.RefreshCookie, "refresh_token")])).Status);
+    }
+
+    [Fact]
+    public async Task TestRefreshingAgainAndAgainAddsNoRefreshToken()
+    {
+        var refresh = game.Tokens!.LaunchUrl(Account).Split('/')[9];
+        for (var i = 0; i < 20; i++)
+        {
+            var reply = await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x" }, Cookie(ProtocolLiterals.RefreshCookie, refresh), ("X-App-Id", "client"));
+            Assert.Equal(200, reply.Status);
+            Assert.Equal(refresh, (string)Body(reply)["refresh_token"]!);
+            Assert.StartsWith($"{ProtocolLiterals.RefreshCookie}={refresh};", Cookie(reply, ProtocolLiterals.RefreshCookie));
+        }
+        using var con = state.Store.Open();
+        Assert.Equal(1L, con.Scalar("SELECT COUNT(*) FROM tokens WHERE account_id = ? AND idle_s IS NOT NULL", Account));  // the launch's own, nothing per refresh
+        // a token that has been idle for a day, or is 7 days old, is refused
+        con.Exec("UPDATE tokens SET expires_ts = ? WHERE hash = ?", Store.Now() - 1, Store.Hash(refresh));
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh))).Status);
+        con.Exec("UPDATE tokens SET created_ts = ?, expires_ts = ? WHERE hash = ?", Store.Now() - 7 * 86400 - 5, Store.Now() + 3600, Store.Hash(refresh));
+        Assert.Equal(401, (await Post("/auth/jwt/refresh", new JsonObject(), Cookie(ProtocolLiterals.RefreshCookie, refresh))).Status);
     }
 
     [Fact]
@@ -128,10 +202,11 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
             Assert.True((long)Claims(access)["exp"]! >= before + 899, "fresh: now + 900 s");
             Assert.Equal(scope, (int)Claims(access)["scp"]!);
             Assert.Equal(Account, state.Store.ResolveToken(access));
-            Assert.Equal(Account, game.Tokens!.RefreshedAccount(newRefresh));
+            Assert.Equal(refresh, newRefresh);  // the same token (#1764), still good
+            Assert.Equal(Account, game.Tokens!.UseRefresh(newRefresh)?.Account);
             Assert.Equal(63072000, (long)body["expires_in"]!);
             Assert.Matches($@"^{ProtocolLiterals.AccessCookie}=[\w.-]+; HttpOnly; Max-Age=63072000; Path=/; SameSite=lax; Secure$", Cookie(reply, ProtocolLiterals.AccessCookie));
-            Assert.Matches($@"^{ProtocolLiterals.RefreshCookie}=[\w.-]+; HttpOnly; Max-Age=2592000; Path=/auth/jwt/refresh; SameSite=lax; Secure$", Cookie(reply, ProtocolLiterals.RefreshCookie));
+            Assert.Matches($@"^{ProtocolLiterals.RefreshCookie}=[\w.-]+; HttpOnly; Max-Age=60[34]\d\d\d; Path=/auth/jwt/refresh; SameSite=lax; Secure$", Cookie(reply, ProtocolLiterals.RefreshCookie));  // about 7 days
         }
         // the refresh token may also come in the body
         Assert.Equal(200, (await Post("/auth/jwt/refresh", new JsonObject { ["application_token"] = "x", ["refresh_token"] = refresh })).Status);
@@ -180,7 +255,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         var m = System.Text.RegularExpressions.Regex.Match(url, $@"\A{ProtocolLiterals.LaunchScheme}://game_web\.test/{session}/lang/en_US/access_token/([\w.-]+)/refresh_token/([\w.-]+)\z");
         Assert.True(m.Success, url);
         Assert.Equal(Account, state.Store.ResolveToken(m.Groups[1].Value));
-        Assert.Equal(Account, game.Tokens.RefreshedAccount(m.Groups[2].Value));
+        Assert.Equal(Account, game.Tokens.UseRefresh(m.Groups[2].Value)?.Account);
         Assert.Equal((4, 4), ((int)Claims(m.Groups[1].Value)["scp"]!, (int)Claims(m.Groups[2].Value)["scp"]!));
     }
 
@@ -232,6 +307,47 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
         await Post("/v1/inventory/move_multiple2", new JsonObject { ["mapping"] = new JsonArray(new JsonObject { ["item_guid"] = 1, ["slot_id"] = before + 5 }), ["clonedItems"] = new JsonArray() }, Bearer(access));
         Assert.Equal(before + 5, Guid1Slot());
         Assert.Equal(1, Expeditions());
+    }
+
+    [Fact]
+    public async Task TestOneGamesHuntsTutorialAndInGameLaunchesAreOneRunAndASecondGameIsTwoRunsAtOnce()
+    {
+        // #1761, 🎮: the launcher's launch gives the game its access, refresh and session tokens; each hunt or tutorial it starts makes a session of its own, and the game then sends the hunt's session and its access token side by side
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        var now = state.Clock();
+        state.Clock = () => now;
+        var events = new JsonObject { ["events"] = new JsonArray() };
+        async Task Play(int minutes, params (string, string)[][] callers)
+        {
+            for (var t = 0; t < minutes * 2; t++, now += 30)
+                foreach (var caller in callers)
+                    Assert.Equal(200, (await Post(ProtocolLiterals.WebRpcBase + "/heartbeat", events.DeepClone(), caller)).Status);
+        }
+        var first = game.Tokens!.Launch(Account);
+        var access = (string)first["access_token"]!;
+        await Play(3, [Bearer(access)], [("X-Hun-Session", (string)first["session"]!)]);
+        foreach (var start in new[] { "/v1/session/start_single_player", "/v1/session/start_single_player", START_TUTORIAL })
+        {
+            var started = start == START_TUTORIAL
+                ? await server.SendAsync("POST", Host, start, [("Content-Type", "application/x-www-form-urlencoded"), Bearer(access)], "tutorial_id=0"u8.ToArray())
+                : await Post(start, new JsonObject { ["oauth_access_token"] = access, ["lodge_id"] = 101, ["reserve"] = 2 }, Bearer(access));
+            Assert.Equal(200, started.Status);
+            await Play(4, [Bearer(access)], [("X-Hun-Session", (string)Body(started)["session_id"]!)]);
+        }
+        foreach (var (path, form) in new[] { (LAUNCH_START, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0"), (LAUNCH_START_MP, "start=101&loctype=LODGE&reserve=2&time=540&loadout_id=0&name=Camp") })
+        {
+            // the in-game start of a hunt in another reserve or of a multiplayer game: fresh tokens and a session, which the game uses next to the ones it has
+            var launched = await server.SendAsync("POST", "api.test", path, [("Content-Type", "application/x-www-form-urlencoded")], Encoding.ASCII.GetBytes($"{form}&oauth_access_token={access}"));
+            Assert.Equal((path, 200), (path, launched.Status));
+            var fresh = Body(launched);
+            await Play(4, [Bearer(access)], [Bearer((string)fresh["access_token"]!)], [("X-Hun-Session", (string)fresh["session"]!)]);
+        }
+        Assert.DoesNotContain(alerts, a => a.Contains("\U0001F3AE"));
+
+        var second = game.Tokens.Launch(Account);  // another game of the account, at the same time
+        await Play(3, [Bearer(access)], [Bearer((string)second["access_token"]!)]);
+        Assert.Contains("Two game runs at once", Assert.Single(alerts, a => a.Contains("\U0001F3AE")));
     }
 
     [Fact]
@@ -379,7 +495,7 @@ public class NewBuildTests : StateTestBase, IAsyncLifetime
     [Fact]
     public async Task TestPhotoLinksOnTheGameWebHostReachTheUploadHandler()
     {
-        var reply = await server.SendAsync("POST", Host, State.UPLOAD_PATH + "?uploadType=resumable&upload_id=999", [Bearer(game.Tokens!.Access(Account, 4))], [1, 2, 3]);
+        var reply = await server.SendAsync("POST", Host, State.UPLOAD_PATH + "?uploadType=resumable&upload_id=999", [Bearer(game.Tokens!.Access(Account, 4))], PhotoJpeg());
         Assert.Equal(("state", 404), (reply.Source, reply.Status));  // the state's own "no such upload"
     }
 

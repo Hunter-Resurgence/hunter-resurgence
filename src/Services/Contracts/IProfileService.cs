@@ -85,9 +85,10 @@ public sealed record PersonalBest(string Status, IReadOnlyList<BestRow> Rows);
 /// <param name="Thumbnail">The address of the picture the gallery grid shows, scaled to the tile (the server sends the full picture's address); without one the picture is the old interface's slot <c>photo-&lt;id&gt;</c>.</param>
 /// <param name="Kill">The id of the kill the photo shows when the profile has its score sheet page (<c>/profile/&lt;handle&gt;/score/&lt;kill&gt;</c>); null otherwise.</param>
 /// <param name="Share">The link the Share window hands out (the owner's own photos: the bare link, shown to signed-in players only); null: <see cref="Url"/>.</param>
+/// <param name="CardShare">The link of the picture with the owner's harvest card drawn on it, in the viewer's language (the owner's own photos that show a kill only); null: the Share window offers <see cref="Share"/> alone.</param>
 /// <param name="Hunter">The handle of the hunter whose kill the photo shows when it is not the profile's own (a trophy shot of another member's kill in a multiplayer hunt): the photo is his, <see cref="Kill"/> is on his profile.</param>
 /// <param name="Imported">Set on a picture an operator put in the gallery with no kill (an imported trophy shot): it has no kill sheet and no score (<see cref="Photo.Score"/> is 0: the number in its file's name is not a trophy score); <see cref="ImportedPhoto"/> is what the name said of the reserve and the date.</param>
-public sealed record Photo(long Id, string Animal, double Score, string Url, string? Thumbnail = null, long? Kill = null, string? Share = null, string? Hunter = null, ImportedPhoto? Imported = null);
+public sealed record Photo(long Id, string Animal, double Score, string Url, string? Thumbnail = null, long? Kill = null, string? Share = null, string? Hunter = null, ImportedPhoto? Imported = null, string? CardShare = null);
 /// <summary>What the file name of an imported picture says besides the animal: the reserve and the PC's local date and minute (<c>yyyy-MM-dd HH:mm</c>, no time zone), shown as text; the gallery places the picture at that date read as UTC.</summary>
 public sealed record ImportedPhoto(string Reserve, string Date);
 /// <param name="CompetitionId">Set when the trophy was won in a competition.</param>
@@ -129,6 +130,8 @@ public sealed record ScoreSheet(string Kind, string Species, IReadOnlyList<Sheet
 
 public interface IProfileService
 {
+    /// <summary>The server refused this client's reads (429): the pages say "wait a minute" instead of "not found", and nothing is asked until the pause is over (<see cref="ReadPauseHandler"/>).</summary>
+    bool ReadsPaused => false;
     Task<Profile?> ProfileAsync(string handle);
     /// <param name="kind">overview (the Hunter Score bar first, then the categories), animals, weapons or collectables</param>
     Task<IReadOnlyList<RankBar>> RanksAsync(string handle, string kind);

@@ -173,6 +173,16 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void ADailiesOnlyPeriodIsKeptAndRefusedWithCommunityOrANonBoolean()
+    {
+        var rows = Settings.ParseMissionRewardBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z", "dailies_only": true}"""), Now)!;
+        Assert.True((bool)rows[0]!["dailies_only"]!);
+        var both = Assert.Throws<InvalidDataException>(() => Settings.ParseMissionRewardBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z", "dailies_only": true, "community": true}"""), Now));
+        Assert.Contains("cannot both be true", both.Message);
+        Assert.Throws<InvalidDataException>(() => Settings.ParseMissionRewardBonus(JsonNode.Parse("""{"multiplier": 2, "until": "2026-12-01T00:00:00Z", "dailies_only": 1}"""), Now));
+    }
+
+    [Fact]
     public void TheMissionRewardBonusHasTheHarvestBonusShapeAndAnOptionalCommunityFlag()
     {
         var rows = Settings.ParseMissionRewardBonus(JsonNode.Parse("""
@@ -428,6 +438,29 @@ public class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void ErrorTrackingIsOffWithoutADsnAndItsSettingsAreChecked()
+    {
+        var off = Load(Minimal()).Cfg;
+        Assert.Equal((null, null), ((string?)off["sentry_dsn"], (string?)off["sentry_environment"]));
+        var o = Minimal();
+        o["sentry_dsn"] = "https://public@sentry.invalid/1";
+        o["sentry_environment"] = "staging";
+        var on = Load(o).Cfg;
+        Assert.Equal(("https://public@sentry.invalid/1", "staging"), ((string?)on["sentry_dsn"], (string?)on["sentry_environment"]));
+        o["sentry_dsn"] = "";
+        Assert.Null((string?)Load(o).Cfg["sentry_dsn"]);  // the example's empty value: off
+        foreach (var (key, bad) in new (string, JsonNode)[] { ("sentry_dsn", "sentry.invalid"), ("sentry_dsn", "https://sentry.invalid/1"), ("sentry_dsn", "ftp://public@sentry.invalid/1"),
+                     ("sentry_dsn", "https://public@sentry.invalid/"), ("sentry_dsn", "http://public@sentry.invalid/1"), ("sentry_dsn", "http://public@10.0.0.5/1") })
+        {
+            var b = Minimal();
+            b[key] = bad;
+            var message = Assert.Throws<InvalidDataException>(() => Load(b)).Message;
+            Assert.StartsWith(key + ":", message);
+            Assert.DoesNotContain("public@", message);  // a DSN is never quoted
+        }
+    }
+
+    [Fact]
     public void AdminListenersAreTheMarkedOnes()
     {
         var o = Minimal();
@@ -479,6 +512,20 @@ public class SettingsTests : IDisposable
         {
             o["avatar_uploads"] = bad;
             Assert.Contains("avatar_uploads", Assert.Throws<InvalidDataException>(() => Load(o)).Message);
+        }
+    }
+
+    [Fact]
+    public void TheMinimumLauncherOfAHuntIsAVersionOfThreeNumbers()
+    {
+        Assert.Null(Load(Minimal()).Cfg["min_launcher"]);
+        var o = Minimal();
+        o["min_launcher"] = "0.52.0";
+        Assert.Equal("0.52.0", (string?)Load(o).Cfg["min_launcher"]);
+        foreach (var bad in new JsonNode[] { "0.52", "v0.52.0", "0.52.0-test", 52, true })
+        {
+            o["min_launcher"] = bad;
+            Assert.StartsWith("min_launcher: a launcher version of three numbers", Assert.Throws<InvalidDataException>(() => Load(o)).Message);
         }
     }
 

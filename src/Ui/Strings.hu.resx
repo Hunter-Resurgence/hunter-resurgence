@@ -104,26 +104,80 @@
   <data name="Events.Play" xml:space="preserve"><value>Szezonális események játszása</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Az esemény ki van kapcsolva nálad: a vadászataidon nincs semmi a tartalmából. Kapcsold be a „Szezonális események játszása” beállítást, hogy a következő vadászatodtól részt vehess benne.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>A beállítást nem sikerült elmenteni. Próbáld újra.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Ez az esemény nem kapcsolható ki.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>{0} esemény megnyitása</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Megnyitás</value></data>
   <data name="Events.Until" xml:space="preserve"><value>eddig: {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Vadássz Halloween Feral Hog disznókra bármelyik rezervátumban, egyedül vagy barátokkal. Minden disznó az egész közösségnek számít. Érj el {0} disznót, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Vadássz Halloween Feral Hog disznókra bármelyik rezervátumban, egyedül vagy barátokkal. Minden disznó az egész közösségnek számít. Érj el {0} disznót, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Közösségi cél</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Közösség: {0} disznó - még {1} a következő szintig</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Közösség: {0} disznó · még {1} a következő szintig</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Minden díj elérve! Az esemény végén kapjátok meg őket.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} disznó, összesen +{2} em$, lámpás</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} disznó, {2} em$, lámpás</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>elérve</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>a lámpás nem jár: magasabb szintet értek el</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Ejts el minél több disznót!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Pontszámod: {0} disznó - még {1} a kvalifikációig</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Pontszámod: {0} disznó · még {1} a kvalifikációig</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalifikáltál a közösségi díjakra!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Ranglista</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Helyezésed: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Még nincs helyezésed.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Versenyek</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Vége: {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Kezdés: {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Helyezésed: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Küldetések</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} disznó</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} disznó</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Vadássz az esemény állataira bármelyik rezervátumában, egyedül vagy barátokkal. Minden zsákmány az egész közösségnek számít. Érj el {0} zsákmányt, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Közösség: {0} zsákmány · még {1} a következő szintig</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Eredményed: {0} zsákmány · még {1} a kvalifikációig</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} zsákmány, {2} em$, trófea</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>a jutalom nem jár: magasabb szintet értek el</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} zsákmány</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Találd meg az ajándékokat!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Minden pályán ajándékok hevernek. Szedj fel egyet, és azonnal fizet, szín szerint.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Közösség: {0} ajándék megtalálva · még {1} a következő ajándékig</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Minden ajándék feloldva!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ajándékaid: {0} / {1} · még {2}, hogy részesülj az ajándékokból</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Ajándékaid: {0} · minden ajándékból részesülsz, amelyet a közösség feloldott!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>A feloldott ajándékok vadászat közben kerülnek a készletedbe; a játék üzenetet mutat, amikor egy megérkezik.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Zárolva</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Következő</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Feloldva</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Megkapva</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Minden vadász, akinek {0} saját ajándéka van, megkap minden ajándékot, amelyet a közösség feloldott.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} van hátra</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Utolsó nap: vége {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Hol: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Karácsonyi állatok</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Karácsonyi rénszarvas</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Karácsonyi róka: Kandalló</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Karácsonyi róka: Örökzöld</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Karácsonyi róka: Napforduló</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Karácsonyi macska</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Karácsonyi jávorszarvas</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Karácsonyi jávorszarvas: Zúzmara</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Karácsonyi őz</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Karácsonyi őz: Havas lucfenyő</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Nőstény rénszarvas {0} %</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Vörös róka {0} %</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Hiúz {0} %</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Jávorszarvas {0} %</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Őzbak {0} %</value></data>
+  <data name="Events.When" xml:space="preserve"><value>A vadászat {0} és {1} között indulhat.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>A vadászatok ekkor indulnak: {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Minden nap új napi küldetés. Amíg a karácsony tart, minden napi küldetés karácsonyi: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Teljesítsd a napi küldetést az esemény alatt 10 napon, és megkapod a „Christmas 2026 Daily” trófeát.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Piros</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Zöld</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Kék</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Ezüst</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Lila</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Arany</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Vadássz Christmas Reindeer rénszarvasokra a Hemmeldal rezervátumban, egyedül vagy barátokkal. Minden rénszarvas az egész közösségnek számít. Érj el {0} rénszarvast, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Közösség: {0} rénszarvas · még {1} a következő szintig</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Eredményed: {0} rénszarvas · még {1} a kvalifikációig</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} rénszarvas, {2} em$, trófea</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} rénszarvas</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Az esemény bolti tárgyai</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>Az esemény vadászterületein az állatok megszállottak: rád rontanak, és a normál lőszer csak megkarcolja őket. Használd az esemény ezüst lőszerét. Ott egyetlen találat más lőszerrel is etikátlanná (kizárttá) teszi az elejtést, még ha az ezüst végez is vele, és ez minden megszállott állatra vonatkozik, az apróvadra is. Az esemény bundáját viselő prérifarkas és feketefarkú szarvas is megszállottnak számít: nem szívósabbak, de rájuk csak az ezüst megengedett. Ha a normál állatokra szeretnél vadászni, kapcsold ki a „Szezonális események játszása” beállítást; a következő vadászatodtól érvényes. Többjátékos módban a házigazda beállítása érvényes.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Ha a normál állatokra szeretnél vadászni, kapcsold ki a „Szezonális események játszása” beállítást; a következő vadászatodtól érvényes. Többjátékos módban a házigazda beállítása érvényes.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Esemény fut: {0}, itt: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>minden vadászterület</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Szezonális esemény</value></data>
@@ -246,19 +300,23 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Hiba történt a játékmenet létrehozásakor. Kérjük, töltsd újra a szerverlistát, és próbálj meg egy másik játékhoz csatlakozni.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>A játék már fut.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>A játék egy példánya még fut a háttérben ablak nélkül, valószínűleg összeomlás után. Zárd be, és indítsd újra.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Fut a játéknak egy példánya, amelyet ez a launcher nem indított el (másik launcher, a Steam, egy parancsikon vagy ez a launcher az újraindítása előtt), vagy egy másik launcher éppen most indítja a játékot. Zárd be magad azt a játékot, vagy várj egy kicsit, majd indítsd újra.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>A játék már indul.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Nincs elég szabad memória a játék indításához. Zárd be a többi programot, és próbáld újra.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>A teljesítmény-megjelenítő fájlját nem sikerült beállítani a játék mappájában, mert egy másik program használja. A játék nem indult el: várjon egy kicsit, és próbálja újra.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Játék bezárása</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>A játék bezárult. Indítsd újra innen.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>A Windows nem tudta befejezni a játékot. Indítsd újra a gépet.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>A játék rendszergazdai jogokkal fut. Zárd be a Feladatkezelőből, vagy indítsd a launchert rendszergazdaként.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>A Windows nem tudja leállítani a játék néhány háttérben futó másolatát. Ezek nem maga a játék, és a játék ettől még elindulhat. A számítógép újraindítása megszünteti őket. Valószínű ok egy overlay (Discord, NVIDIA, Steam, …): kapcsold ki az adott program beállításaiban.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>A játék bezárása…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Az előző játék bezárása…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Játéktartalom letöltése… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>A játék nem található. Ellenőrizd a mappáját a beállításokban.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>A játékot nem sikerült elindítani.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>A játékot nem sikerült elindítani: a Windows rendszergazdai jogot követel hozzá. Nyisd meg a játék programfájljának Tulajdonságait, a Kompatibilitás fület, vedd ki a pipát a "Program futtatása rendszergazdaként" mellől (a "Beállítások módosítása minden felhasználóhoz" alatt is), majd indítsd újra.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Az indító nem tudta a játék ezen példányát a közösségi szerverhez csatlakoztatni, ezért nem indult el. Próbáld újra; ha továbbra sem megy, lehet, hogy egy biztonsági program blokkolja az indítót.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>A vadászat tartalmához szükséges játékjavításokat nem sikerült alkalmazni, ezért a játék nem indult el. Próbálja újra.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>A szerver nem erősítette meg a vadászat tartalmát, ezért a játék nem indult el. Próbáld újra.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>A Steam indítása…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Indítás Steam nélkül</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Steam nélkül elindítva: a Steam-teljesítmények ki vannak kapcsolva ebben a munkamenetben.</value></data>
@@ -497,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Díjak</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trófea</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ és egy trófea</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ és {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ és egy trófea</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ és egy trófea</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Szabályok és feltételek</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Fajok: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Vadászterületek: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>csak az esemény változata</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Leírás</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Fegyverek</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Pontozás</value></data>
@@ -513,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Játékos</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Eredmény</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Nincs megjeleníthető eredmény</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Folyamatban lévő és közelgő versenyek</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Még nincs verseny.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Korlátlan részvétel: minden, a szabályoknak megfelelő zsákmány magától számít.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Nyílt részvétel</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Még egy verseny sem ért véget.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Nincs helyezés</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Még nincs helyezésed. A szabályoknak megfelelő zsákmány felvisz a ranglistára.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nem vettél részt.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>A dobogón állsz.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>A dobogón végeztél.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>A dobogó {0}-nál kezdődik (3. hely).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Még senkinek nincs eredménye. Az első, szabályoknak megfelelő zsákmány viszi el az első helyet.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Senki sem vett részt.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Te</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Helyezésem megmutatása ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Közelgő</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Az eredményed</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Eredmény (a legalacsonyabb nyer)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Dátum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Bármelyik</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Szőrzetek: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Nem: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Hím</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Nőstény</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Bármilyen fegyver</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Csak: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Nem engedélyezett: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>íjak</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>számszeríjak</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>puskák</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>sörétes puskák</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>kézifegyverek</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>elöltöltők</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Legmagasabb pontszám</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Legalacsonyabb pontszám</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Legnehezebb állat</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Legkönnyebb állat</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Leghosszabb lövés</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Legközelebbi lövés</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>A legjobb {0} zsákmányod összege.</value></data>
   <data name="League.Title" xml:space="preserve"><value>KÖZÖSSÉGI LIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Üdvözlünk a Hunter Resurgence Közösségi Ligájában! Ez váltja fel a jelenlegi hétvégi versenyformátumot.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Minden pénteken más állatra vadászhatsz a kijelölt vadászterületen (a vadászterületen kívül elejtett állatok nem számítanak). Egy teljes hét és 7 próbálkozás áll rendelkezésedre a nevezéshez. A versenyt a szokásos módon kell aktiválni és deaktiválni. Azon a héten, amikor egy állatra vadásznak, az adott állatnak szentelt összes rendes verseny szünetel. És igen, a leárazások mostantól egy teljes hétig tartanak. A Liga-versenyek jutalmai megegyeznek az általuk felváltott hétvégi versenyekével.</value></data>
@@ -926,6 +1027,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Ez az avatar zárolva van. Feloldhatod, ha megveszed az áruházban.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Kép</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>Játékban</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Kép a játékból</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Kép a mentésedből</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Amíg a képed ki van választva, a játék által használt fej „Játékban” jelöléssel látható. A módosításhoz válassz egy avatart a listából, majd válaszd újra a képedet.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Üdvözlünk a Hunter Resurgence-ben</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Gratulálunk, {0}! Az új Hunter Resurgence fiókod elkészült!</value></data>
@@ -1160,6 +1263,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Trófea kép megosztása</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Másold ki az URL-t vagy a BB-kódot, hogy megoszthasd a trófeaképedet a barátaiddal egy fórumon vagy a közösségi médiában.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>Kép URL-je</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>A zsákmánykártyám megjelenítése a képen</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>Kép BBkódja</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Bejelentkezés...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>A bejelentkezés kész!</value></data>
@@ -1359,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>A közösségi szervert önkéntesek üzemeltetik. Nincs hivatalos támogatás és jegykezelő rendszer: a játékosok és a szerver üzemeltetői válaszolnak, amikor tudnak.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Hol kaphatsz segítséget</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: kérdezz a #🆘-help csatornán, vagy jelentsd a hibát egy bejegyzéssel a #bug-reports fórumban.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Az indítóban: {0}, majd {1}. Ez egy zipet készít a játék naplóiból és beállításaiból, meg néhány adatból a gépedről. A jelszavakat és tokeneket eltávolítja a naplókból; az összeomlási képet, ha a Windows készített ilyet, változtatás nélkül hozzáteszi. Előbb látod a listát, aztán a zipet a Letöltések mappába mented, vagy elküldöd a közösségi szervernek, amely ad egy hivatkozási azonosítót.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Az indítóban: {0}, majd {1}. Ez egy zipet készít a játék naplóiból és beállításaiból, meg néhány adatból a gépedről. A jelszavakat és tokeneket eltávolítja a naplókból; az összeomlási képet, ha a Windows készített ilyet, változtatás nélkül hozzáteszi. A zip azonnal elmegy a közösségi szervernek, amely ad egy hivatkozási azonosítót; másolatot a Letöltések mappába is menthetsz.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: hibát vagy ötletet a projekt hibakövetőjében (issue tracker) is jelezhetsz. Nem ügyfélszolgálat.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Kérdésed van a mentéseddel vagy a fiókoddal kapcsolatban? Kérdezz a Discordon</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1549,7 +1653,7 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Csak egy profilt igényelhetsz. Ha van mentési zipod, inkább azt töltsd fel.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Válaszd ki a mentési zipet, és töltsd fel.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Adataim törlése</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>Ez törli a fiókodat ezen a szerveren és mindent, ami hozzá tartozik: a nevedet, a játékadataidat, a megőrzött mentési zipeket és a fotóidat. Csak a Steam-azonosítód és a törlés ideje marad meg 24 órára, hogy egy új fiók ne igényelhessen azonnal egy régi profilt; ha az üzemeltető kitiltotta a Steam-azonosítódat, a kitiltás nyilvántartása is megmarad. Kijelentkeztetünk, és a launcher bejelentkezése nem fog működni. Ez nem vonható vissza.</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>Ez törli a fiókodat ezen a szerveren és mindent, ami hozzá tartozik: a nevedet, a játékadataidat, a megőrzött mentési zipeket és a fotóidat. Csak a Steam-azonosítód és a törlés ideje marad meg 24 órára, hogy egy új fiók ne igényelhessen azonnal egy régi profilt; ha az üzemeltető biztonsági nyilvántartást vezet a Steam-azonosítódról (kitiltás, megfigyelés vagy zárolás), ez a nyilvántartás is megmarad. Kijelentkeztetünk, és a launcher bejelentkezése nem fog működni. Ez nem vonható vissza.</value></data>
   <data name="Restore.Delete.Discord" xml:space="preserve"><value>Ha összekapcsoltad a Discordot, még egy dolog megmarad: a Discord-azonosítód kulcsos hashe, fiók, név és dátum nélkül, hogy az összekapcsolásért járó jutalmat soha ne fizessék ki kétszer. A Discord-azonosítódat és a tokeneket töröljük.</value></data>
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Megértettem, töröljön mindent</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Adataim törlése</value></data>
@@ -1577,47 +1681,30 @@
   <data name="Data.Title" xml:space="preserve"><value>Adataid</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Mit tart nyilván rólad ez a szerver, és hogyan szabadulhatsz meg tőle.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Mi van tárolva</value></data>
-  <data name="Data.Stored.Steam" xml:space="preserve"><value>A Steam-azonosítód, vagyis az a szám, amelyet a Steam bejelentkezéskor ad. A Steam-profilod egyéb adatai nem kerülnek tárolásra. A Steam-neved egyszer kerül beolvasásra, csak azért, hogy névjavaslatot adjunk, amikor a sajátodat választod, és nem tároljuk.</value></data>
-  <data name="Data.Stored.Handle" xml:space="preserve"><value>Felhasználóneved, azaz a név, amelyet a többi vadász lát.</value></data>
-  <data name="Data.Stored.Game" xml:space="preserve"><value>A fiókod játékadatai: felszerelés, pénztárca, készségek, statisztikák, eredmények, trófeák, vadászatok, elejtések és a játékban készített fotóid. Minden bejelentkezett játékos, aki megnyitja a galériádat, vagy egy vadászati oldaladat vagy pontlapodat, ugyanazt a nyilvános hivatkozást kapja minden fotóhoz, és bárki megnyithatja, akinél megvan a hivatkozás, bejelentkezve vagy anélkül; a hivatkozás nem található ki. Ha törölsz egy fotót, a hivatkozása megszűnik működni, de egy böngésző vagy a CDN által már tárolt másolat akár 4 óráig is látható maradhat; a mások által elmentett vagy egy chat-előnézet által készített másolatok kívül esnek a hatókörünkön.</value></data>
-  <data name="Data.Stored.Network" xml:space="preserve"><value>Honnan csatlakozott az egyes vadászatok: az ország és a hálózati szolgáltató a vadászat mellett marad, az IP-címet 14 napig őrizzük biztonsági és hibaelhárítási célból, utána törlődik. A fiók törlésekor mindez törlődik a szerver adataiból; az üzemeltető adatbázis-mentései (a napiak 7 napon belül cserélődnek) törlésükig még tartalmazhatják.</value></data>
-  <data name="Data.Stored.Zip" xml:space="preserve"><value>Minden feltöltött mentési zip változtatás nélkül: megőrizzük, hogy egy üzemeltető ellenőrizhesse, és a visszaállítás után is, hogy az üzemeltető alaphelyzetbe állíthassa a fiókodat, és újra visszaállíthassa. A zip azt tartalmazza, amit a mentőeszköz elmentett a fiókodról.</value></data>
-  <data name="Data.Stored.Sessions" xml:space="preserve"><value>Bejelentkezési sütik és játéktokenek, visszafejthetetlen hash-ekként.</value></data>
-  <data name="Data.Stored.Discord" xml:space="preserve"><value>Csak ha összekapcsolod a Discordot: a Discord-azonosítód és a tokenek, amelyeket a Discord a szervernek adott a szerepköreid frissítéséhez, titkosítva tárolva. A Discord-profilodból semmi más nem tárolódik. A szerver elküldi a felhasználónevedet és a HunterScore-odat a Discordnak a szerepköreidhez.</value></data>
-  <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Csak ha összekapcsolod a Discordot: egy bejegyzés arról, hogy az 5000 gm$ és 250 em$ jutalmat a Discord-azonosítódra kifizették, kulcsos hashként tárolva, amelyből az azonosító nem állítható vissza.</value></data>
-  <data name="Data.Stored.Messages" xml:space="preserve"><value>Barátok közötti privát üzenetek: minden elküldött vagy kapott üzenet szövege és ideje, a letiltott játékosok, valamint a jelentett üzenetek, amelyeket az üzemeltető addig őriz, amíg el nem olvassa őket. A fiókoddal együtt törlődnek.</value></data>
-  <data name="Data.Place" xml:space="preserve"><value>Hogy megjeleníthessük, milyen messze van egy többjátékos játék házigazdája, a szerver megkeresi a kapcsolatod címének hozzávetőleges helyét (nagyjából a várost). A többi játékos csak rövid, közepes vagy nagy távolságot lát. A helyet a szerver memóriájában legfeljebb egy óráig őrizzük, lemezre soha nem írjuk, és nem osztjuk meg.</value></data>
-  <data name="Data.Never.Title" xml:space="preserve"><value>Mit nem tárolnak a fiókok</value></data>
-  <data name="Data.Never.Text" xml:space="preserve"><value>Az e-mail-címed, valódi neved, postacímed vagy telefonszámod: ezeket nem kérjük, és nem tároljuk a fiókodban. Ha egy mentés ilyen mezőt tartalmaz, az nem áll vissza.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>A fiókod és a játékadataid (vadászatok, pontok, üzenetek), a képeid (és a zsákmánykártyáddal készült másolataik a megosztási hivatkozásokhoz, amelyek a képpel együtt törlődnek a tárhelyünkről; a más oldalak által gyorsítótárazott előnézetek ott maguktól lejárnak), az általad küldött mentés-zipek és hibajelentések, a Discord-azonosítód, ha összekapcsolod, és a kapcsolati adatok. A többi vadász látja a nevedet, a vadászataidat, a pontjaidat és a képeidet.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Adataid törlése</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Jelentkezz be, nyisd meg a Mentés visszaállítása oldalt, és használd az Adataim törlése gombot. Ez törli a fiókot, a játékadatait, a megőrzött zipeket és a fotókat, és kijelentkeztet. A Steam-azonosítód ezután feledésbe merül, két kivétellel: 24 órára megmarad a törlés idejével együtt és semmi mással (a következő napi takarításkor törlődik), hogy egy új fiók ne igényelhessen azonnal egy régi profilt; és ha az üzemeltető kitiltotta, a kitiltás nyilvántartása megmarad (lásd lent). Újbóli bejelentkezéskor új fiók jön létre. A fotók azonnal eltűnnek az oldalról, de a már megnyitott másolatok túlélhetik: egy böngésző vagy a CDN legfeljebb 4 óráig megtarthat egyet, a valaki által elmentett vagy egy chat-előnézet által készített másolat pedig kívül esik a hatókörünkön.</value></data>
-  <data name="Data.Operator" xml:space="preserve"><value>A szerver üzemeltetője mindezt láthatja.</value></data>
-  <data name="Data.Reports.Title" xml:space="preserve"><value>Hibajelentések</value></data>
-  <data name="Data.Reports.Launcher" xml:space="preserve"><value>Ha egy játékindítás sikertelen (egy percnél rövidebb ideig futott, hibával állt le, vagy nem jelent meg ablak), a launcher jelentést állít össze: a játék naplóit és beállításait, a launcher saját naplóját, a játékhoz, a launcherhez és a böngészőjéhez (WebView2) tartozó Windows-összeomlási eseményeket, a víruskereső, booster és overlay programok nevét, a Windows verzióját és nyelvét, a videokártyát és a képernyőket, valamint a legutóbbi indításaidat. Tartalmazza a launcher néhány saját beállítását is (például a nyelv, a megjelenítési mód, a Steam- és a teljesítmény-megjelenítő beállításai, a játék mappája). A szöveges fájljai nem tartalmaznak jelszavakat vagy tokeneket. Csak akkor küldi el, ha az „Automatikus küldés” lehetőséget választottad (egyszer kérdezi meg, a Beállításokban módosítható), egyébként csak a Küldés gomb megnyomásakor. 30 napig a fiókodnál tárolódik, és az üzemeltetők elolvashatják. A felhasználóneveddel, a fiókszámoddal és a jelentés hivatkozásával ellátott értesítés az üzemeltetők privát Discord-csatornájára érkezik. Az Adataim törlése eltávolítja a jelentéseidet.</value></data>
-  <data name="Data.Reports.Dump" xml:space="preserve"><value>A jelentés tartalmazhatja a játék utolsó összeomlási memóriaképét is, a játék memóriájának egy részéről készült másolatot az összeomlás pillanatában. A jelentés többi részével ellentétben ez nincs megtisztítva: tartalmazhatja azt, ami a játék memóriájában volt.</value></data>
-  <data name="Data.Reports.Game" xml:space="preserve"><value>A játék maga küldi a saját összeomlási jelentéseit. A szerver az összeomlási és hibajelentéseket fiókonként 30 napig őrzi, a telepítési útvonalak és az eszközazonosító eltávolításával.</value></data>
-  <data name="Data.Contacts.Title" xml:space="preserve"><value>Mivel veszi fel a kapcsolatot a játék</value></data>
-  <data name="Data.Contacts.Text" xml:space="preserve"><value>A játék és az oldalai szinte mindent erről a szerverről kapnak, amit megjelenítenek. Néhány kérés még mindig máshová megy, a projekt hatókörén kívül: a játék beépített böngészője (Chromium) saját kéréseket küld a Google felé (biztonságos böngészési és frissítési ellenőrzések, valamint DNS HTTPS felett, ha a számítógéped Google DNS-kiszolgálót használ); játékleállás után a Windows hibajelentő szolgáltatása jelentést küldhet a Microsoftnak; egy oldalon rákattintott hivatkozás az eredeti kiadó weboldalát nyitja meg, a hír- vagy kihívásképek pedig még mindig betölthetők a kiadó képszerveréről. A launcher csak olyan számítógépen végzett közvetlen indításkor kapcsolja ki a játék saját összeomlásjelentőjét, amelyen nincs meg a projekt hosts-blokkja; a blokkal a jelentések erre a szerverre mennek.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Jelentkezz be, nyisd meg a(z) Mentés visszaállítása oldalt, és használd a(z) Adataim törlése gombot. Ez törli a fiókodat, a játékadataidat, a képeidet és a zipeket, és kijelentkeztet. Néhány bejegyzés rövid ideig vagy biztonsági okból (például egy kitiltás) megmarad, az adataid pedig akkor tűnnek el a mentéseinkből, amikor a régieket törlik.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Felhasználási feltételek</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>A Hunter Resurgence ingyenes, nem hivatalos rajongói projekt. Nincs kapcsolatban a játék kiadójával.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>A szolgáltatást úgy nyújtjuk, ahogy van: nincs garancia arra, hogy működik, elérhető marad vagy megőrzi az adataidat.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>A szolgáltatás és a fiókok bármikor megváltozhatnak vagy megszűnhetnek.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Viselkedési szabályok</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne zaklass és ne sértegess más vadászokat, ne használd más fiókját, ne támadd meg és ne terheld túl a szolgáltatást, és ne tölts fel olyan mentést, amely nem a tiéd.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne zaklass és ne sértegess más vadászokat, ne használd más fiókját, és ne engedd, hogy más használja a tiédet (ide tartozik a bejelentkezésed, a sütijeid vagy a tokenjeid megosztása is), ne igényelj olyan archivált profilt, és ne tölts fel olyan mentést, amely nem a tiéd, továbbá ne támadd meg és ne terheld túl a szolgáltatást.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Ne használj csalásokat, memóriaszerkesztést vagy módosított játékfájlokat.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Az üzemeltető felfüggesztheti a szabályokat megszegő fiókokat.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Az üzemeltető felfüggesztheti vagy kitilthatja az összes érintett fiókot, ha ezeket a szabályokat megszegik.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Maga a játék a saját licence alatt marad; ezek a feltételek ezen nem változtatnak.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Az adataid kezelését a(z) {0} oldal ismerteti.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Ki üzemelteti ezt a szolgáltatást</value></data>
   <data name="Data.Who.Text" xml:space="preserve"><value>A Hunter Resurgence ingyenes rajongói projekt, amelyet az üzemeltetője működtet. Az üzemeltetőt a projekt Discord szerverén (a link a láblécben található) vagy a contact@hunter-resurgence.com címen érheted el.</value></data>
   <data name="Data.Why.Title" xml:space="preserve"><value>Miért tároljuk</value></data>
-  <data name="Data.Why.Text" xml:space="preserve"><value>Az adataidat a kért szolgáltatás működtetéséhez használjuk: bejelentkezés, a fiókod és a mentésed visszaállítása. Az üzemeltetőnek jogos érdeke fűződik a szolgáltatás működésének és biztonságának fenntartásához is (naplók, feltöltések ellenőrzése). Semmit sem adunk el, és nem használunk reklámcélokra.</value></data>
+  <data name="Data.Why.Text" xml:space="preserve"><value>A játékszerver és a weboldal működtetéséhez és biztonságban tartásához. Semmit sem adunk el, és semmit sem használunk hirdetésre.</value></data>
+  <data name="Data.Helpers.Title" xml:space="preserve"><value>Ki segít nekünk</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>A tárhely-, hálózati, tároló- és hibakövető szolgáltatóink. Az adatokat csak a mi megbízásunkból kezelik.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Meddig tároljuk</value></data>
-  <data name="Data.Keep.Account" xml:space="preserve"><value>A fiókod és adatai addig maradnak meg, amíg az Adataim törlése funkciót nem használod. Az Adataim törlése eltávolítja a fotóidat az oldalról; a már megnyitott másolatok túlélhetik (lásd fent).</value></data>
-  <data name="Data.Keep.Logs" xml:space="preserve"><value>A szerver- és proxynaplók IP-címeket, felhasználóneveket és a böngésző user agentjét tartalmazhatják. Legfeljebb 30 napig őrizzük őket.</value></data>
-  <data name="Data.Keep.Steam" xml:space="preserve"><value>Fiók törlésekor a Steam-azonosítója és a törlés ideje 24 órára megmarad, majd a következő napi takarításkor törlődik. Az üzemeltető kitiltása a Steam-azonosítóval, az idővel, az indokkal és – feloldás után – a feloldás idejével együtt marad meg; a bejegyzés a feloldás után is megmarad, hogy egy későbbi igénylésnél látszódjon, hogy a Steam-azonosító korábban ki volt tiltva, és a fiók törlése után is megmarad.</value></data>
-  <data name="Data.Keep.Discord" xml:space="preserve"><value>Az Adataim törlése eltávolítja a Discord-azonosítódat és a tokeneket. Csak a Discord-azonosítód kulcsos hashe marad meg, fiók, név és dátum nélkül, hogy az összekapcsolásért járó jutalmat soha ne fizessék ki kétszer. Egy Discord-azonosítóhoz rendeléséhez a szerver titkos kulcsa kell.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Amíg nem törlöd őket. A kapcsolati, biztonsági és hibaadatok néhány hét után automatikusan törlődnek, legkésőbb három hónap után, kivéve ha biztonsági okból megőrizzük őket (például egy kitiltás miatt).</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Az üzemeltető biztonsági nyilvántartást vezethet egy Steam-azonosítóról: kitiltást, vagy megfigyelést (hold), amellyel egy fiókot visszaélés miatt figyel, kitiltás nélkül. A megfigyelési nyilvántartás a Steam-azonosító, az idő és az üzemeltető indoka; addig megmarad, amíg az üzemeltető fel nem oldja, és a fiók törlése után is megmarad. Megfigyelt fióknál az üzemeltető privát riasztási csatornájára minden bejelentkezésről, játékindításról és profilkeresésről érkezik egy sor a fiókkal, az idővel és az IP-címmel; ezeket az üzeneteket nem töröljük 14 vagy 30 nap után, addig maradnak, amíg az üzemeltető nem törli őket.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Ha egy hibajelentésedet jutalmazták, megőrzünk róla egy olvashatatlan jelet, hogy ne lehessen kétszer jutalmazni. A jel nem tartalmaz fiókot, nevet vagy összeget, és a szerver titkos kulcsa nélkül nem alakítható vissza a jelentéssé.</value></data>
+  <data name="Data.Keep.Terms" xml:space="preserve"><value>A Felhasználási feltételek megsértésének kezeléséhez szükséges adatokat a törlés után is megőrizhetjük, kizárólag az üzemeltető számára.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>A böngésződ megnyílt. Jelentkezz be ott a Steammel.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Nem nyílt meg a böngésző? Másold be ezt a címet a böngésződbe.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>A böngésződet nem sikerült megnyitni: másold be ezt a címet a böngésződbe.</value></data>
@@ -1695,9 +1782,9 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Ez a bejelentkezési hivatkozás érvénytelen. Kezdd elölről a launcherből vagy a mentőeszközből.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>A Steam nem erősítette meg a bejelentkezést. Kezdd elölről.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ez a Steam-fiók ki van tiltva, és nem tud bejelentkezni.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Indok:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ez az űrlap nem erről a szerverről származik.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Ezt a bejelentkezést már megerősítették.</value></data>
+  <data name="Account.Locked" xml:space="preserve"><value>Ez a fiók zárolva van. Írj nekünk a Discordon.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Összekapcsolva</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>A Discord-fiókod össze van kapcsolva a vadászoddal, és megkaptál 5000 gm$-t és 250 em$-t. A szerepköreid a Discord-szerveren a HunterScore-odat követik.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>A Discord-fiókod össze van kapcsolva a vadászoddal. Az összekapcsolásért járó 5000 gm$-t és 250 em$-t már megkaptad, ezért nincs új jutalom. A szerepköreid a Discord-szerveren a HunterScore-odat követik.</value></data>
@@ -1720,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>A jelentés ezeket a fájlokat tartalmazza:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Ezeket nem sikerült beolvasni, ezért kimaradtak:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Mentés</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Küldés</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Küldés…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Mentve ezen a néven: {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Elküldve.</value></data>
@@ -1739,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nem vagy bejelentkezve. Jelentkezz be újra, és próbáld meg még egyszer.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>A közösségi szerver nem fogadta el a jelentést.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>A jelentés túl nagy a küldéshez. Inkább mentsd el.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Már úton van egy jelentés, vagy az elmúlt 24 órában tízet küldtél. Próbáld később.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Már úton van egy jelentés, vagy az elmúlt 24 órában 10 küldtél. Próbáld később.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>A közösségi szerveren most nincs hely jelentéseknek. Inkább mentsd el a jelentést.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>A jelentést nem sikerült a Letöltések mappába menteni. Inkább küldd el.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>A közösségi szerver nem érhető el. Próbáld újra, vagy inkább mentsd el a jelentést.</value></data>
@@ -1831,6 +1917,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>A házigazda hálózata</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Még nem elérhető</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nem csatlakozhatsz ehhez a játékhoz: a házigazda kapcsolata nem támogatott (a játék nem tud IPv6-on csatlakozni). Kérd meg a házigazdát, hogy frissítse a launchert, és indítsa újra a játékot.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Ez a vadászat olyan tartalmat használ, amelyet az indítód még nem töltött le. Indítsd újra az indítót, hogy megkapja.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>A térképet és a házigazda felszerelését csak azok a játékosok látják, akik csatlakozhatnak ehhez a játékhoz.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ a normál díjszabással, a bónuszok nélkül.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bónuszesemények az időszakban:</value></data>
@@ -1846,6 +1933,25 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Még nem oldottál fel fejlécképet.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Kitiltás feloldása</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Biztosan fel akarod oldani {0} kitiltását a játékaidból?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Bejelentkezett eszközök</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Hol van bejelentkezve a fiókod. Fejezz be egy bejelentkezést, amelyet nem ismersz fel, vagy jelentkezz ki mindenhol.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Nem található bejelentkezés.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Weboldal</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>A launcher kezdőlapja</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Korábbi bejelentkezés</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Bejelentkezve: {0}, utoljára használva: {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>ez a bejelentkezés</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Kijelentkezés</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Kijelentkezteted ezt az eszközt?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Kijelentkezés mindenhol</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Befejezi a lista minden bejelentkezését és a fiókod minden játéktokenjét. A futó játék a következő kérésénél leáll, te pedig újra bejelentkezel a Steamen.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Kijelentkezel mindenhol? A fiókod minden bejelentkezése és játéktokenje megszűnik, és a folyamatban lévő vadászat leáll.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>Rövid idő alatt túl sok oldalt olvastál. Várj egy kicsit, aztán töltsd újra az oldalt.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Nem sikerült, semmi sem lett kijelentkeztetve. Próbáld újra.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Újra</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>A bejelentkezések listáját nem sikerült betölteni.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Másik alkalmazás</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Nyelv</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Nyelv:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Csak a saját nyelvemen futó játékok</value></data>
@@ -2241,6 +2347,17 @@
   <data name="Legacy.Done" xml:space="preserve"><value>A régi kapcsolatbeállítás eltávolítva.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Nincs eltávolítva (egy Windows-ablakot elutasítottál): {0}. Már nem csinál semmit: a játék nem használja ezeket a neveket, a hitelesítésszolgáltató pedig semmit sem tud aláírni (a kulcsa a létrehozáskor megsemmisült), és csak a játék régi szerverneveire érvényes. Később a Beállításokban eltávolíthatod.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>A közösségi szerver még nem áll készen erre az indítóra, ezért a játék nem indulhat el. Próbáld újra később.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Az indítód túl régi: töltsd le az újat.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Újabb launcher keresése…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>A launcher frissítése… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Az új launcher letöltődött.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Újraindítás most</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>A játék egy példánya fut ({0}), ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék gombot.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>A launcher nem tudta ellenőrizni a frissítést: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Újabb launchert még nem találtunk.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék gombot.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>A launcher frissítését nem sikerült letölteni: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher most nem tud újraindulni. Zárd be, majd nyomd meg újra az Újraindítás most gombot.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>A játék ezen példánya nem támogatott: a programfájlja nem az, amelyet az indító ismer. Ellenőrizd a játékfájlokat a Steamben, majd indítsd újra.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>A játék nem tudott csatlakozni a közösségi szerverhez, pedig a szerver válaszol az indítónak.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>JUTALMAK</value></data>
@@ -2251,4 +2368,90 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Megnyitás</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Átvéve</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Következő jutalom: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Infó</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Letöltés infókkal</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Kártya testreszabása</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Mezők és sorrendjük</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Lövés távolsága</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Eltalált szervek</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Feljebb</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Lejjebb</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Elhelyezés</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Bal alsó</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Jobb alsó</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Bal felső</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Jobb felső</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Felső sáv</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Alsó sáv</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Szövegméret</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Háttérszín</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Szövegszín</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Kiemelőszín</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>A háttér átlátszatlansága</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Szervermárka megjelenítése</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Trófeafotóim közzététele a Discordon</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Alaphelyzet</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Pozíció és elrendezés</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Szöveg</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Színek</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Címke megjelenítése itt</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Kiemelőszín itt</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Egyéni</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Elrendezés</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Oszlop</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Több sor</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Egy sor</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Elemek közti távolság</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Belső margó</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Lekerekített sarkok</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Szövegárnyék</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Húzd a kártyát a képen, vagy mozgasd a nyílbillentyűkkel.</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>A kártyát nem sikerült elmenteni vagy letölteni. Próbáld újra.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Minden esély</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Mind a(z) {0} verseny</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Minden térkép</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Mind a(z) {0} cél</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Különleges állatok élnek az esemény térképein. Az esély az adott faj egyedeire vonatkozik.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Az egész esemény</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Közösségi ajándék is {0} ajándéknál</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Közösségi ajándékok</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} cél kész · elrejtés</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} cél kész · mutatás</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Csak a legmagasabb elért szint jár, nem a szintek összege.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Zajló versenyek</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>{0}. küldetés</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampány</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Az eseményem</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>még nincs</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Rénszarvasok</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Disznók</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Zsákmány</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} / {1} nap</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>továbbjutott</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Vége: {0} múlva</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Legritkább – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Az első három</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Ajándékok</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Jelenlegi jutalom</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Megnyitás az áruházban</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>tárgy</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Jelenlegi jutalom: {0} em$ · csak a legmagasabb szint</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Jelenlegi jutalom: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Beállítás</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Az esemény tárgyai, amíg tart.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Állatok</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampány és ajándékok</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Áttekintés</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Áruház</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} a következő szintig</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Hol vadásszunk</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Éjfél</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Északi</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Dér</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Királyi</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Szokásos</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-bunda</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Minden jávorszarvast leváltja a térképein</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Minden őzet leváltja a térképein</value></data>
 </root>

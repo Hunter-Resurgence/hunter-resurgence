@@ -63,22 +63,83 @@ jobs:
       - name: Format
         if: ${{ !cancelled() && steps.pr.outputs.cs == 'true' }}
         run: xargs -r -d '\n' node tools/checks/format.mjs < "$RUNNER_TEMP/files"
+  # the Rust checks of native/ (hr_core.dll) on the runner's x64, apart from the solution build so that they run in parallel with it
+  rust:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder), then the Rust checks on the runner's x64
+      - name: Install the Rust toolchain
+        working-directory: native
+        run: rustup toolchain install
+      # the crates and native/target, keyed by Cargo.lock and the toolchain; written on main only, read by every run
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Rust format
+        working-directory: native
+        run: cargo fmt --all --check
+      # each Rust check runs even when an earlier one failed: one run shows every problem
+      - name: Rust lints
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      # the code that runs in the game (init, its memory, the payload's mapping) is built for the 32-bit target only
+      - name: Rust lints (32-bit)
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo clippy --workspace --target i686-pc-windows-msvc --locked -- -D warnings
+      - name: Rust tests
+        if: ${{ !cancelled() }}
+        working-directory: native
+        run: cargo test --workspace --locked
   build:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: windows-latest
     env:
-      RestoreLockedMode: "true" # every restore of this job (build, test, publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
+      RestoreLockedMode: "true" # every restore of this job (build, test) fails with NU1004 when a packages.lock.json does not match its project
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-sdk
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder); the solution's build compiles the 32-bit hr_core.dll (the launcher's csproj runs cargo)
+      - name: Install the Rust toolchain
+        working-directory: native
+        run: rustup toolchain install
+      # the crates and native/target, keyed by Cargo.lock and the toolchain; written on main only, read by every run
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: dotnet build hunter-resurgence.slnx -c Release
       # the server's tests run once, in server-ubuntu: the server ships on Linux
       - run: dotnet test --project tests/Resurgence.Tests -c Release --no-build
+  # the launcher: its own job, in parallel with build and rust
+  launcher:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-latest
+    env:
+      RestoreLockedMode: "true" # every restore of this job (publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-sdk
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder); publish.cmd compiles the 32-bit hr_core.dll (the launcher's csproj runs cargo)
+      - name: Install the Rust toolchain
+        working-directory: native
+        run: rustup toolchain install
+      # the crates and native/target, keyed by Cargo.lock and the toolchain; written on main only, read by every run
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # the launcher: the exe, its settings and the page it shows (the exe loads wwwroot at start), packed with Velopack
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.2.161
-      # the release signs with the maintainer's certificate (docs/deploy.md, "Code signing"); here a throwaway one, made and trusted on this runner only, proves that every shipped exe gets a signature that verifies
+      # the release signs with the maintainer's certificate (docs/deploy.md, "Code signing"); here a throwaway one, made and trusted on this runner only, proves that every shipped exe and dll (hr_core.dll too) gets a signature that verifies
       - name: Make a throwaway signing certificate
         shell: pwsh
         run: |
@@ -94,7 +155,7 @@ jobs:
         shell: pwsh
         run: |
           $out = "src\Launcher\bin\Release\net10.0-windows10.0.17763.0\win-x64"
-          foreach ($n in "resurgence-launcher.exe", "settings.json", "wwwroot\index.html", "wwwroot\_framework\blazor.webview.js", "dxvk\d3d9.dll", "dxvk\LICENSE.txt") { if (-not (Test-Path "$out\publish\$n")) { throw "publish lacks $n" } }
+          foreach ($n in "resurgence-launcher.exe", "hr_core.dll", "settings.json", "wwwroot\index.html", "wwwroot\_framework\blazor.webview.js", "dxvk\d3d9.dll", "dxvk\LICENSE.txt") { if (-not (Test-Path "$out\publish\$n")) { throw "publish lacks $n" } }
           foreach ($n in "HunterResurgence-win-Setup.exe", "HunterResurgence-0.0.1-ci-full.nupkg", "releases.win.json") { if (-not (Test-Path "$out\releases\$n")) { throw "releases lack $n" } }
       # the Setup itself: installs for the CI user with no prompt, the install hook writes the link scheme, the uninstall hook removes it; the Setup, the package's and the installed exes are signed
       - name: Install and uninstall the launcher
@@ -132,14 +193,64 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Check the workflows
-        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -shellcheck=
+        run: docker run --rm -v "$PWD:/repo" -w /repo mirror.gcr.io/rhysd/actionlint:1.7.7 -shellcheck=
       - name: Check the compose file
         run: |
           docker compose -f deploy/compose.yml --env-file deploy/.env.example config -q
-          # a deploy waits 10 s for each container that ignores SIGTERM (#1308): these two are shell loops and a plain server, so docker's init is PID 1 and passes it on
-          docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -e '.services.natpt.init and .services["server-backup"].init' > /dev/null
+          # a deploy waits 10 s for each container that ignores SIGTERM (#1308): these are shell loops and a plain server, so docker's init is PID 1 and passes it on
+          docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -e '.services.natpt.init and .services["server-backup"].init and .services["server-warm"].init' > /dev/null
+          # server-backup (#1871): only on its own plain network egress (not internal, no fixed address, nothing else on it), its hardening kept, and the loop uploads
+          docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -e '
+            .services["server-backup"] as $b
+            | ($b.networks | keys) == ["egress"]
+            and $b.networks.egress.ipv4_address == null
+            and ($b | has("network_mode") | not)
+            and $b.cap_drop == ["ALL"]
+            and $b.security_opt == ["no-new-privileges:true"]
+            and ($b.entrypoint[2] | gsub("\\$\\$"; "$")) == "while true; do dotnet server.dll backup /backups 7 --offsite; case $? in 0) ;; 1) dotnet server.dll backup /backups 7 || echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"
+            and ([.services[] | select((.networks // {}) | has("egress"))] | length) == 1
+            and (.networks.egress.internal // false) == false
+            and (.networks.egress.ipam.config // []) == []
+          ' > /dev/null
+          # the loop against a stub CLI whose `--offsite` run exits with $1 (the plain run succeeds) and a sleep that ends it: success makes one call; an image from before --offsite
+          # (usage, exit 1) gets the plain copy; an upload failure (exit 2), unreadable settings (exit 3) or a crash is reported and never makes a second copy. `config` may print the file's $$ escaped: as the container gets it, $
+          entry=$(docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -r '.services["server-backup"].entrypoint[2] | gsub("\\$\\$"; "$")')
+          loop() { sh -c "dotnet() { echo \"call \$*\"; case \"\$*\" in *--offsite) return $1 ;; esac; }; sleep() { exit 0; }; $entry"; }
+          offsite='call server.dll backup /backups 7 --offsite'
+          [ "$(loop 0)" = "$offsite" ]
+          [ "$(loop 1)" = "$(printf '%s\n%s' "$offsite" 'call server.dll backup /backups 7')" ]
+          [ "$(loop 2)" = "$(printf '%s\n%s' "$offsite" 'backup failed')" ]
+          [ "$(loop 3)" = "$(printf '%s\n%s' "$offsite" 'backup failed')" ] # settings.json unreadable: no plain copy without the upload
+          [ "$(loop 134)" = "$(printf '%s\n%s' "$offsite" 'backup failed')" ]
+      # the staging copy (docs/deploy.md): digest references only, its own network by name, no published port, every mount known: the only read-write ones are its own volumes,
+      # production's punch-through list is the one external volume (read-only), the binds are the six paths of SERVER_DIR and ./config (never the whole folder), read-only and never created when missing
+      - name: Check the staging compose file
+        run: |
+          sha=$(printf '0%.0s' $(seq 64))
+          export WEB_IMAGE="ghcr.io/owner/repo-web@sha256:$sha" SERVER_IMAGE="ghcr.io/owner/repo-server@sha256:$sha" SERVER_DIR=/home/deploy/server
+          docker compose -f deploy/compose.staging.yml config -q
+          if env -u SERVER_DIR docker compose -f deploy/compose.staging.yml config -q 2> /dev/null; then echo 'an unset SERVER_DIR must fail'; exit 1; fi
+          docker compose -f deploy/compose.staging.yml config --format json | jq -e --arg s "$SERVER_DIR" --arg c "$PWD/deploy/config" '
+            .name == "staging"
+            and (.networks | keys) == ["staging-edge"]
+            and .networks["staging-edge"].name == "staging-edge"
+            and ([.services[].networks | keys[]] | unique) == ["staging-edge"]
+            and ([.services[] | has("ports")] | any | not)
+            and ([.services[].image | test("@sha256:[0-9a-f]{64}$")] | all)
+            and .services["staging-server"].environment.SERVER_STAGING == "1"
+            and ([.volumes[] | select(.external) | .name] == ["web_natptstate"])
+            and ([.volumes[] | select(.external | not) | (.name // "")] | all(startswith("staging_")))
+            and (([.services[].volumes[] | select(.read_only != true) | .source] | unique) - ["serverdata", "dataprotection"] == [])
+            and ([.services[].volumes[] | select(.type == "bind")] | all(.read_only == true and ((.bind.create_host_path // false) | not)))
+            and (([.services[].volumes[] | select(.type == "bind") | .source] | unique | sort) == ([$c] + ["install", "mirror", "images", "avatar-uploads", "geoip.mmdb", "variants.json"] | map(if . == $c then . else "\($s)/\(.)" end) | sort))
+          ' > /dev/null
       - name: Check the shell scripts
-        run: shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
+        run: |
+          shellcheck deploy/firewall.sh deploy/rollout.sh tools/hooks/*
+          # the staging scripts check themselves on a synthetic database, no docker (the guard can go once they are on main)
+          for f in deploy/staging-reset.sh deploy/staging-wipe.sh; do
+            if [ -f "$f" ]; then shellcheck "$f"; sh "$f" --selftest; fi
+          done
       - name: Workflow scripts
         run: node --test .github/scripts/*.test.mjs
       # iptables and curl are stubs that log their calls: no ranges from Cloudflare must change nothing
@@ -252,17 +363,17 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=site.test -addext 'subjectAltName=DNS:site.test,DNS:*.site.test' -keyout "$dir/origin.key" -out "$dir/origin.pem" -days 1 2> /dev/null
           chmod 644 "$dir"/*
           docker network create proxy-ci > /dev/null
-          stub() { # a backend that answers its name; on the game's direct host also the Host and the X-Game-Host that reached it
-            printf '%s\n' ':8080 {' "respond @play \"$1 {host} [{header.X-Game-Host}]\"" '@play host play.site.test' "respond $1" '}' > "$dir/stub-$1"
-            docker run -d --name "proxy-ci-$1" --network proxy-ci --network-alias "$1" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" caddy:2.11 > /dev/null
+          stub() { # a backend that answers its name; on the game's direct host also the Host and the X-Game-Host that reached it; on /fwd the X-Forwarded-* that reached it
+            printf '%s\n' ':8080 {' "respond @play \"$1 {host} [{header.X-Game-Host}]\"" '@play host play.site.test' "respond @fwd \"{header.X-Forwarded-For} {header.X-Forwarded-Host} {header.X-Forwarded-Proto}\"" '@fwd path /fwd' "respond $1" '}' > "$dir/stub-$1"
+            docker run -d --name "proxy-ci-$1" --network proxy-ci --network-alias "$1" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
           }
           stub server
           stub web
           docker run -d --name proxy-ci-caddy --network proxy-ci --network-alias site.test --network-alias play.site.test -e SITE_DOMAIN=site.test \
-            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" caddy:2.11 > /dev/null
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
           check() {
             want=$1; shift
-            got=$(docker run --rm --network proxy-ci curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 "$@")
+            got=$(docker run --rm --network proxy-ci mirror.gcr.io/curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 "$@")
             [ "$got" = "$want" ] || { echo "$* went to '$got', want $want"; exit 1; }
           }
           check server -X POST https://site.test/auth/link
@@ -289,12 +400,34 @@ jobs:
           check 'server play.site.test []' https://play.site.test/client
           check 'server play.site.test []' -X POST -H 'X-Game-Host: game.test' https://play.site.test/v1/json/x
           check 'server play.site.test []' https://play.site.test/account/friends
+          # the forwarded headers that reach a backend (/fwd: X-Forwarded-For, -Host and -Proto), from this peer, which is not Cloudflare, and from the same Caddyfile with this network added to its
+          # trusted ranges (what a Cloudflare edge is): the curl container sends a visitor's CF-Connecting-IP and X-Forwarded-* each time
+          subnet=$(docker network inspect proxy-ci -f '{{(index .IPAM.Config 0).Subnet}}')
+          sed "s#trusted_proxies static #trusted_proxies static $subnet #" deploy/Caddyfile > "$dir/Caddyfile.trusted"
+          grep -q "trusted_proxies static $subnet " "$dir/Caddyfile.trusted"
+          docker run -d --name proxy-ci-caddy-trusted --network proxy-ci --network-alias trusted.site.test -e SITE_DOMAIN=trusted.site.test \
+            -v "$dir/Caddyfile.trusted:/etc/caddy/Caddyfile:ro" -v "$dir:/certs:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
+          got=$(docker run --rm --network proxy-ci --entrypoint sh mirror.gcr.io/curlimages/curl:8.11.1 -c '
+            c="curl -sk --retry 10 --retry-all-errors --retry-delay 1 -H X-Game-Host:game.test -H X-Forwarded-For:198.51.100.7 -H X-Forwarded-Host:evil.test -H X-Forwarded-Proto:http"
+            f() { $c "$@"; echo; }
+            set -- $(hostname -i)
+            echo "$1"
+            f https://site.test/fwd
+            f -H CF-Connecting-IP:203.0.113.9 https://site.test/fwd
+            f -H CF-Connecting-IP:203.0.113.9 https://trusted.site.test/fwd
+            f -H CF-Connecting-IP:198.51.100.8 https://trusted.site.test/fwd')
+          echo "$got"
+          { read -r me; read -r plain; read -r spoofed; read -r first; read -r second; } <<< "$got"
+          # not Cloudflare: the peer's own address (whatever it sends), site.test and https, so a constant address or a header that got through fails here
+          [ "$plain" = "$me site.test https" ] && [ "$spoofed" = "$plain" ] || { echo "from an untrusted peer ($me) the backend got '$plain' and '$spoofed'"; exit 1; }
+          # Cloudflare: its CF-Connecting-IP, two different ones, with Caddy's own host and scheme, not the peer's X-Forwarded-Host and -Proto
+          [ "$first" = "203.0.113.9 trusted.site.test https" ] && [ "$second" = "198.51.100.8 trusted.site.test https" ] || { echo "from a trusted peer the backend got '$first' and '$second'"; exit 1; }
           echo routes ok
           # a deploy recreates a container: a request sent while it is gone waits for the new one instead of a 502 (docs/deploy.md, "Deploys")
           docker rm -f proxy-ci-server proxy-ci-web > /dev/null
-          docker run -d --name proxy-ci-probe-post --network proxy-ci curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code} %{time_total}' \
+          docker run -d --name proxy-ci-probe-post --network proxy-ci mirror.gcr.io/curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code} %{time_total}' \
             -X POST -H 'X-Game-Host: game.test' https://site.test/json/heartbeat > /dev/null
-          docker run -d --name proxy-ci-probe-get --network proxy-ci curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code} %{time_total}' https://site.test/ > /dev/null
+          docker run -d --name proxy-ci-probe-get --network proxy-ci mirror.gcr.io/curlimages/curl:8.11.1 -sk -o /dev/null -w '%{http_code} %{time_total}' https://site.test/ > /dev/null
           sleep 5
           stub server
           stub web
@@ -305,6 +438,67 @@ jobs:
             [ "${got%% *}" = 200 ] || { echo "$probe got ${got%% *}, want 200"; exit 1; }
           done
           echo restart ok
+      # the real Caddyfile with deploy/sites/staging.caddy.example, unedited, as its sites/staging.caddy, and 172.30.20.9 standing for a Cloudflare edge (added to trusted_proxies), in front of stub
+      # backends at the fixed addresses of compose.staging.yml: the routes of the main Caddyfile, and only the operator's address (CF-Connecting-IP of a trusted peer) let in, a spoofed header from an
+      # untrusted peer refused; a container of an edge-like network that Caddy is also on cannot reach the staging services (the signed-in website page is the roll-out's check, docs/deploy.md)
+      - name: Staging proxy routes
+        run: |
+          # the matchers that route the server's paths are copies of the main Caddyfile's
+          m() { grep -E '^[[:space:]]*(@server_paths path|@game header|path /leaderboards|not header Accept)' "$1" | sed 's/^[[:space:]]*//'; }
+          [ "$(m deploy/Caddyfile | wc -l)" = 4 ]
+          diff <(m deploy/Caddyfile) <(m deploy/sites/staging.caddy.example)
+          dir=$(mktemp -d)
+          openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=site.test -addext 'subjectAltName=DNS:site.test,DNS:*.site.test' -keyout "$dir/origin.key" -out "$dir/origin.pem" -days 1 2> /dev/null
+          sed 's#trusted_proxies static #trusted_proxies static 172.30.20.9/32 #' deploy/Caddyfile > "$dir/Caddyfile"
+          grep -q 'trusted_proxies static 172.30.20.9/32 ' "$dir/Caddyfile"
+          cp deploy/sites/staging.caddy.example "$dir/staging.caddy"
+          chmod 644 "$dir"/*
+          docker network create --subnet 172.30.20.0/24 staging-ci > /dev/null
+          docker network create --subnet 172.30.30.0/24 edge-ci > /dev/null
+          stub() { # a backend that answers its name, the Host, the X-Game-Host and the X-Forwarded-For that reached it
+            printf '%s\n' ':8080 {' "respond \"$1 {host} [{header.X-Game-Host}] {header.X-Forwarded-For}\"" '}' > "$dir/stub-$1"
+            docker run -d --name "staging-ci-$1" --network staging-ci --ip "$2" -v "$dir/stub-$1:/etc/caddy/Caddyfile:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
+          }
+          stub staging-web 172.30.20.3
+          stub staging-server 172.30.20.4
+          docker run -d --name staging-ci-caddy --network staging-ci --ip 172.30.20.2 -e SITE_DOMAIN=site.test \
+            -v "$dir/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$dir/staging.caddy:/etc/caddy/sites/staging.caddy:ro" -v "$dir:/certs:ro" mirror.gcr.io/library/caddy:2.11 > /dev/null
+          docker network connect edge-ci staging-ci-caddy
+          curl_from() { # the network and address the request comes from, then curl's arguments
+            net=$1 from=$2; shift 2
+            docker run --rm --network "$net" --ip "$from" mirror.gcr.io/curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 \
+              --resolve staging.site.test:443:172.30.20.2 --resolve play-staging.site.test:443:172.30.20.2 "$@"
+          }
+          check() { # the address the request comes from, what must answer, curl's arguments
+            from=$1 want=$2; shift 2
+            got=$(curl_from staging-ci "$from" "$@")
+            [ "$got" = "$want" ] || { echo "$from: $* went to '$got', want '$want'"; exit 1; }
+          }
+          cf='CF-Connecting-IP: 203.0.113.7'
+          check 172.30.20.9 'staging-web staging.site.test [] 203.0.113.7' -H "$cf" https://staging.site.test/
+          check 172.30.20.9 'staging-server staging.site.test [] 203.0.113.7' -H "$cf" -X POST https://staging.site.test/auth/link
+          check 172.30.20.9 'staging-server staging.site.test [] 203.0.113.7' -H "$cf" https://staging.site.test/hunters/someone
+          check 172.30.20.9 'staging-server staging.site.test [game.test] 203.0.113.7' -H "$cf" -H 'X-Game-Host: game.test' https://staging.site.test/anything
+          check 172.30.20.9 'staging-server staging.site.test [] 203.0.113.7' -H "$cf" https://staging.site.test/leaderboards/lanebandit
+          check 172.30.20.9 'staging-web staging.site.test [] 203.0.113.7' -H "$cf" -H 'Accept: text/html' https://staging.site.test/leaderboards/lanebandit
+          check 172.30.20.9 'staging-server play-staging.site.test [] 203.0.113.7' -H "$cf" -H 'X-Game-Host: game.test' https://play-staging.site.test/v1/json/x
+          # refused: another address in the header, none (the peer's own address), a spoofed header from a peer that is not Cloudflare's
+          for url in https://staging.site.test/ https://staging.site.test/auth/link https://play-staging.site.test/client; do
+            check 172.30.20.9 403 -H 'CF-Connecting-IP: 198.51.100.8' -o /dev/null -w '%{http_code}' "$url"
+            check 172.30.20.9 403 -o /dev/null -w '%{http_code}' "$url"
+            check 172.30.20.10 403 -H "$cf" -o /dev/null -w '%{http_code}' "$url"
+          done
+          # the edge-like network: Caddy answers there (refusing this visitor), the staging services cannot be reached
+          edge_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "edge-ci").IPAddress}}' staging-ci-caddy)
+          got=$(docker run --rm --network edge-ci --ip 172.30.30.9 mirror.gcr.io/curlimages/curl:8.11.1 -sk --retry 10 --retry-all-errors --retry-delay 1 --resolve "staging.site.test:443:$edge_ip" -o /dev/null -w '%{http_code}' https://staging.site.test/)
+          [ "$got" = 403 ] || { echo "Caddy on the edge-like network answered '$got', want 403"; exit 1; }
+          for addr in 172.30.20.3 172.30.20.4; do
+            rc=0
+            docker run --rm --network edge-ci mirror.gcr.io/curlimages/curl:8.11.1 -s --connect-timeout 3 -o /dev/null "http://$addr:8080/" || rc=$?
+            # curl's own failure to connect (7) or its timeout (28); a docker error or a reply is not "cannot reach"
+            [ "$rc" = 7 ] || [ "$rc" = 28 ] || { echo "$addr from the edge-like network: curl exit $rc, want 7 or 28"; exit 1; }
+          done
+          echo staging routes ok
   # the website's container image (deploy/): builds, starts, serves the banner, the import map of shell.js and the search engine tags, lists Linux time zones, serves robots.txt, sends the security headers, and shows the operator's pictures from IMAGES_DIR
   docker:
     needs: changes
@@ -412,7 +606,8 @@ jobs:
           docker exec server dotnet server.dll backup /backups 7
       - name: The backup loop stops within 3 s on SIGTERM (with init, as compose runs it)
         run: |
-          entry=$(docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -r '.services["server-backup"].entrypoint[2]')
+          entry=$(docker compose -f deploy/compose.yml --env-file deploy/.env.example config --format json | jq -r '.services["server-backup"].entrypoint[2] | gsub("\\$\\$"; "$")') # as the container gets it
+          case "$entry" in *" --offsite;"*) ;; *) echo "the loop has no --offsite: $entry"; exit 1 ;; esac
           docker run -d --init --name bkstop --entrypoint sh -v serverdata:/data server:ci -c "$entry"
           sleep 3
           start=$(date +%s%N); docker stop bkstop > /dev/null; ms=$((($(date +%s%N) - start) / 1000000))

@@ -14,7 +14,7 @@ public sealed partial class State
     enum Check
     {
         Weapon, Ammo, NotAmmo, Permitted, OneShot, Organ, OrganOnly, OrganAvoid, Value, Distance, Weight, Score, Points, State, NotState, FirstState, Pose, Stand, Scope, NoScope, Reserve, Named, Species, Clue, Coat, NotCoat,
-        Beard, Spurs, Tusks, Place, Within, Each, SameShot, Different, EachSpecies, Spawn
+        Beard, Spurs, Tusks, Place, Within, Each, SameShot, Different, EachSpecies, Spawn, Pickup
     }
 
     /// <summary>One condition. `Min` and `Max` bound a number (an open bound is the next number up or down); `Ids` are the accepted ids (species, weapon, ammunition, sight,
@@ -41,8 +41,8 @@ public sealed partial class State
         public const string Class = "class", Name = "named weapon", NameAndClass = "named weapon + class", AllBut = "any weapon but", Finish = "named finish";
     }
 
-    /// <summary>An event of a sequence: its id, when the server received it (null before schema 14), its kill, the first event of the hunt it is in and whether it is a harvest another member picked up (`events.picked`).</summary>
-    sealed record Step(long Id, double? Ts, Kill Kill, long Hunt, bool Picked = false);
+    /// <summary>An event of a sequence: its id, when the server received it (null before schema 14), its kill, the first event of the hunt it is in and its <see cref="Hand"/>.</summary>
+    sealed record Step(long Id, double? Ts, Kill Kill, long Hunt, Hand Hand = Hand.Own);
 
     /// <summary>A kill as the conditions see it: its harvest (event 3) and spawn (event 7), its hits (event 1, in order; a spot's own event 11), the reserve of the hunt it
     /// happened in, and, when asked for, whether a hit was not permitted, the score, its trophy event (22; {} when it has none) and whether the player was in a place the game names.
@@ -164,13 +164,13 @@ public sealed partial class State
     /// <summary>How many events of the sequence a test asks for this one ends. Of the harvests (a clue: the clues) of its hunt after the event `after` that meet the rule's other conditions (its
     /// species, gender and tests), this one included: `Within` counts those received at most `Max` seconds before it, `Each` those that lead to it each at most `Max`
     /// seconds after the one before, `SameShot` those whose killing hit has its killing hit's `shot_id`, `Different` the animals of the clues received at most `Max` seconds before it.
-    /// A window gets 10 seconds of grace; an event with no time (before schema 14) is within none. An objective that asks for a harvest (`rule.Asks`) counts no harvest another member picked up: it is the picker's (#1124).</summary>
+    /// A window gets 10 seconds of grace; an event with no time (before schema 14) is within none. An earlier harvest counts only when its hand counts for the objective (<see cref="Counts"/>): a mission's objective counts no harvest another member picked up (#2000).</summary>
     static int Sequenced(Test t, Kill k, long after, Rule rule)
     {
         var steps = k.Steps(after, t.Across);
         if (steps.LastOrDefault() is not { } self || self.Id != k.Id)
             return 0;
-        var such = steps.Where(s => s.Id == k.Id || !(rule.Asks && s.Picked) && Such(rule, s.Kill, after)).ToList();
+        var such = steps.Where(s => s.Id == k.Id || Counts(rule, s.Hand) && Such(rule, s.Kill, after)).ToList();
         bool InWindow(Step s) => double.IsPositiveInfinity(t.Max) || s.Ts >= self.Ts - t.Max - Grace;
         static double? ShotOf(Kill x) => NumOf(x.Hits.Value.LastOrDefault(), "shot_id");
         switch (t.Check)
@@ -268,11 +268,11 @@ public sealed partial class State
     /// server received it, its kill and its hunt.
     /// ponytail: each event of a hunt reloads the hunt's earlier ones (quadratic in a hunt's harvests, only for an objective with a sequence; across hunts, in the mission's), a per-hunt cache if a replay gets slow.</summary>
     List<Step> StepsOf(Db con, long ev, long eventId, long after, bool across) =>
-        [.. con.Rows("SELECT id, body, ts, COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < events.id ORDER BY id DESC LIMIT 1), 0), picked FROM events"
-            + " WHERE account_id = $a AND event = ?1 AND id <= ?2 AND id > ?3 AND id > " + (across ? "0" : HuntFrom) + " ORDER BY id", ev, eventId, after).Select(r =>
+        [.. con.Rows("SELECT id, body, ts, COALESCE((SELECT first_event FROM expeditions WHERE account_id = $a AND COALESCE(first_event, 0) < events.id ORDER BY id DESC LIMIT 1), 0), picked, hand FROM events"
+            + " WHERE account_id = $a AND event = ?1 AND id <= ?2 AND id > ?3 AND id > " + (across ? "0" : HuntFrom) + " AND " + UnflaggedEvent + " ORDER BY id", ev, eventId, after).Select(r =>  // a flagged harvest is no step
         {
             var (id, e) = ((long)r[0], Parse(r[1]));
-            return new Step(id, r[2] as double?, ev == 3 ? KillOf(con, e, id) : ev == 11 ? SpotOf(con, e, id, SpawnBefore(con, e["individual"], id)) : ClueOf(con, id, e, SpawnBefore(con, e["individual"], id)), (long)r[3], r[4] is 1L);
+            return new Step(id, r[2] as double?, ev == 3 ? KillOf(con, e, id) : ev == 11 ? SpotOf(con, e, id, SpawnBefore(con, e["individual"], id)) : ClueOf(con, id, e, SpawnBefore(con, e["individual"], id)), (long)r[3], HandOf(r[4], r[5]));
         })];
 
     /// <summary>The kinds of clue a title names; `Other` (rooting, water bubbles) no title names, and only a trail takes it.</summary>
@@ -472,7 +472,7 @@ public sealed partial class State
         public static readonly Regex MaleWord = new(@"\b(?:" + string.Join('|', Male) + @")\b", Rx), FemaleWord = new(@"\b(?:" + string.Join('|', Female) + @")\b", Rx);
 
         // The coat of an animal is its spawn's (event 7) `texture`. The name of each id, in id order, is the game's own English name of that coat, as its trophy and its harvest
-        // show it (several ids share a name: `Common`, `Dark`, `Piebald`, `Chocolate`, `Albino`); the ids from 77 on are coats of the Halloween 2026 event that the game names nowhere.
+        // show it (several ids share a name: `Common`, `Dark`, `Piebald`, `Chocolate`, `Albino`); the ids from 77 to 82 are coats of the Halloween 2026 event that the game names nowhere; 83 to 111 are coats the community server's own content adds, named as it names them (none is a Halloween coat; 91 and 93 are unused).
         public static readonly string[] CoatNames =
         [
             "common", "common", "albino", "common", "melanistic", "piebald", "blonde", "chocolate", "cinnamon", "glacier", "gold", "silver tipped", "grey", "cross", "mythical",
@@ -481,17 +481,29 @@ public sealed partial class State
             "belted", "common", "abraxis", "caerbannog", "whiro", "sabbatic", "izuna", "ghostaroo", "pale", "camo", "gangsta", "russet", "candy", "monster", "skinless", "hiiden hirvi",
             "mummy hybrid", "cyborg", "pumpkin", "reptile", "blocky normal", "blocky no cream", "blocky normal", "blocky all cream", "blocky badly stirred", "wendigo", "gyuki",
             "eikthyrnir", "anukite", "nanuq", "mahaha", "tulikettu", "jiibayaabooz", "black shuck", "dryad", "orange shuck",
+            "coat 77", "coat 78", "coat 79", "coat 80", "coat 81", "coat 82",  // the Halloween coats with no name: the id is the index, as `MissionRules.CoatName` writes them
+            "midnight", "nordic", "frost", "royal", "hearth", "evergreen", "solstice", "clarice", "coat 91", "rime", "coat 93", "snowy spruce",
+            "leucistic red-nose", "albino red-nose", "piebald red-nose", "grey hearth", "grey evergreen", "grey solstice", "cross hearth", "cross evergreen", "cross solstice",
+            "silver tipped hearth", "silver tipped evergreen", "silver tipped solstice", "albino hearth", "albino evergreen", "grey yule cat", "melanistic yule cat", "albino yule cat",
         ];
 
         // the words for a coat that the names lack: `blue` is the game's short name of `Common Blue` (the snow goose's blue phase, its only coat of that name); `halloween` is any coat
         // the game's Halloween 2026 event gives an animal (each species there has its own, and no animal has one of them outside the event), and also an animal its hunt's event possesses
         // without one (<see cref="Kill.Possessed"/>)
         public static readonly long[] Halloween = [43, 44, 45, 46, 47, 48, 54, 55, 56, 57, 58, 59, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82];
-        static readonly (string Word, long[] Ids)[] CoatWords = [("blue", [23]), ("halloween", Halloween)];
+        static readonly (string Word, long[] Ids)[] CoatWords = [("blue", [23]), ("halloween", Halloween), ("hearth", [87, 98, 101, 104, 107]), ("evergreen", [88, 99, 102, 105, 108]), ("solstice", [89, 100, 103, 106])];
 
-        // a species' coats that the titles tell apart and the game does not: the Grey Wolf's (36) four common coats are all `Common`; by their colour 0 is grey (the title's
-        // `common`), 1 and 42 (black and tan) dark and 3 brown
-        static readonly Dictionary<long, (string Word, long[] Ids)[]> SpeciesCoats = new() { [36] = [("common", [0]), ("dark", [1, 42]), ("brown", [3])] };
+        // a species' own meaning of a coat word, before the global names: the Grey Wolf's (36) four common coats are all `Common`; by their colour 0 is grey (the title's
+        // `common`), 1 and 42 (black and tan) dark and 3 brown; the red fox (14), the reindeer (18) and the lynx (49) name a rare type (`grey`, `albino` ...) together with the
+        // Christmas looks of that rare type (content v19), as the Grey Hearth fox is a Grey one
+        static readonly Dictionary<long, (string Word, long[] Ids)[]> SpeciesCoats = new()
+        {
+            [36] = [("common", [0]), ("dark", [1, 42]), ("brown", [3])],
+            // a rare animal wearing a Christmas look (content v19) is still its rare type: a Grey Hearth fox is a Grey red fox, a red-nosed Albino reindeer bull an Albino reindeer
+            [14] = [("grey", [12, 98, 99, 100]), ("cross", [13, 101, 102, 103]), ("silver tipped", [11, 104, 105, 106]), ("albino", [2, 107, 108])],
+            [18] = [("albino", [2, 96]), ("piebald", [5, 97]), ("leucistic", [16, 95])],
+            [49] = [("grey", [12, 109]), ("melanistic", [4, 110]), ("albino", [2, 111])],
+        };
 
         static readonly string CoatAlternatives = string.Join('|', CoatNames.Concat(CoatWords.Select(c => c.Word)).Concat(SpeciesCoats.Values.SelectMany(v => v.Select(c => c.Word)))
             .Distinct().OrderByDescending(w => w.Length).Select(Regex.Escape));  // the longest first: "dark red" before "dark"
@@ -1109,7 +1121,7 @@ public sealed partial class State
 
     /// <summary>The coverage report of the catalogue's missions: how many objectives the server understands (its kind, species, gender and conditions), how many it does not,
     /// and the objectives it does not, with their mission ids (those objectives are never met); with `rules` every objective's rule in words (<see cref="RuleLines"/>), then the warnings (<see cref="RuleWarnings"/>) when there are any.
-    /// The `coverage` command prints it.</summary>
+    /// With daily templates in the facts file it also counts those the server reads. The `coverage` command prints it.</summary>
     public IEnumerable<string> MissionCoverage(bool rules = false)
     {
         if (missions.Count == 0)
@@ -1124,11 +1136,15 @@ public sealed partial class State
         yield return $"missions: {missions.Count}, objectives: {all.Count}";
         yield return $"understood: {all.Count - not.Count}, not understood: {not.Count} (never met until a version reads them)";
         yield return $"missions fully readable: {missions.Count - not.Select(x => x.Mission).Distinct().Count()} of {missions.Count}";
+        if (facts.DailyTemplates.Length > 0)
+            yield return $"daily templates read: {dailies.Count} of {facts.DailyTemplates.Length} (an event's: {dailies.Count(d => d.Template.Event is not null)} of {facts.DailyTemplates.Count(t => t.Event is not null)})";
         yield return "understood by kind: " + string.Join(", ", byKind);
         yield return "conditions read: " + string.Join(", ", all.SelectMany(x => x.Objective.Rule.Tests ?? []).GroupBy(t => t.Check).OrderBy(g => g.Key).Select(g => $"{g.Key} {g.Count()}"));
         yield return "not understood: of a kind the server does not read " + not.Count(x => x.Objective.Rule.Kind == Kind.Other) + ", with a condition it does not read " + not.Count(x => x.Objective.Rule.Kind != Kind.Other);
         if (overridden.Count > 0)
             yield return $"objectives overridden by {MissionRulesFile}: {overridden.Count}";
+        foreach (var m in missions.Values.Where(m => m.FinishAll).OrderBy(m => m.Id))
+            yield return $"mission {m.Id} finishes every open objective an event meets (finish_all in {MissionRulesFile})";
         foreach (var (mission, objective) in overridden.Order())
             yield return $"mission {mission} objective {objective} (override): {missions[mission].Objectives.First(o => o.Id == objective).Title}";
         if (placesNamedAnimals)

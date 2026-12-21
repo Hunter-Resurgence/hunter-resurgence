@@ -183,7 +183,7 @@ public class DailyMissionTests : StateTestBase
     }
 
     // the events of a hunt that a server without daily missions stored, then the server restarted with them: the account starts by itself in the running hunt
-    JsonNode HuntBeforeTheStart(string db, DateOnly day, bool ended = false, Facts? facts = null, JsonNode[]? events = null, int silent = 0)
+    JsonNode HuntBeforeTheStart(string db, DateOnly day, bool ended = false, Facts? facts = null, JsonNode[]? events = null, int silent = 0, bool ready = false)
     {
         var old = New(db, facts: Facts.Parse("""{"format": 1, "reserves": [{"id": 2, "name": "Test Reserve", "species": [1]}, {"id": 1, "name": "Alpha Reserve", "species": [1, 56]}]}"""));
         On(day, old);
@@ -200,6 +200,8 @@ public class DailyMissionTests : StateTestBase
             At(D0, 43200 + silent);  // the hunt's heartbeats stopped that long before the account's first contact
         else
             On(D0);
+        if (ready)
+            state.MarkReady();  // the server just started (#2114)
         return Calendar();
     }
 
@@ -249,6 +251,16 @@ public class DailyMissionTests : StateTestBase
         HuntBeforeTheStart("f.db", D0, silent: 300);  // a crashed hunt keeps no end: 300 s of silence is over HEARTBEAT_TIMEOUT
         Hb(SpotOf());
         Assert.Equal(0, Days("1"));
+    }
+
+    [Fact]
+    public void TestAHuntSilentOverTheServersDowntimeIsStillRunningWhenTheAccountStartsRightAfterTheStart()
+    {
+        HuntBeforeTheStart("k.db", D0, silent: 300, ready: true);  // 300 s of silence, but the server was down for it
+        var before = Gm();
+        Assert.Equal(0, Days("1"));
+        Assert.NotNull(Update(Hb(SpotOf()), 17));  // the hunt's events of today count at the next event, as in a running hunt
+        Assert.Equal((1, before + 100), (Days("1"), Gm()));
     }
 
     [Fact]
@@ -366,6 +378,20 @@ public class DailyMissionTests : StateTestBase
         On(D0.AddDays(1));
         var days = Calendar()["calendar"]!.AsArray();
         Eq("[100, 200, 200, 1000, 100, 100, 100]", new JsonArray(days.Select(d => d!["rewards"]![0]!["amount"]!.DeepClone()).ToArray()));  // day 1 is past, day 2 is today, the medium day 4 pays 500 x2; the period ends at noon of D0+3, so the days from the 5th start after it
+    }
+
+    [Fact]
+    public void TestADailiesOnlyPeriodDoublesADailyAndItsPageButNotAMission()
+    {
+        var noon = state.Clock();
+        state.SetMissionBonuses([new(2, noon - 60, noon + 3 * 86400, DailiesOnly: true)]);
+        state.DailyActivate(ME);
+        var before = Gm();
+        Hb(Easy());
+        Assert.Equal(before + 200, Gm());
+        var amounts = Calendar()["calendar"]!.AsArray().Select(d => (long)d!["rewards"]![0]!["amount"]!).ToArray();
+        Assert.Equal([100, 200, 200, 1000], amounts[..4]);  // day 1 is done (paid 200, shown as catalogued), the days to come show the doubled amount
+        Assert.Equal(1, state.MissionAt(noon).Multiplier);
     }
 
     [Fact]

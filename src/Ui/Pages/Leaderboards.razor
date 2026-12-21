@@ -15,6 +15,10 @@
 {
     <SignInRequired />
 }
+else if (failed && waiting)
+{
+    <p class="info" id="read-wait" role="status">@L["Prof.ReadWait"]</p>
+}
 else if (failed)
 {
     <p class="norank" role="alert">@L["Board.LoadFailed"]</p>
@@ -148,7 +152,7 @@ else
     int? id;
     int page = 1, pages = 1, season, current;
     /// <summary>The board is read: <see cref="loaded"/>, or <see cref="failed"/> when the server did not answer (the empty text is for a board it answered as empty); <see cref="signedOut"/>: the boards are for signed-in players only.</summary>
-    bool loaded, failed, signedOut;
+    bool loaded, failed, waiting, signedOut;
 
     /// <summary>What follows /leaderboards/: the board (score, range, hunterscore, halloffame, lanebandit, bustthrough, antlers/single, antlers/double, or hunting: the server-wide hunting statistics), then a species or antler id, then a page.</summary>
     [Parameter] public string? Path { get; set; }
@@ -219,7 +223,7 @@ else
             }
             loaded = true;
         }
-        catch (BoardUnavailableException) { failed = true; }
+        catch (BoardUnavailableException e) { (failed, waiting) = (true, e.Paused); }  // refused for reading too much: "wait", no retry button
     }
 
     static (IReadOnlyList<Ranked>, int, int, IReadOnlyList<Ranked>) Unpack(Page<Ranked> p) => (p.Rows, p.Number, p.Pages, p.Around ?? []);

@@ -74,6 +74,7 @@ public sealed class ServerLeaderboardsService(HttpClient http, ServerCookie cook
             using var response = await http.SendAsync(request);
             if (response.IsSuccessStatusCode) return await response.Content.ReadFromJsonAsync<T>();
             if (response.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.NotFound) return null;
+            if (response.StatusCode == System.Net.HttpStatusCode.TooManyRequests && !mine) throw new BoardUnavailableException("reads paused (429)") { Paused = true };
             throw new HttpRequestException($"the server answered {(int)response.StatusCode}");
         }
         catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)

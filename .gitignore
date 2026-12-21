@@ -28,3 +28,6 @@ server/*/data/
 server/*/recordings/
 server/*/mirror/
 server/*/variants.json
+
+# hr_core build output (native/)
+native/target/

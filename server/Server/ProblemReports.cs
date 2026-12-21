@@ -19,7 +19,7 @@ public sealed class ProblemReports(State state, string dataDir)
     /// <summary>Called with the account, handle, reference, trigger and size in bytes when a new report is kept (the server sets it to <see cref="Alerts.ProblemReport"/> on the review webhook).</summary>
     public Action<long, string, string, string, long> Alert { get; init; } = (_, _, _, _, _) => { };
     /// <summary>A report is refused (507) when the data disk would have less than this free after it (the setting `upload_min_free_bytes`).</summary>
-    public long MinFreeBytes { get; init; } = Uploads.MinFreeBytesDefault;
+    public long MinFreeBytes { get; set; } = Uploads.MinFreeBytesDefault;
     /// <summary>Free bytes of the data disk; a test replaces it.</summary>
     public Func<long> FreeBytes { get; init; } = () => new DriveInfo(Path.GetFullPath(dataDir)).AvailableFreeSpace;
 
@@ -52,14 +52,15 @@ public sealed class ProblemReports(State state, string dataDir)
             .Select(x => new Item(Path.GetFileNameWithoutExtension(x.File), account, null, x.Meta!.Value.Ts, x.Meta.Value.Trigger, x.Meta.Value.Size));
 
     /// <summary>Start a report of `account` (size: the declared body size, null when unknown), refusing it when the trigger is none of ours, the body is over 6 MiB, one is
-    /// in flight already, the account sent 10 in the last 24 h, or the disk is low. Null: go on, and call <see cref="End"/> when done.</summary>
+    /// in flight already, the account sent 10 in the last 24 h (manual ones and automatic ones are counted apart, so reports sent by themselves never refuse the player's own),
+    /// or the disk is low. Null: go on, and call <see cref="End"/> when done.</summary>
     public UploadOutcome? Begin(long account, string trigger, long? size, long now)
     {
         if (!Triggers.Contains(trigger)) return new(400, "invalid", "Unknown trigger.");
         if (size > MaxBytes) return TooLarge;
         if (!inFlight.TryAdd(account, 0)) return new(429, "busy", "A report of yours is already being received.");
         UploadOutcome? refused =
-            Of(account).Count(i => i.Ts > now - 86400) >= PerDay ? new(429, "quota", $"You sent {PerDay} problem reports in the last 24 hours. Try again later.")
+            Of(account).Count(i => i.Ts > now - 86400 && (i.Trigger == "manual") == (trigger == "manual")) >= PerDay ? new(429, "quota", $"You sent {PerDay} problem reports in the last 24 hours. Try again later.")
             : FreeBytes() - (size ?? MaxBytes) < MinFreeBytes ? new(507, "paused", "The server takes no reports for now, try again later.")
             : null;
         if (refused is not null) End(account);
@@ -114,7 +115,7 @@ public sealed class ProblemReports(State state, string dataDir)
         Reference.Match(reference) is { Success: true } m && long.TryParse(m.Groups[1].Value, out var account)
         && Path.Combine(Dir(account), reference + ".zip") is var zip && File.Exists(zip) ? zip : null;
 
-    /// <summary>Delete the reports older than 30 days (a zip without its note is aged by its file time).</summary>
+    /// <summary>Delete the reports older than 30 days (a zip without its note is aged by its file time), except those of an account that is banned or held now (not a lock alone).</summary>
     public void Purge(long now)
     {
         var root = Path.Combine(dataDir, "reports");
@@ -124,7 +125,7 @@ public sealed class ProblemReports(State state, string dataDir)
             foreach (var report in Directory.EnumerateFiles(dir).GroupBy(f => Path.ChangeExtension(f, null)))
             {
                 var ts = Sidecar(report.Key + ".json")?.Ts ?? new DateTimeOffset(File.GetLastWriteTimeUtc(report.First())).ToUnixTimeSeconds();
-                if (ts < now - KeepDays * 86400L)
+                if (ts < now - KeepDays * 86400L && !(long.TryParse(Path.GetFileName(dir), out var account) && state.Store.ReportsKept(account)))
                     foreach (var f in report) File.Delete(f);
             }
             if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);

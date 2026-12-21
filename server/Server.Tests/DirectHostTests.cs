@@ -194,7 +194,7 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
             var beat = await Fetch(host, "POST", ProtocolLiterals.WebRpcBase + "/heartbeat", client, Json("""{"events": [{"event": 4, "hash": 5, "photo_type": 2}]}"""));
             var url = new Uri((string)JsonNode.Parse(beat.Body)!["updates"]!.AsArray().Single(u => u!["url"] is not null)!["url"]!);
             Assert.Equal(host, url.Host);
-            var upload = await Fetch(host, "POST", url.PathAndQuery, client, [0xff, 0xd8, 0, 1]);
+            var upload = await Fetch(host, "POST", url.PathAndQuery, client, Fixtures.PhotoJpeg());
             var photo = await Fetch(host, "GET", new Uri((string)JsonNode.Parse(upload.Body)!["mediaLink"]!).AbsolutePath);
             return [connect, beat, upload, photo];
         }
@@ -203,7 +203,7 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
         Assert.Equal($"https://{Direct}/photos/{Account}/avatar.jpg", (string?)JsonNode.Parse(directHunt[0].Body)!["account"]!["avatar_url"]);  // the imported avatar's stored link
         for (var i = 0; i < canonicalHunt.Length; i++)
             SameButNamed(canonicalHunt[i], directHunt[i], names: i < 3);
-        Assert.Equal([0xff, 0xd8, 0, 1], directHunt[3].Body);
+        Assert.Equal(Fixtures.PhotoJpeg(), directHunt[3].Body);
     }
 
     // run by DirectHostConsoleTests: the lines are the server's, written on its own threads
@@ -402,6 +402,45 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestAnEditOfSettingsJsonReachesTheNextRequestAndAHostKeepsItsValueUntilARestart()
+    {
+        var file = Path.Combine(tmp, "settings.json");
+        void Write(string json)
+        {
+            var o = (JsonObject)cfg.DeepClone();
+            foreach (var (key, value) in JsonNode.Parse(json)!.AsObject().ToList()) o[key] = value?.DeepClone();
+            File.WriteAllText(file, SettingsJson(o.ToJsonString()));
+        }
+        Write("{}");
+        var log = new List<string>();
+        var watch = new GmBonusWatch(state, file, Settings.Load(file), game) { Log = log.Add };
+        // images_dir and avatar_uploads_dir: read from the game's settings at each request, like game_build and the webhooks (Alerts read game.Cfg when they send)
+        var (images, uploads) = (Path.Combine(tmp, "images2"), Path.Combine(tmp, "uploads2"));
+        Directory.CreateDirectory(Path.Combine(uploads, "242"));
+        Directory.CreateDirectory(images);
+        byte[] other = [.. Picture, 1], jpeg = [255, 216, 255, 1];
+        File.WriteAllBytes(Path.Combine(images, $"avatar-{Avatar}.png"), other);
+        File.WriteAllBytes(Path.Combine(uploads, "242", "77.jpg"), jpeg);
+        Write($$"""{"game_build": 4242, "upload_account_files": 3, "link_discord": "https://discord.test/invite", "web_host": "elsewhere.test", "images_dir": {{JsonValue.Create(images).ToJsonString()}}, "avatar_uploads_dir": {{JsonValue.Create(uploads).ToJsonString()}}}""");
+        watch.Check();
+        Assert.Equal(other, (await Fetch(Canonical, "GET", $"/media/avatar/256/{Avatar}.png")).Body);
+        Assert.Equal(jpeg, (await Fetch(Canonical, "GET", "/media/avatar/uploads/thumb/242x242/77.jpg")).Body);
+        Assert.Equal("""{"build": 4242}""", (await Fetch("web.test", "GET", "/stats/game")).Text);  // read from the game's settings at each request
+        Assert.Equal(3, ((Uploads)server.Services.GetService(typeof(Uploads))!).AccountFiles);  // set again from the new settings
+        Assert.Equal("https://discord.test/invite", (string?)game.Cfg["link_discord"]);
+        Assert.Equal("web.test", (string?)game.Cfg["web_host"]);  // a host only a restart takes
+        Assert.Contains("web_host: changed, needs a restart", log);
+        Assert.Contains($"game_build: changed, read from {file}", log);
+        Assert.Contains("4242", state.SettingsStart);  // the settings version a kill records: the values in force
+        Assert.DoesNotContain("elsewhere.test", state.SettingsStart);
+
+        var pages = game.PageTexts;
+        Write($$"""{"page_texts_dir": {{JsonValue.Create(images).ToJsonString()}}}""");
+        watch.Check();
+        Assert.NotSame(pages, game.PageTexts);  // the in-game page's texts: read from the game at each request
+    }
+
+    [Fact]
     public async Task TestStatsGameAnnouncesTheDirectHostWhileTheSwitchIsOn()
     {
         async Task<string> Stats() => (await Fetch("web.test", "GET", "/stats/game")).Text;
@@ -413,8 +452,8 @@ public class DirectHostTests : StateTestBase, IAsyncLifetime
         // flipped at run time by an edit of settings.json
         var file = Path.Combine(tmp, "settings.json");
         var log = new List<string>();
-        var watch = new GmBonusWatch(state, file, null, directHost: Direct) { Log = log.Add };
-        File.WriteAllText(file, $$"""{"game_direct_host": "{{Direct}}", "game_direct": false}""");
+        var watch = new GmBonusWatch(state, file) { Log = log.Add };
+        File.WriteAllText(file, SettingsJson($$"""{"game_direct_host": "{{Direct}}", "game_direct": false}"""));
         watch.Check();
         Assert.Equal("""{"build": null}""", await Stats());
         Assert.Equal($"game_direct: direct mode off, read from {file}", Assert.Single(log));

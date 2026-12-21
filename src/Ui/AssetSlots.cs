@@ -88,7 +88,7 @@ public static class AssetSlots
 
     static async Task<IEnumerable<string>> CompetitionHeroes(AssetSources s)
     {
-        List<int> ids = [.. (await s.Competitions.UpcomingAsync(null)).Select(c => c.Id), .. (await s.Competitions.LeagueAsync()).Select(c => c.Id)];
+        List<long> ids = [.. (await s.Competitions.UpcomingAsync(null)).Select(c => c.Id), .. (await s.Competitions.LeagueAsync()).Select(c => c.Id)];
         for (int p = 1, pages = 1; p <= pages; p++)
         {
             var page = await s.Competitions.PreviousAsync(p);
@@ -118,7 +118,7 @@ public static class AssetSlots
             [.. Enum.GetNames<MarkerKind>().Select(k => "marker-" + k.ToLowerInvariant()).SelectMany(k => new[] { k, k + "-active" })])),  // -active is optional (docs/images.md)
         new("avatar-", "avatars", "60x60", "Settings, everywhere a player is drawn", async s => (await s.Account.AvatarsAsync()).Where(a => a.Id.StartsWith("avatar-", StringComparison.Ordinal)).Select(a => a.Id)),
         new("video-", "help", "185x138", "Help, VideoModal", async s => (await s.Help.TutorialsAsync()).SelectMany(t => t.Videos).Select(v => "video-" + v.Id)),
-        new("competition-hero-", "competitions", "980x340", "CompetitionView", MockOnly(CompetitionHeroes)),  // the live site sends /competitions to the feed
+        new("competition-hero-", "competitions", "980x340", "CompetitionView", MockOnly(CompetitionHeroes)),  // the server's competitions have no hero picture
         new("competition-", "competitions", "45x45", "CompetitionTable", MockOnly(Values("competition-", "board", "weight"))),
         new("em-pack-", "bank", "100x80", "BankModal", MockOnly(async s => (await s.Bank.CatalogAsync()).EmPacks.Select(p => "em-pack-" + p.Ems))),
         new("membership-", "bank", "100x70", "BankModal", MockOnly(Values("membership-", "starter", "special", "basic"))),
@@ -144,7 +144,9 @@ public static class AssetSlots
         new("dog-trophy-ribbon-", "dogs", "64x64", "DogsTab"),
         new("antler-diagram-", "score sheet", "380x220", "SheetTab"),
         new("antler-guide-", "score sheet", "560x460", "SheetTab"),
-        new("event-", "events", "1220x220", "ShellLayout (banner), EventModal (background)"),  // event-<name>-banner and -background; the running event's are listed in Literals
+        new("event-christmas-present-", "events", "128x128", "EventModal", Values("event-christmas-present-", "red", "green", "blue", "silver", "purple", "golden")),  // drawn at 48 x 48; the colours of `presents.types`
+        new("event-christmas-animal-", "events", "256x256", "EventModal", Values("event-christmas-animal-", "reindeer", "clarice", "fox-hearth", "fox-evergreen", "fox-solstice", "yule-cat", "moose", "moose-rime", "roe", "roe-snowy-spruce")),  // drawn at 128 x 128; the keys are the facts' `events.christmas.animals`
+        new("event-", "events", "1220x220", "ShellLayout (banner), EventModal (background)"),  // event-<name>-banner and -background (and -scene, 1920x1080, the full-screen window's scene: the background without a file); the running event's are listed in Literals
     ];
 
     /// <summary>Whether <paramref name="name"/>, a literal of a .razor slot name, is a fixed key or the start of a pattern (a trailing '-' does not matter: <c>$"x-{y}"</c> and <c>"x" + "-" + y</c>).</summary>

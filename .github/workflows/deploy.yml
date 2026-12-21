@@ -45,6 +45,11 @@ jobs:
           else echo "::notice::DEPLOY_HOST, DEPLOY_USER or DEPLOY_KEY is not set: nothing deployed"; fi
       - if: steps.secrets.outputs.ok
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
+          buildkitd-config-inline: |
+            [registry."docker.io"]
+              mirrors = ["mirror.gcr.io"]
       # the layers come from the cache ci wrote on main for this same commit (.github/actions/build-image): nothing is rebuilt
       # The punch-through image is tagged with the last commit that changed server/natpt (its whole build context), not with the deployed commit: a later deploy finds the tag in GHCR,
       # builds and pushes nothing, and compose leaves the running natpt container alone, so the punch-through sessions survive it (docs/deploy.md). Building it again would not do: the

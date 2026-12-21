@@ -13,18 +13,14 @@ public static class Install
     public const long LocalUserId = 1;
     public const string LocalHandle = "hunter";
 
-    static JsonArray? ArchiveJson(string installDir, string name)
+    public static JsonArray? ArchiveJson(string installDir, string name)
     {
         var rec = ArcList.Find(name, ArcList.ArchiveIndex(installDir));
         return rec is null ? null : JsonNode.Parse(ArcList.ReadEntry(rec)) as JsonArray;
     }
 
-    /// <summary>The item definitions the game keeps in its archives (item.json); empty when the install has none.</summary>
-    public static JsonArray ItemDefinitions(string installDir) => ArchiveJson(installDir, "item.json") ?? [];
-
-    /// <summary>The collectable definitions the game keeps in its archives (collectable.json: `id`, `cat`, `score: {min, max}`) by id; empty when the install has none.</summary>
-    public static Dictionary<long, JsonObject> CollectableDefinitions(string installDir) =>
-        (ArchiveJson(installDir, "collectable.json") ?? []).OfType<JsonObject>().Where(d => d["id"] is JsonValue).ToDictionary(d => Py.L(d["id"]), d => d);
+    /// <summary>The item definitions the game keeps in its archives (item.json): its names and texts, and the facts file's ids and numbers (<see cref="Facts.ItemDefinitions"/>); empty when the install has none.</summary>
+    public static JsonArray ItemDefinitions(string installDir) => Facts.Default.ItemDefinitions(ArchiveJson(installDir, "item.json") ?? []);
 
     /// <summary>`species`, `items`, `reserves` and `locations` of the application catalogue (what State reads of
     /// Application/application): species and items from the install's archives, reserves and start positions from the

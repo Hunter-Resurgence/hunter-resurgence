@@ -44,7 +44,7 @@ public class GameSettingsServiceTests
         using var reporter = new ProbeProcess("WerFault");
         using var held = client.Start();
         using var window = reporter.Start($"-p {held.Id}");
-        var (svc, prefs, saves, o) = Make(temp.Path, Config(client.Exe), e => GameFiles.ClientBlocks(e, reporterAge: TimeSpan.Zero));
+        var (svc, prefs, saves, o) = Make(temp.Path, Config(client.Exe), e => GameFiles.ClientBlocks(e, reporterAge: TimeSpan.Zero, own: [held.Id]));
 
         Assert.True((await svc.SaveAsync(o with { Scene = 3 })).Ok);
 

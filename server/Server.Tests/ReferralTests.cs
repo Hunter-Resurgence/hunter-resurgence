@@ -1024,12 +1024,12 @@ public class ReferralTests : StateTestBase
     [Fact]
     public void TheSettingsAreReadAgainWithoutARestartAndAWrongOneChangesNothing()
     {
-        File.WriteAllText(SettingsFile, "{}");
+        File.WriteAllText(SettingsFile, SettingsJson("{}"));
         var watch = new GmBonusWatch(state, SettingsFile, null) { Log = log.Add };
         var (a, b, c, d) = (Account("alice"), Account("bob"), Account("carol"), Account("dave"));
         void Write(string json)
         {
-            File.WriteAllText(SettingsFile, json);
+            File.WriteAllText(SettingsFile, SettingsJson(json));
             File.SetLastWriteTimeUtc(SettingsFile, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
         }
 
@@ -1044,7 +1044,7 @@ public class ReferralTests : StateTestBase
         Write("""{"referral": {"recruit_reward": {"gm": 10}, "weekly_cap": 0}}""");
         watch.Check();
         Assert.Single(log);
-        Assert.Contains("referral: not applied, the referral settings in force stay: referral.weekly_cap", log[0]);
+        Assert.Contains("settings: not applied, every setting in force stays: referral.weekly_cap", log[0]);
         gm = Gm(c);
         Recruit(c, a);
         Assert.Equal(gm + 10, Gm(c));  // the reward in force stays
@@ -1264,6 +1264,42 @@ public class ReferralTests : StateTestBase
         Assert.True((bool)Status(a)["recruits"]![0]!["qualified"]!);  // his recruit is still brought up to date
         Assert.Equal(["paid 0"], state.PayReferralMilestones(apply: true));
         Assert.Equal(gm, Gm(a));
+    }
+
+    [Fact]
+    public void ALockedRecruiterIsPaidNothingAndAfterTheUnlockOnlyThePayCommandPaysHim()
+    {
+        Referral("""{"tiers": [{"recruits": 1, "reward": {"gm": 100}}]}""");
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);
+        var gm = Gm(a);
+        Assert.Equal(200, Locks.LockAccount(state, "alice", null).Status);
+        Qualify(b);
+        Assert.Equal(gm, Gm(a));
+        Assert.Equal(["paid 0"], state.PayReferralMilestones(apply: true));
+        Assert.Equal(gm, Gm(a));
+
+        Assert.Equal(200, Locks.UnlockAccount(state, "alice").Status);
+        state.PayReferralMilestones(apply: true);
+        Assert.Equal(gm + 100, Gm(a));
+    }
+
+    [Fact]
+    public void AWelcomeRewardSkippedWhileTheRecruitIsLockedIsPaidAfterTheUnlockByPayWelcome()
+    {
+        var (a, b) = (Account("alice"), Account("bob"));
+        Recruit(b, a);  // entered while the reward was unset: no welcome_ts
+        Referral("""{"recruit_reward": {"gm": 7}}""");
+        var gm = Gm(b);
+        Assert.Equal(200, Locks.LockAccount(state, "bob", null).Status);
+        Assert.Equal(["dry run: 0 to pay; add --apply to pay"], state.PayWelcomeRewards(apply: false));  // skipped while locked
+        Assert.Equal(["paid 0"], state.PayWelcomeRewards(apply: true));
+        Assert.Equal(gm, Gm(b));
+
+        Assert.Equal(200, Locks.UnlockAccount(state, "bob").Status);
+        Assert.Contains("bob: would pay 7 gm$", state.PayWelcomeRewards(apply: false)[0]);  // the entry is still unpaid and now payable
+        Assert.Equal("paid 1", state.PayWelcomeRewards(apply: true)[^1]);
+        Assert.Equal(gm + 7, Gm(b));
     }
 
     [Fact]

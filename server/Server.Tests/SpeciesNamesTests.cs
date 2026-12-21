@@ -41,7 +41,7 @@ public class SpeciesNamesTests : StateTestBase
         events[^1]["extended_species"] = 101;
         state.HeartbeatReply(Hunter, Events(events));
         var update = Reply(state.HeartbeatReply(Hunter, Events(O("""{"event": 4, "hash": 1, "photo_type": 2, "individual": 71}"""))))["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!;
-        Assert.Equal(200, state.UploadReply(Hunter, new Uri((string)update["url"]!).Query.TrimStart('?'), [1, 2]).Status);
+        Assert.Equal(200, state.UploadReply(Hunter, new Uri((string)update["url"]!).Query.TrimStart('?'), PhotoJpeg()).Status);
         Assert.Equal("Test Deer (Non-Typical)", (string)Reply(state.ExpeditionReply(Hunter, "{}"u8.ToArray()))["kills"]![0]!["speciesName"]!);  // the harvest page
         Assert.Equal("Test Deer (Non-Typical)", (string)state.PublicHunt(Hunter, null)!["kills"]![0]!["species"]!);
         Assert.Equal("Test Deer (Non-Typical)", (string)Reply(state.GalleryListReply(Hunter, [])!)["photos"]![0]!["animal"]!);

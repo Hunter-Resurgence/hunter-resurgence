@@ -106,8 +106,8 @@ public sealed class LiveSiteTests : UiContext
         Assert.Empty(cut.FindAll("li[aria-disabled=true]"));  // every entry works
 
         var page = Render<Settings>();
-        Assert.Equal(["Avatar", "Name", "Multiplayer bans", "Profile settings"], page.FindAll("nav.menu li a").Select(a => a.TextContent.Trim()));  // the four that work
-        Assert.Equal(["/settings", "/settings/name", "/settings/bans", "/settings/profile"], page.FindAll("nav.menu li a").Select(a => a.GetAttribute("href")));
+        Assert.Equal(["Avatar", "Name", "Multiplayer bans", "Profile settings", "Signed-in devices"], page.FindAll("nav.menu li a").Select(a => a.TextContent.Trim()));  // the five that work
+        Assert.Equal(["/settings", "/settings/name", "/settings/bans", "/settings/profile", "/settings/devices"], page.FindAll("nav.menu li a").Select(a => a.GetAttribute("href")));
         Assert.Equal(["Account email", "Language & time zone", "Purchase History", "Steam settings"], page.FindAll("nav.menu li[aria-disabled=true] > span:not(.sr)").Select(s => s.TextContent.Trim()));
         Assert.DoesNotContain("Facebook", page.Markup);
     }
@@ -197,6 +197,17 @@ public sealed class LiveSiteTests : UiContext
         Assert.Equal(["/profile/Fox/ranks", "/profile/Fox/achievements", "/profile/Fox/skills", "/profile/Fox/statistics", "/profile/Fox/gallery", "/profile/Fox/trophies", "/profile/Fox/dogs"], cut.FindAll("ul.tabs a").Select(a => a.GetAttribute("href")));  // ServerProfileService.Tabs: the tabs with a server source; Friends only on the own profile
         cut.WaitForAssertion(() => Assert.Equal("Red Fox", cut.Find("section.card h4").TextContent));
         Assert.Single(cut.FindAll("button.request"));  // the page's session is signed in: the friend request is the server's
+    }
+
+    [Fact]
+    public void AProfileTheServerRefusedForTooManyReadsSaysToWaitInsteadOfNotFound()
+    {
+        Services.AddSingleton<IProfileService>(new ServerProfileService(new HttpClient(new Answer(HttpStatusCode.TooManyRequests, """{"status":"rate_limited"}""")) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie(), new MockSessionService(() => null), new MockProfileService(), NullLogger<ServerProfileService>.Instance));
+        Live(true);
+        var cut = Render<HunterProfile>(p => p.Add(h => h.Handle, "Fox").Add(h => h.Tab, "skills"));
+        cut.WaitForAssertion(() => Assert.Equal("Too many pages were read in a short time. Wait a little, then reload the page.", cut.Find("#read-wait").TextContent.Trim()));
+        Assert.Empty(cut.FindAll("h1"));
     }
 
     [Fact]

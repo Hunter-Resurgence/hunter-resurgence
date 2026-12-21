@@ -161,7 +161,7 @@ public sealed class LegacyCleanupTests : IDisposable
     {
         Plant();
         place.CertificateYes = false;
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         LegacyCleanup.Remove(place, log);
         Assert.Equal(["Removing the old connection setup: found hosts, ca, leaf", "Old connection setup, hosts: removed", "Old connection setup, leaf: removed",
             "Old connection setup, ca: not removed (CryptographicException: the player said No)"], log.Seen.Order().OrderBy(l => l.StartsWith("Removing") ? 0 : 1).ThenBy(l => l.Contains(", hosts") ? 0 : l.Contains(", leaf") ? 1 : 2));

@@ -7,9 +7,10 @@ public sealed class MockAccountService : IAccountService
 
     public Task<Account> AccountAsync() => Task.FromResult(new Account(avatar));
 
-    // 54 pictures and one locked one
+    // 54 pictures, a picture taken in game (the notice sender's picture stands in for it: the one link the mock can draw) and one locked one
     public Task<IReadOnlyList<AvatarChoice>> AvatarsAsync() =>
-        Task.FromResult<IReadOnlyList<AvatarChoice>>([.. Enumerable.Range(1, 54).Select(i => new AvatarChoice($"avatar-{i:00}", $"Avatar {i}", false)), new("avatar-locked", "Locked Avatar", true, 224)]);
+        Task.FromResult<IReadOnlyList<AvatarChoice>>([.. Enumerable.Range(1, 54).Select(i => new AvatarChoice($"avatar-{i:00}", $"Avatar {i}", false)),
+            new("/images/avatars/256/10000000.png", "", false, FromGame: true, Taken: new DateTime(2026, 12, 13, 18, 30, 0, DateTimeKind.Utc)), new("avatar-locked", "Locked Avatar", true, 224)]);
 
     // what an account that played a while has unlocked; the choice is the visitor's own, as the avatar is
     string? header;
@@ -36,6 +37,14 @@ public sealed class MockAccountService : IAccountService
     public Task<Result> SetTimeZoneAsync(string zone) { Changed?.Invoke(); return Task.FromResult(Result.Success); }
     public Task<Result> SetDateFormatAsync(string format) { Changed?.Invoke(); return Task.FromResult(Result.Success); }
     public Task<Result> SetTimeFormatAsync(string format) { Changed?.Invoke(); return Task.FromResult(Result.Success); }
+
+    // the visitor's own card, as the avatar is
+    HarvestCardSettings card = HarvestCardSettings.Default;
+    public Task<HarvestCardSettings> HarvestCardAsync() => Task.FromResult(card);
+    public Task<Result> SetHarvestCardAsync(HarvestCardSettings? value) { card = value ?? HarvestCardSettings.Default; return Task.FromResult(Result.Success); }
+    bool trophyFeed = true;
+    public Task<bool?> TrophyFeedAsync() => Task.FromResult<bool?>(trophyFeed);
+    public Task<Result> SetTrophyFeedAsync(bool post) { trophyFeed = post; return Task.FromResult(Result.Success); }
 
     // the rename control: a name starting with "taken" is in use, anything not 3 to 30 letters, digits, - or _ is invalid; the first rename is free, the next waits 30 days
     string name = "Hunter01";
@@ -66,6 +75,24 @@ public sealed class MockAccountService : IAccountService
     public Task<IReadOnlyList<GameBan>> GameBansAsync() => Task.FromResult<IReadOnlyList<GameBan>>([.. bans]);
 
     public Task<Result> UnbanAsync(string handle) => Task.FromResult(bans.RemoveAll(b => b.Handle == handle) > 0 ? Result.Success : Result.Fail("Store.Oops"));
+
+    // three sign-ins to end: this browser, the launcher and an older sign-in; the list is the visitor's own, as the bans are
+    readonly List<SignedInDevice> devices =
+    [
+        new("0a1b2c3d4e5f6071", "web", "Firefox 133 \u00b7 Windows", "en", new(2026, 12, 1, 18, 20, 0, DateTimeKind.Utc), new(2026, 12, 12, 21, 5, 0, DateTimeKind.Utc), true),
+        new("1b2c3d4e5f607182", "app", "0.61.0", null, new(2026, 11, 20, 9, 30, 0, DateTimeKind.Utc), new(2026, 12, 12, 20, 40, 0, DateTimeKind.Utc), false, Launcher: true),
+        new("2c3d4e5f60718293", "", null, null, new(2026, 11, 3, 14, 5, 0, DateTimeKind.Utc), new(2026, 11, 3, 14, 5, 0, DateTimeKind.Utc), false),
+    ];
+
+    public Task<IReadOnlyList<SignedInDevice>?> DevicesAsync() => Task.FromResult<IReadOnlyList<SignedInDevice>?>([.. devices]);
+
+    public Task<Result> RevokeDeviceAsync(string id) => Task.FromResult(devices.RemoveAll(d => d.Id == id) > 0 ? Result.Success : Result.Fail("Store.Oops"));
+
+    public Task<Result> SignOutEverywhereAsync()
+    {
+        devices.Clear();
+        return Task.FromResult(Result.Success);
+    }
 
     static RewardItem I(string text, int id) => new(text, id);
     static RewardItem Em(int n) => new($"{n} Em$", null);

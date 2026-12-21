@@ -49,7 +49,7 @@ public sealed partial class State
                     found.Add(new(board, score, 0, rec, ts, 1, 0, unsure));
                 }
         foreach (var r in con.Rows("SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                                   + " WHERE k.account_id = $a AND h.hidden = 0 ORDER BY k.kill_id"))
+                                   + $" WHERE k.account_id = $a AND h.hidden = 0 AND {Unflagged} ORDER BY k.kill_id"))
             if (ServerCand(con, seasons, r) is { } c)
                 found.Add(c);
         return found;
@@ -58,7 +58,7 @@ public sealed partial class State
     /// <summary>The kill of one harvest of the account that may rank (<see cref="BestsTable"/> adds it as it is stored); null when it is hidden, refused or has no score.</summary>
     internal static Cand? HarvestCand(Db con, IReadOnlyList<Store.Season> seasons, long kill) =>
         con.Rows("SELECT k.individual, k.harvest, h.body, k.kill_id FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
-                 + " WHERE k.account_id = $a AND k.kill_id = ? AND h.hidden = 0", kill).FirstOrDefault() is { } r ? ServerCand(con, seasons, r) : null;
+                 + $" WHERE k.account_id = $a AND k.kill_id = ? AND h.hidden = 0 AND {Unflagged}", kill).FirstOrDefault() is { } r ? ServerCand(con, seasons, r) : null;
 
     /// <summary>The kill of a row (`kills.individual`, `kills.harvest`, the harvest's page, the kill id); null when it has no score.</summary>
     static Cand? ServerCand(Db con, IReadOnlyList<Store.Season> seasons, object[] r)
@@ -148,6 +148,7 @@ public sealed partial class State
     /// <summary>`Page_content/leaderboard_details` (`type`, `species`): the species' best 100 of the current season, then the rows of <paramref name="caller"/>'s window past them (<see cref="Window"/>); null for a species the catalogue lacks.</summary>
     public byte[]? BoardDetailsReply(bool range, long species, string site, long caller)
     {
+        species = facts.Folded(species);  // a client-side species has the board of its base species
         if (Lookup(this.species, (JsonNode)species) is null) return null;
         var season = Store.Seasons().Last().No;
         var rows = Boards.Rows(range, season, species, 0, BoardTop);

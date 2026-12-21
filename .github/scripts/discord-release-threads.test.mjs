@@ -6,6 +6,7 @@ import { posted, sides, text, waitsFor } from './discord-release-threads.mjs';
 test('sides: server, website and deploy are the server; the launcher and the backup tool the launcher; the shared projects both', () => {
   assert.deepEqual([...sides(['server/Server/GameApi.cs', 'docs/server.md'])], ['server']);
   assert.deepEqual([...sides(['src/Web/Pages/Index.cshtml', 'deploy/Caddyfile'])], ['server']);
+  assert.deepEqual([...sides(['src/Shared/ErrorReports.cs'])], ['server']);
   assert.deepEqual([...sides(['src/Launcher/Game.cs', 'tools/backup/Program.cs'])], ['launcher']);
   assert.deepEqual([...sides(['src/Ui/Shell.razor'])].sort(), ['launcher', 'server']);
   assert.deepEqual([...sides(['server/Server/Db.cs', 'src/Launcher/Game.cs'])].sort(), ['launcher', 'server']);

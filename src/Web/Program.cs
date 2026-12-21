@@ -32,15 +32,27 @@ builder.Logging.AddProvider(agents);
 builder.Services.AddSingleton(agents);
 builder.Services.AddScoped<ClientAgents.Client>();
 builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, ClientAgentHandler>();
+// error tracking (docs/website.md#error-tracking): SENTRY_DSN and SENTRY_ENVIRONMENT, set by the deploy (docs/deploy.md#error-tracking); without SENTRY_DSN the SDK is never started.
+// The settings are applied after the SDK's own defaults; a circuit's unhandled exception is reported by ClientAgents (no log entry is an event)
+if (config["SENTRY_DSN"] is { Length: > 0 } sentryDsn)
+{
+    Resurgence.ErrorReports.CheckDsn("SENTRY_DSN", sentryDsn);  // https only, like the server's sentry_dsn
+    builder.WebHost.UseSentry();
+    builder.Services.PostConfigure<Sentry.AspNetCore.SentryAspNetCoreOptions>(o => Resurgence.ErrorReports.Configure(o, sentryDsn, config["SENTRY_ENVIRONMENT"]));
+    agents.Report = e => Sentry.SentrySdk.CaptureException(e);
+}
 if (builder.Configuration["SERVER_URL"] is { Length: > 0 } serverUrl)
 {
     // SERVER_URL (docs/website.md#sign-in): the session is the community server's, reached by its internal address; the player's cookie is sent by hand
+    builder.Services.AddSingleton<ReadPause>();  // a read the server refused (429) is not asked again for the time it names, by any tab of the same session (docs/website.md)
     builder.Services.AddHttpClient("server", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromSeconds(5); })
+        .AddHttpMessageHandler(sp => new ReadPauseHandler(sp.GetRequiredService<ReadPause>()))
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
     builder.Services.AddScoped<ISessionService>(sp => new ServerSessionService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSessionService>>()));
     // the player's backup and data: one part of an upload (up to 90 MiB, streamed from the browser) takes longer than the sign-in's 5 s
     // the boards: the server may still be computing one (it does at its start), so they wait longer than the 5 s of the others
     builder.Services.AddHttpClient("server-boards", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromSeconds(30); })
+        .AddHttpMessageHandler(sp => new ReadPauseHandler(sp.GetRequiredService<ReadPause>()))  // the hunterscore board reads /hunters: the same pause as the profiles
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
     builder.Services.AddHttpClient("server-upload", c => { c.BaseAddress = new Uri(serverUrl); c.Timeout = TimeSpan.FromMinutes(10); })
         .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { UseCookies = false });
@@ -113,6 +125,8 @@ if (builder.Configuration["SERVER_URL"] is { Length: > 0 })
     builder.Services.AddSingleton<ServerCache<ServerPermittedAmmo>>();
     builder.Services.Replace(ServiceDescriptor.Scoped<IMissionItemsService>(sp => new ServerMissionItemsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(),
         sp.GetRequiredService<ServerCache<ServerMissionItems>>(), sp.GetRequiredService<ServerCache<ServerPermittedAmmo>>(), sp.GetRequiredService<ILogger<ServerMissionItemsService>>())));
+    // the competitions (list, details, leaderboard) are the server's (docs/launcher.md#competitions)
+    builder.Services.Replace(ServiceDescriptor.Scoped<ICompetitionsService>(sp => new ServerCompetitionsService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerCompetitionsService>>())));
     // the one-time Discord invitation is remembered with the account
     builder.Services.Replace(ServiceDescriptor.Scoped<IDiscordInviteService>(sp => new ServerDiscordInviteService(sp.GetRequiredService<IHttpClientFactory>().CreateClient("server"), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerDiscordInviteService>>())));
     // the referral code, the recruits' progress and the entering of a code
@@ -153,6 +167,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o => ForwardedProxy.Configur
 
 var app = builder.Build();
 agents.Out = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger<ClientAgents>();
+_ = app.Services.GetService<Sentry.IHub>();  // with SENTRY_DSN the SDK starts here, before the first circuit can fail
 // security headers on every response, first so static files, the 404 page and the Blazor endpoints all carry them (docs/website.md#security-headers)
 app.Use((ctx, next) =>
 {
@@ -177,6 +192,8 @@ app.Use((ctx, next) =>
     if (Languages.Find(lang) is { } l) ctx.Response.Cookies.Append(CookieRequestCultureProvider.DefaultCookieName, CookieRequestCultureProvider.MakeCookieValue(new(l.Code)), new CookieOptions { Secure = true });
     return next();
 });
+// the browser's sign-in cookie lives on as long as the player visits (the server's own limit is 30 days without use)
+if (live) app.Use((ctx, next) => { if (SessionRenewal.Wants(ctx)) ctx.Response.OnStarting(() => { SessionRenewal.Renew(ctx); return Task.CompletedTask; }); return next(); });
 app.UseRequestLocalization(o =>
 {
     var codes = Languages.All.Select(l => l.Code).ToArray();
@@ -232,7 +249,7 @@ var missingList = new MissingList(images);
 app.MapGet("/images-missing.json", async (HttpRequest r, ServerCookie cookie, HostMode mode, IStoreService store, ILeaderboardsService boards, IHelpService help, ICompetitionsService competitions,
     IBankService bank, IAccountService account, IServersService servers) =>
 {
-    (cookie.Host, cookie.Value) = (r.Host.Value, r.Cookies[ServerSessionApi.Cookie]);
+    (cookie.Host, cookie.Value, cookie.ClientIp) = (r.Host.Value, r.Cookies[ServerSessionApi.Cookie], r.HttpContext.Connection.RemoteIpAddress?.ToString());
     var report = await missingList.GetAsync(new(mode, store, boards, help, competitions, bank, account, servers));
     r.HttpContext.Response.Headers.CacheControl = "public, max-age=300";
     return report;

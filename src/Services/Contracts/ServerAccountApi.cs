@@ -17,6 +17,8 @@ public static class ServerAccountApi
     /// <summary>POST with <c>X-Requested-With</c> and the form <c>guid</c> (<see cref="ServerInventoryItem.Guid"/>): sells the copy back for part of its price (its <see cref="ServerInventoryItem.Sell"/>); 200 <c>{status, currency, refund, balance}</c>,
     /// or 409 with the reason in <c>status</c> for a copy that cannot be sold.</summary>
     public const string Sell = "/account/sell";
+    /// <summary>POST with <c>X-Requested-With</c> and the form <c>session</c> (a token of the launch URL of the game that exited): ends the player's own open hunt now, while that launch is still the account's latest (the launcher calls it once the game it started has exited); 200 <c>{status: ended|none}</c>.</summary>
+    public const string HuntEnd = "/account/hunt/end";
     /// <summary>GET with the cookie: 200 <see cref="ServerFriends"/> (the friends, the requests and the pending requests of the player); POST with <c>X-Requested-With</c> to
     /// <c>/add</c> (asks, or accepts the other's request) or <c>/remove</c> (declines, cancels or removes) and the form <c>handle</c>: 200, or 404 for a handle that is not another player.</summary>
     public const string Friends = "/account/friends";
@@ -25,6 +27,9 @@ public static class ServerAccountApi
     /// <summary>GET with the cookie: 200 <see cref="ServerGameBans"/>, the players the player banned from their multiplayer games, the latest first; POST with <c>X-Requested-With</c> to <c>/unban</c> and the form <c>handle</c>:
     /// 200 once lifted, or 404 for a handle the player has not banned.</summary>
     public const string Bans = "/account/bans";
+    /// <summary>GET with the cookie: 200 <see cref="ServerDevices"/>, the player's cookie sessions; POST with <c>X-Requested-With</c> to <c>/revoke</c> and the form <c>id</c>: 200 once ended, 404 for an id that is none of the player's;
+    /// POST to <c>/signout-all</c>: 200 once every cookie session and game token of the player is ended.</summary>
+    public const string Devices = "/account/devices";
     /// <summary>GET with the cookie: 200 the player's missions (<see cref="ServerMissions"/>), or 404 for a server without missions; POST with <c>X-Requested-With</c> to <c>/&lt;call&gt;</c>
     /// (<c>activate</c> and <c>mission_id</c>, <c>activate_all_available</c>, <c>update_automatic_activation</c> and <c>auto_mission_activate</c>, <c>update_activate_only_favourite</c> and
     /// <c>activate_only_favourite</c>, <c>update_hide_completed_favourite</c> and <c>hide_completed_favourite</c> as <c>true</c> or <c>false</c>, <c>update_favourite</c> with <c>group_id</c> and <c>is_favourite</c>): 200, or 409 for a mission that is not available.</summary>
@@ -51,7 +56,7 @@ public static class ServerAccountApi
     public const string MessagesReport = "/account/messages/report";
     /// <summary>GET with the cookie: 200 <see cref="ServerAvatars"/>.</summary>
     public const string AvatarChoices = "/account/avatars";
-    /// <summary>POST with <c>X-Requested-With</c> and the form <c>id</c> (an id of <see cref="ServerAvatars.Ids"/>, or <c>imported</c>): chooses the player's avatar, 200 <see cref="ServerAvatars"/>, or 404 for an id that is none of the choices.</summary>
+    /// <summary>POST with <c>X-Requested-With</c> and the form <c>id</c> (an id of <see cref="ServerAvatars.Ids"/>, <c>imported</c> or <c>ingame</c>): chooses the player's avatar, 200 <see cref="ServerAvatars"/>, or 404 for an id that is none of the choices.</summary>
     public const string SetAvatar = "/account/avatar";
     /// <summary>GET with the cookie: 200 <see cref="ServerHeaders"/>, the profile header pictures the player has unlocked and the one chosen.</summary>
     public const string HeaderChoices = "/account/headers";
@@ -65,10 +70,14 @@ public static class ServerAccountApi
     public const string TaxidermizeSuffix = "/taxidermize";
     /// <summary>GET with the cookie: 200 the player's saved loadouts, <see cref="ServerLoadout"/>, ascending by id.</summary>
     public const string Loadouts = "/account/loadouts";
-    /// <summary>GET with the cookie: 200 <see cref="ServerEvents"/>, whether the player plays seasonal events and the event that runs now; POST with <c>X-Requested-With</c> and the form <c>play=1</c> or <c>play=0</c>: stores the setting, 200 like the GET.</summary>
+    /// <summary>GET with the cookie: 200 <see cref="ServerEvents"/>, whether the player plays seasonal events, whether the setting is locked and the event that runs now; POST with <c>X-Requested-With</c> and the form <c>play=1</c> or <c>play=0</c>: stores the setting, 200 like the GET, or 409 <c>locked</c> while the event has no opt-out.</summary>
     public const string Events = "/account/events";
     /// <summary>POST with <c>X-Requested-With</c> and the form <c>use_imperial=1</c> or <c>use_imperial=0</c>: stores the player's units on the account (the game's <c>account.use_imperial</c>, <see cref="ServerAccount.Imperial"/>), 200; or the form <c>time_zone=Europe/Paris</c> (empty: the browser's): stores the time zone of the pages' times (<see cref="ServerAccount.TimeZone"/>).</summary>
     public const string Settings = "/account/settings";
+    /// <summary>GET with the cookie: 200 the player's harvest card, <see cref="HarvestCardSettings"/> (camelCase JSON; the default card until one is saved); POST with <c>X-Requested-With</c> and the form <c>card=</c> the settings as JSON (400 for anything else than the exact shape), or <c>reset=1</c>: stores or clears it, 200 like the GET.</summary>
+    public const string HarvestCard = "/account/harvest-card";
+    /// <summary>GET with the cookie: 200 <c>{"post": true}</c>, whether the player's notable trophy shots are posted to Discord (true until turned off); POST with <c>X-Requested-With</c> and the form <c>post=1</c> or <c>post=0</c>: stores it, 200 like the GET.</summary>
+    public const string TrophyFeed = "/account/trophy-feed";
     /// <summary>GET with the cookie: 200 <see cref="ServerNameChange"/>; POST with <c>X-Requested-With</c> and the form <c>handle</c> (and <c>check=1</c> to only check it): 200 <see cref="ServerRename"/>, 400 <c>invalid</c>, or 409 with the reason in <c>status</c> (<c>same</c>, <c>taken</c>, <c>cooldown</c> with <c>until</c>, <c>hunt</c>, <c>banned</c>, <c>claim</c>), or 429 past 60 checks or renames an hour.</summary>
     public const string Rename = "/account/rename";
     /// <summary>POST with <c>X-Requested-With</c>: 200 <see cref="ServerDiscordInvite"/>, <c>First</c> true only the first time for the account.</summary>
@@ -108,10 +117,10 @@ public static class ServerAccountApi
     /// <summary>The reader's language, as the server takes it (<c>de</c>, <c>pt-BR</c>); empty without a culture.</summary>
     public static string Language => System.Globalization.CultureInfo.CurrentUICulture.Name;
 
-    /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the item names, variants and descriptions of
+    /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the competitions <see cref="ServerCompetitionsApi.List"/> and <see cref="ServerCompetitionsApi.One"/> and a hunter's trophies; the item names, variants and descriptions of
     /// <see cref="Inventory"/>, <see cref="ServerCatalogApi.Store"/> and <see cref="ServerCatalogApi.Item"/>) with <c>?lang=</c> the reader's <see cref="Language"/>, as the news feed gets it (the server falls back to English
-    /// where it has no text); the path as it is without a culture.</summary>
-    public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}?lang={Uri.EscapeDataString(language)}" : path;
+    /// where it has no text); the path as it is without a culture. A path with a query gets <c>&amp;lang=</c>.</summary>
+    public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}{(path.Contains('?') ? '&' : '?')}lang={Uri.EscapeDataString(language)}" : path;
 }
 
 /// <summary>A conversation of <see cref="ServerAccountApi.Messages"/>: <c>Ts</c> is unix seconds, <c>Profile</c> whether the partner has a profile to link to (the server's notices have none; a server that does not say has one), <c>Blocked</c> whether the player blocked the partner, <c>Key</c> what the other calls take for it (the handle, but <c>@notice</c> for the server's notices: a player may have the notice sender's name); a server that does not say has the handle.</summary>
@@ -124,11 +133,11 @@ public sealed record ServerMessage(bool Mine, string Content, long Ts, long Id =
 
 public sealed record ServerThread(ServerMessage[] Messages);
 
-/// <summary>The event of <see cref="ServerAccountApi.Events"/> that runs now: its <c>Name</c> and the game's reserve numbers it covers (empty: every reserve).</summary>
-public sealed record ServerEvent(string Name, string Define, int[] Reserves);
+/// <summary>The event of <see cref="ServerAccountApi.Events"/> that runs now: its <c>Name</c>, the game's reserve numbers it covers (empty: every reserve) and the start hours it offers there (<c>start_hours</c>, null for none).</summary>
+public sealed record ServerEvent(string Name, string Define, int[] Reserves, [property: System.Text.Json.Serialization.JsonPropertyName("start_hours")] int[]? StartHours = null);
 
-/// <summary><see cref="ServerAccountApi.Events"/>: <c>Event</c> is null when none runs.</summary>
-public sealed record ServerEvents(bool Play, ServerEvent? Event);
+/// <summary><see cref="ServerAccountApi.Events"/>: <c>Event</c> is null when none runs; <c>Locked</c>: every player plays the event and the setting cannot be changed (an older server sends none: false).</summary>
+public sealed record ServerEvents(bool Play, bool Locked, ServerEvent? Event);
 
 /// <summary><see cref="ServerAccountApi.Discord"/>: <c>First</c> is true the first time the account is asked.</summary>
 public sealed record ServerDiscordInvite(bool First);
@@ -159,8 +168,30 @@ public sealed record CampaignBoard(int? Rank, CampaignRow[] Rows);
 /// <summary>The hog campaign of an event: <c>Qualify</c> hogs make a hunter qualify, <c>Own</c> are the player's, <c>Community</c> all hunters'.</summary>
 public sealed record EventCampaign(int Qualify, int Own, bool Qualified, int Community, CampaignTier[] Tiers, CampaignBoard Leaderboard, DateTimeOffset Ends);
 
-/// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c> is null for an event without one.</summary>
-public sealed record ServerEventPanel(string? Name, string? Title, long Start, long End, ServerEventMission[]? Missions, ServerEventItem[]? Items, EventCampaign? Campaign = null, string? Banner = null, string? Background = null);
+public sealed record PresentItem(int Id, string Name);
+
+/// <summary>What a present of one colour pays: <c>Gm</c> gm$ and <c>Em</c> em$ (0: none).</summary>
+public sealed record PresentType(string Colour, int Gm, int Em);
+
+/// <summary>A gift of the community: <c>Min</c> presents found by all hunters open it, <c>Reached</c> says they have, <c>Given</c> that the player has had it.</summary>
+public sealed record PresentTier(int Level, int Min, bool Reached, bool Given, PresentItem[] Items);
+
+/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; every pickup counts. <c>Reserves</c> are the reserves the presents lie on (empty: every reserve; null: the server does not say).</summary>
+public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, PresentType[] Types, PresentTier[] Tiers, int[]? Reserves = null);
+
+/// <summary>How rare an event animal is: about 1 in <c>OneIn</c> of <c>Of</c> (a word the window has a text for: <c>female_reindeer</c>, <c>red_fox</c>, <c>lynx</c>, <c>moose</c>, <c>roe_buck</c>).</summary>
+public sealed record EventRarity([property: System.Text.Json.Serialization.JsonPropertyName("one_in")] int OneIn, string Of);
+
+/// <summary>A card of the event's animals block: <c>Key</c> names its picture slot (<c>event-christmas-animal-&lt;key&gt;</c>) and its name, <c>Reserves</c> are the game's reserve numbers (null or empty: every reserve), <c>Rarity</c> is null for an animal that is not rare.</summary>
+public sealed record EventAnimal(string Key, int Species, int? Coat, int[]? Reserves, EventRarity? Rarity, EventCoat[]? Coats = null);
+
+/// <summary>A coat of an event animal and the share of that animal's kind that has it, in percent (<c>Key</c> names its text, <c>Events.Coat.&lt;key&gt;</c>).</summary>
+public sealed record EventCoat(string Key, double Percent);
+
+/// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c>, <c>Presents</c> and <c>Animals</c> are null for an event without one.</summary>
+public sealed record ServerEventPanel(string? Name, string? Title, long Start, long End, ServerEventMission[]? Missions, ServerEventItem[]? Items, EventCampaign? Campaign = null, string? Banner = null, string? Background = null,
+    EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null, EventAnimal[]? Animals = null, EventDaily? Daily = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("ended_competitions")] ServerEventCompetition[]? EndedCompetitions = null);
 /// <summary>An item of <see cref="ServerAccountApi.Inventory"/>: <c>Guid</c> names the copy; <c>Units</c> is null for an item that is not counted; <c>Category</c> and <c>CategoryName</c> are the store's sub-category, "" for none; <c>Slot</c> is above 0 when <c>Equipped</c>; <c>Expires</c> is unix seconds, 0 for an unlimited license, null for none;
 /// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold.</summary>
 public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null);
@@ -211,8 +242,9 @@ public sealed record ServerMissions(ServerMission[] Missions, ServerMissionGroup
     [property: System.Text.Json.Serialization.JsonPropertyName("hide_completed_favourite")] bool HideCompletedFavourite);
 
 /// <summary><see cref="ServerAccountApi.AvatarChoices"/>: <c>Current</c> the player's avatar URL (null for none), <c>Ids</c> the game's avatars the player can choose, <c>Locked</c> the store's avatars it has not unlocked, <c>Imported</c> the link of the picture imported from the player's backup (null without one),
-/// <c>Face</c> the id of the head the game draws the player with (the listed avatar of that id; null for none) and <c>Own</c> true while the current picture is the imported one.</summary>
-public sealed record ServerAvatars(string? Current, long[]? Ids, ServerLockedAvatar[]? Locked, string? Imported, long? Face = null, bool Own = false);
+/// <c>Ingame</c> the link of the picture the player took in game (null without one) and <c>IngameTs</c> the time it was taken (Unix seconds),
+/// <c>Face</c> the id of the head the game draws the player with (the listed avatar of that id; null for none) and <c>Own</c> true while the current picture is the imported or the in-game one.</summary>
+public sealed record ServerAvatars(string? Current, long[]? Ids, ServerLockedAvatar[]? Locked, string? Imported, long? Face = null, bool Own = false, string? Ingame = null, [property: System.Text.Json.Serialization.JsonPropertyName("ingame_ts")] long? IngameTs = null);
 
 /// <summary>A store avatar the player cannot choose yet: its id, the store <c>Item</c> that unlocks it and its name.</summary>
 public sealed record ServerLockedAvatar(long Id, long? Item, string? Name);
@@ -221,6 +253,11 @@ public sealed record ServerLockedAvatar(long Id, long? Item, string? Name);
 public sealed record ServerGameBan(string Handle, string? Avatar, long Ts);
 
 public sealed record ServerGameBans(ServerGameBan[] Bans);
+
+/// <summary>A cookie session of <see cref="ServerAccountApi.Devices"/>: <c>Id</c>, <c>Kind</c> (<c>web</c>, <c>app</c>, <c>link</c> or empty), the browser or launcher <c>Label</c>, the browser's <c>Lang</c>, <c>First</c> and <c>Last</c> use in unix seconds and whether it is the <c>Current</c> one.</summary>
+public sealed record ServerDevice(string Id, string? Kind, string? Label, string? Lang, long First, long Last, bool Current, bool Launcher = false);
+
+public sealed record ServerDevices(ServerDevice[] Devices);
 
 /// <summary><see cref="ServerAccountApi.HeaderChoices"/>: <c>Current</c> the file name the player chose (null for the default header), <c>Pictures</c> the unlocked ones.</summary>
 public sealed record ServerHeaders(string? Current, ServerHeaderPicture[]? Pictures);

@@ -721,7 +721,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         using (var con = state.Store.Open())
             con.Exec("UPDATE accounts SET account = json_set(account, '$.avatar', 1000000, '$.avatar_id', 1000000) WHERE id = ?", me);  // an account that has these copies of its avatar
         var xhr = new[] { ck, ("X-Requested-With", "XMLHttpRequest") };
-        Eq($$"""{"current": "{{DefaultSite}}", "ids": [1000000, 1000001], "locked": [], "imported": null, "face": null, "own": false}""", JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body));  // this account has no face yet
+        Eq($$"""{"current": "{{DefaultSite}}", "ids": [1000000, 1000001], "locked": [], "imported": null, "ingame": null, "ingame_ts": null, "face": null, "own": false}""", JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body));  // this account has no face yet
         Assert.Equal(401, (await Get("web.test", "/account/avatars")).Status);
         Assert.Equal(400, (await ChooseAvatar("id=1000001", ck)).Status);  // not from a page of this server
         Assert.Equal(401, (await ChooseAvatar("id=1000001", ("X-Requested-With", "XMLHttpRequest"))).Status);
@@ -732,7 +732,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
 
         var picked = await ChooseAvatar("id=1000001", xhr);
         Assert.Equal(200, picked.Status);
-        Eq($$"""{"current": "{{PickedSite}}", "ids": [1000000, 1000001], "locked": [], "imported": null, "face": 1000001, "own": false}""", JsonNode.Parse(picked.Body));
+        Eq($$"""{"current": "{{PickedSite}}", "ids": [1000000, 1000001], "locked": [], "imported": null, "ingame": null, "ingame_ts": null, "face": 1000001, "own": false}""", JsonNode.Parse(picked.Body));
         // what the game reads at its next connect, and what the pages show right away
         var account = state.Store.AccountJson(me);
         Eq($$"""["{{Picked}}", 1000001, 1000001, 1000001]""", T(account["avatar_url"], account["face"], account["avatar"], account["avatar_id"]));
@@ -789,7 +789,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Restorer.Import(state, TestZip.Own(handle: "one").Media("images/avatars.example_a.png", picture).Write(tmp), me, tmp);
         var link = $"https://web.test/photos/{me}/avatar.jpg";
         var xhr = new[] { ck, ("X-Requested-With", "XMLHttpRequest") };
-        Eq($$"""{"current": "{{link}}", "ids": [1000000, 1000001], "locked": [], "imported": "{{link}}", "face": 1000000, "own": true}""", JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body));
+        Eq($$"""{"current": "{{link}}", "ids": [1000000, 1000001], "locked": [], "imported": "{{link}}", "ingame": null, "ingame_ts": null, "face": 1000000, "own": true}""", JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body));
         var photo = await Get("web.test", $"/photos/{me}/avatar.jpg");  // the stable link, on the website's host
         Assert.Equal(200, photo.Status);
         Assert.Equal(picture, photo.Body);
@@ -800,11 +800,35 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
 
         // a game avatar replaces it; the imported picture stays a choice
         Assert.Equal(200, (await ChooseAvatar("id=1000001", xhr)).Status);
-        Eq($$"""{"current": "{{PickedSite}}", "ids": [1000000, 1000001], "locked": [], "imported": "{{link}}", "face": 1000001, "own": false}""", JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body));
+        Eq($$"""{"current": "{{PickedSite}}", "ids": [1000000, 1000001], "locked": [], "imported": "{{link}}", "ingame": null, "ingame_ts": null, "face": 1000001, "own": false}""", JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body));
         Assert.Equal(200, (await ChooseAvatar("id=imported", xhr)).Status);
         var account = state.Store.AccountJson(me);
         Eq($$"""["{{BASE}}/photos/{{me}}/avatar.jpg", 1000001]""", T(account["avatar_url"], account["face"]));  // the head chosen before stays (a female one: the body keeps the avatar's gender)
-        Eq($$"""{"current": "{{link}}", "ids": [1000000, 1000001], "locked": [], "imported": "{{link}}", "face": 1000001, "own": true}""", JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body));
+        Eq($$"""{"current": "{{link}}", "ids": [1000000, 1000001], "locked": [], "imported": "{{link}}", "ingame": null, "ingame_ts": null, "face": 1000001, "own": true}""", JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body));
+    }
+
+    [Fact]
+    public async Task TestThePictureTakenInGameIsAChoiceTheWebsiteServesToEveryone()  // #1782
+    {
+        var cookie = await SignIn("99999999999999991", "one");
+        var ck = Ck("hr_session", cookie);
+        var me = state.Store.Listed("one", null)!.Value;
+        var xhr = new[] { ck, ("X-Requested-With", "XMLHttpRequest") };
+        Assert.Equal(404, (await ChooseAvatar("id=ingame", xhr)).Status);  // none yet
+        var picture = "a look-at-self picture"u8.ToArray();
+        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(Path.Combine(tmp, "photos", me.ToString())).FullName, "avatar-game-5.jpg"), picture);
+        var link = $"https://web.test/photos/{me}/avatar-game-5.jpg";
+        Assert.Equal(200, (await ChooseAvatar("id=ingame", xhr)).Status);
+        var choices = JsonNode.Parse((await Get("web.test", "/account/avatars", ck)).Body)!;
+        Assert.Equal((link, link, true), ((string)choices["current"]!, (string)choices["ingame"]!, (bool)choices["own"]!));
+        Assert.Null(choices["imported"]);
+        var photo = await Get("web.test", $"/photos/{me}/avatar-game-5.jpg");  // signed out too
+        Assert.Equal(200, photo.Status);
+        Assert.Equal(picture, photo.Body);
+        Assert.Contains(("Cache-Control", "public, max-age=14400"), photo.Headers);
+        Assert.Equal(link, (string)JsonNode.Parse((await Get("web.test", "/hunters/one")).Body)!["avatar"]!);
+        Assert.Equal(200, (await ChooseAvatar("id=1000001", xhr)).Status);
+        Assert.Equal(200, (await ChooseAvatar("id=ingame", xhr)).Status);  // and back
     }
 
     [Fact]
@@ -955,7 +979,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         var refused = await Get("web.test", "/hunters/third/hunts", ck);
         Assert.Equal((429, "rate_limited"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["status"]!));
         Assert.Equal(429, (await Get("web.test", "/hunters/third", ck)).Status);
-        Assert.Equal("120 profile or hunt reads a minute", Assert.Single(alerts).Item2);
+        Assert.Equal("60 profile or hunt reads a minute (alert only)", Assert.Single(alerts).Item2);  // the 60th read alerted; the refusal at 120 adds none (one an hour per account)
         now += 60;  // a minute later
         Assert.Equal(200, (await Get("web.test", "/hunters/third", ck)).Status);
     }
@@ -967,22 +991,22 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         state.Clock = () => now;
         var alerts = new List<(long, string)>();
         state.ReadAlert = (account, limit) => alerts.Add((account, limit));
-        (string Limit, Func<long, bool> Take, int Max)[] caps =
+        (string Limit, Func<long, bool> Take, int Max, string? Early)[] caps =
         [
-            ("120 profile or hunt reads a minute", state.ReadAllowed, State.ReadsPerMinute),
-            ("600 pictures a minute", state.PictureAllowed, State.PicturesPerMinute),
-            ("30 friend searches an hour", state.SearchAllowed, State.SearchesPerHour),
-            ("60 renames an hour", state.RenameAllowed, State.RenamesPerHour),
-            ("30 messages in 10 minutes", state.MessageAllowed, State.MessagesPerWindow),
+            ("120 profile or hunt reads a minute", state.ReadAllowed, State.ReadsPerMinute, "60 profile or hunt reads a minute (alert only)"),  // the reads alert at 60, so the refusal at 120 is the hour's second
+            ("600 pictures a minute", state.PictureAllowed, State.PicturesPerMinute, null),
+            ("30 friend searches an hour", state.SearchAllowed, State.SearchesPerHour, null),
+            ("60 renames an hour", state.RenameAllowed, State.RenamesPerHour, null),
+            ("30 messages in 10 minutes", state.MessageAllowed, State.MessagesPerWindow, null),
         ];
         var account = 500L;
-        foreach (var (limit, take, max) in caps)
+        foreach (var (limit, take, max, early) in caps)
         {
             account++;
             for (var i = 0; i < max; i++) Assert.True(take(account));
-            Assert.DoesNotContain(alerts, a => a.Item1 == account);  // the cap itself is no alert
+            Assert.Equal(early is null ? Array.Empty<(long, string)>() : new[] { (account, early) }, alerts.Where(a => a.Item1 == account));  // the cap itself is no alert
             Assert.False(take(account));
-            Assert.Equal([(account, limit)], alerts.Where(a => a.Item1 == account));
+            Assert.Equal([(account, early ?? limit)], alerts.Where(a => a.Item1 == account));
         }
         // one alert an hour per account, shared by the caps: the second cap of the same account is not alerted
         for (var i = 0; i < State.RenamesPerHour; i++) Assert.True(state.RenameAllowed(501));
@@ -1360,9 +1384,9 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
 
         var begun = await Begin("web.test");
         var back = await Return("web.test", begun);
-        Problem(back, "banned");  // the URL carries no reason: a link anyone makes could
-        var shown = JsonNode.Parse((await Pending("web.test", begun.Login)).Body)!;  // this browser's sign-in gives the page the operator's reason
-        Assert.Equal(("banned", "test reason"), ((string)shown["step"]!, (string)shown["reason"]!));
+        Problem(back, "banned");
+        var shown = JsonNode.Parse((await Pending("web.test", begun.Login)).Body)!;  // this browser's sign-in knows it is banned, never why
+        Assert.Equal(("banned", ""), ((string)shown["step"]!, (string)shown["reason"]!));
         Assert.Equal(404, (await Pending("web.test", "0000")).Status);  // another browser gets none
         Assert.Null(Cookie(back, "hr_session"));
         Assert.Null(state.Store.AccountBySteam("99999999999999991"));  // no account was made
@@ -1586,6 +1610,339 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Equal(400, (await Exchange("", "", xhr)).Status);
     }
 
+    // ---- the launcher's device key (docs/server/sign-in.md#device-key)
+
+    static string Jwk(ECDsa key)
+    {
+        var p = key.ExportParameters(false);
+        return new JsonObject { ["crv"] = "P-256", ["kty"] = "EC", ["x"] = Base64Url.EncodeToString(p.Q.X), ["y"] = Base64Url.EncodeToString(p.Q.Y) }.ToJsonString();
+    }
+
+    static string Sig(ECDsa key, string text) => Base64Url.EncodeToString(key.SignData(Encoding.UTF8.GetBytes(text), HashAlgorithmName.SHA256));
+
+    /// <summary>A launcher's sign-in; with <paramref name="key"/>, the exchange carries it (<paramref name="sig"/>: another signature than the key's).</summary>
+    async Task<string> SignInWith(ECDsa? key, string? sig = null, string? agent = null)
+    {
+        var (verifier, challenge) = Pkce();
+        var code = CodeOf(await AppConfirm(challenge));
+        var form = $"code={code}&verifier={verifier}" + (key is null ? "" : $"&key={Uri.EscapeDataString(Jwk(key))}&kind=tpm&sig={sig ?? Sig(key, "hr-exchange\n" + code)}");
+        var ok = await server.SendAsync("POST", "web.test", "/auth/app/exchange", [.. Form, ("X-Requested-With", "launcher"), .. (agent is null ? [] : new[] { ("User-Agent", agent) })], Encoding.UTF8.GetBytes(form));
+        Assert.Equal(200, ok.Status);
+        return Cookie(ok, "hr_session")!;
+    }
+
+    const string Launcher068 = "HunterResurgence-Launcher/0.68.0", Launcher064 = "HunterResurgence-Launcher/0.64.1";
+
+    Task<Reply> DevicePost(string cookie, string path, string form = "", string? agent = null) =>
+        server.SendAsync("POST", "web.test", path, [.. Form, ("X-Requested-With", "launcher"), Ck("hr_session", cookie), .. (agent is null ? [] : new[] { ("User-Agent", agent) })], Encoding.UTF8.GetBytes(form));
+
+    /// <summary>What the launcher does for its proof: a nonce, signed with <paramref name="key"/>, posted to <paramref name="path"/>; the form, to post it again.</summary>
+    async Task<(Reply Reply, string Form)> Prove(string cookie, ECDsa key, string path = "/auth/device/refresh", string? agent = null)
+    {
+        var nonce = (string)JsonNode.Parse(Body(await DevicePost(cookie, "/auth/device/refresh", agent: agent)))!["nonce"]!;
+        var form = $"key={Uri.EscapeDataString(Jwk(key))}&kind=soft&nonce={Uri.EscapeDataString(nonce)}&sig={Sig(key, "hr-device\n" + nonce)}";
+        return (await DevicePost(cookie, path, form, agent), form);
+    }
+
+    /// <summary>A request of the launcher with its session (`GET /auth/me`): the cookie <c>hr_bound</c> it carries on every request, the User-Agent it names.</summary>
+    Task<Reply> Use(string cookie, string? bound, string agent = Launcher068) =>
+        server.SendAsync("GET", "web.test", "/auth/me", [("Cookie", bound is null ? $"hr_session={cookie}" : $"hr_session={cookie}; hr_bound={bound}"), ("User-Agent", agent)]);
+
+    static string ProofOf(Reply r) => (string)JsonNode.Parse(r.Body)!["bound"]!;
+
+    static string Status(Reply r) => (string)JsonNode.Parse(r.Body)!["status"]!;
+
+    [Fact]
+    public async Task TestALaunchersSignInWithItsKeyBindsTheSessionAndEachSignedNonceGivesAProofOnce()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(key);
+        var session = state.Store.FindWebSession(cookie)!;
+        Assert.Equal("tpm", session.KeyKind);
+        Assert.NotNull(session.KeyJkt);
+        Assert.Equal([(session.KeyJkt!, "tpm")], state.Store.DeviceKeysOf(session.Account).Select(d => (d.Jkt, d.Kind)));
+
+        var (ok, form) = await Prove(cookie, key);
+        Assert.Equal(200, ok.Status);
+        var answer = JsonNode.Parse(ok.Body)!;
+        Assert.Equal(("ok", 900), ((string)answer["status"]!, (int)answer["expires"]!));
+        Assert.Equal(DeviceKeys.Proof.Valid, DeviceKeys.Check(state.Store, (string)answer["bound"]!, session.Hash, session.KeyJkt!, (long)state.Clock()));
+        Assert.Equal(400, (await DevicePost(cookie, "/auth/device/refresh", form)).Status);  // a nonce signs once
+        Assert.Equal(400, (await DevicePost(cookie, "/auth/device/refresh", form.Replace("&sig=", "&sig=A"))).Status);
+        Assert.Equal(401, (await DevicePost("not-a-session", "/auth/device/refresh")).Status);
+        Assert.Equal(400, (await server.SendAsync("POST", "web.test", "/auth/device/refresh", [.. Form, Ck("hr_session", cookie)], [])).Status);  // not the launcher's own request
+    }
+
+    [Fact]
+    public async Task TestAKeyThatDoesNotSignTheCodeAndAnOlderLaunchersSignInLeaveTheSessionUnboundUntilItBinds()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var forged = await SignInWith(key, sig: Sig(key, "hr-exchange\nanother code"));
+        Assert.Null(state.Store.FindWebSession(forged)!.KeyJkt);
+        var old = await SignInWith(null);
+        Assert.Null(state.Store.FindWebSession(old)!.KeyJkt);
+
+        var (taken, _) = await Prove(old, key);
+        Assert.Equal((200, "ok"), (taken.Status, Status(taken)));  // an unbound session binds with its first signed fetch: no 409 first
+        Assert.NotNull(state.Store.FindWebSession(old)!.KeyJkt);
+        Assert.Equal(200, (await Prove(old, key)).Reply.Status);
+
+        using var other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var (elsewhere, form) = await Prove(old, other);  // another key than the bound one is the bind route's
+        Assert.Equal((409, "bind"), (elsewhere.Status, Status(elsewhere)));  // the nonce stays good for the bind
+        var rebound = await DevicePost(old, "/auth/device/bind", form);
+        Assert.Equal((200, "ok"), (rebound.Status, Status(rebound)));
+    }
+
+    [Fact]
+    public async Task TestALauncherSessionMadeByAnOlderLauncherThatUpdatesBindsWithoutA409AndItsRestartsRaiseNoAlert()
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(null, agent: Launcher064);  // signed in by 0.64.1, which has no key: the launcher's own session (rule D holds it to the launcher User-Agent)
+        Assert.True(state.Store.FindWebSession(cookie)!.Launcher);
+        for (var i = 0; i < 4; i++, now += 30) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);  // it sends no `hr_bound`, and the session is unbound
+
+        for (var run = 0; run < 3; run++)  // the first start of 0.68.0 after the update, and two restarts within 7 minutes
+        {
+            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);
+            now += 1;
+            var fetched = (await Prove(cookie, key, agent: Launcher068)).Reply;
+            Assert.Equal((200, "ok"), (fetched.Status, Status(fetched)));  // never a 409 `bind` first
+            var proof = ProofOf(fetched);
+            for (var i = 0; i < 12; i++, now += 30) Assert.Equal(200, (await Use(cookie, proof)).Status);
+        }
+        Assert.NotNull(state.Store.FindWebSession(cookie)!.KeyJkt);  // bound, and still signed in: no 🔑, no E revoke
+        Assert.Empty(alerts);
+    }
+
+    [Theory]
+    [InlineData(true)]   // signed in by 0.64.1, bound 13 s later by the 0.68.0 it updated to
+    [InlineData(false)]  // made before the kinds, bound by the launcher's first proof fetch (#1821)
+    public async Task TestRestartsOfTheNewLauncherOnASessionItBoundAfterAnOlderOneRaiseNoKeyAlert(bool signedInByTheOldOne)
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        string cookie;
+        if (signedInByTheOldOne) cookie = await SignInWith(null, agent: Launcher064);
+        else
+        {
+            var account = state.Store.NextServerId();
+            state.CreateAccount(account, "Old", null);
+            cookie = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));
+        }
+        for (var i = 0; i < 3; i++, now += 30) Assert.Equal(200, (await Use(cookie, null, Launcher064)).Status);
+        now += 13;
+        foreach (var minutes in new[] { 0, 3, 4 })  // the first start of the new launcher after the update, two restarts a few minutes later
+        {
+            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);
+            now += 1;
+            var proof = ProofOf((await Prove(cookie, key, agent: Launcher068)).Reply);
+            Assert.Equal(200, (await Use(cookie, proof)).Status);
+            Assert.Equal(200, (await Use(cookie, "pending", Launcher068)).Status);  // sent before the proof, reaches the server after a request that carries it
+            for (var i = 0; i < minutes * 2 + 2; i++, now += 30) Assert.Equal(200, (await Use(cookie, proof)).Status);
+        }
+        Assert.NotNull(state.Store.FindWebSession(cookie)!.KeyJkt);
+        Assert.Empty(alerts);
+    }
+
+    [Fact]
+    public async Task TestAFreshSignInWithItsKeyGetsItsProofInBackgroundWithoutA409OrAnAlert()
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(key, agent: Launcher068);  // bound at the exchange
+        for (var i = 0; i < 3; i++, now += 2) Assert.Equal(200, (await Use(cookie, "pending")).Status);  // the pages load while the proof is fetched
+        var fetched = (await Prove(cookie, key, agent: Launcher068)).Reply;
+        Assert.Equal((200, "ok"), (fetched.Status, Status(fetched)));
+        var proof = ProofOf(fetched);
+        for (var i = 0; i < 24; i++, now += 30) Assert.Equal(200, (await Use(cookie, proof)).Status);
+        Assert.Equal(200, (await Prove(cookie, key, agent: Launcher068)).Reply.Status);  // the 10 minute fetch
+        Assert.Empty(alerts);
+        Assert.NotNull(state.Store.FindWebSession(cookie));
+    }
+
+    [Fact]
+    public async Task TestASessionMadeBeforeTheKindsBindsForTheLauncherOnItsFirstProofFetchAndOnlyWhenNoWebsitePageUsedIt()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var account = state.Store.NextServerId();
+        state.CreateAccount(account, "Old", null);
+        var old = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // before #1772: no kind
+        Assert.Null(state.Store.FindWebSession(old)!.Kind);
+
+        var (ok, _) = await Prove(old, key, agent: Launcher068);
+        Assert.Equal((200, "ok"), (ok.Status, Status(ok)));
+        var bound = state.Store.FindWebSession(old)!;
+        Assert.Equal(("app", true, "0.68.0"), (bound.Kind, bound.Launcher, bound.Label));
+        Assert.NotNull(bound.KeyJkt);
+        var proof = ProofOf((await Prove(old, key, agent: Launcher068)).Reply);  // from then on an `app` session, held to the guard's rules like one
+        for (var i = 0; i < 4; i++) Assert.Equal(200, (await Use(old, proof)).Status);
+        Assert.Equal(200, (await Use(old, "pending")).Status);
+        Assert.Equal(401, (await Use(old, "pending", "curl/8.5.0")).Status);  // rule D now holds it to the launcher User-Agent
+        Assert.Null(state.Store.ResolveWebSession(old));
+
+        var site = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // before #1772, and the website served it
+        state.Store.SetBrowser(Store.Hash(site), "Chrome|Windows|d", "Chrome 144 \u00b7 Windows", "en");
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/refresh", agent: Launcher068)).Status);  // the launcher's User-Agent does not bind a session the website served
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/refresh", agent: "curl/8.5.0")).Status);
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/bind")).Status);
+        Assert.Null(state.Store.FindWebSession(site)!.KeyJkt);
+
+        var unseen = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // no kind, never served by the website, but not the launcher's own request
+        Assert.Equal(404, (await DevicePost(unseen, "/auth/device/refresh")).Status);
+        Assert.Equal(404, (await DevicePost(unseen, "/auth/device/refresh", agent: "HunterResurgence-Launcher/0.67.0")).Status);
+        Assert.Null(state.Store.FindWebSession(unseen)!.Kind);
+
+        var web = state.Store.CreateWebSession(account, TimeSpan.FromDays(30), "web");
+        Assert.Equal(404, (await DevicePost(web, "/auth/device/refresh", agent: Launcher068)).Status);
+    }
+
+    [Fact]
+    public async Task TestALauncherAskingToBindASessionTheWebsiteServedGetsThe404AndTheSessionRaisesOneAlertADay()
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        var account = state.Store.NextServerId();
+        state.CreateAccount(account, "Old", null);
+        var stolen = state.Store.CreateWebSession(account, TimeSpan.FromDays(30));  // an old launcher session, then a copier loaded one website page with it
+        state.Store.SetBrowser(Store.Hash(stolen), "Chrome|Windows|d", "Chrome 144 \u00b7 Windows", "en");
+
+        Assert.Equal(404, (await DevicePost(stolen, "/auth/device/refresh", agent: "curl/8.5.0")).Status);  // not a launcher: nothing to say
+        Assert.Empty(alerts);
+        for (var i = 0; i < 3; i++, now += 3700) Assert.Equal(404, (await DevicePost(stolen, "/auth/device/refresh", agent: Launcher068)).Status);  // the owner's launcher, every hour
+        var alert = Assert.Single(alerts);
+        Assert.Contains("Launcher asks to bind a session the website served", alert);
+        Assert.Contains("0.68.0", alert);  // every alert that names a route names the launcher version
+        now += 86400;
+        Assert.Equal(404, (await DevicePost(stolen, "/auth/device/refresh", agent: Launcher068)).Status);
+        Assert.Equal(2, alerts.Count);
+    }
+
+    [Fact]
+    public async Task TestASessionTakesANewKeyOnceIn30DaysWithTheAlertAndRefusesTheNext()
+    {
+        var now = state.Clock();
+        state.Clock = () => now;
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var first = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var second = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using var third = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(first);
+
+        Assert.Equal(200, (await Prove(cookie, second, "/auth/device/bind", Launcher068)).Reply.Status);  // the key was lost (a new PC, a reset TPM): taken once
+        Assert.Contains(alerts, a => a.Contains("\U0001F511") && a.Contains("Session bound from two devices \u2014 new key taken (once in 30 days)") && a.Contains("0.68.0"));
+        now += 3700;  // the account's alert of the hour is over
+        for (var i = 0; i < 3; i++)  // a launcher asking again with its refused key: one alert a day
+        {
+            var refused = (await Prove(cookie, third, "/auth/device/bind", Launcher068)).Reply;
+            Assert.Equal((409, "refused"), (refused.Status, Status(refused)));
+            now += 3700;
+        }
+        Assert.Single(alerts, a => a.Contains("new key refused") && a.Contains("0.68.0"));
+        Assert.Equal(200, (await Prove(cookie, second)).Reply.Status);  // the session keeps the key it took
+        Assert.Equal(409, (await Prove(cookie, first)).Reply.Status);
+
+        now += 31 * 86400;
+        Assert.Equal(200, (await Prove(cookie, third, "/auth/device/bind")).Reply.Status);
+    }
+
+    [Fact]
+    public async Task TestTwoAccountsBindingOneKeyAlertAndTheKeysGoAfter90DaysOrWithTheAccount()
+    {
+        var alerts = new List<string>();
+        state.Guard.Post = alerts.Add;
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(key);
+        var account = state.Store.FindWebSession(cookie)!.Account;
+        var other = state.Store.NextServerId();
+        state.CreateAccount(other, "Other", null);
+        var second = state.Store.CreateWebSession(other, TimeSpan.FromDays(30), "app", "0.70.0", false);
+        Assert.Equal(200, (await Prove(second, key, "/auth/device/bind")).Reply.Status);
+        var alert = Assert.Single(alerts, a => a.Contains("\U0001F465"));
+        Assert.Contains("Two accounts on one device", alert);
+        Assert.Contains($"other accounts: {account}", alert);
+
+        Assert.Equal(0, state.Store.PurgeDevices((long)state.Clock() + 89 * 86400));
+        Assert.NotNull(state.Store.FindWebSession(cookie)!.KeyJkt);
+        state.Store.DeleteAccount(other);
+        Assert.Empty(state.Store.DeviceKeysOf(other));
+        Assert.Equal(1, state.Store.PurgeDevices((long)state.Clock() + 91 * 86400));  // 91 days after the key's last proof, the session still in use
+        Assert.Empty(state.Store.DeviceKeysOf(account));
+        var session = state.Store.FindWebSession(cookie)!;  // the session goes on, its thumbprint gone with the row
+        Assert.Equal((null, null), (session.KeyJkt, session.KeyKind));
+    }
+
+    [Fact]
+    public async Task TestWithBindingOffTheExchangeIgnoresTheKeyAndTheDeviceRoutesAnswer404()
+    {
+        state.Guard.Modes = new(Bind: false);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var cookie = await SignInWith(key);
+        Assert.Null(state.Store.FindWebSession(cookie)!.KeyJkt);
+        var off = await DevicePost(cookie, "/auth/device/refresh");
+        Assert.Equal((404, "off"), (off.Status, Status(off)));
+        Assert.Equal(404, (await DevicePost(cookie, "/auth/device/bind")).Status);
+    }
+
+    [Fact]
+    public async Task TestAWebsiteSessionIsNeverBound()
+    {
+        var account = state.Store.NextServerId();
+        state.CreateAccount(account, "Site", null);
+        var site = state.Store.CreateWebSession(account, TimeSpan.FromDays(30), "web");  // a browser that sends the launcher's headers
+        var off = await DevicePost(site, "/auth/device/refresh");
+        Assert.Equal((404, "off"), (off.Status, Status(off)));
+        Assert.Equal(404, (await DevicePost(site, "/auth/device/bind")).Status);
+        Assert.Null(state.Store.FindWebSession(site)!.KeyJkt);
+    }
+
+    [Fact]
+    public void TestTheThumbprintIsRfc7638sAndOnlyP256AndRsaKeysAreTaken()
+    {
+        // RFC 7638, section 3.1: the example RSA key and its thumbprint; the members' order and the others (alg, kid) change nothing
+        const string n = "0vx7agoebGcQSuuPiLJXZptN9nndrQmbXEps2aiAFbWhM78LhWx4cbbfAAtVT86zwu1RK7aPFFxuhDR1L6tSoc_BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw";
+        Assert.Equal("NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs", DeviceKeys.Parse($$"""{"kid": "2011-04-29", "n": "{{n}}", "alg": "RS256", "e": "AQAB", "kty": "RSA"}""")!.Jkt);
+
+        using var rsa = RSA.Create(2048);
+        var p = rsa.ExportParameters(false);
+        var rsaKey = DeviceKeys.Parse(new JsonObject { ["e"] = Base64Url.EncodeToString(p.Exponent!), ["kty"] = "RSA", ["n"] = Base64Url.EncodeToString(p.Modulus!) }.ToJsonString())!;
+        Assert.True(DeviceKeys.Verify(rsaKey, "hr-device\nx", Base64Url.EncodeToString(rsa.SignData("hr-device\nx"u8.ToArray(), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))));
+        Assert.False(DeviceKeys.Verify(rsaKey, "hr-device\ny", Base64Url.EncodeToString(rsa.SignData("hr-device\nx"u8.ToArray(), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))));
+        using var ec = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var ecKey = DeviceKeys.Parse(Jwk(ec))!;
+        Assert.True(DeviceKeys.Verify(ecKey, "hr-device\nx", Sig(ec, "hr-device\nx")));
+        Assert.False(DeviceKeys.Verify(ecKey, "hr-device\nx", Sig(ec, "hr-device\ny")));
+        Assert.False(DeviceKeys.Verify(ecKey, "hr-device\nx", "not base64url!"));
+
+        using var p384 = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var q = p384.ExportParameters(false).Q;
+        using var small = RSA.Create(1024);
+        var s = small.ExportParameters(false);
+        var short2047 = (byte[])p.Modulus!.Clone();
+        short2047[0] = 127;  // 256 bytes, 2047 bits
+        foreach (var bad in new[]
+        {
+            new JsonObject { ["crv"] = "P-384", ["kty"] = "EC", ["x"] = Base64Url.EncodeToString(q.X), ["y"] = Base64Url.EncodeToString(q.Y) }.ToJsonString(),
+            new JsonObject { ["e"] = Base64Url.EncodeToString(p.Exponent!), ["kty"] = "RSA", ["n"] = Base64Url.EncodeToString(short2047) }.ToJsonString(),
+            new JsonObject { ["e"] = Base64Url.EncodeToString(s.Exponent!), ["kty"] = "RSA", ["n"] = Base64Url.EncodeToString(s.Modulus!) }.ToJsonString(),
+            """{"kty": "oct", "k": "AAAA"}""", "{", "", "[]",
+        })
+            Assert.Null(DeviceKeys.Parse(bad));
+    }
+
     [Fact]
     public async Task TestAnAppSignInOnlyStartsWithAValidChallengePortAndState()
     {
@@ -1679,9 +2036,38 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Equal((refresh, Store.FirstServerId), ((string)renewed["refresh_token"]!, (long)renewed["user_id"]!));
         var bad = await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, "oauth_refresh_token=nope"u8.ToArray());
         Assert.Equal("denied", bad.Source);
+        // the r token a launch makes: the same one comes back, its idle time moves on, and the new access token has its launch
+        var made = new GameTokens(state.Store, "game.test").Launch(Store.FirstServerId);
+        var launched = (string)made["refresh_token"]!;
+        using (var con = state.Store.Open()) con.Exec("UPDATE tokens SET expires_ts = ? WHERE hash = ?", Store.Now() + 60, Store.Hash(launched));
+        var again = JsonNode.Parse((await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, Encoding.ASCII.GetBytes($"oauth_refresh_token={launched}"))).Body)!;
+        Assert.Equal(launched, (string)again["refresh_token"]!);
+        using (var con = state.Store.Open())
+            Assert.InRange((long)con.Scalar("SELECT expires_ts FROM tokens WHERE hash = ?", Store.Hash(launched))!, Store.Now() + 86400 - 5, Store.Now() + 86400 + 5);
+        Assert.Equal(state.Store.LaunchOf(launched), state.Store.LaunchOf((string)again["access_token"]!));
+        Assert.NotNull(state.Store.LaunchOf(launched));
         // an access token or a JWT is not a refresh token
         foreach (var other in new[] { state.Store.CreateToken(Store.FirstServerId, Lifetimes.Access), state.Store.CreateToken(Store.FirstServerId, Lifetimes.Jwt, "eyJ.x.") })
             Assert.Equal("denied", (await server.SendAsync("POST", "api.test", OAUTH_TOKEN, Form, Encoding.ASCII.GetBytes("oauth_refresh_token=" + other))).Source);
+    }
+
+    [Fact]
+    public async Task TestTheJwtTakesAccountAndLaunchFromTheSameCredential()
+    {
+        state.CreateAccount(Store.FirstServerId, "jwtmixed");
+        state.CreateAccount(Store.FirstServerId + 1, "jwtother");
+        var (a, b) = ("aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb");
+        string Jwt(string bearer, string body) => (string)JsonNode.Parse(server.SendAsync("POST", "gameserver.test", JWT, [.. Json, ("Authorization", "Bearer " + bearer)], Encoding.ASCII.GetBytes($$"""{"oauth_access_token": "{{body}}"}""")).Result.Body)!["token"]!;
+        // an expired bearer of launch A, then a live token of launch B: the JWT is B's
+        var expired = state.Store.CreateToken(Store.FirstServerId, TimeSpan.FromSeconds(-5), launch: a);
+        var live = state.Store.CreateToken(Store.FirstServerId, TimeSpan.FromHours(1), launch: b);
+        Assert.Equal(b, state.Store.LaunchOf(Jwt(expired, live)));
+        // a live token with no launch, then another of a launch: no launch is made up from the later one
+        var legacy = state.Store.CreateToken(Store.FirstServerId + 1, TimeSpan.FromHours(1));
+        var later = state.Store.CreateToken(Store.FirstServerId + 1, TimeSpan.FromHours(1), launch: a);
+        var jwt = Jwt(legacy, later);
+        Assert.Null(state.Store.LaunchOf(jwt));
+        Assert.Equal(Store.FirstServerId + 1, state.Store.ResolveToken(jwt));
     }
 
     [Fact]

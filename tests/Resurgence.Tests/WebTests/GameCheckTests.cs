@@ -61,7 +61,7 @@ public sealed class GameCheckTests : UiContext
     [InlineData("check:files", "block", "Some game files are missing: in Steam, Properties, Installed files, Verify integrity.", "Open Steam")]
     [InlineData("check:steam", "warn", "Steam is not signed in: the game will start without Steam.", "Open Steam")]
     [InlineData("steam:none", "warn", "Steam is not installed: the game will start without Steam.", null)]
-    [InlineData("check:running", "block", "The game is already running: close it, then start it from here.", "Close the game")]
+    [InlineData("check:running", "block", "The game is already running: close it, then start it from here.", null)]
     [InlineData("check:path", "warn", @"The game folder's path has special characters (C:\Users\Zoë\Games\Hunter); a plain folder like C:\Games works best.", "Choose folder…")]
     [InlineData("check:disk", "warn", "Low disk space on C: (600 MB left).", null)]
     [InlineData("check:display", "warn", "Full screen is set to 1366x768 60 Hz, which your screen does not offer: the game may close at start.", "Use my screen's mode")]
@@ -237,7 +237,6 @@ public sealed class GameCheckTests : UiContext
 
     [Theory]
     [InlineData("close:denied", "The game runs with administrator rights; close it from Task Manager or start the launcher as administrator.")]
-    [InlineData("close:helpers", "Windows cannot end some background copies of the game. They are not the game itself, and the game can still start. Restarting the PC clears them. An overlay (Discord, NVIDIA, Steam, …) is a likely cause: turn it off in that program’s settings.")]
     [InlineData("close:stuck", "Windows could not end the game; restart the PC.")]
     public void TheCloseGameButtonSaysWhyTheGameCouldNotBeClosed(string state, string text)
     {
@@ -313,14 +312,6 @@ public sealed class GameCheckTests : UiContext
         cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#alert-fix")));
         cut.Find("#alert-fix").Click();
         Assert.Equal(["steam://open/main"], log.Urls);
-    }
-
-    [Fact]
-    public void TheCloseGameButtonOfTheLineClosesTheGameAndTheLineTurnsGreen()
-    {
-        var cut = Line("check:running", out _);
-        cut.Find("#game-check-fix").Click();
-        cut.WaitForAssertion(() => Assert.Equal("Game check: OK", cut.Find("#game-check .text").TextContent));
     }
 
     [Fact]

@@ -25,7 +25,7 @@ else if (photos is not null)
                 </a>
                 @* a trophy shot of another member's kill (a multiplayer harvest) is his: it links his kill and names him, and only he shares or deletes it *@
                 <span>@if (ph.Kill is { } kill) { <a href="/profile/@(ph.Hunter ?? Handle)/score/@kill">@Caption(ph, " ")</a> } else { @Caption(ph, " ") }@if (ph.Hunter is { } hunter) { <small class="by">@L["Prof.GalleryKillBy", hunter]</small> }</span>
-                @if (Own && ph.Hunter is null) { <button type="button" class="share" @onclick="() => Modal.Show<ShareImageModal>(new Dictionary<string, object?> { [nameof(ShareImageModal.Url)] = ph.Share ?? ph.Url })">@L["Prof.Share"]</button> }
+                @if (Own && ph.Hunter is null) { <button type="button" class="share" @onclick="() => Share(ph)">@L["Prof.Share"]</button> }
                 @if (Own && ph.Hunter is null) { <button type="button" class="del" title="@L["Prof.Delete"]" aria-label="@L["Prof.Delete"]" @onclick="() => Delete(ph)"><Icon Name="xmark" /></button> }
             </li>
         }
@@ -57,11 +57,20 @@ else if (photos is not null)
         else photos = await Service.GalleryAsync(Handle, int.TryParse(Sub, out var n) ? n : 1);
     }
 
+    // the card's link names the card it was made for, and the lightbox can change the card after the page was read: the picture's links are read again when Share is pressed (the page's own if the read fails)
+    async Task Share(Photo ph)
+    {
+        var current = (await Service.GalleryAsync(Handle, photos!.Number)).Rows.FirstOrDefault(p => p.Id == ph.Id) ?? ph;
+        Modal.Show<ShareImageModal>(new Dictionary<string, object?> { [nameof(ShareImageModal.Url)] = current.Share ?? current.Url, [nameof(ShareImageModal.CardUrl)] = current.CardShare });
+    }
+
     // the lightbox goes through the pictures of the page
     void Open(int at) => Modal.Show<VideoModal>(new Dictionary<string, object?>
     {
         ["Title"] = "", ["Index"] = at, ["Titles"] = photos!.Rows.Select(p => Caption(p, ": ")).ToList(), ["Slots"] = photos!.Rows.Select(p => $"photo-{p.Id}").ToList(),
-        ["Urls"] = photos!.Rows.All(p => p.Thumbnail is not null) ? photos.Rows.Select(p => p.Url).ToList() : new List<string>()
+        ["Urls"] = photos!.Rows.All(p => p.Thumbnail is not null) ? photos.Rows.Select(p => p.Url).ToList() : new List<string>(),
+        // the harvest card of the kill a picture shows: the kill's own hunter (a multiplayer shot is his), none for a gallery-only picture (#1961)
+        ["Kills"] = photos.Rows.Select(p => (p.Hunter ?? Handle, p.Kill ?? 0L)).ToList()
     });
 
     // the tile's title and alt text: the caption, and for an imported picture what its file's name said of the reserve and the date

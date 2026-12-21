@@ -104,26 +104,80 @@
   <data name="Events.Play" xml:space="preserve"><value>Graj w wydarzenia sezonowe</value></data>
   <data name="Events.Off" xml:space="preserve"><value>Wydarzenie jest dla ciebie wyłączone: twoje polowania nie mają nic z jego zawartości. Włącz „Graj w wydarzenia sezonowe”, aby dołączyć od następnego polowania.</value></data>
   <data name="Events.Failed" xml:space="preserve"><value>Nie udało się zapisać ustawienia. Spróbuj ponownie.</value></data>
+  <data name="Events.Locked" xml:space="preserve"><value>Tego wydarzenia nie można wyłączyć.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Otwórz wydarzenie {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Otwórz</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Poluj na Halloween Feral Hogs w dowolnym rezerwacie, sam lub ze znajomymi. Każda świnia liczy się dla całej społeczności. Zdobądź {0} świń, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Poluj na Halloween Feral Hogs w dowolnym rezerwacie, sam lub ze znajomymi. Każda świnia liczy się dla całej społeczności. Zdobądź {0} świń, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Cel społeczności</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Społeczność: {0} świń - {1} do następnego poziomu</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Społeczność: {0} świń · {1} do następnego poziomu</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Wszystkie nagrody osiągnięte! Zostaną przyznane po zakończeniu wydarzenia.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} świń, łącznie +{2} em$, lampion</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} świń, {2} em$, lampion</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>osiągnięty</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lampion nie jest przyznawany: osiągnięto wyższy poziom</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Upoluj jak najwięcej świń!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Twój wynik: {0} świń - {1} do kwalifikacji</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Twój wynik: {0} świń · {1} do kwalifikacji</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Zakwalifikowano do nagród społeczności!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Ranking</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Twoje miejsce: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Nie ma Cię jeszcze w rankingu.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Konkursy</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Kończy się {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Zaczyna się {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Twoje miejsce: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misje</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} świń</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} świń</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Poluj na zwierzęta wydarzenia w dowolnym z jego rezerwatów, sam lub ze znajomymi. Każde upolowane zwierzę liczy się dla całej społeczności. Upoluj {0} zwierząt, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Społeczność: {0} zwierząt · {1} do następnego poziomu</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Twój wynik: {0} zwierząt · {1} do kwalifikacji</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} zwierząt, {2} em$, trofeum</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>nagroda nie jest przyznawana: osiągnięto wyższy poziom</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} zwierząt</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Znajdź prezenty!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na każdej mapie leżą prezenty. Podnieś jeden, a od razu zapłaci, zależnie od koloru.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Społeczność: znaleziono {0} prezentów · jeszcze {1} do następnego prezentu</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Wszystkie prezenty są odblokowane!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Twoje prezenty: {0} z {1} · jeszcze {2}, by dostać udział w prezentach</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Twoje prezenty: {0} · dostajesz każdy prezent, który odblokuje społeczność!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odblokowane prezenty trafiają do twojego ekwipunku podczas polowania; gra pokazuje komunikat, gdy któryś dotrze.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Zablokowany</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Następny</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odblokowany</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Odebrany</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Każdy łowca mający {0} własnych prezentów dostaje każdy prezent, który odblokuje społeczność.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Zostało {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Ostatni dzień: kończy się {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Gdzie: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Świąteczne zwierzęta</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Świąteczny renifer</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Świąteczny lis: Palenisko</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Świąteczny lis: Wiecznie zielony</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Świąteczny lis: Przesilenie</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Świąteczny kot</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Świąteczny łoś</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Świąteczny łoś: Szadź</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Świąteczna sarna</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Świąteczna sarna: Ośnieżony świerk</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Około {0} % samic renifera</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Około {0} % lisów rudych</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Około {0} % rysi</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Około {0} % łosi</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Około {0} % kozłów sarny</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Polowanie może zacząć się między {0} a {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Polowania zaczynają się o {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Codziennie nowa misja dzienna. Gdy trwa Boże Narodzenie, każda misja dzienna jest świąteczna: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Wykonaj misję dzienną w 10 różnych dniach wydarzenia, aby zdobyć trofeum „Christmas 2026 Daily”.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Czerwony</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Zielony</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Niebieski</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Srebrny</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Fioletowy</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Złoty</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Poluj na Christmas Reindeer w rezerwacie Hemmeldal, sam lub ze znajomymi. Każdy renifer liczy się dla całej społeczności. Zdobądź {0} reniferów, aby zakwalifikować się do nagród społeczności, które zostaną przyznane po zakończeniu wydarzenia.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Społeczność: {0} reniferów · {1} do następnego poziomu</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Twój wynik: {0} reniferów · {1} do kwalifikacji</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagroda poziomu {0}: {1} reniferów, {2} em$, trofeum</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reniferów</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Przedmioty wydarzenia w sklepie</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>W rezerwatach wydarzenia zwierzęta są opętane: szarżują na ciebie, a zwykła amunicja tylko je drasnie. Używaj srebrnej amunicji wydarzenia. Tam jedno trafienie inną amunicją czyni odstrzał nieetycznym (zdyskwalifikowanym), nawet jeśli srebro go dobije, i dotyczy to każdego opętanego zwierzęcia, także drobnej zwierzyny. Kojot i jeleń czarnoogonowy w szacie wydarzenia też są uznawane za opętane: nie są bardziej wytrzymałe, ale wolno na nie używać tylko srebra. Wyłącz „Graj w wydarzenia sezonowe”, aby od następnego polowania polować na zwykłe zwierzęta. W grze wieloosobowej obowiązuje ustawienie gospodarza.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Wyłącz „Graj w wydarzenia sezonowe”, aby od następnego polowania polować na zwykłe zwierzęta. W grze wieloosobowej obowiązuje ustawienie gospodarza.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Trwa wydarzenie: {0}, w: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>wszystkie rezerwaty</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Wydarzenie sezonowe</value></data>
@@ -246,19 +300,23 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Coś poszło nie tak podczas tworzenia sesji gry. Odśwież listę serwerów i spróbuj dołączyć do innej gry.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Gra jest już uruchomiona.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Kopia gry nadal działa w tle bez okna, prawdopodobnie po awarii. Zamknij ją i uruchom grę ponownie.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Działa kopia gry, której ten launcher nie uruchomił (inny launcher, Steam, skrót albo ten sam launcher przed ponownym uruchomieniem), albo inny launcher właśnie uruchamia grę. Zamknij tę grę samodzielnie lub chwilę poczekaj, a potem uruchom ponownie.</value></data>
+  <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Gra już się uruchamia.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Za mało wolnej pamięci, aby uruchomić grę. Zamknij inne programy i spróbuj ponownie.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Nie udało się przygotować pliku renderera wydajnościowego w folderze gry, ponieważ przytrzymuje go inny program. Gra nie została uruchomiona: poczekaj chwilę i spróbuj ponownie.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zamknij grę</value></data>
   <data name="Launch.Closed" xml:space="preserve"><value>Gra jest zamknięta. Uruchom ją ponownie stąd.</value></data>
   <data name="Launch.CloseFailed" xml:space="preserve"><value>System Windows nie mógł zakończyć gry. Uruchom komputer ponownie.</value></data>
   <data name="Launch.CloseDenied" xml:space="preserve"><value>Gra działa z uprawnieniami administratora. Zamknij ją w Menedżerze zadań lub uruchom launcher jako administrator.</value></data>
-  <data name="Launch.CloseHelpers" xml:space="preserve"><value>System Windows nie może zakończyć niektórych kopii gry działających w tle. To nie jest sama gra i grę nadal można uruchomić. Ponowne uruchomienie komputera je usuwa. Prawdopodobną przyczyną jest nakładka (Discord, NVIDIA, Steam, …): wyłącz ją w ustawieniach tego programu.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zamykanie gry…</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zamykanie poprzedniej gry…</value></data>
+  <data name="Launch.ContentDownload" xml:space="preserve"><value>Pobieranie zawartości gry… ({0} / {1} MB)</value></data>
   <data name="Launch.NoGame" xml:space="preserve"><value>Nie znaleziono gry. Sprawdź jej folder w ustawieniach.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Nie udało się uruchomić gry.</value></data>
   <data name="Launch.StartElevation" xml:space="preserve"><value>Nie udało się uruchomić gry: Windows wymaga dla niej uprawnień administratora. Otwórz Właściwości pliku programu gry, kartę Zgodność, odznacz "Uruchom ten program jako administrator" (także w "Zmień ustawienia dla wszystkich użytkowników") i uruchom grę ponownie.</value></data>
   <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher nie mógł połączyć tej kopii gry z serwerem społeczności, więc się nie uruchomiła. Spróbuj ponownie; jeśli nadal się nie udaje, launcher może być blokowany przez program zabezpieczający.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Nie udało się zastosować poprawek gry dla zawartości tego polowania, więc gra się nie uruchomiła. Spróbuj ponownie.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Serwer nie potwierdził zawartości tego polowania, więc gra się nie uruchomiła. Spróbuj ponownie.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Uruchamianie Steama…</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Uruchom bez Steama</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Uruchomiono bez Steama: osiągnięcia Steam są wyłączone w tej sesji.</value></data>
@@ -497,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Nagrody</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofeum</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ i trofeum</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ i {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ i trofeum</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ i trofeum</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Zasady i warunki</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Gatunki: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezerwaty: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>tylko wariant wydarzenia</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Opis</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Bronie</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Punktacja</value></data>
@@ -513,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Gracz</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Wynik</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Brak wyników do wyświetlenia</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Trwające i nadchodzące konkursy</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Nie ma jeszcze konkursów.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Nieograniczony udział: każda zdobycz zgodna z zasadami liczy się sama.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Otwarty udział</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Żaden konkurs jeszcze się nie zakończył.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Bez miejsca</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nie masz jeszcze miejsca w rankingu. Zdobycz zgodna z zasadami wprowadzi Cię do niego.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nie brałeś udziału.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Jesteś na podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Zakończyłeś na podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Podium zaczyna się od {0} (miejsce 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nikt nie ma jeszcze wyniku. Pierwsza zdobycz zgodna z zasadami zajmie pierwsze miejsce.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nikt nie wziął udziału.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Ty</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Pokaż moje miejsce ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Nadchodzący</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Twój wynik</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Wynik (wygrywa najniższy)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Data</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Dowolne</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Umaszczenia: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Płeć: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Samiec</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Samica</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Dowolna broń</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Tylko: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Zabronione: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>łuki</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>kusze</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>karabiny</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>strzelby</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistolety</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>broń czarnoprochowa</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Najwyższy wynik</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Najniższy wynik</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Najcięższe zwierzę</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Najlżejsze zwierzę</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Najdalszy strzał</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Najbliższy strzał</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Suma Twoich {0} najlepszych zdobyczy.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA SPOŁECZNOŚCI</value></data>
   <data name="League.P1" xml:space="preserve"><value>Witaj w Lidze Społeczności Hunter Resurgence, która zastąpi obecny format weekendowych konkursów.</value></data>
   <data name="League.P2" xml:space="preserve"><value>W każdy piątek poluj na inne zwierzę w wyznaczonym rezerwacie (zwierzęta upolowane poza tym rezerwatem się nie liczą). Masz cały tydzień i 7 prób na zgłoszenie wyniku. Konkurs aktywuje się i dezaktywuje jak zwykle. W tygodniu, w którym poluje się na dane zwierzę, wszystkie zwykłe konkursy poświęcone temu zwierzęciu są zawieszone. I tak, wyprzedaże będą teraz trwać cały tydzień. Nagrody za każdy konkurs Ligi będą takie same jak w zastępowanych weekendowych konkursach.</value></data>
@@ -926,6 +1027,8 @@
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Ten awatar jest zablokowany. Możesz go odblokować, kupując go w sklepie.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Obraz</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>W grze</value></data>
+  <data name="Set.AvatarFromGame" xml:space="preserve"><value>Obraz z gry</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Obraz z twojej kopii zapasowej</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Gdy wybrany jest Twój obraz, głowa używana w grze jest oznaczona „W grze”. Aby ją zmienić, wybierz awatar z listy, a potem ponownie wybierz swój obraz.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Witamy w Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Gratulacje, {0}! Twoje zupełnie nowe konto Hunter Resurgence zostało utworzone!</value></data>
@@ -1160,6 +1263,7 @@
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Udostępnij to zdjęcie trofeum</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Skopiuj adres URL lub BBCode, aby udostępnić to trofeum znajomym na forum lub w mediach społecznościowych.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL obrazu</value></data>
+  <data name="Prof.ShareCard" xml:space="preserve"><value>Pokaż moją kartę trofeum na obrazie</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>BBCode obrazu</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>Logowanie...</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Logowanie zakończone!</value></data>
@@ -1359,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Serwer społeczności prowadzą wolontariusze. Nie ma oficjalnego wsparcia ani systemu zgłoszeń: gracze i osoby prowadzące serwer odpowiadają, gdy mogą.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Gdzie uzyskać pomoc</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: zapytaj na #🆘-help albo zgłoś błąd wpisem na forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>W launcherze otwórz {0}, a potem {1}. Powstaje zip z logami i ustawieniami gry oraz kilkoma informacjami o Twoim komputerze. Z logów usuwane są hasła i tokeny; zrzut awarii, jeśli Windows go utworzył, jest dodawany bez zmian. Najpierw widzisz listę, potem zapisujesz zip w Pobranych albo wysyłasz go na serwer społeczności, który daje Ci numer referencyjny do podania.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>W launcherze otwórz {0}, a potem {1}. Powstaje zip z logami i ustawieniami gry oraz kilkoma informacjami o Twoim komputerze. Z logów usuwane są hasła i tokeny; zrzut awarii, jeśli Windows go utworzył, jest dodawany bez zmian. Zip jest od razu wysyłany na serwer społeczności, który daje Ci numer referencyjny do podania; kopię możesz też zapisać w Pobranych.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: błąd lub pomysł możesz też zgłosić w trackerze issue projektu. To nie jest punkt wsparcia.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Pytania o kopię zapasową lub konto? Zapytaj na Discordzie</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1549,7 +1653,7 @@
   <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Możesz odzyskać tylko jeden profil. Jeśli masz zip z kopią zapasową, prześlij go zamiast tego.</value></data>
   <data name="Restore.Next.empty" xml:space="preserve"><value>Wybierz zip z kopią zapasową i prześlij go.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Usuń moje dane</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>To usuwa Twoje konto na tym serwerze i wszystko, co z nim zapisano: Twoją nazwę, dane z gry, przechowywane zipy kopii i Twoje zdjęcia. Tylko Twoje id Steam i czas usunięcia zostają na 24 godziny, aby nowe konto nie mogło od razu przejąć starego profilu; jeśli operator zablokował Twoje id Steam, zostaje też zapis o blokadzie. Zostaniesz wylogowany, a logowanie w launcherze przestanie działać. Tego nie można cofnąć.</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>To usuwa Twoje konto na tym serwerze i wszystko, co z nim zapisano: Twoją nazwę, dane z gry, przechowywane zipy kopii i Twoje zdjęcia. Tylko Twoje id Steam i czas usunięcia zostają na 24 godziny, aby nowe konto nie mogło od razu przejąć starego profilu; jeśli operator prowadzi zapis bezpieczeństwa dotyczący Twojego id Steam (blokadę, obserwację lub zablokowanie konta), zostaje też ten zapis. Zostaniesz wylogowany, a logowanie w launcherze przestanie działać. Tego nie można cofnąć.</value></data>
   <data name="Restore.Delete.Discord" xml:space="preserve"><value>Jeśli połączyłeś Discord, zostaje jeszcze jedna rzecz: skrót z kluczem Twojego identyfikatora Discord, bez konta, nazwy i daty, aby nagroda za połączenie nigdy nie została wypłacona dwa razy. Twój identyfikator Discord i tokeny są usuwane.</value></data>
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Rozumiem, usuń wszystko</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Usuń moje dane</value></data>
@@ -1577,47 +1681,30 @@
   <data name="Data.Title" xml:space="preserve"><value>Twoje dane</value></data>
   <data name="Data.Intro" xml:space="preserve"><value>Co ten serwer przechowuje o Tobie i jak się tego pozbyć.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Co jest przechowywane</value></data>
-  <data name="Data.Stored.Steam" xml:space="preserve"><value>Twoje id Steam, czyli numer nadawany przez Steam przy logowaniu. Nic więcej z Twojego profilu Steam nie jest przechowywane. Twoja nazwa w Steam jest odczytywana jednorazowo, tylko po to, by zaproponować nazwę przy jej wyborze, i nie jest przechowywana.</value></data>
-  <data name="Data.Stored.Handle" xml:space="preserve"><value>Twoja nazwa użytkownika, czyli nazwa widoczna dla innych myśliwych.</value></data>
-  <data name="Data.Stored.Game" xml:space="preserve"><value>Dane z gry na Twoim koncie: ekwipunek, portfel, umiejętności, statystyki, osiągnięcia, trofea, polowania, zdobycze i zdjęcia robione w grze. Każdy zalogowany gracz, który otworzy Twoją galerię albo Twoją stronę łowów lub kartę wyniku, dostaje ten sam publiczny link do każdego zdjęcia, a każdy, kto ma link, może go otworzyć, zalogowany lub nie; linku nie da się odgadnąć. Jeśli usuniesz zdjęcie, jego link przestaje działać, ale kopia, którą przeglądarka lub CDN już przechowuje, może pozostać widoczna do 4 godzin; kopie zapisane przez innych lub utworzone przez podgląd w czacie są poza naszą kontrolą.</value></data>
-  <data name="Data.Stored.Network" xml:space="preserve"><value>Skąd połączyło się każde polowanie: kraj i dostawca sieci pozostają przy polowaniu, a adres IP jest przechowywany przez 14 dni ze względów bezpieczeństwa i diagnostyki, po czym jest usuwany. Usunięcie konta usuwa to wszystko z danych serwera; kopie zapasowe bazy danych operatora (dzienne są zastępowane w ciągu 7 dni) mogą go jeszcze zawierać do czasu ich usunięcia.</value></data>
-  <data name="Data.Stored.Zip" xml:space="preserve"><value>Każdy przesłany plik zip kopii, bez zmian: przechowywany do sprawdzenia przez operatora, a także po przywróceniu, aby operator mógł zresetować Twoje konto i przywrócić je ponownie. Zip zawiera to, co narzędzie do kopii zapasowej zapisało z Twojego konta.</value></data>
-  <data name="Data.Stored.Sessions" xml:space="preserve"><value>Ciasteczka logowania i tokeny gry, jako skróty, których nie da się odczytać z powrotem.</value></data>
-  <data name="Data.Stored.Discord" xml:space="preserve"><value>Tylko jeśli połączysz Discord: Twój identyfikator Discord i tokeny, które Discord przekazał serwerowi do aktualizacji Twoich ról, przechowywane w postaci zaszyfrowanej. Nic więcej z Twojego profilu Discord nie jest przechowywane. Serwer wysyła Twoją nazwę użytkownika i HunterScore do Discorda na potrzeby Twoich ról.</value></data>
-  <data name="Data.Stored.DiscordReward" xml:space="preserve"><value>Tylko jeśli połączysz Discord: zapis, że nagroda 5000 gm$ i 250 em$ została wypłacona za Twój identyfikator Discord, przechowywany jako skrót z kluczem, którego nie da się zamienić z powrotem na identyfikator.</value></data>
-  <data name="Data.Stored.Messages" xml:space="preserve"><value>Prywatne wiadomości między znajomymi: treść i czas każdej wysłanej lub otrzymanej wiadomości, zablokowani przez ciebie gracze oraz zgłoszone przez ciebie wiadomości, które operator przechowuje, dopóki ich nie przeczyta. Są usuwane razem z twoim kontem.</value></data>
-  <data name="Data.Place" xml:space="preserve"><value>Aby pokazać, jak daleko jest host gry wieloosobowej, serwer sprawdza przybliżone położenie (mniej więcej miasto) adresu Twojego połączenia. Inni gracze widzą tylko niewielką, średnią lub dużą odległość. Położenie jest przechowywane w pamięci serwera przez najwyżej godzinę i nigdy nie jest zapisywane na dysku ani udostępniane.</value></data>
-  <data name="Data.Never.Title" xml:space="preserve"><value>Czego konta nie zawierają</value></data>
-  <data name="Data.Never.Text" xml:space="preserve"><value>Twojego adresu e-mail, prawdziwego imienia i nazwiska, adresu pocztowego ani numeru telefonu: nie są wymagane i nie są przechowywane na koncie. Jeśli kopia zawiera takie pole, nie jest ono przywracane.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Twoje konto i dane z gry (polowania, wyniki, wiadomości), Twoje obrazy (oraz ich kopie z Twoją kartą trofeum dla linków do udostępniania, usuwane z naszego magazynu razem z obrazem; podglądy zapisane w pamięci podręcznej innych serwisów wygasają tam samoczynnie), wysyłane przez Ciebie zipy kopii zapasowych i zgłoszenia problemów, Twój identyfikator Discord, jeśli go połączysz, oraz dane o połączeniu. Inni myśliwi widzą Twój pseudonim, polowania, wyniki i obrazy.</value></data>
   <data name="Data.Delete.Title" xml:space="preserve"><value>Usuwanie Twoich danych</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Zaloguj się, otwórz Przywróć kopię zapasową i użyj Usuń moje dane. Usuwa to konto, jego dane z gry, przechowywane zipy i zdjęcia oraz wylogowuje Cię. Twoje id Steam zostaje wtedy zapomniane, z dwoma wyjątkami: przez 24 godziny zostaje razem z czasem usunięcia i niczym więcej (usuwane przy następnym codziennym czyszczeniu), aby nowe konto nie mogło od razu przejąć starego profilu; oraz jeśli operator je zablokował, zostaje zapis o blokadzie (zob. niżej). Ponowne logowanie tworzy nowe konto. Zdjęcia znikają ze strony od razu, ale już otwarte kopie mogą to przetrwać: przeglądarka lub CDN mogą trzymać jedną do 4 godzin, a kopia, którą ktoś zapisał albo którą utworzył podgląd w czacie, jest poza naszą kontrolą.</value></data>
-  <data name="Data.Operator" xml:space="preserve"><value>Operator tego serwera widzi wszystko powyższe.</value></data>
-  <data name="Data.Reports.Title" xml:space="preserve"><value>Raporty o problemach</value></data>
-  <data name="Data.Reports.Launcher" xml:space="preserve"><value>Gdy uruchomienie gry się nie powiedzie (działała krócej niż minutę, zakończyła się błędem lub nie pokazała okna), launcher przygotowuje raport: dzienniki i ustawienia gry, własny dziennik launchera, zdarzenia awarii gry, launchera i jego przeglądarki (WebView2) w systemie Windows, nazwy programów antywirusowych, boosterów i nakładek, wersję i język systemu Windows, kartę graficzną i ekrany oraz Twoje ostatnie uruchomienia. Zawiera też niektóre własne ustawienia launchera (na przykład język, tryb wyświetlania, opcje Steama i renderowania, folder gry). Jego pliki tekstowe nie zawierają haseł ani tokenów. Jest wysyłany tylko wtedy, gdy wybierzesz „Wysyłaj automatycznie” (pytanie pojawia się raz, można to zmienić w Ustawieniach), w przeciwnym razie tylko po naciśnięciu Wyślij. Jest przechowywany przy Twoim koncie przez 30 dni i operatorzy mogą go odczytać. Powiadomienie z Twoją nazwą użytkownika, numerem Twojego konta i numerem referencyjnym raportu trafia na prywatny kanał Discord operatorów. Usuń moje dane usuwa Twoje raporty.</value></data>
-  <data name="Data.Reports.Dump" xml:space="preserve"><value>Zgłoszenie może zawierać też ostatni zrzut awaryjny gry, kopię części pamięci gry w chwili awarii. W przeciwieństwie do reszty zgłoszenia nie jest czyszczony: może zawierać to, co gra miała w pamięci.</value></data>
-  <data name="Data.Reports.Game" xml:space="preserve"><value>Gra sama wysyła własne raporty o awariach. Serwer przechowuje raporty o awariach i błędach przez 30 dni dla każdego konta, z usuniętymi ścieżkami instalacji i identyfikatorem urządzenia.</value></data>
-  <data name="Data.Contacts.Title" xml:space="preserve"><value>Z czym łączy się gra</value></data>
-  <data name="Data.Contacts.Text" xml:space="preserve"><value>Gra i jej strony pobierają prawie wszystko, co wyświetlają, z tego serwera. Kilka żądań nadal trafia gdzie indziej, poza kontrolą tego projektu: wbudowana przeglądarka gry (Chromium) wysyła własne żądania do Google (sprawdzanie bezpiecznego przeglądania i aktualizacji oraz DNS przez HTTPS, jeśli Twój komputer używa serwera DNS Google); po awarii gry usługa raportowania błędów systemu Windows może wysłać raport do Microsoftu; link klikany na stronie otwiera witrynę pierwotnego wydawcy, a obrazek aktualności lub wyzwania może nadal być ładowany z serwera obrazów wydawcy. Launcher wyłącza własny mechanizm raportowania awarii gry tylko przy uruchomieniu bezpośrednim na komputerze bez bloku hosts tego projektu; z blokiem jego raporty trafiają na ten serwer.</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Zaloguj się, otwórz Przywróć kopię zapasową i użyj Usuń moje dane. Usuwa to Twoje konto, dane z gry, obrazy i zipy oraz wylogowuje Cię. Kilka zapisów zostaje na krótko lub ze względów bezpieczeństwa (na przykład ban), a Twoje dane znikają z naszych kopii zapasowych, gdy stare są usuwane.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Warunki korzystania</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence to bezpłatny, nieoficjalny projekt fanów. Nie jest powiązany z wydawcą gry.</value></data>
   <data name="Terms.AsIs" xml:space="preserve"><value>Usługa jest udostępniana w stanie, w jakim jest, bez gwarancji, że działa, pozostanie dostępna lub zachowa Twoje dane.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Usługa i jej konta mogą się zmienić lub zostać zakończone w dowolnej chwili.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Zasady zachowania</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Nie nękaj ani nie obrażaj innych łowców, nie używaj cudzego konta, nie atakuj ani nie przeciążaj usługi i nie wysyłaj kopii zapasowej, która nie jest Twoja.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Nie nękaj ani nie obrażaj innych łowców, nie używaj cudzego konta ani nie pozwalaj, by ktoś inny używał Twojego (dotyczy to także udostępniania danych logowania, plików cookie lub tokenów), nie odzyskuj zarchiwizowanego profilu ani nie wysyłaj kopii zapasowej, które nie są Twoje, i nie atakuj ani nie przeciążaj usługi.</value></data>
   <data name="Terms.Cheats" xml:space="preserve"><value>Nie używaj cheatów, edycji pamięci ani zmodyfikowanych plików gry.</value></data>
-  <data name="Terms.Suspend" xml:space="preserve"><value>Operator może zawiesić konta, które łamią te zasady.</value></data>
+  <data name="Terms.Suspend" xml:space="preserve"><value>Operator może zawiesić lub zablokować wszystkie powiązane konta, gdy te zasady są łamane.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Sama gra podlega własnej licencji; te warunki jej nie zmieniają.</value></data>
   <data name="Terms.Data" xml:space="preserve"><value>Sposób postępowania z Twoimi danymi opisano na stronie {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Kto prowadzi tę usługę</value></data>
   <data name="Data.Who.Text" xml:space="preserve"><value>Hunter Resurgence to bezpłatny projekt fanów prowadzony przez operatora. Aby się z nim skontaktować, napisz na serwerze Discord projektu (link w stopce) lub na adres contact@hunter-resurgence.com.</value></data>
   <data name="Data.Why.Title" xml:space="preserve"><value>Dlaczego dane są przechowywane</value></data>
-  <data name="Data.Why.Text" xml:space="preserve"><value>Twoje dane służą do działania usługi, o którą prosisz: logowania, Twojego konta i przywracania kopii zapasowej. Operator ma też uzasadniony interes w utrzymaniu działania i bezpieczeństwa usługi (logi, sprawdzanie przesłanych plików). Nic nie jest sprzedawane ani używane do reklam.</value></data>
+  <data name="Data.Why.Text" xml:space="preserve"><value>Aby prowadzić serwer gry i stronę oraz dbać o ich bezpieczeństwo. Nic nie jest sprzedawane ani używane do reklam.</value></data>
+  <data name="Data.Helpers.Title" xml:space="preserve"><value>Kto nam pomaga</value></data>
+  <data name="Data.Helpers.Text" xml:space="preserve"><value>Nasi dostawcy hostingu, sieci, przechowywania danych i śledzenia błędów. Przetwarzają dane tylko dla nas.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Jak długo dane są przechowywane</value></data>
-  <data name="Data.Keep.Account" xml:space="preserve"><value>Twoje konto i jego dane pozostają, dopóki nie użyjesz opcji Usuń moje dane. Usuń moje dane usuwa Twoje zdjęcia ze strony; już otwarte kopie mogą to przetrwać (zob. wyżej).</value></data>
-  <data name="Data.Keep.Logs" xml:space="preserve"><value>Logi serwera i proxy mogą zawierać adresy IP, nazwy użytkowników i user agent przeglądarki. Są przechowywane najwyżej 30 dni.</value></data>
-  <data name="Data.Keep.Steam" xml:space="preserve"><value>Po usunięciu konta jego id Steam i czas usunięcia są przechowywane 24 godziny, a potem usuwane przy następnym codziennym czyszczeniu. Blokada nałożona przez operatora jest zapisywana jako rekord z id Steam, czasem, powodem i, po zdjęciu blokady, czasem jej zdjęcia; rekord zostaje po zdjęciu blokady, aby późniejsze przejęcie profilu mogło pokazać, że id Steam było wcześniej zablokowane, i zostaje po usunięciu konta.</value></data>
-  <data name="Data.Keep.Discord" xml:space="preserve"><value>Usuń moje dane usuwa Twój identyfikator Discord i tokeny. Zostaje tylko skrót z kluczem Twojego identyfikatora Discord, bez konta, nazwy i daty, aby nagroda za połączenie nigdy nie została wypłacona dwa razy. Aby przypisać go do identyfikatora Discord, potrzebny jest tajny klucz serwera.</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Dopóki ich nie usuniesz. Dane o połączeniu, bezpieczeństwie i błędach są usuwane automatycznie po kilku tygodniach, najpóźniej po trzech miesiącach, chyba że są zachowywane ze względów bezpieczeństwa (na przykład ban).</value></data>
+  <data name="Data.Keep.Holds" xml:space="preserve"><value>Operator może prowadzić zapis bezpieczeństwa dotyczący id Steam: blokadę albo obserwację (hold), dzięki której konto jest obserwowane pod kątem nadużyć bez blokowania go. Zapis obserwacji to id Steam, czas i powód podany przez operatora; trwa, dopóki operator go nie zdejmie, i pozostaje po usunięciu konta. Dla obserwowanego konta prywatny kanał alertów operatora dostaje wiersz przy każdym logowaniu, starcie gry i wyszukaniu profilu, z kontem, czasem i adresem IP; te wiadomości nie są czyszczone po 14 ani 30 dniach, zostają, dopóki operator ich nie usunie.</value></data>
   <data name="Data.Keep.Bounty" xml:space="preserve"><value>Jeśli jedno z Twoich zgłoszeń błędu zostało nagrodzone, zachowujemy nieczytelny ślad tego zgłoszenia, aby nie dało się go nagrodzić dwa razy. Ślad nie zawiera konta, nazwy ani kwoty i bez tajnego klucza serwera nie da się z niego odtworzyć zgłoszenia.</value></data>
+  <data name="Data.Keep.Terms" xml:space="preserve"><value>Dane potrzebne do rozpatrzenia naruszenia Warunków korzystania mogą być przechowywane po usunięciu konta, wyłącznie dla operatora.</value></data>
   <data name="Signin.Link" xml:space="preserve"><value>Przeglądarka jest otwarta. Zaloguj się tam przez Steam.</value></data>
   <data name="Signin.LinkCopy" xml:space="preserve"><value>Przeglądarka się nie otworzyła? Skopiuj ten adres do swojej przeglądarki.</value></data>
   <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Nie udało się otworzyć przeglądarki: skopiuj ten adres do swojej przeglądarki.</value></data>
@@ -1695,9 +1782,9 @@
   <data name="SignInPage.Problem.App" xml:space="preserve"><value>Ten link do logowania jest nieprawidłowy. Zacznij od nowa w launcherze lub narzędziu do kopii zapasowej.</value></data>
   <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam nie potwierdził logowania. Zacznij od nowa.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>To konto Steam jest zablokowane i nie może się zalogować.</value></data>
-  <data name="SignInPage.Problem.BanReason" xml:space="preserve"><value>Powód:</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ten formularz nie pochodzi z tego serwera.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>To logowanie zostało już potwierdzone.</value></data>
+  <data name="Account.Locked" xml:space="preserve"><value>To konto jest zablokowane. Skontaktuj się z nami na Discordzie.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Połączono</value></data>
   <data name="DiscordLink.Reward" xml:space="preserve"><value>Twoje konto Discord jest połączone z Twoim myśliwym. Otrzymujesz 5000 gm$ i 250 em$. Twoje role na serwerze Discord zależą od Twojego HunterScore.</value></data>
   <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Twoje konto Discord jest połączone z Twoim myśliwym. 5000 gm$ i 250 em$ za połączenie zostały już wypłacone, więc nie ma nowej nagrody. Twoje role na serwerze Discord zależą od Twojego HunterScore.</value></data>
@@ -1720,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Raport zawiera te pliki:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Tych plików nie udało się odczytać i zostały pominięte:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Zapisz</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Wyślij</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Wysyłanie…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Zapisano jako {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Wysłano.</value></data>
@@ -1739,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nie jesteś zalogowany. Zaloguj się ponownie i spróbuj jeszcze raz.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Serwer społeczności nie przyjął raportu.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raport jest za duży, by go wysłać. Zapisz go zamiast tego.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Jeden raport jest już w drodze albo w ciągu ostatnich 24 godzin wysłano dziesięć. Spróbuj później.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Jeden raport jest już w drodze albo w ciągu ostatnich 24 godzin wysłano 10. Spróbuj później.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Serwer społeczności nie ma teraz miejsca na raporty. Zapisz raport zamiast tego.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Nie udało się zapisać raportu w Pobranych. Wyślij go zamiast tego.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Nie można połączyć się z serwerem społeczności. Spróbuj ponownie lub zapisz raport zamiast tego.</value></data>
@@ -1831,6 +1917,7 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Sieć gospodarza</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Jeszcze niedostępna</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nie możesz dołączyć do tej gry: połączenie gospodarza nie jest obsługiwane (gra nie może łączyć się przez IPv6). Poproś gospodarza o aktualizację launchera i ponowne uruchomienie gry.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>To polowanie używa zawartości, której Twój launcher jeszcze nie pobrał. Uruchom launcher ponownie, aby ją pobrać.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Mapa i wyposażenie gospodarza są widoczne tylko dla graczy, którzy mogą dołączyć do tej gry.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ według zwykłej stawki, bez premii.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Wydarzenia z premią w tym okresie:</value></data>
@@ -1846,6 +1933,25 @@
   <data name="Set.HeaderEmpty" xml:space="preserve"><value>Nie odblokowałeś jeszcze żadnego obrazu nagłówka.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Zdejmij bana</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Czy na pewno chcesz zdjąć bana z gracza {0} w twoich grach?</value></data>
+  <data name="Set.TabDevices" xml:space="preserve"><value>Zalogowane urządzenia</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Gdzie Twoje konto jest zalogowane. Zakończ logowanie, którego nie rozpoznajesz, albo wyloguj się wszędzie.</value></data>
+  <data name="Set.DevicesEmpty" xml:space="preserve"><value>Nie znaleziono logowania.</value></data>
+  <data name="Set.DevicesWeb" xml:space="preserve"><value>Strona internetowa</value></data>
+  <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
+  <data name="Set.DevicesLink" xml:space="preserve"><value>Strona startowa launchera</value></data>
+  <data name="Set.DevicesOld" xml:space="preserve"><value>Wcześniejsze logowanie</value></data>
+  <data name="Set.DevicesWhen" xml:space="preserve"><value>Zalogowano {0}, ostatnio użyto {1}</value></data>
+  <data name="Set.DevicesThis" xml:space="preserve"><value>to logowanie</value></data>
+  <data name="Set.DevicesRevoke" xml:space="preserve"><value>Wyloguj</value></data>
+  <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Wylogować to urządzenie?</value></data>
+  <data name="Set.DevicesAll" xml:space="preserve"><value>Wyloguj wszędzie</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Kończy każde logowanie z listy i każdy token gry Twojego konta. Trwająca gra zatrzyma się przy następnym żądaniu, a Ty zalogujesz się ponownie przez Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Wylogować wszędzie? Każde logowanie i każdy token gry Twojego konta kończy się, a trwające polowanie zostaje przerwane.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>W krótkim czasie odczytano zbyt wiele stron. Odczekaj chwilę, a potem odśwież stronę.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Nie udało się, nic nie zostało wylogowane. Spróbuj ponownie.</value></data>
+  <data name="Set.DevicesRetry" xml:space="preserve"><value>Spróbuj ponownie</value></data>
+  <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Nie udało się wczytać listy logowań.</value></data>
+  <data name="Set.DevicesOther" xml:space="preserve"><value>Inna aplikacja</value></data>
   <data name="Servers.Language" xml:space="preserve"><value>Język</value></data>
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Język:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Tylko gry w moim języku</value></data>
@@ -2241,6 +2347,17 @@
   <data name="Legacy.Done" xml:space="preserve"><value>Stara konfiguracja połączenia została usunięta.</value></data>
   <data name="Legacy.Refused" xml:space="preserve"><value>Nie usunięto (odrzucono okno Windows): {0}. To już nic nie robi: gra nie używa tych nazw, a urząd certyfikacji nie może niczego podpisać (jego klucz zniszczono przy tworzeniu) i obejmuje tylko stare nazwy serwerów gry. Możesz to usunąć później w Ustawieniach.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Serwer społeczności nie jest jeszcze gotowy na ten launcher, więc gra nie może się uruchomić. Spróbuj ponownie później.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Twój launcher jest za stary: pobierz nowy.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Szukanie nowszego launchera…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Aktualizacja launchera… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Nowy launcher został pobrany.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Uruchom ponownie teraz</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Działa kopia gry ({0}), więc launcher nie może się zaktualizować. Zamknij ją i ponownie naciśnij Graj.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Launcher nie mógł sprawdzić aktualizacji: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Nie znaleziono jeszcze nowszego launchera.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Działa kopia gry, więc launcher nie może się zaktualizować. Zamknij ją i ponownie naciśnij Graj.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Nie udało się pobrać aktualizacji launchera: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Działa kopia gry, więc launcher nie może się teraz uruchomić ponownie. Zamknij ją i ponownie naciśnij Uruchom ponownie teraz.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopia gry nie jest obsługiwana: jej plik wykonywalny nie jest tym, który zna launcher. Zweryfikuj pliki gry w Steam i uruchom ją ponownie.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Gra nie mogła połączyć się z serwerem społeczności, choć serwer odpowiada launcherowi.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>NAGRODY</value></data>
@@ -2251,4 +2368,90 @@
   <data name="DailyLinks.Visit" xml:space="preserve"><value>Odwiedź</value></data>
   <data name="DailyLinks.Claimed" xml:space="preserve"><value>Odebrano</value></data>
   <data name="DailyLinks.Next" xml:space="preserve"><value>Następna nagroda: {0}</value></data>
+  <data name="Card.Info" xml:space="preserve"><value>Informacje</value></data>
+  <data name="Card.Download" xml:space="preserve"><value>Pobierz z informacjami</value></data>
+  <data name="Card.Customize" xml:space="preserve"><value>Dostosuj kartę</value></data>
+  <data name="Card.Fields" xml:space="preserve"><value>Pola i ich kolejność</value></data>
+  <data name="Card.Distance" xml:space="preserve"><value>Odległość strzału</value></data>
+  <data name="Card.Organs" xml:space="preserve"><value>Trafione narządy</value></data>
+  <data name="Card.Up" xml:space="preserve"><value>Przesuń w górę</value></data>
+  <data name="Card.Down" xml:space="preserve"><value>Przesuń w dół</value></data>
+  <data name="Card.Place" xml:space="preserve"><value>Położenie</value></data>
+  <data name="Card.Place.bottom-left" xml:space="preserve"><value>Lewy dolny róg</value></data>
+  <data name="Card.Place.bottom-right" xml:space="preserve"><value>Prawy dolny róg</value></data>
+  <data name="Card.Place.top-left" xml:space="preserve"><value>Lewy górny róg</value></data>
+  <data name="Card.Place.top-right" xml:space="preserve"><value>Prawy górny róg</value></data>
+  <data name="Card.Place.top-band" xml:space="preserve"><value>Pasek u góry</value></data>
+  <data name="Card.Place.bottom-band" xml:space="preserve"><value>Pasek na dole</value></data>
+  <data name="Card.Size" xml:space="preserve"><value>Rozmiar tekstu</value></data>
+  <data name="Card.Bg" xml:space="preserve"><value>Kolor tła</value></data>
+  <data name="Card.Fg" xml:space="preserve"><value>Kolor tekstu</value></data>
+  <data name="Card.Accent" xml:space="preserve"><value>Kolor akcentu</value></data>
+  <data name="Card.Opacity" xml:space="preserve"><value>Krycie tła</value></data>
+  <data name="Card.Mark" xml:space="preserve"><value>Pokaż znak serwera</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Publikuj moje zdjęcia trofeów na Discordzie</value></data>
+  <data name="Card.Reset" xml:space="preserve"><value>Przywróć domyślne</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Położenie i układ</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Kolory</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Pokaż etykietę dla</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Kolor akcentu dla</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Własne</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Układ</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolumna</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Kilka wierszy</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Jeden wiersz</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Odstęp między elementami</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Margines wewnętrzny</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Zaokrąglone rogi</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Cień tekstu</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Przeciągnij kartę po obrazie lub przesuwaj ją klawiszami strzałek.</value></data>
+  <data name="Card.Failed" xml:space="preserve"><value>Nie udało się zapisać ani pobrać karty. Spróbuj ponownie.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Wszystkie szanse</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Wszystkie konkursy ({0})</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Wszystkie mapy</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Wszystkie cele ({0})</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Na mapach wydarzenia żyją wyjątkowe zwierzęta. Szansa dotyczy zwierząt danego gatunku.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Cale wydarzenie</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Także nagroda społeczności przy {0} prezentach</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Nagrody społeczności</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} celów wykonanych · ukryj</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} celów wykonanych · pokaż</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Wypłacany jest tylko najwyższy osiągnięty próg, nie suma progów.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Trwające konkursy</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Misja {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampania</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Moje wydarzenie</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>jeszcze brak</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Renifery</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Świnie</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Zwierzęta</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} z {1} dni</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>zakwalifikowany</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Kończy się za {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Najrzadsze – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Trójka najlepszych</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Prezenty</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Nagroda teraz</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} z {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Otwórz w sklepie</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>przedmioty</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Nagroda teraz: {0} em$ · tylko najwyższy próg</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Nagroda teraz: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Ustawienie</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Przedmioty wydarzenia, dopóki trwa.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Zwierzęta</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampania i prezenty</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Przegląd</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Sklep</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} do następnego progu</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Gdzie polować</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Północ</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordycki</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Szron</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Królewski</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Zwykły</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Umaszczenie Clarice</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Zastępuje wszystkie łosie na swoich mapach</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Zastępuje wszystkie sarny na swoich mapach</value></data>
 </root>

@@ -50,7 +50,7 @@ public sealed class LauncherIntegrationTests : IAsyncLifetime
 
     string SessionFile => Path.Combine(tmp.Path, "session.dat");
 
-    (LauncherSessionService Service, ServerCookie Cookie) Session(GooseCallTests.Lines? log = null)
+    (LauncherSessionService Service, ServerCookie Cookie) Session(LogLines? log = null)
     {
         var cookie = new ServerCookie();
         return (new(new HttpClient(new HttpClientHandler { UseCookies = false }) { BaseAddress = new Uri(root) }, cookie, SessionFile, _ => { }, log ?? (Microsoft.Extensions.Logging.ILogger)NullLogger.Instance), cookie);
@@ -82,7 +82,7 @@ public sealed class LauncherIntegrationTests : IAsyncLifetime
     public async Task ASessionFileThatCannotBeDeletedIsLoggedAndSigningOutGoesOn()
     {
         KeepSession(SessionFile);
-        var log = new GooseCallTests.Lines();
+        var log = new LogLines();
         var (service, cookie) = Session(log);
         using var hold = new FileStream(SessionFile, FileMode.Open, FileAccess.Read, FileShare.None);
 
@@ -148,7 +148,7 @@ public sealed class LauncherIntegrationTests : IAsyncLifetime
         var env = Env(out var exe);
         var started = new List<ProcessStartInfo>();
         var bridge = new LauncherBridge(() => env.Install, new Resurgence.Services.Mocks.MockLauncherBridge(NullLogger<Resurgence.Services.Mocks.MockLauncherBridge>.Instance), _ => false, i => { started.Add(i); return LauncherFakes.Alive(); },
-            LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), direct: env.Direct, startDirect: (_, _) => throw new InvalidOperationException("an exe that is not the known one never starts directly"));
+            LauncherFakes.Signed, "123", poll: TimeSpan.FromMilliseconds(1), direct: env.Direct, startDirect: (_, _, _, _) => throw new InvalidOperationException("an exe that is not the known one never starts directly"));
 
         Assert.Equal(Resurgence.Services.Result.Fail("Launch.UnknownGame"), bridge.StartGame("srv://x"));
 

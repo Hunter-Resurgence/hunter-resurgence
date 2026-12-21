@@ -1,0 +1,279 @@
+using System.IO.Compression;
+using System.Text.Json.Nodes;
+using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
+
+namespace Resurgence.Server.Tests;
+
+/// <summary>The evidence archive of a held or banned account's delete (#1792) and `admin evidence`.</summary>
+public class EvidenceTests : StateTestBase, IAsyncLifetime
+{
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+    Loopback server = null!;
+    int accounts;
+    readonly List<string> alerts = [], logs = [];
+
+    public async ValueTask InitializeAsync()
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
+        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+    }
+
+    protected override ValueTask StopServersAsync() => server.DisposeAsync();
+
+    string EvidenceDir => Path.Combine(tmp, "evidence");
+    Uploads Make() => new(state, tmp) { Alert = alerts.Add, Log = logs.Add };
+
+    /// <summary>An account with two events, a photo file and a session, and its Steam id.</summary>
+    (long Id, string Steam, string Cookie) Player()
+    {
+        var id = state.Store.NextServerId();
+        var steam = "7656119000000200" + accounts++;
+        state.CreateAccount(id, "player" + id, steam);
+        using (var con = state.Store.Open(id))
+            con.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 7, '{\"n\": 1}', 100), ($a, 8, '{\"n\": 2}', 101)");
+        Directory.CreateDirectory(Path.Combine(tmp, "photos", id.ToString()));
+        File.WriteAllText(Path.Combine(tmp, "photos", id.ToString(), "a.jpg"), "picture");
+        return (id, steam, state.Store.CreateWebSession(id, TimeSpan.FromDays(1)));
+    }
+
+    (JsonNode Db, List<string> Entries) Open(string file)
+    {
+        using var zip = ZipFile.OpenRead(Path.Combine(EvidenceDir, file));
+        using var json = zip.GetEntry("db.json")!.Open();
+        return (JsonNode.Parse(json)!, zip.Entries.Select(e => e.FullName).ToList());
+    }
+
+    string Only() => Path.GetFileName(Assert.Single(Directory.GetFiles(EvidenceDir, "*.zip")));
+
+    [Fact]
+    public void TestAHeldAccountsDeleteKeepsItsRowsAndPhotosFirst()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, "watched");
+        using (var con = state.Store.Open(id))
+        {
+            con.Begin();
+            con.Exec("INSERT INTO tokens (hash, account_id, created_ts) VALUES ('secret-token-hash', ?, 1)", id);
+            con.Commit();
+        }
+        Make().Delete(id);
+        var file = Only();
+        Assert.Matches($@"\A{id}-\d{{8}}T\d{{6}}Z\.zip\z", file);
+        var (db, entries) = Open(file);
+        Assert.Contains("photos/a.jpg", entries);
+        Assert.Equal((id, steam), ((long)db["account"]!, (string)db["steam_id64"]!));
+        var events = db["tables"]!["events"]!;
+        Assert.Contains("body", events["columns"]!.AsArray().Select(c => (string)c!));
+        Assert.Equal(2, events["rows"]!.AsArray().Count);
+        Assert.NotNull(db["tables"]!["held_accounts"]);  // by its Steam id
+        Assert.NotNull(db["tables"]!["web_sessions"]);
+        Assert.DoesNotContain("hash", db["tables"]!["web_sessions"]!["columns"]!.AsArray().Select(c => (string)c!));
+        Assert.Null(db["tables"]!["tokens"]);
+        Assert.DoesNotContain("secret-token-hash", db.ToJsonString());
+        Assert.False(state.Store.AccountExists(id));
+        Assert.False(Directory.Exists(Path.Combine(tmp, "photos", id.ToString())));
+        Assert.Equal([$"\U0001F5C2 Evidence kept: account {id} deleted while held"], alerts);
+    }
+
+    [Fact]
+    public void TestABannedAccountsDeleteKeepsItsRowsAndTheRowsABanMoved()
+    {
+        var (id, steam, _) = Player();
+        Assert.Equal(200, AdminApi.Ban(state, steam, "cheating").Status);
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO account_ips (account_id, ip, first_ts, last_ts, steam_id64) VALUES (?, '192.0.2.1', 1, 2, ?)", -id, steam);
+        Make().Delete(id);
+        var (db, entries) = Open(Only());
+        Assert.Contains("photos/a.jpg", entries);
+        Assert.Equal(2, db["tables"]!["events"]!["rows"]!.AsArray().Count);
+        Assert.Equal("cheating", (string)db["tables"]!["banned_steam"]!["rows"]![0]![2]!);
+        Assert.Single(db["tables"]!["account_ips"]!["rows"]!.AsArray());  // under the negative id
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Equal([$"\U0001F5C2 Evidence kept: account {id} deleted while banned"], alerts);
+    }
+
+    [Fact]
+    public void TestTheRowsOfAnotherMemberThatNameTheDeletedAccountAsOwnerOrTakerAreKept()
+    {
+        var (id, steam, _) = Player();
+        var (other, _, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        using (var con = state.Store.Open(other))
+        {
+            con.Exec("INSERT INTO harvest_links (account_id, individual, spawn, owner, kill_id) VALUES ($a, 5, 6, ?, 7)", id);  // the other member harvested the deleted account's kill
+            con.Exec("INSERT INTO photos (account_id, file, taker) VALUES ($a, 'shot.jpg', ?)", id);  // the deleted account took a shot of the other member's kill
+        }
+        Make().Delete(id);
+        var tables = Open(Only()).Db["tables"]!;
+        Assert.Single(tables["harvest_links"]!["rows"]!.AsArray());
+        Assert.Single(tables["photos"]!["rows"]!.AsArray());
+        Assert.True(state.Store.AccountExists(other));
+
+        var (third, thirdSteam, _) = Player();  // a third account's rows name neither
+        state.Store.HoldAccount(thirdSteam, null);
+        Make().Delete(third);
+        var thirdTables = Open(Directory.GetFiles(EvidenceDir, $"{third}-*.zip").Select(Path.GetFileName).Single()!).Db["tables"]!;
+        Assert.Null(thirdTables["harvest_links"]);
+    }
+
+    [Fact]
+    public void TestTheNoticeSenderOfMessagesIsNotAnAccountEvenWhenTheArchivedIdIsTheSame()
+    {
+        var (bystander, _, _) = Player();
+        using (var con = state.Store.Open(bystander))
+            con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, ?, 'notice for someone else', 1)", State.SYSTEM_SENDER);
+        var id = State.SYSTEM_SENDER;  // a restored account may hold the id the server gives its notices
+        state.CreateAccount(id, "restored", "76561190000003000");
+        state.Store.HoldAccount("76561190000003000", null);
+        using (var con = state.Store.Open(id))
+            con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, 5, 'own message', 2)");
+        Make().Delete(id);
+        var messages = Open(Directory.GetFiles(EvidenceDir, $"{id}-*.zip").Select(Path.GetFileName).Single()!).Db["tables"]!["messages"]!["rows"]!.AsArray();
+        Assert.Contains("own message", messages.Select(r => r!.ToJsonString()).Single());
+        Assert.DoesNotContain("notice for someone else", messages.ToJsonString());
+    }
+
+    [Fact]
+    public void TestAHoldPlacedAfterTheDecisionWritesNothingMore()
+    {
+        var (id, steam, _) = Player();
+        var up = Make();
+        var decided = up.KeepEvidence(id);  // before the Discord unlink: not held, no archive
+        Assert.Null(decided.Kind);
+        state.Store.HoldAccount(steam, null);  // the operator holds it while Discord is asked
+        File.WriteAllText(EvidenceDir, "a file where the folder goes");  // a second write would fail, after the revocation
+        up.Delete(id, decided);
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Empty(alerts);
+
+        var (held, heldSteam, _) = Player();
+        state.Store.HoldAccount(heldSteam, null);
+        File.Delete(EvidenceDir);
+        var kept = up.KeepEvidence(held);
+        state.Store.UnholdAccount(heldSteam);  // lifted meanwhile: the archive stays decided and written once
+        up.Delete(held, kept);
+        Assert.Single(Directory.GetFiles(EvidenceDir, "*.zip"));
+        Assert.Equal([$"\U0001F5C2 Evidence kept: account {held} deleted while held"], alerts);
+    }
+
+    [Fact]
+    public void TestAnAccountNeitherHeldNorBannedLeavesNoArchive()
+    {
+        var (id, _, _) = Player();
+        Make().Delete(id);
+        Assert.False(Directory.Exists(EvidenceDir));
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Empty(alerts);
+    }
+
+    [Fact]
+    public void TestALiftedBanAndALockLeaveNoArchive()
+    {
+        var (lifted, steam, _) = Player();
+        AdminApi.Ban(state, steam, "x");
+        AdminApi.Unban(state, steam);
+        using (var con = state.Store.Open())
+            con.Exec("UPDATE accounts SET banned = 0 WHERE id = ?", lifted);
+        Make().Delete(lifted);
+        var (locked, lockedSteam, _) = Player();
+        Assert.NotNull(state.Store.LockSteam(lockedSteam, "dispute", 1));
+        Assert.True(state.Store.AccountLocked(locked));
+        Make().Delete(locked);
+        Assert.False(Directory.Exists(EvidenceDir));
+    }
+
+    [Fact]
+    public async Task TestWhenTheArchiveCannotBeWrittenTheDeleteIsRefusedWith500AndTheAccountStays()
+    {
+        var (id, steam, cookie) = Player();
+        state.Store.HoldAccount(steam, null);
+        File.WriteAllText(EvidenceDir, "a file where the folder goes");
+        Task<Reply> Delete() => server.SendAsync("POST", "web.test", "/account/delete",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
+        Assert.Equal(500, (await Delete()).Status);
+        Assert.True(state.Store.AccountExists(id));
+        Assert.True(File.Exists(Path.Combine(tmp, "photos", id.ToString(), "a.jpg")));
+        var failing = Make();
+        Assert.Throws<EvidenceException>(() => failing.Delete(id));
+        Assert.Contains(logs, l => l.Contains($"account {id}") && l.Contains("not written"));
+        Assert.True(state.Store.AccountExists(id));
+
+        File.Delete(EvidenceDir);
+        var done = await Delete();
+        Assert.Equal(200, done.Status);
+        Assert.Equal("deleted", (string)JsonNode.Parse(done.Body)!["status"]!);
+        Assert.False(state.Store.AccountExists(id));
+        Assert.Contains("photos/a.jpg", Open(Only()).Entries);
+    }
+
+    [Fact]
+    public async Task TestTheWebsitesDeleteOfAHeldAccountWritesTheArchive()
+    {
+        var (id, steam, cookie) = Player();
+        state.Store.HoldAccount(steam, null);
+        var reply = await server.SendAsync("POST", "web.test", "/account/delete",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "x"), ("Cookie", "hr_session=" + cookie)], "confirm=delete"u8.ToArray());
+        Assert.Equal(200, reply.Status);
+        Assert.Equal(2, Open(Only()).Db["tables"]!["events"]!["rows"]!.AsArray().Count);
+        Assert.False(state.Store.AccountExists(id));
+    }
+
+    [Fact]
+    public void TestEvidenceListAndDeleteTakeABareFileNameOnly()
+    {
+        var (id, steam, _) = Player();
+        state.Store.HoldAccount(steam, null);
+        Make().Delete(id);
+        var file = Only();
+        File.WriteAllText(Path.Combine(tmp, "state-keep.txt"), "x");
+
+        (int Code, string Out, string Err) Run(params string[] args)
+        {
+            StringWriter o = new(), e = new();
+            return (Evidence.Run(args, tmp, o, e), o.ToString(), e.ToString());
+        }
+        var list = Run("list");
+        Assert.Equal(0, list.Code);
+        Assert.StartsWith($"{file}\t", list.Out);
+        Assert.Contains(" bytes\t", list.Out);
+        foreach (var bad in new[] { "../state-keep.txt", "..\\state-keep.txt", "..", ".", "", "C:evil.zip", Path.Combine(EvidenceDir, file), "nothere.zip" })
+            Assert.Equal(1, Run("delete", bad).Code);
+        Assert.True(File.Exists(Path.Combine(tmp, "state-keep.txt")));
+        Assert.True(File.Exists(Path.Combine(EvidenceDir, file)));
+        Assert.Equal(0, Run("delete", file).Code);
+        Assert.False(File.Exists(Path.Combine(EvidenceDir, file)));
+        Assert.Equal("no evidence archives\n", Run("list").Out.ReplaceLineEndings("\n"));
+        Assert.Equal(1, Run("purge").Code);
+    }
+
+    // The archive reads the tables from the schema; it finds an account by the column names of Evidence.AccountColumns and `steam_id64`. A new table that names an account in another way
+    // fails here: add its column name there. A table with no account at all joins this list.
+    static readonly string[] NoAccount =
+        ["aggregate_marks", "banned_ips", "bug_bounty_paid", "bundle_shares", "events_log", "held_profiles", "id_counter", "ip_ban_meta", "maintenance", "news", "news_texts", "own_limit_pass",
+         "photo_counter", "referral_release", "restore_keep", "schema_marks", "seasons", "store_sale_picks", "taxidermy_grace"];
+
+    [Fact]
+    public void TestEveryTableIsReadByAnAccountColumnOrIsKnownToNameNoAccount()
+    {
+        using var con = state.Store.Open();
+        var unread = new List<string>();
+        foreach (var table in con.UncheckedRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name").Select(r => (string)r[0]))
+        {
+            var columns = con.UncheckedRows($"SELECT name FROM pragma_table_info('{table}')").Select(r => (string)r[0]).ToList();
+            if (Evidence.NamedBy(table, columns).Count == 0 && !columns.Contains("steam_id64") && table != "tokens" && !NoAccount.Contains(table)) unread.Add(table + "(" + string.Join(", ", columns) + ")");
+        }
+        Assert.Empty(unread);
+
+        // every foreign key to accounts is read too: the harvest owner and the photo taker name an account in rows that carry another one in account_id
+        var unreadKeys = new List<string>();
+        foreach (var table in con.UncheckedRows("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name").Select(r => (string)r[0]))
+        {
+            var columns = con.UncheckedRows($"SELECT name FROM pragma_table_info('{table}')").Select(r => (string)r[0]).ToList();
+            var read = Evidence.NamedBy(table, columns);
+            foreach (var key in con.UncheckedRows($"SELECT \"from\" FROM pragma_foreign_key_list('{table}') WHERE \"table\" = 'accounts'").Select(r => (string)r[0]))
+                if (table != "tokens" && !read.Contains(key)) unreadKeys.Add($"{table}.{key}");
+        }
+        Assert.Empty(unreadKeys);
+    }
+}

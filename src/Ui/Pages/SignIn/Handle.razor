@@ -5,7 +5,7 @@
 <PageTitle>@L["SignInPage.Handle.Title"]</PageTitle>
 
 @* the first sign-in of a Steam account: it picks a name (the Steam persona is suggested when it is free); a returning player may add the old hunter name, Find shows that profile and "Use my old name" takes its name.
-   The form posts to the server (POST /auth/handle, docs/server.md#sign-in-and-tokens); an account that exists never gets here *@
+   The form posts to the server (POST /auth/handle, docs/server/sign-in.md#sign-in-and-tokens); an account that exists never gets here *@
 @if (!loaded) { }
 else if (step is { Step: "handle" })
 {

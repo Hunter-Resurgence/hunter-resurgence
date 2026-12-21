@@ -10,6 +10,8 @@ namespace Resurgence.Server;
 /// Open(account), scoped to that account. A local server is the same Store with one account.</summary>
 public sealed class Store
 {
+    // A table or column added below that holds personal data (sessions, tokens, addresses, devices, messages, Discord tokens, network data of a hunt) must be added to the scrub of deploy/staging-reset.sh, which copies the live database to staging.
+
     /// <summary>Tables with an `account_id` column: Db refuses SQL on them that does not bind the account.</summary>
     public static readonly string[] PlayerTables =
         ["items", "wallet", "skills", "kills", "harvests", "expeditions", "events", "pending", "photos", "messages",
@@ -175,6 +177,15 @@ public sealed class Store
             PRIMARY KEY (account_id, kill_id));
         """;
 
+    // #1965, every start and guarded by its own IF NOT EXISTS (not by the version): what the server knew and decided at each hit (event 1) and miss (event 21) when it stored it (State.RecordHit, docs/server.md,
+    // "What a kill and its hits recorded"), keyed by the event's row id (`events.id`); `body` is the JSON, `pop_key` a number made of the hit's `population_key` (NULL: a miss, or none) to find the earlier hits of the same population. Recording only: nothing reads it to judge or pay. Not in PlayerTables (the account's own `Db` binds `$a` all the same); it goes with its account (`DeleteAccount`) and moves with it (`Restorer.Adopt`). It has NO foreign key, like `local_shots` and `handle_history`: a server of the version before, after a rollback, does not know the table, and a restore that gives an account another user id would fail at its commit on rows that stay with the old id.
+    const string HitContextTable = $"""
+        CREATE TABLE IF NOT EXISTS hit_context (
+            account_id INTEGER NOT NULL, event_id INTEGER NOT NULL, pop_key INTEGER, body TEXT NOT NULL,
+            PRIMARY KEY (account_id, event_id)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS hit_context_pop ON hit_context (account_id, pop_key);
+        """;
+
     // schema 44 (#1041): a multiplayer harvest State.TryCredit gave the member who shot the animal last (`owner`, its kill `kill_id`), noted on the harvester's side (account_id) by the animal as the
     // harvester's game knows it (`individual`, `spawn` its latest event 7 then), so the trophy shot the harvester takes of it afterwards is that kill's (State.Heartbeat, event 4). Restorer.Adopt moves both ids
     const string HarvestLinks = $"""
@@ -193,7 +204,7 @@ public sealed class Store
         """;
 
     // schema 46 (#928): the copies State.WebSell can sell back, one row per item copy (`guid`, `item_id`). A copy a store purchase of one item delivered has the `currency` paid (em or gm) and the whole `paid` price of that copy
-    // (the discounted one on a sale); a copy a restore or an archive claim brought has `restored` 1, `currency` gm and `paid` 0: it sells at the catalogue's gm$ price. `ts` is unix seconds. A bundle's items, a grant, a reward and the
+    // (the discounted one on a sale); a copy a restore or an archive claim brought has `restored` 1, `currency` gm and `paid` 0: it sells at the catalogue's gm$ price. `ts` is unix seconds. A bundle's items have a row at their share of its price (#1729, State.Charge; `admin backfill-bundle-shares` for the ones bought before); a grant, a reward and the
     // start kit have no row: no proof of what they cost, so they are not sold back. Deliver drops the row of a guid it reuses; a restore clears the rows with the items (PlayerRows.ClearModel)
     const string Purchases = $"""
         CREATE TABLE IF NOT EXISTS purchases (
@@ -240,7 +251,7 @@ public sealed class Store
             id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, account_id INTEGER REFERENCES accounts (id) ON DELETE CASCADE, recipients INTEGER NOT NULL, text TEXT NOT NULL);
         """;
 
-    // the host's multiplayer bans (#937, docs/server.md#the-hosts-bans): `host_id` banned `banned_id` from its games (the in-game Ban button, User/ban_player) at `ts`. Like friends, no foreign keys:
+    // the host's multiplayer bans (#937, docs/server/multiplayer.md#the-hosts-bans): `host_id` banned `banned_id` from its games (the in-game Ban button, User/ban_player) at `ts`. Like friends, no foreign keys:
     // DeleteAccount drops both directions, Restorer.Adopt moves both, and the reads join accounts.
     const string HostBans = """
         CREATE TABLE IF NOT EXISTS host_bans (
@@ -248,6 +259,55 @@ public sealed class Store
             PRIMARY KEY (host_id, banned_id)) WITHOUT ROWID;
         CREATE INDEX IF NOT EXISTS host_bans_banned ON host_bans (banned_id);
         """;
+
+    // the addresses of the accounts (#1758, docs/server.md#network-logs): one row per account and address with the first and the last time it was seen at a sign-in, a launch, a connect or a signed-in request, and the account's Steam id then
+    // (so a deleted account's rows can be kept while its ban lasts: ClearOldIps, DeleteAccount); banned_ips: the banned addresses and ranges (`cidr`), the time and reason, the time it was lifted (the row waits for its Cloudflare rule to go) and the
+    // id of the Cloudflare rule that mirrors it (NULL: none). Like friends, no foreign keys (the rows of a banned account outlive it): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in PlayerTables: `ban-ip` reads every account's rows.
+    const string IpTables = """
+        CREATE TABLE IF NOT EXISTS account_ips (
+            account_id INTEGER NOT NULL, ip TEXT NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL, steam_id64 TEXT,
+            PRIMARY KEY (account_id, ip)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS account_ips_last ON account_ips (last_ts);
+        CREATE TABLE IF NOT EXISTS banned_ips (
+            cidr TEXT PRIMARY KEY, ts INTEGER NOT NULL, reason TEXT NOT NULL, lifted_ts INTEGER, rule_id TEXT,
+            rev INTEGER NOT NULL DEFAULT 1, synced INTEGER NOT NULL DEFAULT 0, last_error TEXT) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS ip_ban_meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID;
+        """;
+
+    // an account's busiest minute and its reads in one UTC day (`day` is the Unix time divided by 86400), kept 14 days (#1761, State.FlushReadDays): the numbers the read limits are judged by. No foreign key, like `account_ips`:
+    // DeleteAccount drops the rows and Restorer.Adopt moves them
+    const string ReadDaysTable = """
+        CREATE TABLE IF NOT EXISTS read_days (
+            account_id INTEGER NOT NULL, day INTEGER NOT NULL, reads INTEGER NOT NULL, peak INTEGER NOT NULL, PRIMARY KEY (account_id, day)) WITHOUT ROWID;
+        """;
+
+    // the launchers' device keys of an account (#1761, docs/server/sign-in.md#device-key): the RFC 7638 thumbprint of a key, its kind (`tpm`, `soft`) and its first and last use, purged <see cref="DeviceKeys.DeviceDays"/> days after the last one.
+    // No foreign key, like `read_days`: DeleteAccount drops the rows and Restorer.Adopt moves them
+    const string DevicesTable = """
+        CREATE TABLE IF NOT EXISTS devices (
+            account_id INTEGER NOT NULL, key_jkt TEXT NOT NULL, key_kind TEXT NOT NULL, first_ts INTEGER NOT NULL, last_ts INTEGER NOT NULL, PRIMARY KEY (account_id, key_jkt)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS devices_key ON devices (key_jkt);
+        """;
+
+    /// <summary>The accounts under an operator's lock (by the lock row, not the flag: a ban on top of a lock sets the flag to 1 and the lock stays): a lock freezes their rows, so the purges that age rows out leave theirs (<see cref="Locks"/>).</summary>
+    const string LockedAccounts = "SELECT a.id FROM accounts a JOIN locked_accounts l ON l.steam_id64 = a.steam_id64";
+
+    // the accounts whose addresses are kept past the 14 days: banned or locked now (the flag, or an active ban of the Steam id), and the rows of `account_ips` that belong to one (an account deleted since is known by the Steam id on its rows)
+    const string BannedAccounts = "SELECT id FROM accounts WHERE banned <> 0 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL)";
+    const string KeptForBan = $"(account_id IN ({BannedAccounts}) OR COALESCE(steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL), 0))";
+    // the accounts whose Steam id is held now (#1791, Holds): their addresses and reports are kept like a banned account's, until the hold is lifted
+    const string HeldAccounts = "SELECT a.id FROM accounts a JOIN held_accounts h ON h.steam_id64 = a.steam_id64";
+    const string KeptForHold = $"account_id IN ({HeldAccounts})";
+    const string KeptAddresses = $"{BannedAccounts} UNION {HeldAccounts}";
+    /// <summary>The accounts whose problem and crash reports the 30-day purges leave: held, banned (the flag is 1, or an active ban of the Steam id) but not locked alone: a lock keeps addresses, never reports.</summary>
+    internal const string KeptReports = $"SELECT id FROM accounts WHERE banned = 1 OR steam_id64 IN (SELECT steam_id64 FROM banned_steam WHERE lifted_ts IS NULL) UNION {HeldAccounts}";
+
+    /// <summary>Are the account's reports kept past 30 days now (<see cref="KeptReports"/>).</summary>
+    public bool ReportsKept(long account)
+    {
+        using var con = Open();
+        return con.Scalar($"SELECT 1 WHERE ? IN ({KeptReports})", account) is not null;
+    }
 
     // every rename (#1268): the account, the handle it left and the one it took, when, and by whom (`self` the player, `admin` the operator). The handle left is reserved for that account for `rename_cooldown_days` (Reserved),
     // so nobody else takes it at once. Like friends, no foreign keys (an older server that does not know the table can still delete or re-id the account): DeleteAccount drops the rows, Restorer.Adopt moves them. Not in
@@ -382,11 +442,98 @@ public sealed class Store
             PRIMARY KEY (event, account_id)) WITHOUT ROWID;
         """;
 
+    /// <summary>An older server (after a rollback) moves an account's hunts to its new id in a restore but knows nothing of the present tables: their rows stay under the old id, which no account has any more or a new one has taken.
+    /// The hunt (`present_hunts.hunt`, `present_pickups.hunt`) is the global expedition id, so its owner now says where the rows belong: they move there, and the gifts (`present_prizes`, no hunt) of an old id that has no hunt of its own left
+    /// go with them. What has no owner is dropped by the caller.</summary>
+    static void MovePresentsOfMovedAccounts(Db con)
+    {
+        // ponytail: statements over two accounts' rows (`Unchecked`: Db refuses a per-player table without `$a`); the ids are numbers read from the database
+        var moves = con.UncheckedRows("SELECT DISTINCT h.account_id, e.account_id FROM present_hunts h JOIN expeditions e ON e.id = h.hunt WHERE e.account_id <> h.account_id")
+            .Select(r => (From: (long)r[0], To: (long)r[1])).ToList();
+        foreach (var (from, to) in moves)
+        {
+            foreach (var table in new[] { "present_hunts", "present_pickups" })
+                con.Unchecked($"UPDATE OR IGNORE {table} SET account_id = {to} WHERE account_id = {from} AND hunt IN (SELECT id FROM expeditions WHERE account_id = {to})");
+            if (con.UncheckedRows($"SELECT 1 FROM present_hunts WHERE account_id = {from}").Count == 0)
+                con.Unchecked($"UPDATE OR IGNORE present_prizes SET account_id = {to} WHERE account_id = {from}");
+        }
+    }
+
+    /// <summary>Rows of `trophy_posts` of an account that is gone (all, or just `id`, which the caller deletes next): a post that is still on Discord becomes `deleting` (the feed's loop deletes the message and then the row), the others go.</summary>
+    internal static void DropTrophyRowsOfGoneAccounts(Db con, long? id = null)
+    {
+        var gone = id is { } a ? $"account_id = {a}" : "account_id NOT IN (SELECT id FROM accounts)";
+        con.Exec($"UPDATE trophy_posts SET state = 'deleting', due_ts = 0, tries = 0 WHERE state IN ('posted', 'deleting') AND message_id IS NOT NULL AND {gone}");
+        con.Exec($"DELETE FROM trophy_posts WHERE state <> 'deleting' AND {gone}");
+    }
+
+    // #2053, the trophy feed (docs/server.md#trophy-feed): one row per animal (`individual` the game's id of it) whose trophy shot waits to be posted to Discord, was posted, or was skipped. `photo_id` is the newest shot of the animal, `due_ts` when it is
+    // posted (each new shot pushes it back), `state` waiting, posted, skipped or failed, `tries` the failed attempts, `message_id` Discord's id of the post (kept to delete it with the picture), `webhook_id` and `channel_id` the webhook that posted it and its channel (a delete goes only through the same webhook), `posted_ts` when. Shared, not in PlayerTables; every
+    // start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`: a restore that gives an account another user id would fail at commit on rows that stay with the old id; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
+    const string TrophyPosts = """
+        CREATE TABLE IF NOT EXISTS trophy_posts (
+            account_id INTEGER NOT NULL, individual INTEGER NOT NULL, photo_id INTEGER NOT NULL, due_ts INTEGER NOT NULL, state TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+            message_id TEXT, posted_ts INTEGER, webhook_id TEXT, channel_id TEXT, PRIMARY KEY (account_id, individual)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS trophy_posts_due ON trophy_posts (state, due_ts);
+        CREATE INDEX IF NOT EXISTS trophy_posts_photo ON trophy_posts (account_id, photo_id);
+        """;
+
+    // #1977, the Christmas presents (docs/server.md, "Presents"): `present_hunts` the hunts whose connect placed an event's presents (a pickup pays only in one, by the `event` it recorded), `present_pickups` one row per pickup the server judged
+    // (`collectable` the game's id, type and place of the pickup, so a resend in another hunt is the same row; `event_id` its first event row, which the missions and the community total read), `present_prizes` the gift of each tier item an account
+    // was given (a second pass gives nothing; `gm` the gm$ of an item it paid back instead, which a restore that keeps the wallet keeps). `event` is the event's name and the year of its start (`christmas@2026`). Shared, not in PlayerTables; every start and guarded
+    // by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `bug_bounty`: an older server after a rollback does not know the tables, and its restore that gives an account another user id would fail at commit on rows that stay with the old
+    // id; a start moves the rows an older server's restore left under the old id to the account that owns their hunt now (`MovePresentsOfMovedAccounts`) and drops those with no owner, `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
+    const string PresentTables = """
+        CREATE TABLE IF NOT EXISTS present_hunts (
+            account_id INTEGER NOT NULL, hunt INTEGER NOT NULL, event TEXT NOT NULL, PRIMARY KEY (account_id, hunt)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS present_pickups (
+            account_id INTEGER NOT NULL, hunt INTEGER NOT NULL, collectable TEXT NOT NULL, event TEXT NOT NULL, type INTEGER NOT NULL, event_id INTEGER NOT NULL,
+            PRIMARY KEY (account_id, event, collectable)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS present_pickups_event ON present_pickups (event, account_id);
+        CREATE TABLE IF NOT EXISTS present_prizes (
+            event TEXT NOT NULL, account_id INTEGER NOT NULL, level INTEGER NOT NULL, item INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (event, account_id, level, item)) WITHOUT ROWID;
+        """;
+
+    // #1976: the kills (kill 0: the whole account) the operator took off a competition's board (`admin competition-void`), and the places `admin competition-prizes --apply` paid (one row each, so a second run gives nothing;
+    // no foreign key: the record stays when the winner's account is deleted, so the place is never paid again). Shared, not in PlayerTables
+    const string CompetitionTables = $"""
+        CREATE TABLE IF NOT EXISTS competition_voids (
+            competition INTEGER NOT NULL, {A}, kill INTEGER NOT NULL, reason TEXT NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (account_id, competition, kill)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS competition_prizes (
+            competition INTEGER NOT NULL, place INTEGER NOT NULL, account_id INTEGER NOT NULL, kill INTEGER NOT NULL, value REAL NOT NULL, em INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (competition, place)) WITHOUT ROWID;
+        """;
+
+    // the harvest checks' flags (#1975, HarvestChecks.cs): one row per flagged harvest (kill_id) or pickup (kill_id NULL), by its event row; `checks` the reasons, `state` flagged, refused, cleared or voided
+    // (`decided` when the operator set the last two); shared, not in PlayerTables
+    const string HarvestFlagTables = $"""
+        CREATE TABLE IF NOT EXISTS harvest_flags (
+            {A}, event_id INTEGER NOT NULL, kill_id INTEGER, checks TEXT NOT NULL, state TEXT NOT NULL, ts INTEGER NOT NULL, decided INTEGER,
+            PRIMARY KEY (account_id, event_id)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS harvest_flags_kill ON harvest_flags (account_id, kill_id);
+        """;
+
     // the event missions an account was given the items and trophy of (#1356), at `ts`: one row each, so a second completion or the catch-up gives nothing; shared, not in PlayerTables
     const string MissionRewards = $"""
         CREATE TABLE IF NOT EXISTS mission_rewards (
             {A}, mission_id INTEGER NOT NULL, ts INTEGER NOT NULL,
             PRIMARY KEY (account_id, mission_id)) WITHOUT ROWID;
+        """;
+
+    // #1876: `photo_versions` is one counter per account, bumped after every write, delete and account delete in the picture store, by whichever process makes it (<see cref="KnownNamesPhotoStore"/>): a server whose name list of the
+    // account was made at an older number lists again. Shared, not in PlayerTables; no foreign key and never deleted (the number only grows), every start and guarded by IF NOT EXISTS (`Version` unchanged: an older server ignores it).
+    const string PictureVersionsTable = "CREATE TABLE IF NOT EXISTS photo_versions (account_id INTEGER PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID";
+
+    // #1729: `bundle_shares` is one row: `since`, when this server first started with the rule that a bundle's copies are tied to their share of the price in `purchases` (State.Charge). `admin backfill-bundle-shares` reads only the
+    // payments before it, a later one wrote its own rows. Shared, not in PlayerTables.
+    // `bundle_share_payments` is one row per payment (`wallet_log.n`) the back-fill tied, so a sale of one of its copies never reopens it. No foreign key (like `bug_bounty`): an older server after a rollback cannot know to move the rows when its restore gives an account another id, and a deferred key would fail its commit; this server deletes the rows with the account and drops the ones of an id no account has at start.
+    const string BundleSharesTable = $"""
+        CREATE TABLE IF NOT EXISTS bundle_shares (since INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS bundle_share_payments (
+            account_id INTEGER NOT NULL, payment INTEGER NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (account_id, payment)) WITHOUT ROWID;
         """;
 
     // #1473: `restore_keep` is one row: `lodge_last`, the highest lodge id the server ever granted or retired (the lodge of an item a restore refunded: State.NextLodgeId goes above it, so an id whose lodge is gone is never given again), and `since`, when this
@@ -415,7 +562,7 @@ public sealed class Store
             handle TEXT NOT NULL UNIQUE COLLATE NOCASE,
             created_ts INTEGER NOT NULL,
             claimed_ts INTEGER,
-            banned INTEGER NOT NULL DEFAULT 0,
+            banned INTEGER NOT NULL DEFAULT 0,                -- 1: banned (banned_steam), 2: locked (Locks.cs); either keeps the account out of every read of the others
             seasonal_events INTEGER NOT NULL DEFAULT 1,       -- 0: the player opted out of seasonal events
             discord_invited INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher showed the player the Discord invite once
             restore_offered INTEGER NOT NULL DEFAULT 0,       -- 1: the website or the launcher offered the player the restore page once
@@ -471,12 +618,13 @@ public sealed class Store
             last_x REAL, last_z REAL,   -- the horizontal position (metres) of the hunt's latest heartbeat (NULL: none yet)
             walked REAL,          -- the metres between consecutive heartbeats so far, a jump no one walks or drives left out (NULL: no position came); the hunt's distance when the game's disconnect brings none
             event TEXT,           -- the seasonal event of the hunt, decided by its first connect ('': none; NULL: not decided yet): the fallback of its kills whose coat proves nothing (State.HuntEvent, State.KindOf)
-            event_until INTEGER); -- the last event row that event judges: a tutorial started after it (NULL: every row of the hunt). Schema 41 adds event_undecided and event_backfilled (BackfillHuntEvents)
+            event_until INTEGER); -- the last event row that event judges: a tutorial started after it (NULL: every row of the hunt). Schema 41 adds event_undecided and event_backfilled (BackfillHuntEvents); #1964 adds event_source and event_at (where and when the decision was made)
         CREATE INDEX expeditions_account ON expeditions (account_id, end_ts);
         CREATE TABLE events (
             id INTEGER PRIMARY KEY, {A}, event INTEGER, body TEXT NOT NULL, ts REAL,  -- ts: when the server received it (NULL before schema 14)
             individual GENERATED ALWAYS AS (json_extract(body, '$.individual')) VIRTUAL,
-            picked INTEGER);  -- schema 53 (#1124): 1 for a harvest another member picked up that State.CreditHarvest stored for the member who shot the animal; last, as the step that adds it to an older database puts it
+            picked INTEGER,   -- schema 53 (#1124): 1 for a harvest another member picked up that State.CreditHarvest stored for the member who shot the animal
+            hand INTEGER);    -- #2000: an event the missions judge (a harvest, spot, clue, place entered or present picked up) stored by a server that has #2000: 1 made in a multiplayer session (and every pick), 0 not; NULL stored before (State.HandOf). picked and hand last, as the steps that add them to an older database put them
         CREATE INDEX events_account ON events (account_id, id);
         CREATE INDEX events_individual ON events (account_id, event, individual, id);
         CREATE TABLE pending (id INTEGER PRIMARY KEY, {A}, body TEXT NOT NULL);
@@ -512,7 +660,7 @@ public sealed class Store
         CREATE INDEX restore_audit_account ON restore_audit (account_id, ts);
         """;
 
-    readonly string connectionString;
+    string connectionString;
 
     readonly string path;
 
@@ -531,7 +679,25 @@ public sealed class Store
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
     public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign };
 
+    /// <summary>Every connection opened after this one is read-only (SQLite's read-only mode), or writable again: a dry run on the live database that cannot write by mistake.</summary>
+    public void ReadOnly(bool on = true) =>
+        connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true, Mode = on ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate }.ToString();
+
     internal ICampaignCount? Campaign { get; }
+
+    /// <summary>The picture store's change counter of the account (0: nothing changed since the table was made).</summary>
+    public long PictureVersion(long account)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT v FROM photo_versions WHERE account_id = ?", account) as long? ?? 0;
+    }
+
+    /// <summary>One more change in the account's pictures; the new number.</summary>
+    public long BumpPictureVersion(long account)
+    {
+        using var con = Open();
+        return (long)con.Scalar("INSERT INTO photo_versions (account_id, v) VALUES (?, 1) ON CONFLICT (account_id) DO UPDATE SET v = v + 1 RETURNING v", account)!;
+    }
 
     /// <summary>When the taxidermy went live (Unix seconds; 0 for a database made with it) and when the window ends for the harvests made before then.</summary>
     public (long Start, long End) TaxidermyGrace()
@@ -785,6 +951,9 @@ public sealed class Store
         // additive column (#1497), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: how the pages write a time (NULL is the default, 24-hour)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'time_format'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN time_format TEXT");
+        // additive column (#1961), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the player's harvest card as JSON (NULL is the default card)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'harvest_card'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN harvest_card TEXT");
         // schema 38, every start and guarded by its own IF NOT EXISTS (not by the version): what the pass at start removed, and the mark that it has run
         con.Script(OwnLimitRemovals);
         con.Script(HandleHistoryTable);  // #1268, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the table, so `Version` stays
@@ -796,6 +965,11 @@ public sealed class Store
             con.Script("ALTER TABLE expeditions ADD COLUMN event TEXT; UPDATE expeditions SET event = ''");
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'event_until'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN event_until INTEGER");
+        // #1964, guarded by the columns and not by the version (every start): where a hunt's event decision came from (`connect`, `host`; the connect writes them) and when it was made (unix seconds);
+        // NULL: every hunt decided before these columns, which State.HuntDecisionOf reads as `backfill` when the schema-41 step set the hunt's event, else unknown
+        foreach (var column in (string[])["event_source TEXT", "event_at REAL"])
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE expeditions ADD COLUMN {column}");
         con.Script(DiscordTables);  // schema 40, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // schema 41 (#582), guarded by the table and not by the version (every start; it runs once): the kills are judged per animal from now on. The closed hunts recorded without an event ('', every hunt
         // from before schema 39 among them) get the event their own sightings prove (marked `event_backfilled`, so a hunt whose event its first connect recorded can be told apart), or are marked undecided
@@ -821,6 +995,16 @@ public sealed class Store
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('banned_steam') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE banned_steam ADD COLUMN {column}");
         con.Script(HostBans);  // schema 42 (#937), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(IpTables);  // #1758, every start and guarded by its own IF NOT EXISTS (not by the version): an older server ignores the tables, so `Version` stays
+        // additive columns (#1761), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: what a cookie session knows about itself. `kind`: web (the website's sign-in), app (the launcher's
+        // or another app's exchange) or link (the old start page), NULL for a session made before (answered as always); `label`: the browser (`Firefox 133 · Windows`) or the launcher's version; `browser`: the key a change of browser is
+        // told by (family, OS, mobile); `lang`: the first language of the browser; `launcher`: 1 on an app session whose creation request carried the launcher's User-Agent; `created_ts`, `last_ts`: first and last use
+        // and the launcher's device key the session is bound to (`key_jkt`, its thumbprint; `key_kind`: tpm or soft; `rekey_ts`: when a lost key was last replaced; all NULL: an unbound session)
+        foreach (var column in new[] { "kind TEXT", "label TEXT", "browser TEXT", "lang TEXT", "launcher INTEGER NOT NULL DEFAULT 0", "created_ts INTEGER", "last_ts INTEGER", "key_jkt TEXT", "key_kind TEXT", "rekey_ts INTEGER" })
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('web_sessions') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE web_sessions ADD COLUMN {column}");
+        con.Script(ReadDaysTable);  // #1761, every start and guarded by its own IF NOT EXISTS (not by the version)
+        con.Script(DevicesTable);  // #1761, the same
         // schema 44 (#1041), every start and guarded by the table and the columns (not by the version): a trophy shot of another member's kill is that kill's photo (`photos.kill_id`, in the shooter's
         // account), and `taker` is the account whose game took and uploads it (its gallery links it)
         con.Script(HarvestLinks);
@@ -828,10 +1012,17 @@ public sealed class Store
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('photos') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE photos ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS photos_taker ON photos (taker) WHERE taker IS NOT NULL");
+        // additive column (#1962), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the account's card token, a random value (NULL: none yet) that is part of the name of every
+        // drawn card copy of the share links and is replaced whenever the copies are dropped (State.DropCardCopies), so a copy of before is never served again and a draw that began before the drop can only store a name nothing asks for
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'card_token'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN card_token TEXT");
         // schema 53 (#1124), guarded by the column and not by the version (every start), like the steps above: `picked` is 1 on a harvest another member picked up that State.CreditHarvest stored for the member who shot the
-        // animal; the missions' objectives that ask for a harvest never count it, when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column)
+        // animal; the missions' objectives never count it (before #2000: those that ask for a harvest), when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column; State.HandOf)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'")! == 0)
             con.Script("ALTER TABLE events ADD COLUMN picked INTEGER");
+        // #2000, the same: `hand` (State.HandOf), written by this server on the events the missions judge; an older server neither writes nor reads it, so an event it stored (NULL) keeps the rule it was counted under, whenever it was stored
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'hand'")! == 0)
+            con.Script("ALTER TABLE events ADD COLUMN hand INTEGER");
         // schema 51 (#1032), guarded by the column and not by the version (every start): the event the hunt's first connect sent as `ingame_event` ('' none; NULL: decided before this column, then it is `event`'s), so that
         // every later connect of the hunt sends the same; `event` stays the event whose content was sent
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'event_sent'")! == 0)
@@ -840,6 +1031,9 @@ public sealed class Store
         // joiner has none), so the hunt history names its start a tent as the host's does (NULL: every other hunt, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'host_tent'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN host_tent INTEGER");
+        // #2000, the same: `hand` of a hunt a launch opened, as `events.hand` (State.HandOf): 1 started in a multiplayer session, 0 not; NULL, a hunt the game opened itself, or one an older server stored (the rule before)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'hand'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN hand INTEGER");
         // additive column (#1447), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the launcher version (numeric core, `0.50.1`) of the User-Agent of the
         // `POST /auth/launch` that opened the hunt (NULL: a start the game made itself, a browser's or no User-Agent, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'launcher'")! == 0)
@@ -859,6 +1053,17 @@ public sealed class Store
         // additive column (#1613), guarded by the column and not by the version (every start): the longest silence in seconds between two heartbeats of the hunt (NULL: none yet, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'max_gap'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN max_gap REAL");
+        // additive columns (#1764), guarded by the column and not by the version (every start); an older server ignores them, so `Version` stays: `launch` is the launch a token was made for (NULL: a token from before the column,
+        // the uploader's and the local server's), `idle_s` marks a refresh token and is the seconds it may go unused (NULL: every other token)
+        foreach (var column in (string[])["launch TEXT", "idle_s INTEGER"])
+            if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
+                con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
+        con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
+        // additive column (#2053), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: 0 when the player turned the trophy feed off (NULL is on)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'trophy_feed'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN trophy_feed INTEGER");
+        con.Script(TrophyPosts);  // #2053, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        DropTrophyRowsOfGoneAccounts(con);  // #2053, every start: the rows of accounts that are gone (a restore or an older server's delete) are cleaned like DeleteAccount does
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS harvests_expedition ON harvests (account_id, json_extract(body, '$.expedition_id'))");
@@ -876,8 +1081,18 @@ public sealed class Store
         con.Script(DailyLinkTables);  // #1563, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(CompetitionTables);  // #1976, the same
+        con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
         con.Script(MissionRewards);  // #1356, the same
+        con.Script(PresentTables);  // #1977, the same
+        MovePresentsOfMovedAccounts(con);
+        foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+            con.Exec($"DELETE FROM {table} WHERE account_id NOT IN (SELECT id FROM accounts)");
         con.Script(RestoreKeeps);  // #1473, the same
+        con.Script(BundleSharesTable);  // #1729, the same
+        con.Script(PictureVersionsTable);  // #1876, the same
+        con.Script($"INSERT INTO bundle_shares SELECT {Now()} WHERE NOT EXISTS (SELECT 1 FROM bundle_shares)");
+        con.Exec("DELETE FROM bundle_share_payments WHERE account_id NOT IN (SELECT id FROM accounts)");  // an older server's restore moved the account under another id
         con.Script(BugBountyTable);  // #1560, the same
         // the lodge counter starts at the highest lodge id any account holds now: a granted lodge a restore deletes later never gives its id back
         con.Script($"INSERT INTO restore_keep SELECT * FROM (SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0), {Now()} FROM lodges) WHERE NOT EXISTS (SELECT 1 FROM restore_keep)");
@@ -885,6 +1100,8 @@ public sealed class Store
         con.Script("CREATE INDEX IF NOT EXISTS events_ts ON events (account_id, event, ts)");
         Aggregates.Migrate(con);  // schema 54 (#747), every start and guarded by its tables (not by the version), like the steps above: the per-player aggregates (`bests`, ...) are made and filled once
         con.Script(PrivateMessageTables);  // schema 55 (#1545), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        Holds.Migrate(con);  // #1760, every start and guarded by its own IF NOT EXISTS and by the placeholder rows themselves (not by the version): the operator's holds, and the hand-written `held` claim rows turned into profile holds
+        Locks.Migrate(con);  // the same, guarded by its own IF NOT EXISTS: the operator's account locks
         // #1402, once (the mark in `schema_marks` is keyed by the issue number, not a schema number; every start, guarded by it and not by the version): the loadout rows of the accounts that own more units of the loadout item
         // than they have loadouts (a profile restored from public data brought the item and no loadout), State.AddMissingLoadouts. No other table is written; an older server ignores the mark.
         con.Script("CREATE TABLE IF NOT EXISTS schema_marks (version INTEGER PRIMARY KEY, ts INTEGER NOT NULL, last_event INTEGER NOT NULL)");
@@ -903,6 +1120,12 @@ public sealed class Store
         // #1573, every start and guarded by its own IF NOT EXISTS (not by the version): `photo_counter` is the highest photo id ever handed out (State.NextPhotoId), seeded from the photos there are. `photos.id` is a bare
         // rowid, so without it deleting the newest photo lets the next one take its id, and with it the name (a name is made of the account and the id): the deleted photo's public link would open the new picture. An older server ignores the table
         con.Script("CREATE TABLE IF NOT EXISTS photo_counter (last INTEGER NOT NULL); INSERT INTO photo_counter SELECT COALESCE((SELECT MAX(id) FROM photos), 0) WHERE NOT EXISTS (SELECT 1 FROM photo_counter);");
+        // #1965, every start and guarded by the table and the column (not by the version): the context of each hit and miss, and of each kill (`kills.context`, JSON: State.RecordKill; NULL on the kills made before it), and the game's version a hunt connected with (`expeditions.client_version`, the connect's `client_version`; NULL: none)
+        con.Script(HitContextTable);
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('kills') WHERE name = 'context'")! == 0)
+            con.Script("ALTER TABLE kills ADD COLUMN context TEXT");
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'client_version'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN client_version TEXT");
         if (version < Version)
             con.Script($"PRAGMA user_version = {Version}");
         con.Commit();
@@ -991,14 +1214,15 @@ public sealed class Store
     /// object and the restored profile (<see cref="Retitle"/>), and a `handle_history` row, in one transaction. Refusal, with nothing written: `taken` (another account has the handle, any case), `reserved` (another account left it
     /// less than <paramref name="days"/> days ago) or, for a player's own rename only, `cooldown` (his last own rename was less than <paramref name="days"/> days ago; Until is when the next is possible; the first is free, and the operator's
     /// renames neither start nor wait for it). Without <paramref name="apply"/> the transaction only reads. <paramref name="now"/> is Unix seconds.</summary>
-    public (string? Refusal, long Until) Rename(long id, string handle, bool apply, bool self, long now, int days)
+    public (string? Refusal, long Until) Rename(long id, string handle, bool apply, bool self, long now, int days, long? at = null, Func<Db, bool>? inTx = null)
     {
         using var con = Open(id);
         con.Begin(apply);
         if (con.Scalar("SELECT 1 FROM accounts WHERE handle = ? AND id <> $a", handle) is not null) return ("taken", 0);
         if (Reserved(con, handle, id, now, days)) return ("reserved", 0);
-        if (self && con.Scalar("SELECT MAX(ts) FROM handle_history WHERE account_id = $a AND kind = 'self'") is long last && last + days * 86400L > now) return ("cooldown", last + days * 86400L);
+        if (self && at is null && LastSelfRename(con) is long last && last + days * 86400L > now) return ("cooldown", last + days * 86400L);  // a held account's waiting request counts as its last rename
         if (!apply) return (null, 0);
+        if (inTx is not null && !inTx(con)) return ("stale", 0);  // the operator's decision on a waiting request (#1760): decided in this transaction, or not at all
         var old = (string)con.Scalar("SELECT handle FROM accounts WHERE id = $a")!;
         var account = JsonNode.Parse((string)con.Scalar("SELECT account FROM accounts WHERE id = $a")!)!.AsObject();
         Retitle(account, handle);
@@ -1008,7 +1232,8 @@ public sealed class Store
             Retitle(me, handle);
             PlayerRows.SetProfile(con, me);
         }
-        con.Exec("INSERT INTO handle_history (account_id, old_handle, new_handle, ts, kind) VALUES ($a, ?, ?, ?, ?)", old, handle, now, self ? "self" : "admin");
+        con.Exec("INSERT INTO handle_history (account_id, old_handle, new_handle, ts, kind, asked_ts) VALUES ($a, ?, ?, ?, ?, ?)", old, handle, now, self ? "self" : "admin", at);  // `ts`: when the handle was left (its reservation runs from then); `at`: the time of the player's request the operator approves, where his cooldown starts
+        if (self && at is null) con.Exec("DELETE FROM held_renames WHERE account_id = $a");  // a rename of his own that is applied supersedes a request nobody decided (his cooldown had run out)
         con.Commit();
         return (null, 0);
     }
@@ -1041,7 +1266,17 @@ public sealed class Store
     public long? LastSelfRename(long id)
     {
         using var con = Open();
-        return con.Scalar("SELECT MAX(ts) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
+        return LastSelfRename(con.Sharing(id));
+    }
+
+    static long? LastSelfRename(Db con) =>
+        con.Scalar("SELECT MAX(ts) FROM (SELECT COALESCE(asked_ts, ts) AS ts FROM handle_history WHERE account_id = $a AND kind = 'self' UNION ALL SELECT ts FROM held_renames WHERE account_id = $a)") as long?;
+
+    /// <summary>When the account's last own rename that was applied was asked for (an approved request: the time of the request), null for none; a request that waits does not count.</summary>
+    public long? LastAppliedSelfRename(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT MAX(COALESCE(asked_ts, ts)) FROM handle_history WHERE account_id = ? AND kind = 'self'", id) as long?;
     }
 
     /// <summary>Make a stored copy of an account's Me/me or `account` object name <paramref name="handle"/>; its `hostname` follows when it was the old handle in lower case (a restored one that is another text stays).</summary>
@@ -1150,6 +1385,63 @@ public sealed class Store
         con.Exec("UPDATE accounts SET time_format = ? WHERE id = ?", format, id);
     }
 
+    /// <summary>The account's harvest card (#1961), <see cref="HarvestCardSettings.Default"/> until one is saved. The website's and the launcher's viewers and the share link's server-drawn card (#1962) read it here.</summary>
+    public HarvestCardSettings HarvestCardOf(long id)
+    {
+        using var con = Open();
+        return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string, stored: true) ?? HarvestCardSettings.Default;
+    }
+
+    /// <summary>Whether the player's trophy shots may be posted to the Discord channel (#2053): on until the player turns it off.</summary>
+    public bool TrophyFeedOn(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT trophy_feed FROM accounts WHERE id = ?", id) is not 0L;
+    }
+
+    public void SetTrophyFeed(long id, bool on)
+    {
+        using var con = Open();
+        con.Exec("UPDATE accounts SET trophy_feed = ? WHERE id = ?", on ? null : 0L, id);
+    }
+
+    /// <summary>The Discord id the account linked (Linked Roles), null without a link.</summary>
+    public string? DiscordIdOf(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT discord_id FROM discord_links WHERE account_id = ?", id) as string;
+    }
+
+    /// <summary>The account's card token (<see cref="RotateCardToken"/>): "0" for an account that has none yet, null for an account that is not there.</summary>
+    public string? CardToken(long id)
+    {
+        using var con = Open();
+        return con.Rows("SELECT card_token FROM accounts WHERE id = ?", id).FirstOrDefault() is { } row ? row[0] as string ?? "0" : null;
+    }
+
+    /// <summary>Give the account a new random card token: every drawn copy of its cards, which has the old one in its name, is no longer asked for. Random and not counted: a database restored to an older state brings back that state's token,
+    /// whose copies were drawn from the facts of that state (every change of them rotates it), never a token that later facts used.</summary>
+    public string RotateCardToken(long id)
+    {
+        using var con = Open();
+        var token = NewCardToken();
+        con.Exec("UPDATE accounts SET card_token = ? WHERE id = ?", token, id);
+        return token;
+    }
+
+    /// <summary>The same inside the transaction of a command that changes what a card shows (a kill, its score, a picture's kill): the old token and the change end together, so no stop in between leaves a card of the old facts asked for.
+    /// `con` is the account's (`$a`).</summary>
+    public void RotateCardToken(Db con) => con.Exec("UPDATE accounts SET card_token = ? WHERE id = $a", NewCardToken());
+
+    static string NewCardToken() => Convert.ToHexStringLower(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8));
+
+    /// <summary>Keeps the account's card; null goes back to the default one. The one place a card is written: whatever caches a drawn copy of it drops it here.</summary>
+    public void SetHarvestCard(long id, HarvestCardSettings? card)
+    {
+        using var con = Open();
+        con.Exec("UPDATE accounts SET harvest_card = ? WHERE id = ?", card?.ToJson().ToJsonString(), id);
+    }
+
     /// <summary>The file name of the profile header picture the account chose (<see cref="State.SetHeaderPicture"/>); empty for the default one.</summary>
     public string HeaderPictureOf(long id)
     {
@@ -1189,12 +1481,22 @@ public sealed class Store
         con.Exec("DELETE FROM friends WHERE account_id = ?1 OR other_id = ?1", id);
         con.Exec("DELETE FROM host_bans WHERE host_id = ?1 OR banned_id = ?1", id);
         con.Exec("DELETE FROM handle_history WHERE account_id = ?", id);
+        con.Exec("DELETE FROM held_renames WHERE account_id = ?", id);  // no foreign key (the table's comment); held_accounts and held_profiles are not the account's and stay
         con.Exec("DELETE FROM private_messages WHERE sender = ?1 OR recipient = ?1", id);  // no foreign keys (the tables' comment): what the account sent and what it received
         con.Exec("DELETE FROM message_blocks WHERE blocker = ?1 OR blocked = ?1", id);
         con.Exec("DELETE FROM message_reports WHERE reporter = ?1 OR sender = ?1", id);
         con.Exec("DELETE FROM bug_bounty WHERE account_id = ?", id);  // no foreign key (the table's comment); bug_bounty_paid stays
         con.Exec("DELETE FROM local_shots WHERE account_id = ?", id);
+        con.Exec("DELETE FROM hit_context WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec("DELETE FROM read_days WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec("DELETE FROM devices WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)
+        con.Exec("UPDATE OR REPLACE account_ips SET account_id = -account_id WHERE account_id = ?", id);  // what stays is evidence, not the account's: under a negative id, so that a restore that takes this user id later does not inherit it
+        con.Exec("DELETE FROM bundle_share_payments WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+            con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
+        DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
         Aggregates.Rebuild(con, id);  // no account: its aggregate rows go
         con.Commit();
@@ -1212,7 +1514,7 @@ public sealed class Store
     /// <summary>Is this Steam id banned now: no sign-in with it makes or opens an account.</summary>
     public bool IsBanned(string steamId64) => BanReason(steamId64) is not null;
 
-    /// <summary>The operator's reason for the Steam id's ban ("" when he gave none), null when it is not banned now. The banned player reads it on the sign-in problem page.</summary>
+    /// <summary>The operator's reason for the Steam id's ban ("" when he gave none), null when it is not banned now. Private to the operator: no answer to a player carries it.</summary>
     public string? BanReason(string steamId64)
     {
         using var con = Open();
@@ -1225,7 +1527,7 @@ public sealed class Store
         using var con = Open();
         con.Begin();
         con.Exec("INSERT INTO banned_steam (steam_id64, ts, reason, lifted_ts) VALUES (?1, ?2, ?3, NULL) ON CONFLICT (steam_id64) DO UPDATE SET ts = ?2, reason = ?3, lifted_ts = NULL", steamId64, at, reason);
-        con.Exec("UPDATE accounts SET banned = 1 WHERE steam_id64 = ?", steamId64);
+        con.Exec("UPDATE accounts SET banned = 1 WHERE steam_id64 = ?", steamId64);  // a locked account too: the ban's refusal wins, and Unban gives the lock its flag back
         var account = con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) as long?;
         if (account is { } banned) Aggregates.Rebuild(con, banned);  // a banned account is on no board
         con.Commit();
@@ -1238,7 +1540,7 @@ public sealed class Store
         using var con = Open();
         con.Begin();
         var lifted = con.Exec("UPDATE banned_steam SET lifted_ts = ?2 WHERE steam_id64 = ?1 AND lifted_ts IS NULL", steamId64, at) > 0;
-        lifted |= con.Exec("UPDATE accounts SET banned = 0 WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
+        lifted |= con.Exec($"UPDATE accounts SET banned = CASE WHEN steam_id64 IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END WHERE steam_id64 = ? AND banned = 1", steamId64) > 0;
         if (con.Scalar("SELECT id FROM accounts WHERE steam_id64 = ?", steamId64) is long unbanned) Aggregates.Rebuild(con, unbanned);
         con.Commit();
         return lifted;
@@ -1250,6 +1552,14 @@ public sealed class Store
         using var con = Open();
         var rows = con.Rows("SELECT ts, lifted_ts FROM banned_steam WHERE steam_id64 = ?", steamId64).ToList();
         return rows.Count == 0 ? null : ((long)rows[0][0], rows[0][1] as long?);
+    }
+
+    /// <summary>The Steam ids banned now, oldest first: Steam id, time and the operator's reason ("" without one). What `admin ban --list` prints.</summary>
+    public List<(string Steam, long Ts, string Reason)> ActiveBans()
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT steam_id64, ts, COALESCE(reason, '') FROM banned_steam WHERE lifted_ts IS NULL ORDER BY ts, steam_id64")
+            .Select(r => ((string)r[0]!, (long)r[1]!, (string)r[2]!))];
     }
 
     /// <summary>One sign-in attempt of a Steam id that is banned now: counts it on the ban row and returns the count with the time of the attempt before (null: the first). Null: no ban row (an account flagged banned by hand).</summary>
@@ -1337,7 +1647,7 @@ public sealed class Store
     public List<(long Account, long Ts)> GameBansOf(long host)
     {
         using var con = Open();
-        return [.. con.Rows("SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
+        return [.. con.Rows($"SELECT b.banned_id, b.ts FROM host_bans b JOIN accounts a ON a.id = b.banned_id AND NOT {Locks.Of()} WHERE b.host_id = ? ORDER BY b.ts DESC, b.banned_id", host).Select(r => ((long)r[0], (long)r[1]))];
     }
 
     /// <summary>The account that now holds the profile of the old user id `uid` (inside the caller's transaction): the account with that id (it kept its own, or took the
@@ -1537,6 +1847,20 @@ public sealed class Store
         return con.Scalar($"SELECT id FROM accounts WHERE {(idOrHandle is long ? "id" : "handle")} = ? AND banned = 0 AND id IS NOT ?", idOrHandle, excluded) as long?;
     }
 
+    /// <summary>Is the account banned or locked (the flag, or the lock row a ban on top of the lock leaves): every read of the others leaves it out (one that does not exist is not hidden: it has nothing to show).</summary>
+    public bool Hidden(long id)
+    {
+        using var con = Open();
+        return con.Scalar($"SELECT 1 FROM accounts a WHERE a.id = ? AND (a.banned <> 0 OR {Locks.Of()})", id) is not null;
+    }
+
+    /// <summary>The accounts of <paramref name="ids"/> that are <see cref="Hidden"/>, in one read.</summary>
+    public HashSet<long> HiddenAmong(IEnumerable<long> ids)
+    {
+        using var con = Open();
+        return [.. con.Rows($"SELECT a.id FROM accounts a WHERE (a.banned <> 0 OR {Locks.Of()}) AND a.id IN ({string.Join(',', ids.Distinct())})").Select(r => (long)r[0]!)];  // account ids are numbers
+    }
+
     /// <summary>The accounts whose handle contains the text (any case), the exact handle first, then by handle, at most `limit`; never `self`, a banned one or `excluded`.</summary>
     public List<long> SearchHandles(string text, long self, long? excluded, int limit)
     {
@@ -1552,8 +1876,9 @@ public sealed class Store
     {
         using var con = Open(id);
         con.Begin();
-        con.Exec("INSERT INTO accounts (id, steam_id64, handle, created_ts, start_kit, account) VALUES (?, ?, ?, ?, ?, ?)",
-                 id, steamId64, handle, Now(), startKit, Py.Dumps(account));
+        // a locked Steam id's new account is locked from its first row (no sign-in makes one, but an operator's import may)
+        con.Exec($"INSERT INTO accounts (id, steam_id64, handle, created_ts, start_kit, account, banned) VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? IN (SELECT steam_id64 FROM locked_accounts) THEN {Locks.Flag} ELSE 0 END)",
+                 id, steamId64, handle, Now(), startKit, Py.Dumps(account), steamId64);
         seed?.Invoke(con);
         con.Commit();
     }
@@ -1562,18 +1887,154 @@ public sealed class Store
 
     /// <summary>A new token for the account (the game's session, an API access token, a JWT: all the same here). The
     /// database keeps only its hash, so this is the one time anyone sees it. lifetime null: it never expires. prefix:
-    /// text in front of the random part (a JWT's header and payload).</summary>
-    public string CreateToken(long accountId, TimeSpan? lifetime = null, string prefix = "") =>
-        AddToken(prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(20)), accountId, lifetime);  // 40 hex, the shape of the game's session
+    /// text in front of the random part (a JWT's header and payload). launch, idle: see <see cref="AddToken"/>.</summary>
+    public string CreateToken(long accountId, TimeSpan? lifetime = null, string prefix = "", string? launch = null, TimeSpan? idle = null) =>
+        CreateTokenUnder(null, accountId, lifetime, prefix, launch, idle)!;
 
-    /// <summary>Keep a token somebody else built (a signed JWT); returns it.</summary>
-    public string AddToken(string token, long accountId, TimeSpan? lifetime = null)
+    /// <summary><see cref="CreateToken"/> kept only while <paramref name="under"/> is valid (<see cref="AddTokenUnder"/>); null when it is gone (null <paramref name="under"/>: always kept).</summary>
+    public string? CreateTokenUnder(Credential? under, long accountId, TimeSpan? lifetime = null, string prefix = "", string? launch = null, TimeSpan? idle = null)
+    {
+        var token = prefix + Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(20));  // 40 hex, the shape of the game's session
+        return AddTokenUnder(under, token, accountId, lifetime, launch, idle) ? token : null;
+    }
+
+    /// <summary>Keep a token somebody else built (a signed JWT); returns it. <paramref name="launch"/> is the <see cref="NewLaunch"/> id of the game start the token belongs to. <paramref name="idle"/> makes it a refresh token:
+    /// it ends after that long without a use (<see cref="UseRefreshToken"/>), or at its lifetime when that comes first.</summary>
+    public string AddToken(string token, long accountId, TimeSpan? lifetime = null, string? launch = null, TimeSpan? idle = null)
+    {
+        AddTokenUnder(null, token, accountId, lifetime, launch, idle);
+        return token;
+    }
+
+    /// <summary>The credential a game token is issued under: a token of `tokens` (the refresh token, the game's session) or a cookie session of `web_sessions`, by its hash.</summary>
+    public readonly record struct Credential(bool WebSession, string Hash)
+    {
+        public static Credential OfToken(string token) => new(false, Store.Hash(token));
+        public static Credential OfCookie(string cookie) => new(true, Store.Hash(cookie));
+    }
+
+    /// <summary><see cref="AddToken"/>, but only while <paramref name="under"/> is still valid, checked by the INSERT itself: SQLite takes the write lock before the statement reads, so the check and the write are one step against every other writer
+    /// (Sign out everywhere ends the credential and every token of the account in one transaction, from this process or the command line's: one that commits first leaves nothing written here, one that commits after deletes it). False: nothing was kept.</summary>
+    public bool AddTokenUnder(Credential? under, string token, long accountId, TimeSpan? lifetime = null, string? launch = null, TimeSpan? idle = null)
     {
         var now = Now();
         using var con = Open();
-        con.Exec("INSERT INTO tokens (hash, account_id, created_ts, expires_ts) VALUES (?, ?, ?, ?)",
-                 Hash(token), accountId, now, lifetime is { } l ? now + (long)l.TotalSeconds : null);
-        return token;
+        long? expires = lifetime is { } l ? now + (long)Math.Min(l.TotalSeconds, idle?.TotalSeconds ?? double.MaxValue) : idle is { } i ? now + (long)i.TotalSeconds : null;
+        if (launch is not null && LaunchDeadline(con, accountId, launch) is { } deadline)
+            expires = Math.Min(expires ?? deadline, deadline);  // no token outlives its launch's 7 days, whenever it was made (a refresh token, a hunt's session in a game that has run for days): the run's first rows end last, so its deadline never moves
+        // nothing is kept for a locked account: a credential made in a race with the lock would come alive at the unlock
+        var check = $" WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND {Locks.Of()})" + (under is { } c ? $" AND EXISTS (SELECT 1 FROM {(c.WebSession ? "web_sessions" : "tokens")} WHERE hash = ?7 AND account_id = ?2 AND (expires_ts IS NULL OR expires_ts > ?3))" : "");
+        return con.Exec($"INSERT INTO tokens (hash, account_id, created_ts, expires_ts, launch, idle_s) SELECT ?1, ?2, ?3, ?4, ?5, ?6{check}",
+                        Hash(token), accountId, now, expires, launch, idle is { } w ? (long)w.TotalSeconds : null, under?.Hash) > 0;
+    }
+
+    /// <summary>When a launch ends for good: <see cref="Lifetimes.Refresh"/> after its oldest token was made (null: no token of it yet).</summary>
+    public long? LaunchDeadline(long account, string launch)
+    {
+        using var con = Open();
+        return LaunchDeadline(con, account, launch);
+    }
+
+    /// <summary>A converted launch (`&lt;account&gt;-&lt;first creation&gt;`) carries its start in its name, so no purge moves its deadline; another launch's start is its oldest token (its session, which lasts the 7 days).</summary>
+    static long? LaunchDeadline(Db con, long account, string launch) =>
+        (launch.IndexOf('-') is var dash and > 0 ? long.Parse(launch[(dash + 1)..]) : con.Scalar("SELECT MIN(created_ts) FROM tokens WHERE account_id = ? AND launch = ?", account, launch) as long?) is { } start
+            ? start + (long)Lifetimes.Refresh.TotalSeconds : null;
+
+    /// <summary>The id of one start of the game (a launch URL, Launch/start, start_mp, join): its session, access and refresh tokens carry it in `tokens.launch`.</summary>
+    public static string NewLaunch() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(8));
+
+    /// <summary>Put a launch on a session token made before the launch was known (a multiplayer start makes the session first); one that has a launch keeps it.</summary>
+    public void SetLaunch(string token, string launch)
+    {
+        using var con = Open();
+        con.Begin();
+        if (con.Scalar("SELECT account_id FROM tokens WHERE hash = ? AND launch IS NULL", Hash(token)) is long account)  // its end is the launch's at the latest, as AddTokenUnder's
+            con.Exec("UPDATE tokens SET launch = ?2, expires_ts = CASE WHEN ?3 IS NULL THEN expires_ts ELSE MIN(COALESCE(expires_ts, ?3), ?3) END WHERE hash = ?1", Hash(token), launch, LaunchDeadline(con, account, launch));
+        con.Commit();
+    }
+
+    /// <summary>The launch of a token (null: it has none).</summary>
+    public string? LaunchOf(string token)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Hash(token)) as string;
+    }
+
+    /// <summary>Whether <paramref name="token"/> is a live token of <paramref name="account"/> whose launch is the account's latest, read on <paramref name="con"/> (the caller's transaction). Launches are ordered by their start, the oldest token of each, so a renewal of an older launch's token never makes it the latest.</summary>
+    public bool IsLatestLaunch(Db con, long account, string token)
+    {
+        var launch = con.Scalar("SELECT t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id WHERE t.hash = ? AND t.account_id = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), account, Now()) as string;
+        return launch is not null && launch == con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1", account) as string;
+    }
+
+    /// <summary>The launch of a game token credential (null: none, a cookie session, or no credential).</summary>
+    public string? LaunchOf(Credential? under)
+    {
+        if (under is not { WebSession: false } token) return null;
+        using var con = Open();
+        return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", token.Hash) as string;
+    }
+
+    /// <summary>The game presents a refresh token (a refresh JWT, an `r` token): its account, launch (null: a token that has none, the photo uploader's before it carries its session's and a local server's first; one is never made up here) and creation time when it is live, else null.
+    /// A live one stays live for another <see cref="Lifetimes.RefreshIdle"/> (its own idle time), and never past the earlier of its own creation plus <see cref="Lifetimes.Refresh"/> and its launch's deadline (<see cref="LaunchDeadline"/>: <see cref="Lifetimes.Refresh"/> after the
+    /// launch's oldest token, or after the token's own creation when it has no launch): a token not used for the idle time, or past the deadline, is refused whatever its row says (#1764). A banned account's token is refused.
+    /// Returns the deadline as the last member.</summary>
+    public (long Account, string? Launch, long Deadline)? UseRefreshToken(string token)
+    {
+        using var con = Open();
+        var (now, hash, max) = (Now(), Hash(token), (long)Lifetimes.Refresh.TotalSeconds);
+        const string Deadline = "(MIN(created_ts, CASE WHEN launch LIKE '%-%' THEN CAST(substr(launch, instr(launch, '-') + 1) AS INTEGER)"
+                                + " ELSE COALESCE((SELECT MIN(t2.created_ts) FROM tokens t2 WHERE t2.account_id = tokens.account_id AND t2.launch = tokens.launch), created_ts) END) + ?3)";
+        con.Begin();  // the update and the read are one step: a Sign out everywhere cannot delete the row between them
+        if (con.Exec($"UPDATE tokens SET idle_s = COALESCE(idle_s, ?2), expires_ts = MIN(?1 + COALESCE(idle_s, ?2), {Deadline})"
+                     + $" WHERE hash = ?4 AND expires_ts > ?1 AND {Deadline} > ?1 AND EXISTS (SELECT 1 FROM accounts WHERE id = account_id AND banned = 0)",
+                     now, (long)Lifetimes.RefreshIdle.TotalSeconds, max, hash) == 0)
+        {
+            con.Rollback();
+            return null;
+        }
+        var row = con.Rows($"SELECT account_id, launch, {Deadline.Replace("?3", "?1")} FROM tokens WHERE hash = ?2", max, hash)[0];
+        con.Commit();
+        return ((long)row[0], row[1] as string, (long)row[2]);
+    }
+
+    /// <summary>The refresh tokens that an older server made (30 days, no launch, no idle limit) get this server's rules once (#1764, at start-up). They are grouped into launches (the tokens of one account no more than
+    /// <see cref="LegacyLaunchGap"/> seconds apart: the game asked for a new one every 15 minutes at most; two starts in a row may be one group) named `&lt;account&gt;-&lt;start&gt;` (the group's first token, or 2 days before its newest when the group is longer: <see cref="LegacyLongestLaunch"/>), and every token of a group
+    /// ends at the earliest of <see cref="Lifetimes.RefreshIdle"/> after now, its own creation plus <see cref="Lifetimes.Refresh"/> and the launch's start plus <see cref="Lifetimes.Refresh"/> (the launch's deadline, which the launch's name carries, so no purge moves it). Nothing is deleted by guesswork:
+    /// a token that no game uses ends within a day and <see cref="PurgeExpired"/> takes it, a token a game uses slides on, never past its own 7 days; only a token past its own 7 days or of a launch past its 7 days is deleted here. A second call converts nothing. Returns the counts deleted and live.</summary>
+    public (long Deleted, long Kept) RetireLegacyRefresh(long? at = null)
+    {
+        using var con = Open();
+        var (now, max, idle) = (at ?? Now(), (long)Lifetimes.Refresh.TotalSeconds, (long)Lifetimes.RefreshIdle.TotalSeconds);
+        con.Begin();
+        con.Exec("""
+            WITH t AS (SELECT hash, account_id, created_ts, COALESCE(created_ts - LAG(created_ts) OVER w > ?1, 1) AS fresh FROM tokens
+                       WHERE idle_s IS NULL AND launch IS NULL AND expires_ts - created_ts = ?2 WINDOW w AS (PARTITION BY account_id ORDER BY created_ts, hash)),
+                 r AS (SELECT hash, account_id, created_ts, SUM(fresh) OVER (PARTITION BY account_id ORDER BY created_ts, hash) AS run FROM t),
+                 g AS (SELECT hash, account_id, MIN(created_ts) OVER (PARTITION BY account_id, run) AS first, MAX(created_ts) OVER (PARTITION BY account_id, run) AS newest FROM r),
+                 l AS (SELECT hash, account_id, MAX(first, newest - ?6) AS start FROM g)
+            UPDATE tokens SET launch = l.account_id || '-' || l.start, idle_s = ?3, expires_ts = MIN(created_ts + ?4, l.start + ?4, ?5 + ?3) FROM l WHERE tokens.hash = l.hash
+            """, LegacyLaunchGap, LegacyRefreshLife, idle, max, now, LegacyLongestLaunch);
+        var deleted = con.Exec("DELETE FROM tokens WHERE idle_s IS NOT NULL AND launch LIKE '%-%' AND expires_ts <= ?", now);  // a token over 7 days old, or of a launch that started over 7 days ago
+        var kept = (long)con.Scalar("SELECT COUNT(*) FROM tokens WHERE idle_s IS NOT NULL AND expires_ts > ?", now)!;
+        con.Commit();
+        return (deleted, kept);
+    }
+
+    /// <summary>What an older server gave a refresh token: 30 days from its creation, the one lifetime nothing else in `tokens` has.</summary>
+    const long LegacyRefreshLife = 30 * 86400L;
+
+    /// <summary>The longest a launch can have run before its newest token, with a margin (the longest hunt in 30 days was 38.7 hours): a group of old tokens that spans more (back-to-back starts that merged) takes its start as this long before its newest token, so a game still running is never given a deadline that has passed.</summary>
+    const long LegacyLongestLaunch = 2 * 86400L;
+
+    /// <summary>Seconds between two refresh tokens of one account still counted as one launch (<see cref="RetireLegacyRefresh"/>): the game asked every 10 to 15 minutes while it ran.</summary>
+    const long LegacyLaunchGap = 1800;
+
+    /// <summary>Drop one token (a launch that could not be finished).</summary>
+    public void DeleteToken(string token)
+    {
+        using var con = Open();
+        con.Exec("DELETE FROM tokens WHERE hash = ?", Hash(token));
     }
 
     /// <summary>The HMAC key of the JWTs (HS256): 32 random bytes in a file beside the database, made on first use. The
@@ -1604,22 +2065,212 @@ public sealed class Store
                           Hash(token), Now()) as long?;
     }
 
+    /// <summary>The account and the launch of a token that resolves (<see cref="ResolveToken"/>); null when it does not. One row, so the launch is the winning token's own.</summary>
+    public (long Account, string? Launch)? ResolveTokenWithLaunch(string token)
+    {
+        using var con = Open();
+        return con.Rows("SELECT t.account_id, t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id"
+                        + " WHERE t.hash = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), Now()) is [var row, ..] ? ((long)row[0], row[1] as string) : null;
+    }
+
     // ---- web sessions (the cookie of the website and of the start page)
 
-    public string CreateWebSession(long accountId, TimeSpan lifetime)
+    /// <summary>Seconds a session's `last_ts` may lag: a session in use writes once in this time, and its expiry moves with it (<see cref="Lifetimes.Cookie"/> after the last write: a session slides).</summary>
+    public const int SlideSeconds = 600;
+
+    /// <summary>A new session cookie. <paramref name="kind"/> says who asked (`web`, `app` or `link`; null only for a test's bare session), <paramref name="label"/> the launcher's version when the creating request was the launcher's,
+    /// <paramref name="launcher"/> that it was (rule D, <see cref="SessionGuard"/>), <paramref name="keyJkt"/> and <paramref name="keyKind"/> the device key it is bound to (<see cref="DeviceKeys"/>; null: unbound), whose `devices` row
+    /// is written in the same transaction (the hourly purge never sees the binding without it).</summary>
+    public string CreateWebSession(long accountId, TimeSpan lifetime, string? kind = null, string? label = null, bool launcher = false, string? keyJkt = null, string? keyKind = null)
     {
         var cookie = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+        var now = Now();
         using var con = Open();
-        con.Exec("INSERT INTO web_sessions (hash, account_id, expires_ts) VALUES (?, ?, ?)", Hash(cookie), accountId, Now() + (long)lifetime.TotalSeconds);
+        con.Begin();
+        try
+        {
+            // a locked account's session is not kept (the cookie then resolves to nothing): one made in a race with the lock would come alive at the unlock
+            var kept = con.Exec($"INSERT INTO web_sessions (hash, account_id, expires_ts, kind, label, launcher, created_ts, last_ts, key_jkt, key_kind) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10 WHERE NOT EXISTS (SELECT 1 FROM accounts a WHERE a.id = ?2 AND {Locks.Of()})",
+                                Hash(cookie), accountId, now + (long)lifetime.TotalSeconds, kind, label, launcher ? 1 : 0, now, now, keyJkt, keyKind) > 0;
+            if (kept && keyJkt is not null) UsedDevice(con, accountId, keyJkt, keyKind!, now);
+            con.Commit();
+        }
+        catch
+        {
+            con.Rollback();
+            throw;
+        }
         return cookie;
     }
 
-    /// <summary>The account of a cookie; null when it is unknown, expired or its account is banned.</summary>
-    public long? ResolveWebSession(string cookie)
+    /// <summary>A cookie session as stored (<see cref="FindWebSession"/>): who, what kind (null: made before #1761), whether the launcher made it, the browser key and label, the first use, the last write of `last_ts`,
+    /// and the device key it is bound to (thumbprint, kind, the last re-key; null: unbound).</summary>
+    public sealed record WebSession(string Hash, long Account, string? Kind, bool Launcher, string? Browser, string? Label, long? Created, long? Last, string? Lang = null, string? KeyJkt = null, string? KeyKind = null, long? Rekeyed = null);
+
+    /// <summary>The session of a cookie; null when it is unknown, expired or its account is banned. A read that finds `last_ts` <see cref="SlideSeconds"/> old (or none) writes it and moves the expiry <see cref="Lifetimes.Cookie"/> on.</summary>
+    public WebSession? FindWebSession(string cookie)
+    {
+        var (hash, now) = (Hash(cookie), Now());
+        using var con = Open();
+        var r = con.Rows("SELECT s.account_id, s.kind, s.launcher, s.browser, s.label, s.created_ts, s.last_ts, s.lang, s.key_jkt, s.key_kind, s.rekey_ts FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
+                         + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", hash, now).FirstOrDefault();
+        if (r is null) return null;
+        var last = r[6] as long?;
+        if (last is not { } at || now - at >= SlideSeconds)
+            con.Exec("UPDATE web_sessions SET last_ts = ?2, expires_ts = MAX(expires_ts, ?2 + ?3) WHERE hash = ?1", hash, now, (long)Lifetimes.Cookie.TotalSeconds);
+        return new(hash, (long)r[0]!, r[1] as string, (long)r[2]! != 0, r[3] as string, r[4] as string, r[5] as long?, last, r[7] as string, r[8] as string, r[9] as string, r[10] as long?);
+    }
+
+    /// <summary>A use of the device key <paramref name="jkt"/> by the session <paramref name="hash"/> of <paramref name="account"/>, which is bound to <paramref name="was"/> (null: unbound): binds it to the key when that differs
+    /// (<paramref name="rekey"/> records the time of a lost key's replacement) and records the use in `devices` (`last_ts` at most once a day, enough for the 90-day purge), both in one transaction (BEGIN IMMEDIATE) that first checks
+    /// the session is still that account's and bound to <paramref name="was"/>: the hourly purge, an account's deletion or adoption and another bind commit before or after it, never between. False, with nothing written: it changed
+    /// meanwhile. A session made before the kinds (`kind` NULL) becomes an `app` session of the launcher whose version <paramref name="launcher"/> is (#1784).</summary>
+    public bool UseKey(string hash, long account, string? was, string jkt, string kind, bool rekey, long now, string? launcher = null)
     {
         using var con = Open();
-        return con.Scalar("SELECT s.account_id FROM web_sessions s JOIN accounts a ON a.id = s.account_id"
-                          + " WHERE s.hash = ? AND s.expires_ts > ? AND a.banned = 0", Hash(cookie), Now()) as long?;
+        con.Begin();
+        try
+        {
+            if (con.Scalar("SELECT 1 FROM web_sessions WHERE hash = ? AND account_id = ? AND key_jkt IS ?", hash, account, was) is null)
+            {
+                con.Rollback();
+                return false;
+            }
+            if (was != jkt)
+                con.Exec("UPDATE web_sessions SET key_jkt = ?2, key_kind = ?3, rekey_ts = CASE WHEN ?4 THEN ?5 ELSE rekey_ts END,"
+                         + " launcher = CASE WHEN kind IS NULL AND ?6 IS NOT NULL THEN 1 ELSE launcher END, label = CASE WHEN kind IS NULL THEN COALESCE(?6, label) ELSE label END, kind = COALESCE(kind, 'app') WHERE hash = ?1",
+                         hash, jkt, kind, rekey ? 1 : 0, now, launcher);
+            UsedDevice(con, account, jkt, kind, now);
+            con.Commit();
+            return true;
+        }
+        catch
+        {
+            con.Rollback();
+            throw;
+        }
+    }
+
+    static void UsedDevice(Db con, long account, string jkt, string kind, long now)
+    {
+        if (con.Scalar("SELECT last_ts FROM devices WHERE account_id = ? AND key_jkt = ?", account, jkt) is not long last || now - last >= 86400)
+            con.Exec("INSERT INTO devices (account_id, key_jkt, key_kind, first_ts, last_ts) VALUES (?1, ?2, ?3, ?4, ?4) ON CONFLICT (account_id, key_jkt) DO UPDATE SET last_ts = ?4, key_kind = ?3", account, jkt, kind, now);
+    }
+
+    /// <summary>The other accounts that used the device key <paramref name="jkt"/> within the last <see cref="DeviceKeys.DeviceDays"/> days (two accounts on one device).</summary>
+    public List<long> OthersOnDevice(long account, string jkt, long now)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT account_id FROM devices WHERE key_jkt = ? AND account_id <> ? AND last_ts > ? ORDER BY account_id", jkt, account, now - DeviceKeys.DeviceDays * 86400L).Select(r => (long)r[0]!)];
+    }
+
+    /// <summary>The account's device keys, the latest use first: thumbprint, kind, first and last use.</summary>
+    public List<(string Jkt, string Kind, long First, long Last)> DeviceKeysOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT key_jkt, key_kind, first_ts, last_ts FROM devices WHERE account_id = ? ORDER BY last_ts DESC, key_jkt", account).Select(r => ((string)r[0]!, (string)r[1]!, (long)r[2]!, (long)r[3]!))];
+    }
+
+    /// <summary>Deletes the device keys last used <see cref="DeviceKeys.DeviceDays"/> days or more before <paramref name="now"/> (the hourly purge), and the binding of every session to a key its account has no `devices` row of any more:
+    /// the session goes on, unbound (its launcher binds it again with its next proof), and the thumbprint is gone with the row.</summary>
+    public int PurgeDevices(long now)
+    {
+        using var con = Open();
+        con.Begin();
+        var purged = con.Exec($"DELETE FROM devices WHERE last_ts <= ? AND account_id NOT IN ({LockedAccounts})", now - DeviceKeys.DeviceDays * 86400L);
+        con.Exec("UPDATE web_sessions SET key_jkt = NULL, key_kind = NULL WHERE key_jkt IS NOT NULL AND NOT EXISTS (SELECT 1 FROM devices d WHERE d.account_id = web_sessions.account_id AND d.key_jkt = web_sessions.key_jkt)");
+        con.Commit();
+        return purged;
+    }
+
+    /// <summary>The account of a cookie; null when it is unknown, expired or its account is banned.</summary>
+    public long? ResolveWebSession(string cookie) => FindWebSession(cookie)?.Account;
+
+    /// <summary>A web session's browser: its key, label and language, written at the first sight and again when only the version or the language changed (the guard never calls it for another family or OS).</summary>
+    public void SetBrowser(string hash, string key, string label, string? lang)
+    {
+        using var con = Open();
+        con.Exec("UPDATE web_sessions SET browser = ?2, label = ?3, lang = ?4 WHERE hash = ?1", hash, key, label, lang);
+    }
+
+    /// <summary>One signed-in device of an account (<see cref="DevicesOf"/>): `Id` names it (the first 16 characters of its session's hash, for <see cref="RevokeDevice"/>), its `Kind`, the browser or launcher `Label`, the first `Lang`, the first and the last use.</summary>
+    public sealed record Device(string Id, string? Kind, string? Label, string? Lang, long First, long Last, bool Launcher);
+
+    /// <summary>The account's sessions, latest use first. A session made before #1761 has no times: its expiry minus <see cref="Lifetimes.Cookie"/> stands for both.</summary>
+    public List<Device> DevicesOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT hash, kind, label, lang, created_ts, last_ts, expires_ts, launcher FROM web_sessions WHERE account_id = ? AND expires_ts > ? ORDER BY COALESCE(last_ts, expires_ts) DESC, hash", account, Now())
+            .Select(r => new Device(((string)r[0]!)[..16], r[1] as string, r[2] as string, r[3] as string,
+                r[4] as long? ?? (long)r[6]! - (long)Lifetimes.Cookie.TotalSeconds, r[5] as long? ?? (long)r[6]! - (long)Lifetimes.Cookie.TotalSeconds, (long)r[7]! != 0))];
+    }
+
+    /// <summary>Ends the account's session named by <paramref name="id"/> (<see cref="Device.Id"/>); false when it has none. Another account's session is never touched.</summary>
+    public bool RevokeDevice(long account, string id)
+    {
+        if (id.Length != 16 || !id.All(char.IsAsciiHexDigitLower)) return false;
+        using var con = Open();
+        return con.Exec("DELETE FROM web_sessions WHERE account_id = ? AND substr(hash, 1, 16) = ?", account, id) > 0;
+    }
+
+    /// <summary>Ends every cookie session of the account and every game token of it (the running game fails its next request and the player starts again). The number of sessions ended.</summary>
+    public int SignOutEverywhere(long account)
+    {
+        using var con = Open();
+        con.Begin();
+        var sessions = EndSessions(con, account);
+        con.Commit();
+        return sessions;
+    }
+
+    /// <summary><see cref="SignOutEverywhere"/> in the caller's transaction (also the lock's, <see cref="Locks"/>). The number of sessions ended.</summary>
+    public static int EndSessions(Db con, long account)
+    {
+        var sessions = con.Exec("DELETE FROM web_sessions WHERE account_id = ?", account);
+        con.Exec("DELETE FROM tokens WHERE account_id = ?", account);
+        return sessions;
+    }
+
+    /// <summary>Saves a UTC day's counts of an account (<see cref="State.FlushReadDays"/>): the reads, and the most in one minute; a row of the day kept before keeps the larger of each. False: nothing written (the account is gone).</summary>
+    public bool SaveReadDay(long account, long day, int reads, int peak, long? born = null)
+    {
+        using var con = Open();
+        // only while the account exists, in the same statement: counts held in memory for an account deleted or given another id meanwhile (by this process or the command line) are dropped, never written under its old number;
+        // `born` (its `created_ts` when counted, <see cref="BornOf"/>): nor under the same number taken by another account since
+        return con.Exec("INSERT INTO read_days (account_id, day, reads, peak) SELECT id, ?2, ?3, ?4 FROM accounts WHERE id = ?1 AND (?5 IS NULL OR created_ts = ?5)"
+                        + " ON CONFLICT (account_id, day) DO UPDATE SET reads = MAX(reads, ?3), peak = MAX(peak, ?4)", account, day, reads, peak, born) > 0;
+    }
+
+    /// <summary>The account's `created_ts`, which tells it from an account that had its id before (deleted, then the id taken again by a restore); null when there is none.</summary>
+    public long? BornOf(long account)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT created_ts FROM accounts WHERE id = ?", account) as long?;
+    }
+
+    /// <summary>What was saved for the UTC day <paramref name="day"/>: account, reads, peak minute and the account's <see cref="BornOf"/> (read again at a start, so a restart goes on from the day's counts).</summary>
+    public List<(long Account, int Reads, int Peak, long Born)> ReadDay(long day)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT r.account_id, r.reads, r.peak, a.created_ts FROM read_days r JOIN accounts a ON a.id = r.account_id WHERE r.day = ?", day)
+                      .Select(r => ((long)r[0]!, (int)(long)r[1]!, (int)(long)r[2]!, (long)r[3]!))];
+    }
+
+    /// <summary>The account's saved read days, newest first: day (Unix time divided by 86400), reads, peak minute.</summary>
+    public List<(long Day, long Reads, long Peak)> ReadDaysOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT day, reads, peak FROM read_days WHERE account_id = ? ORDER BY day DESC", account).Select(r => ((long)r[0]!, (long)r[1]!, (long)r[2]!))];
+    }
+
+    /// <summary>Days a read count is kept, from the start of its UTC day.</summary>
+    public const int ReadDayKeep = 14;
+
+    /// <summary>Deletes the read days that began <see cref="ReadDayKeep"/> days or more before <paramref name="now"/> (the hourly purge): a count is gone 14 days after its day began.</summary>
+    public int PurgeReadDays(long now)
+    {
+        using var con = Open();
+        return con.Exec($"DELETE FROM read_days WHERE day <= ? AND account_id NOT IN ({LockedAccounts})", now / 86400 - ReadDayKeep);
     }
 
     /// <summary>Drop the session of a cookie whose account no longer exists; a session of an account that is there (a banned one too) stays.</summary>
@@ -1629,13 +2280,16 @@ public sealed class Store
         con.Exec("DELETE FROM web_sessions WHERE hash = ? AND NOT EXISTS (SELECT 1 FROM accounts WHERE id = account_id)", Hash(cookie));
     }
 
-    public void DeleteWebSession(string cookie)
+    public void DeleteWebSession(string cookie) => DeleteWebSessionHash(Hash(cookie));
+
+    /// <summary>Drop the session whose cookie hashes to <paramref name="hash"/>; false when there was none (another request ended it first).</summary>
+    public bool DeleteWebSessionHash(string hash)
     {
         using var con = Open();
-        con.Exec("DELETE FROM web_sessions WHERE hash = ?", Hash(cookie));
+        return con.Exec("DELETE FROM web_sessions WHERE hash = ?", hash) > 0;
     }
 
-    /// <summary>Drop the tokens and cookies that have expired (at startup), and the deletion times older than the claim cooldown (<see cref="PurgeDeletions"/>).</summary>
+    /// <summary>Drop the tokens and cookies that have expired (at startup and every hour: an ended session's browser details go with its row), and the deletion times older than the claim cooldown (<see cref="PurgeDeletions"/>).</summary>
     public void PurgeExpired()
     {
         using var con = Open();
@@ -1645,16 +2299,27 @@ public sealed class Store
         PurgeDeletions(now);
     }
 
-    /// <summary>Days a hunt's address is kept (`expeditions.ip`); its country and network stay with the hunt.</summary>
+    /// <summary>Days an address is kept: a hunt's (`expeditions.ip`; its country and network stay with the hunt) and an account's (`account_ips`), except for an account whose ban lasts or that is held.</summary>
     public const int IpDays = 14;
 
-    /// <summary>Clears the address of every hunt that started more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days; the number of hunts cleared.</summary>
+    /// <summary>Clears the address of every hunt that started, and deletes every account address last seen, more than <c>IpDays - 1</c> days before <paramref name="now"/> (at startup and in the daily purge), so that with a purge a day apart no address is older than <see cref="IpDays"/> days;
+    /// the addresses of an account that is banned or held now stay (the next purge after its unban or unhold clears them). The number of hunts cleared.</summary>
     public int ClearOldIps(long now)
     {
         using var con = Open();
+        var cutoff = now - (IpDays - 1) * 86400L;
+        con.Exec($"DELETE FROM account_ips WHERE last_ts < ? AND NOT {KeptForBan} AND NOT {KeptForHold}", cutoff);
+        con.Exec($"DELETE FROM account_ips WHERE account_id < 0 AND NOT {KeptForBan}");  // what a deleted account's ban kept goes at the first purge after the ban ends, young or old
         // ponytail: one statement over every account (Db refuses that for a per-player table, `Unchecked` does not look): it only blanks a column, and it is cheaper than a call per account
         // ponytail: the purge runs once a day, so the cutoff is a day short of the promise: an address is at most IpDays old when it goes. Run it more often (and cut at IpDays) if a day's slack ever matters
-        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {now - (IpDays - 1) * 86400L}");  // the cutoff is a number, formatted in
+        return con.Unchecked($"UPDATE expeditions SET ip = NULL WHERE ip IS NOT NULL AND start_ts < {cutoff} AND account_id NOT IN ({KeptAddresses})");  // the cutoff is a number, formatted in
+    }
+
+    /// <summary>The addresses stored for the account (<see cref="IpBans.Seen"/>): address, first and last seen, newest first.</summary>
+    public List<(string Ip, long First, long Last)> AddressesOf(long account)
+    {
+        using var con = Open();
+        return [.. con.Rows("SELECT ip, first_ts, last_ts FROM account_ips WHERE account_id = ? ORDER BY last_ts DESC, ip LIMIT 100", account).Select(r => ((string)r[0], (long)r[1], (long)r[2]))];
     }
 
     /// <summary>Delete the deletion times older than the claim cooldown: at startup and in the daily purge.</summary>

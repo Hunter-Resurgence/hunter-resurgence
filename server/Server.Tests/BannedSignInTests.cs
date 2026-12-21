@@ -84,6 +84,19 @@ public class BannedSignInTests : StateTestBase
     }
 
     [Fact]
+    public async Task TestPendingAnswersABannedSteamIdWithNoReasonAndTheOperatorKeepsIt()
+    {
+        AdminApi.Ban(state, Banned, "speed check pictures");
+        var login = Begin("web");
+        Refused(await Return(login, Banned));
+        var pending = signIn.Pending(new Req("GET", Host, "/auth/pending", "", k => k == "X-Requested-With" ? "XMLHttpRequest" : k == "Cookie" ? $"hr_login={login}" : null, [], true));
+        var body = System.Text.Json.Nodes.JsonNode.Parse(pending.Body)!;
+        Assert.Equal(("banned", ""), ((string)body["step"]!, (string)body["reason"]!));
+        Assert.DoesNotContain("speed check", Encoding.UTF8.GetString(pending.Body));
+        Assert.Equal("speed check pictures", state.Store.BanReason(Banned));  // the operator's record
+    }
+
+    [Fact]
     public async Task TestAPlayerWhoRetriesGetsOneAlertPerBurstAndEveryAttemptIsLoggedAndCounted()
     {
         AdminApi.Ban(state, Banned, "r");

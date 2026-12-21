@@ -13,6 +13,9 @@ public sealed class Facts
 
     readonly JsonObject root;
 
+    /// <summary>The first 8 hex digits of the SHA-256 of the file's text: which facts a kill was judged and scored by (<see cref="State.RecordKill"/>).</summary>
+    public string Version { get; private init; } = "";
+
     Facts(JsonObject root)
     {
         this.root = root;
@@ -24,8 +27,23 @@ public sealed class Facts
             SpeciesAmmo[int.Parse(id, CultureInfo.InvariantCulture)] = [.. (rule!["ammo"] as JsonArray ?? []).Select(Py.L)];
         foreach (var (id, v) in Obj("variants"))
             Variants[int.Parse(id, CultureInfo.InvariantCulture)] = (Py.D(v!["min_score"]), Py.D(v["max_score"]), Py.D(v["css_multiplier"]));
-        foreach (var (id, def) in Obj("collectables"))
-            Collectables[long.Parse(id, CultureInfo.InvariantCulture)] = def!.AsObject();
+        foreach (var (id, def) in Section("collectables"))
+        {
+            var at = $"facts: collectables.{id}";
+            if (!long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var type)) throw new InvalidDataException($"{at}: the key is not a whole type id");
+            if (def is not JsonObject o || o["score"] is not JsonObject range) throw new InvalidDataException($"{at}: an object with a `score: {{min, max}}`");
+            if (o["cat"] is { } cat && !Py.IsStr(cat)) throw new InvalidDataException($"{at}.cat: a text");
+            if (!Py.IsNum(range["min"]) || !Py.IsNum(range["max"]) || !double.IsFinite(Py.D(range["min"])) || !double.IsFinite(Py.D(range["max"])) || Py.D(range["min"]) > Py.D(range["max"]))
+                throw new InvalidDataException($"{at}.score: `min` and `max` finite numbers, min not above max");
+            Collectables[type] = o;
+        }
+        foreach (var (define, def) in Section("items"))
+        {
+            var at = $"facts: items.{define}";
+            if (def is not JsonObject o || !WholeId(o["id"])) throw new InvalidDataException($"{at}: an object with an `id` that is a whole number from 0");
+            if (define.StartsWith('#') && define != "#" + Py.L(o["id"]).ToString(CultureInfo.InvariantCulture)) throw new InvalidDataException($"{at}: the key `#<id>` must name the item's own id");
+            Items[define] = o;
+        }
         var ranks = Obj("ranks");
         RankCap = ranks["cap"] is { } cap ? Py.L(cap) : 0;
         Ranks = [.. (ranks["rows"] as JsonArray ?? []).Select(r => (string?)r!["category"] switch
@@ -40,7 +58,9 @@ public sealed class Facts
         DailyDifficulties = [.. (daily["difficulties"] as JsonArray ?? []).Select(d => new DailyDifficulty(Py.L(d!["id"]), (string)d["title"]!, (string)d["alias"]!,
             Py.L(d["cooldown"]), (string)d["color"]!, Py.L(d["reward_id"]), Py.L(d["reward"])))];
         DailyTemplates = [.. (daily["templates"] as JsonArray ?? []).Select(t => new DailyTemplate(Py.L(t!["id"]), Py.L(t["difficulty"]), (string)t["title"]!,
-            Py.L(t["giver"]!["id"]), (string)t["giver"]!["alias"]!, (string?)t["giver"]!["name"], (string?)t["giver"]!["image"] ?? ((string)t["giver"]!["alias"]!).ToLowerInvariant() + ".jpg", [.. t["objectives"]!.AsArray().Select(o => (string)o!)]))];
+            Py.L(t["giver"]!["id"]), (string)t["giver"]!["alias"]!, (string?)t["giver"]!["name"], (string?)t["giver"]!["image"] ?? ((string)t["giver"]!["alias"]!).ToLowerInvariant() + ".jpg", [.. t["objectives"]!.AsArray().Select(o => (string)o!)], (string?)t["event"], t["needs_content"] is JsonValue nc && nc.GetValue<bool>()))];
+        foreach (var (name, t) in daily["event_trophies"] as JsonObject ?? [])
+            DailyTrophies[name] = new DailyTrophy(Py.L(t!["count"]), (string)t["name"]!, (string)t["image"]!);
         StoreAvatars = [.. Arr("store_avatars").Select(a => new StoreAvatar(Py.L(a!["item"]), Py.L(a["id"]), (string)a["name"]!, (string)a["gender"]!))];
         foreach (var (type, rule) in Obj("own_limits")["client_types"] as JsonObject ?? [])
             OwnByType[long.Parse(type, CultureInfo.InvariantCulture)] = Py.IsStr(rule) ? null : Py.L(rule);
@@ -48,6 +68,133 @@ public sealed class Facts
             OwnByItem[long.Parse(id, CultureInfo.InvariantCulture)] = Py.IsStr(rule) ? null : Py.L(rule);
         foreach (var (name, ev) in Obj("events"))
             CheckRule(name, ev as JsonObject ?? []);
+        foreach (var (sp, coats) in Obj("coat_mounts"))
+            foreach (var (coat, model) in coats as JsonObject ?? throw new InvalidDataException($"facts: coat_mounts.{sp}: an object of {{coat id: species id}}"))
+                CoatMounts[(long.Parse(sp, CultureInfo.InvariantCulture), long.Parse(coat, CultureInfo.InvariantCulture))] = WholeId(model) ? Py.L(model)
+                    : throw new InvalidDataException($"facts: coat_mounts.{sp}.{coat}: a whole species id");
+        foreach (var (at, model) in CoatMounts)
+            MountedBase[(model, at.Coat)] = at.Species;
+        foreach (var (sp, def) in Obj("content_coats"))
+        {
+            var at = $"facts: content_coats.{sp}";
+            if (!long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || def is not JsonObject d || !Py.IsStr(d["event"]) || !Py.IsStr(d["base_texture"]) || d["base_texture_female"] is { } f && !Py.IsStr(f)
+                || d["coats"] is not JsonArray coats || coats.Any(c => !WholeId(c)))
+                throw new InvalidDataException($"{at}: {{event: an event name, base_texture: a texture name, base_texture_female: a texture name (optional), coats: [coat id, ...]}}");
+            ContentEvents.Add((string)d["event"]!);
+            foreach (var coat in coats)
+                ContentCoats[(species, Py.L(coat))] = ((string)d["base_texture"]!, (string?)d["base_texture_female"]);
+        }
+        foreach (var (sp, list) in Obj("rare_coats"))
+            RareCoats[long.TryParse(sp, NumberStyles.None, CultureInfo.InvariantCulture, out var rareSpecies) ? rareSpecies : throw new InvalidDataException($"facts: rare_coats.{sp}: a species id")] =
+                list is JsonArray coatIds && coatIds.All(WholeId) ? [.. coatIds.Select(Py.L)] : throw new InvalidDataException($"facts: rare_coats.{sp}: [coat id, ...]");
+        foreach (var (id, def) in Obj("client_species"))
+        {
+            var at = $"facts: client_species.{id}";
+            if (!long.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var species) || species is < 1 or > 99 || Animals.Length > 0 && species < Animals.Length)
+                throw new InvalidDataException($"{at}: a species id from 1 to 99 that `animals` does not list");
+            if (def is not JsonObject d || !WholeId(d["base"]) || Animals.Length > 0 && Py.L(d["base"]) >= Animals.Length || !Py.IsStr(d["type"]) || !Py.IsStr(d["event"]))
+                throw new InvalidDataException($"{at}: `base` (a species of `animals`), `type` (an animal_types name) and `event` (an event name) are needed");
+            int[]? reserves = null;
+            if (d["reserves"] is { } list)
+            {
+                reserves = list is JsonArray { Count: > 0 } a && a.All(WholeId) ? [.. a.Select(r => (int)Py.L(r))] : throw new InvalidDataException($"{at}.reserves: a list of game reserve numbers (optional)");
+                var animal = Animals.ElementAtOrDefault((int)Py.L(d["base"]));
+                foreach (var r in reserves)
+                    if (reserves.Count(x => x == r) > 1 || Arr("reserves").FirstOrDefault(x => Py.L(x!["id"]) == r + 1L)?["populations"] is not JsonArray pops || !pops.Any(p => animal is not null && Py.Str(p?["animal"]) == animal))
+                        throw new InvalidDataException($"{at}.reserves: {r} is listed twice or is no reserve where the base species lives");
+            }
+            ClientSpecies[species] = new(species, Py.L(d["base"]), Py.Str(d["type"]), Py.Str(d["event"]), reserves);
+            ContentEvents.Add(Py.Str(d["event"]));
+        }
+    }
+
+    /// <summary>A species only a patched client knows: <paramref name="Id"/> is recorded as its base species <paramref name="Base"/> (<see cref="Facts.Folded"/>), its animal_types name is <paramref name="Type"/> (the population rows of the base species
+    /// swap to it) and the connect sends its per-species data (a copy of the base's) only while the event <paramref name="Event"/> runs, on the game's reserve numbers <paramref name="Reserves"/> (null: the event's own).</summary>
+    public sealed record Variant(long Id, long Base, string Type, string Event, int[]? Reserves = null);
+
+    /// <summary>`client_species`: the species ids a patched client uses for variants of a base species. Nothing the server stores or judges carries one: <see cref="Folded"/> turns it into its base at every client request.</summary>
+    public readonly Dictionary<long, Variant> ClientSpecies = [];
+
+    /// <summary>The species id with a client-side variant turned into its base species, a non-typical rack's 100 and up kept (162 is 118); every other id as it is.</summary>
+    public long Folded(long species) => species >= 0 && ClientSpecies.TryGetValue(species % 100, out var v) ? species - species % 100 + v.Base : species;
+
+    /// <summary>The event kinds' species fields of a heartbeat's events (1 `species`, the catalogue id + 1; 3 `extended_species`; 7 `species`; 36 `species_id`) folded in place (<see cref="Folded"/>): what is stored is the base species.
+    /// A harvest (event 3) or a shot (event 1) whose species was folded keeps the species as the game sent it under <see cref="RawSpeciesKey"/> (the client never sends that key: one it sends is dropped), which the harvest page's `content` record is made from
+    /// (the game reports the moose's and the roe deer's kill under the base species and only their shots under the variant: <see cref="State.ShotSpecies"/>).</summary>
+    public void FoldEvents(JsonArray events)
+    {
+        if (ClientSpecies.Count == 0) return;
+        foreach (var e in events.OfType<JsonObject>())
+        {
+            e.Remove(RawSpeciesKey);  // whatever the event's kind (a kind sent as text is stored as its number): only a species that was folded here is kept
+            var kind = Py.IsNum(e["event"]) ? Py.L(e["event"]) : -1;
+            (string? key, long plus) = kind switch { 1 => ("species", 1L), 3 => ("extended_species", 0L), 7 => ("species", 0L), 36 => ("species_id", 0L), _ => (null, 0L) };
+            var keeps = kind is 1 or 3;
+            if (key is not null && Py.IsNum(e[key]))
+            {
+                var (raw, folded) = (Py.L(e[key]) - plus, Folded(Py.L(e[key]) - plus));
+                if (keeps && folded != raw) e[RawSpeciesKey] = raw;
+                e[key] = folded + plus;
+            }
+        }
+    }
+
+    /// <summary>The key of a harvest event (3) or a shot event (1) that holds the species the game sent when it was a client-side species (<see cref="FoldEvents"/>), whole as sent (a non-typical rack's hundreds kept).</summary>
+    public const string RawSpeciesKey = "client_species";
+
+    /// <summary>The species field <paramref name="key"/> of <paramref name="node"/> as its base species, in place: a client-side species (<see cref="Folded"/>), or a species a mount model stands for with the coat in <paramref name="coatKey"/>
+    /// (`coat_mounts`, reversed: the model a lodge reply names for that coat is the species it was made from). The field is read as the wire reads it (<see cref="State.WireId"/>), and keeps its kind: text stays text.</summary>
+    public void FoldSpecies(JsonObject node, string key, string? coatKey = null)
+    {
+        if (ClientSpecies.Count == 0 && MountedBase.Count == 0 || State.WireId(node[key], key) is not { } id) return;
+        var folded = BaseOf(id, coatKey is null ? null : State.WireId(node[coatKey], coatKey));
+        if (folded != id)
+            node[key] = Py.IsStr(node[key]) ? folded.ToString(System.Globalization.CultureInfo.InvariantCulture) : folded;
+    }
+
+    /// <summary>The base species of <paramref name="species"/> worn with the coat <paramref name="coat"/> (when known): the species a mount model of that coat stands for, else <see cref="Folded"/>. A species that is no model of a mount keeps its number, whatever its hundreds.</summary>
+    public long BaseOf(long species, long? coat) => coat is { } c && MountedBase.TryGetValue((species, c), out var from) ? from : Folded(species);
+
+    /// <summary>`coat_mounts` the other way round: (mount model, coat) to the species the coat belongs to.</summary>
+    readonly Dictionary<(long Model, long Coat), long> MountedBase = [];
+
+    /// <summary>`coat_mounts`: a coat can have its own mount model. The species id the lodge replies send for a trophy of (species, coat) instead of its own, so the game picks that species' mount entity.</summary>
+    readonly Dictionary<(long Species, long Coat), long> CoatMounts = [];
+
+    /// <summary>`content_coats`: the coats a game has only with the event's content, per species: `{species id: {"event": the event's name, "base_texture": the plain coat's texture name, "base_texture_female": the female's, when it differs, "coats": [coat id, ...]}}`.</summary>
+    readonly Dictionary<(long Species, long Coat), (string Plain, string? Female)> ContentCoats = [];
+
+    /// <summary>`rare_coats`: the coats of each species the trophy feed posts for (#2053): albino, melanistic, piebald, leucistic and dilute coats, the species' event coats and the coats of `content_coats` but the commonest ones (the reindeer's Midnight 83 and Nordic 84).</summary>
+    readonly Dictionary<long, HashSet<long>> RareCoats = [];
+
+    public bool IsRareCoat(long species, long coat) => RareCoats.TryGetValue(species, out var coats) && coats.Contains(coat);
+
+    /// <summary>The events that have content a game must have installed (`content_coats` or `client_species` name them).</summary>
+    readonly HashSet<string> ContentEvents = [];
+
+    /// <summary>Whether the event <paramref name="name"/> has content only a game with the event's content can show (<see cref="ForViewer"/>): what the event adds to a connect of another game is left out (<see cref="State.AddSeasonal"/>), and
+    /// a joiner of such a game must have it too (<see cref="State.JoinGame"/>).</summary>
+    public bool NeedsContent(string name) => ContentEvents.Contains(name);
+
+    /// <summary>A trophy's `trophy_details` (or a placing-list row) as the viewer's game can show it, changed in place. A viewer whose game has the content (<paramref name="content"/>, <see cref="State.HasSpeciesContent"/>) gets the
+    /// mount model of its coat (`coat_mounts`: the species id of the model, a <see cref="ClientSpecies"/> id included); any other viewer gets a coat that needs the content as the plain one (coat 0, the species' own texture, no
+    /// hat texture) and no model of its own, since its game has neither: it would draw the missing-texture colour or find no model. <paramref name="mount"/> false leaves the species as it is (the placing list: the editor previews the animal as its own species). Only the reply changes: the stored kill and row keep the real coat.
+    /// <paramref name="kin"/> is the client-side species a harvest's `content` record names (its typical id): a viewer with the content gets the coat's own mount model when the coat has one (`coat_mounts`: the fox's 1014, the reindeer Clarice's 1062, a model of the same animal with its accessory), else the record's species whatever the coat; without a record (an older harvest) the coat's mount model decides.</summary>
+    /// A skull (<paramref name="skull"/>) never gets an accessory model (an id of 1000 and up: the fox's hats 1014, the Clarice collar 1062, the Yule lynx 1049): the game finds a skull's features under the model id + 1000, which no type has, and does not check for none (a crash); it gets the model's own species (id − 1000) instead.
+    public void ForViewer(JsonObject details, bool content, bool mount = true, long? kin = null, bool skull = false)
+    {
+        if (State.WireId(details["species"], "species") is not { } species || State.WireId(details["texture_id"], "texture_id") is not { } coat) return;  // the ids as the wire reads them (text and signs included); a row the reply does not override stays as it is
+        var key = (species, coat);
+        if (content)
+        {
+            if (mount && (CoatMounts.TryGetValue(key, out var model) ? model : kin is { } k && ClientSpecies.ContainsKey(k) ? k : (long?)null) is { } shown) details["species"] = skull && shown >= 1000 ? shown - 1000 : shown;
+        }
+        else if (ContentCoats.TryGetValue(key, out var plain))
+        {
+            details["texture_id"] = 0;
+            details["base_texture"] = plain.Female is { } female && State.WireId(details["gender"], "gender") == 1 ? female : plain.Plain;
+            if (details["fur_texture"] is not null) details["fur_texture"] = "";
+        }
     }
 
     /// <summary>The ammunition rule's data of the event <paramref name="name"/> (#582) is refused at load, naming the entry, rather than misjudging kills: `ethical` with a non-empty `ammo` and `species` of
@@ -64,6 +211,28 @@ public sealed class Facts
             if (species && Animals.Length > 0 && a.FirstOrDefault(n => Py.L(n) >= Animals.Length) is { } unknown)
                 throw new InvalidDataException($"{at}.{where}: {unknown} is no species of `animals`");
             return [.. a.Select(Py.L)];
+        }
+        if (ev["campaign"]?["coats"] is { } own && Ids(own, "campaign.coats", false).Length == 0)
+            throw new InvalidDataException($"{at}.campaign.coats: empty");
+        if (ev["presents"] is { } presents)
+            Presents[name] = ReadPresents($"{at}.presents", presents);
+        if (ev["animals"] is { } animals)
+        {
+            // the panel sends the list as it is (#2028): the card's `key` names its picture and its texts, `reserves` are the game's reserve numbers (empty: every reserve), `rarity` is `one_in` of `of`
+            if (animals is not JsonArray list || list.Count == 0 || list.Any(a => a is not JsonObject o || !Py.IsStr(o["key"]) || !Id(o["species"]) || (o["coat"] is { } c && !Id(c))
+                    || (o["rarity"] is { } q && (q is not JsonObject ro || !Id(ro["one_in"]) || Py.L(ro["one_in"]) < 2 || !Py.IsStr(ro["of"]) || !RarityWords.Contains(Py.Str(ro["of"]))))))
+                throw new InvalidDataException($"{at}.animals: a list of objects with a `key`, a whole `species`, an optional whole `coat`, `reserves` and a `rarity` of `one_in` (2 or more) and `of` (one of {string.Join(", ", RarityWords)}), every `key` once");
+            if (list.Select(a => Py.Str(a!["key"])).Distinct().Count() != list.Count)
+                throw new InvalidDataException($"{at}.animals: a `key` twice");
+            foreach (var a in list)
+            {
+                if (a!["reserves"] is { } r)
+                    Ids(r, "animals.reserves", false);
+                // `coats`: the animal's coats and the share of the animal's kind each has, in percent (the card's chance bars); the shares add up to 100 at most
+                if (a["coats"] is { } shares && (shares is not JsonArray cl || cl.Count == 0 || cl.Any(c => c is not JsonObject co || !Py.IsStr(co["key"]) || !Py.IsNum(co["percent"]) || Py.D(co["percent"]) is <= 0 or > 100)
+                        || cl.Select(c => Py.Str(c!["key"])).Distinct().Count() != cl.Count || cl.Sum(c => Py.D(c!["percent"])) > 100.001))
+                    throw new InvalidDataException($"{at}.animals: `coats` is a list of objects with a `key` (each once) and a `percent` above 0 and at most 100, adding up to 100 at most");
+            }
         }
         if (ev["ethical"] is null && ev["creatures"] is null && ev["coats"] is null)
             return;
@@ -100,15 +269,23 @@ public sealed class Facts
         }
     }
 
-    public static Facts Load(string path) => Parse(File.ReadAllText(path));
+    /// <summary>The shipped file: besides what <see cref="Parse"/> checks, it must hold `collectables` and `items` (a server that lost them would score every pickup 0 and serve the install's numbers unchecked).</summary>
+    public static Facts Load(string path)
+    {
+        var facts = Parse(File.ReadAllText(path));
+        return facts.Collectables.Count == 0 || facts.Items.Count == 0 ? throw new InvalidDataException($"{path}: facts: `collectables` and `items` are missing or empty") : facts;
+    }
 
     public static Facts Parse(string json)
     {
         var root = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException("facts: not a JSON object");
-        return root["format"] is JsonValue f && Py.Eq(f, JsonValue.Create(1)) ? new Facts(root) : throw new InvalidDataException("facts: unknown format");
+        return root["format"] is JsonValue f && Py.Eq(f, JsonValue.Create(1)) ? new Facts(root) { Version = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(json)))[..8] } : throw new InvalidDataException("facts: unknown format");
     }
 
     JsonObject Obj(string key) => root[key] as JsonObject ?? [];
+    /// <summary>A table of the numbers the server scores with: absent is empty, but present it must be an object (an array or text is refused, not read as empty).</summary>
+    JsonObject Section(string key) => root[key] is null ? [] : root[key] as JsonObject ?? throw new InvalidDataException($"facts: `{key}` is not an object");
+    static bool WholeId(JsonNode? n) => Py.IsNum(n) && Py.D(n) is var d && d == Math.Floor(d) && d >= 0 && d < 9007199254740992;
     JsonArray Arr(string key) => root[key] as JsonArray ?? [];
 
     /// <summary>The animal ids in id order: the index is the catalogue id and the index of `spawn_licenses`.</summary>
@@ -123,8 +300,62 @@ public sealed class Facts
     /// <summary>Per variant id (the species id, or 100 and up for a non-typical one): the min and max score of its trophies and the css multiplier of its gm$ (`variants`). A species with no row is not scored (the dogs, the sasquatch).</summary>
     public readonly Dictionary<int, (double Lo, double Hi, double Mult)> Variants = [];
 
-    /// <summary>Per collectable type id (`collectables`): `{cat?, score: {min, max}}` for a type the install's collectable.json gives no score; used only then.</summary>
+    /// <summary>Per collectable type id (`collectables`): `{cat, score: {min, max}}`, the score range of a pickup and the `cat` that picks the text of its score.</summary>
     public readonly Dictionary<long, JsonObject> Collectables = [];
+
+    /// <summary>Per item `define` (`items`): the item's id and the non-text fields of its install definition that the server reads (<see cref="ItemNumbers"/>). The one item whose define names the game is under `#<id>`: the repository never holds that name.</summary>
+    public readonly Dictionary<string, JsonObject> Items = [];
+
+    /// <summary>The key in <see cref="Items"/> of an install definition: its `define`, else `#<id>` when the definition has the identity the file recorded under it (`cat`, `group`, `type` and `parent` the same: an
+    /// unrelated item that a build gave that id is not taken for it); null when the file has neither.</summary>
+    public string? ItemKey(JsonObject d)
+    {
+        if (d["define"] is JsonValue define && Py.IsStr(define) && Items.ContainsKey((string)define!)) return (string)define!;
+        if (!Py.IsNum(d["id"])) return null;
+        var key = "#" + Py.L(d["id"]).ToString(CultureInfo.InvariantCulture);
+        if (!Items.TryGetValue(key, out var f)) return null;
+        return new[] { "cat", "group", "type", "parent" }.All(k => Py.Eq(f[k], d[k])) ? key : null;
+    }
+
+    static readonly string[] ItemFields = ["id", "cat", "group", "type", "price", "silver_price", "units", "client_type", "translation_id", "parent"];
+    static readonly string[] ItemTexts = ["name", "description", "variationname", "shortname", "unit_name", "image", "sponsor_image"];
+
+    /// <summary>The fields of an install item definition that <see cref="Items"/> holds: `id`, `cat`, `group`, `type`, `price`, `silver_price`, `units`, `client_type`, `translation_id`, `parent`,
+    /// `weight` (`inventory.weight`), `ammo` (`extra.ammo`, the ballistics) and `attachments` (`extra.weapon.attachments`).</summary>
+    public static JsonObject ItemNumbers(JsonObject d)
+    {
+        var n = new JsonObject();
+        foreach (var key in ItemFields)
+            if (d[key] is { } v) n[key] = v.DeepClone();
+        if ((d["inventory"] as JsonObject)?["weight"] is { } weight) n["weight"] = weight.DeepClone();
+        var extra = d["extra"] as JsonObject;
+        if (extra?["ammo"] is { } ammo) n["ammo"] = ammo.DeepClone();
+        if ((extra?["weapon"] as JsonObject)?["attachments"] is { } attachments) n["attachments"] = attachments.DeepClone();
+        return n;
+    }
+
+    /// <summary>The install's item definitions (`item.json`, the array is changed and returned) with the facts file's numbers: a definition whose `define` (or `#<id>`) the file holds keeps only its texts (name, description, variation,
+    /// short name, unit name, picture names) and gets every other field from <see cref="Items"/>, so a build of the install with other numbers serves the same; one the file lacks stays as the install has it.</summary>
+    public JsonArray ItemDefinitions(JsonArray install)
+    {
+        for (var i = 0; i < install.Count; i++)
+        {
+            if (install[i] is not JsonObject d || ItemKey(d) is not { } at) continue;
+            var f = Items[at];
+            var merged = new JsonObject { ["define"] = d["define"]?.DeepClone() };
+            foreach (var key in ItemTexts)
+                if (d[key] is { } text) merged[key] = text.DeepClone();
+            foreach (var key in ItemFields)
+                if (f[key] is { } v) merged[key] = v.DeepClone();
+            if (f["weight"] is { } weight) merged["inventory"] = new JsonObject { ["weight"] = weight.DeepClone() };
+            var extra = new JsonObject();
+            if (f["ammo"] is { } ammo) extra["ammo"] = ammo.DeepClone();
+            if (f["attachments"] is { } attachments) extra["weapon"] = new JsonObject { ["attachments"] = attachments.DeepClone() };
+            if (extra.Count > 0) merged["extra"] = extra;
+            install[i] = merged;
+        }
+        return install;
+    }
 
     /// <summary>A row of the hunterscore: its `id` (the game's ranks reply names it so) and `title`; `animal` (Ids = the species id), `weapon` (the weapon
     /// item ids, all ammo summed) or `collectable` (the collectable type ids). Its value counts up to <see cref="RankCap"/>.</summary>
@@ -136,12 +367,15 @@ public sealed class Facts
 
     /// <summary>A difficulty of the daily missions (`daily_missions.difficulties`): its id, names, the cooldown and colour the calendar shows, the id of its reward row and its gm$ reward in the first 16-day cycle.</summary>
     public sealed record DailyDifficulty(long Id, string Title, string Alias, long Cooldown, string Color, long RewardId, long Reward);
-    /// <summary>A daily mission template (`daily_missions.templates`): its id (a sequence of its own), difficulty id, title, the giver's character id, alias, name (`name`, else made from the alias) and picture name (`image`, else the alias in lower case and `.jpg`), and the English titles of its objectives.</summary>
-    public sealed record DailyTemplate(long Id, long Difficulty, string Title, long Giver, string GiverAlias, string? GiverName, string GiverImage, string[] Objectives);
+    /// <summary>A daily mission template (`daily_missions.templates`): its id (a sequence of its own), difficulty id, title, the giver's character id, alias, name (`name`, else made from the alias) and picture name (`image`, else the alias in lower case and `.jpg`), the English titles of its objectives `event` (the seasonal event it is offered in, null for a year-round template) and `needs_content` (it names a coat or species only a game with the event's content has: offered only to an account with such a game, <see cref="State.AccountHasSpeciesContent"/>).</summary>
+    public sealed record DailyTemplate(long Id, long Difficulty, string Title, long Giver, string GiverAlias, string? GiverName, string GiverImage, string[] Objectives, string? Event, bool NeedsContent);
     /// <summary>The difficulty id of each day of the streak cycle (`daily_missions.cycle`); empty when the file has no daily missions.</summary>
     public readonly long[] DailyCycle;
     public readonly DailyDifficulty[] DailyDifficulties;
     public readonly DailyTemplate[] DailyTemplates;
+    /// <summary>An event's daily trophy (`daily_missions.event_trophies.<event>`): the `count` of daily missions completed while the event runs, the trophy's `name` and picture slot `image`.</summary>
+    public sealed record DailyTrophy(long Count, string Name, string Image);
+    public readonly Dictionary<string, DailyTrophy> DailyTrophies = [];
 
     /// <summary>An avatar the store sells (`store_avatars`): the catalogue item that unlocks it, the id of its picture (`256/<id>.png`), its name and its `gender` (`m` or `f`).</summary>
     public sealed record StoreAvatar(long Item, long Id, string Name, string Gender);
@@ -264,6 +498,53 @@ public sealed class Facts
 
     /// <summary>The facts of the event <paramref name="name"/> (`events.<name>`): `title`, `missions`, `community`, `items`, `reserves`; null for an event the file lacks.</summary>
     public JsonObject? EventOf(string name) => Obj("events")[name] as JsonObject;
+
+    /// <summary>The presents of an event (`events.<name>.presents`): the collectable types it scatters (`types`: the colour, how many the connect places per reserve `count`, the `gm` and `em` a pickup pays),
+    /// the pickups an account needs to share in the community gifts (`qualify`), the gift `tiers` (`min` of the community's paid pickups, the item ids it gives).</summary>
+    public sealed record PresentsDef(string Label, Dictionary<long, PresentType> Types, long Qualify, PresentTier[] Tiers, int[]? Reserves = null)
+    {
+        /// <summary>Whether the connect places the presents on the game's reserve number <paramref name="reserve"/> (`reserves`: a list, or `"all"` = empty; absent = the event's own reserves).</summary>
+        public bool On(SeasonalEvent e, int reserve) => Reserves is null ? e.Covers(reserve) : Reserves.Length == 0 || Reserves.Contains(reserve);
+    }
+
+    /// <summary>One colour of present: <paramref name="Alias"/> is another word a mission title may use for it (`gold` for `Golden`); null for none.</summary>
+    public sealed record PresentType(long Type, string Colour, string? Alias, long Count, long Gm, long Em);
+
+    public sealed record PresentTier(long Level, long Min, long[] Items);
+
+    readonly Dictionary<string, PresentsDef> Presents = [];
+
+    /// <summary>The words `rarity.of` of an event animal may have: the launcher and the website have a text for each (`Events.Rarity.<word>`).</summary>
+    static readonly string[] RarityWords = ["female_reindeer", "red_fox", "lynx", "moose", "roe_buck"];
+
+    /// <summary>The presents of the event <paramref name="name"/>; null for an event without.</summary>
+    public PresentsDef? PresentsOf(string name) => Presents.GetValueOrDefault(name);
+
+    static PresentsDef ReadPresents(string at, JsonNode node)
+    {
+        if (node is not JsonObject p || !Py.IsStr(p["label"]) || p["types"] is not JsonObject types || types.Count == 0 || p["tiers"] is not JsonArray tiers)
+            throw new InvalidDataException($"{at}: an object with `label`, `types` (an object of collectable ids) and `tiers`");
+        static bool Count(JsonNode? n) => n is JsonValue v && v.GetValueKind() == System.Text.Json.JsonValueKind.Number && Py.D(v) is var d && d == Math.Floor(d) && d >= 0 && d < 1e12;
+        if (!Count(p["qualify"]))
+            throw new InvalidDataException($"{at}: `qualify` is a whole number from 0");
+        var read = new Dictionary<long, PresentType>();
+        foreach (var (key, def) in types)
+        {
+            if (!long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var type) || def is not JsonObject d || !Py.IsStr(d["colour"]) || !Count(d["count"]) || !Count(d["gm"]) || !Count(d["em"] ?? 0) || d["alias"] is { } a && !Py.IsStr(a))
+                throw new InvalidDataException($"{at}.types.{key}: a collectable id with `colour`, `count`, `gm` and `em` (whole numbers from 0)");
+            read[type] = new(type, Py.Str(d["colour"]), d["alias"] is null ? null : Py.Str(d["alias"]), Py.L(d["count"]), Py.L(d["gm"]), d["em"] is null ? 0 : Py.L(d["em"]));
+        }
+        var read2 = tiers.Select(t => t as JsonObject is { } o && Count(o["level"]) && Count(o["min"]) && o["items"] is JsonArray items && items.Count > 0 && items.All(Count)
+            ? new PresentTier(Py.L(o["level"]), Py.L(o["min"]), [.. items.Select(Py.L)]) : throw new InvalidDataException($"{at}.tiers: each tier has a whole `level` and `min` and a list of item ids")).OrderBy(t => t.Level).ToArray();
+        int[]? reserves = p["reserves"] switch
+        {
+            null => null,
+            JsonValue v when v.GetValueKind() == System.Text.Json.JsonValueKind.String && Py.Str(v) == "all" => [],
+            JsonArray a when a.Count > 0 && a.All(n => Count(n) && Py.L(n) < 100) => [.. a.Select(n => (int)Py.L(n))],
+            _ => throw new InvalidDataException($"{at}.reserves: \"all\" or a non-empty list of reserve numbers below 100"),
+        };
+        return new(Py.Str(p["label"]), read, Py.L(p["qualify"]), read2, reserves);
+    }
 
     /// <summary>The names of the events the file has (`events`).</summary>
     public IEnumerable<string> EventNames => Obj("events").Select(e => e.Key);

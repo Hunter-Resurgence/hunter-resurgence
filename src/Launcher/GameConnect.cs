@@ -15,8 +15,8 @@ namespace Resurgence.Launcher;
 /// <param name="Status">Offset in the game client of its request's HTTP status; the Windows error follows it (4 bytes each).</param>
 public sealed record GameConnect(string ExeSha256, uint Client, uint Connection, uint GameClient, uint Status)
 {
-    /// <summary>The same exe as the log lock.</summary>
-    public static readonly GameConnect Known = new(LogLock.Known.ExeSha256, Client: 16310264, Connection: 216, GameClient: 328, Status: 628);
+    /// <summary>The known exe (<see cref="KnownExe"/>).</summary>
+    public static readonly GameConnect Known = new(KnownExe.Sha256, Client: 16310264, Connection: 216, GameClient: 328, Status: 628);
 
     /// <summary>How long a direct start's game is read at most, from its start: past the game's own connect, send and receive time-outs (30, 30 and 60 s).</summary>
     public static readonly TimeSpan Within = TimeSpan.FromSeconds(150);

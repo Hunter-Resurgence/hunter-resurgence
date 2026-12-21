@@ -65,6 +65,21 @@ public sealed class LauncherEnv
     Gamma? gamma;
     /// <summary>The game's gamma ramp on the display (#1710), restored when the launcher closes.</summary>
     public Gamma Gamma => gamma ??= new(Gamma.Win32, Prefs, TrySave, launcherLog.CreateLogger(typeof(Gamma).FullName!));
+
+    ContentPackages? content;
+    /// <summary>The content packages of this PC (docs/launcher.md#content-packages); null without <c>server_url</c> and a valid <c>content_key</c>: such a launcher downloads nothing and leaves its content folder alone.</summary>
+    public ContentPackages? Content => contentRead ? content : ReadContent();
+    bool contentRead;
+
+    ContentPackages? ReadContent()
+    {
+        contentRead = true;
+        if (Settings is not { ServerUrl: { } server, ContentKey: { } text }) return null;
+        // the profile was read from settings.json at start-up and these settings now: a first read that failed would have taken the live profile, and the staging server's key would prune the live folder
+        if (Settings.Staging != LauncherProfile.Current.Staging) { Log.LogWarning("settings.json says staging={Staging} but the launcher started as staging={Profile}: no content packages are downloaded", Settings.Staging, LauncherProfile.Current.Staging); return null; }
+        if (ContentPackages.ParseKey(text) is not { } key) { Log.LogWarning("content_key in settings.json is not a base64 public key: no content packages are downloaded"); return null; }
+        return content = new(ContentPackages.DefaultFolder, key, LauncherServices.ServerClient(server, TimeSpan.FromSeconds(30)), launcherLog.CreateLogger(typeof(ContentPackages).FullName!));
+    }
     LegacyCleanup? legacy;
     /// <summary>The launcher's window over the others, restored when minimized (it is minimized while a game runs); asynchronously, as the caller may hold a lock the window's thread waits for.</summary>
     static void BringToFront() => Application.Current?.Dispatcher.BeginInvoke((Action)(() =>

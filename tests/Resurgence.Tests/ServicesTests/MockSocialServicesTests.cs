@@ -135,7 +135,7 @@ public class MockSocialServicesTests
         account.Changed += () => changed++;
         var choices = await account.AvatarsAsync();
 
-        Assert.Equal((54, 1), (choices.Count(c => !c.Locked), choices.Count(c => c.Locked)));
+        Assert.Equal((55, 1), (choices.Count(c => !c.Locked), choices.Count(c => c.Locked)));
         await account.SetAvatarAsync("avatar-12");
 
         Assert.Equal("avatar-12", (await account.AccountAsync()).Avatar);

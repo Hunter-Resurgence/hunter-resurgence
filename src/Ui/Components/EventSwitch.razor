@@ -5,7 +5,8 @@
 {
     <div class="event-switch">
         @if (Line) { <p>@L["Event.Line", Title(name), Where]</p> }
-        <label><input type="checkbox" class="tick" id="play-events-inline" disabled="@busy" @bind="play" @bind:after="Save" /> @L["Events.Play"]</label>
+        <label><input type="checkbox" class="tick" id="play-events-inline" disabled="@(busy || State.Locked)" @bind="play" @bind:after="Save" /> @L["Events.Play"]</label>
+        @if (State.Locked) { <span class="locked">@L["Events.Locked"]</span> }
         @if (failed) { <span class="error" role="alert">@L["Events.Failed"]</span> }
     </div>
 }
@@ -20,7 +21,7 @@
     [Parameter] public IReadOnlyList<Reserve> Reserves { get; set; } = [];
 
     string Where => State.Reserves.Count == 0 || Reserves.Count == 0 ? L["Event.AllReserves"].Value
-        : string.Join(", ", Reserves.Where(r => State.Reserves.Contains(r.Id - 1)).Select(r => r.Name));
+        : string.Join(", ", State.ReserveNames(Reserves));
 
     /// <summary>"halloween_2026" reads "Halloween 2026".</summary>
     static string Title(string id) => System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(id.Replace('_', ' '));

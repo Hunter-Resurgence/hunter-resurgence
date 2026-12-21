@@ -68,7 +68,7 @@ public sealed partial class State
 
     /// <summary>Is a hunt of the connection's account open and had a heartbeat in the last HEARTBEAT_TIMEOUT.</summary>
     bool HuntAlive(Db con) =>
-        con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL AND COALESCE(last_seen, start_ts) >= ?", Clock() - HEARTBEAT_TIMEOUT) is not null;
+        con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND end_ts IS NULL AND COALESCE(last_seen, start_ts) >= ?", SilenceCut(Clock(), HEARTBEAT_TIMEOUT)) is not null;
 
     /// <summary>Why the player cannot rename himself now (#1268): `banned`, `hunt` (a hunt of his is open and had a heartbeat lately: the game holds the handle) or `claim` (his archive claim, or a backup zip he sent, waits for the operator: the decision may give him another name); null when nothing blocks it.</summary>
     public string? RenameBlock(long account)
@@ -259,7 +259,7 @@ public sealed partial class State
     };
 
     /// <summary>`POST /account/bans/unban` of a player by handle: lifts the account's own ban of it; false when it banned no such player.</summary>
-    public bool WebUnban(long account, string handle) => Store.AccountByHandle(handle) is { } other && Store.UnbanFromGames(account, other);
+    public bool WebUnban(long account, string handle) => Store.AccountByHandle(handle) is { } other && Store.GameBansOf(account).Any(b => b.Account == other) && Store.UnbanFromGames(account, other);  // only a player the list shows
 
     /// <summary>The restored `/game/user/&lt;uid&gt;/profile` reply, by whatever user id the zip or the archive named: the account may keep an id of its own (a restore into an existing account, a claim).</summary>
     JsonNode? RestoredProfile(Db con) =>
@@ -477,6 +477,8 @@ public sealed partial class State
         var rows = Restored(account, "trophies", "/game/user/trophies");
         var listed = rows.Select(r => Py.Str(r?["id"])).ToHashSet();
         rows.AddRange(MountedRows(account).Where(r => listed.Add(Py.Str(r["id"]))));
+        foreach (var restored in rows.OfType<JsonObject>())
+            restored.Remove(Facts.RawSpeciesKey);  // a backup's row is the player's file: only a harvest of this server says what its species was
         using var con = Con(account);
         var grace = Store.TaxidermyGrace();
         foreach (var r in con.Rows("SELECT kill_id, body, hidden FROM harvests WHERE account_id = $a ORDER BY kill_id"))
@@ -487,6 +489,8 @@ public sealed partial class State
             var row = new JsonObject { ["id"] = (long)r[0], ["hidden"] = (long)r[2] != 0 };
             foreach (var field in TrophyFields)
                 row[field] = C(body[field]);
+            if ((page[ContentKey] as JsonObject)?["species"] is { } kin && Py.IsNum(kin))
+                row[Facts.RawSpeciesKey] = Mod100(kin);  // for ForViewer: taken out of the row by whoever sends it
             rows.Add(row);
         }
         Mount(account, rows);
@@ -504,21 +508,48 @@ public sealed partial class State
     static bool NotHidden(JsonNode? row) => !Py.Truthy(row?["hidden"]);
 
     /// <summary>The restored `Trophy/list` rows with the original's Halloween 2022 year mix-up corrected (<see cref="Facts.FixTrophyYear"/>) and the pictures on an address this server answers (<see cref="Facts.FixTrophyPicture"/>).</summary>
-    List<JsonNode?> TrophyList(long account)
+    List<JsonNode?> TrophyList(long account, string? lang = null)
     {
         var rows = Restored(account, "trophies", "/v1/Trophy/list");
-        rows.ForEach(r => { facts.FixTrophyYear(r); Facts.FixTrophyPicture(r, baseUrl); });
+        using var con = MissionTexts.Code(lang) is null ? null : Store.Open(account);  // a second connection only where a language translates
+        rows.ForEach(r => { facts.FixTrophyYear(r); Facts.FixTrophyPicture(r, baseUrl); InLanguage(lang, r, con); });
         return rows;
     }
 
-    /// <summary>`/game/user/trophies`: the restored rows, the animals mounted in the restored lodges and the harvests made here.</summary>
-    public byte[] TrophiesReply(long account) => Py.DumpBytes(new JsonArray(TrophyRows(account).ToArray()));
+    /// <summary>A trophy row's names in the language, additive (the same fields): a competition trophy's `competition_name` is the competition's (`k<id>.name`) and its `name` the template `kplace.<place>` (`{0}` the competition) when the texts have one,
+    /// the place being the account's in `competition_prizes` (one place only; the English name is "<competition>: 1st place"); any other trophy's `name` is the text of `t.<English name>`. A text that is missing stays English.</summary>
+    void InLanguage(string? lang, JsonNode? row, Db? con)
+    {
+        if (con is null || row is not JsonObject o || o["name"] is not JsonValue nv || !nv.TryGetValue<string>(out var name)) return;
+        if (o["competition_id"] is JsonValue cv && cv.TryGetValue<long>(out var id) && o["competition_name"] is JsonValue cn && cn.TryGetValue<string>(out var english))
+        {
+            var shown = Texts.Text(lang, $"k{id}.name", english);
+            o["competition_name"] = shown;
+            if (con.Scalar("SELECT MIN(place) FROM competition_prizes WHERE competition = ? AND account_id = $a HAVING COUNT(DISTINCT place) = 1", id) is long place
+                && Texts.Text(lang, $"kplace.{place}", "") is { Length: > 0 } template)
+                o["name"] = template.Replace("{0}", shown);
+        }
+        else o["name"] = Texts.Text(lang, $"t.{name}", name);
+    }
+
+    /// <summary>`/game/user/trophies`: the restored rows, the animals mounted in the restored lodges and the harvests made here, each as the viewer's game can show it (<see cref="Facts.ForViewer"/>, <paramref name="content"/>).</summary>
+    public byte[] TrophiesReply(long account, bool content = false)
+    {
+        var rows = TrophyRows(account);
+        foreach (var row in rows.OfType<JsonObject>())
+        {
+            row.Remove(Facts.RawSpeciesKey);  // the placing list shows the species itself
+            facts.ForViewer(row, content, mount: false);
+        }
+        return Py.DumpBytes(new JsonArray(rows.ToArray()));
+    }
 
     /// <summary>Trophy/list for the form's user_id: one page (`offset`, `limit`) of the restored trophies (rows of their own kind) of the player's own
     /// account or, on a community server, of another account the player may see without its hidden ones (<see cref="SeenAccount"/>);
     /// null for anyone else.</summary>
-    public byte[]? TrophyListReply(long account, byte[] formBody)
+    public byte[]? TrophyListReply(long account, byte[] formBody, string? lang = null)
     {
+        lang ??= LaunchLanguageOf(account);  // the game sends none: the language of the account's latest launch, as the toasts speak it
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
         long Number(string key) => long.TryParse(Form1(form, key), out var n) && n > 0 ? n : 0;
         var own = IsOwn(account, formBody);
@@ -528,7 +559,7 @@ public sealed partial class State
                 return null;
             account = other;
         }
-        var all = TrophyList(account);
+        var all = TrophyList(account, lang);
         if (!own)
             all = [.. all.Where(NotHidden)];
         var page = all.Skip((int)Math.Min(Number("offset"), int.MaxValue));
@@ -541,9 +572,9 @@ public sealed partial class State
     /// <summary>What a profile page's trophies tab shows of an account: one page, newest first, of its competition trophies (the restored `Trophy/list` rows) without the hidden ones,
     /// `{page, pages, total, rows: [{name, date, competitionId, competition, image}]}`: the trophy's name, the day it was won (UTC, from `ts`; "" without one), the competition's id
     /// and name (null without them) and its picture's file name without the extension (null without a picture).</summary>
-    public JsonObject PublicTrophies(long account, int page)
+    public JsonObject PublicTrophies(long account, int page, string? lang = null)
     {
-        var all = Newest(TrophyList(account).Where(NotHidden), "ts");
+        var all = Newest(TrophyList(account, lang).Where(NotHidden), "ts");
         var pages = Math.Max(1, (all.Count + TrophiesPageSize - 1) / TrophiesPageSize);
         page = Math.Clamp(page, 1, pages);
         static JsonNode? Text(JsonNode? n) => Py.IsStr(n) ? C(n) : null;

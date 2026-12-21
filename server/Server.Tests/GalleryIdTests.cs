@@ -17,7 +17,7 @@ public class GalleryIdTests : StateTestBase
     long Upload(long hash)
     {
         var update = Reply(state.HeartbeatReply(ME, Events(O($$"""{"event": 4, "hash": {{hash}}, "photo_type": 1, "individual": 99}"""))))["updates"]!.AsArray().Single(u => (int)u!["update"]! == 11)!;
-        state.UploadReply(ME, new Uri((string)update["url"]!).Query.TrimStart('?'), [255, 216, 255, 224, (byte)hash, 2]);
+        state.UploadReply(ME, new Uri((string)update["url"]!).Query.TrimStart('?'), PhotoJpeg(fill: (byte)hash));
         return (long)Reply(state.GalleryListReply(ME, ""u8.ToArray())!)["photos"]!.AsArray().Select(p => (long)p!["id"]!).Max();
     }
 

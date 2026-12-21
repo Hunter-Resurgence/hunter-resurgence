@@ -4,7 +4,7 @@ Status: accepted
 
 Supersedes [ADR 0006](0006-no-restore-onto-an-account-that-has-played.md).
 
-An operator's approve restores an uploaded backup zip onto the account that uploaded it, **whether or not the account has played**. Uploading the zip is the player's consent to replace their profile on this server. The restore is the same either way: the profile rows (items, wallet, skills, statistics, achievements, trophies, lodges and the rest) are replaced by the zip's, and the hunts, kills and photos made here stay ([ADR 0003](0003-statistics-are-a-base-plus-server-hunts.md)). The rules that stay: a backup is restored once per game user id, and never with a user id another account holds ([Upload a backup zip](../server.md#upload-a-backup-zip)).
+An operator's approve restores an uploaded backup zip onto the account that uploaded it, **whether or not the account has played**. Uploading the zip is the player's consent to replace their profile on this server. The restore is the same either way: the profile rows (items, wallet, skills, statistics, achievements, trophies, lodges and the rest) are replaced by the zip's, and the hunts, kills and photos made here stay ([ADR 0003](0003-statistics-are-a-base-plus-server-hunts.md)). The rules that stay: a backup is restored once per game user id, and never with a user id another account holds ([Upload a backup zip](../server/restore.md#upload-a-backup-zip)).
 
 The one difference is the user id:
 

@@ -10,23 +10,26 @@ public sealed partial class State
     /// <summary>A community mission: its title is read like a mission objective's; <paramref name="Target"/> is the facts' number, before the divisor.</summary>
     sealed record CommunityDef(long Id, string Title, Rule Rule, long Target, long Gm, long Em);
 
-    readonly List<CommunityDef> community = [];
+    IReadOnlyList<CommunityDef> community = [];  // swapped whole when the event changes (SetSeasonal)
 
     /// <summary>settings.json `event_community_divisor` (at least 1): a community mission needs ceil(target / divisor).</summary>
-    public int CommunityDivisor { get; init; } = 20;
+    public int CommunityDivisor { get; set; } = 20;
 
     long Needed(CommunityDef c) => (c.Target + CommunityDivisor - 1) / CommunityDivisor;
 
-    /// <summary>The community missions of the configured event (none without an event or facts for it).</summary>
-    void LoadCommunity(Func<string, Rule> ruleOf)
+    Func<string, Rule>? communityRule;  // the mission reader's, kept from the start for an event read again (SetSeasonal)
+
+    /// <summary>The community missions of the configured event (none without an event or facts for it); <paramref name="ruleOf"/>: how a title is read, given once by <see cref="LoadMissions"/> (a local server reads no missions).</summary>
+    void LoadCommunity(Func<string, Rule>? ruleOf = null)
     {
-        if (Seasonal is null || facts.EventOf(Seasonal.Name)?["community"] is not JsonArray list)
-            return;
-        foreach (var c in list.OfType<JsonObject>())
+        if ((communityRule = ruleOf ?? communityRule) is not { } rule) return;
+        var list = new List<CommunityDef>();
+        foreach (var c in ((Seasonal is { } e ? facts.EventOf(e.Name)?["community"] as JsonArray : null) ?? []).OfType<JsonObject>())
         {
             var title = Py.Str(G(c, "title", ""));
-            community.Add(new(Py.L(c["id"]), title, ruleOf(title), Math.Max(1, (long)Num(c["target"])), (long)Num(c["gm"]), (long)Num(c["em"])));
+            list.Add(new(Py.L(c["id"]), title, rule(title), Math.Max(1, (long)Num(c["target"])), (long)Num(c["gm"]), (long)Num(c["em"])));
         }
+        community = list;
     }
 
     /// <summary>How many the players have counted together for this community mission of the event.</summary>
@@ -41,12 +44,15 @@ public sealed partial class State
         if (community.Count == 0 || Seasonal is not { } e || !e.Running(Clock()))
             return;
         if (HuntEventSent(con, eventId) is { } recorded
-                ? recorded != e.Name : con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
+                ? recorded != e.Name : !Locked && con.Scalar("SELECT seasonal_events FROM accounts WHERE id = ?", con.Account) is 0L)
             return;
         foreach (var c in community.Where(c => c.Rule.Kind == kind && meets(c.Rule)).ToList())
             if (Progress(con, e.Name, c) < Needed(c))
+            {
                 con.Exec("INSERT INTO community_progress (event, mission_id, account_id, count) VALUES (?, ?, ?, 1)"
                          + " ON CONFLICT (event, mission_id, account_id) DO UPDATE SET count = count + 1", e.Name, c.Id, con.Account);
+                con.Counted?.Add(new JsonObject { ["community"] = c.Id });
+            }
     }
 
     /// <summary>The player's reward of each done community mission they counted for and were not paid yet (a heartbeat, after its events): gm$ and em$ through
@@ -62,7 +68,7 @@ public sealed partial class State
             if (con.Exec("UPDATE community_progress SET paid = 1 WHERE event = ? AND mission_id = ? AND account_id = ? AND paid = 0 AND count > 0", e.Name, c.Id, con.Account) == 0)
                 continue;
             foreach (var (currency, amount) in new[] { ("gm", c.Gm), ("em", c.Em) })
-                if (amount > 0 && PayMission(con, currency, amount, $"{currency}$ community reward", Clock(), community: true) is { } balance)
+                if (amount > 0 && PayMission(con, currency, amount, $"{currency}$ community reward", Clock(), kind: Pays.Community) is { } balance)
                     if (updates.OfType<JsonObject>().LastOrDefault(x => Is(x["update"], 15) && Py.Str(x["type"]) == currency) is { } same)
                         same["amount"] = balance.DeepClone();
                     else
@@ -75,12 +81,12 @@ public sealed partial class State
     /// <summary>GET /account/events/panel: the running event for a player who plays events (null otherwise): `name`, `title`, `start` and `end` (unix seconds),
     /// `community` (id, title, progress, the divided target, gm, em), the top 10 `contributors` (handle, count), the player's personal event `missions`
     /// (id, title, state `active`, `available`, `completed` or `locked`, objectives with `done`, `rewards` as <see cref="RewardList"/>), the event's store `items` (id, name), its `campaign` (<see cref="CampaignPanel"/>; null
-    /// without one) and the names of its picture slots `banner` and `background`. <paramref name="site"/> is the website's origin, for the avatars of the campaign's board.</summary>
+    /// without one) its `animals` (facts `events.<name>.animals`, as they are; null without) and the names of its picture slots `banner` and `background`. <paramref name="site"/> is the website's origin, for the avatars of the campaign's board.</summary>
     public JsonObject? EventPanel(long account, string? lang = null, string site = "") => EventPanelOf(account, lang, site, CampaignStanding);
 
     JsonObject? EventPanelOf(long account, string? lang, string site, Func<SeasonalEvent, Standing> standing, Action<string>? lap = null)
     {
-        if (Seasonal is not { } e || !e.Running(Clock()) || !Store.PlaysEvents(account))
+        if (Seasonal is not { } e || !e.Running(Clock()) || !PlaysEvent(account))
             return null;
         lang = MissionTexts.Code(lang);  // the request's language, read once: each text asks for it again
         var content = facts.EventOf(e.Name);
@@ -99,11 +105,15 @@ public sealed partial class State
         var shared = community.Select(c => new JsonObject
         {
             ["id"] = c.Id, ["title"] = Texts.Text(lang, $"c{e.Name}.{c.Id}.title", c.Title), ["progress"] = Math.Min(Progress(con, e.Name, c), Needed(c)), ["target"] = Needed(c),
-            ["gm"] = Boosted(c.Gm, shownAt, community: true).Amount, ["em"] = Boosted(c.Em, shownAt, community: true).Amount,  // the amount paid now: multiplied only when the running bonus has `community`
+            ["gm"] = Boosted(c.Gm, shownAt, kind: Pays.Community).Amount, ["em"] = Boosted(c.Em, shownAt, kind: Pays.Community).Amount,  // the amount paid now: multiplied only when the running bonus has `community`
         }).ToList();
         var contributors = con.Rows("SELECT a.handle, SUM(p.count) AS n FROM community_progress p JOIN accounts a ON a.id = p.account_id"
                                     + " WHERE p.event = ? AND a.banned = 0 GROUP BY p.account_id ORDER BY n DESC, a.handle LIMIT 10", e.Name)
             .Select(r => new JsonObject { ["handle"] = (string)r[0], ["count"] = (long)r[1] }).ToList();
+        var presents = PresentsPanel(con, e);
+        // the event's daily trophy: the days of the event this account has completed a daily (DailyMissions.CountForEvent), of the `count` that give it
+        JsonObject? dailyTrophy = facts.DailyTrophies.TryGetValue(e.Name, out var dt)
+            ? new() { ["days"] = con.Scalar("SELECT COALESCE(json_extract(body, '$.events.' || json_quote(?)), 0) FROM daily_missions WHERE account_id = $a", e.Name) is long d ? d : 0, ["goal"] = dt.Count, ["name"] = Texts.Text(lang, $"t.{dt.Name}", dt.Name), ["trophy"] = $"trophy-{dt.Image.Replace('_', '-')}" } : null;
         con.Commit();
         lap?.Invoke("missions");
         var available = Available(rows).Select(m => m.Id).ToHashSet();
@@ -130,7 +140,8 @@ public sealed partial class State
             ["start"] = e.Start.ToUnixTimeSeconds(), ["end"] = e.End.ToUnixTimeSeconds(),
             ["community"] = new JsonArray([.. shared]), ["contributors"] = new JsonArray([.. contributors]),
             ["missions"] = new JsonArray([.. personal]), ["items"] = new JsonArray([.. storeItems]),
-            ["campaign"] = campaign, ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
+            ["campaign"] = campaign, ["presents"] = presents, ["competitions"] = CompetitionsPanel(account, site, content?["animals"], lang: lang), ["daily"] = dailyTrophy, ["ended_competitions"] = CompetitionsPanel(account, site, content?["animals"], e.Start.ToUnixTimeSeconds(), lang), ["banner"] = $"event-{e.Name}-banner", ["background"] = $"event-{e.Name}-background",
+            ["animals"] = content?["animals"]?.DeepClone(),
         };
     }
 }

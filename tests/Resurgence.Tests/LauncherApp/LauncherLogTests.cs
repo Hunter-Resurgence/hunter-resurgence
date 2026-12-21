@@ -57,6 +57,77 @@ public class LauncherLogTests
         Assert.Equal(2, text.Split("at Resurgence.Tests.LauncherApp.LauncherLogTests.Boom").Length - 1); // each with its stack
     }
 
+    /// <summary>
+    /// The real exceptions of the real control, with no window and no browser: <c>CoreWebView2</c> of a <c>WebView2CompositionControl</c> whose private crashed flag is set. The JIT inlines the SDK's check (<c>WebView2Base</c>) into
+    /// the getter once the getter is hot, and the frame of the check is gone from the stack (a first version of the filter looked for it). So the control is warmed up until an exception has no <c>WebView2Base</c> frame, within a time limit,
+    /// and the exceptions come from that code. [INFERENCE: needs tiered PGO, the default; with <c>DOTNET_TieredPGO=0</c> the frame stays and the warm-up fails.]
+    /// </summary>
+    static List<Exception> RealSendsOfAReplacedPage(int count)
+    {
+        var errors = new List<Exception>();
+        Exception? failed = null;
+        var t = new Thread(() =>
+        {
+            try
+            {
+                var control = new Microsoft.Web.WebView2.Wpf.WebView2CompositionControl();
+                var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public;
+                var b = control.GetType().GetField("m_webview2Base", flags)!.GetValue(control)!;
+                var crashed = b.GetType().GetField("_browserCrashed", flags)!;
+                Exception? Send()
+                {
+                    crashed.SetValue(b, true);
+                    try { _ = control.CoreWebView2; return null; }
+                    catch (Exception e) { return e; }
+                    finally { crashed.SetValue(b, false); }
+                }
+                bool Inlined(Exception e) => !new System.Diagnostics.StackTrace(e).GetFrames().Any(f => f.GetMethod()?.DeclaringType?.Name == "WebView2Base");
+                var give = DateTime.UtcNow.AddSeconds(20);
+                while (!(Send() is { } e && Inlined(e)) && DateTime.UtcNow < give)
+                {
+                    for (var i = 0; i < 300; i++) _ = control.CoreWebView2;
+                    Thread.Sleep(100); // the tier-up of a hot method runs on a timer
+                }
+                crashed.SetValue(b, true);
+                for (var i = 0; i < count; i++)
+                    try { _ = control.CoreWebView2; }
+                    catch (Exception e) { errors.Add(e); _ = Task.FromException(e); }
+                Assert.All(errors, e => Assert.True(Inlined(e), "the getter was not optimized within 20 s, so the test would not cover the inlined check"));
+            }
+            catch (Exception e) { failed = e; }
+        });
+        t.SetApartmentState(ApartmentState.STA);
+        t.Start();
+        t.Join();
+        if (failed is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failed).Throw();
+        return errors;
+    }
+
+    [Fact]
+    public void TheFailedSendsOfAReplacedPageLogOneWarningAndOtherTaskFailuresStayErrors()
+    {
+        using var temp = new TempDir("resurgence-test-");
+        var log = new LauncherLog(Path.Combine(temp.Path, "launcher.log"));
+        List<Exception> real;
+        using (log.WatchProcess())
+        {
+            real = RealSendsOfAReplacedPage(6);
+            FaultATaskNobodyObserves();
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        Assert.Equal(6, real.Count); // the SDK still throws for a crashed browser
+        Assert.All(real, e => Assert.True(LauncherLog.FromReplacedPage(e), e.Message));
+        Assert.False(LauncherLog.FromReplacedPage(new InvalidOperationException("another failure")));
+        Assert.False(LauncherLog.FromReplacedPage(new ObjectDisposedException("page")));
+        var text = File.ReadAllText(log.FilePath);
+        Assert.Equal(1, text.Split("Warning The replaced page's messages to the ended browser were dropped").Length - 1);
+        Assert.DoesNotContain("browser process crashed", text);
+        Assert.Contains("task failure", text);
+        Assert.Equal(1, text.Split("at Resurgence.Tests.LauncherApp.LauncherLogTests.Boom").Length - 1); // the other failure is still logged, with its stack
+    }
+
     [Fact]
     public void AFailedRebuildAfterADisplayChangeIsHandledAndLoggedAsAWarning()
     {

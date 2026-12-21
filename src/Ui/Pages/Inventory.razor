@@ -3,6 +3,7 @@
 @inject IStoreService Store
 @inject HostMode Mode
 @inject ModalService Modal
+@implements IDisposable
 
 <PageTitle>@L["Inv.Title"]</PageTitle>
 
@@ -46,11 +47,38 @@
     {
         await Load();
         loaded = true;
+        Modal.GameChanged += GameChanged;
+    }
+
+    bool disposed;
+
+    public void Dispose()
+    {
+        disposed = true;
+        Modal.GameChanged -= GameChanged;
+    }
+
+    // #1970: the game closed while this page is open: the launcher tells the server the hunt is over, a moment after the watch ends, so a hunt still shown is read once more
+    void GameChanged()
+    {
+        if (!hunting || Modal.GameRunning) return;
+        _ = InvokeAsync(async () =>
+        {
+            for (var i = 0; i < 3 && hunting && !disposed; i++)
+            {
+                await Task.Delay(1500);
+                if (disposed) return;
+                await Load();
+                if (disposed) return;
+                StateHasChanged();
+            }
+        });
     }
 
     async Task Load()
     {
-        var items = (await Service.ItemsAsync()).Where(i => i.Expires != 0);  // an unlimited license (expires 0: every player has them all, docs/server.md#licenses) is not an item to list
+        // an unlimited license (expires 0: every player has them all, docs/server.md#licenses) is not an item to list, nor is a stack with 0 units left (#1802: the game does not list it either)
+        var items = (await Service.ItemsAsync()).Where(i => i.Expires != 0 && i.Units != 0);
         hunting = Service.Hunting;
         var order = (await Store.CategoriesAsync()).SelectMany(c => c.Children).Select(c => c.Key).ToList();
         groups = [.. items.GroupBy(i => i.Category).OrderBy(g => order.IndexOf(g.Key) is var n && n >= 0 ? n : int.MaxValue)];

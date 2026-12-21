@@ -63,7 +63,7 @@ public class AvatarLinksTests : StateTestBase
         await Approved(TestZip.Own(avatar: Dead), new PictureLinks([Host], host));
         Assert.Equal(["/uploads/thumb/242x242/12345.jpg"], host.Asked);  // the uid of the link, on the avatar host: the web host is gone
         Assert.Equal($"{BASE}/photos/1001/avatar.jpg", AvatarUrl(1001));
-        Assert.Equal(TestZip.Jpeg("avatar12345"), File.ReadAllBytes(state.PhotoFile("/photos/1001/avatar.jpg")!));
+        Assert.Equal(TestZip.Jpeg("avatar12345"), state.PhotoBytes("/photos/1001/avatar.jpg")!);
         using var con = state.Store.Open(1001);
         Assert.Equal($"{BASE}/photos/1001/avatar.jpg", (string)RestoredReads.Me(con)!["avatar"]!);
     }
@@ -77,7 +77,7 @@ public class AvatarLinksTests : StateTestBase
         var host = new AvatarHost();
         await Approved(TestZip.Own(avatar: Dead), new PictureLinks([], host) { AvatarDir = saved });  // no host is allowed: the copy is enough
         Assert.Empty(host.Asked);
-        Assert.Equal(TestZip.Jpeg("saved12345"), File.ReadAllBytes(state.PhotoFile("/photos/1001/avatar.jpg")!));
+        Assert.Equal(TestZip.Jpeg("saved12345"), state.PhotoBytes("/photos/1001/avatar.jpg")!);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class AvatarLinksTests : StateTestBase
         var host = new AvatarHost();
         await Approved(TestZip.Own(avatar: Dead), new PictureLinks([Host], host) { AvatarDir = saved });
         Assert.Equal(["/uploads/thumb/242x242/12345.jpg"], host.Asked);
-        Assert.Equal(TestZip.Jpeg("avatar12345"), File.ReadAllBytes(state.PhotoFile("/photos/1001/avatar.jpg")!));
+        Assert.Equal(TestZip.Jpeg("avatar12345"), state.PhotoBytes("/photos/1001/avatar.jpg")!);
     }
 
     [Fact]
@@ -101,7 +101,7 @@ public class AvatarLinksTests : StateTestBase
         Assert.Empty(refused.Asked);
         Assert.Contains("matches no avatar", report);
         Assert.Equal(Default, AvatarUrl(1001));
-        Assert.Null(state.PhotoFile("/photos/1001/avatar.jpg"));
+        Assert.Null(state.PhotoBytes("/photos/1001/avatar.jpg"));
 
         var xml = new AvatarHost();  // user 404 has no upload: an XML body
         report = await Approved(TestZip.Own(uid: "1002", handle: "other", avatar: "https://site.example/media/avatar/uploads/thumb/242x242/404.jpg"), new PictureLinks([Host], xml));
@@ -132,7 +132,7 @@ public class AvatarLinksTests : StateTestBase
         Assert.Equal(Default, AvatarUrl(1001));
         var (_, avatar) = Restorer.ImportPictures(state, zip, 1001, tmp, new PictureLinks([Host], new AvatarHost()));
         Assert.Equal($"{BASE}/photos/1001/avatar.jpg", avatar);
-        Assert.Equal(TestZip.Jpeg("avatar12345"), File.ReadAllBytes(state.PhotoFile("/photos/1001/avatar.jpg")!));
+        Assert.Equal(TestZip.Jpeg("avatar12345"), state.PhotoBytes("/photos/1001/avatar.jpg")!);
     }
 
     [Fact]
@@ -155,10 +155,24 @@ public class AvatarLinksTests : StateTestBase
 
         Assert.Equal(["51 dead set", "57 none no uploaded avatar", "58 gone fetch failed"], await state.SweepAvatars(links, null, dry: false));
         Assert.Equal($"{BASE}/photos/51/avatar.jpg", AvatarUrl(51));
-        Assert.Equal(TestZip.Jpeg("avatar12345"), File.ReadAllBytes(state.PhotoFile("/photos/51/avatar.jpg")!));
+        Assert.Equal(TestZip.Jpeg("avatar12345"), state.PhotoBytes("/photos/51/avatar.jpg")!);
         Assert.Equal("https://other.test/a.png", AvatarUrl(52));
         Assert.Equal($"{BASE}/photos/59/avatar.jpg", AvatarUrl(59));
         Assert.Equal(["/uploads/thumb/242x242/12345.jpg", "/uploads/thumb/242x242/404.jpg"], host.Asked);
+    }
+
+    [Fact]
+    public async Task TheSweepLeavesAnAccountAnAdminResetAlone()
+    {
+        state.CreateAccount(71, "reset");
+        state.Store.SetAvatar(71, Default, null);
+        using (var con = state.Store.Open(71))
+            con.Exec("INSERT INTO claims (account_id, archived_uid, handle, hunterscore, state, ts, note, keep_handle) VALUES ($a, 3001, 'reset', 0, 'restored', 0, '', 0)");
+        var links = new PictureLinks([Host], new AvatarHost());
+        Assert.Equal(["71 reset would fetch the avatar of user 3001"], await state.SweepAvatars(links, null, dry: true));
+        state.ResetAvatar(71);
+        Assert.Empty(await state.SweepAvatars(links, null, dry: false));
+        Assert.Equal(Default, AvatarUrl(71));
     }
 
     [Fact]
@@ -185,7 +199,7 @@ public class AvatarLinksTests : StateTestBase
                      await state.SweepAvatars(links, null, dry: true));
         Assert.Equal(["61 me set", "62 host set", "63 claim set", "64 chosen no uploaded avatar"], await state.SweepAvatars(links, null, dry: false));
         Assert.Equal([$"{BASE}/photos/61/avatar.jpg", $"{BASE}/photos/62/avatar.jpg", $"{BASE}/photos/63/avatar.jpg", Default], new[] { 61L, 62, 63, 64 }.Select(AvatarUrl));
-        Assert.Equal(TestZip.Jpeg("avatar3001"), File.ReadAllBytes(state.PhotoFile("/photos/63/avatar.jpg")!));
+        Assert.Equal(TestZip.Jpeg("avatar3001"), state.PhotoBytes("/photos/63/avatar.jpg")!);
     }
 
     [Fact]
@@ -256,7 +270,7 @@ public class AvatarLinksTests : StateTestBase
     {
         Assert.DoesNotContain("matches no avatar", report);
         Assert.Equal($"{BASE}/photos/1001/avatar.jpg", AvatarUrl(1001));
-        Assert.Equal(TestZip.Jpeg("12345.jpg"), File.ReadAllBytes(state.PhotoFile("/photos/1001/avatar.jpg")!));
+        Assert.Equal(TestZip.Jpeg("12345.jpg"), state.PhotoBytes("/photos/1001/avatar.jpg")!);
     }
 
     [Fact]

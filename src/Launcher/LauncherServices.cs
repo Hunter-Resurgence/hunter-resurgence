@@ -38,7 +38,7 @@ static class LauncherServices
         services.AddSingleton(sp => new HostMode { Launcher = true, Zone = TimeZoneInfo.Local.Id, Mock = mock, Live = server is not null });
         // installed with Velopack: the launcher's own update drives the patch screens; started otherwise (a dev run, the tests) the panel always reports ready
         var updater = mock is null ? LauncherUpdater.Create() : null;
-        if (updater is not null) { services.AddSingleton(updater); _ = updater.CheckAsync(); }
+        if (updater is not null) { services.AddSingleton(updater); _ = updater.CheckAsync().ContinueWith(_ => updater.RetryAsync(), TaskScheduler.Default); }
         services.AddSingleton<IPatchService>(updater ?? (IPatchService)new MockPatchService(server is null ? mock : null));
         // the first start after the install looks for what an older setup left (docs/launcher.md#install-and-uninstall)
         services.AddSingleton<ICleanupService>(sp => new LauncherCleanup(() => sp.GetRequiredService<LauncherEnv>().Install, Environment.ProcessPath, Program.FirstRun));
@@ -84,7 +84,7 @@ static class LauncherServices
         services.AddSingleton<ServerCookie>();
         services.AddSingleton(ServerClient(server, TimeSpan.FromSeconds(5)));
         services.AddSingleton<ISessionService>(sp => new LauncherSessionService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(),
-            Path.Combine(Path.GetDirectoryName(Prefs.DefaultPath)!, "session.dat"), OpenBrowser, sp.GetRequiredService<ILogger<LauncherSessionService>>()));
+            Path.Combine(Path.GetDirectoryName(Prefs.DefaultPath)!, "session.dat"), OpenBrowser, sp.GetRequiredService<ILogger<LauncherSessionService>>(), device: Keys.Get));
         services.AddSingleton<ServerCache<ServerStore>>();
         // the boards get a client of their own: the server may still be computing one (it does at its start), so it waits longer than the 5 seconds of the others
         services.AddSingleton<ILeaderboardsService>(sp => new ServerLeaderboardsService(ServerClient(server, TimeSpan.FromSeconds(30)), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerLeaderboardsService>>()));
@@ -100,6 +100,8 @@ static class LauncherServices
         services.AddSingleton<IMissionItemsService>(sp => new ServerMissionItemsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ServerCache<ServerMissionItems>>(),
             sp.GetRequiredService<ServerCache<ServerPermittedAmmo>>(), sp.GetRequiredService<ILogger<ServerMissionItemsService>>()));
         services.AddSingleton<ISeasonalEventsService>(sp => new ServerSeasonalEventsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSeasonalEventsService>>()));
+        // the competitions are the server's: automatic entry, no sign-up (docs/launcher.md#competitions)
+        services.AddSingleton<ICompetitionsService>(sp => new ServerCompetitionsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerCompetitionsService>>()));
         services.AddSingleton<IDiscordInviteService>(sp => new ServerDiscordInviteService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerDiscordInviteService>>()));
         services.AddSingleton<IDonateService>(sp => new ServerDonateService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerDonateService>>()));
         services.AddSingleton<IReferralService>(sp => new ServerReferralService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerReferralService>>()));
@@ -131,11 +133,23 @@ static class LauncherServices
     /// <summary>The store's client: it waits as long as the boards' (see <see cref="ServerClient"/>).</summary>
     internal static HttpClient StoreClient(Uri server) => ServerClient(server, TimeSpan.FromSeconds(30));
 
+    /// <summary>The launcher's pause of the profile and hunt reads after a 429 (<see cref="ReadPauseHandler"/>): one for every client of the process, so every page waits together.</summary>
+    static readonly ReadPause Pause = new();
+
+    static readonly ILogger KeyLog = LauncherLog.Default.CreateLogger("Resurgence.Launcher.DeviceKey");
+
+    /// <summary>The Windows user's device key (<see cref="DeviceKey"/>): the window starts it at the launcher's start, in the background. A sandbox profile (<see cref="LauncherProfile.Root"/>, the tests') has none: its requests go unbound.</summary>
+    internal static readonly DeviceKeySource Keys = new(() => LauncherProfile.Current.Root is null ? DeviceKey.Open(KeyLog, LauncherProfile.Current.DeviceKeyName, misses: Path.Combine(LauncherProfile.Current.DataDir, "device-key-misses.txt")) : null,
+        broken => LauncherProfile.Current.Root is null ? DeviceKey.Renew(KeyLog, broken, LauncherProfile.Current.DeviceKeyName) : null);
+
+    /// <summary>The proof of the device key: one for every client of the process, as the read pause.</summary>
+    static readonly DeviceProof Proof = new(Keys, KeyLog);
+
     /// <summary>A client for the community server. It names the launcher: the site's bot protection (Cloudflare) challenges a request without a User-Agent,
-    /// and the launcher cannot answer a challenge, so on a flagged home connection sign-in and every page failed.</summary>
+    /// and the launcher cannot answer a challenge, so on a flagged home connection sign-in and every page failed. Every request with the session cookie carries the device key's proof (<see cref="DeviceProofHandler"/>).</summary>
     internal static HttpClient ServerClient(Uri? server, TimeSpan timeout)
     {
-        var http = new HttpClient(new SocketsHttpHandler { UseCookies = false, AutomaticDecompression = DecompressionMethods.All }) { BaseAddress = server, Timeout = timeout };
+        var http = new HttpClient(new ReadPauseHandler(Pause) { InnerHandler = new DeviceProofHandler(Proof) { InnerHandler = new SocketsHttpHandler { UseCookies = false, AutomaticDecompression = DecompressionMethods.All } } }) { BaseAddress = server, Timeout = timeout };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"HunterResurgence-Launcher/{LauncherEnv.AppVersion}");
         return http;
     }

@@ -185,12 +185,12 @@ public class RestoreKeepTests : StateTestBase
     }
 
     [Fact]
-    public void TestABundlesItemsAndTheKitAreReplacedAsBefore()
+    public void TestABundlesItemsAreKeptLikeAnyPurchase()
     {
-        Assert.NotNull(state.WebBuy(ME, 21, true, 1));  // a bundle: no purchase row ties its copies to a price
+        Assert.NotNull(state.WebBuy(ME, 21, true, 1));  // a bundle: each copy has its share of the price in `purchases` (#1729)
         Assert.Equal((1, 1), (Owned(6109).Length, Owned(6110).Length));
         Restorer.Import(state, Zip(), ME, tmp);
-        Assert.Equal((0, 0), (Owned(6109).Length, Owned(6110).Length));
+        Assert.Equal((1, 1), (Owned(6109).Length, Owned(6110).Length));
     }
 
     [Fact]

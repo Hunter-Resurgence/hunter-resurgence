@@ -113,6 +113,11 @@ public sealed partial class State
             moved++;
             gmsStay += gms;
             yield return (apply ? "moved " : "would move ") + line + (apply ? $" (kill {newKill} of account {shooter})" : "");
+            if (apply)
+                // the move is committed: the card of the picture shows the kill's hunter and facts, so the harvester's pictures lose it and the shooter's get a new one; a store failure here is its own line, the move stands
+                foreach (var account in new[] { h.Account, shooter })
+                    if (TrySweepCards(account) is { } sweepFailure)
+                        yield return $"  {sweepFailure}";
             foreach (var (mission, was, objectives) in reopened)
             {
                 reopenedTotal += objectives.Count;
@@ -156,9 +161,10 @@ public sealed partial class State
         page["expedition_id"] = toHunt;
         var e22 = con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 22 AND individual = ?1 AND id < ?2 AND id > COALESCE("
                              + "(SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?1 AND id < ?2), 0)", h.Individual, h.EventId) as long?;
-        con.Exec("UPDATE kills SET account_id = ?1, kill_id = ?2 WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);
+        con.Exec("UPDATE kills SET account_id = ?1, kill_id = ?2, context = NULL WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);  // its context names the harvester's hits, wallet row and missions: it has none here (#1965)
         con.Exec("UPDATE harvests SET account_id = ?1, kill_id = ?2, body = ?3 WHERE account_id = $a AND kill_id = ?4", to, kill, Py.Dumps(page), h.Kill);
         con.Exec("UPDATE events SET account_id = ?1 WHERE account_id = $a AND id IN (?2, ?3)", to, h.EventId, e22 ?? h.EventId);  // the trophy measurement goes with the harvest
+        con.Exec("UPDATE harvest_flags SET account_id = ?1, kill_id = ?2 WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);  // a flagged harvest stays flagged (HarvestChecks.cs)
         foreach (var l in con.Rows("SELECT n, node FROM lodges WHERE account_id = $a"))  // a mounted trophy is taken down
             if (JsonNode.Parse((string)l[1]) is JsonObject node && node["animal_slots"] is JsonArray slots
                 && slots.Where(s => s is JsonObject o && TrophyId(o["trophy_id"]) is { } tid && Py.Str(tid) == h.Kill.ToString()).ToList() is { Count: > 0 } mounted)
@@ -184,6 +190,8 @@ public sealed partial class State
         theirs.Exec("UPDATE harvests SET body = ? WHERE account_id = $a AND kill_id = ?", Py.Dumps(page), kill);
         Aggregates.Rebuild(con, h.Account);  // the harvester loses the kill, its shooter holds it
         Aggregates.Rebuild(con, to);
+        Store.RotateCardToken(con);  // the cards of both accounts' pictures show the kill's hunter and facts: invalid from this commit on
+        Store.RotateCardToken(theirs);
         var balance = theirs.Scalar("SELECT amount FROM wallet WHERE account_id = $a AND currency = 'gm'");
         theirs.Exec("INSERT INTO wallet_log (account_id, ts, currency, amount, after, summary, item_ids) VALUES ($a, ?, 'gm', 0, ?, ?, '[]')",
                     (long)Clock(), balance is { } b && Dbl(b) is { } d ? d : 0.0, $"CSS Reward (Animal Id: {kill})");  // paid to the harvester: a 0 row, so that `rescore` does not pay it again

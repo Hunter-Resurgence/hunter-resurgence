@@ -2,7 +2,7 @@
 @layout SignInLayout
 @inject ISignInService SignIn
 
-@* the player says yes to the launcher that shows the code, or to the app on this PC that just started the sign-in; the server does the rest (POST /auth/confirm, docs/server.md#sign-in-and-tokens) *@
+@* the player says yes to the launcher that shows the code, or to the app on this PC that just started the sign-in; the server does the rest (POST /auth/confirm, docs/server/sign-in.md#sign-in-and-tokens) *@
 @if (!loaded) { }
 else if (step is { Step: "confirm" or "app" })
 {

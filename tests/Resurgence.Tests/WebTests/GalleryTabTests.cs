@@ -69,6 +69,20 @@ public sealed class GalleryTabTests : UiPageContext
     }
 
     [Fact]
+    public void TheLightboxKnowsTheKillOfEachPictureAndItsOwnersHandle()
+    {
+        Profile();
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+
+        cut.FindAll("ul.grid > li > a")[0].Click();
+
+        var kills = (List<(string, long)>)Modal.Parameters!["Kills"]!;
+        Assert.Equal(24, kills.Count);
+        Assert.Equal(("Hunter01", 0), kills[0]);  // a gallery-only picture: no kill, no card
+        Assert.Equal(("Hunter02", 1107254527), kills[1]);  // another member's kill that this player photographed: the card names its hunter
+    }
+
+    [Fact]
     public void ShareOpensTheShareDialogWithThePicturesLink()
     {
         Profile();
@@ -78,6 +92,22 @@ public sealed class GalleryTabTests : UiPageContext
 
         Assert.Equal(typeof(ShareImageModal), Modal.Type);
         Assert.Equal("https://example.test/gallery/5000000.jpg", Modal.Parameters![nameof(ShareImageModal.Url)]);
+        Assert.Equal("https://example.test/gallery/card-5000000.jpg", Modal.Parameters[nameof(ShareImageModal.CardUrl)]);  // a picture with a kill also has its card's link
+    }
+
+    [Fact]
+    public void ShareGivesTheCardLinkThePageHasNowNotTheOneItWasReadWith()
+    {
+        // the card's settings changed in the lightbox since the page was read: the card's link names its settings, so the old one would show the old card
+        Profile();
+        var mock = new MockProfileService("profile:photos", new MockFriendsService(), new MockWalletState());
+        var cut = Render<GalleryTab>(p => p.Add(g => g.Handle, "Hunter01").Add(g => g.Own, true));
+        spy!.Replace[nameof(IProfileService.GalleryAsync)] = a => mock.GalleryAsync((string)a[0]!, (int)a[1]!)
+            .ContinueWith(t => t.Result with { Rows = [.. t.Result.Rows.Select(r => r.CardShare is null ? r : r with { CardShare = r.CardShare + "?after-edit" })] });
+
+        cut.FindAll("button.share")[0].Click();
+
+        cut.WaitForAssertion(() => Assert.Equal("https://example.test/gallery/card-5000000.jpg?after-edit", Modal.Parameters![nameof(ShareImageModal.CardUrl)]), Wait);
     }
 
     [Fact]

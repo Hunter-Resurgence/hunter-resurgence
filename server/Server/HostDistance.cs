@@ -1,4 +1,4 @@
-// How far a host is from the player who looks at the list (docs/server.md#how-far-a-host-is): the approximate place of two addresses from an offline IP database, the great-circle
+// How far a host is from the player who looks at the list (docs/server/multiplayer.md#how-far-a-host-is): the approximate place of two addresses from an offline IP database, the great-circle
 // distance between them, and only one of three words leaves the server. No address, country, coordinate or place is written to disk or a log or sent; the places are in memory for at most an hour.
 using System.Collections.Concurrent;
 using System.Net;
@@ -56,7 +56,8 @@ public sealed class Places(Func<IPAddress, (double Lat, double Lon)?> find, Func
         return place;
     }
 
-    static bool Public(IPAddress ip)
+    /// <summary>A public address: not unspecified, loopback, private, link-local, shared (CGNAT) or multicast; also what the addresses of the players are recorded for (<see cref="IpBans.Seen"/>).</summary>
+    public static bool Public(IPAddress ip)
     {
         if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
         if (IPAddress.IsLoopback(ip) || ip.Equals(IPAddress.Any) || ip.Equals(IPAddress.IPv6Any)) return false;

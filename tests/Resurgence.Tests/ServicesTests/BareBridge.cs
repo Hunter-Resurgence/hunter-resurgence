@@ -13,9 +13,9 @@ public sealed class BareBridge : ILauncherBridge
     public void UseAutomaticGameFolder() { }
     public Result ClearCache(string kind) => Result.Success;
     public void OpenExternal(string url) { }
-    public Result StartGame(string url) { Started.Add(url); return Result.Success; }
+    public Result StartGame(GameLaunch launch) { Started.Add(launch.Url); return Result.Success; }
     public Task<Result> CloseGameAsync() => Task.FromResult(Result.Success);
-    public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(null);
+    public Task<GameExit?> WhenGameExitsAsync() => new TaskCompletionSource<GameExit?>().Task;  // the game runs on: the launcher's end-of-hunt call (#1970) waits
     public Result RunGameRuntimes() => Result.Success;
     public void ToggleDevTools() { }
     public void RestartLauncher() { }

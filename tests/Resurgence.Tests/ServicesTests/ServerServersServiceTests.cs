@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Resurgence.Services;
 
@@ -19,10 +20,20 @@ public class ServerServersServiceTests
         }
     }
 
+    sealed class Lines : ILogger<ServerServersService>
+    {
+        public List<string> Seen { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) => Seen.Add(formatter(state, exception));
+    }
+
     sealed class Bridge : ILauncherBridge
     {
         public List<string> Started { get; } = [];
         public bool JoinsLodges { get; set; }
+        public bool HasContentFolder { get; set; }
+        public bool AcceptsPayload { get; set; } = true;
         public bool WaitingForSteam => false;
         public void StartWithoutSteam() { }
         public event Action? StartStateChanged { add { } remove { } }
@@ -38,8 +49,15 @@ public class ServerServersServiceTests
         public Result ClearCache(string kind) => Result.Success;
         public void OpenExternal(string url) { }
         public Result Next = Result.Success;
-        public Result StartGame(string url) { Started.Add(url); return Next; }
-        public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null));
+        public Result? Refusal;
+        public List<string> Order { get; } = [];
+        public Result? RefuseStart() { Order.Add("refuse"); return Refusal; }
+        public Action? OnPrepare;
+        public void PrepareStart() { Order.Add("content"); OnPrepare?.Invoke(); }
+        public List<GameLaunch> Launches { get; } = [];
+        public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); return Next; }
+        public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
+        public Task<GameExit?> WhenGameExitsAsync() => Exits.Task;
         public Result RunGameRuntimes() => Result.Success;
         public void ToggleDevTools() { }
         public void RestartLauncher() { }
@@ -72,11 +90,12 @@ public class ServerServersServiceTests
         ServerAccountApi.Loadouts => Json(HttpStatusCode.OK, """[{"id": 4, "name": "My hunt", "color": 3, "items": []}, {"id": 9, "name": "Second", "color": 0, "items": []}]"""),
         ServerLaunchApi.Launch => Json(HttpStatusCode.OK, Launched),
         ServerLaunchApi.LodgeJoin => Json(HttpStatusCode.OK, """{"lodge_join": true}"""),
+        ServerLaunchApi.SpeciesContent => Json(HttpStatusCode.OK, """{"species_content": true}"""),
         _ => Json(HttpStatusCode.NotFound, "{}"),
     };
 
-    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null) =>
-        new(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, new ServerCookie { Value = session, Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
+    static ServerServersService Make(Fake fake, Bridge bridge, string? session = "secret", IGameSettingsService? settings = null, ServerCookie? cookie = null) =>
+        new(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, cookie ?? new ServerCookie { Value = session, Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
             settings ?? new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), NullLogger<ServerServersService>.Instance);
 
     [Fact]
@@ -177,6 +196,44 @@ public class ServerServersServiceTests
         Assert.Equal("Launch.Failed", (await Make(new Fake(_ => Json(HttpStatusCode.NotFound, """{"status": "gone"}""")), new Bridge()).JoinMarkersAsync(game, 2, null)).Error);
     }
 
+    [Fact]
+    public async Task WhenTheStartedGameExitsTheLauncherEndsTheHuntOnceWithTheSessionThatStartedItAndAFailedCallChangesNothing()  // #1970
+    {
+        var cookie = new ServerCookie { Value = "secret", Host = "site.test" };
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        var service = Make(fake, bridge, cookie: cookie);
+        Assert.True((await service.JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.DoesNotContain(fake.Seen, s => s.Path == ServerAccountApi.HuntEnd);  // the game runs: nothing yet
+        Assert.Same(bridge.Exits.Task, bridge.WhenGameExitsAsync());  // the watch stays the UI's too
+
+        cookie.Value = null;  // signed out meanwhile: the call is still the starter's
+        bridge.Exits.SetResult(new(0, 1800, "steam", false, null));
+        await service.HuntEnd;
+        var ends = fake.Seen.Where(s => s.Path == ServerAccountApi.HuntEnd).ToList();
+        Assert.Equal([(HttpMethod.Post, "hr_session=secret", $"session={Session}")], ends.Select(s => (s.Method, s.Cookie, s.Body)));  // the cookie's session and the launch's token
+
+        // a crash is an exit too (the watch ends with its code); a server that does not answer is only logged, and a game that never started makes no call
+        var down = new Fake(r => r.RequestUri!.AbsolutePath == ServerAccountApi.HuntEnd ? throw new HttpRequestException("down") : Answer(r));
+        var crashed = new Bridge();
+        var crashService = Make(down, crashed);
+        Assert.True((await crashService.JoinAsync(4000000002, 101, null, 4)).Ok);
+        crashed.Exits.SetResult(new(-1073741819, 3, "steam", true, "crash"));
+        await crashService.HuntEnd;
+        Assert.Single(down.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+        // no watch (a game this launcher did not start) makes no call
+        var unwatched = new Fake(Answer);
+        var none = new Bridge();
+        none.Exits.SetResult(null);
+        var noneService = Make(unwatched, none);
+        Assert.True((await noneService.JoinAsync(4000000002, 101, null, 4)).Ok);
+        await noneService.HuntEnd;
+        Assert.DoesNotContain(unwatched.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+        var refusedStart = new Fake(Answer);
+        Assert.False((await Make(refusedStart, new Bridge { Next = Result.Fail("x") }).JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.DoesNotContain(refusedStart.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+    }
+
     static string[] Posted(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.LodgeJoin).Select(s => s.Body!)];
 
     [Fact]
@@ -203,6 +260,85 @@ public class ServerServersServiceTests
         Assert.True((await Make(silent, new Bridge { JoinsLodges = true }).JoinAsync(4000000002, 101, null, 4)).Ok);
     }
 
+    [Fact]
+    public async Task EveryStartHandsTheGameTheReportOfItsSpeciesContentAndAJoinDeclaresItOnlyWithAContentFolder()
+    {
+        // the launch the game gets can report, with the session of the launch URL and the answer; the report holds the start until the server answered
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 540, 0)).Ok);
+        Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));  // nothing reported by the service itself
+        Assert.Equal(SpeciesVerdict.Run, bridge.Launches[0].SpeciesReport!(true));
+        Assert.Equal(SpeciesVerdict.Run, bridge.Launches[0].SpeciesReport!(false));  // a solo or host start without the content just runs without it
+        Assert.Equal([ServerLaunchApi.Launch, ServerLaunchApi.SpeciesContent, ServerLaunchApi.SpeciesContent], fake.Seen.Select(s => s.Path));
+        Assert.Equal([(HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=1"), (HttpMethod.Post, "hr_session=secret", $"session={Session}&ok=0")],
+            fake.Seen.Skip(1).Select(s => (s.Method, s.Cookie, s.Body)));
+        // a start that does not call it (no content folder, another exe) reports nothing; a report nobody answers does not throw
+        var silent = new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.SpeciesContent ? throw new HttpRequestException("down") : Answer(r));
+        var quiet = new Bridge();
+        Assert.True((await Make(silent, quiet).StartSingleAsync(2, 101, 540, 0)).Ok);
+        Assert.Equal(SpeciesVerdict.Run, quiet.Launches[0].SpeciesReport!(true));
+
+        // a join declares species content only when this PC has a content folder with an archive: the most it knows before the start
+        var join = new Fake(Answer);
+        Assert.True((await Make(join, new Bridge { HasContentFolder = true }).JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&lang=en_US", join.Seen[0].Body);
+        // what the report decides: a join of a host whose game got the content (or of a server that does not say) does not run without the species fixes (FixesFailed), nor when the server did not take the report (NotConfirmed:
+        // no answer, 200 with false, 401, 404 of an older server, 409); a host without content, a solo start and a host's own do not care, except that a 409 never runs
+        const SpeciesVerdict Run = SpeciesVerdict.Run, Fixes = SpeciesVerdict.FixesFailed, Unconfirmed = SpeciesVerdict.NotConfirmed;
+        foreach (var (host, ok, answer, want) in new (string?, bool, string, SpeciesVerdict)[]
+        {
+            ("true", true, "taken", Run), ("true", false, "taken", Fixes), ("true", true, "down", Unconfirmed), ("true", true, "no", Unconfirmed), ("true", true, "401", Unconfirmed),
+            ("true", true, "404", Unconfirmed), ("true", true, "409", Unconfirmed), ("true", false, "down", Fixes), ("true", false, "409", Fixes),
+            (null, true, "taken", Run), (null, false, "taken", Fixes), (null, true, "no", Unconfirmed), (null, true, "down", Unconfirmed),
+            ("false", true, "taken", Run), ("false", false, "taken", Run), ("false", true, "down", Run), ("false", true, "no", Run), ("false", false, "down", Run), ("false", true, "409", Unconfirmed), ("false", false, "409", Fixes),
+        })
+        {
+            var b = new Bridge();
+            var launched = host is null ? Launched : Launched.Replace("}", $$""", "host_content": {{host}}}""");
+            var f = new Fake(r => r.RequestUri!.AbsolutePath switch
+            {
+                ServerLaunchApi.SpeciesContent => answer switch
+                {
+                    "down" => throw new HttpRequestException("down"),
+                    "no" => Json(HttpStatusCode.OK, """{"species_content": false}"""),
+                    "401" => Json(HttpStatusCode.Unauthorized, "{}"),
+                    "404" => Json(HttpStatusCode.NotFound, "{}"),
+                    "409" => Json(HttpStatusCode.Conflict, """{"error": "report_exists"}"""),
+                    _ => Answer(r),
+                },
+                ServerLaunchApi.Launch => Json(HttpStatusCode.OK, launched),
+                _ => Answer(r),
+            });
+            Assert.True((await Make(f, b).JoinAsync(4000000002, 101, null, 4)).Ok);
+            Assert.Equal(want, b.Launches[0].SpeciesReport!(ok));
+        }
+        // a solo start runs without the content, whatever the answer, unless the server holds another answer for it (409)
+        foreach (var (answer, ok, want) in new (HttpStatusCode?, bool, SpeciesVerdict)[] { (null, false, Run), (HttpStatusCode.OK, true, Run), (HttpStatusCode.Conflict, true, Unconfirmed), (HttpStatusCode.Conflict, false, Fixes) })
+        {
+            var solo = new Bridge();
+            Assert.True((await Make(new Fake(r => r.RequestUri!.AbsolutePath != ServerLaunchApi.SpeciesContent ? Answer(r) : answer is { } status ? Json(status, """{"species_content": false}""") : throw new HttpRequestException("down")), solo).StartSingleAsync(2, 101, 540, 0)).Ok);
+            Assert.Equal(want, solo.Launches[0].SpeciesReport!(ok));
+        }
+        var without = new Fake(Answer);
+        Assert.True((await Make(without, new Bridge()).JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&lang=en_US", without.Seen[0].Body);
+    }
+
+    // the species_content field of a join is read after the content step: a first download that creates the folder counts
+    [Fact]
+    public async Task AJoinDeclaresTheContentThatTheContentStepJustDownloaded()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        bridge.OnPrepare = () => bridge.HasContentFolder = true;
+
+        Assert.True((await Make(fake, bridge).JoinAsync(4000000002, 101, null, 4)).Ok);
+
+        Assert.Equal("mp=join&network_id=4000000002&lodge=101&loadout=4&species_content=1&lang=en_US", fake.Seen[0].Body);
+        Assert.Equal(["refuse", "content", "refuse", "start"], bridge.Order);
+    }
+
     [Theory]
     [InlineData("password", "Join.WrongPassword")]
     [InlineData("full", "Join.Full")]
@@ -218,6 +354,26 @@ public class ServerServersServiceTests
         var service = Make(new Fake(_ => Json(HttpStatusCode.Forbidden, $$"""{"status": "refused", "why": "{{why}}"}""")), new Bridge());
         var answer = await service.JoinMarkersAsync(4000000001, 2, null);
         Assert.Equal((null, key), (answer.Markers, answer.Error));
+    }
+
+    [Fact]
+    public async Task ALauncherThatIsTooOldGetsTheMessageAndTheDownloadPageAndStartsNothing()
+    {
+        var bridge = new Bridge();
+        var service = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.BadRequest, """{"error": "launcher_too_old"}""") : Answer(r)), bridge);
+        Assert.Equal(new Result(false, "Launch.TooOld", "http://server.test:8080/download"), await service.StartSingleAsync(2, 101, 540, 0));
+        Assert.Empty(bridge.Started);
+    }
+
+    [Fact]
+    public async Task ALockedAccountGetsTheLockedMessageAndStartsNothingWhileAnAddressBanStaysTheGenericFailure()
+    {
+        var bridge = new Bridge();
+        var locked = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.Forbidden, """{"error": "locked"}""") : Answer(r)), bridge);
+        Assert.Equal(Result.Fail("Account.Locked"), await locked.StartSingleAsync(2, 101, 540, 0));
+        var banned = Make(new Fake(r => r.RequestUri!.AbsolutePath == ServerLaunchApi.Launch ? Json(HttpStatusCode.Forbidden, """{"error": "banned"}""") : Answer(r)), bridge);
+        Assert.NotEqual("Account.Locked", (await banned.StartSingleAsync(2, 101, 540, 0)).Error);
+        Assert.Empty(bridge.Started);
     }
 
     [Fact]
@@ -248,6 +404,84 @@ public class ServerServersServiceTests
         Assert.Equal([$"game://play.test/{Session}/lang/en_US/access_token/a/refresh_token/b"], bridge.Started);
         var post = Assert.Single(fake.Seen);
         Assert.Equal((HttpMethod.Post, ServerLaunchApi.Launch, "hr_session=secret", "reserve=2&lodge=101&time=480&loadout=4&lang=en_US"), (post.Method, post.Path, post.Cookie, post.Body));
+    }
+
+    // #1832: a Play the launcher refuses (another game runs, the start lock is held, already starting) leaves no trace on the server; the launcher is asked before the launch endpoint
+    [Theory]
+    [InlineData("Launch.OtherGame")]
+    [InlineData("Launch.AlreadyStarting")]
+    [InlineData("Launch.AlreadyRunning")]
+    public async Task ARefusedPlayCallsNoLaunchEndpointAndStartsNothing(string error)
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge { Refusal = Result.Fail(error) };
+        var service = Make(fake, bridge);
+        foreach (var result in new[] { await service.StartSingleAsync(2, 101, 480, 4), await service.StartTutorialAsync(1), await service.JoinAsync(5, 101, null, 4), await service.CreateAsync(new("Test game", "", false, null, 4, null, null), 2, 101, 480, 4) })
+            Assert.Equal((false, error), (result.Ok, result.Error));
+        Assert.Empty(fake.Seen);
+        Assert.Empty(bridge.Started);
+
+        bridge.Refusal = null;
+        Assert.True((await service.StartSingleAsync(2, 101, 480, 4)).Ok);
+        Assert.Equal([ServerLaunchApi.Launch], fake.Seen.Select(s => s.Path));
+        Assert.Equal(["refuse", "refuse", "refuse", "refuse", "refuse", "content", "refuse", "start"], bridge.Order);
+    }
+
+    // a game that started (or a start lock that another launcher took) while the content was updated refuses the Play before the server opens a hunt
+    [Fact]
+    public async Task ARefusalThatAppearsDuringTheContentStepStopsTheStartBeforeTheLaunchEndpoint()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        bridge.OnPrepare = () => bridge.Refusal = Result.Fail("Launch.AlreadyRunning");
+
+        var result = await Make(fake, bridge).StartSingleAsync(2, 101, 480, 4);
+
+        Assert.Equal((false, "Launch.AlreadyRunning"), (result.Ok, result.Error));
+        Assert.Empty(fake.Seen);
+        Assert.Empty(bridge.Started);
+    }
+
+    // a player who signs out and in again during a download is another player: the old Play never reaches the server as the new session
+    [Fact]
+    public async Task APlayThatOutlastsASignOutAndInNeverLaunchesForTheNewSession()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        var cookie = new ServerCookie { Value = "old", Host = "site.test" };
+        bridge.OnPrepare = () => cookie.Value = "new";
+
+        var result = await Make(fake, bridge, cookie: cookie).StartSingleAsync(2, 101, 480, 4);
+
+        Assert.False(result.Ok);
+        Assert.Empty(fake.Seen);
+        Assert.Empty(bridge.Started);
+    }
+
+    [Fact]
+    public async Task ThePlayAsksTheServerWithTheSessionItStartedWith()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+
+        Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 480, 4)).Ok);
+
+        Assert.Equal("hr_session=secret", fake.Seen.Single(s => s.Path == ServerLaunchApi.Launch).Cookie);
+    }
+
+    // the content packages are brought up to date before the launch is asked for: a download must not age the launch's grace and token, and the launch sees the final folder
+    [Fact]
+    public async Task TheContentPackagesAreUpdatedBeforeTheLaunchEndpointIsAsked()
+    {
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        var seenWhenPrepared = -1;
+        bridge.OnPrepare = () => seenWhenPrepared = fake.Seen.Count;
+
+        Assert.True((await Make(fake, bridge).StartSingleAsync(2, 101, 480, 4)).Ok);
+
+        Assert.Equal(0, seenWhenPrepared);
+        Assert.Equal(["refuse", "content", "refuse", "start"], bridge.Order);
     }
 
     [Fact]
@@ -474,6 +708,7 @@ public class ServerServersServiceTests
     [InlineData("not_allowed", "Join.NotAllowed")]
     [InlineData("host_not_ready", "Join.HostNotReady")]
     [InlineData("host_network", "Join.HostNetwork")]
+    [InlineData("content_missing", "Join.ContentMissing")]
     [InlineData("banned", "Join.Banned")]
     [InlineData("gone", "Launch.Failed")]
     [InlineData("something else", "Launch.Failed")]
@@ -495,5 +730,174 @@ public class ServerServersServiceTests
         Assert.False((await service.JoinAsync(1, 101, null, 0)).Ok);
         Assert.Empty(fake.Seen);
         Assert.Empty(bridge.Started);
+    }
+
+    static readonly byte[] Blob = [1, 2, 3, 4, 5];
+    static readonly string BlobSha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(Blob));
+    const string Seed = "00112233445566778899aabbccddeeff";
+
+    static string LaunchedWith(string? seed = Seed, string? launchId = "launch-1", string? sha = null) =>
+        System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, object?>
+        {
+            ["url"] = "game://play.test/x", ["seed"] = seed, ["launchId"] = launchId, ["payload"] = sha is null ? null : new Dictionary<string, object> { ["version"] = 1, ["sha256"] = sha },
+        });
+
+    /// <summary>Answers the start with <paramref name="launch"/> and each payload request with the next of <paramref name="payloads"/> (null: a transport error).</summary>
+    static Fake PayloadServer(string launch, params Func<HttpResponseMessage>?[] payloads)
+    {
+        var next = 0;
+        return new Fake(r => r.RequestUri!.AbsolutePath switch
+        {
+            ServerLaunchApi.Launch => Json(HttpStatusCode.OK, launch),
+            var p when p.StartsWith(ServerLaunchApi.Payload) => payloads[next++] is { } answer ? answer() : throw new HttpRequestException("unreachable"),
+            _ => Json(HttpStatusCode.NotFound, "{}"),
+        });
+    }
+
+    static HttpResponseMessage Bytes(byte[] body) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
+
+    static ServerServersService MakeQuick(Fake fake, Bridge bridge, List<TimeSpan>? waits = null)
+    {
+        var service = Make(fake, bridge);
+        service.Delay = t => { waits?.Add(t); return Task.CompletedTask; };
+        return service;
+    }
+
+    [Fact]
+    public async Task AStartWithoutAPayloadHandsOnlyTheUrl()
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(seed: null, launchId: null));
+        Assert.True((await MakeQuick(fake, bridge).StartTutorialAsync(1)).Ok);
+        Assert.Equal(new GameLaunch("game://play.test/x"), Assert.Single(bridge.Launches));
+        Assert.DoesNotContain(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+    }
+
+    // the server's `day_end: false` (an evening start of a seasonal event) turns the game's end of day off; true, or no field, leaves it
+    [Theory]
+    [InlineData(""", "day_end": false}""", true)]
+    [InlineData(""", "day_end": true}""", false)]
+    [InlineData("}", false)]
+    public async Task AnEveningStartOfAnEventTurnsTheEndOfDayOff(string tail, bool off)
+    {
+        var bridge = new Bridge();
+        var launched = """{"url": "game://play.test/x" """ + tail;
+        Assert.True((await MakeQuick(PayloadServer(launched), bridge).StartSingleAsync(6, 101, 1260, 0)).Ok);
+        Assert.Equal(off, Assert.Single(bridge.Launches).NoDayEnd);
+    }
+
+    [Fact]
+    public async Task TheSeedAndLaunchIdGoWithAStartWithoutAPayload()
+    {
+        var bridge = new Bridge();
+        Assert.True((await MakeQuick(PayloadServer(LaunchedWith()), bridge).StartTutorialAsync(1)).Ok);
+        var launch = Assert.Single(bridge.Launches);
+        Assert.Equal(Convert.FromHexString(Seed), launch.Seed);
+        Assert.Equal(("launch-1", (byte[]?)null), (launch.LaunchId, launch.Payload));
+    }
+
+    [Fact]
+    public async Task ThePayloadIsFetchedWithTheCookieAndHandedOn()
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Bytes(Blob));
+        Assert.True((await MakeQuick(fake, bridge).StartTutorialAsync(1)).Ok);
+        var launch = Assert.Single(bridge.Launches);
+        Assert.Equal(Blob, launch.Payload);
+        Assert.Equal(Convert.FromHexString(Seed), launch.Seed);
+        var fetch = Assert.Single(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+        Assert.Equal((HttpMethod.Get, ServerLaunchApi.Payload + BlobSha), (fetch.Method, fetch.Path));
+        Assert.Contains("secret", fetch.Cookie);
+    }
+
+    // hr_core.dll built without a payload key: nothing is fetched, not even for a hash the server got wrong, and the start goes on with the seed and launch id
+    [Theory]
+    [InlineData(null)]
+    [InlineData("ABCDEF")]
+    public async Task WhenHrCoreAcceptsNoPayloadNoneIsFetchedAndTheStartGoesOnWithoutIt(string? malformed)
+    {
+        var bridge = new Bridge { AcceptsPayload = false };
+        var fake = PayloadServer(LaunchedWith(sha: malformed ?? BlobSha), () => Bytes(Blob));
+        var log = new Lines();
+        var service = new ServerServersService(new HttpClient(fake) { BaseAddress = new Uri("http://server.test:8080") }, new ServerCookie { Value = "secret", Host = "site.test" }, new ServerCache<ServerLaunchCatalogue>(), bridge,
+            new Resurgence.Services.Mocks.MockGameSettingsService(NullLogger<Resurgence.Services.Mocks.MockGameSettingsService>.Instance), log);
+        Assert.True((await service.StartTutorialAsync(1)).Ok);
+        var launch = Assert.Single(bridge.Launches);
+        Assert.Equal(Convert.FromHexString(Seed), launch.Seed);
+        Assert.Equal("launch-1", launch.LaunchId);
+        Assert.Null(launch.Payload);
+        Assert.DoesNotContain(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+        Assert.Equal(["The server named a payload, but hr_core.dll accepts none: the game starts without it"], log.Seen);
+    }
+
+    [Fact]
+    public async Task ThePayloadIsKeptForTheNextStart()
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Bytes(Blob));
+        var service = MakeQuick(fake, bridge);
+        Assert.True((await service.StartTutorialAsync(1)).Ok);
+        Assert.True((await service.StartTutorialAsync(1)).Ok);
+        Assert.Single(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+        Assert.All(bridge.Launches, l => Assert.Equal(Blob, l.Payload));
+        Assert.Equal(2, bridge.Launches.Count);
+    }
+
+    [Fact]
+    public async Task AFailedFetchIsTriedAgainAfterAWait()
+    {
+        var bridge = new Bridge();
+        var waits = new List<TimeSpan>();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), null, () => Bytes(Blob));
+        Assert.True((await MakeQuick(fake, bridge, waits).StartTutorialAsync(1)).Ok);
+        Assert.Equal(2, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
+        Assert.Equal([TimeSpan.FromSeconds(1)], waits);
+        Assert.Equal(Blob, Assert.Single(bridge.Launches).Payload);
+    }
+
+    [Fact]
+    public async Task ThreeFailedFetchesRefuseTheStart()
+    {
+        var bridge = new Bridge();
+        var waits = new List<TimeSpan>();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Json(HttpStatusCode.InternalServerError, "{}"), null, () => Json(HttpStatusCode.NotFound, "{}"));
+        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge, waits).StartTutorialAsync(1));
+        Assert.Equal(3, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
+        Assert.Single(fake.Seen, s => s.Path == ServerLaunchApi.Launch);  // the start itself is never asked again
+        Assert.Equal([TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2)], waits);
+        Assert.Empty(bridge.Launches);
+    }
+
+    [Fact]
+    public async Task ABodyOfAnotherHashIsAFailedFetch()
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(sha: BlobSha), () => Bytes([9, 9]), () => Bytes([9, 9]), () => Bytes([9, 9]));
+        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge).StartTutorialAsync(1));
+        Assert.Equal(3, fake.Seen.Count(s => s.Path.StartsWith(ServerLaunchApi.Payload)));
+        Assert.Empty(bridge.Launches);
+    }
+
+    [Theory]
+    [InlineData("0011", "launch-1", null)]
+    [InlineData("zz112233445566778899aabbccddeeff", "launch-1", null)]
+    [InlineData(Seed, "", null)]
+    [InlineData(Seed, "launch\u00e9", null)]
+    [InlineData(Seed, "launch-1", "ABCDEF")]
+    public async Task AMalformedLaunchAnswerIsNeverStarted(string seed, string launchId, string? sha)
+    {
+        var bridge = new Bridge();
+        var fake = PayloadServer(LaunchedWith(seed, launchId, sha), () => Bytes(Blob));
+        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(fake, bridge).StartTutorialAsync(1));
+        Assert.Empty(bridge.Launches);
+        Assert.DoesNotContain(fake.Seen, s => s.Path.StartsWith(ServerLaunchApi.Payload));
+    }
+
+    [Fact]
+    public async Task ALaunchIdLongerThan63IsNeverStarted()
+    {
+        var bridge = new Bridge();
+        Assert.Equal(Result.Fail("Launch.Failed"), await MakeQuick(PayloadServer(LaunchedWith(launchId: new string('a', 64))), bridge).StartTutorialAsync(1));
+        Assert.Empty(bridge.Launches);
     }
 }

@@ -141,7 +141,7 @@ public class SeasonalEventTests : StateTestBase
         Assert.Equal(401, (await server.SendAsync("GET", "web.test", "/account/events", [])).Status);
         var read = await server.SendAsync("GET", "web.test", "/account/events", [cookie]);
         Assert.Equal(200, read.Status);
-        Eq("""{"play": true, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(read.Body));
+        Eq("""{"play": true, "locked": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(read.Body));
 
         Assert.Equal(401, (await Post("play=0", own)).Status);
         Assert.Equal(400, (await Post("play=0", cookie)).Status);  // not from our page
@@ -151,7 +151,7 @@ public class SeasonalEventTests : StateTestBase
 
         var off = await Post("play=0", cookie, own);
         Assert.Equal(200, off.Status);
-        Eq("""{"play": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(off.Body));
+        Eq("""{"play": false, "locked": false, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", JsonNode.Parse(off.Body));
         Assert.Null(Connect(s)["ingame_event"]);
         Assert.Equal(200, (await Post("play=1", cookie, own)).Status);
         Assert.NotNull(NewHunt(s)["ingame_event"]);
@@ -188,7 +188,7 @@ public class SeasonalEventTests : StateTestBase
         var s = New(null);
         await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
         var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
-        Eq("""{"play": true, "event": null}""", JsonNode.Parse((await server.SendAsync("GET", "web.test", "/account/events", [cookie])).Body));
+        Eq("""{"play": true, "locked": false, "event": null}""", JsonNode.Parse((await server.SendAsync("GET", "web.test", "/account/events", [cookie])).Body));
     }
 
     [Fact]
@@ -224,7 +224,7 @@ public class SeasonalEventTests : StateTestBase
     /// an event creature of that reserve (and a row that is no object), as a connect recorded during an event does. Its `ethical` permits 241 and 14 on the rabbit 17
     /// (an event species), on the roe deer 11 (on no reserve of the event) and on the whitetail 0, the coyote 4, the feral hog 5, the blacktail deer 6, the European rabbit 20, the snowshoe hare 25, the
     /// sasquatch 31 (a species that scores nothing) and the axis deer 54. With <paramref name="db"/> the server starts again on that database and launches nothing.</summary>
-    State Hunt(int reserve, bool playsEvents = true, string? db = null)
+    State Hunt(int reserve, bool playsEvents = true, string? db = null, SeasonalEvent? season = null)
     {
         var connect = CONNECT;
         var lists = (JsonArray)connect["ethical"]!;
@@ -243,7 +243,7 @@ public class SeasonalEventTests : StateTestBase
         app["locations"] = new JsonArray([.. new[] { 0, 100, 200, 500, 800, 900 }.Select(l => (JsonNode?)O(
             $$"""{"id": {{l}}, "pos": {"y": 150, "x": -6420, "z": 3310}, "type": "LODGE", "reserve": {{l / 100 + 1}}}"""))]);
         var s = new State(db ?? Path.Combine(tmp, Guid.NewGuid().ToString("N") + ".db"), Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES,
-                          offline: false, facts: Facts.Default, seasonal: Halloween);
+                          offline: false, facts: Facts.Default, seasonal: season ?? Halloween);
         s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
         if (db is not null)
             return s;
@@ -462,7 +462,16 @@ public class SeasonalEventTests : StateTestBase
     [InlineData("""{"name": "season", "define": "SEASON", "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z"}""", false)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "soon", "end": "2031-03-20T00:00:00Z"}""", false)]
     [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-20T00:00:00Z", "end": "2031-03-10T00:00:00Z"}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18, 19, 20, 21, 22, 23, 0]}""", true)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": []}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [24]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18, 18]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": [18.5]}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [5], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "start_hours": 18}""", false)]
     [InlineData("\"season\"", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": false}""", true)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": "no"}""", false)]
+    [InlineData("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z", "opt_out": null}""", false)]
     public void TestTheSettingIsCheckedWhenTheServerStarts(string json, bool valid)
     {
         if (valid) Assert.NotNull(SeasonalEvent.Parse(JsonNode.Parse(json)));
@@ -471,6 +480,127 @@ public class SeasonalEventTests : StateTestBase
 
     [Fact]
     public void TestAnEventWithoutASettingIsNone() => Assert.Null(SeasonalEvent.Parse(null));
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData(""", "opt_out": true""", true)]
+    [InlineData(""", "opt_out": false""", false)]
+    public void TestTheOptOutSwitchDefaultsToOn(string extra, bool optOut) =>
+        Assert.Equal(optOut, SeasonalEvent.Parse(JsonNode.Parse("""{"name": "season", "define": "SEASON", "reserves": [], "start": "2031-03-10T00:00:00Z", "end": "2031-03-20T00:00:00Z" """ + extra + "}"))!.OptOut);
+
+    static SeasonalEvent Locked(params int[] reserves) => Season(reserves) with { OptOut = false };
+
+    [Fact]
+    public void TestALockedEventIsPlayedByEveryAccountAndKeepsTheStoredChoice()
+    {
+        var s = New(Locked(1), oldEventRow: true);
+        s.Store.SetPlaysEvents(ME, false);
+        Assert.True(s.Locked);
+        var reply = Connect(s);
+        Assert.NotNull(reply["ingame_event"]);
+        Assert.Equal("100,150", Indexes(reply));  // the event's creatures and silver too, not only the announcement
+        Eq("[962, 963]", reply["species_ammo"]![0]!["ammo"]);
+        Assert.NotNull(s.EventPanel(ME));
+        Eq("""{"play": false, "locked": true, "event": {"name": "season", "define": "SEASON", "reserves": [1]}}""", s.EventStatus(ME));
+        Assert.False(s.Store.PlaysEvents(ME));  // kept, so unlocking gives back what the player had chosen
+    }
+
+    [Fact]
+    public async Task TestALockedEventRefusesTheSettingAndStoresNothing()
+    {
+        var s = New(Locked(1));
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var off = await server.SendAsync("POST", "web.test", "/account/events", [("Content-Type", "application/x-www-form-urlencoded"), cookie, ("X-Requested-With", "XMLHttpRequest")], "play=0"u8.ToArray());
+        Assert.Equal(409, off.Status);
+        Assert.Equal("locked", (string?)JsonNode.Parse(off.Body)!["status"]);
+        Assert.True(s.Store.PlaysEvents(ME));
+    }
+
+    [Fact]
+    public void TestAnUnlockedEventStaysSwitchableAndItsPanelIsNullForAnOptedOutPlayer()
+    {
+        var s = New(Season(1));
+        s.Store.SetPlaysEvents(ME, false);
+        Assert.False(s.Locked);
+        Assert.Null(s.EventPanel(ME));
+        Assert.Null(Connect(s)["ingame_event"]);
+    }
+
+    // ---- start hours (#1940)
+    static SeasonalEvent Evening(params int[] reserves) => new("season", "SEASON", reserves, Start, End, [18, 19, 20, 21, 22, 23, 0]);
+
+    static long StartTime(State s, int minutes)
+    {
+        s.NoteLaunch(ME, Encoding.ASCII.GetBytes($"start=100&reserve=2&time={minutes}"));
+        return (long)Connect(s)["expedition"]!["start_time"]!;
+    }
+
+    // on a reserve the event covers, an hour outside its list becomes the first (an older launcher sends the day's hours); one in the list stays, minutes included
+    [Theory]
+    [InlineData(420, 1080)]
+    [InlineData(1079, 1080)]
+    [InlineData(1260, 1260)]
+    [InlineData(1290, 1290)]
+    [InlineData(0, 0)]
+    public void TestAnEventsReserveStartsAtOneOfItsHours(int sent, int started) => Assert.Equal(started, StartTime(New(Evening(1)), sent));
+
+    // another reserve, an event without start hours, or an event that no longer runs: the hour picked
+    [Fact]
+    public void TestAnyOtherHuntStartsAtTheHourPicked()
+    {
+        Assert.Equal(420, StartTime(New(Evening(3)), 420));
+        Assert.Equal(420, StartTime(New(Season(1)), 420));
+        var ended = New(Evening(1));
+        ended.Clock = () => End.ToUnixTimeSeconds();
+        Assert.Equal(420, StartTime(ended, 420));
+    }
+
+    // the launcher learns the hours from the status (the connect's `ingame_event` keeps its three keys) and, for a start on a covered reserve, that the game's day must not end
+    [Fact]
+    public async Task TestTheLauncherGetsTheHoursAndAnEveningStartKeepsTheDayGoing()
+    {
+        var s = New(Evening(1));
+        Eq("""{"play": true, "locked": false, "event": {"name": "season", "define": "SEASON", "reserves": [1], "start_hours": [18, 19, 20, 21, 22, 23, 0]}}""", s.EventStatus(ME));
+        Eq("""{"name": "season", "define": "SEASON", "reserves": [1]}""", NewHunt(s)["ingame_event"]);
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        async Task<JsonNode> Launch(string form)
+        {
+            var reply = await server.SendAsync("POST", "web.test", "/auth/launch", [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), cookie], Encoding.ASCII.GetBytes(form));
+            Assert.Equal(200, reply.Status);
+            return JsonNode.Parse(reply.Body)!;
+        }
+        Assert.False((bool)(await Launch("reserve=2&lodge=100&time=1260&loadout=0"))["day_end"]!);
+        Assert.False((bool)(await Launch("mp=host&reserve=2&lodge=100&time=1260&loadout=0&name=x&max_players=4"))["day_end"]!);
+        Assert.Null((await Launch("reserve=4&lodge=300&time=420&loadout=0"))["day_end"]);
+        Assert.Null((await Launch("tutorial=1"))["day_end"]);
+        // a join of a hosted game on the reserve: the guest's game follows the host's, no fix of its own
+        s.CreateAccount(5, "host");
+        var hosted = s.Store.CreateToken(5, launch: Store.NewLaunch());
+        s.HostGame(5, hosted, "start=100&loctype=LODGE&reserve=2&time=1260&loadout_id=0&name=Camp&max_players=3"u8.ToArray());
+        s.ConnectReply(5, hosted, "203.0.113.1");
+        s.HeartbeatReply(5, Events(O("""{"event": 29, "port": 32303, "guid": "9007199254740993", "color": "c73378"}""")));
+        var join = await Launch($"mp=join&network_id={(long)Reply(s.NetworkListReply())[0]!["id"]!}&lodge=100&loadout=0");
+        Assert.NotNull(join["url"]);
+        Assert.Null(join["day_end"]);
+        s.Store.SetPlaysEvents(ME, false);  // no event in the hunt: the game's own day
+        Assert.Null((await Launch("reserve=2&lodge=100&time=1260&loadout=0"))["day_end"]);
+    }
+
+    // a locked event is played by an account that opted out, so its evening start keeps the day going too
+    [Fact]
+    public async Task TestALockedEveningEventKeepsTheDayGoingForAnOptedOutPlayer()
+    {
+        var s = New(Evening(1) with { OptOut = false });
+        s.Store.SetPlaysEvents(ME, false);
+        await using var server = await Loopback.StartAsync(new Replay.Game(WebCfg, s, tmp), tmp);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={s.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        var reply = await server.SendAsync("POST", "web.test", "/auth/launch", [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), cookie],
+                                           Encoding.ASCII.GetBytes("reserve=2&lodge=100&time=1260&loadout=0"));
+        Assert.Equal(200, reply.Status);
+        Assert.False((bool)JsonNode.Parse(reply.Body)!["day_end"]!);
+    }
 
     // ---- the ammunition rule judged per animal (#582)
 
@@ -729,6 +859,8 @@ public class SeasonalEventTests : StateTestBase
         all.Exec("DROP TABLE schema_marks");
         all.Exec("ALTER TABLE expeditions DROP COLUMN event_undecided");
         all.Exec("ALTER TABLE expeditions DROP COLUMN event_backfilled");
+        all.Exec("ALTER TABLE expeditions DROP COLUMN event_source");
+        all.Exec("ALTER TABLE expeditions DROP COLUMN event_at");
         all.Exec("PRAGMA user_version = 40");
     }
 
@@ -793,6 +925,85 @@ public class SeasonalEventTests : StateTestBase
         }
         using var check = s.Store.Open();
         Assert.Equal((long)Store.Version, check.Scalar("PRAGMA user_version"));
+    }
+
+    static State.HuntDecision? Decision(State s)
+    {
+        using var con = s.Store.Open(ME);
+        return State.HuntDecisionOf(con, (long)con.Scalar("SELECT MAX(id) FROM expeditions WHERE account_id = $a")!);
+    }
+
+    [Fact]
+    public void TestASoloHuntRecordsItsFirstConnectsDecisionWithItsSourceAndTime()
+    {
+        var s = Hunt(1);
+        Assert.Equal(new State.HuntDecision(null, null, null, null, null), Decision(s));  // launched, no connect yet: no record
+        Connect(s);
+        var at = (double)Start.ToUnixTimeSeconds() + 3600;
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", at), Decision(s));
+        s.Clock = () => at + 600;
+        Connect(s);  // a later connect of the hunt changes nothing
+        Assert.Equal(new State.HuntDecision("halloween_2026", "halloween_2026", null, "connect", at), Decision(s));
+        s.Store.SetPlaysEvents(ME, false);
+        s.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
+        Connect(s);  // decided: no event, which is not "no record"
+        Assert.Equal(new State.HuntDecision("", "", null, "connect", at + 600), Decision(s));
+        using var con = s.Store.Open(ME);
+        Assert.Null(State.HuntDecisionOf(con, 999));
+    }
+
+    [Fact]
+    public void TestAHuntTheSchema41StepDecidedReadsAsBackfilledWithTheStepsTimeOnADatabaseWhereItAlreadyRan()
+    {
+        var db = Path.Combine(tmp, "old.db");
+        var s = Hunt(1, db: db);
+        s.Clock = () => Start.ToUnixTimeSeconds() + 3600;
+        Launch(s, true);
+        Kill(s, 0, 57, 401, 962);  // 1: a possessed coat proves the event
+        Launch(s, false);
+        Kill(s, 20, 0, 407, 14);  // 2: no deciding sighting: undecided
+        Launch(s, false);
+        Kill(s, 0, 0, 403, 14);  // 3: a normal sighting decides: stays '' (its own connect's)
+        Launch(s, false);  // 4: open
+        Downgrade(s);
+        using (var old = s.Store.Open())
+            old.Exec("ALTER TABLE expeditions DROP COLUMN event_sent");  // added by schema 51, after the step: NULL on every hunt of a 40 -> 41 -> 51 upgrade
+        s = Hunt(1, db: db);  // the step runs
+        using (var all = s.Store.Open())  // live shape: the step ran long ago, so a start only adds the two columns to a database that has its marks and the step's rows
+        {
+            all.Exec("ALTER TABLE expeditions DROP COLUMN event_source");
+            all.Exec("ALTER TABLE expeditions DROP COLUMN event_at");
+        }
+        s = Hunt(1, db: db);
+        using var con = s.Store.Open(ME);
+        var step = Convert.ToDouble(con.Scalar("SELECT ts FROM schema_marks WHERE version = 41"));
+        var decisions = con.Rows("SELECT id FROM expeditions WHERE account_id = $a ORDER BY id").Select(r => State.HuntDecisionOf(con, (long)r[0])!.Value).ToList();
+        Assert.Equal(new State.HuntDecision("halloween_2026", null, null, "backfill", step), decisions[0]);  // Sent stays as stored: null proves nothing about what the hunt sent
+        Assert.Equal(new State.HuntDecision("", null, "halloween_2026", "backfill", step), decisions[1]);
+        Assert.Equal(new State.HuntDecision("", null, null, null, null), decisions[2]);  // decided before the columns, not by the step: unknown
+        Assert.Equal(new State.HuntDecision("", null, null, null, null), decisions[3]);
+    }
+
+    [Fact]
+    public void TestTheDecisionTimeIsTheInstantTheEventsWindowWasCheckedAt()
+    {
+        // a clock that is a second later at every reading, an event that ends `after` seconds past the first one: wherever the window closes between the connect's readings, a hunt that got the event
+        // was decided inside it (`event_at` before the end), never at a later reading
+        var decided = new List<bool>();
+        for (var after = 0; after < 60; after++)
+        {
+            var closing = new SeasonalEvent("halloween_2026", "HALLOWEEN_2026", [0, 1, 2, 8, 9], Start, Start.AddSeconds(3600 + after));
+            var s = Hunt(1, season: closing);
+            var now = Start.ToUnixTimeSeconds() + 3600.0;
+            s.Clock = () => now++;
+            Connect(s);
+            var decision = Decision(s)!.Value;
+            decided.Add(decision.Event == "halloween_2026");
+            if (decision.Event == "halloween_2026")
+                Assert.True(decision.At < closing.End.ToUnixTimeSeconds(), $"decided with the event at {decision.At}, after its end at +{after}");
+        }
+        Assert.Contains(true, decided);  // the sweep crosses the connect's readings: some end falls after the decision, some before it
+        Assert.Contains(false, decided);
     }
 
     /// <summary>Rewrite the ammunition of the hits on <paramref name="individual"/>: the stored kill now reads as one the rule judges otherwise than it was judged at its harvest.</summary>
@@ -877,6 +1088,192 @@ public class SeasonalEventTests : StateTestBase
             con.Exec("DELETE FROM lodges WHERE account_id = $a");  // the player takes the mount down: the flag's cause is gone
         Assert.Equal($"{a}:unflag::silver_on_normal:962:hunt:::{Py.RoundInt(PaidFor(s, a))};{unscored}", Lines(s.JudgeKills(ME, dryRun: false)));
         Assert.Empty(s.FlaggedKills(ME, null, null, null, null));
+    }
+
+    [Fact]
+    public void TestAdminEthicsAndRescoreShowTheStoredContextAndJudgeAHuntWithNoDecisionByTheOneTheKillStored()
+    {
+        var s = Hunt(1);
+        Launch(s, true);
+        Harvest(s, 401, 962);  // A: the event's silver on a possessed rabbit: ethical, scored, its context stores the hunt's event
+        Launch(s, false);
+        Harvest(s, 402, 14);  // B: a normal round on a normal rabbit; it will read as silver, which a normal animal refuses
+        Reshoot(s, 402, 962);
+        var (a, b) = (KillId(s, 401), KillId(s, 402));
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET event = NULL WHERE account_id = $a AND event = 'halloween_2026'");  // the hunt of A has no decision recorded (an interrupted connect)
+        var was = PageScore(s, 401);
+        void SetKill(long kill, string sql)
+        {
+            using var con = s.Store.Open(ME);
+            con.Exec($"UPDATE {sql} WHERE account_id = $a AND kill_id = ?", kill);
+        }
+
+        // ethics: B is judged by today's rule next to what it stored; A, with no decision on its hunt, by the hunt its context stored (the event: its silver is permitted)
+        var dry = s.JudgeKills(ME, dryRun: true);
+        var judged = Assert.Single(dry);
+        Assert.Equal((b, "disqualify", "silver_on_normal", false), (judged.Kill, judged.Change, judged.Reason, judged.HuntStored));
+        Assert.False(judged.Context!["verdict"]!["disqualified"]!.GetValue<bool>());  // stored: permitted at its harvest
+        // rescore: A's stored score is stale; it is scored again (not skipped as a disqualified kill) and its line carries the stored context
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 1) WHERE account_id = $a AND kill_id = ?", a);
+        var rescoredAccount = Assert.Single(s.Rescore(ME, dryRun: true));
+        Assert.Equal(0, rescoredAccount.Rescored);  // listed, but in no count: it is never written
+        var rescored = Assert.Single(rescoredAccount.Harvests);
+        Assert.True(rescored.HuntStored);
+        List<(long, long, double)> bounds = [];
+        s.Rescore(ME, dryRun: true, scores: bounds);
+        Assert.Empty(bounds);  // the bounds report is of what a rescore writes
+        Assert.Equal((a, 1.0, was, "halloween_2026"), (rescored.Kill, rescored.OldScore, rescored.NewScore, (string?)rescored.Context!["hunt"]!["event"]));
+
+        // the same kill without a stored hunt: judged by the hunt row, which has none: a normal animal hit by silver, disqualified, and rescore skips it
+        SetKill(a, "kills SET context = json_remove(context, '$.hunt')");
+        Assert.Equal(new[] { a, b }, s.JudgeKills(ME, dryRun: true).Select(j => j.Kill));
+        Assert.Empty(Assert.Single(s.Rescore(ME, dryRun: true)).Harvests);
+
+        // a hunt with a decision is judged by it, whatever its kill stored
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET event = '' WHERE account_id = $a AND event IS NULL");
+        SetKill(a, "kills SET context = json_set(context, '$.hunt', json('{\"event\": \"halloween_2026\"}'))");
+        Assert.Equal(new[] { a, b }, s.JudgeKills(ME, dryRun: true).Select(j => j.Kill));
+        Assert.All(s.JudgeKills(ME, dryRun: true), j => Assert.False(j.HuntStored));
+    }
+
+    [Fact]
+    public void TestAKillJudgedByItsStoredHuntIsListedAndNeverWrittenOrPaid()
+    {
+        var s = Hunt(1);
+        Launch(s, true);
+        Harvest(s, 401, 962);  // the event's silver on a possessed rabbit: ethical, scored and paid
+        var a = KillId(s, 401);
+        var was = PageScore(s, 401);
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE expeditions SET event = NULL WHERE account_id = $a AND event = 'halloween_2026'");  // no decision on its hunt: the stored one stands in
+        string type;
+        using (var con = s.Store.Open(ME))
+            type = (string)con.Scalar("SELECT json_extract(body, '$.score_type') FROM harvests WHERE account_id = $a AND kill_id = ?", a)!;
+        void Page(double score, string scoreType)
+        {
+            using var con = s.Store.Open(ME);
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', ?, '$.score_type', ?) WHERE account_id = $a AND kill_id = ?", score, scoreType, a);
+        }
+
+        // ethics: a page with no score that the stored hunt reads as ethical is a "requalify", listed with its context and never written
+        Page(0, "");
+        using (var con = s.Store.Open(ME))
+        {
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", $"CSS Reward (Animal Id: {a})");  // not paid yet: a requalify would pay it
+            con.Exec("INSERT INTO unethical_kills (account_id, kill_id, kind, species, reason, ammo, basis, lost_score, ts) VALUES ($a, ?, 'kept', 17, 'silver_on_normal', 962, 'hunt', 0, 0)", a);  // and a flag its requalify would remove
+        }
+        var untouched = Written(s);
+        var line = Assert.Single(s.JudgeKills(ME, dryRun: true));
+        Assert.Equal((a, "requalify", true), (line.Kill, line.Change, line.HuntStored));
+        Assert.Equal("halloween_2026", (string?)line.Context!["hunt"]!["event"]);
+        Assert.Equal(untouched, Written(s));
+        Assert.Equal(a, Assert.Single(s.JudgeKills(ME, dryRun: false)).Kill);
+        Assert.Equal(untouched, Written(s));  // --apply: no score, no gm$ row, the flag stays, no new card token
+        Assert.Equal(a, Assert.Single(s.JudgeKills(ME, dryRun: false)).Kill);  // and a second --apply lists it again
+
+        // rescore: a stale score is listed, not rescored
+        Page(1, type);
+        untouched = Written(s);
+        var account = Assert.Single(s.Rescore(ME, dryRun: false));
+        Assert.Equal((0, 0), (account.Rescored, account.Paid));
+        Assert.Equal((a, true, 1.0, was), (Assert.Single(account.Harvests).Kill, account.Harvests[0].HuntStored, account.Harvests[0].OldScore, account.Harvests[0].NewScore));
+        Assert.Equal(untouched, Written(s));
+
+        // rescore: only a missing payment: still a line, and nothing is paid
+        Page(was, type);
+        using (var con = s.Store.Open(ME))
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", $"CSS Reward (Animal Id: {a})");
+        untouched = Written(s);
+        account = Assert.Single(s.Rescore(ME, dryRun: false));
+        Assert.Equal((0, 0, 0L), (account.Rescored, account.Paid, account.Gms));
+        var unpaid = Assert.Single(account.Harvests);
+        Assert.Equal((a, true, was, was), (unpaid.Kill, unpaid.HuntStored, unpaid.OldScore, unpaid.NewScore));
+        Assert.Equal(untouched, Written(s));
+    }
+
+    /// <summary>The pages, the wallet, the flags and the card token of the account: what the admin commands write.</summary>
+    static string Written(State s)
+    {
+        using var con = s.Store.Open(ME);
+        return Stored(s) + "|" + string.Join(",", con.Rows("SELECT kill_id, kind, reason, lost_score FROM unethical_kills WHERE account_id = $a ORDER BY kill_id").Select(r => $"{r[0]}:{r[1]}:{r[2]}:{r[3]}")) + "|" + s.Store.CardToken(ME);
+    }
+
+    [Fact]
+    public void TestAKillWhoseHuntRowIsGoneIsJudgedByItsStoredHuntNotByTheHuntBeforeIt()
+    {
+        var s = Hunt(1);
+        Launch(s, false);  // a plain hunt: decided to have no event
+        Launch(s, true);
+        Harvest(s, 401, 962);  // the event's silver on a possessed rabbit
+        var a = KillId(s, 401);
+        using (var con = s.Store.Open(ME))
+            con.Exec("DELETE FROM expeditions WHERE account_id = $a AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");  // the kill's own hunt is gone; the one before it says "no event"
+        var before = Written(s);
+        Assert.Empty(s.JudgeKills(ME, dryRun: true));
+        Assert.Empty(s.JudgeKills(ME, dryRun: false));  // not disqualified by the hunt before
+        Assert.Equal(before, Written(s));
+        Assert.Null(s.KillRead(ME, a)!["hunt"]);  // the read names the kill's own hunt, which is gone
+
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE kills SET context = json_remove(context, '$.hunt') WHERE account_id = $a");  // without a stored hunt, main's rule: the hunt before it
+        var control = Assert.Single(s.JudgeKills(ME, dryRun: true));
+        Assert.Equal(("disqualify", false), (control.Change, control.HuntStored));
+    }
+
+    [Fact]
+    public void TestTheJudgingInsideTheWriteDecidesAKillJudgedByItsStoredHuntIsNotWritten()
+    {
+        var s = Hunt(1);
+        Launch(s, true);
+        Harvest(s, 401, 962);
+        var a = KillId(s, 401);
+        using (var con = s.Store.Open(ME))
+        {
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 0, '$.score_type', '') WHERE account_id = $a AND kill_id = ?", a);
+            con.Exec("DELETE FROM wallet_log WHERE account_id = $a AND summary = ?", $"CSS Reward (Animal Id: {a})");
+        }
+        var before = Written(s);
+        Assert.Equal(("requalify", false), (s.JudgeKills(ME, dryRun: true).Single().Change, s.JudgeKills(ME, dryRun: true).Single().HuntStored));  // its hunt decides: an ordinary requalify
+        var hooked = false;
+        var lines = s.JudgeKills(ME, dryRun: false, beforeWrite: _ =>
+        {
+            hooked = true;
+            using var con = s.Store.Open(ME);
+            con.Exec("UPDATE expeditions SET event = NULL WHERE account_id = $a AND event = 'halloween_2026'");  // the decision goes between the read and the write
+        });
+        Assert.True(hooked);
+        Assert.True(Assert.Single(lines).HuntStored);  // the second judging read the stored hunt: listed, not written
+        Assert.Equal(before, Written(s));  // no page, no gm$, no flag, no new card token
+    }
+
+    [Fact]
+    public void TestAdminKillReadsEachOfTwoKillsWithTheSameHarvestBodyByItsOwnHitsAndHunt()
+    {
+        var s = Hunt(1);
+        Launch(s, false);
+        Harvest(s, 401, 14);
+        Launch(s, false);
+        Harvest(s, 401, 15);  // the same individual and species: the same event 3 body
+        List<long> kills;
+        using (var con = s.Store.Open(ME))
+            kills = con.Rows("SELECT kill_id FROM kills WHERE account_id = $a AND individual = 401 ORDER BY kill_id").Select(r => (long)r[0]).ToList();
+        Assert.Equal(2, kills.Count);
+        var hunts = new List<long>();
+        foreach (var (kill, ammo) in kills.Zip(new[] { 14, 15 }))
+        {
+            var read = s.KillRead(ME, kill)!;
+            var hit = Assert.Single(read["hits"]!.AsArray())!;
+            Assert.Equal(ammo, (int)hit["context"]!["ammunition"]!);
+            Assert.Equal((long)read["context"]!["hits"]!["first"]!, (long)hit["event"]!);
+            hunts.Add((long)read["hunt"]!["id"]!);
+        }
+        Assert.Equal(2, hunts.Distinct().Count());  // each kill's own hunt, by its page
+        using (var con = s.Store.Open(ME))
+            con.Exec("UPDATE kills SET context = NULL WHERE account_id = $a");  // with no context the body is all there is to find the hits by: two kills share it
+        Assert.All(kills, k => Assert.Null(s.KillRead(ME, k)!["hits"]));
     }
 
     static double PaidFor(State s, long kill)

@@ -1,8 +1,9 @@
 name: ghcr-retention
 
 # Keeps what a rollback needs in the three image packages: the newest 20 tagged versions (one per deploy),
-# `latest` and `buildcache`. Everything else goes, untagged versions older than a week included (a superseded
-# `buildcache` or `latest` manifest; the images are single manifests, so no kept tag points at an untagged child).
+# `latest`, `staging` (deploy-staging's image, which is not a deploy and takes no slot) and `buildcache`. Everything else goes,
+# untagged versions older than a week included (a superseded `buildcache`, `latest` or `staging` manifest; the images are single
+# manifests, so no kept tag points at an untagged child).
 
 on:
   schedule:
@@ -37,7 +38,7 @@ jobs:
               | jq -r --arg cut "$(date -u -d '7 days ago' +%FT%TZ)" '
                   def t: .metadata.container.tags;
                   # the API lists newest first
-                  [.[] | select((t | length) > 0 and ((t | index("latest") or index("buildcache")) | not))] as $sha
+                  [.[] | select((t | length) > 0 and ((t | index("latest") or index("buildcache") or index("staging")) | not))] as $sha
                   | ($sha[20:] + [.[] | select((t | length) == 0 and .created_at < $cut)])[]
                   | "\(.id) \(t | join(",")) \(.created_at)"' > delete.txt
             echo "delete $(wc -l < delete.txt) versions of $repo-$pkg:"

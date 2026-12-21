@@ -41,6 +41,12 @@ public sealed class Db : IDisposable
     /// <summary>What the store was given to count the campaign's harvests (<see cref="EventCountsTable"/>); null for a store opened without a server state.</summary>
     internal ICampaignCount? Campaign { get; init; }
 
+    /// <summary>While a harvest's missions are counted (<see cref="State.CountedBy"/>): what they counted the kill for, one object per mission, daily or community mission (null: not collecting). Recording only.</summary>
+    internal System.Text.Json.Nodes.JsonArray? Counted { get; set; }
+
+    /// <summary>The kill the event campaign counted last, and its event (<see cref="EventCountsTable.OnHarvest"/>): the context of the kill records it without counting again. Recording only.</summary>
+    internal (long Kill, string Event)? Campaigned { get; set; }
+
     internal Db(string connectionString, long? account)
     {
         this.account = account;
@@ -75,6 +81,22 @@ public sealed class Db : IDisposable
         using var c = con.CreateCommand();
         c.CommandText = sql;
         c.ExecuteNonQuery();
+    }
+
+    /// <summary>A query as written, no account check, no parameters (it may read the per-player tables of every account): its rows.</summary>
+    internal List<object[]> UncheckedRows(string sql)
+    {
+        using var c = con.CreateCommand();
+        c.CommandText = sql;
+        using var r = c.ExecuteReader();
+        var rows = new List<object[]>();
+        while (r.Read())
+        {
+            var row = new object[r.FieldCount];
+            r.GetValues(row);
+            rows.Add(row);
+        }
+        return rows;
     }
 
     /// <summary>One statement as written, no account check, no parameters; the rows it changed.</summary>

@@ -111,9 +111,9 @@ public static class Restorer
             }
             throw;
         }
-        state.Unpack(id, kept, PicturesZip(kept), pictures);
+        var cleanup = state.Unpack(id, kept, PicturesZip(kept), pictures);  // a card sweep that fails is a warning in the report: the restore is committed
         state.RematchShots(id);  // the trophy shots kept for the operator may fit the kills the zip brought
-        return (pictures.Report, avatar);
+        return (cleanup is null ? pictures.Report : $"{pictures.Report}\n{cleanup}", avatar);
     }
 
     /// <summary>The zip of the pictures fetched from the links of a kept backup zip (<see cref="PictureLinks"/>), beside it: `restores/&lt;account&gt;/&lt;sha256&gt;.pictures.zip`.</summary>
@@ -152,6 +152,14 @@ public static class Restorer
         var store = state.Store;
         var kept = Path.Combine(dataDir, "restores", finalId.ToString(), sha + ".zip");
         var copied = zipPath is not null && !File.Exists(kept);
+        var (madeDir, madeCompanion) = (copied && !Directory.Exists(Path.GetDirectoryName(kept)), copied && !File.Exists(PicturesZip(kept)));
+        void Undo()  // what this call created under the id the account would get: a zip that no row belongs to is stranded when the account keeps its old id
+        {
+            if (!copied) return;
+            File.Delete(kept);
+            if (madeCompanion) File.Delete(PicturesZip(kept));
+            if (madeDir && Path.GetDirectoryName(kept) is { } dir && Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+        }
         var backup = exists && backupDatabase ? store.Backup() : null;
         if (copied)
         {
@@ -166,7 +174,17 @@ public static class Restorer
             FetchMissing(state, read, pictureLinks, target);
             if (File.Exists(target)) linked = target;
         }
-        var hashes = state.HashPictures(read, current, zipPath, linked, replace: fill is null && !merge);  // before the transaction: it holds the database for writing
+        State.PictureHashes hashes;
+        try
+        {
+            state.FoldRestored(model);  // nothing stored holds a client-side species
+            hashes = state.HashPictures(read, current, zipPath, linked, replace: fill is null && !merge);  // before the transaction: it holds the database for writing; it calls the picture store, which can fail
+        }
+        catch
+        {
+            Undo();
+            throw;
+        }
         var avatarUrl = state.RestoredAvatarUrl(read, finalId, state.AvatarFetched(read, hashes));
         // a public-mode zip or an archive claim (the same public pages, which never showed a gender) has none: the original's default body, male, unless the profile's listed avatar names its own; an own backup's zip keeps its gender
         var (face, picture, gender) = state.AvatarFace(state.ListedAvatarOf(read), model.Identity.Mode == "public" ? State.MaleBody : model.Profile.Gender);  // a 3D face of the body's gender, whatever the archive's face and gender were
@@ -218,7 +236,7 @@ public static class Restorer
         }
         catch
         {
-            if (copied) File.Delete(kept);
+            Undo();
             throw;
         }
         using (var con = store.Open(finalId))  // a community server's value is computed from the restored statistics
@@ -234,8 +252,8 @@ public static class Restorer
                 File.Move(file, Path.Combine(Path.GetDirectoryName(kept)!, Path.GetFileName(file)), overwrite: true);
             Directory.Delete(before);
         }
-        if (finalId != current)  // the photos taken here follow the account; a name clash keeps the account's own photo
-            state.MovePhotos(current, finalId);
+        if (finalId != current)
+            state.MoveReadCounts(current, finalId);  // today's read counts held in memory follow the account
         var reports = Path.Combine(dataDir, "reports", current.ToString());
         if (finalId != current && Directory.Exists(reports))  // so do its problem reports, whose references name the account
         {
@@ -245,9 +263,10 @@ public static class Restorer
                 File.Move(file, Path.Combine(target, Path.GetFileName(file).Replace($"p{current}-", $"p{finalId}-")), overwrite: true);
             Directory.Delete(reports);
         }
-        state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
+        var cardNote = finalId != current ? state.MovePhotos(current, finalId) : null;  // the photos taken here follow the account (a name clash keeps the account's own photo); after the local moves: it calls the picture store, and its failure must not leave the reports under the old id
+        var cleanup = state.Unpack(finalId, zipPath is null ? null : kept, zipPath is null ? linksZip : PicturesZip(kept), pictures!);  // last: the files follow the committed rows, and a failure here (the disk) leaves the account restored, its hunterscore updated and its zips under its id; a restore again replaces them
         state.RematchShots(finalId);  // the trophy shots kept for the operator may fit the kills the restore brought
-        return new(finalId, !exists, sha, report);
+        return new(finalId, !exists, sha, string.Join("\n", new[] { report, cardNote, cleanup }.Where(n => !string.IsNullOrEmpty(n))));
     }
 
     /// <summary>The saved replies a merge adds: the hunt list and details, the gallery lists and the competition replies (by their names in `extras`). Every other reply (the profiles, friends, missions, ...) is the claim's or the account's own.</summary>
@@ -312,9 +331,15 @@ public static class Restorer
         // the other side of a multiplayer harvest (#1041): the kills of this account a harvester's trophy shot links, and the trophy shots of others' kills this account's game took
         con.Exec("UPDATE harvest_links SET owner = ? WHERE owner = $a", to);
         con.Exec("UPDATE photos SET taker = ? WHERE taker = $a", to);
-        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "mission_rewards", "restore_repairs", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "local_shots" })
+        foreach (var table in new[] { "tokens", "web_sessions", "restored_ids", "claims", "claim_lookups", "community_progress", "event_prizes", "competition_voids", "competition_prizes", "harvest_flags", "mission_rewards", "present_hunts", "present_pickups", "present_prizes", "restore_repairs", "bundle_share_payments", "crash_reports", "admin_messages", "discord_links", "discord_rewards", "bug_bounty", "handle_history", "held_renames", "local_shots", "hit_context", "trophy_posts" })
             con.Exec($"UPDATE {table} SET account_id = ? WHERE account_id = ?", to, from);
         con.Exec("UPDATE accounts SET id = ? WHERE id = ?", to, from);
+        con.Exec("UPDATE OR IGNORE account_ips SET account_id = ? WHERE account_id = ?", to, from);  // the addresses (#1758, no foreign key); one the new id has already stays
+        con.Exec("DELETE FROM account_ips WHERE account_id = ?", from);
+        con.Exec("UPDATE OR IGNORE read_days SET account_id = ? WHERE account_id = ?", to, from);  // the read counts (#1761, no foreign key); a day the new id has already stays
+        con.Exec("DELETE FROM read_days WHERE account_id = ?", from);
+        con.Exec("UPDATE OR IGNORE devices SET account_id = ? WHERE account_id = ?", to, from);  // the launchers' device keys (#1761, no foreign key); a key the new id has already stays
+        con.Exec("DELETE FROM devices WHERE account_id = ?", from);
         con.Exec("UPDATE OR IGNORE daily_link_claims SET account_id = ? WHERE account_id = ?", to, from);  // no foreign key: a row the new id has already for that link and day stays, the old id's is dropped
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", from);
         foreach (var (table, column) in new[] { ("referral_codes", "account_id"), ("referrals", "recruit_id"), ("referrals", "recruiter_id"), ("referral_payouts", "recruiter_id") })  // referrals (#929): the code, the entry and the recruits move with the account
@@ -420,7 +445,7 @@ public static class Restorer
         var (ownEm, ownGm) = (Own("em"), Own("gm"));
         var bought = filled is null ? state.BoughtBefore(con) : null;
         State.KeptLodges? keptLodges = null;
-        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: sha.StartsWith("archive:", StringComparison.Ordinal));  // a claim keeps the account's wallet, so what paid into it stays recorded
+        if (filled is null) PlayerRows.ClearModel(con, keepPrizes: sha.StartsWith("archive:", StringComparison.Ordinal) || m.Wallet is null);  // a claim, or a backup without a wallet, keeps the account's wallet, so what paid into it stays recorded
         var lines = new List<string>();
         var dropped = new List<string>();
         var personal = 0;
