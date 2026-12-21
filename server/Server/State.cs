@@ -612,13 +612,19 @@ public sealed partial class State
                  at.X, at.Z, step <= gap * MaxSpeed ? step : 0, hunt[0]);
     }
 
+    double? readyAt;
+    /// <summary>The server is up and serving: the time its own downtime stops counting as a hunt's silence (#2114, <see cref="SilenceCut"/>). Not called (tests): silence counts from the last heartbeat alone.</summary>
+    public void MarkReady() => readyAt = Clock();
+    /// <summary>The time a heartbeat (or start) must reach not to be silent for <paramref name="timeout"/> seconds at <paramref name="now"/>: silence is measured from the later of the heartbeat and <see cref="MarkReady"/>, so a hunt gets a full timeout after a start; until then nothing is silent (MinValue). Every reader of the stale rule takes its cut-off here (the stale close, "in a hunt" checks, daily missions).</summary>
+    double SilenceCut(double now, int timeout) => now - timeout is var cut && readyAt is { } ready && cut <= ready ? double.MinValue : cut;
+
     /// <summary>End the open expedition at its last heartbeat if none came for HEARTBEAT_TIMEOUT before <paramref name="now"/>, with the walk measured as its distance; one that never had a heartbeat, started
     /// <see cref="NoHeartbeatTimeout"/> ago, ends at its start with distance 0 (an empty hunt, #1861)
     /// (call inside a transaction); true when it closed one (credit the hunterscore after the commit). A daily streak that started in it has it judged (<see cref="DailyHuntEnded"/>).</summary>
     public bool CloseStale(Db con, double now)
     {
-        var closed = con.Exec($"UPDATE expeditions SET end_ts = last_seen, distance = COALESCE(distance, {WalkedMetres}) WHERE account_id = $a AND end_ts IS NULL AND last_seen < ?", now - HEARTBEAT_TIMEOUT) > 0;
-        closed |= con.Exec("UPDATE expeditions SET end_ts = start_ts, distance = 0 WHERE account_id = $a AND end_ts IS NULL AND last_seen IS NULL AND start_ts < ?", now - NoHeartbeatTimeout) > 0;
+        var closed = con.Exec($"UPDATE expeditions SET end_ts = last_seen, distance = COALESCE(distance, {WalkedMetres}) WHERE account_id = $a AND end_ts IS NULL AND last_seen < ?", SilenceCut(now, HEARTBEAT_TIMEOUT)) > 0;
+        closed |= con.Exec("UPDATE expeditions SET end_ts = start_ts, distance = 0 WHERE account_id = $a AND end_ts IS NULL AND last_seen IS NULL AND start_ts < ?", SilenceCut(now, NoHeartbeatTimeout)) > 0;
         if (closed)
             DailyHuntEnded(con);
         return closed;
