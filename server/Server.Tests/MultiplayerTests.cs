@@ -557,7 +557,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.True(game.ContainsKey("event") && game.ContainsKey("event_differs"));  // the website's list adds the game's event state ...
         Assert.Equal(((string?)null, false), ((string?)game["event"], (bool)game["event_differs"]!));  // (this server has no event)
         Assert.True(game.ContainsKey("distance") && game["distance"] is null);  // ... and its distance bucket (null: this server has no IP database)
-        foreach (var name in new[] { "joinable", "why", "language", "event", "event_differs", "distance", "joins_fail" })
+        foreach (var name in new[] { "joinable", "why", "language", "event", "event_differs", "distance", "joins_fail", "port_changes" })
             game.Remove(name);
         foreach (var client in game["clients"]!.AsArray())
             foreach (var name in new[] { "mapX", "mapY" })
