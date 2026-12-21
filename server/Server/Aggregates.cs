@@ -148,6 +148,7 @@ public static class Aggregates
                     con.Script($"DROP TABLE temp.{aggregate.Table}");
                     long[] again;
                     lock (seen) again = [.. seen];
+                    // ponytail: the catch-up runs under the write lock; a large rebuild during the refill makes it close to a full rebuild, then track per-account changes and copy those rows from the snapshot instead
                     foreach (var id in again)
                         aggregate.Rebuild(con.Sharing(id));
                     con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES (?, ?)", aggregate.Table, fingerprint);
