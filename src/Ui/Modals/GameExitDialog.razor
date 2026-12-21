@@ -47,10 +47,10 @@
                 break;
             case "settings": // the graphics file is the cause: written again, the report only for a repeat
                 <button class="btn btn-primary" id="exit-fix" @onclick="FixDisplay">@L["Check.FixDisplay"]</button>
-                @if (!reported) { <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
+                @if (!reportBusy) { <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
                 break;
             default: // steam, crash, the game's own codes, nowindow, closed with the clock in step
-                @if (!reported) { <button class="btn btn-primary" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
+                @if (!reportBusy) { <button class="btn btn-primary" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
                 break;
         }
         <button class="btn @(Exit.Cause == "closed" && Exit.ClockAhead is not null || Exit.Direct == "offline" ? "btn-primary" : null)" id="exit-ok" autofocus @onclick="Modal.Close">@L["Alert.Ok"]</button>
@@ -61,7 +61,7 @@
     [Parameter, EditorRequired] public GameExit Exit { get; set; } = null!;
 
     string? error, sendLine, moveLine;
-    bool reported; // the automatic report went out: its reference is shown, no second send from the button
+    bool reportBusy; // the automatic report is being built and sent, or went out (its reference is shown): no second send from the button; back only after a failed one
     bool disposed;
     /// <summary>The backup the files were just moved to; null before a move and after "Put them back".</summary>
     MovedFiles? moved;
@@ -100,14 +100,14 @@
     protected override void OnInitialized()
     {
         if (Exit.Early || Bridge.ReportConsent != "auto" || Bridge.LastRun?.Trigger is not { } trigger || !Modal.ClaimReportSend()) return;
-        sendLine = L["Report.Sending"];
+        (sendLine, reportBusy) = (L["Report.Sending"], true);
         _ = SendAsync(trigger);
     }
 
     async Task SendAsync(string trigger)
     {
         var sent = await Bridge.SendReportAsync(await Bridge.BuildReportAsync(trigger));
-        reported = sent.Reference is not null;
+        reportBusy = sent.Reference is not null;
         sendLine = sent.Reference is { } reference ? L["Report.AutoSent", reference] : L["Report.AutoFailed", L[ReportModal.ErrorKey(sent.Error)].Value];
         if (!disposed) await InvokeAsync(StateHasChanged);
     }

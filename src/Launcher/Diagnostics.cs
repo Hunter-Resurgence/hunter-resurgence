@@ -279,9 +279,9 @@ public sealed class Diagnostics(Func<GameInstall?> install, IReadOnlyList<string
         try
         {
             Directory.CreateDirectory(folderOut);
-            // one report at a time: the older ones are the player's already saved or sent
-            foreach (var old in Try(() => Directory.GetFiles(folderOut, "hunter-resurgence-report-*.zip"), [], "") ?? []) Try(() => { File.Delete(old); return old; }, [], "");
-            var path = Path.Combine(folderOut, $"hunter-resurgence-report-{DateTime.UtcNow:yyyyMMdd-HHmmss}.zip");
+            // the older ones are the player's already saved or sent; one a dialog may still hold (written in the last 10 minutes) stays, and every build has its own name
+            foreach (var old in Try(() => Directory.GetFiles(folderOut, "hunter-resurgence-report-*.zip"), [], "") ?? []) Try(() => { if (File.GetLastWriteTimeUtc(old) < DateTime.UtcNow.AddMinutes(-10)) File.Delete(old); return old; }, [], "");
+            var path = Path.Combine(folderOut, $"hunter-resurgence-report-{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}.zip");
             File.WriteAllBytes(path, ms.ToArray());
             return new(path, files, missing, ms.Length, trigger);
         }

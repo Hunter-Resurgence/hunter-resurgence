@@ -3,7 +3,7 @@
 @inject IJSRuntime JS
 @inject ILauncherBridge Bridge
 
-@* "Report a problem": one line, then the report is built and sent at once (the press is the consent), its files behind "Show files", the reference, Retry after a failed send, Save (docs/launcher.md#report-a-problem). Opened from the Settings menu (trigger manual) and from the "Done hunting for now?" window (the failed start's trigger) *@
+@* "Report a problem": one line, then the report is built and sent at once (the press is the consent), its files behind "Show files", the reference, Retry after a failed send, Save (docs/launcher.md#report-a-problem). Opened from the Settings menu and the failed-start windows, always as a manual report *@
 <div class="report dialog-card" role="dialog" aria-modal="true" aria-labelledby="report-title">
     <h1 id="report-title">@L["Report.Menu"]</h1>
     <p>@L["Report.Info"]</p>
@@ -111,6 +111,7 @@
 
     async Task Send()
     {
+        if (sending) return;
         (sending, sent) = (true, null);
         StateHasChanged();
         sent = await Bridge.SendReportAsync(report!);

@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Strežnik skupnosti vzdržujejo prostovoljci. Uradne podpore in sistema za prijave ni: igralci in tisti, ki strežnik vodijo, odgovorijo, ko lahko.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Kje dobite pomoč</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: vprašajte v #🆘-help ali prijavite napako z objavo v forumu #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>V zaganjalniku odprite {0}, nato {1}. Ustvari se zip z dnevniki in nastavitvami igre ter nekaj podatki o vašem računalniku. Iz dnevnikov se odstranijo gesla in žetoni; izpis zrušitve, če ga je Windows naredil, se doda nespremenjen. Najprej vidite seznam, nato zip shranite v Prenose ali ga pošljete strežniku skupnosti, ki vam da referenco za navedbo.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>V zaganjalniku odprite {0}, nato {1}. Ustvari se zip z dnevniki in nastavitvami igre ter nekaj podatki o vašem računalniku. Iz dnevnikov se odstranijo gesla in žetoni; izpis zrušitve, če ga je Windows naredil, se doda nespremenjen. Zip se takoj pošlje strežniku skupnosti, ki vam da referenco za navedbo; kopijo lahko shranite tudi v Prenose.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: napako ali idejo lahko prijavite tudi v sledilniku težav (issues) projekta. To ni okence za podporo.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Vprašanja o varnostni kopiji ali računu? Vprašajte na Discordu</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>

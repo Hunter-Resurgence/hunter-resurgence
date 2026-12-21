@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>The community server is run by volunteers. There is no official support and no ticket system: players and the people who run the server answer when they can.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Where to get help</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: ask in #🆘-help, or report a bug as a post in the #bug-reports forum.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>In the launcher, open {0}, then {1}. It makes a zip of the game's logs and settings and a few facts about your PC. Passwords and tokens are removed from the logs; a crash dump, if Windows made one, is added as it is. You see the list first, then save the zip to Downloads or send it to the community server, which gives you a reference to quote.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>In the launcher, open {0}, then {1}. It makes a zip of the game's logs and settings and a few facts about your PC. Passwords and tokens are removed from the logs; a crash dump, if Windows made one, is added as it is. The zip is sent to the community server at once, which gives you a reference to quote; you can also save a copy to Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: you can also file a bug or an idea on the project's issue tracker. It is not a support desk.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Questions about your backup or account? Ask on Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>

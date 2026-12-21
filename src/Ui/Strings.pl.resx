@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Serwer społeczności prowadzą wolontariusze. Nie ma oficjalnego wsparcia ani systemu zgłoszeń: gracze i osoby prowadzące serwer odpowiadają, gdy mogą.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Gdzie uzyskać pomoc</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: zapytaj na #🆘-help albo zgłoś błąd wpisem na forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>W launcherze otwórz {0}, a potem {1}. Powstaje zip z logami i ustawieniami gry oraz kilkoma informacjami o Twoim komputerze. Z logów usuwane są hasła i tokeny; zrzut awarii, jeśli Windows go utworzył, jest dodawany bez zmian. Najpierw widzisz listę, potem zapisujesz zip w Pobranych albo wysyłasz go na serwer społeczności, który daje Ci numer referencyjny do podania.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>W launcherze otwórz {0}, a potem {1}. Powstaje zip z logami i ustawieniami gry oraz kilkoma informacjami o Twoim komputerze. Z logów usuwane są hasła i tokeny; zrzut awarii, jeśli Windows go utworzył, jest dodawany bez zmian. Zip jest od razu wysyłany na serwer społeczności, który daje Ci numer referencyjny do podania; kopię możesz też zapisać w Pobranych.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: błąd lub pomysł możesz też zgłosić w trackerze issue projektu. To nie jest punkt wsparcia.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Pytania o kopię zapasową lub konto? Zapytaj na Discordzie</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>

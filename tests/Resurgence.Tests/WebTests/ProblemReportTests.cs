@@ -345,4 +345,17 @@ public sealed class ProblemReportTests : UiContext
         Assert.Empty(cut.FindAll("#exit-report"));
         Assert.Equal(1, bridge.Sent);
     }
+
+    [Fact]
+    public void WhileTheAutomaticReportGoesOutTheExitWindowHasNoReportButton()
+    {
+        var bridge = Use(new Bridge("auto", Failed));
+        bridge.Hold = new();
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, new GameExit(0, 1800, "steam", false, null)));
+        cut.WaitForState(() => bridge.Built.Count == 1);
+        Assert.Empty(cut.FindAll("#exit-report"));
+        bridge.Hold.SetResult();
+        cut.WaitForAssertion(() => Assert.Contains("p7-0a1b2c3d", cut.Find("#exit-sent").TextContent));
+        Assert.Empty(cut.FindAll("#exit-report"));
+    }
 }

@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Сервером сообщества занимаются добровольцы. Официальной поддержки и системы тикетов нет: игроки и те, кто ведёт сервер, отвечают, когда могут.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Где получить помощь</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: спросите в #🆘-help или сообщите об ошибке записью на форуме #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>В лаунчере откройте {0}, затем {1}. Будет создан zip с журналами и настройками игры и несколькими сведениями о вашем ПК. Из журналов удаляются пароли и токены; дамп сбоя, если Windows его создала, добавляется как есть. Сначала вы видите список, затем сохраняете zip в «Загрузки» или отправляете его серверу сообщества, который даёт вам номер, чтобы на него сослаться.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>В лаунчере откройте {0}, затем {1}. Будет создан zip с журналами и настройками игры и несколькими сведениями о вашем ПК. Из журналов удаляются пароли и токены; дамп сбоя, если Windows его создала, добавляется как есть. Zip сразу отправляется серверу сообщества, который даёт вам номер, чтобы на него сослаться; копию можно также сохранить в «Загрузки».</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: об ошибке или идее можно сообщить и в трекере задач проекта. Это не служба поддержки.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Вопросы о резервной копии или аккаунте? Спросите в Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Вики</value></data>

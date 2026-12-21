@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Komunitní server provozují dobrovolníci. Neexistuje oficiální podpora ani systém tiketů: hráči a lidé, kteří server provozují, odpovídají, když mohou.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Kde získat pomoc</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: zeptejte se v #🆘-help nebo nahlaste chybu příspěvkem ve fóru #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>V launcheru otevřete {0} a potom {1}. Vytvoří se zip s protokoly a nastavením hry a několika údaji o vašem počítači. Z protokolů se odstraní hesla a tokeny; výpis pádu, pokud ho Windows vytvořil, se přidá beze změny. Nejdřív uvidíte seznam, pak zip uložíte do Stažených souborů nebo ho pošlete komunitnímu serveru, který vám dá referenci k uvedení.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>V launcheru otevřete {0} a potom {1}. Vytvoří se zip s protokoly a nastavením hry a několika údaji o vašem počítači. Z protokolů se odstraní hesla a tokeny; výpis pádu, pokud ho Windows vytvořil, se přidá beze změny. Zip se hned odešle komunitnímu serveru, který vám dá referenci k uvedení; kopii můžete také uložit do Stažených souborů.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: chybu nebo nápad můžete také nahlásit v issue trackeru projektu. Není to přepážka podpory.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Dotazy k záloze nebo účtu? Zeptejte se na Discordu</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
