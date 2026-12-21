@@ -1919,7 +1919,7 @@ When the game fails on a player's PC the launcher builds one zip (its contents: 
 
 | Trigger | Sent when |
 |---|---|
-| `manual` | The player pressed "Report a problem" in the launcher's Settings |
+| `manual` | The player pressed "Report a problem" in the launcher's Settings, or the report button or link of a failed start's window |
 | `short` | The game ran less than 60 s |
 | `exitcode` | The game's exit code was not 0 |
 | `nowindow` | No visible game window was ever seen |

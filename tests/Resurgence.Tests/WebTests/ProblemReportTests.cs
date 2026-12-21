@@ -332,7 +332,7 @@ public sealed class ProblemReportTests : UiContext
         modal.Close();
         host.WaitForAssertion(() => Assert.Empty(host.FindAll(".report")));
         bridge.Hold.SetResult();
-        Thread.Sleep(200);
+        host.InvokeAsync(() => { }).GetAwaiter().GetResult();  // queued behind the modal's continuation after the build, which would have sent
         Assert.Equal(0, bridge.Sent);
     }
 
