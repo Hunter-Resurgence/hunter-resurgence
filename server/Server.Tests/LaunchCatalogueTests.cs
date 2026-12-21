@@ -508,8 +508,7 @@ public class LaunchCatalogueTests : StateTestBase
         var reply = await Launch("tutorial=2", prepare: () =>
         {
             state.NoteLaunch(ME, "start=100&reserve=2"u8.ToArray());
-            using (var con = state.Store.Open(ME))
-                con.Exec("UPDATE expeditions SET start_ts = start_ts - ? WHERE account_id = $a", State.NoHeartbeatTimeout + 60);
+            state.Clock = () => Py.Now() + State.NoHeartbeatTimeout + 60;  // the server has been up since before the timeout ran out (#2114)
             if (sweep)
                 state.CloseStaleHunts();
         });
