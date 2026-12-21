@@ -63,8 +63,8 @@ public sealed partial class State
     /// <summary>The objectives an ordered objective waits for: every one before it, or the one its `After visiting ...` names.</summary>
     static IEnumerable<Objective> Before(MissionDef m, int i) => m.Objectives[i].Rule.After is { } after ? m.Objectives.Where(o => o.Id == after) : m.Objectives[..i];
 
-    /// <summary>`Gm` and `Em` are the sums of the `N gm$` and `N em$` entries of `rewards` (paid by every mission); the other entries (items, a trophy) are given by an event's mission only (<see cref="GiveMissionRewards"/>).</summary>
-    sealed record MissionDef(long Id, string Title, bool SingleExpedition, long[] Dependencies, long Gm, long Em, Objective[] Objectives, long[]? Reserves = null, JsonNode? Rewards = null);
+    /// <summary>`Gm` and `Em` are the sums of the `N gm$` and `N em$` entries of `rewards` (paid by every mission); the other entries (items, a trophy) are given by an event's mission only (<see cref="GiveMissionRewards"/>). `FinishAll` (the operator's's `"<mission id>": {"finish_all": true}` in `mission_rules.json`, #2054): one event finishes every open objective of the mission it meets, not the first in list order only.</summary>
+    sealed record MissionDef(long Id, string Title, bool SingleExpedition, long[] Dependencies, long Gm, long Em, Objective[] Objectives, long[]? Reserves = null, JsonNode? Rewards = null, bool FinishAll = false);
 
     // `Then`, `Finally`, `First`, `Lastly`, `After that,` and `After spotting the Wolves,` (up to the comma) put the objective after the ones before it
     static readonly Regex OrderedWord = new(@"\A\s*(?:(?:then|finally|first|lastly)\b|after\b[^,:]*(?=[,:])|after\b)[\s,:-]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -706,9 +706,10 @@ public sealed partial class State
 
     /// <summary>Finish the first unfinished objective of this kind that `meets` accepts and that a harvest of this `hand` counts for (<see cref="Counts"/>); an ordered objective only once every one before it is finished; `after` is the last event the progress is not owed from. The ids of what it finishes are added to
     /// `done` and the objectives are returned, the first one first: more than one when the rule says `together` (the other objectives with the same rule, each in its own order, kind and credit); empty when none is met.</summary>
-    static List<Objective> Meet(MissionDef m, List<long> done, Kind kind, Func<Rule, long, bool> meets, long after = 0, Hand hand = Hand.Own)
+    static List<Objective> Meet(MissionDef m, List<long> done, Kind kind, Func<Rule, long, bool> meets, long after = 0, Hand hand = Hand.Own, bool all = false)
     {
-        bool Open(int i) => m.Objectives[i] is var o && o.Rule.Kind == kind && !done.Contains(o.Id) && (!o.Rule.Ordered || Before(m, i).All(p => done.Contains(p.Id))) && Counts(o.Rule, hand);
+        List<Objective> every = [];  // `all` (<see cref="MissionDef.FinishAll"/>): every open objective the event meets, in list order (an ordered one whose predecessors the event has just finished too)
+        bool Open(int i) => m.Objectives[i] is var o && o.Rule.Kind == kind && !done.Contains(o.Id) && (!o.Rule.Ordered || Before(m, i).All(p => done.Contains(p.Id)) && !Before(m, i).Any(p => every.Contains(p))) && Counts(o.Rule, hand);  // `all`: an ordered objective never finishes with the one before it, but by a later event
         for (var i = 0; i < m.Objectives.Length; i++)
         {
             var o = m.Objectives[i];
@@ -716,16 +717,21 @@ public sealed partial class State
                 continue;
             done.Add(o.Id);
             List<Objective> finished = [o];
+            if (all)
+                every.Add(o);
             if (o.Rule.Together)  // one animal finishes every objective that asks the same (the operator's `together`): the same rule meets the same event
                 for (var j = 0; j < m.Objectives.Length; j++)
                     if (m.Objectives[j] is var p && p.Rule.Together && p.Rule.Text == o.Rule.Text && Open(j))
                     {
                         done.Add(p.Id);
                         finished.Add(p);
+                        if (all)
+                            every.Add(p);
                     }
-            return finished;
+            if (!all)
+                return finished;
         }
-        return [];
+        return every;
     }
 
     /// <summary>For each active mission that was activated before the event `eventId`, finish its first unfinished objective of this kind that `meets` accepts (and the ones it finishes together with it); then the same
@@ -739,7 +745,7 @@ public sealed partial class State
         {
             if (state != 2 || !missions.TryGetValue(id, out var m) || marks[id].Seen >= eventId)
                 continue;
-            if (Meet(m, done, kind, meets, marks[id].Seen, hand) is not { Count: > 0 } finished)
+            if (Meet(m, done, kind, meets, marks[id].Seen, hand, m.FinishAll) is not { Count: > 0 } finished)
                 continue;
             Stamp(con, m, finished);
             con.Counted?.Add(new JsonObject

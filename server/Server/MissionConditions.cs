@@ -1143,6 +1143,8 @@ public sealed partial class State
         yield return "not understood: of a kind the server does not read " + not.Count(x => x.Objective.Rule.Kind == Kind.Other) + ", with a condition it does not read " + not.Count(x => x.Objective.Rule.Kind != Kind.Other);
         if (overridden.Count > 0)
             yield return $"objectives overridden by {MissionRulesFile}: {overridden.Count}";
+        foreach (var m in missions.Values.Where(m => m.FinishAll).OrderBy(m => m.Id))
+            yield return $"mission {m.Id} finishes every open objective an event meets (finish_all in {MissionRulesFile})";
         foreach (var (mission, objective) in overridden.Order())
             yield return $"mission {mission} objective {objective} (override): {missions[mission].Objectives.First(o => o.Id == objective).Title}";
         if (placesNamedAnimals)

@@ -17,6 +17,9 @@ public sealed partial class State
     /// <summary>How many objectives have their rule from the operator's file.</summary>
     public int OverriddenObjectives => overridden.Count;
 
+    /// <summary>The ids of the missions with `finish_all` (#2054), for the start log.</summary>
+    public long[] FinishAllMissions => [.. missions.Values.Where(m => m.FinishAll).Select(m => m.Id).Order()];
+
     // `, N animals` and a radius are bounded: a herd of 0 never exists, one of a thousand would be spawned
     const long MaxHerd = 20, MaxRadius = 5000;
     static readonly Regex NamedNear = new(@"\Anamed animal near \((?<x>-?\d+(?:\.\d+)?), (?<z>-?\d+(?:\.\d+)?)\) m(?:, (?<n>\d+) animals)?(?:, otherwise place (?<p>[A-Z0-9_]+))?\z", RegexOptions.CultureInvariant);
@@ -42,7 +45,7 @@ public sealed partial class State
     // `in the mission: <n> different animals` (<see cref="Describe"/>): the animals of every hunt since the mission was activated
     static readonly Regex InTheMission = new(@"\A(?<n>\d+) different animals\z", RegexOptions.CultureInvariant);
 
-    /// <summary>The file's object of `"<mission id>/<objective id>": "<rule in words>"` entries; `//` comments and trailing commas are allowed, a key twice is not. Not JSON or not an
+    /// <summary>The file's object of `"<mission id>/<objective id>": "<rule in words>"` entries and `"<mission id>": {"finish_all": true}` ones; `//` comments and trailing commas are allowed, a key twice is not. Not JSON or not an
     /// object: the start stops.</summary>
     public static JsonObject ReadMissionRules(string path)
     {
@@ -65,6 +68,13 @@ public sealed partial class State
             try
             {
                 var at = key.Split('/');
+                if (at.Length == 1 && long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var whole))  // a mission's own setting (#2054): `"<mission id>": {"finish_all": true}`
+                {
+                    if (value is not JsonObject setting || setting.Count != 1 || setting["finish_all"] is not JsonValue flag || !flag.TryGetValue<bool>(out var on))
+                        throw new InvalidDataException("a mission's entry is {\"finish_all\": true|false}");
+                    missions[whole] = (missions.GetValueOrDefault(whole) ?? throw new InvalidDataException($"the catalogue has no mission {whole}")) with { FinishAll = on };
+                    continue;
+                }
                 if (at.Length != 2 || !long.TryParse(at[0], NumberStyles.None, CultureInfo.InvariantCulture, out var mission) || !long.TryParse(at[1], NumberStyles.None, CultureInfo.InvariantCulture, out var objective))
                     throw new InvalidDataException("a key is <mission id>/<objective id>");
                 var m = missions.GetValueOrDefault(mission) ?? throw new InvalidDataException($"the catalogue has no mission {mission}");

@@ -99,6 +99,7 @@ const string AdminUsage = """
     It prints one line per moved harvest (kill, species, from, to, gm$) and a total; the first harvest of an animal moves, a second one stays. Without --apply it only prints and writes nothing. Run it once, with the server stopped, after `backup`.
     admin missions-recheck [--account <id or handle>] is the dry run of what the server does at every start: each active mission's open harvest, clue and arrive objectives are checked again against the stored harvests, clues and places under today's rules. It prints one line per account and mission
     (the objectives that would be finished, and, when that completes the mission, the gm$ and em$ it pays), then a total. The start only finishes objectives (it never reopens one, and a finished one is never checked). The dry run writes nothing of its own: each account's check is rolled back, and with spawn_named_animals on the ids the new rules give named animals are worked out in memory (named_animals.json is not written). Loading the state still does the start's normal upkeep on state.db (purge of expired items, the start kit, hunterscore, the migrations), so run it on a copy of the data, with the server stopped. It needs the data folder's state.db and does not create it.
+    admin missions-backfill [--apply] [--account <id or handle>] is for the missions the operator's mission_rules.json marks `"finish_all": true` (#2054): each active such mission's open harvest, clue and arrive objectives are checked again against the stored events, and an event finishes EVERY open objective it meets (the server's start never does: it finishes the first one). It prints one line per account and mission (the objectives, and, when that completes the mission, its pay), one line per mission (objectives and accounts) and a total. Without --apply nothing is written; with --apply the same objectives are finished and paid as the start would, and a second run finds nothing. Run it with the server stopped, after `backup`, and first without --apply on a copy of the data.
     admin missions-audit [--hours N] [--account <id or handle>] [--discord] lists the mission objectives completed in the last N hours (default 24) that look suspicious, one line per objective
     (flag | mission | objective | handle | what met it), grouped by flag (borderline, unmet, rule changed, fast, shared, spike), then the counts. It writes nothing. --discord prints Markdown messages of at most
     2000 characters, separated by a line ---8<---, for a webhook, with one line for the count of `rule changed` instead of one per objective.
@@ -1056,6 +1057,19 @@ void Admin(string[] a)
         foreach (var line in loaded.RecheckMissions(only)) Console.WriteLine(line);
         return;
     }
+    if (a.Length > 0 && a[0] == "missions-backfill")
+    {
+        var apply = a.Contains("--apply");
+        var rest = a[1..].Where(x => x != "--apply").ToArray();
+        if (rest is not ([] or ["--account", _])) Die(AdminUsage);
+        if (!File.Exists(Path.Combine(settings.DataDir, "state.db"))) { Die($"no state.db in {settings.DataDir}: nothing to check"); return; }
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: !apply, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        long? only = null;
+        if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
+        foreach (var line in loaded.RecheckMissions(only, backfill: true, apply: apply)) Console.WriteLine(line);
+        return;
+    }
     if (a.Length > 0 && a[0] == "missions-audit")
     {
         var (hours, discord) = (24.0, false);
@@ -1608,6 +1622,8 @@ async Task Serve()
     }
     if (state?.OverriddenObjectives is > 0 and var overrides)
         Console.WriteLine($"missions: {overrides} objective rules from {State.MissionRulesFile}");
+    if (state?.FinishAllMissions is { Length: > 0 } finishAll)
+        Console.WriteLine($"missions: finish_all on {string.Join(", ", finishAll)}");
     if (state is not null && (bool?)settings.Cfg["offline_mode"] == false)  // a community server
     {
         state.BackfillLodges();  // the lodges its accounts' lodge items lack
