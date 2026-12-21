@@ -190,6 +190,21 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
+    public async Task AMentionEditAnsweredWithoutJsonIsUndoneToo()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "gone");
+        Link(20, "2100000000000020");
+        Shot(20, 1);
+        hook.Replies.Enqueue(() => Json(HttpStatusCode.OK, """{"id": "m1"}"""));
+        hook.Replies.Enqueue(() => Json(HttpStatusCode.OK, "not json"));
+        await Drain();
+        var edits = hook.Sent.Where(s => s.Method == HttpMethod.Patch).Select(s => JsonNode.Parse(s.Body)!).ToList();
+        Assert.Equal(2, edits.Count);
+        Assert.StartsWith("`gone`:", (string)edits[1]["content"]!);
+    }
+
+    [Fact]
     public async Task ARareCoatIsNamedAsTheHarvestSheetNamesIt()
     {
         Feed();
