@@ -156,7 +156,7 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
-    public async Task AShotOfAHarvestLinkedToTheShooterPostsWithTheShootersCardAndHandle()
+    public async Task AShotOfAHarvestLinkedToTheShooterPostsWithTheShootersCardAndMention()
     {
         Feed();
         Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "photographer");
@@ -166,6 +166,7 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.Equal(21L, (long)Assert.Single(Posts())[0]);
         await Drain();
         Assert.StartsWith("`shooter`:", (string)Only()["content"]!);
+        Assert.StartsWith("<@2100000000000021>:", (string)JsonNode.Parse(Assert.Single(hook.Sent, s => s.Method == HttpMethod.Patch).Body)!["content"]!);
     }
 
     void Link(long account, string discord)
@@ -175,7 +176,8 @@ public class TrophyFeedTests : SeasonTestBase
     }
 
     [Fact]
-    public async Task ALinkedUserIsNamedByHandleAndNoPostEverPings()
+    // a linked hunter's handle becomes his clickable mention by an edit (edits never notify), which lets only him be mentioned; an unlinked one keeps his handle
+    public async Task ALinkedUserGetsHisMentionByAnEditAndNoPostEverPings()
     {
         Feed();
         Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "linked");
@@ -184,7 +186,7 @@ public class TrophyFeedTests : SeasonTestBase
         Shot(20, 1);
         Shot(21, 1);
         await Drain();
-        var posts = hook.Sent.Select(s => Parts(s.Body).Json).ToList();
+        var posts = hook.Sent.Where(s => s.Method == HttpMethod.Post).Select(s => Parts(s.Body).Json).ToList();
         Assert.Equal(2, posts.Count);
         var linked = posts.Single(p => ((string)p["content"]!).StartsWith("`linked`:"));
         Assert.Empty(linked["allowed_mentions"]!["parse"]!.AsArray());
@@ -193,6 +195,12 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.DoesNotContain("@everyone", (string)plain["content"]!);
         Assert.Empty(plain["allowed_mentions"]!["parse"]!.AsArray());
         Assert.Null(plain["allowed_mentions"]!["users"]);
+        var edit = Assert.Single(hook.Sent, s => s.Method == HttpMethod.Patch);
+        var mentioned = JsonNode.Parse(edit.Body)!;
+        Assert.Contains("/messages/m", edit.Url);
+        Assert.Equal("<@123456789>" + ((string)linked["content"]!)["`linked`".Length..], (string)mentioned["content"]!);
+        Assert.Empty(mentioned["allowed_mentions"]!["parse"]!.AsArray());
+        Assert.Equal("123456789", (string)Assert.Single(mentioned["allowed_mentions"]!["users"]!.AsArray())!);
     }
 
     [Theory]
