@@ -352,6 +352,9 @@ public class SellBackTests : StateTestBase
         Assert.Equal("none", await Status(End(null)));  // no launch named
         Assert.Equal("none", await Status(End("nonsense")));
         Assert.Equal("none", await Status(End(old)));  // the game of an older launch: a newer start has begun since
+        state.Store.CreateToken(ME, launch: "L1");  // a renewal of the older launch's token (a new row, a later time) does not make it the latest again
+        Assert.Equal("none", await Status(End(old)));
+        Assert.Null(EndOf(ME));
         Assert.Null(EndOf(ME));
         Assert.Equal("ended", await Status(End(latest)));
         Assert.Equal(now - 10, EndOf(ME));  // at the last heartbeat, as the stale close

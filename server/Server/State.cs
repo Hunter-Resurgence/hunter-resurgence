@@ -2743,11 +2743,9 @@ public sealed partial class State
     /// Only while that launch is still the account's latest: a quick restart's new launch is never ended by the old game's late call. False: no hunt was ended.</summary>
     public bool EndHunt(long account, string session)
     {
-        if (Store.ResolveToken(session) != account || Store.LaunchOf(session) is not { } launch || Store.LatestLaunch(account) != launch)
-            return false;
         using var con = Con(account);
-        con.Begin();
-        var closed = CloseStale(con, double.PositiveInfinity);  // every open hunt counts as stale: the timer's own rule closes it
+        con.Begin();  // the launch check and the close in one transaction: a new start cannot slip in between
+        var closed = Store.IsLatestLaunch(con, account, session) && CloseStale(con, double.PositiveInfinity);  // every open hunt counts as stale: the timer's own rule closes it
         con.Commit();
         if (closed)
             UpdateHunterscore(con, account);
