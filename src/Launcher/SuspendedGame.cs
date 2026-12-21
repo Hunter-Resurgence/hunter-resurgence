@@ -18,6 +18,8 @@ public interface ISuspendedGame
     uint Allocate(int size, bool executable = true);
     /// <summary>Lets the game run; false when it fails.</summary>
     bool Resume();
+    /// <summary>The game's exit code once it has ended; null while it runs.</summary>
+    int? ExitCode { get; }
     /// <summary>Ends the game without letting it run (a game that is not resumed is never left suspended: hr_core refused the start or did not answer, a failed resume or an exception).</summary>
     void Kill();
 }
@@ -77,13 +79,14 @@ sealed class SuspendedProcess : ISuspendedGame
 
     public bool Resume() => ResumeThread(thread) != uint.MaxValue;
 
+    public int? ExitCode => GetExitCodeProcess(process, out var c) && c != StillActive ? unchecked((int)c) : null;
+
     /// <summary>The running game, which owns the process handle from now on; its memory stays readable (<see cref="GameProcess.Read"/>, read-only) until it is disposed.</summary>
     public GameProcess Started()
     {
         CloseHandle(thread);
         var (h, id) = (process, pid);
-        int? code() => GetExitCodeProcess(h, out var c) && c != StillActive ? unchecked((int)c) : null;
-        return new(() => code() is null && GameProcess.HasVisibleWindow(id), code, () => CloseHandle(h)) { Id = (int)id, Memory = () => GameMemory.Read(h), Image = Image, Read = Read, Times = () => GameProcess.TimesOf(h) };
+        return new(() => ExitCode is null && GameProcess.HasVisibleWindow(id), () => ExitCode, () => CloseHandle(h)) { Id = (int)id, Memory = () => GameMemory.Read(h), Image = Image, Read = Read, Times = () => GameProcess.TimesOf(h) };
     }
 
     /// <summary>Ends a game that could not be resumed.</summary>

@@ -63,6 +63,8 @@ public interface ILauncherBridge
     void ToggleDevTools();
     /// <summary>The launcher has updated itself: start the new one.</summary>
     void RestartLauncher();
+    /// <summary>The restart of an update the player asked for (#2041): false when it did not happen because a game runs now (the dialog says so). A bridge without a launcher always restarts.</summary>
+    bool RestartForUpdate() { RestartLauncher(); return true; }
     /// <summary>The last game start the launcher watched; null before any.</summary>
     GameRun? LastRun { get; }
     /// <summary>True while a start waits for Steam to sign in (at most 20 s); the UI shows "Starting Steam…" and a Start without Steam button.</summary>

@@ -33,7 +33,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     Store Store => state.Store;
 
     /// <summary>Where a claim's avatar is fetched from (<see cref="PictureLinks"/>); null: none is.</summary>
-    public PictureLinks? Pictures { get; init; }
+    public PictureLinks? Pictures { get; set; }
 
     /// <summary>Is there an archive: without one every lookup is "not found" and the website hides the claim box.</summary>
     public bool Enabled => archive.Enabled;

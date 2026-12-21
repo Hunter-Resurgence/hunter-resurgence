@@ -237,6 +237,19 @@ public static class Replay
         catch (JsonException e) { throw new InvalidDataException($"{name}: not JSON: {e.Message}"); }
     }
 
+    /// <summary>The settings a state reads at each use, set from <paramref name="cfg"/>: at the start (<see cref="LoadState"/>) and again by <see cref="GmBonusWatch"/> when the file changes, one code path for both.</summary>
+    public static void Configure(State state, JsonObject cfg)
+    {
+        state.CommunityDivisor = cfg["event_community_divisor"] is { } divisor ? (int)Py.L(divisor) : 20;
+        state.AllLicenses = (bool?)cfg["all_licenses"] ?? false;
+        state.UnlimitedAmmo = (bool?)cfg["unlimited_ammo"] ?? false;
+        state.UnlimitedFuel = (bool?)cfg["unlimited_fuel"] ?? false;
+        state.InventoryCapacity = cfg["default_inventory_capacity"] is { } capacity ? Py.L(capacity) : State.DefaultInventoryCapacity;
+        state.AvatarUploads = (string?)cfg["avatar_uploads"];
+        state.TrophyFeed = cfg["trophy_feed"] is JsonObject feed ? new((string)feed["webhook"]!, (int)feed["delay_minutes"]!, (int)feed["top"]!, (bool)feed["rare"]!) : null;
+        state.PlaytimeSince = cfg["playtime_since"] is { } since ? Py.L(since) : State.DefaultPlaytimeSince;
+    }
+
     /// <summary>Player state on workDir/state.db. What the install and the facts file give (Install, Facts): the connect reply, the locale
     /// labels, the texture names and the populations of every reserve. The operator's data files in `data_dir` (`DataFile`): `catalogue.json` (the application catalogue: species, items, reserves, locations, missions; without it the install's
     /// catalogue, so no missions and no bundles), `avatars.json` (the avatar list), `challenges.json` (the challenge definitions) and `mission_rules.json`. Null when there is no connect
@@ -275,14 +288,14 @@ public static class Replay
             Texts = cfg["mission_texts_dir"] is JsonValue texts ? MissionTexts.Load((string)texts!, log) : MissionTexts.None,
             ItemTexts = cfg["item_texts_dir"] is JsonValue items ? ItemTexts.Load((string)items!, log) : ItemTexts.None,
             LocaleSpecies = cfg["mirror_dir"] is JsonValue mirror ? SpeciesNames.Load((string)mirror!, S(cfg, "game_web_host"), log) : SpeciesNames.None,
-            CommunityDivisor = cfg["event_community_divisor"] is { } divisor ? (int)Py.L(divisor) : 20, AllLicenses = (bool?)cfg["all_licenses"] ?? false,
-            UnlimitedAmmo = (bool?)cfg["unlimited_ammo"] ?? false, UnlimitedFuel = (bool?)cfg["unlimited_fuel"] ?? false, InventoryCapacity = cfg["default_inventory_capacity"] is { } capacity ? Py.L(capacity) : State.DefaultInventoryCapacity,
-            AvatarUploads = (string?)cfg["avatar_uploads"], AvatarSite = offline ? null : $"https://{S(cfg, "web_host")}",
-            PlaytimeSince = cfg["playtime_since"] is { } since ? Py.L(since) : State.DefaultPlaytimeSince, GameDirect = (bool?)cfg["game_direct"] ?? false,
+            AvatarSite = offline ? null : $"https://{S(cfg, "web_host")}", GameDirect = (bool?)cfg["game_direct"] ?? false,
             GameDirectMinLauncher = (string?)cfg["game_direct_min_launcher"] is { } min ? Version.Parse(min) : null, MinLauncher = (string?)cfg["min_launcher"] is { } minHunt ? Version.Parse(minHunt) : null, GameCompression = (bool?)cfg["game_compression"] ?? true, Donation = Donate.Of(cfg),
             RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0
         };
+        Configure(state, cfg);
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);
+        if (cfg["harvest_checks"] is JsonObject harvestChecks) state.HarvestRules = new(harvestChecks);
+        if (cfg["write_limits"] is JsonObject writeLimits) state.WriteLimits = writeLimits;
         if (state.SpeciesWithoutLocaleName() is { Count: > 0 } unnamed) log?.WriteLine($"species names: the locale scripts do not name {string.Join(", ", unnamed)}: a trophy shot names them in English only");
         state.LoadHarvestGmBonuses(cfg["harvest_gm_bonus"]);
         state.LoadMissionBonuses(cfg["mission_reward_bonus"]);
@@ -294,6 +307,7 @@ public static class Replay
         catch (InvalidDataException bad) { state.BountyRefusal = bad.Message; Console.WriteLine($"bug_bounty: not applied, nothing is paid: {bad.Message}"); }
         try { state.LoadDailyLinks(cfg["daily_links"]); }
         catch (InvalidDataException bad) { Console.WriteLine($"daily_links: not applied, none are in force: {bad.Message}"); }  // an item the catalogue lacks; the file's shape was checked with the settings
+        state.LoadCompetitions(cfg["competitions"], fill: migrate);  // a species, coat, reserve or weapon the server does not know stops the start (InvalidDataException); a changed definition refills competition_entries
         if (!upkeep)
             return state;
         state.MigratePhotoNames();  // every server: a photo stored under its old, guessable name gets its token name
@@ -411,7 +425,7 @@ public static class Replay
             """.Replace("§", ProtocolLiterals.PageBridge);
         /// <summary>The lodge door's selection page (`client/lodge_select`) lists only the player's own lodges; the game's builds before the update of 28 October opened a page with a Players and a Friends tab too (#1311). For the host of a game
         /// (and in single player), a bar of tabs is added above the list: My lodges, Players Lodges (the other players of the game) (`getPlayerList`) and the player's friends (`Me/friends`); a tab lists the people, and a person's click lists his unlocked lodges
-        /// (`GET /game/user/&lt;id&gt;/lodges`, which the server answers only for a player of the same game or a friend, [Lodges](docs/server.md#lodges-and-trophy-visibility)), each with the lodge's picture and name and nothing to edit; the chosen tab and the chosen person are marked with the page's `active` class. A click on such a lodge
+        /// (`GET /game/user/&lt;id&gt;/lodges`, which the server answers only for a player of the same game or a friend, [Lodges](docs/server/lodges.md#lodges-and-trophy-visibility)), each with the lodge's picture and name and nothing to edit; the chosen tab and the chosen person are marked with the page's `active` class. A click on such a lodge
         /// asks the game to load it with its owner's id instead of the player's own (`loadLodge(owner, lodge)`). A joining player's game loads a lodge only with the launcher's patch (`lodge_join` of his join, answered by `GET /v1/game/user/lodge_join`), so he gets the tabs only when the server says so. Three exact replacements,
         /// all or none: not found exactly once each (the script changed): skipped, one warning.</summary>
         public static readonly (string From, string To)[] LodgeTabs =
@@ -629,7 +643,15 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
     /// to. GameApi's endpoints answer what the player state owns and hand everything else to Fallback.</summary>
     public sealed class Game
     {
-        public readonly JsonObject Cfg;
+        volatile JsonObject cfg;
+        /// <summary>The settings in force, swapped whole by <see cref="GmBonusWatch"/> when the file changes (never changed in place): read it at the time of use, not once. Setting it tells <see cref="Reloaded"/>.</summary>
+        public JsonObject Cfg
+        {
+            get => cfg;
+            set { cfg = value; Reloaded?.Invoke(value); }
+        }
+        /// <summary>What was built from the settings at the start (the upload limits, the start page's Discord link) and reads the new ones when they change.</summary>
+        public event Action<JsonObject>? Reloaded;
         public readonly State? State;
         public readonly string MirrorDir;
         /// <summary>Web: our website's domain (sign-in, account pages). GameWeb: the game's own web host, where all of the current build's traffic arrives.</summary>
@@ -640,11 +662,11 @@ w();}).then(go,go);})();</script><script>(function(){var q=0,cs=getComputedStyle
         /// <summary>The game's credentials; null without player state.</summary>
         public readonly GameTokens? Tokens;
         /// <summary>The operator's words for the in-game pages' locale scripts (docs/server.md, Page texts); none unless set.</summary>
-        public PageTexts PageTexts { get; init; } = PageTexts.None;
+        public PageTexts PageTexts { get; set; } = PageTexts.None;
 
         public Game(JsonObject cfg, State? state, string mirrorDir)
         {
-            (Cfg, State, MirrorDir) = (cfg, state, mirrorDir);
+            (this.cfg, State, MirrorDir) = (cfg, state, mirrorDir);
             Gs = S(cfg, "gameserver_host").ToLowerInvariant();
             Apiv2 = S(cfg, "apiv2_host").ToLowerInvariant();
             Api = S(cfg, "api_host").ToLowerInvariant();

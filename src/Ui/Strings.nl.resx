@@ -108,23 +108,75 @@
   <data name="Events.Open" xml:space="preserve"><value>Evenement {0} openen</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Openen</value></data>
   <data name="Events.Until" xml:space="preserve"><value>tot {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Schiet Halloween Feral Hogs op elk reservaat, alleen of met vrienden. Elk varken telt mee voor de hele community. Haal {0} varkens om je te kwalificeren voor de communityprijzen, die aan het einde van het evenement worden uitgereikt.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Schiet Halloween Feral Hogs op elk reservaat, alleen of met vrienden. Elk varken telt mee voor de hele community. Haal {0} varkens om je te kwalificeren voor de communityprijzen, die aan het einde van het evenement worden uitgereikt.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Communitydoel</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} varkens - nog {1} tot het volgende niveau</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Community: {0} varkens · nog {1} tot het volgende niveau</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Alle prijzen behaald! Ze worden aan het einde van het evenement uitgereikt.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} varkens, in totaal +{2} em$, lantaarn</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} varkens, {2} em$, lantaarn</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>behaald</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>de lantaarn wordt niet gegeven: een hoger niveau is bereikt</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Schiet zoveel mogelijk varkens!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Jouw score: {0} varkens - nog {1} om je te kwalificeren</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Jouw score: {0} varkens · nog {1} om je te kwalificeren</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Gekwalificeerd voor de communityprijzen!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Ranglijst</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Jouw positie: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Je staat nog niet in de ranglijst.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Wedstrijden</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Eindigt {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Begint {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Jouw positie: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missies</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} varkens</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} varkens</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Schiet de dieren van het evenement op elk van zijn reservaten, alleen of met vrienden. Elk afschot telt mee voor de hele community. Haal {0} afschoten om je te kwalificeren voor de communityprijzen, die worden uitgereikt als het evenement eindigt.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Community: {0} afschoten · nog {1} tot het volgende niveau</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Je score: {0} afschoten · nog {1} om je te kwalificeren</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} afschoten, {2} em$, trofee</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>beloning wordt niet gegeven: een hoger niveau is bereikt</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} afschoten</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Vind de cadeaus!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Op elke kaart liggen cadeaus. Raap er een op en hij betaalt meteen, naar kleur.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Community: {0} cadeaus gevonden · nog {1} tot het volgende cadeau</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Alle cadeaus zijn ontgrendeld!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Jouw cadeaus: {0} van {1} · nog {2} om mee te delen in de cadeaus</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Jouw cadeaus: {0} · je deelt mee in elk cadeau dat de community ontgrendelt!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Ontgrendelde cadeaus komen in je inventaris terwijl je jaagt; het spel toont een bericht wanneer er een aankomt.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Vergrendeld</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Volgende</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Ontgrendeld</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Ontvangen</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Elke jager met {0} eigen cadeaus krijgt elk cadeau dat de community ontgrendelt.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Nog {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Laatste dag: eindigt {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Waar: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Kerstdieren</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Kerstrendier</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Kerstvos: Haard</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Kerstvos: Altijdgroen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Kerstvos: Zonnewende</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Kerstkat</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Kersteland</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Kersteland: Rijm</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Kerstree</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Kerstree: Besneeuwde spar</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Ongeveer {0} % van de vrouwelijke rendieren</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Ongeveer {0} % van de rode vossen</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Ongeveer {0} % van de lynxen</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Ongeveer {0} % van de elanden</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Ongeveer {0} % van de reebokken</value></data>
+  <data name="Events.When" xml:space="preserve"><value>De jacht kan beginnen tussen {0} en {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Jachten starten om {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Elke dag een nieuwe dagelijkse missie. Zolang Kerstmis loopt, is elke dagelijkse missie een kerstmissie, in Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Voltooi de dagelijkse missie op 10 dagen tijdens het evenement en verdien de trofee "Christmas 2026 Daily".</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rood</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Groen</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blauw</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Zilver</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Paars</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Goud</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Jaag op Christmas Reindeer in Hemmeldal, alleen of met vrienden. Elk rendier telt mee voor de hele community. Haal {0} rendieren om je te kwalificeren voor de communityprijzen, die worden uitgereikt als het evenement eindigt.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Community: {0} rendieren · nog {1} tot het volgende niveau</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Je score: {0} rendieren · nog {1} om je te kwalificeren</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Beloning niveau {0}: {1} rendieren, {2} em$, trofee</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} rendieren</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Winkelitems van het evenement</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>In de reservaten van het evenement zijn de dieren bezeten: ze vallen je aan en gewone munitie schampt ze alleen. Gebruik de zilveren munitie van het evenement. Daar maakt één treffer met andere munitie het afschot onethisch (gediskwalificeerd), ook als zilver het dier afmaakt, en dat geldt voor elk bezeten dier, ook klein wild. De coyote en het zwartstaarthert met de vacht van het evenement tellen ook als bezeten: ze zijn niet taaier, maar alleen zilver is op hen toegestaan.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Zet "Seizoensevenementen spelen" uit om vanaf je volgende jacht op de gewone dieren te jagen. In multiplayer geldt de instelling van de host.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Evenement bezig: {0}, in {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alle reservaten</value></data>
@@ -503,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Prijzen</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofee</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ en een trofee</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ en {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ en een trofee</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ en een trofee</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Regels en voorwaarden</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Soorten: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Reservaten: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>alleen de evenementvariant</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Beschrijving</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Wapens</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Puntentelling</value></data>
@@ -519,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Speler</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultaat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Geen resultaten om weer te geven</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Lopende en komende wedstrijden</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Er zijn nog geen wedstrijden.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Onbeperkt meedoen: elk geschoten dier dat past bij de regels telt vanzelf mee.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Vrije deelname</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Er is nog geen wedstrijd afgelopen.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Niet gerangschikt</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Je staat nog niet in de ranglijst. Een geschoten dier dat past bij de regels zet je erop.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Je deed niet mee.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Je staat op het podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Je eindigde op het podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Het podium begint bij {0} (plaats 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nog niemand heeft een resultaat. Het eerste geschoten dier dat past bij de regels pakt de eerste plaats.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Niemand deed mee.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Jij</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Mijn plaats tonen ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Komend</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Jouw resultaat</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultaat (laagste wint)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Datum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Alle</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Vachten: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Geslacht: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Mannelijk</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Vrouwelijk</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Elk wapen</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Alleen {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Geen {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>bogen</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>kruisbogen</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>geweren</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>hagelgeweren</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistolen</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>voorladers</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Hoogste score</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Laagste score</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Zwaarste dier</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Lichtste dier</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Verste schot</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Dichtstbijzijnde schot</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>De som van je {0} beste geschoten dieren.</value></data>
   <data name="League.Title" xml:space="preserve"><value>COMMUNITY LEAGUE</value></data>
   <data name="League.P1" xml:space="preserve"><value>Welkom bij de Hunter Resurgence Community League, die onze huidige weekendwedstrijden vervangt.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Jaag elke vrijdag op een ander dier in het aangewezen reservaat (dieren die buiten dat reservaat worden geschoten, tellen niet mee). Je hebt een hele week en 7 pogingen om een resultaat in te leveren. De wedstrijd wordt zoals gewoonlijk geactiveerd en gedeactiveerd. Tijdens de week waarin een dier wordt bejaagd, worden alle reguliere wedstrijden voor dat dier opgeschort. En ja, de aanbiedingen lopen nu een hele week. De beloningen per Leaguewedstrijd komen overeen met die van de weekendwedstrijden die ze vervangen.</value></data>
@@ -2254,6 +2349,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Niet verwijderd (een Windows-venster werd geweigerd): {0}. Het doet niets meer: het spel gebruikt die namen niet meer, en de certificeringsinstantie kan niets ondertekenen (haar sleutel is bij het maken vernietigd) en geldt alleen voor de oude servernamen van het spel. Je kunt het later in Instellingen verwijderen.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>De communityserver is nog niet klaar voor deze launcher, dus het spel kan niet starten. Probeer het later opnieuw.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Je launcher is te oud: download de nieuwe.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Zoeken naar een nieuwere launcher…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>De launcher wordt bijgewerkt… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>De nieuwe launcher is gedownload.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Nu herstarten</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Er draait een kopie van het spel ({0}), dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spelen.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>De launcher kon niet controleren op een update: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Er is nog geen nieuwere launcher gevonden.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Er draait een kopie van het spel, dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spelen.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>De launcher-update kon niet worden gedownload: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Er draait een kopie van het spel, dus de launcher kan nu niet herstarten. Sluit het af en druk dan opnieuw op Nu herstarten.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Deze kopie van het spel wordt niet ondersteund: het programmabestand is niet het bestand dat de launcher kent. Controleer de spelbestanden in Steam en start opnieuw.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Het spel kon niet verbinden met de communityserver, hoewel de server de launcher antwoordt.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELONINGEN</value></data>
@@ -2280,13 +2385,74 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Balk boven</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Balk onder</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Tekstgrootte</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Klein</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Groot</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Achtergrondkleur</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Tekstkleur</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Accentkleur</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Dekking van de achtergrond</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Servermerk tonen</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Mijn trofeeënfoto's op Discord plaatsen</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Standaard herstellen</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Positie en indeling</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Kleuren</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Label tonen bij</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Accentkleur op</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Aangepast</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Indeling</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolom</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Meerdere regels</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Eén regel</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Ruimte tussen items</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Binnenmarge</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Afgeronde hoeken</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Tekstschaduw</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Sleep de kaart over de afbeelding of verplaats hem met de pijltoetsen.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>De kaart kon niet worden opgeslagen of gedownload. Probeer het opnieuw.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Alle kansen</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Alle {0} wedstrijden</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Alle kaarten</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Alle {0} doelen</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Bijzondere dieren leven op de kaarten van het evenement. Een kans geldt voor de dieren van die soort.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Hele evenement</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Ook een gemeenschapscadeau bij {0} cadeaus</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Gemeenschapscadeaus</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} doelen klaar · verberg</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} doelen klaar · toon</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Alleen de hoogste bereikte trap wordt uitbetaald, niet de som van de trappen.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Lopende wedstrijden</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Missie {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Campagne</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Mijn evenement</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>nog geen</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Rendieren</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Varkens</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Afschoten</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} van {1} dagen</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>gekwalificeerd</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Eindigt over {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Zeldzaamst – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Top 3 van de lijst</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Cadeaus</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Beloning nu</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} van {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Openen in de winkel</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>voorwerpen</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Beloning nu: {0} em$ · alleen de hoogste trap</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Beloning nu: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Instelling</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>De voorwerpen van het evenement, zolang het duurt.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Dieren</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Campagne en cadeaus</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Overzicht</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Winkel</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} tot de volgende trap</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Waar te jagen</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Middernacht</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Noords</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Vorst</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Koninklijk</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Gewoon</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-vacht</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Vervangt elke eland op zijn kaarten</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Vervangt elk ree op zijn kaarten</value></data>
 </root>

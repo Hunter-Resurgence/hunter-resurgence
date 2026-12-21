@@ -108,23 +108,75 @@
   <data name="Events.Open" xml:space="preserve"><value>Abrir el evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Abrir</value></data>
   <data name="Events.Until" xml:space="preserve"><value>hasta el {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Caza Halloween Feral Hogs en cualquier reserva, solo o con amigos. Cada cerdo cuenta para toda la comunidad. Consigue {0} cerdos para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Caza Halloween Feral Hogs en cualquier reserva, solo o con amigos. Cada cerdo cuenta para toda la comunidad. Consigue {0} cerdos para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Objetivo de la comunidad</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidad: {0} cerdos - faltan {1} para el siguiente nivel</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Comunidad: {0} cerdos · faltan {1} para el siguiente nivel</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>¡Todos los premios conseguidos! Se entregan al final del evento.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Recompensa del nivel {0}: {1} cerdos, +{2} em$ en total, linterna</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa del nivel {0}: {1} cerdos, {2} em$, linterna</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>conseguido</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>la linterna no se entrega: se ha alcanzado un nivel superior</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>¡Abate tantos cerdos como puedas!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tu puntuación: {0} cerdos - faltan {1} para clasificarte</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tu puntuación: {0} cerdos · faltan {1} para clasificarte</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>¡Clasificado para los premios de la comunidad!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Clasificación</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Tu puesto: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Aún no tienes puesto.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Competiciones</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Termina el {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Empieza el {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Tu puesto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misiones</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} cerdos</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} cerdos</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Caza los animales del evento en cualquiera de sus reservas, solo o con amigos. Cada pieza cuenta para toda la comunidad. Consigue {0} piezas para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidad: {0} piezas · faltan {1} para el siguiente nivel</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Tu puntuación: {0} piezas · faltan {1} para clasificarte</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Recompensa del nivel {0}: {1} piezas, {2} em$, trofeo</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>el premio no se entrega: se ha alcanzado un nivel superior</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} piezas</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>¡Encuentra los regalos!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Hay regalos por todos los mapas. Recoge uno y paga al instante, según su color.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Comunidad: {0} regalos encontrados · faltan {1} para el siguiente regalo</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>¡Todos los regalos están desbloqueados!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tus regalos: {0} de {1} · faltan {2} para compartir los regalos</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Tus regalos: {0} · ¡compartes cada regalo que desbloquea la comunidad!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Los regalos desbloqueados se añaden a tu inventario mientras cazas; el juego muestra un mensaje cuando llega uno.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Bloqueado</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Siguiente</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Desbloqueado</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Recibido</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Cada cazador con {0} regalos propios recibe cada regalo que desbloquea la comunidad.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Quedan {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Último día: termina {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Dónde: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Animales de Navidad</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Reno navideño</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Zorro navideño: Hogar</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Zorro navideño: Siempreverde</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Zorro navideño: Solsticio</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Gato de Navidad</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Alce navideño</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Alce navideño: Cencellada</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Corzo navideño</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Corzo navideño: Abeto nevado</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Aprox. {0} % de renas hembra</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Aprox. {0} % de zorros rojos</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Aprox. {0} % de linces</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Aprox. {0} % de alces</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Aprox. {0} % de corzos macho</value></data>
+  <data name="Events.When" xml:space="preserve"><value>La caza puede empezar entre las {0} y las {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Las cacerías empiezan a las {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Una nueva misión diaria cada día. Mientras dure la Navidad, todas las misiones diarias son navideñas, en Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Completa la misión diaria en 10 días distintos del evento para ganar el trofeo «Christmas 2026 Daily».</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rojo</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Azul</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Plata</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Morado</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Dorado</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Caza Christmas Reindeer en Hemmeldal, solo o con amigos. Cada reno cuenta para toda la comunidad. Consigue {0} renos para optar a los premios de la comunidad, que se entregan al terminar el evento.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidad: {0} renos · faltan {1} para el siguiente nivel</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tu puntuación: {0} renos · faltan {1} para clasificarte</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Recompensa del nivel {0}: {1} renos, {2} em$, trofeo</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} renos</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Artículos del evento en la tienda</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>En las reservas del evento los animales están poseídos: te embisten y la munición normal solo los roza. Usa la munición de plata del evento. Allí, un solo impacto con otra munición hace que la caza no sea ética (descalificada), aunque la plata la remate, y esto vale para todos los animales poseídos, también la caza menor. El coyote y el ciervo de cola negra con el pelaje del evento también cuentan como poseídos: no son más resistentes, pero en ellos solo se permite la plata.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Desactiva «Jugar eventos de temporada» para cazar los animales normales a partir de tu próxima cacería. En multijugador se aplica la configuración del anfitrión.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Evento en curso: {0}, en {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>todas las reservas</value></data>
@@ -503,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Premios</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofeo</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ y un trofeo</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ y {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ y un trofeo</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ y un trofeo</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Reglas y condiciones</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Especies: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Reservas: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>solo la variante del evento</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Descripción</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Armas</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Puntuación</value></data>
@@ -519,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Jugador</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultado</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>No hay resultados que mostrar</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Competiciones en curso y próximas</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Todavía no hay competiciones.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participación ilimitada: cada captura que cumple las reglas cuenta por sí sola.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participación abierta</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Todavía no ha terminado ninguna competición.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Sin clasificar</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Todavía no estás clasificado. Una captura que cumpla las reglas te pone en la clasificación.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>No participaste.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Estás en el podio.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Terminaste en el podio.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>El podio empieza en {0} (puesto 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nadie tiene resultado todavía. La primera captura que cumpla las reglas se lleva el primer puesto.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nadie participó.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Tú</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Mostrar mi puesto ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Próxima</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Tu resultado</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultado (gana el más bajo)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Fecha</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Cualquiera</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Pelajes: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Sexo: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Macho</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Hembra</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Cualquier arma</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Solo {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Sin {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>arcos</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>ballestas</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>rifles</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>escopetas</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistolas</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>armas de avancarga</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Mayor puntuación</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Menor puntuación</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Animal más pesado</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Animal más ligero</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Disparo más lejano</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Disparo más cercano</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>La suma de tus {0} mejores capturas.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA DE LA COMUNIDAD</value></data>
   <data name="League.P1" xml:space="preserve"><value>Te damos la bienvenida a la Liga de la Comunidad de Hunter Resurgence, que sustituirá al formato actual de competiciones de fin de semana.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Cada viernes, caza un animal distinto en la reserva asignada (los animales cazados fuera de esa reserva no cuentan). Tienes una semana completa y 7 intentos para participar. La competición se activa y se desactiva como siempre. Durante la semana en que se caza un animal, se suspenden todas las competiciones habituales dedicadas a ese animal. Y sí, las ofertas ahora durarán una semana completa. Las recompensas de cada competición de la Liga serán las mismas que las de las competiciones de fin de semana a las que sustituyen.</value></data>
@@ -2254,6 +2349,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>No se quitó (se rechazó una ventana de Windows): {0}. Ya no hace nada: el juego ya no usa esos nombres, y la autoridad de certificación no puede firmar nada (su clave se destruyó al crearla) y solo vale para los nombres de servidor antiguos del juego. Puedes quitarlo más tarde en Configuración.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>El servidor de la comunidad aún no está listo para este launcher, así que el juego no puede iniciarse. Inténtalo más tarde.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Tu launcher es demasiado antiguo: descarga el nuevo.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Buscando un launcher más reciente…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Actualizando el launcher… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>El nuevo launcher está descargado.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Reiniciar ahora</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Hay una copia del juego en ejecución ({0}), así que el launcher no puede actualizarse. Ciérrala y pulsa Jugar de nuevo.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>El launcher no pudo comprobar si hay una actualización: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Todavía no se ha encontrado un launcher más reciente.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Hay una copia del juego en ejecución, así que el launcher no puede actualizarse. Ciérrala y pulsa Jugar de nuevo.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>No se pudo descargar la actualización del launcher: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Hay una copia del juego en ejecución, así que el launcher no puede reiniciarse ahora. Ciérrala y pulsa Reiniciar ahora de nuevo.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Esta copia del juego no es compatible: su archivo ejecutable no es el que conoce el launcher. Verifica los archivos del juego en Steam y vuelve a iniciarlo.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>El juego no pudo conectarse al servidor de la comunidad, aunque el servidor responde al launcher.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>RECOMPENSAS</value></data>
@@ -2280,13 +2385,74 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Banda superior</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Banda inferior</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Tamaño del texto</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Pequeño</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Grande</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Color de fondo</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Color del texto</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Color de énfasis</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Opacidad del fondo</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Mostrar la marca del servidor</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Publicar mis fotos de trofeos en Discord</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Restablecer valores</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Posición y diseño</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Texto</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Colores</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Mostrar la etiqueta de</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Color de acento en</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Personalizada</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Diseño</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Columna</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Varias líneas</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Una línea</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Espacio entre elementos</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Relleno interior</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Esquinas redondeadas</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Sombra del texto</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Arrastra la tarjeta sobre la imagen o muévela con las teclas de flecha.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>No se pudo guardar ni descargar la tarjeta. Inténtalo de nuevo.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Todas las probabilidades</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Las {0} competiciones</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Todos los mapas</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Los {0} objetivos</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Animales especiales viven en los mapas del evento. Cada probabilidad se refiere a los animales de esa especie.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Todo el evento</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>También un regalo comunitario con {0} regalos</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Regalos de la comunidad</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} objetivos hechos · ocultar</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} objetivos hechos · mostrar</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Solo se paga el nivel más alto alcanzado, no la suma de los niveles.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Competiciones en curso</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Misión {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Campaña</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Mi evento</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>aún ninguna</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Renos</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Cerdos</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Piezas</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} de {1} días</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>clasificado</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Termina en {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Más rara – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Los 3 mejores</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Regalos</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Recompensa ahora</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} de {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Abrir en la tienda</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>objetos</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Recompensa ahora: {0} em$ · solo el nivel más alto</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Recompensa ahora: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Ajuste</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Los objetos del evento, mientras dure.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Animales</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Campaña y regalos</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Resumen</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Tienda</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} para el siguiente nivel</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Dónde cazar</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Medianoche</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nórdico</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Escarcha</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Real</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Común</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Pelaje Clarice</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Sustituye a todos los alces de sus mapas</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Sustituye a todos los corzos de sus mapas</value></data>
 </root>

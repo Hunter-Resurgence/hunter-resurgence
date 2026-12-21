@@ -42,6 +42,9 @@ public sealed class MockAccountService : IAccountService
     HarvestCardSettings card = HarvestCardSettings.Default;
     public Task<HarvestCardSettings> HarvestCardAsync() => Task.FromResult(card);
     public Task<Result> SetHarvestCardAsync(HarvestCardSettings? value) { card = value ?? HarvestCardSettings.Default; return Task.FromResult(Result.Success); }
+    bool trophyFeed = true;
+    public Task<bool?> TrophyFeedAsync() => Task.FromResult<bool?>(trophyFeed);
+    public Task<Result> SetTrophyFeedAsync(bool post) { trophyFeed = post; return Task.FromResult(Result.Success); }
 
     // the rename control: a name starting with "taken" is in use, anything not 3 to 30 letters, digits, - or _ is invalid; the first rename is free, the next waits 30 days
     string name = "Hunter01";

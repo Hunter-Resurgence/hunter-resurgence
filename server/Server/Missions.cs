@@ -12,14 +12,16 @@ namespace Resurgence.Server;
 
 public sealed partial class State
 {
-    enum Kind { Other, Harvest, Track, Spot, Arrive, Start }
+    enum Kind { Other, Harvest, Track, Spot, Arrive, Start, Pickup }
 
     /// <summary>What an objective needs: its kind, the species (catalogue id, 0 to 99) and gender (0 male, 1 female) its title names (null: any; a title that names several species, a short
     /// name of some, or any animal but some, has a `Species` test instead), whether it counts only after the objectives before it, its title in
     /// <see cref="Normalise"/>d words (a place), and the conditions its title asks of the kill, the spot or the clue (<see cref="Reader"/>); `Unknown` when it
     /// has words the server does not understand: it is never met. `Zone` is an arrive objective's reserves and, when its title has coordinates, the point (the map's x and z). `Asks`: the title of a mission's objective asks for a harvest
-    /// (<see cref="AsksHarvest"/>), so its sequences count no harvest another member picked up (#1124, <see cref="Sequenced"/>).</summary>
-    sealed record Rule(Kind Kind, long? Species, long? Gender, bool Ordered, string Text, Test[]? Tests = null, bool Unknown = false, string Left = "", Zone? Zone = null, long? After = null, bool Together = false, bool Asks = false);
+    /// (<see cref="AsksHarvest"/>); `Mission`: it is a mission's objective (not the daily mission's or a community mission's); `Solo`: of a single-player mission (the catalogue's `singleplayer`, or a mission group whose title says
+    /// single player). The three say which events count for it, its sequences' steps included (<see cref="Counts"/>).</summary>
+    sealed record Rule(Kind Kind, long? Species, long? Gender, bool Ordered, string Text, Test[]? Tests = null, bool Unknown = false, string Left = "", Zone? Zone = null, long? After = null, bool Together = false, bool Asks = false,
+                       bool Mission = false, bool Solo = false);
 
     /// <summary>Where an arrive objective can be met: the point its title gives in metres (null: none), the reserves of its mission (none listed: any) and the defines of the catalogue's places
     /// the title names by their English name (<see cref="NamedPlaces"/>).</summary>
@@ -61,8 +63,8 @@ public sealed partial class State
     /// <summary>The objectives an ordered objective waits for: every one before it, or the one its `After visiting ...` names.</summary>
     static IEnumerable<Objective> Before(MissionDef m, int i) => m.Objectives[i].Rule.After is { } after ? m.Objectives.Where(o => o.Id == after) : m.Objectives[..i];
 
-    /// <summary>`Gm` and `Em` are the sums of the `N gm$` and `N em$` entries of `rewards` (paid by every mission); the other entries (items, a trophy) are given by an event's mission only (<see cref="GiveMissionRewards"/>).</summary>
-    sealed record MissionDef(long Id, string Title, bool SingleExpedition, long[] Dependencies, long Gm, long Em, Objective[] Objectives, long[]? Reserves = null, JsonNode? Rewards = null);
+    /// <summary>`Gm` and `Em` are the sums of the `N gm$` and `N em$` entries of `rewards` (paid by every mission); the other entries (items, a trophy) are given by an event's mission only (<see cref="GiveMissionRewards"/>). `FinishAll` (the operator's's `"<mission id>": {"finish_all": true}` in `mission_rules.json`, #2054): one event finishes every open objective of the mission it meets, not the first in list order only.</summary>
+    sealed record MissionDef(long Id, string Title, bool SingleExpedition, long[] Dependencies, long Gm, long Em, Objective[] Objectives, long[]? Reserves = null, JsonNode? Rewards = null, bool FinishAll = false);
 
     // `Then`, `Finally`, `First`, `Lastly`, `After that,` and `After spotting the Wolves,` (up to the comma) put the objective after the ones before it
     static readonly Regex OrderedWord = new(@"\A\s*(?:(?:then|finally|first|lastly)\b|after\b[^,:]*(?=[,:])|after\b)[\s,:-]*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -96,17 +98,17 @@ public sealed partial class State
     static string Letters(string s) => new([.. s.Where(c => char.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).Select(char.ToLowerInvariant).Select(c => Unaccented.GetValueOrDefault(c, c))]);
 
     /// <summary>The mission texts per language (display only: the rules read the English titles of the catalogue). Loaded from `mission_texts_dir` (Replay.LoadState); none (English) unless given.</summary>
-    public MissionTexts Texts { get; init; } = MissionTexts.None;
+    public MissionTexts Texts { get; set { field = value; localizedReplies = []; } } = MissionTexts.None;  // a new set of texts: the catalogue replies are made again
 
     /// <summary>The item and bundle texts per language (display only: the rules read the English ones). Loaded from `item_texts_dir` (Replay.LoadState); none (English) unless given.</summary>
-    public ItemTexts ItemTexts { get; init; } = ItemTexts.None;
+    public ItemTexts ItemTexts { get; set { field = value; localizedReplies = []; } } = ItemTexts.None;
 
     /// <summary>The operator's data files as read (Replay.LoadState): the bytes the game gets unchanged for Application/application, Avatar/getAvatars and Challenge/get_challenges; null without the file.</summary>
     public byte[]? CatalogueFile { get; init; }
     public byte[]? AvatarsFile { get; init; }
     public byte[]? ChallengesFile { get; init; }
 
-    readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], System.Collections.Concurrent.ConcurrentDictionary<string, byte[]>> localizedReplies = [];
+    volatile System.Runtime.CompilerServices.ConditionalWeakTable<byte[], System.Collections.Concurrent.ConcurrentDictionary<string, byte[]>> localizedReplies = [];
 
     /// <summary>A catalogue reply in the language `lang` names: the missions' texts and the items' (<see cref="Texts"/>, <see cref="ItemTexts"/>), parsed and written once and kept for the next request of that
     /// language; the reply itself when neither has a text for it (English, or a language without texts).</summary>
@@ -291,6 +293,7 @@ public sealed partial class State
                 "head" or "go" or "travel" or "make" when GoTo.IsMatch(text) => Kind.Arrive,
                 "start" => Kind.Start,
                 "begin" when text.StartsWith("begin at ", StringComparison.Ordinal) => Kind.Start,
+                "find" or "collect" or "pick" or "gather" when PresentWord.IsMatch(text) && !TrackWord.IsMatch(text) => Kind.Pickup,
                 "locate" or "id" or "identify" or "find" or "register" when TrackWord.IsMatch(text) => Kind.Track,
                 _ => Kind.Other,
             };
@@ -303,6 +306,11 @@ public sealed partial class State
                 (tests, left) = reader.Read(animals, own, named, singleHunt || OneHunt.IsMatch(title), places, kind == Kind.Spot);  // a spot's ordinal says nothing, as before; its `another` is counted in the hunt when the title or mission says one hunt
             else if (kind == Kind.Track)
                 (tests, left) = reader.ReadClue(animals, own, singleHunt || OneHunt.IsMatch(title));
+            else if (kind == Kind.Pickup)
+            {
+                (tests, left) = ReadPickup(text);
+                (species, gender) = (null, null);
+            }
             if (tests.Any(t => t.Check == Check.Species))
                 species = null;  // several species, a short name or "any animal except ...": the test decides, not the first name found
             else if (species is null && gender is not null && own is [var only] && kind is Kind.Harvest or Kind.Spot or Kind.Track)
@@ -322,6 +330,8 @@ public sealed partial class State
             return new Rule(kind, species, gender, ordered.Success, text, tests, left.Length > 0, left, kind == Kind.Arrive ? new Zone(point, places ?? [], NamedPlaces(catalogueLocations.Values, title, places ?? [], point)) : null);
         }
 
+        // single-player missions: those the catalogue marks so, and those of a group whose title says single player (the missions of group "... Travel Missions (Single Player)" carry no mark of their own)
+        var soloGroups = Arr(G(application, "mission_groups", null)).OfType<JsonObject>().Where(g => SinglePlayer.IsMatch(Py.Str(G(g, "title", "")))).SelectMany(g => Ids(g["missions"])).ToHashSet();
         foreach (var d in Arr(G(application, "missions", null)).OfType<JsonObject>())
         {
             if (!TryKey(d["id"], out var id))
@@ -341,7 +351,8 @@ public sealed partial class State
             var objectives = Arr(d["objectives"]).OfType<JsonObject>().Where(o => TryKey(o["id"], out _))
                 .Select(o => new Objective(Py.L(o["id"]), Py.Str(G(o, "title", "")), Build(Py.Str(G(o, "title", ""))))).ToArray();
             missions[id] = new MissionDef(id, Py.Str(G(d, "title", "")), Py.Truthy(d["singleExpedition"]), [.. Ids(d["dependencies"]).Except(Beginner)], gm, em,
-                [.. objectives.Select((o, i) => o with { Rule = Settle(Order(o.Rule, o.Title, objectives[..i]), objectives[..i].Select(p => p.Rule)) with { Asks = AsksHarvest(o.Title) } })], Ids(d["reserves"]), d["rewards"]);
+                [.. objectives.Select((o, i) => o with { Rule = Settle(Order(o.Rule, o.Title, objectives[..i]), objectives[..i].Select(p => p.Rule)) with { Asks = AsksHarvest(o.Title), Mission = true, Solo = Py.Truthy(d["singleplayer"]) || soloGroups.Contains(id) } })],
+                Ids(d["reserves"]), d["rewards"]);
         }
         foreach (var g in Arr(G(application, "mission_groups", null)).OfType<JsonObject>().Where(g => TryKey(g["id"], out _)))
             missionGroups[Py.L(g["id"])] = Ids(g["missions"]);
@@ -350,6 +361,8 @@ public sealed partial class State
     }
 
     static long[] Ids(JsonNode? n) => [.. Arr(n).Where(x => TryKey(x, out _)).Select(Py.L).Distinct()];
+
+    static readonly Regex SinglePlayer = new(@"\bsingle[ -]?player\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     /// <summary>The Whitetail Deer missions 0, 1 and 2 (track, spot, harvest) that open most packs in the original: no mission needs them here, the community's players are not beginners (#1012).</summary>
     static readonly long[] Beginner = [0, 1, 2];
@@ -579,31 +592,67 @@ public sealed partial class State
 
     /// <summary>The hunt's event as the missions see it (called by Heartbeat after each stored event): a harvest (3), a spotted animal (11), a clue (12) or a
     /// place entered (101) finishes the first objective of each active mission that it meets. update 15 goes into `updates` (this heartbeat's reply),
-    /// the toasts into `pending` (the next one's: after the trophy score update 6 of the harvest). `picked`: a harvest another member picked up that <see cref="CreditHarvest"/> stored as this account's (#1124):
-    /// the missions' objectives whose title asks for a harvest (<see cref="AsksHarvest"/>) are the picker's (<see cref="HarvesterEvent"/>) and get no progress here; the others, the daily mission and the community missions count it.</summary>
-    void MissionEvent(Db con, JsonObject e, JsonArray updates, bool picked = false)
+    /// the toasts into `pending` (the next one's: after the trophy score update 6 of the harvest). `inSession`: was the account a member of a multiplayer session when the event came (its heartbeat's; null: the event's row already says,
+    /// as a harvest another member picked up that <see cref="CreditHarvest"/> stored as this account's does); it is stored with the event (`events.hand`), so the replays judge it as this does (<see cref="HandOf"/>).
+    /// A pick's mission objectives are the picker's (<see cref="HarvesterEvent"/>, #2000) and get no progress here; the daily mission and the community missions count it. An event of a session finishes no objective of a single-player mission.
+    /// `cleared`: the event row of a harvest the operator just cleared (<see cref="HarvestFlagDecide"/>): only the daily mission (a harvest of today) and the community missions count it now, the active missions are confirmed apart.</summary>
+    void MissionEvent(Db con, JsonObject e, JsonArray updates, Func<bool>? inSession = null, long? cleared = null)
     {
-        var kind = Is(e["event"], 3) ? Kind.Harvest : Is(e["event"], 11) ? Kind.Spot : Is(e["event"], 12) ? Kind.Track : Is(e["event"], 101) ? Kind.Arrive : Kind.Other;
-        if (kind == Kind.Other || (missions.Count == 0 && dailies.Count == 0 && community.Count == 0))
+        var kind = Is(e["event"], 3) ? Kind.Harvest : Is(e["event"], 11) ? Kind.Spot : Is(e["event"], 12) ? Kind.Track : Is(e["event"], 101) ? Kind.Arrive : Is(e["event"], 24) ? Kind.Pickup : Kind.Other;
+        if (kind == Kind.Other)
             return;
-        var eventId = LastEvent(con);  // the event itself: the missions it meets are those activated before it
-        EnsureMissions(con, eventId - 1);
+        var eventId = cleared ?? LastEvent(con);  // the event itself: the missions it meets are those activated before it
+        if (inSession is not null)
+            con.Exec("UPDATE events SET hand = ? WHERE account_id = $a AND id = ?", inSession() ? 1 : 0, eventId);
+        if (missions.Count == 0 && dailies.Count == 0 && community.Count == 0)
+            return;
+        if (kind == Kind.Harvest && Flagged(con, eventId))
+            return;  // a flagged harvest (HarvestChecks.cs) counts for no mission until the operator clears it
+        if (cleared is null)
+            EnsureMissions(con, eventId - 1);
         long? animalSpecies = null, gender = null;
         Kill? kill = null;
-        if (kind != Kind.Arrive)
+        long? pickup = null;
+        if (kind == Kind.Pickup && (pickup = JudgedPickup(con, e, eventId)) is null)
+            return;  // a pickup the server did not judge as a present (<see cref="PresentEvent"/>): no objective counts it
+        if (kind is not (Kind.Arrive or Kind.Pickup))
         {
             var animal = SpawnBefore(con, e["individual"], eventId);
             (animalSpecies, gender) = AnimalOf(animal, kind == Kind.Harvest ? e["extended_species"] : animal["species"]);
             kill = kind == Kind.Harvest ? KillOf(con, e, eventId, animal) : kind == Kind.Spot ? SpotOf(con, e, eventId, animal) : ClueOf(con, eventId, e, animal);
         }
+        var row = con.Rows("SELECT picked, hand FROM events WHERE account_id = $a AND id = ?", eventId).First();
+        var hand = HandOf(row[0], row[1]);
         var arrival = ArrivalOf(con, eventId, e);
         if (arrival is not null && lodgeWords.Contains(arrival.Place))  // a lodge entered meets a `Start at ...` objective as the hunt's start does (#1380), before the arrivals: an objective ordered after it counts from here
-            Advance(con, Kind.Start, (rule, _) => StartedBy(rule, arrival), Into(updates), eventId, missionsOnly: true);
+            Advance(con, Kind.Start, (rule, _) => StartedBy(rule, arrival), Into(updates), eventId, hand, missionsOnly: true);
         Advance(con, kind, (rule, after) =>
             kind == Kind.Arrive ? arrival is not null && ArrivesAt(rule, arrival)
+            : kind == Kind.Pickup ? PickupMeets(con, rule, pickup!.Value, eventId, after)
             : (rule.Species is null || rule.Species == animalSpecies) && (rule.Gender is null || rule.Gender == gender) && (kill is null || Meets(rule, kill, after)),
-            Into(updates), eventId, picked: picked);
+            Into(updates), eventId, hand, cleared: cleared is not null);
     }
+
+    /// <summary>Whose mission objectives an event (a harvest, a spot, a clue, a place entered, a hunt's start) finishes (#2000, docs/server.md, Multiplayer › Harvests): `Own`, one made in no multiplayer session, or stored by a server
+    /// before #2000, every objective; `Session`, one made in a session, every objective but those of a single-player mission; `Picked`, a harvest another member picked up, stored for this account, who shot the animal (<see cref="CreditHarvest"/>),
+    /// no mission objective (the picker's: `Harvester`, <see cref="HarvesterEvent"/>, every objective but those of a single-player mission); `PickedEarlier`, a pick stored by a server before #2000, every objective but those whose title
+    /// asks for a harvest, as it was counted (#1124).</summary>
+    enum Hand { Own, Session, Picked, PickedEarlier, Harvester }
+
+    /// <summary>Does an event of this hand count for the objective (<see cref="Hand"/>)? The daily mission and the community missions count every event of the account.</summary>
+    static bool Counts(Rule r, Hand hand) => hand switch
+    {
+        Hand.Picked => !r.Mission,
+        Hand.PickedEarlier => !r.Asks,
+        Hand.Session or Hand.Harvester => !r.Solo,
+        _ => true,
+    };
+
+    /// <summary>The hand of a stored event from its row's `events.picked` and `events.hand` (#2000: 1 made in a session, 0 not; NULL, stored by a server before #2000, which judged it by the rule before, and so does every path here).</summary>
+    static Hand HandOf(object? picked, object? hand) =>
+        hand is not long h ? picked is 1L ? Hand.PickedEarlier : Hand.Own
+        : picked is 1L ? Hand.Picked
+        : h == 1 ? Hand.Session : Hand.Own;
 
     /// <summary>One update 15 per currency in a reply, as the game's server sends: a kill's css and a mission's reward add into the last balance.</summary>
     static Action<JsonObject> Into(JsonArray updates) => u =>
@@ -615,7 +664,8 @@ public sealed partial class State
     };
 
     /// <summary>Does the objective's title ask for a harvest in words: is its first word, after `Then`, `At any point ...` and the like, `harvest`? A title that asks to kill or to take an
-    /// animal is a harvest objective too (<see cref="Kind.Harvest"/>), and so is any title an operator's rule makes one; only a title that says harvest counts for a member who harvests another's kill (#1041).</summary>
+    /// animal is a harvest objective too (<see cref="Kind.Harvest"/>), and so is any title an operator's rule makes one. Before #2000 only a title that said harvest counted for a member who harvested another's kill (#1041, #1124):
+    /// the harvests stored then keep that rule (<see cref="Hand.PickedEarlier"/>).</summary>
     static bool AsksHarvest(string title)
     {
         var rest = title[OrderedWord.Match(title).Length..];
@@ -623,42 +673,43 @@ public sealed partial class State
     }
 
     /// <summary>A harvest the heartbeat credited to the member who shot the animal last (#1041; <see cref="TryCredit"/>): `theirs` is the shooter's account, where it is event `shot`,
-    /// `con` the harvester's, where it is still event `eventId`. The harvester's active missions (not the daily mission, the community missions or the challenges) get progress on the objectives
-    /// whose title asks for a harvest (<see cref="AsksHarvest"/>), which the shooter's missions do not get (#1124, `picked` of <see cref="MissionEvent"/>), judged on the shooter's hits and the animal's score as the shooter's are. The animal is the shooter's spawn of it, else, when the
+    /// `con` the harvester's, where it is still event `eventId`. The harvester's active missions (not the daily mission, the community missions or the challenges) get progress on their harvest objectives, whatever the title
+    /// says (Kill, Take, Shoot or Harvest), but those of a single-player mission (<see cref="Hand.Harvester"/>, #2000); the shooter's missions get none (`picked` of <see cref="MissionEvent"/>). They are judged on the shooter's hits and the animal's score as the shooter's are. The animal is the shooter's spawn of it, else, when the
     /// shooter's events have none, the harvester's `e7` (the shooter's own missions then know no gender, coat or weight; the harvester's do). Not on an objective with a sequence (within a time, one
     /// after another, the same shot, different animals): it counts the harvester's own harvests, which this is not. The objectives it finishes are `kept` (<see cref="Mark"/>): the harvester's stored
     /// events have no harvest that meets them. update 15 goes into `updates`, the toasts into `pending`.</summary>
     void HarvesterEvent(Db con, Db theirs, JsonObject e3, JsonObject e7, long shot, long eventId, JsonArray updates)
     {
-        if (missions.Count == 0)
+        if (missions.Count == 0 || Flagged(theirs, shot))
             return;
         EnsureMissions(con, eventId - 1);
         var animal = SpawnBefore(theirs, e3["individual"], shot) is { Count: > 0 } seen ? seen : e7;
         var (animalSpecies, gender) = AnimalOf(animal, e3["extended_species"]);
         var kill = KillOf(theirs, e3, shot, animal);
         Advance(con, Kind.Harvest, (rule, after) => (rule.Species is null || rule.Species == animalSpecies) && (rule.Gender is null || rule.Gender == gender)
-            && !(rule.Tests ?? []).Any(t => IsSequence(t.Check)) && Meets(rule, kill, after), Into(updates), eventId, credited: true);
+            && !(rule.Tests ?? []).Any(t => IsSequence(t.Check)) && Meets(rule, kill, after), Into(updates), eventId, Hand.Harvester);
     }
 
     /// <summary>A hunt starts at location `lodge` (Launch/start, inside its transaction): what a single-hunt mission had done is forgotten, then the
     /// `Start at ...` objectives of the lodge are met (also by entering the lodge in a hunt: <see cref="StartedBy"/>). update 15 goes into `pending`.</summary>
-    void MissionLaunch(Db con, long? lodge)
+    void MissionLaunch(Db con, long? lodge, bool inSession)
     {
         if (missions.Count == 0 && dailies.Count == 0 && community.Count == 0)
             return;
+        var hand = inSession ? Hand.Session : Hand.Own;
         EnsureMissions(con);
         foreach (var (id, (state, done)) in MissionRows(con))
             if (state == 2 && done.Count > 0 && missions.TryGetValue(id, out var m) && m.SingleExpedition)
                 con.Exec("UPDATE missions SET objectives = '[]', kept = '[]', earlier = '[]' WHERE account_id = $a AND mission_id = ?", id);
-        Advance(con, Kind.Start, (rule, _) => StartsAt(rule, lodge), Pending(con), long.MaxValue);
+        Advance(con, Kind.Start, (rule, _) => StartsAt(rule, lodge), Pending(con), long.MaxValue, hand);
     }
 
-    /// <summary>Finish the first unfinished objective of this kind that `meets` accepts (`credited`, a harvest of an animal another member shot: only one whose title asks for a harvest,
-    /// <see cref="AsksHarvest"/>; `picked`, a harvest of an animal another member picked up, credited to the shooter: only one whose title does not); an ordered objective only once every one before it is finished; `after` is the last event the progress is not owed from. The ids of what it finishes are added to
+    /// <summary>Finish the first unfinished objective of this kind that `meets` accepts and that a harvest of this `hand` counts for (<see cref="Counts"/>); an ordered objective only once every one before it is finished; `after` is the last event the progress is not owed from. The ids of what it finishes are added to
     /// `done` and the objectives are returned, the first one first: more than one when the rule says `together` (the other objectives with the same rule, each in its own order, kind and credit); empty when none is met.</summary>
-    static List<Objective> Meet(MissionDef m, List<long> done, Kind kind, Func<Rule, long, bool> meets, long after = 0, bool credited = false, bool picked = false)
+    static List<Objective> Meet(MissionDef m, List<long> done, Kind kind, Func<Rule, long, bool> meets, long after = 0, Hand hand = Hand.Own, bool all = false)
     {
-        bool Open(int i) => m.Objectives[i] is var o && o.Rule.Kind == kind && !done.Contains(o.Id) && (!o.Rule.Ordered || Before(m, i).All(p => done.Contains(p.Id))) && (!credited || o.Rule.Asks) && (!picked || !o.Rule.Asks);
+        List<Objective> every = [];  // `all` (<see cref="MissionDef.FinishAll"/>): every open objective the event meets, in list order (an ordered one whose predecessors the event has just finished too)
+        bool Open(int i) => m.Objectives[i] is var o && o.Rule.Kind == kind && !done.Contains(o.Id) && (!o.Rule.Ordered || Before(m, i).All(p => done.Contains(p.Id)) && !Before(m, i).Any(p => every.Contains(p))) && Counts(o.Rule, hand);  // `all`: an ordered objective never finishes with the one before it, but by a later event
         for (var i = 0; i < m.Objectives.Length; i++)
         {
             var o = m.Objectives[i];
@@ -666,29 +717,35 @@ public sealed partial class State
                 continue;
             done.Add(o.Id);
             List<Objective> finished = [o];
+            if (all)
+                every.Add(o);
             if (o.Rule.Together)  // one animal finishes every objective that asks the same (the operator's `together`): the same rule meets the same event
                 for (var j = 0; j < m.Objectives.Length; j++)
                     if (m.Objectives[j] is var p && p.Rule.Together && p.Rule.Text == o.Rule.Text && Open(j))
                     {
                         done.Add(p.Id);
                         finished.Add(p);
+                        if (all)
+                            every.Add(p);
                     }
-            return finished;
+            if (!all)
+                return finished;
         }
-        return [];
+        return every;
     }
 
     /// <summary>For each active mission that was activated before the event `eventId`, finish its first unfinished objective of this kind that `meets` accepts (and the ones it finishes together with it); then the same
-    /// for today's daily mission, and the community missions count it. `credited`: a harvest of an animal another member shot (<see cref="HarvesterEvent"/>): only the missions, only objectives whose title
-    /// asks for a harvest, each kept (<see cref="Mark"/>). `picked`: a harvest another member picked up, credited to the shooter (<see cref="MissionEvent"/>): not the objectives whose title asks for a harvest. `missionsOnly`: the missions only, not the daily mission and the community missions (a lodge entered: <see cref="StartedBy"/>).</summary>
-    void Advance(Db con, Kind kind, Func<Rule, long, bool> meets, Action<JsonObject> now, long eventId, bool credited = false, bool picked = false, bool missionsOnly = false)
+    /// for today's daily mission, and the community missions count it. `hand`: whose a harvest's mission objectives are (<see cref="Counts"/>); `Harvester`, a harvest of an animal another member shot (<see cref="HarvesterEvent"/>):
+    /// only the missions, each objective kept (<see cref="Mark"/>). `missionsOnly`: the missions only, not the daily mission and the community missions (a lodge entered: <see cref="StartedBy"/>).</summary>
+    void Advance(Db con, Kind kind, Func<Rule, long, bool> meets, Action<JsonObject> now, long eventId, Hand hand = Hand.Own, bool missionsOnly = false, bool cleared = false)
     {
+        var credited = hand == Hand.Harvester;
         var marks = Marks(con);
-        foreach (var (id, (state, done)) in MissionRows(con))
+        foreach (var (id, (state, done)) in MissionRows(con).Where(_ => !cleared))
         {
             if (state != 2 || !missions.TryGetValue(id, out var m) || marks[id].Seen >= eventId)
                 continue;
-            if (Meet(m, done, kind, meets, marks[id].Seen, credited, picked) is not { Count: > 0 } finished)
+            if (Meet(m, done, kind, meets, marks[id].Seen, hand, m.FinishAll) is not { Count: > 0 } finished)
                 continue;
             Stamp(con, m, finished);
             con.Counted?.Add(new JsonObject
@@ -709,7 +766,8 @@ public sealed partial class State
         }
         if (credited || missionsOnly)  // a start entered is no hunt start: the daily mission and the community missions count the hunt's starts only
             return;
-        DailyAdvance(con, kind, meets, now, eventId);
+        if (kind != Kind.Pickup && (!cleared || con.Scalar("SELECT ts FROM events WHERE account_id = $a AND id = ?", eventId) is double at && DayOf(at) == DayOf(Clock())))  // a present is no hunt event of the daily mission; a cleared harvest of an earlier day is not today's
+            DailyAdvance(con, kind, meets, now, eventId);
         CommunityCount(con, kind, rule => meets(rule, 0), eventId);
     }
 

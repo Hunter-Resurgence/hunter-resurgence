@@ -19,7 +19,7 @@ public sealed class ProblemReports(State state, string dataDir)
     /// <summary>Called with the account, handle, reference, trigger and size in bytes when a new report is kept (the server sets it to <see cref="Alerts.ProblemReport"/> on the review webhook).</summary>
     public Action<long, string, string, string, long> Alert { get; init; } = (_, _, _, _, _) => { };
     /// <summary>A report is refused (507) when the data disk would have less than this free after it (the setting `upload_min_free_bytes`).</summary>
-    public long MinFreeBytes { get; init; } = Uploads.MinFreeBytesDefault;
+    public long MinFreeBytes { get; set; } = Uploads.MinFreeBytesDefault;
     /// <summary>Free bytes of the data disk; a test replaces it.</summary>
     public Func<long> FreeBytes { get; init; } = () => new DriveInfo(Path.GetFullPath(dataDir)).AvailableFreeSpace;
 

@@ -1,4 +1,4 @@
-// The rules that tell a cookie session in the hands of its player from a copied one (#1761, docs/server.md#session-guard): a website session used outside the website, a session that keeps reading after
+// The rules that tell a cookie session in the hands of its player from a copied one (#1761, docs/server/sign-in.md#session-guard): a website session used outside the website, a session that keeps reading after
 // refusals, one that changes browser, a launcher's session used without the launcher's User-Agent, and the alerts they raise. Each rule fires only on what no real browser or launcher does, ends only the cookie
 // session concerned (never a game token) and answers to its own setting (`revoke`, `alert`, `off`) and to a circuit breaker: more than 5 different accounts an hour on one rule means the rule is wrong, not the players,
 // so it only alerts from then on. The middleware of ServerApp calls Before (every request that carries the cookie) and Refused (a 429 answered to it). It also watches the launcher's device key (DeviceKeys: 🔑, rule E) and the
@@ -156,7 +156,7 @@ public sealed class SessionGuard(Store store, Func<long> now)
     public sealed record Probe(string Cookie, string Method, string Path, IPAddress? Peer, string? Agent, WebClient? Web, string? Ip, string? Country, string? Asn,
         bool DataEndpoint = true, bool Navigation = false, string? Bound = null);
 
-    /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
+    /// <summary>The paths of the data routes (what a browser never asks the server for: its own routes are the exempt ones, see docs/server/sign-in.md#session-guard): `/hunters/*` but the organ pictures, `/leaderboards/*`, `/account/*`, `/catalog/*`,
     /// `/stats/hunting`, `/auth/me`, `/auth/launch`, `/auth/lodge_join` and `/auth/species_content`.</summary>
     public static bool IsDataRoute(string path)
     {

@@ -108,23 +108,75 @@
   <data name="Events.Open" xml:space="preserve"><value>Åpne arrangementet {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Åpne</value></data>
   <data name="Events.Until" xml:space="preserve"><value>til {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Fell Halloween Feral Hogs i et hvilket som helst reservat, alene eller sammen med venner. Hvert svin teller for hele fellesskapet. Nå {0} svin for å kvalifisere deg til fellesskapets premier, som deles ut når arrangementet er over.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Fell Halloween Feral Hogs i et hvilket som helst reservat, alene eller sammen med venner. Hvert svin teller for hele fellesskapet. Nå {0} svin for å kvalifisere deg til fellesskapets premier, som deles ut når arrangementet er over.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Fellesskapets mål</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} svin - {1} til neste nivå</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} svin · {1} til neste nivå</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Alle premier er nådd! De deles ut når arrangementet er over.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} svin, til sammen +{2} em$, lykt</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} svin, {2} em$, lykt</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>nådd</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lykten gis ikke: et høyere nivå er nådd</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Fell så mange svin du kan!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Din poengsum: {0} svin - {1} igjen for å kvalifisere deg</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Din poengsum: {0} svin · {1} igjen for å kvalifisere deg</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalifisert til fellesskapets premier!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Toppliste</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Din plassering: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Du er ikke rangert ennå.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Konkurranser</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Slutter {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Starter {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Din plassering: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Oppdrag</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svin</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Fell arrangementets dyr i et hvilket som helst av reservatene, alene eller sammen med venner. Hver felling teller for hele fellesskapet. Nå {0} fellinger for å kvalifisere deg til fellesskapets premier, som deles ut når arrangementet er over.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} fellinger · {1} til neste nivå</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Din poengsum: {0} fellinger · {1} igjen for å kvalifisere deg</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} fellinger, {2} em$, trofé</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>premien gis ikke: et høyere nivå er nådd</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} fellinger</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Finn gavene!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Gaver ligger rundt omkring på alle kartene. Plukk opp en, så betaler den med en gang, etter farge.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Fellesskap: {0} gaver funnet · {1} igjen til neste gave</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Alle gavene er låst opp!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Gavene dine: {0} av {1} · {2} til for å få del i gavene</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Gavene dine: {0} · du får del i hver gave fellesskapet låser opp!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Opplåste gaver legges i inventaret ditt mens du jakter; spillet viser en melding når en kommer.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Låst</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Neste</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Låst opp</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Mottatt</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Hver jeger med {0} egne gaver får hver gave fellesskapet låser opp.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} igjen</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Siste dag: slutter {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Hvor: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Julens dyr</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Julerein</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Julerev: Peis</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Julerev: Eviggrønn</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Julerev: Solverv</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Julekatten</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Juleelg</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Juleelg: Rimfrost</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Julerådyr</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Julerådyr: Snødekt gran</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Omtrent {0} % av reinsimler</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Omtrent {0} % av rødrever</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Omtrent {0} % av gauper</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Omtrent {0} % av elger</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Omtrent {0} % av rådyrbukker</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Jakten kan starte mellom {0} og {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Jakter starter kl. {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Et nytt daglig oppdrag hver dag. Mens julen pågår, er hvert daglige oppdrag et juleoppdrag, i Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Fullfør det daglige oppdraget på 10 dager under arrangementet for å få trofeet «Christmas 2026 Daily».</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rød</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Grønn</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Blå</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Sølv</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Lilla</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Gull</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Fell Christmas Reindeer i Hemmeldal, alene eller sammen med venner. Hvert reinsdyr teller for hele fellesskapet. Nå {0} reinsdyr for å kvalifisere deg til fellesskapets premier, som deles ut når arrangementet er over.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Fellesskapet: {0} reinsdyr · {1} til neste nivå</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Din poengsum: {0} reinsdyr · {1} igjen for å kvalifisere deg</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Belønning for nivå {0}: {1} reinsdyr, {2} em$, trofé</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reinsdyr</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Butikkvarer for arrangementet</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>I begivenhetens reservater er dyrene besatt: de angriper deg, og vanlig ammunisjon bare skraper dem. Bruk begivenhetens sølvammunisjon. Der gjør ett eneste treff med annen ammunisjon fellingen uetisk (diskvalifisert), selv om sølv gjør det av med dyret, og det gjelder alle besatte dyr, også småvilt. Prærieulven og svarthalehjorten med begivenhetens pels regnes også som besatt: de er ikke tøffere, men bare sølv er tillatt på dem.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Slå av «Spill sesongbegivenheter» for å jakte på de vanlige dyrene fra neste jakt. I flerspiller gjelder vertens innstilling.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Hendelse pågår: {0}, i {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>alle reservater</value></data>
@@ -503,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Premier</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofé</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ og et trofé</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ og {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ og et trofé</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ og et trofé</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Regler og vilkår</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Art: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Reservat: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>bare hendelsesvarianten</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Beskrivelse</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Våpen</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Poengberegning</value></data>
@@ -519,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Spiller</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Ingen resultater å vise</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Pågående og kommende konkurranser</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Ingen konkurranser ennå.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Ubegrenset deltakelse: hver felling som passer til reglene teller av seg selv.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Åpen deltakelse</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Ingen konkurranse er avsluttet ennå.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Uten plassering</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Du har ingen plassering ennå. En felling som passer til reglene setter deg på listen.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Du deltok ikke.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Du er på pallen.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Du endte på pallen.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Pallen starter på {0} (plass 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ingen har resultat ennå. Den første fellingen som passer til reglene tar førsteplassen.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ingen deltok.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Du</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Vis min plassering ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Kommende</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Ditt resultat</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultat (lavest vinner)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Dato</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Alle</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Pelsfarger: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Kjønn: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Hann</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Hunn</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Alle våpen</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Bare {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Ingen {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>buer</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>armbrøster</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>rifler</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>hagler</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistoler</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>forladere</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Høyeste poengsum</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Laveste poengsum</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Tyngste dyr</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Letteste dyr</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Lengste skudd</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Korteste skudd</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Summen av dine {0} beste fellinger.</value></data>
   <data name="League.Title" xml:space="preserve"><value>FELLESSKAPSLIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Velkommen til Hunter Resurgence Fellesskapsliga, som erstatter det nåværende konkurranseformatet vårt for helger.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Hver fredag jakter du på et nytt dyr i det tildelte reservatet (dyr som felles utenfor reservatet, teller ikke). Du har en hel uke og 7 forsøk på å levere et bidrag. Konkurransen aktiveres og deaktiveres som vanlig. I uken et dyr jaktes på, settes alle ordinære konkurranser for det dyret på pause. Og ja, tilbudene varer nå en hel uke. Belønningene for hver ligakonkurranse tilsvarer helgekonkurransene de erstatter.</value></data>
@@ -2254,6 +2349,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Ikke fjernet (en Windows-dialog ble avvist): {0}. Det gjør ingenting lenger: spillet bruker ikke de navnene, og sertifikatutstederen kan ikke signere noe (nøkkelen ble ødelagt da den ble laget) og gjelder bare spillets gamle servernavn. Du kan fjerne det senere under Innstillinger.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Fellesskapsserveren er ikke klar for denne launcheren ennå, så spillet kan ikke starte. Prøv igjen senere.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Launcheren din er for gammel: last ned den nye.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Leter etter en nyere launcher…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Oppdaterer launcheren… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Den nye launcheren er lastet ned.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Start på nytt nå</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>En kopi av spillet kjører ({0}), så launcheren kan ikke oppdatere seg. Lukk den, og trykk på Spill igjen.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Launcheren kunne ikke se etter en oppdatering: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Ingen nyere launcher er funnet ennå.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>En kopi av spillet kjører, så launcheren kan ikke oppdatere seg. Lukk den, og trykk på Spill igjen.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcher-oppdateringen kunne ikke lastes ned: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>En kopi av spillet kjører, så launcheren kan ikke starte på nytt nå. Lukk den, og trykk på Start på nytt nå igjen.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Denne kopien av spillet støttes ikke: programfilen er ikke den launcheren kjenner. Bekreft spillfilene i Steam, og start på nytt.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Spillet kunne ikke koble til fellesskapsserveren, selv om serveren svarer launcheren.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELØNNINGER</value></data>
@@ -2280,13 +2385,74 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Bånd øverst</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bånd nederst</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Tekststørrelse</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Liten</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Stor</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Bakgrunnsfarge</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Tekstfarge</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Aksentfarge</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Bakgrunnens ugjennomsiktighet</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Vis servermerket</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Legg ut trofébildene mine på Discord</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Tilbakestill til standard</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Plassering og oppsett</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Tekst</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Farger</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Vis etikett for</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Aksentfarge på</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Egendefinert</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Oppsett</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Kolonne</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Flere linjer</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Én linje</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Avstand mellom elementer</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Indre marg</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Avrundede hjørner</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Tekstskygge</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Dra kortet rundt på bildet, eller flytt det med piltastene.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kortet kunne ikke lagres eller lastes ned. Prøv igjen.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Alle sjanser</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Alle {0} konkurranser</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Alle kart</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Alle {0} mål</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Spesielle dyr lever på arrangementets kart. En sjanse gjelder dyrene av den arten.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Hele arrangementet</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Også en fellesgave ved {0} gaver</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Fellesgaver</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} mål fullført · skjul</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} mål fullført · vis</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Bare det høyeste nådde trinnet utbetales, ikke summen av trinnene.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Pågående konkurranser</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Oppdrag {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanje</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Mitt arrangement</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>ingen ennå</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Reinsdyr</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Svin</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Fellinger</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} av {1} dager</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>kvalifisert</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Slutter om {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Sjeldnest – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Topp 3</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Gaver</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Belønning nå</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} av {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Åpne i butikken</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>gjenstander</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Belønning nå: {0} em$ · bare høyeste trinn</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Belønning nå: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Innstilling</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Arrangementets gjenstander, så lenge det varer.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Dyr</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanje og gaver</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Oversikt</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Butikk</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} til neste trinn</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Hvor man jakter</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Midnatt</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordisk</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Frost</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Kongelig</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Vanlig</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-pels</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Erstatter alle elger på kartene sine</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Erstatter alle rådyr på kartene sine</value></data>
 </root>

@@ -32,6 +32,40 @@ public class MissionConditionTests : MissionTestBase
         "Harvest a Test Deer with a heart shot",                                                           // 18
     ];
 
+    // a Hearth / Evergreen / Solstice objective counts the rare hatted foxes too; a rare Yule Cat or a nosed rare has its own exact name
+    [Fact]
+    public void TestAHatWordNamesTheRareHattedFoxesAndAFullNameOneCoat()
+    {
+        Assert.Equal([87L, 98, 101, 104, 107], State.CoatIds("hearth").Distinct().Order());
+        Assert.Equal([89L, 100, 103, 106], State.CoatIds("solstice").Distinct().Order());
+        Assert.Equal([98L], State.CoatIds("grey hearth"));
+        Assert.Equal([110L], State.CoatIds("melanistic yule cat"));
+        Assert.Equal([96L], State.CoatIds("albino red-nose"));
+    }
+
+    // a rare animal in a Christmas look is still its rare type for an objective naming the rare type (the species' catalogue ids: fox 14, reindeer 18, lynx 49)
+    [Fact]
+    public void TestARareChristmasLookCountsForItsRareTypeOfTheSpecies()
+    {
+        Assert.Equal([12L, 98, 99, 100], State.CoatIds("grey", 14).Order());  // Grey Hearth, Evergreen, Solstice fox
+        Assert.Equal([2L, 96], State.CoatIds("albino", 18).Order());  // the red-nosed Albino bull
+        Assert.Equal([4L, 110], State.CoatIds("melanistic", 49).Order());  // the Melanistic Yule Cat
+        Assert.Equal([12L, 109], State.CoatIds("grey", 49).Order());
+        Assert.DoesNotContain(98L, State.CoatIds("grey", 49));  // another species keeps its own list
+    }
+
+    // the judge: a fox "Hearth" objective is finished by the rare Grey Hearth fox (coat 98), not by a common one
+    [Fact]
+    public void TestAHearthObjectiveIsFinishedByAGreyHearthFox()
+    {
+        state = New("hearth.db", Catalogue(["Harvest a Test Fox with fur variation Hearth"]));
+        ActivateAll();
+        Hb(Shot(1, species: 5, texture: 0));
+        Assert.Equal("", Completed());
+        Hb(Shot(2, species: 5, texture: 98));
+        Assert.Equal("1", Completed());
+    }
+
     [Fact]
     public void TestAnObjectiveIsMetOnlyByAKillThatMeetsEveryConditionOfItsTitle()
     {

@@ -369,6 +369,20 @@ public class DailyMissionTests : StateTestBase
     }
 
     [Fact]
+    public void TestADailiesOnlyPeriodDoublesADailyAndItsPageButNotAMission()
+    {
+        var noon = state.Clock();
+        state.SetMissionBonuses([new(2, noon - 60, noon + 3 * 86400, DailiesOnly: true)]);
+        state.DailyActivate(ME);
+        var before = Gm();
+        Hb(Easy());
+        Assert.Equal(before + 200, Gm());
+        var amounts = Calendar()["calendar"]!.AsArray().Select(d => (long)d!["rewards"]![0]!["amount"]!).ToArray();
+        Assert.Equal([100, 200, 200, 1000], amounts[..4]);  // day 1 is done (paid 200, shown as catalogued), the days to come show the doubled amount
+        Assert.Equal(1, state.MissionAt(noon).Multiplier);
+    }
+
+    [Fact]
     public void TestADayToComeShowsTheBonusOfItsOwnDateNotTheOneRunningNow()
     {
         var noon = state.Clock();  // the period covers D0 and D0+1 and ends at the start of D0+2 (D0 + 2 days, 00:00)

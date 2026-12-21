@@ -1,5 +1,5 @@
 // Sign-in with Steam on the website's host (its pages, /signin/..., are the website's) and the launcher's start page, the cookie session that
-// follows it, and the tokens the game is given (session, access, refresh, the JWT of User/jwt). docs/server.md#sign-in-and-tokens.
+// follows it, and the tokens the game is given (session, access, refresh, the JWT of User/jwt). docs/server/sign-in.md#sign-in-and-tokens.
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
@@ -225,7 +225,7 @@ public sealed class GameTokens(Store store, string webHost)
 /// player start the sign-in again), the accounts and the cookie sessions are in the database.</summary>
 /// <param name="siteHost">Our website's domain: the player's own browser signs in there and sees the website's pages (the launcher's start page sends it there for Steam: the browser trusts our certificate and does not reach
 /// the game's host), and the launcher learns the result by polling.</param>
-public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>? clock = null, string? siteHost = null, Claims? claims = null, string? discord = null, Action<string>? signupAlert = null)
+public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>? clock = null, string? siteHost = null, Claims? claims = null, Func<string?>? discord = null, Action<string>? signupAlert = null)
 {
     public const string SessionCookie = "hr_session";
 
@@ -856,5 +856,5 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
 
     /// <summary>GET / on the signup host and /launcher on the game's web host: the launcher's start page. Its Play sends the language of the browser (<see cref="GameTokens.FromAcceptLanguage"/>) as `lang`: the page has no setting of its own.</summary>
     public Reply StartPage(Req r) =>
-        Html(200, AuthPages.Start(Account(r) is { } account ? Store.HandleOf(account) : null, discord, GameTokens.FromAcceptLanguage(r.Header("Accept-Language"))));
+        Html(200, AuthPages.Start(Account(r) is { } account ? Store.HandleOf(account) : null, discord?.Invoke(), GameTokens.FromAcceptLanguage(r.Header("Accept-Language"))));
 }

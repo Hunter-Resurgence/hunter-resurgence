@@ -21,6 +21,10 @@ const string AdminUsage = """
     admin event list | admin event add <name> <start> <end> [--kind seasonal] writes the events log (the periods that changed what a hunt paid or how it was played): a gm$ or mission bonus is written by the server when its setting starts, add a period without a money bonus (a seasonal event) with add;
     <start> and <end> are ISO times, no zone means UTC; list prints one line per event.
     admin event-prizes [--apply] after the end of the event of settings.json that has a campaign (docs/server.md#seasonal-events): every account that plays events and made at least the campaign's `qualify` of its animals gets the em$ of every tier the community reached and the lantern trophy of the highest one, once. It refuses before the end; without --apply it only lists the accounts, the em$ and the trophy.
+    admin competition-prizes [--apply] pays the places of every competition of settings.json that has ended (docs/server.md#competitions): each prize place with a hunter on the board gets its em$ and gm$ (wallet row `<name> prize`), its trophy and an inbox message, once. It refuses a competition before its end; without --apply it only lists the winners and each kill that made their value (for review: weapon, ammunition, distance, hits, flags). Stop the server and take a backup before --apply.
+    admin competition-void <competition id> <account: user id or handle> [--kill <kill id>] [reason] takes one kill of the account, or without --kill the account, off the competition's board at once and for good.
+    admin harvest-flags [--dry-run | --clear <account> <kill id> | --void <account> <kill id>] lists the harvests and pickups the harvest checks flagged (docs/server.md#harvest-checks); --clear lets a flagged kill count again (boards, competitions, campaign, missions, today's daily mission and the community missions), --void keeps it out for good; --dry-run judges every stored harvest and pickup with the checks in force (a check set to off apart), read only, and writes nothing.
+    admin competition-check <db file> works on a scratch copy of a state.db it makes and deletes (give it a copy of the live file): the state starts on it with the competitions of settings.json (and fills `competition_entries` when they changed), prints each competition with its `visible_from`, then compares the table with the rows made again from every account's harvests, prints the lines that differ and the time of a fill, and exits 1 when any differ.
     admin mission-rewards [--apply] gives the items and the trophy of the event missions (docs/server.md#missions) that an account completed before the server gave them, once each (a restored completion is skipped); a mission completed since is already recorded and gets nothing more. Without --apply it only lists them.
     admin sales lists the store sales of settings.json (docs/server.md#store-sales): each sale, then its current and its next period with the items (and bundles) on sale in it and what each costs then, so the picks of a random sale can be read before it starts. Nothing is written.
     admin referral list [--account <id or handle>] lists the recruiters with their code, their recruits (hours and hunterscore since the entry of 'referral' in settings.json, and the state: waiting, qualified over the weekly cap, paid, dropped) and the tiers and Discord milestones reached (docs/server.md#referrals); with --account, that account as recruiter and as recruit. Nothing is written.
@@ -35,8 +39,8 @@ const string AdminUsage = """
     admin backfill-lodges [--apply] [--account <id or handle>] gives a lodge that is listed but has no contents the contents its account's restored lodge_contents save holds:
     it prints one line per account and lodge (would add / added, N slots); a lodge that has contents is never touched, a second run adds nothing, and without --apply nothing is written.
     admin renumber-lodge [--apply] [--account <id or handle>] (#1337) gives the lodges the server granted before new lodges took ids from one global counter (from 10000000) a number from that counter: a lodge the account holds below 10000000 that is in none of its originals (the zips and archived profiles of its restore history) is moved, with both lodge rows, the lodge_id of its stored trophies and its key in the saved lodge_contents.
-    Without --apply it is the list: one JSON line per lodge (account, lodge, newId, rows, trophies, contents) and a total line (total, skipped, applied); it opens an existing database of this schema, takes no write lock and writes nothing; --apply changes each lodge in its own short transaction and prints its line after the commit; a second run lists nothing. Originals are never moved: an account whose restore history cannot be read completely is left alone with a {account, skipped} line, and the exit code is 1 when anything was skipped. Run it with nobody in a lodge and no restore or claim running (a running game saves a lodge to the id it loaded), after `backup` (docs/server.md#lodge-ids).
-    admin shot-names [--apply] [--account <id or handle>] (#1564) repairs the trophy shot names the game wrote through the ANSI file API (UTF-8 read as Windows-1252: `Ã‰lan` for `Élan`) in the kept files and in the imported gallery pictures, gives an imported picture the species its animal names in some language (the gallery shows it in the visitor's language), and gives a kept file that had no proposed kill the one it fits now.
+    Without --apply it is the list: one JSON line per lodge (account, lodge, newId, rows, trophies, contents) and a total line (total, skipped, applied); it opens an existing database of this schema, takes no write lock and writes nothing; --apply changes each lodge in its own short transaction and prints its line after the commit; a second run lists nothing. Originals are never moved: an account whose restore history cannot be read completely is left alone with a {account, skipped} line, and the exit code is 1 when anything was skipped. Run it with nobody in a lodge and no restore or claim running (a running game saves a lodge to the id it loaded), after `backup` (docs/server/lodges.md#lodge-ids).
+    admin shot-names [--apply] [--account <id or handle>] (#1564) repairs the trophy shot names the game wrote through the ANSI file API (UTF-8 read as Windows-1252, 1250, 1251 or 1254: `Ã‰lan` for `Élan`) in the kept files and in the imported gallery pictures, gives an imported picture the species its animal names in some language (the gallery shows it in the visitor's language), and gives a kept file that had no proposed kill the one it fits now.
     Without --apply it is the list: one JSON line per changed row (account, shot or photo, what it was and becomes) and a total line (shots, photos, skipped, applied); it opens an existing database of this schema, takes no write lock and writes nothing; --apply changes each row in one statement that holds only while the row is as listed; a second run lists nothing. It writes to stderr how many locale scripts, species and reserves it loaded from mirror_dir and warns when there are none. The exit code is 1 when a row was skipped (it changed meanwhile). Run it after `backup` (docs/server.md#local-trophy-shots).
     admin ammo-fit [--apply] [--account <id or handle>] lists the ammunition stacks that sit in an equipped ammunition slot beside a weapon the catalogue says they do not fit (one line per stack: account, slot, weapon, ammunition, stack) and a total line; with --apply it moves each stack, whole, to the lodge (nothing is lost, the player can equip it under a weapon it fits).
     admin used-up-stacks [--apply] [--account <id or handle>] lists the stacks of consumables (not ammunition, not the free items) that have 0 units left, in the lodge, a backpack or an equipped slot (one line per stack: account, slot, item, stack) and a total line; with --apply it deletes them (the game never loads such a row, and it reports each with quantity 0 at every connect).
@@ -56,7 +60,7 @@ const string AdminUsage = """
     admin mission-weapons <folder> writes the two audit tables of the weapons the mission objectives accept into the folder: mission-objectives.md (every objective, its weapon condition and the accepted weapons) and weapon-missions.md (every weapon and the objectives that accept it). A community server's catalogue only; the same catalogue gives the same bytes (docs/server.md#weapons-of-a-mission).
     admin ban <account: user id or handle | Steam id (17 digits)> [reason] [--with-ips] bans the Steam id for good (no sign-in with it, deleting the account does not lift it) and sets banned on its current account, if any. The reason is private to the operator (kept in banned_steam, never shown to the player). admin ban --list prints the bans in force (Steam id, time, reason). --with-ips also bans every address the account used in the stored window (an IPv6 address as its /64), as ban-ip does.
     admin unban <Steam id> lifts the ban of the Steam id and of its account; the ban stays on record, the review list shows it on a claim of that Steam id.
-    admin signout <account: user id or handle | Steam id (17 digits)> ends every cookie session (website, launcher) and every game token of the account, as the player's own "Sign out everywhere" does (docs/server.md#session-guard): a running game fails its next request. Nothing else is changed; the player signs in again with Steam.
+    admin signout <account: user id or handle | Steam id (17 digits)> ends every cookie session (website, launcher) and every game token of the account, as the player's own "Sign out everywhere" does (docs/server/sign-in.md#session-guard): a running game fails its next request. Nothing else is changed; the player signs in again with Steam.
     admin devices <account: user id or handle | Steam id (17 digits)> lists the account's cookie sessions (id, kind, browser or launcher version, language, first and last use) and the read counts of its last 14 days (day, reads, busiest minute).
     admin ban-ip <ip | cidr> [reason] bans an address or a range (docs/server.md#network-logs): an IPv4 address bans itself, an IPv6 address its /64, a range exactly that range; the sign-in, Start game and every request of the game with a token from it are refused as a banned Steam id's are, and a signed-in website request from it is signed out. The ban is also made a Cloudflare IP Access Rule when the settings have cloudflare_api_token and cloudflare_zone_id. A range with a private, loopback, link-local or shared address or a trusted_proxies entry in it is refused.
     admin ban-ip --list <ip | cidr> changes nothing (an existing database of this schema is opened as the dry runs do: nothing is created, migrated or purged): it prints the range a ban would hold, whether it may be banned and the accounts seen in it, to read before a ban. admin ban-ip --list prints each ban with its reason, time, the accounts seen on it and whether Cloudflare has its rule (a lifted ban whose rule could not be removed is listed as lifted); admin ban-ip --sync creates the missing rules and removes those of lifted bans. admin unban-ip <ip | cidr> lifts a ban and removes its rule.
@@ -70,14 +74,15 @@ const string AdminUsage = """
     admin avatars --from-game [--account <id or handle>] [--apply] (#1782) gives every account (or one) whose avatar is one of the game's list (the default included) and that took a look-at-self picture in game its newest one as its avatar: dry run without --apply (one line per account and the counts: nothing is created, migrated or written; accounts with their own picture, imported or other, keep it; banned or locked ones are left alone).
     admin avatar reset <account: id or handle> (#1782) sets the account back to the default listed avatar (its head and body stay) and removes its imported and in-game pictures and its look-at-self photos, so the backfill does not give them back: moderation of a picture.
     admin rescore [--account <id or handle>] [--kill <id>] [--apply] scores the stored harvests again with today's rules (every account, one, or with --kill, that account's one harvest) and prints one JSON line per harvest whose score changes:
-    {account, kill, species, oldScore, newScore, gmsPaid}, then a line per account that changed or would be paid. Without --apply it writes nothing; --kill needs --account (kill ids are per account). gm$ already paid are not taken back.
+    {account, kill, species, oldScore, newScore, gmsPaid, context, huntStored} (context: what the kill stored when it was made, null for a kill from before it was stored; huntStored: the hunt row had no event decision, so the kill was judged by the hunt its context stored: it is listed, also for a payment with no score change, and never written or paid, nor counted in the account's line), then a line per account that changed or would be paid. Without --apply it writes nothing; --kill needs --account (kill ids are per account). gm$ already paid are not taken back.
     admin ethics [--account <id or handle>] [--apply] judges every stored kill again by today's ammunition rule (a possessed animal: the event's silver only; a normal one: its species' list, no silver) and prints one JSON line per kill that changes or is reported, in account and kill order:
-    {account, kill, species, change, flag, reason, ammo, basis, coat, score, board, boardRows, top10, taxidermied, lodge, slot, photo, gms, ifNormal, ifPossessed}. change: disqualify (unethical with a stored score: it loses the score and its leaderboard rows),
+    {account, kill, species, change, flag, reason, ammo, basis, coat, score, board, boardRows, top10, taxidermied, lodge, slot, photo, gms, ifNormal, ifPossessed, huntStored, context}. context: what the kill stored when it was made (its verdict beside today's); huntStored: the hunt row had no event decision, so the kill was judged by the hunt its context stored: the line is listed and --apply never writes it. change: disqualify (unethical with a stored score: it loses the score and its leaderboard rows),
     unscored (made before the schema-41 step, unethical now and ethical by the rule it was judged by then, no score stored: nothing to change, listed on every run so the list is complete), requalify (ethical, no score: scored and paid as rescore does), flag (only flagged), unflag (its flag goes: the cause is gone).
     flag: kept (unethical and taxidermied or mounted in a lodge, which it keeps) or undecided (a kill of a hunt the server could not decide: it keeps the verdict it was made under, ifNormal and ifPossessed give the rule's two verdicts).
     reason: silver_on_normal | not_silver_on_possessed | not_permitted | undecided; basis: coat | species | hunt | undecided. board: it holds a leaderboard row now (boardRows of them, top10 in a top 10). gm$ already paid, taxidermies, lodge mounts and trophy shots stay.
     Then a total line. Without --apply the judging writes nothing and takes no lock (the start-up takes the short write transactions of every admin command); --apply writes each change in its own short transaction (players may hunt meanwhile). A second --apply changes nothing (it prints the unscored lines again).
     admin ethics list [--account <id or handle>] [--kind kept|undecided] [--reason <reason>] [--species <id>] [--since <ISO date>] prints the flagged kills (table unethical_kills), one JSON line each, and a total line.
+    admin kill <account: id or handle> <kill> (#1966) prints one JSON line with what the server stored of that kill: {account, kill, species, context, hits: [{event, context}], hunt: {id, event, sent, undecided, source, at}}: the kill's context, its hits (the rows its context names; for a kill with no context the rows of its harvest, null when another kill has the same harvest) with their contexts, and the event decision of the kill's own hunt with its source (connect, host, backfill) and time (null: unknown; hunt null when that hunt is gone). A context, or a copy's missing columns, reads null. It opens an existing database of this schema without migrating it and writes nothing; the start-up's diagnostics go to stderr.
     admin gallery-details [--account <id or handle>] sets the species, score and kill of every restored gallery picture (or of one account's), and restores the saved profile background and ribbon an account lacks, from the zips the server kept (restores/<account>/): nothing is fetched, added or removed;
     it prints one line per account: id, handle, pictures updated of pictures restored.
     A running hunt receives them with its next heartbeat (update 10 / update 15); otherwise the next connect carries them.
@@ -94,6 +99,7 @@ const string AdminUsage = """
     It prints one line per moved harvest (kill, species, from, to, gm$) and a total; the first harvest of an animal moves, a second one stays. Without --apply it only prints and writes nothing. Run it once, with the server stopped, after `backup`.
     admin missions-recheck [--account <id or handle>] is the dry run of what the server does at every start: each active mission's open harvest, clue and arrive objectives are checked again against the stored harvests, clues and places under today's rules. It prints one line per account and mission
     (the objectives that would be finished, and, when that completes the mission, the gm$ and em$ it pays), then a total. The start only finishes objectives (it never reopens one, and a finished one is never checked). The dry run writes nothing of its own: each account's check is rolled back, and with spawn_named_animals on the ids the new rules give named animals are worked out in memory (named_animals.json is not written). Loading the state still does the start's normal upkeep on state.db (purge of expired items, the start kit, hunterscore, the migrations), so run it on a copy of the data, with the server stopped. It needs the data folder's state.db and does not create it.
+    admin missions-backfill [--apply] [--account <id or handle>] is for the missions the operator's mission_rules.json marks `"finish_all": true` (#2054): each active such mission's open harvest, clue and arrive objectives are checked again against the stored events, and an event finishes EVERY open objective it meets (the server's start never does: it finishes the first one). It prints one line per account and mission (the objectives, and, when that completes the mission, its pay), one line per mission (objectives and accounts) and a total. Without --apply nothing is written; with --apply the same objectives are finished and paid as the start would, and a second run finds nothing. Run it with the server stopped, after `backup`, and first without --apply on a copy of the data.
     admin missions-audit [--hours N] [--account <id or handle>] [--discord] lists the mission objectives completed in the last N hours (default 24) that look suspicious, one line per objective
     (flag | mission | objective | handle | what met it), grouped by flag (borderline, unmet, rule changed, fast, shared, spike), then the counts. It writes nothing. --discord prints Markdown messages of at most
     2000 characters, separated by a line ---8<---, for a webhook, with one line for the count of `rule changed` instead of one per objective.
@@ -313,7 +319,7 @@ void Admin(string[] a)
         foreach (var r in loaded.Rescore(only, !apply, kill, scores))
         {
             foreach (var h in r.Harvests)
-                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { account = r.Account, kill = h.Kill, species = h.Species, oldScore = h.OldScore, newScore = h.NewScore, gmsPaid = h.GmsPaid }));
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { account = r.Account, kill = h.Kill, species = h.Species, oldScore = h.OldScore, newScore = h.NewScore, gmsPaid = h.GmsPaid, huntStored = h.HuntStored, context = h.Context }));
             if (r.Rescored > 0 || r.Paid > 0)
                 Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new { account = r.Account, rescored = r.Rescored, paid = r.Paid, gms = r.Gms, applied = apply }));
         }
@@ -434,25 +440,44 @@ void Admin(string[] a)
                 gms = j.Gms,
                 ifNormal = j.IfNormal,
                 ifPossessed = j.IfPossessed,
+                huntStored = j.HuntStored,
+                context = j.Context,
             }));
-        var lost = judged.Where(j => j.Change == "disqualify").ToList();
+        var written = judged.Where(j => !j.HuntStored).ToList();  // the totals are what --apply writes: a kill judged by its stored hunt is listed, counted only in huntStored
+        var lost = written.Where(j => j.Change == "disqualify").ToList();
         Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
         {
-            changes = Count(judged, j => j.Change),
-            flags = Count(judged, j => j.Flag),
+            changes = Count(written, j => j.Change),
+            flags = Count(written, j => j.Flag),
             reasons = Count(lost, j => j.Reason),
             lostScore = lost.Sum(j => j.Score),
             boards = lost.Count(j => j.Board),
             boardRows = lost.Sum(j => j.BoardRows),
             top10 = lost.Sum(j => j.Top10),
-            unscored = judged.Count(j => j.Change == "unscored"),
+            unscored = written.Count(j => j.Change == "unscored"),
             gmsKept = lost.Sum(j => j.Gms),
-            gmsPaid = judged.Where(j => j.Change == "requalify").Sum(j => j.Gms),
+            gmsPaid = written.Where(j => j.Change == "requalify").Sum(j => j.Gms),
             recountHunts = loaded.Recounted.Hunts,
             recountAccounts = loaded.Recounted.Accounts,
+            huntStored = judged.Count(j => j.HuntStored),
             applied = apply,
         }));
         Console.WriteLine(apply ? "applied (the boards of a running server show it at once)" : "dry run: nothing written; add --apply to write");
+        return;
+    }
+    if (a.Length > 0 && a[0] == "kill")
+    {
+        if (a.Length != 3 || !long.TryParse(a[2], out var killId)) { Die(AdminUsage); return; }
+        State? loaded;
+        var json = Console.Out;
+        Console.SetOut(Console.Error);  // the start-up's diagnostics (a refused settings block, an unknown sale) go to stderr: stdout is the one JSON line
+        try { loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created or migrated, and nothing is written
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        finally { Console.SetOut(json); }
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
+        if (AdminApi.ResolveAccount(loaded, a[1]) is not { } owner) { Die($"no account {a[1]}"); return; }
+        if (loaded.KillRead(owner, killId) is not { } read) { Die($"no kill {killId} of account {a[1]}"); return; }
+        Console.WriteLine(read.ToJsonString());
         return;
     }
     if (a.Length > 0 && a[0] == "gallery-details")
@@ -629,6 +654,93 @@ void Admin(string[] a)
         var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
         if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
         foreach (var line in loaded.EventPrizes(a.Contains("--apply"))) Console.WriteLine(line);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "competition-prizes")
+    {
+        if (a[1..].Any(x => x != "--apply")) Die(AdminUsage);
+        var applyPrizes = a.Contains("--apply");
+        State? loaded;
+        // the dry run is safe on the live database: nothing is created, migrated or filled (loading may write the missing bonus-period row the server itself would write), and it is read-only from the prize step on
+        try { loaded = applyPrizes ? Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false) : Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }
+        catch (InvalidOperationException e) { Die(e.Message); return; }
+        if (loaded == null) { Die("no connect sample in the install: nothing to give the prizes from"); return; }
+        if (!applyPrizes)
+        {
+            using (var con = loaded.Store.Open())
+                if (con.Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('competition_entries', 'competition_prizes', 'harvest_flags')") is not 3L)
+                {
+                    Die("the database has no competition tables yet: start the server once with this version (it creates and fills them), then run the dry run again");
+                    return;
+                }
+            loaded.Store.ReadOnly();
+        }
+        foreach (var line in loaded.CompetitionPrizes(applyPrizes)) Console.WriteLine(line);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "harvest-flags")
+    {
+        if (a[1..] is ["--dry-run"])
+        {
+            State? judge;
+            try { judge = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: true, upkeep: false, migrate: false); }  // an existing database of this schema: nothing is created, migrated or written
+            catch (InvalidOperationException e) { Die(e.Message); return; }
+            if (judge == null) { Die("no connect sample in the install: nothing to judge the harvests with"); return; }
+            judge.Store.ReadOnly();
+            foreach (var line in judge.HarvestFlagDryRun()) Console.WriteLine(line);
+            return;
+        }
+        if (a[1..] is not ([] or [("--clear" or "--void"), _, _])) { Die(AdminUsage); return; }
+        long flagKill = 0;
+        if (a.Length == 4 && !long.TryParse(a[3], out flagKill)) { Die(AdminUsage); return; }
+        Directory.CreateDirectory(settings.DataDir);
+        var flags = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (flags == null) { Die("no connect sample in the install: nothing to open the accounts with"); return; }
+        if (a.Length == 1)
+        {
+            foreach (var line in flags.HarvestFlagList()) Console.WriteLine(line);
+            return;
+        }
+        var (decided, flagLine) = flags.HarvestFlagDecide(a[2], flagKill, a[1] == "--clear");
+        if (!decided) { Die(flagLine); return; }
+        Console.WriteLine(flagLine);
+        return;
+    }
+    if (a is ["competition-void", var voidCompetition, var voidWho, .. var voidRest])
+    {
+        long? voidKill = null;
+        if (voidRest is ["--kill", var killText, ..])
+        {
+            if (!long.TryParse(killText, out var k) || k <= 0) { Die(AdminUsage); return; }
+            (voidKill, voidRest) = (k, voidRest[2..]);
+        }
+        if (!long.TryParse(voidCompetition, out var competitionId)) { Die(AdminUsage); return; }
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to open the accounts with"); return; }
+        var (voided, voidLine) = loaded.CompetitionVoid(competitionId, voidWho, voidKill, string.Join(' ', voidRest));
+        if (!voided) { Die(voidLine); return; }
+        Console.WriteLine(voidLine);
+        return;
+    }
+    if (a is ["competition-check", var checkDb])
+    {
+        if (!File.Exists(checkDb)) { Die($"no database at {checkDb}"); return; }
+        var scratch = Directory.CreateTempSubdirectory("competition-check").FullName;
+        var different = 0;
+        try
+        {
+            File.Copy(checkDb, Path.Combine(scratch, "state.db"));
+            var loaded = Replay.LoadState(settings.Cfg, scratch, upkeep: false);
+            if (loaded == null) { Console.Error.WriteLine("no connect sample in the install: nothing to open the copy with"); different = 1; }
+            else different = CompetitionCheck.Run(loaded, Console.Out);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(scratch, true);
+        }
+        if (different != 0) CliHooks.Exit(1);
         return;
     }
     if (a.Length > 0 && a[0] == "mission-rewards")
@@ -943,6 +1055,19 @@ void Admin(string[] a)
         long? only = null;
         if (a.Length == 3 && (only = AdminApi.ResolveAccount(loaded, a[2])) is null) Die($"no account {a[2]}");
         foreach (var line in loaded.RecheckMissions(only)) Console.WriteLine(line);
+        return;
+    }
+    if (a.Length > 0 && a[0] == "missions-backfill")
+    {
+        var apply = a.Contains("--apply");
+        var rest = a[1..].Where(x => x != "--apply").ToArray();
+        if (rest is not ([] or ["--account", _])) Die(AdminUsage);
+        if (!File.Exists(Path.Combine(settings.DataDir, "state.db"))) { Die($"no state.db in {settings.DataDir}: nothing to check"); return; }
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, readOnly: !apply, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the accounts from"); return; }
+        long? only = null;
+        if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
+        foreach (var line in loaded.RecheckMissions(only, backfill: true, apply: apply)) Console.WriteLine(line);
         return;
     }
     if (a.Length > 0 && a[0] == "missions-audit")
@@ -1497,6 +1622,8 @@ async Task Serve()
     }
     if (state?.OverriddenObjectives is > 0 and var overrides)
         Console.WriteLine($"missions: {overrides} objective rules from {State.MissionRulesFile}");
+    if (state?.FinishAllMissions is { Length: > 0 } finishAll)
+        Console.WriteLine($"missions: finish_all on {string.Join(", ", finishAll)}");
     if (state is not null && (bool?)settings.Cfg["offline_mode"] == false)  // a community server
     {
         state.BackfillLodges();  // the lodges its accounts' lodge items lack
@@ -1506,7 +1633,8 @@ async Task Serve()
     var certs = new List<X509Certificate2>();
     try
     {
-        var app = ServerApp.Build(new ServerOptions(new Replay.Game(settings.Cfg, state, settings.MirrorDir) { PageTexts = PageTexts.Load((string)settings.Cfg["page_texts_dir"]!, Console.Out) }, settings.DataDir,
+        var game = new Replay.Game(settings.Cfg, state, settings.MirrorDir) { PageTexts = PageTexts.Load((string)settings.Cfg["page_texts_dir"]!, Console.Out) };
+        var app = ServerApp.Build(new ServerOptions(game, settings.DataDir,
             Console: true, settings.TrustedProxies, settings.HostHeader, settings.MaxBodyBytes,
             AdminListeners: settings.AdminListeners, WebsitePeers: settings.WebsitePeers), k =>
         {
@@ -1531,7 +1659,7 @@ async Task Serve()
         {
             // LiveReferrals stays off until the start passes have decided and run
             state.SettingsStart = settings.Raw!.ToJsonString();  // with the bonuses in force at a decision, the settings version a kill records
-            var bonuses = new GmBonusWatch(state, settingsFile, settings.Cfg["harvest_gm_bonus"], settings.Cfg["store_sales"], settings.Cfg["referral"], (string?)settings.Cfg["game_direct_host"], settings.Cfg["mission_reward_bonus"], settings.Cfg["bug_bounty"]);
+            var bonuses = new GmBonusWatch(state, settingsFile, settings, game) { Alert = text => Alerts.Review(game.Cfg, text) };  // every setting again within 5 s of a change of the file (docs/server.md#settings-reload)
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(() => bonuses.Run(app.Lifetime.ApplicationStopping)));
         }
         await app.StartAsync();

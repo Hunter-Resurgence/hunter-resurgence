@@ -108,6 +108,7 @@ public class HarvestScoreTests : StateTestBase
     [InlineData(18, 83, "Midnight"), InlineData(18, 84, "Nordic"), InlineData(18, 85, "Frost"), InlineData(18, 86, "Royal")]
     [InlineData(14, 87, "Hearth"), InlineData(14, 88, "Evergreen"), InlineData(14, 89, "Solstice")]
     [InlineData(18, 90, "Clarice"), InlineData(8, 92, "Rime"), InlineData(11, 94, "Snowy Spruce")]
+    [InlineData(18, 96, "Albino Red-Nose"), InlineData(14, 98, "Grey Hearth"), InlineData(14, 108, "Albino Evergreen")]
     public void AKillInACommunityCoatIsScoredPaidNamedAndMounted(int species, int coat, string name)
     {
         var (usual, _) = Harvest(species, 0, individual: 1);

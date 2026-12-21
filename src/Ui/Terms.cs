@@ -23,7 +23,7 @@ public static class Terms
     });
 
     /// <summary>The term of an old id, <paramref name="english"/> when the language has none.</summary>
-    public static string Term(this IStringLocalizer l, string kind, int id, string english) => l[$"Term.{kind}.{id}"] is { ResourceNotFound: false } s ? s.Value : english;
+    public static string Term(this IStringLocalizer l, string kind, long id, string english) => l[$"Term.{kind}.{id}"] is { ResourceNotFound: false } s ? s.Value : english;
 
     /// <summary>The term for an English text, the text itself when it is not a known term.</summary>
     public static string Term(this IStringLocalizer l, string english) => ByEnglish.Value.TryGetValue(english, out var key) ? l[key].Value : english;

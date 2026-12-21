@@ -6,8 +6,8 @@ use stubs::{Asm, COATS, FACTOR_DATA, FACTORS, PAIRS, WHITE_AT, WHITE_EXPECT};
 /// A species of the content folder that is built on one of the game's own (its model, antlers and scoring are that species') is not that species for the game: the places that test for the game's own id send any other id down the generic path (the
 /// antler skeleton of another class whose tines never match, the generic antler colours, another circumference rule, the estimate of another species, no skull price for a male, no migration while unspawned, the wariness of another species). At each
 /// place the compare and its conditional jump are replaced by a jump to a stub in a new page; the stub compares with the game's own id and every kin id and goes where the game would go for its own, or on the original way. One place leaves the compared
-/// register to a path that counts on it being the game's own id, so the stub sets it first (the pin); one writes the colour white for the kin ids (the look). Species built on the moose and the roe deer also get the places where ids from data are compared
-/// (caller and scent areas, greeting calls, the dog's tracking list), the moose's white antlers (the darkening factors are two values in the page, 0 for the kin) and the roe's replace-texture flag for one coat.
+/// register to a path that counts on it being the game's own id, so the stub sets it first (the pin); one writes the colour white for the kin ids (the look). Every kin also gets the places where ids from data are compared
+/// (caller and scent areas, greeting calls, the dog's tracking list); the moose's kin get white antlers (the darkening factors are two values in the page, 0 for the kin) and the roe's the replace-texture flag for one coat.
 /// The kin ids are ids the species fixes (`species_slots`) made room for: this applies only after them. Every place is checked before anything is written; the page first, the places last; on any other exe or any other value nothing is written.
 #[derive(Debug, Clone, Copy)]
 pub struct SpeciesKin {
@@ -29,6 +29,8 @@ pub struct Record {
     pub white: bool,
     /// The kin's replace-texture flag follows the coat of the roe's heavy look.
     pub coat: bool,
+    /// The population setup sends the game's own unspawned animals to migrate by comparing their type with the species' name (the reindeer).
+    pub named: bool,
 }
 
 /// What the own-id way needs before it, if anything.
@@ -144,9 +146,10 @@ const REINDEER: Record = Record {
         ),
     ],
     call: None,
-    pairs: false,
+    pairs: true,
     white: false,
     coat: false,
+    named: true,
 };
 
 const MOOSE: Record = Record {
@@ -167,6 +170,7 @@ const MOOSE: Record = Record {
     pairs: true,
     white: true,
     coat: false,
+    named: false,
 };
 
 const ROE: Record = Record {
@@ -248,14 +252,20 @@ const ROE: Record = Record {
     pairs: true,
     white: false,
     coat: true,
+    named: false,
 };
 
 /// Where the game files the antler features of each species when it loads them: the shipped code takes the species' key from its type file, which a species built on the moose or the roe deer keeps at its base's, so its
 /// antlers replaced the base's and its own id had no antler maker (the game crashes on the first such bull or buck). The key is the species' own id instead, the same value for every game species. Written whenever a species
-/// with places that compare ids from data is applied (the reindeer's species then also files its features under its own id, which changes nothing for it).
+/// with places that compare ids from data is applied, so for every kin (the reindeer's type file already holds its own id: nothing changes for it).
 const FEATURE_AT: u32 = 2560714;
 const FEATURE_EXPECT: &str = "8B 44 24 20 8B 68 04";
 const FEATURE_NEW: &str = "8B 44 24 20 8B 28 4D";
+
+/// Where the population setup compares the type with the reindeer's name to send its unspawned animals to migrate: `cmp edx, [eax]; sete bl`, and where it goes on.
+const MIGRATE_AT: u32 = 2553240;
+const MIGRATE_EXPECT: &str = "3B 10 0F 94 C3";
+const MIGRATE_BACK: u32 = 2553245;
 
 /// What `plan` gives: the page's bytes, the places to check (offsets from the image and the bytes) and the places to write, in order.
 struct Plan {
@@ -339,6 +349,11 @@ impl SpeciesKin {
                     stubs::coat(a, image, c, r.kin)
                 });
             }
+        }
+        if let Some(r) = self.records.iter().find(|r| r.named) {
+            place(&mut plan, &mut a, image, MIGRATE_AT, MIGRATE_EXPECT, &|a| {
+                stubs::named(a, image, r.kin, MIGRATE_BACK)
+            });
         }
         if !pairs.is_empty() {
             plan.checks
@@ -565,13 +580,57 @@ mod tests {
     }
 
     #[test]
+    fn the_migration_compare_sets_bl_for_the_reindeer_and_each_kin_and_goes_on_after_the_shipped_sete()
+     {
+        let mut g = game(&only(&[REINDEER]), IMAGE);
+        assert_eq!(Ok(()), only(&[REINDEER]).apply(&mut g, true));
+        let (_, jump) = g
+            .writes
+            .iter()
+            .find(|(a, _)| *a == IMAGE + MIGRATE_AT)
+            .unwrap();
+        let stub = jump_target(IMAGE + MIGRATE_AT, jump);
+        let page = &g.writes[0];
+        let code = &page.1[(stub - page.0) as usize..][..17];
+        // cmp edx,[eax]; je L; cmp edx,63 (62's R0); je L; L: sete bl; jmp back
+        assert_eq!("3B10740583FA3F74000F94C3", hex(&code[..12]));
+        assert_eq!(IMAGE + MIGRATE_BACK, jump_target(stub + 12, &code[12..17]));
+    }
+
+    /// The other tests build their image from the checks, so a place at a wrong offset passes them all; the game's own bytes at
+    /// every place (read once from the exe at its own base, never generated from this code) catch it.
+    #[test]
+    fn every_place_holds_its_expected_bytes_in_the_games_exe() {
+        #[derive(Deserialize)]
+        struct Exe {
+            base: u32,
+            places: Vec<(u32, String)>,
+        }
+        let exe: Exe = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests_data/vectors/species_kin_exe.json"
+        )))
+        .unwrap();
+        let places = KNOWN.places(exe.base);
+        assert_eq!(places.len(), exe.places.len());
+        for (at, bytes) in places {
+            let (_, recorded) = exe
+                .places
+                .iter()
+                .find(|(a, _)| *a == at)
+                .unwrap_or_else(|| panic!("no exe bytes recorded at {at}"));
+            assert_eq!(*recorded, hex(&bytes), "place {at}");
+        }
+    }
+
+    #[test]
     fn no_two_places_overlap() {
         let mut places = KNOWN.places(IMAGE);
         places.sort_by_key(|(at, _)| *at);
         for w in places.windows(2) {
             assert!(w[0].0 as usize + w[0].1.len() <= w[1].0 as usize, "{w:?}");
         }
-        assert_eq!(26, places.len());
+        assert_eq!(27, places.len());
     }
 
     #[test]
@@ -628,8 +687,7 @@ mod tests {
     }
 
     #[test]
-    fn only_the_moose_and_the_roe_get_the_places_that_compare_ids_from_data_and_only_the_moose_a_writable_page()
-     {
+    fn every_kin_gets_the_places_that_compare_ids_from_data_and_only_the_moose_a_writable_page() {
         let mut moose = game(&only(&[MOOSE]), IMAGE);
         assert_eq!(Ok(()), only(&[MOOSE]).apply(&mut moose, true));
         assert!(moose.last_writable);
@@ -645,27 +703,29 @@ mod tests {
         let mut reindeer = game(&only(&[REINDEER]), IMAGE);
         assert_eq!(Ok(()), only(&[REINDEER]).apply(&mut reindeer, true));
         assert!(!reindeer.last_writable);
-        // the reindeer: its six places and the page; no data-keyed place, no colour, no coat
-        assert_eq!(7, reindeer.writes.len());
-        for p in &PAIRS {
-            for g in [&moose, &roe] {
-                assert!(g.writes.iter().any(|(a, _)| *a == IMAGE + p.at));
-            }
-            assert!(reindeer.writes.iter().all(|(a, _)| *a != IMAGE + p.at));
-        }
-        assert!(roe.writes.iter().any(|(a, _)| *a == IMAGE + COATS[0].at));
-        assert!(moose.writes.iter().all(|(a, _)| *a != IMAGE + COATS[0].at));
-        assert!(roe.writes.iter().all(|(a, _)| *a != IMAGE + WHITE_AT));
-        // the moose's and the roe's kin file their antler features under their own id; the reindeer's need not
-        for g in [&moose, &roe] {
-            assert!(g.writes.contains(&(IMAGE + FEATURE_AT, h(FEATURE_NEW))));
-        }
+        // the reindeer: its six places, the three data-keyed places, the migration's name compare, the features' place and the page; no colour, no coat
+        assert_eq!(12, reindeer.writes.len());
         assert!(
             reindeer
                 .writes
                 .iter()
-                .all(|(a, _)| *a != IMAGE + FEATURE_AT)
+                .any(|(a, _)| *a == IMAGE + MIGRATE_AT)
         );
+        for g in [&moose, &roe] {
+            assert!(g.writes.iter().all(|(a, _)| *a != IMAGE + MIGRATE_AT));
+        }
+        for p in &PAIRS {
+            for g in [&moose, &roe, &reindeer] {
+                assert!(g.writes.iter().any(|(a, _)| *a == IMAGE + p.at));
+            }
+        }
+        assert!(roe.writes.iter().any(|(a, _)| *a == IMAGE + COATS[0].at));
+        assert!(moose.writes.iter().all(|(a, _)| *a != IMAGE + COATS[0].at));
+        assert!(roe.writes.iter().all(|(a, _)| *a != IMAGE + WHITE_AT));
+        // every kin files its antler features under its own id (the reindeer's type file already holds its own id, so nothing changes for it)
+        for g in [&moose, &roe, &reindeer] {
+            assert!(g.writes.contains(&(IMAGE + FEATURE_AT, h(FEATURE_NEW))));
+        }
     }
 
     #[test]
