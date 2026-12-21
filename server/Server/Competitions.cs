@@ -353,7 +353,7 @@ public sealed partial class State
         }
         catch
         {
-            competitions = previous;  // the fill was rolled back: the table and the list in force stay the previous ones, as the watcher's log says
+            competitions = previous;  // the fill was rolled back and its mark cleared, so the next read of the definitions fills the table again; the table and the list in force stay the previous ones, as the watcher's log says
             throw;
         }
         CompetitionsJson = cfg?.ToJsonString();
@@ -399,8 +399,8 @@ public sealed partial class State
             _ => null,
         };
 
-    /// <summary>`competition_entries` filled again from every account's harvests under the definitions in force, in one transaction (it holds the write lock for that time), when its fingerprint differs from the one it was filled
-    /// under, or always with <paramref name="force"/>. Returns the milliseconds it took, null when nothing changed; logs one line.</summary>
+    /// <summary>`competition_entries` filled again from every account's harvests under the definitions in force, outside the write lock and swapped in by one short transaction (<see cref="Aggregates.FillSwapped"/>), when its fingerprint differs from the one it was filled
+    /// under, or always with <paramref name="force"/>. Returns the milliseconds it took, null when nothing changed or another refill took over; logs it.</summary>
     public long? FillCompetitions(bool force)
     {
         using var con = Store.Open();
@@ -408,9 +408,8 @@ public sealed partial class State
         if (!force && con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table) is string mark && mark == fingerprint)
             return null;
         var timer = Stopwatch.StartNew();
-        con.Begin();
-        Aggregates.Fill(con, CompetitionEntriesTable.Instance, fingerprint);
-        con.Commit();
+        if (Aggregates.FillSwapped(Store, CompetitionEntriesTable.Instance, fingerprint, log: Competitions.Count > 0) is null)  // emptying the table of a server without competitions is not worth a line
+            return null;  // another refill took over
         if (Competitions.Count > 0)  // emptying the table of a server without competitions is not worth a line
             Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
         return timer.ElapsedMilliseconds;

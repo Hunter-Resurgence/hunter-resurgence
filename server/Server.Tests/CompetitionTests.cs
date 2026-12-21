@@ -1,3 +1,4 @@
+using System.Runtime.Loader;
 using System.Text.Json.Nodes;
 using Resurgence.Server;
 using static Resurgence.Server.Tests.Fixtures;
@@ -36,11 +37,12 @@ public class CompetitionTests : StateTestBase
 
     /// <summary>A harvest of this server stored as State.StoreHarvest stores it: the shot (`cm` away with `weapon`), the kill and the page, then the aggregates (unless not `counted`). Returns the kill id.</summary>
     long Kill(long account, double score = 100, long? at = null, long species = Reindeer, long? client = null, long coat = 0, long gender = 0, long reserve = Hemmeldal, long grams = 100000, long cm = 5000,
-              long weapon = Rifle, bool counted = true)
+              long weapon = Rifle, bool counted = true, Action? beforeCommit = null)
     {
         var kill = ++kills;
         var e3 = $$"""{"event": 3, "individual": {{kill}}, "extended_species": {{species}}}""";
         using var con = state.Store.Open(account);
+        if (beforeCommit is not null) con.Begin();
         con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 1, ?)", $$"""{"event": 1, "individual": {{kill}}, "distance_cms": {{cm}}, "weapon_id": {{weapon}}, "ammunition_id": 52}""");
         con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 3, ?)", e3);
         con.Exec("INSERT INTO kills (account_id, kill_id, individual, species, harvest) VALUES ($a, ?, ?, ?, ?)", kill, kill, species, e3);
@@ -52,6 +54,11 @@ public class CompetitionTests : StateTestBase
         con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, ?, ?)", kill, page.ToJsonString());
         if (counted)
             Aggregates.OnHarvest(con, kill);
+        if (beforeCommit is not null)
+        {
+            beforeCommit();
+            con.Commit();
+        }
         return kill;
     }
 
@@ -212,6 +219,171 @@ public class CompetitionTests : StateTestBase
         Assert.Contains("1 rows recounted, 1 in competition_entries, 0 differ", output.ToString());
     }
 
+    /// <summary>An aggregate whose rebuilds wait, to hold a refill open: every rebuild waits for <c>go</c> once done, and <c>started</c> is set when the first one is (#2055).</summary>
+    sealed class SlowFill(IAggregate inner, ManualResetEventSlim started, ManualResetEventSlim go) : IAggregate
+    {
+        public string Table => inner.Table;
+        public string Schema => inner.Schema;
+        public string? Fingerprint(Db con) => inner.Fingerprint(con);
+        public void OnHarvest(Db con, long kill) => inner.OnHarvest(con, kill);
+        public int InTheSwap;  // rebuilds made after the temporary table is gone: the ones under the write lock
+
+        public void Rebuild(Db con)
+        {
+            inner.Rebuild(con);
+            if (con.Scalar("SELECT COUNT(*) FROM temp.sqlite_master WHERE name = ?", Table) is 0L)
+                InTheSwap++;
+            started.Set();  // after the first rebuild, so the build's snapshot is taken
+            go.Wait();
+        }
+    }
+
+    [Fact]
+    public void TestARefillSlowedDuringTheStartPassesFailsNoRequestStopsNoPassAndKeepsTheKillMadeMeanwhile()
+    {
+        state = New();
+        Kill(A, 100);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        using var started = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
+        Assert.True(started.Wait(10_000));
+        Kill(B, 50);  // a harvest's own transaction, while the refill is building
+        state.RecountHunterscores();  // a start pass writes each account, and none waits for the refill
+        go.Set();
+        Assert.True(fill.Wait(30_000));
+        Assert.Equal("alpha:100 bravo:50", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestAHarvestOpenWhenTheRefillStartsIsNotLost()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        using var open = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim(true);
+        var harvest = Task.Run(() => Kill(A, 100, beforeCommit: () => { open.Set(); release.Wait(); }));
+        Assert.True(open.Wait(10_000));
+        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, new(), go), "forced"));
+        Thread.Sleep(300);  // the refill is waiting for the harvest's transaction
+        release.Set();
+        Assert.True(Task.WhenAll(harvest, fill).Wait(30_000));
+        Assert.Equal("alpha:100", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestAFailedSwapClearsTheMarkSoTheNextReadRefillsTheTable()
+    {
+        state = New();
+        Kill(A, 100);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        using (var con = state.Store.Open())
+            con.Exec("ALTER TABLE competition_voids RENAME TO voids_away");
+        Assert.ThrowsAny<Exception>(() => Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""), Def(1_000_002, """{"species": 18, "metric": "score"}""", "Second Cup")));
+        using (var con = state.Store.Open())
+        {
+            Assert.Null(con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'competition_entries'"));
+            con.Exec("ALTER TABLE voids_away RENAME TO competition_voids");
+        }
+        Kill(B, 50, counted: false);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));  // the settings are reverted: the table still has no mark, so it is filled again
+        Assert.Equal("alpha:100 bravo:50", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestAPassStepIsDoneAgainOnADatabaseLockedAndAnotherErrorStopsIt()
+    {
+        var runs = 0;
+        StartPasses.Retry(() => { if (++runs == 1) throw new Microsoft.Data.Sqlite.SqliteException("database is locked", 5); });
+        Assert.Equal(2, runs);
+        Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => StartPasses.Retry(() => throw new Microsoft.Data.Sqlite.SqliteException("constraint", 19)));
+    }
+
+    [Fact]
+    public void TestManyAccountsHarvestingDuringTheBuildAreAllInTheTableAfterTheSwap()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        for (var i = 0; i < 40; i++)
+            state.CreateAccount(100 + i, "h" + i);
+        using var started = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var slow = new SlowFill(CompetitionEntriesTable.Instance, started, go);
+        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, slow, "forced"));
+        Assert.True(started.Wait(10_000));
+        for (var i = 0; i < 40; i++)
+            Kill(100 + i, 10 + i);  // more accounts than the swap's own catch-up takes
+        go.Set();
+        Assert.True(fill.Wait(30_000));
+        Assert.Equal(0, slow.InTheSwap);  // a round outside the lock took all 40
+        using var con = state.Store.Open();
+        Assert.Equal(40L, con.Scalar("SELECT COUNT(*) FROM competition_entries"));
+    }
+
+    [Fact]
+    public void TestAVoidAndADeletionByAnotherProcessDuringTheBuildSurviveTheSwap()
+    {
+        state = New();
+        var voided = Kill(A, 100);
+        Kill(B, 50);
+        Kill(C, 40);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        using var started = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
+        Assert.True(started.Wait(10_000));  // the build holds its snapshot, with all three kills
+        AnotherProcess(A, $"INSERT INTO competition_voids (competition, account_id, kill, reason, ts) VALUES (1000001, $a, {voided}, 'test', 0)");
+        AnotherProcess(B, "DELETE FROM accounts WHERE id = $a");
+        go.Set();
+        Assert.True(fill.Wait(30_000));
+        using var con = state.Store.Open();
+        Assert.Equal($"{C}", string.Join(",", con.Rows("SELECT account_id FROM competition_entries").Select(r => (long)r[0])));
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM aggregate_touched"));
+    }
+
+    /// <summary>What an admin command run beside the server does: <paramref name="sql"/> and the account's rebuild in one transaction, by a second copy of the server assembly, which shares no static with this one, only the database.</summary>
+    void AnotherProcess(long account, string sql)
+    {
+        var context = new AssemblyLoadContext("another process", isCollectible: true);
+        var server = context.LoadFromAssemblyPath(typeof(Store).Assembly.Location);
+        var store = Activator.CreateInstance(server.GetType(typeof(Store).FullName!)!, Db, null, false, false)!;
+        var open = store.GetType().GetMethod("Open")!;
+        using var con = (IDisposable)open.Invoke(store, [(long?)account])!;
+        var db = con.GetType();
+        db.GetMethod("Begin", [typeof(string), typeof(string)])!.Invoke(con, ["test", "test"]);
+        db.GetMethod("Exec")!.Invoke(con, [sql, Array.Empty<object>()]);
+        server.GetType(typeof(Aggregates).FullName!)!.GetMethod("Rebuild")!.Invoke(null, [con, account]);
+        db.GetMethod("Commit")!.Invoke(con, null);
+        context.Unload();
+    }
+
+    [Fact]
+    public void TestTheNextStartClearsWhatAnEventCountsRefillLeftWhenTheServerWasKilled()
+    {
+        state = New();
+        using var con = state.Store.Open();
+        con.Exec("DELETE FROM aggregate_marks WHERE name = 'event_counts'");
+        con.Exec("INSERT INTO aggregate_touched (aggregate, account_id, fill) VALUES ('event_counts', 0, 1), ('event_counts', 12345, NULL)");
+        con.Begin();
+        Aggregates.Migrate(con);  // the next start's schema step fills the table, which has no mark
+        con.Commit();
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM aggregate_touched"));
+    }
+
+    [Fact]
+    public void TestAFillThatFollowsOneThatDiedClearsWhatItLeft()
+    {
+        state = New();
+        Kill(A, 100);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        using var con = state.Store.Open();
+        con.Exec("INSERT INTO aggregate_touched (aggregate, account_id, fill) VALUES ('competition_entries', 0, 1), ('competition_entries', 12345, NULL)");
+        state.FillCompetitions(true);
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM aggregate_touched"));
+        Assert.Equal("alpha:100", Board(1_000_001));
+    }
+
     [Fact]
     public void TestAKillMadeBeforeTheDefinitionCountsOnceItIsReadAndAChangeOrRemovalRefillsTheBoard()
     {
@@ -265,6 +437,10 @@ public class CompetitionTests : StateTestBase
         Assert.Equal("alpha:100", Board(1_000_001));  // the fill was rolled back
         using (var con = state.Store.Open())
             con.Exec("ALTER TABLE voids_away RENAME TO competition_voids");
+        Kill(B, 50, counted: false);
+        Write($$"""{"competitions": [{{Def(1_000_001, """{"species": 18, "metric": "score"}""")}}]}""");  // the edit is taken back: the table, which lost its mark, is filled again
+        watch.Check();
+        Assert.Equal("alpha:100 bravo:50", Board(1_000_001));
         Write("{}");
         watch.Check();
         Assert.Empty(state.Competitions);

@@ -156,7 +156,12 @@ public sealed class GmBonusWatch(State state, string file, Settings? loaded = nu
         {
             var node = cfg[key];
             if (node?.ToJsonString() == inForce) return;  // else another setting changed
-            load(node);
+            try { load(node); }
+            catch (Exception e) when (e is not InvalidDataException)
+            {
+                inForce = "failed";  // the load stopped part way (a refill): the next look loads the file's value again, also when the edit is taken back
+                throw;
+            }
             inForce = node?.ToJsonString();
             Log(said?.Invoke(node) ?? $"{key}: {(node as JsonArray)?.Count ?? (node is null ? 0 : 1)} read from {file}");
         }
