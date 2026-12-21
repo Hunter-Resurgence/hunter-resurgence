@@ -94,14 +94,14 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
         return d;
     }
 
-    /// <summary>Whose ramp the display holds: exact matches decide first (a ramp near the original can still be exactly ours, as at slider 51); only a ramp that matches neither exactly may be a driver's rounded copy,
-    /// and it is ours when it is at least as close to what the launcher installed (or was about to install) as to the original.</summary>
+    /// <summary>Whose ramp the display holds: exact matches decide first (a ramp near the original can still be exactly ours, as at slider 51). <paramref name="applied"/> was read from the display, so it counts only exactly;
+    /// <paramref name="pending"/> was never read back, so a driver's rounded copy of it counts too, when it is at least as close to it as to the original.</summary>
     static Owner Classify(ushort[] now, ushort[] original, ushort[]? applied, ushort[]? pending)
     {
         var o = Dist(now, original);
-        var u = Math.Min(Dist(now, applied), Dist(now, pending));
+        var u = Dist(now, pending);
         if (o == 0) return Owner.Original;
-        if (u == 0) return Owner.Ours;
+        if (u == 0 || Dist(now, applied) == 0) return Owner.Ours;
         if (Math.Min(o, u) > Tolerance) return Owner.Foreign;
         return u <= o ? Owner.Ours : Owner.Original;
     }
@@ -329,7 +329,8 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
 
     async Task RetryAsync(int mine, TimeSpan step, TimeSpan? after)
     {
-        for (var until = DateTime.UtcNow + (after ?? AfterExit); Retry(mine) && DateTime.UtcNow < until;) await Task.Delay(step);
+        // no caller needs its own thread back: the launcher's start calls this on the window's thread
+        for (var until = DateTime.UtcNow + (after ?? AfterExit); Retry(mine) && DateTime.UtcNow < until;) await Task.Delay(step).ConfigureAwait(false);
     }
 
     public static readonly IDisplayRamp Win32 = new Win32Ramp();

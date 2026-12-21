@@ -582,6 +582,21 @@ public sealed class GammaTests : IDisposable
     }
 
     [Fact]
+    public void AResetToLinearOnACalibratedDisplayIsNotTakenForASliderNearTheMiddle()
+    {
+        display.Ramps["D1"] = Gamma.Ramp(80); // the display's colour profile
+        var linear = Gamma.Ramp(50);
+        gamma.Tick(7, true, 51); // within the rounding tolerance of linear
+        display.Ramps["D1"] = [.. linear];
+        var calls = display.SetCalls;
+        gamma.Tick(7, true, 51);
+        gamma.Restore();
+        Assert.Equal(calls, display.SetCalls);
+        Assert.Equal(linear, display.Ramps["D1"]);
+        Assert.Null(Rec(prefs));
+    }
+
+    [Fact]
     public void TheLogSaysWhenARampIsSetAndWhenItIsPutBack()
     {
         var log = new LogLines();
