@@ -314,4 +314,60 @@ public class NoHeartbeatCloseTests : StateTestBase
         Assert.Equal(2, Hunts().Count);  // a new hunt: the empty one stays closed
         Assert.Equal(start, Hunts()[0].End);
     }
+
+    /// <summary>A hunt whose last heartbeat is 10 minutes old when the server becomes ready (#2114): open for a full timeout after it, continued by a heartbeat in it, closed at its last heartbeat after it; every reader agrees.</summary>
+    [Fact]
+    public void TestTheServersDowntimeIsNoSilence()
+    {
+        state.ConnectReply(B);
+        state.HeartbeatReply(B, Events());
+        var seen = Hunts()[0].Seen!.Value;
+        now = seen + 600;
+        state.MarkReady();
+        state.CloseStaleHunts();
+        Assert.Null(Hunts()[0].End);
+        Assert.NotNull(state.RenameBlock(B));  // still in the hunt for the rename refusal
+        now += State.HEARTBEAT_TIMEOUT - 1;
+        state.CloseStaleHunts();
+        Assert.Null(Hunts()[0].End);
+        Kill(7);  // a heartbeat with a kill continues the hunt: no new hunt, the kill is credited to it
+        Assert.Single(Hunts());
+        Assert.Equal(1L, Stored());  // the kill counts at once, on the same open hunt
+        now += State.HEARTBEAT_TIMEOUT - 1;
+        state.CloseStaleHunts();
+        Assert.Null(Hunts()[0].End);
+        now += 2;  // the server stayed up: the usual timeout from that heartbeat
+        state.CloseStaleHunts();
+        Assert.Equal(Hunts()[0].Seen, Hunts()[0].End);
+        Assert.Single(Hunts());
+        Assert.Equal(1L, Stored());  // the kill of the window, credited by this hunt's close
+    }
+
+    [Fact]
+    public void TestAHuntSilentForTheTimeoutAfterTheStartIsClosedAtItsLastHeartbeat()
+    {
+        state.ConnectReply(B);
+        state.HeartbeatReply(B, Events());
+        var seen = Hunts()[0].Seen!.Value;
+        now = seen + 600;
+        state.MarkReady();
+        now += State.HEARTBEAT_TIMEOUT + 1;
+        state.CloseStaleHunts();
+        Assert.Equal(seen, Hunts()[0].End);
+        Assert.Null(state.RenameBlock(B));
+    }
+
+    [Fact]
+    public void TestAHuntWithNoHeartbeatGetsItsFullTimeoutAfterTheStart()
+    {
+        var start = SilentHunt();
+        now = start + State.NoHeartbeatTimeout + 600;
+        state.MarkReady();
+        now += State.NoHeartbeatTimeout - 1;
+        state.CloseStaleHunts();
+        Assert.Null(Hunts()[0].End);
+        now += 2;
+        state.CloseStaleHunts();
+        Assert.Equal(start, Hunts()[0].End);
+    }
 }

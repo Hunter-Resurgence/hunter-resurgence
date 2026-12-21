@@ -340,6 +340,7 @@ public static class ServerApp
         app.MapGame(o.Game);
         if (o.Game.State?.Ips is { HasCloudflare: true } mirror)  // the one process that talks to Cloudflare (docs/server.md#ip-bans)
             app.Lifetime.ApplicationStarted.Register(() => mirror.StartLoop(app.Lifetime.ApplicationStopping));
+        o.Game.State?.MarkReady();  // before the first request: the server's own downtime is no hunt's silence (#2114)
         if (o.Game.State is { } hunts)
             app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
             {
