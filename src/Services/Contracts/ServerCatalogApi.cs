@@ -65,8 +65,7 @@ public sealed record ServerGame(
     ServerGamePlayer[]? Clients, ServerGameReserve? Reserve, string? Why = null, string? Language = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("event")] string? Event = null,
     [property: System.Text.Json.Serialization.JsonPropertyName("event_differs")] bool EventDiffers = false, string? Distance = null,
-    [property: System.Text.Json.Serialization.JsonPropertyName("joins_fail")] bool JoinsFail = false,
-    [property: System.Text.Json.Serialization.JsonPropertyName("port_changes")] bool PortChanges = false);
+    [property: System.Text.Json.Serialization.JsonPropertyName("joins_fail")] bool JoinsFail = false);
 
 /// <param name="MapX">The player's place as percent of the reserve's map picture from the left (<c>mapX</c>), <paramref name="MapY"/> from the top; null before the host's heartbeat gave a position, and for a game the player may not join.</param>
 public sealed record ServerGamePlayer(string? Handle, long Hunterscore, string? Avatar, double? MapX = null, double? MapY = null);

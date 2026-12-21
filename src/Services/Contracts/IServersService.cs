@@ -18,10 +18,9 @@ public enum Distance { Short, Medium, Long }
 /// <param name="Language">The language its host chose for the game, a code of the launcher's interface languages (<c>fr</c>, <c>pt-BR</c>); empty for none (a game hosted without one).</param>
 /// <param name="Event">The id of the seasonal event the game runs (the host's setting decides it for every player in the game); null for none, and from a server that does not say.</param>
 /// <param name="EventDiffers">The game's event state differs from what the player's own hunt on that reserve gets now; false from a server that does not say.</param>
-/// <param name="PortChanges">The punch-through server sees the host's game from another port than it announced, so nobody can join it (the host is told; joiners get <c>Why</c> port); false from a server that does not say.</param>
 /// <param name="JoinsFail">Players' joins of the host's games failed lately and none worked (a note, never a refusal: the game can still be joined); false from a server that does not say.</param>
 public sealed record GameServer(long Id, string Name, string Description, int Reserve, int Players, int Max, string Host, bool Password, Distance? Distance,
-    int Seconds, int MinScore, int MaxScore, IReadOnlyList<GamePlayer> Roster, string? Why = null, string Language = "", string? Event = null, bool EventDiffers = false, bool JoinsFail = false, bool PortChanges = false)
+    int Seconds, int MinScore, int MaxScore, IReadOnlyList<GamePlayer> Roster, string? Why = null, string Language = "", string? Event = null, bool EventDiffers = false, bool JoinsFail = false)
 {
     /// <summary>The host limited the hunter score: the game shows its limits (0 and 99999 mean none).</summary>
     public bool Limited => MinScore > 0 || MaxScore < 99999;

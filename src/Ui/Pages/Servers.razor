@@ -39,7 +39,7 @@
                     @foreach (var g in shown)
                     {
                         <tr class="@(g == active ? "selected" : "")" @onclick="() => selected = g">
-                            <td class="name">@g.Name@if (Reason(g) is { } why) { <small class="why">@why</small> }@if (Fails(g)) { <small class="why">@L["Servers.WhyJoinsFail"]</small> }@if (g is { Why: "own", PortChanges: true }) { <small class="why">@L["Servers.WhyPort"]</small> }@if (g.Event is not null) { <small class="event"><span aria-hidden="true">★</span> @L["Event.Mark"]</small> }</td>
+                            <td class="name">@g.Name@if (Reason(g) is { } why) { <small class="why">@why</small> }@if (Fails(g)) { <small class="why">@L["Servers.WhyJoinsFail"]</small> }@if (g.Event is not null) { <small class="event"><span aria-hidden="true">★</span> @L["Event.Mark"]</small> }</td>
                             <td>@reserves.GetValueOrDefault(g.Reserve)</td>
                             <td class="players">@g.Players/@g.Max</td>
                             <td class="host"><a href="/profile/@g.Host" @onclick:stopPropagation>@g.Host</a></td>
@@ -73,7 +73,6 @@
             <h3>@s.Name</h3>
             @if (s.Description.Length > 0) { <p class="description">@s.Description</p> }
             @if (Reason(s) is { } refusal) { <p class="refusal">@refusal</p> }
-            @if (s is { Why: "own", PortChanges: true }) { <p class="refusal">@L["Servers.PortChanges"]</p> }
             @if (Fails(s)) { <p class="refusal">@L["Servers.JoinsFail"] @if (s.Why is "own") { <br /><ExternalLink Key="support_connections">@L["Servers.InfoLink"]</ExternalLink> }</p> }
             <button class="btn btn-primary btn-large btn-block" disabled="@(!ready || s.Refused)" @onclick="() => Modal.Show<JoinMapModal>(new Dictionary<string, object?> { [nameof(JoinMapModal.Server)] = s, [nameof(JoinMapModal.Loadout)] = loadout, [nameof(JoinMapModal.LoadoutChanged)] = LoadoutFromJoin })">@(ready ? L["Servers.Join"].Value : L["Servers.Patching"].Value)</button>
             <h5>@L["Servers.Details"]</h5>
@@ -174,7 +173,6 @@
         "starting" => L["Servers.WhyStarting"].Value,
         "punch" => L["Servers.WhyPunch"].Value,
         "network" => L["Servers.WhyHostNetwork"].Value,
-        "port" => L["Servers.WhyPort"].Value,
         _ => null,
     };
 

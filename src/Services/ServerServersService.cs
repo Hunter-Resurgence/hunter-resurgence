@@ -55,7 +55,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     /// <summary>The 403's reasons (<see cref="ServerPlacedRefusal"/>) and the message each has, the join's own where it has one.</summary>
     static readonly Dictionary<string, string> PlacedRefusals = new()
     {
-        ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["friends"] = "Join.NotAllowed", ["hunterscore"] = "Join.NotAllowed", ["starting"] = "Join.HostNotReady", ["punch"] = "Join.HostNotReady", ["network"] = "Join.HostNetwork", ["port"] = "Join.HostPort", ["banned"] = "Join.Banned",
+        ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["friends"] = "Join.NotAllowed", ["hunterscore"] = "Join.NotAllowed", ["starting"] = "Join.HostNotReady", ["punch"] = "Join.HostNotReady", ["network"] = "Join.HostNetwork", ["banned"] = "Join.Banned",
     };
 
     /// <summary>The open games of the server (<see cref="ServerCatalogApi.Games"/>, for a signed-in player: the browser's host and the session cookie); none when signed out (the server is not asked) or when it does not answer. A player is placed on the map where the server says (<c>mapX</c>, <c>mapY</c>), and not when it does not.</summary>
@@ -83,7 +83,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
     /// <summary>The host is the game's own handle; the game's age is the time since it was created. A host can set any Hunter Score limit: it is kept within 0 to 99999, and no limit is that whole range, as the list shows it. A player's place is the server's percent of the map, as sent. The distance is the server's word for it (<c>short</c>, <c>medium</c>, <c>long</c>), none for anything else or no field.</summary>
     static GameServer Game(ServerGame g, long now) => new(g.Id, g.Name ?? "", g.Description ?? "", Whole(g.Reserve!.Id), g.Clients?.Length ?? 0, Whole(g.Max), g.Handle ?? "", g.Password, g.Distance switch { "short" => Distance.Short, "medium" => Distance.Medium, "long" => Distance.Long, _ => null },
         Whole(now - g.Started), Whole(g.Min ?? 0, 99999), Whole(g.MaxScore ?? 99999, 99999),
-        [.. (g.Clients ?? []).Select(c => new GamePlayer(c.Handle ?? "", Whole(c.Hunterscore), c.MapX, c.MapY, Avatars.Slot(c.Avatar)))], g.Why, g.Language ?? "", g.Event, g.EventDiffers, g.JoinsFail, g.PortChanges);
+        [.. (g.Clients ?? []).Select(c => new GamePlayer(c.Handle ?? "", Whole(c.Hunterscore), c.MapX, c.MapY, Avatars.Slot(c.Avatar)))], g.Why, g.Language ?? "", g.Event, g.EventDiffers, g.JoinsFail);
 
     static int Whole(long n, int max = int.MaxValue) => (int)Math.Clamp(n, 0, max);
 
@@ -214,7 +214,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         return (0, false);
     }
 
-    static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["host_port"] = "Join.HostPort", ["banned"] = "Join.Banned" };
+    static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
 
     /// <summary>A placed tent's marker id is its negated guid (<see cref="Placed"/>).</summary>
     static (string, string) Start(int marker) => marker < 0 ? ("tent", $"{-marker}") : ("lodge", $"{marker}");

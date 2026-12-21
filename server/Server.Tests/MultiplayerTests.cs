@@ -557,7 +557,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.True(game.ContainsKey("event") && game.ContainsKey("event_differs"));  // the website's list adds the game's event state ...
         Assert.Equal(((string?)null, false), ((string?)game["event"], (bool)game["event_differs"]!));  // (this server has no event)
         Assert.True(game.ContainsKey("distance") && game["distance"] is null);  // ... and its distance bucket (null: this server has no IP database)
-        foreach (var name in new[] { "joinable", "why", "language", "event", "event_differs", "distance", "joins_fail", "port_changes" })
+        foreach (var name in new[] { "joinable", "why", "language", "event", "event_differs", "distance", "joins_fail" })
             game.Remove(name);
         foreach (var client in game["clients"]!.AsArray())
             foreach (var name in new[] { "mapX", "mapY" })
@@ -1292,25 +1292,28 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.Equal("punch", (string?)(await Listed(GUEST))["why"]);
     }
 
-    [Fact]
-    public async Task TestAHostSeenFromAnotherPortThanItAnnouncedIsNotJoinableFromItsFirstHeartbeat()
+    // run by MultiplayerConsoleTests: the lines are the server's, written on its own threads
+    internal async Task TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers()
     {
-        Natpt($"{Guid1} 192.0.2.8 40001 1000000");  // the game announced 32303
+        var file = Natpt($"{Guid1} 192.0.2.8 32303 1000000");  // the port the game announced
         await ReadyHost();
-        await Agrees(GUEST, "port");
-        var page = await server.SendAsync("POST", "web.test", "/auth/launch",
-            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(GUEST, TimeSpan.FromHours(1))}")],
-            Encoding.UTF8.GetBytes($"mp=join&network_id={await NetworkId()}&lodge=101&loadout=0"));
-        Assert.Equal((400, "host_port"), (page.Status, (string)Json(page)["error"]!));
-        Assert.True((bool)(await Listed(HOST))["port_changes"]!);  // the host's own game says so too
-    }
-
-    [Fact]
-    public async Task TestAHostSeenFromTheAnnouncedPortIsUnchanged()
-    {
-        Natpt($"{Guid1} 192.0.2.8 32303 1000000");
-        await ReadyHost();
-        await Agrees(GUEST, null);
+        var (old, output) = (Console.Out, new StringWriter());
+        Console.SetOut(output);
+        try
+        {
+            await Beat(Joined(await Join(GUEST)), GUEST, Port(Guid2));
+            Natpt($"{Guid1} 192.0.2.8 40001 1000000");  // another port
+            await FailedJoin(THIRD);
+            File.Delete(file);  // no list
+            Account(14);
+            await FailedJoin(14);
+        }
+        finally
+        {
+            Console.SetOut(old);
+        }
+        Assert.Equal(["multiplayer: join worked, host port differs: no", "multiplayer: join failed, host port differs: yes", "multiplayer: join failed, host port differs: unknown"],
+            output.ToString().Split('\n', StringSplitOptions.TrimEntries).Where(l => l.StartsWith("multiplayer: join ")));
     }
 
     [Fact]
@@ -1517,7 +1520,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         {
             Console.SetOut(old);
         }
-        Assert.Equal(["multiplayer: a host's IPv6 address was replaced by the punch-through server's IPv4 address", "multiplayer: a joiner is in the hunt of a host whose IPv6 address was replaced"],
+        Assert.Equal(["multiplayer: a host's IPv6 address was replaced by the punch-through server's IPv4 address", "multiplayer: join worked, host port differs: no", "multiplayer: a joiner is in the hunt of a host whose IPv6 address was replaced"],
             output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("multiplayer:", StringComparison.Ordinal)));  // the guest's start logs its loadout too
         foreach (var leak in new[] { "192.0.2", "2001:db8", Guid1 })
             Assert.DoesNotContain(leak, output.ToString());
@@ -1557,6 +1560,14 @@ public class MultiplayerConsoleTests
         await using var multiplayer = new MultiplayerTests();
         await multiplayer.InitializeAsync();
         await multiplayer.TestTheListWritesNoAddressOrPlaceToTheConsoleOrTheRequestLog();
+    }
+
+    [Fact]
+    public async Task TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers()
+    {
+        await using var multiplayer = new MultiplayerTests();
+        await multiplayer.InitializeAsync();
+        await multiplayer.TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers();
     }
 
     [Fact]
