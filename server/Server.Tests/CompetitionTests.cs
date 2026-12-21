@@ -36,11 +36,12 @@ public class CompetitionTests : StateTestBase
 
     /// <summary>A harvest of this server stored as State.StoreHarvest stores it: the shot (`cm` away with `weapon`), the kill and the page, then the aggregates (unless not `counted`). Returns the kill id.</summary>
     long Kill(long account, double score = 100, long? at = null, long species = Reindeer, long? client = null, long coat = 0, long gender = 0, long reserve = Hemmeldal, long grams = 100000, long cm = 5000,
-              long weapon = Rifle, bool counted = true)
+              long weapon = Rifle, bool counted = true, Action? beforeCommit = null)
     {
         var kill = ++kills;
         var e3 = $$"""{"event": 3, "individual": {{kill}}, "extended_species": {{species}}}""";
         using var con = state.Store.Open(account);
+        if (beforeCommit is not null) con.Begin();
         con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 1, ?)", $$"""{"event": 1, "individual": {{kill}}, "distance_cms": {{cm}}, "weapon_id": {{weapon}}, "ammunition_id": 52}""");
         con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 3, ?)", e3);
         con.Exec("INSERT INTO kills (account_id, kill_id, individual, species, harvest) VALUES ($a, ?, ?, ?, ?)", kill, kill, species, e3);
@@ -52,6 +53,11 @@ public class CompetitionTests : StateTestBase
         con.Exec("INSERT INTO harvests (account_id, kill_id, body) VALUES ($a, ?, ?)", kill, page.ToJsonString());
         if (counted)
             Aggregates.OnHarvest(con, kill);
+        if (beforeCommit is not null)
+        {
+            beforeCommit();
+            con.Commit();
+        }
         return kill;
     }
 
@@ -242,6 +248,50 @@ public class CompetitionTests : StateTestBase
         go.Set();
         Assert.True(fill.Wait(30_000));
         Assert.Equal("alpha:100 bravo:50", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestAHarvestOpenWhenTheRefillStartsIsNotLost()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        using var open = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim(true);
+        var harvest = Task.Run(() => Kill(A, 100, beforeCommit: () => { open.Set(); release.Wait(); }));
+        Assert.True(open.Wait(10_000));
+        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, new(), go), "forced"));
+        Thread.Sleep(300);  // the refill is waiting for the harvest's transaction
+        release.Set();
+        Assert.True(Task.WhenAll(harvest, fill).Wait(30_000));
+        Assert.Equal("alpha:100", Board(1_000_001));
+    }
+
+    [Fact]
+    public void TestAFailedSwapClearsTheMarkSoTheNextReadRefillsTheTable()
+    {
+        state = New();
+        Kill(A, 100);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        using (var con = state.Store.Open())
+            con.Exec("ALTER TABLE competition_voids RENAME TO voids_away");
+        Assert.ThrowsAny<Exception>(() => Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""), Def(1_000_002, """{"species": 18, "metric": "score"}""", "Second Cup")));
+        using (var con = state.Store.Open())
+        {
+            Assert.Null(con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'competition_entries'"));
+            con.Exec("ALTER TABLE voids_away RENAME TO competition_voids");
+        }
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""), Def(1_000_002, """{"species": 18, "metric": "score"}""", "Second Cup"));
+        Assert.Equal("alpha:100", Board(1_000_002));
+    }
+
+    [Fact]
+    public void TestAPassStepIsDoneAgainOnADatabaseLockedAndAnotherErrorStopsIt()
+    {
+        var runs = 0;
+        StartPasses.Retry(() => { if (++runs == 1) throw new Microsoft.Data.Sqlite.SqliteException("database is locked", 5); });
+        Assert.Equal(2, runs);
+        Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => StartPasses.Retry(() => throw new Microsoft.Data.Sqlite.SqliteException("constraint", 19)));
     }
 
     [Fact]

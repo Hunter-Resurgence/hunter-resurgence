@@ -114,7 +114,7 @@ public static class Aggregates
     }
 
     static readonly object FillLock = new();
-    static HashSet<long>? touched;  // the accounts a harvest or a rebuild wrote while a swapped fill builds (guarded by the set itself)
+    static volatile HashSet<long>? touched;  // the accounts a harvest or a rebuild wrote while a swapped fill builds (the set is locked for each add)
 
     static void Touched(long? account)
     {
@@ -124,7 +124,7 @@ public static class Aggregates
 
     /// <summary><see cref="Fill"/> without the long write lock (#2055): the rows are built in a temporary table of the same name (SQLite reads an unqualified name from `temp` first, so the aggregate's own SQL builds there, in a read snapshot
     /// that takes no lock), then one short write transaction replaces the table's rows with them and builds again, in the table itself, the accounts a harvest or a rebuild changed meanwhile. Own connection; returns the milliseconds the write lock was held.</summary>
-    internal static long FillSwapped(Store store, IAggregate aggregate, string fingerprint)
+    internal static long FillSwapped(Store store, IAggregate aggregate, string fingerprint, bool log = true)
     {
         lock (FillLock)
         {
@@ -134,6 +134,7 @@ public static class Aggregates
                 using var con = store.Open();
                 try
                 {
+                    con.Begin(); con.Commit();  // a writer that began before the tracking above is not tracked: wait for it, so the snapshot below sees what it wrote
                     con.Script(aggregate.Schema);
                     con.Script($"DROP TABLE IF EXISTS temp.{aggregate.Table}; CREATE TEMP TABLE {aggregate.Table} AS SELECT * FROM main.{aggregate.Table} WHERE 0; CREATE INDEX temp.fill_account ON {aggregate.Table} (account_id)");
                     con.BeginRead();
@@ -151,12 +152,14 @@ public static class Aggregates
                         aggregate.Rebuild(con.Sharing(id));
                     con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES (?, ?)", aggregate.Table, fingerprint);
                     con.Commit();
+                    if (log) Console.WriteLine($"{aggregate.Table}: write lock held {held.ElapsedMilliseconds} ms by the swap");
                     return held.ElapsedMilliseconds;
                 }
                 finally  // a pooled connection keeps its temporary table: a failed fill must not leave it shadowing the real one
                 {
                     try { con.Rollback(); } catch (Microsoft.Data.Sqlite.SqliteException) { }  // none open after a good fill
-                    con.Script($"DROP TABLE IF EXISTS temp.{aggregate.Table}");
+                    try { con.Script($"DROP TABLE IF EXISTS temp.{aggregate.Table}"); }
+                    catch (Microsoft.Data.Sqlite.SqliteException) { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); }  // never hand a connection that shadows the table back to the pool
                 }
             }
             finally { touched = null; }

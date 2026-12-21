@@ -354,6 +354,8 @@ public sealed partial class State
         catch
         {
             competitions = previous;  // the fill was rolled back: the table and the list in force stay the previous ones, as the watcher's log says
+            using (var con = Store.Open())  // harvests meanwhile wrote rows under the new list: the mark goes, so the next read refills the table
+                con.Exec("DELETE FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table);
             throw;
         }
         CompetitionsJson = cfg?.ToJsonString();
@@ -408,9 +410,9 @@ public sealed partial class State
         if (!force && con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table) is string mark && mark == fingerprint)
             return null;
         var timer = Stopwatch.StartNew();
-        var held = Aggregates.FillSwapped(Store, CompetitionEntriesTable.Instance, fingerprint);
+        Aggregates.FillSwapped(Store, CompetitionEntriesTable.Instance, fingerprint, log: Competitions.Count > 0);  // emptying the table of a server without competitions is not worth a line
         if (Competitions.Count > 0)  // emptying the table of a server without competitions is not worth a line
-            Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms, write lock held {held} ms ({Competitions.Count} competitions)");
+            Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
         return timer.ElapsedMilliseconds;
     }
 
