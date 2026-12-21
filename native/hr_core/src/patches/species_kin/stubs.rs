@@ -215,6 +215,22 @@ pub fn pair(a: &mut Asm, image: u32, p: &Pair, pairs: &[(u8, u8)]) {
     a.jmp(image.wrapping_add(p.other));
 }
 
+/// The name compare: equal when the type is the named species' (`[eax]`) or a kin's (R0 = id + 1); `bl` is the result, as the shipped `sete` leaves it.
+pub fn named(a: &mut Asm, image: u32, kin: &[u8], back: u32) {
+    a.raw("3B 10");
+    let mut marks = vec![a.short(0x74)];
+    for k in kin {
+        a.raw("83 FA");
+        a.out.push(k + 1);
+        marks.push(a.short(0x74));
+    }
+    for m in marks {
+        a.land(m);
+    }
+    a.raw("0F 94 C3");
+    a.jmp(image.wrapping_add(back));
+}
+
 /// For the kin's templates (the id and the skull's 1000 + id): the darkening factors 0 and the colour white; for every other moose the shipped factors.
 pub fn white(a: &mut Asm, image: u32, kin: &[u8], data: u32) {
     let mut marks = Vec::new();

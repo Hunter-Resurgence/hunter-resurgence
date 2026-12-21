@@ -11,6 +11,9 @@ public sealed record SeasonalEvents(bool Play, string? Event, IReadOnlyList<int>
     /// <summary>The player sees the event's picture of the launch map's reserve <paramref name="reserve"/>: the event runs, covers it and the player did not opt out.</summary>
     public bool Shows(int reserve) => Play && Event is not null && (Reserves.Count == 0 || Reserves.Contains(reserve - 1));
 
+    /// <summary>The names of the event's reserves among <paramref name="all"/> (the launch map's reserves).</summary>
+    public IEnumerable<string> ReserveNames(IReadOnlyList<Reserve> all) => all.Where(r => Reserves.Contains(r.Id - 1)).Select(r => r.Name);
+
     /// <summary>The start hours a hunt on the launch map's reserve <paramref name="reserve"/> picks from (the server moves any other to the first), null when the event sets none there.</summary>
     public IReadOnlyList<int>? StartHours(int reserve) => Shows(reserve) ? Hours : null;
 
@@ -24,10 +27,24 @@ public sealed record EventMission(Mission Mission, int Done, IReadOnlyList<Missi
 
 public sealed record EventItem(int Id, string Name);
 
+/// <summary>What a place of a competition wins (em$ and gm$, 0: none); <paramref name="Trophy"/> is its trophy's picture slot, null for none.</summary>
+public sealed record EventPrize(int Place, long Em, long Gm, string? Trophy);
+
+/// <summary>A competition of the event window (<see cref="Competition"/>): a running one has the player's place and the top three, an ended one (<paramref name="Ended"/>) its final top three, an upcoming one only its start. <paramref name="Animal"/> is the key of the event's
+/// animal it is about (<see cref="EventAnimal.Key"/>), null for none; <paramref name="Metric"/> and <paramref name="Order"/> are its scoring (<c>score</c>, <c>weight</c>, <c>distance</c>; <c>highest</c>, <c>lowest</c>).</summary>
+public sealed record EventCompetition(long Id, string Name, bool Running, DateTimeOffset From, DateTimeOffset Until, Standing? Own, IReadOnlyList<EventTop> Top,
+    IReadOnlyList<EventPrize>? Prizes = null, string? Animal = null, string Metric = "score", string Order = "highest", bool Ended = false);
+
+/// <param name="Avatar">A picture slot or link (<see cref="Avatars.Slot"/>); <paramref name="Value"/> has its unit.</param>
+public sealed record EventTop(int Rank, string Handle, string Avatar, string Value);
+
 /// <summary>What the event window shows while an event runs for a player who plays events (<see cref="ServerAccountApi.EventPanel"/>). <paramref name="Banner"/> and <paramref name="Background"/> are picture slot
-/// names; <paramref name="Campaign"/> is null for an event without one.</summary>
-public sealed record EventPanelData(string Title, DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<EventMission> Missions, IReadOnlyList<EventItem> Items,
-    EventCampaign? Campaign, string Banner, string Background);
+/// names; <paramref name="Campaign"/> and <paramref name="Presents"/> are null for an event without one.</summary>
+public sealed record EventPanelData(string Name, string Title, DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<EventMission> Missions, IReadOnlyList<EventItem> Items,
+    EventCampaign? Campaign, string Banner, string Background, EventPresents? Presents = null, IReadOnlyList<EventCompetition>? Competitions = null, IReadOnlyList<EventAnimal>? Animals = null, EventDaily? Daily = null);
+
+/// <summary>The event's daily trophy: <c>Days</c> of the event the player has completed a daily mission, of the <c>Goal</c> that give <c>Trophy</c> (a picture slot).</summary>
+public sealed record EventDaily(int Days, int Goal, string Name, string Trophy);
 
 public interface ISeasonalEventsService
 {

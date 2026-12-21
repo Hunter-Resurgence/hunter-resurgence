@@ -261,6 +261,41 @@ public class SeasonalEventGameTests : StateTestBase
         AssertJudgedByEvent(again, false, 401);
     }
 
+    /// <summary>settings.json's `event` changed while a game runs (<see cref="State.SetSeasonal"/>): the hunts that decided keep the block they decided under, a guest who joins later takes his host's, a new hunt the new one.</summary>
+    [Fact]
+    public void TestAHuntInProgressKeepsTheEventBlockItDecidedUnderAndTheNextHuntTakesTheNewOne()
+    {
+        var s = Server();
+        var host = Game(s, hostPlays: true, guestPlays: true);
+        Eq(Halloween, host["ingame_event"]);
+        at += 30;
+        s.SetSeasonal(Event with { Reserves = [8], End = Opens.AddDays(1) });  // no longer on this game's reserve
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);  // a guest who joins after the edit takes the host's block
+        at += 30;
+        Eq(Halloween, GuestConnects(s)["ingame_event"]);  // and keeps it at every connect of his hunt
+        Eq(Halloween, Reply(s.ConnectReply(HOST, "host-session", "203.0.113.1"))["ingame_event"]);  // the host's game connects again
+        AssertJudgedByEvent(s, true, 401);
+        s.NoteLaunch(GUEST, "start=100&reserve=2"u8.ToArray());
+        var next = Reply(s.ConnectReply(GUEST));
+        Eq("""{"name": "halloween_2026", "define": "HALLOWEEN_2026", "reserves": [8]}""", next["ingame_event"]);
+        Eq("[241, 14]", next["ethical"]![17]);
+        AssertJudgedByEvent(s, false, 501);
+    }
+
+    /// <summary>A hunt that runs through a restart takes the block in force at its first connect since the restart and keeps it through a later edit.</summary>
+    [Fact]
+    public void TestAHuntThatRunsThroughARestartKeepsTheBlockOfItsFirstConnectSinceTheRestart()
+    {
+        var s = Server();
+        Game(s, hostPlays: true, guestPlays: true);
+        var restarted = Server(Db);
+        at += 30;
+        Eq(Halloween, Reply(restarted.ConnectReply(HOST))["ingame_event"]);
+        restarted.SetSeasonal(Event with { Reserves = [8], End = Opens.AddDays(1) });
+        at += 30;
+        Eq(Halloween, Reply(restarted.ConnectReply(HOST))["ingame_event"]);
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]

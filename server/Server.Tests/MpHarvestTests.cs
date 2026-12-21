@@ -618,6 +618,36 @@ public class MpHarvestTests : StateTestBase
         Assert.True(Rows(GUEST) > 0);
         Assert.Equal(BoardCheck.Lines(BoardCheck.Scan(state.Store, state.LocalAccount)), BoardCheck.Lines(state.Boards.All()));
     }
+
+    [Fact]
+    public void TestAHarvestTheGameSentAgainIsRefusedAndALaterRescorePaysItNothing()
+    {
+        Past();
+        state.HarvestRules = new(HarvestRules.Normalize(null, null));  // the defaults: `duplicates` refuses
+        Beat(HOST, Skinned(460));
+        var paid = Gm(HOST);
+        Beat(HOST, Skinned(460, spawn: false));  // the same harvest again
+        Assert.Contains("\trefused\t", Assert.Single(state.HarvestFlagList()));
+        Assert.Equal(paid, Gm(HOST));
+        state.Rescore(HOST, dryRun: false);
+        Assert.Equal(paid, Gm(HOST));  // its 0 row tells the rescore it is settled
+    }
+
+    [Fact]
+    public void TestMovingAFlaggedHarvestToItsShooterMovesItsFlagWithIt()
+    {
+        Past();
+        state.HarvestRules = new(HarvestRules.Normalize(JsonNode.Parse("""{"range": "flag"}"""),
+            new JsonObject(Enumerable.Range(0, 100).Select(i => KeyValuePair.Create($"{i}", (JsonNode?)JsonNode.Parse("""{"weight_kg": [0, 0]}"""))))));
+        Beat(GUEST, Shot(460));
+        Beat(HOST, Skinned(460));
+        Assert.StartsWith($"{HOST} ", Assert.Single(state.HarvestFlagList()));
+        Assert.Contains(state.MoveMpHarvests(apply: true), l => l.StartsWith("moved 1 harvests"));
+        var line = Assert.Single(state.HarvestFlagList());  // the shooter's now, on his kill: still out of the boards
+        Assert.StartsWith($"{GUEST} ", line);
+        using var con = state.Store.Open(GUEST);
+        Assert.Equal((long)con.Scalar("SELECT kill_id FROM kills WHERE account_id = $a")!, (long)con.Scalar("SELECT kill_id FROM harvest_flags WHERE account_id = $a")!);
+    }
 }
 
 /// <summary>The mission rollback of a moved harvest reopens only what that harvest finished.</summary>
@@ -655,8 +685,9 @@ public class MpHarvestMissionTests : MissionTestBase
     }
 }
 
-/// <summary>A harvest of an animal another member shot also finishes the harvester's mission objectives worded `Harvest ...`, judged on the shooter's hit (#1041); nothing else of it is the harvester's,
-/// his daily mission included. The shooter keeps the kill and the objectives that do not ask for a harvest, but his objectives that do are not finished by it (#1124), when it is made or when the missions are checked again.</summary>
+/// <summary>A harvest of an animal another member shot finishes the harvester's mission objectives, whatever the title says (Kill, Take or Harvest), judged on the shooter's hit (#1041, #2000); nothing else of it is the harvester's,
+/// his daily mission included. The shooter keeps the kill, but none of his mission objectives is finished by it, when it is made or when the missions are checked again; a pick stored before #2000 keeps the rule it was counted under (#1124).
+/// A single-player mission gets nothing from a harvest made in a session.</summary>
 public class MpHarvesterObjectiveTests : MissionTestBase
 {
     const long HOST = 11, GUEST = 12, THIRD = 13;
@@ -724,20 +755,20 @@ public class MpHarvesterObjectiveTests : MissionTestBase
         using var con = state.Store.Open(GUEST);
         var kill = State.StoredKillContext(con, 1)!;
         static long[] Missions(JsonNode? entries) => [.. entries!.AsArray().Select(c => c!["mission"]).Where(m => m is not null).Select(m => (long)m!).Order()];
-        Assert.Equal([2, 3], Missions(kill["counted"]));  // the shooter's: the kill and the take
-        Assert.Equal([1, 4, 5, 6], Missions(kill["counted_harvester"]));  // the harvester's: the harvests; mission and objective ids only, nothing that names him
+        Assert.Null(kill["counted"]);  // the shooter's: no mission (his daily mission is frozen)
+        Assert.Equal([1, 2, 3, 4, 5, 6], Missions(kill["counted_harvester"]));  // the harvester's: every mission but the sequence; mission and objective ids only, nothing that names him
         Assert.All(kill["counted_harvester"]!.AsArray(), c => Assert.DoesNotContain("account", c!.AsObject().Select(p => p.Key)));
     }
 
     [Fact]
-    public void TestTheHarvesterGetsItsHarvestObjectivesOnTheShootersHitAndNothingElse()
+    public void TestTheHarvesterGetsEveryObjectiveOnTheShootersHitAndNothingElse()
     {
         var (host, guest) = (Gm(account: HOST), Gm(account: GUEST));
         Beat(GUEST, Shot(1)[..2]);  // the guest shoots the deer with the carbine
         var updates = Beat(HOST, Shot(1, hits: 0));  // the host, who never fired, skins it
-        Assert.Equal("1,4,5,6", Completed(HOST));  // the harvests, the carbine's on the guest's hit, whatever the prefix; not the kill, the take or the sequence
-        Assert.Equal(host + 40, Gm(account: HOST));  // the four missions' rewards only: no gm$ for the kill, no daily mission
-        Assert.Equal(host + 40, Py.D(Assert.Single(updates, u => Py.Eq(u!["update"], 15))!["amount"]));
+        Assert.Equal("1,2,3,4,5,6", Completed(HOST));  // the harvests, the carbine's on the guest's hit, whatever the prefix, the kill and the take; not the sequence
+        Assert.Equal(host + 60, Gm(account: HOST));  // the six missions' rewards only: no gm$ for the kill, no daily mission
+        Assert.Equal(host + 60, Py.D(Assert.Single(updates, u => Py.Eq(u!["update"], 15))!["amount"]));
         Assert.False(Daily17(updates));
         Assert.Equal(0.0, Py.D(Assert.Single(updates, u => Py.Eq(u!["update"], 6))!["css"]));  // the shooter's score on the host's screen, with no reward
         Assert.Equal((0L, 0L, 0.0), (Kills(HOST), (long)Scalar(HOST, "SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 3")!, KillGm(HOST)));
@@ -745,20 +776,169 @@ public class MpHarvesterObjectiveTests : MissionTestBase
         Assert.StartsWith("would reopen 0 objectives", state.RollbackMissions(apply: false, only: HOST).Last());
 
         Assert.DoesNotContain(Beat(GUEST), u => Py.Eq(u!["update"], 6));  // the shooter's game never opened a screen for it
-        Assert.Equal(("2,3", 1L), (Completed(GUEST), Kills(GUEST)));  // the shooter's kill and take, not the harvests the host made of the animal (#1124)
-        Assert.Equal(guest + 20 + KillGm(GUEST), Gm(account: GUEST));  // two rewards, and the kill's gm$ (this deer's css rounds to none)
+        Assert.Equal(("", 1L), (Completed(GUEST), Kills(GUEST)));  // the shooter's kill, no mission objective of it (#2000)
+        Assert.Equal(guest + KillGm(GUEST), Gm(account: GUEST));  // the kill's gm$ only (this deer's css rounds to none)
     }
 
     [Fact]
-    public void TestTheShooterKeepsHisKillObjectivesAndGetsNoHarvestObjectiveEvenWhenTheMissionsAreCheckedAgain()
+    public void TestTheShooterGetsNoObjectiveOfAPickedAnimalEvenWhenTheMissionsAreCheckedAgain()
     {
         Beat(GUEST, Shot(1)[..2]);
         Beat(HOST, Shot(1, hits: 0));
         Beat(GUEST);
-        Assert.Equal(("1,4,5,6", "2,3"), (Completed(HOST), Completed(GUEST)));  // the harvests are the host's, the kill and the take the guest's
+        Assert.Equal(("1,2,3,4,5,6", ""), (Completed(HOST), Completed(GUEST)));  // every objective is the host's
         Assert.Equal(0, state.ConfirmMissions());  // a restart finishes nothing late: the guest's stored harvest of it is the host's pick
         Assert.StartsWith("would reopen 0 objectives", state.RollbackMissions(apply: false, only: GUEST).Last());
-        Assert.Equal(("2,3", "1,4,5,6"), (Completed(GUEST), Completed(HOST)));
+        Assert.Equal(("", "1,2,3,4,5,6"), (Completed(GUEST), Completed(HOST)));
+    }
+
+    [Fact]
+    public void TestATakeObjectiveIsThePickersJudgedOnTheShootersDistance()
+    {
+        Setup(Catalogue(["Take a Test Deer buck with at least 8 typical points from 115m (approx. 377ft.) or more"]), "take.db");
+        Assert.DoesNotContain(state.MissionCoverage(), l => l.StartsWith("mission 1", StringComparison.Ordinal));  // the title is understood
+        Beat(GUEST, Shot(1, distance: 10000)[..2]);  // the guest shoots from 100 m, the host skins the 8-pointer
+        Beat(HOST, MissionAntlerTests.Rack(Shot(1, hits: 0), 1, 4, 4));
+        Assert.Equal("", Completed(HOST));  // judged on the guest's distance
+        Beat(GUEST, Shot(2, distance: 15800)[..2]);  // then from 158 m
+        Beat(HOST, MissionAntlerTests.Rack(Shot(2, hits: 0), 2, 4, 4));
+        Beat(GUEST);
+        Assert.Equal(("1", ""), (Completed(HOST), Completed(GUEST)));  // the host's, not the guest's
+        Assert.Equal(0, state.ConfirmMissions());
+        Assert.Equal(("1", ""), (Completed(HOST), Completed(GUEST)));
+    }
+
+    [Fact]
+    public void TestAPickedAnimalIsNoStepOfTheShootersKillSequence()
+    {
+        Setup(Catalogue(["Kill two Test Deer within 5 minutes"]), "kill-two.db");
+        Beat(GUEST, Shot(1)[..2]);  // the guest shoots, the host skins it
+        Beat(HOST, Shot(1, hits: 0));
+        Beat(GUEST, Shot(2));  // then the guest's own deer, within 5 minutes: his first
+        Assert.Equal("", Completed(GUEST));
+        Assert.Equal(0, state.ConfirmMissions());
+        Beat(GUEST, Shot(3));  // his own second
+        Assert.Equal("1", Completed(GUEST));
+    }
+
+    [Fact]
+    public void TestTheAuditAndTheStuckReportCountAPickForThePickerOnly()
+    {
+        Setup(Catalogue(["Kill a Test Deer", "Harvest a Test Deer"]), "reports.db");
+        Beat(GUEST, Shot(1)[..2]);
+        Beat(HOST, Shot(1, hits: 0));
+        Beat(GUEST);
+        Assert.Equal(("1,2", ""), (Completed(HOST), Completed(GUEST)));
+        var audit = state.AuditMissions(24).ToList();
+        Assert.StartsWith("missions audit, the last 24 h: 0 objectives completed by 0 accounts", audit[0]);  // the host's are kept (no stored harvest of his meets them), the guest holds none
+        Assert.Equal("borderline 0, unmet 0, rule changed 0, fast 0, shared 0, spike 0", audit[^1]);
+        Assert.StartsWith("missions stuck, the last 1 days: 0 objectives listed of 0 with candidates among 2 open on 1 accounts", state.StuckMissions(1, minCandidates: 1).First());  // the guest's two open: the pick is no candidate
+    }
+
+    [Fact]
+    public void TestAPickStoredBeforeTheChangeKeepsTheRuleItWasCountedUnder()
+    {
+        Beat(GUEST, Shot(1)[..2]);
+        Beat(HOST, Shot(1, hits: 0));
+        Beat(GUEST);
+        Assert.Equal(("1,2,3,4,5,6", ""), (Completed(HOST), Completed(GUEST)));
+        using (var con = state.Store.Open())  // an older server stored the pick (no `hand`, as after a rollback to it): it was counted under #1124, the kill and the take for the guest
+            con.Script("UPDATE events SET hand = NULL");
+        Assert.Equal(2, state.ConfirmMissions());  // as the earlier server's re-check did: what the shooter had, not the harvests
+        Assert.Equal("2,3", Completed(GUEST));
+        Assert.StartsWith("would reopen 0 objectives", state.RollbackMissions(apply: false).Last());  // nothing finished then is judged by the new rule
+        Assert.Contains(", unmet 0, rule changed 0,", state.AuditMissions(24).Last());  // the audit judges them as the re-check did
+        Assert.Equal(("1,2,3,4,5,6", "2,3"), (Completed(HOST), Completed(GUEST)));
+    }
+
+    [Fact]
+    public void TestASinglePlayerMissionGetsNothingFromAHarvestMadeInASession()
+    {
+        Setup(Catalogue(["Kill a Test Deer", "Harvest a Test Deer"], extra: ", \"singleplayer\": true"), "solo.db");
+        state.DailyActivate(HOST);
+        Assert.True(Daily17(Beat(HOST, Shot(1))));  // the host's own deer in his game: his daily mission counts it
+        Beat(GUEST, Shot(2)[..2]);  // the guest's, picked up by the host
+        Beat(HOST, Shot(2, hits: 0));
+        Beat(GUEST);
+        Beat(GUEST, Shot(3));  // the guest's own
+        Assert.Equal(("", ""), (Completed(HOST), Completed(GUEST)));
+        Assert.Equal(0, state.ConfirmMissions());
+        Assert.StartsWith("missions stuck, the last 1 days: 0 objectives listed of 0 with candidates", state.StuckMissions(1, minCandidates: 1).First());
+        state.NoteLaunch(THIRD, Encoding.UTF8.GetBytes(Start));  // in no game
+        Beat(THIRD, Shot(4));
+        Assert.Equal("1,2", Completed(THIRD));
+    }
+
+    [Fact]
+    public void TestASinglePlayerMissionGetsNoArrivalMadeInASession()
+    {
+        Setup(Catalogue(["Arrive at the Test Pond"], extra: ", \"singleplayer\": true"), "solo-arrive.db");  // its only objective an arrival, as mission 284's
+        Beat(HOST, [Enter("TEST_RESERVE_TEST_POND")]);
+        Beat(GUEST, [Enter("TEST_RESERVE_TEST_POND")]);
+        Assert.Equal(("", ""), (Completed(HOST), Completed(GUEST)));
+        Assert.Equal(0, state.ConfirmMissions());
+        state.NoteLaunch(THIRD, Encoding.UTF8.GetBytes(Start));  // in no game
+        Beat(THIRD, [Enter("TEST_RESERVE_TEST_POND")]);
+        Assert.Equal("1", Completed(THIRD));
+        using (var con = state.Store.Open())  // an arrival an older server stored keeps the rule it was counted under: no session rule
+            con.Script("UPDATE events SET hand = NULL");
+        Assert.Equal(2, state.ConfirmMissions());
+        Assert.Equal(("1", "1"), (Completed(HOST), Completed(GUEST)));
+    }
+
+    [Fact]
+    public void TestASinglePlayerMissionGetsNoClueFoundInASession()
+    {
+        Setup(Catalogue(["ID droppings from a Test Deer", "ID tracks from a Test Deer"], extra: ", \"singleplayer\": true"), "solo-clue.db");  // a clue first, as mission 579's
+        Beat(GUEST, Clue(1, 1));
+        Beat(GUEST, Clue(2, 2));
+        Assert.Equal("", Completed(GUEST));
+        Assert.Equal(0, state.ConfirmMissions());
+        Assert.StartsWith("missions stuck, the last 1 days: 0 objectives listed of 0 with candidates", state.StuckMissions(1, minCandidates: 1).First());
+        state.NoteLaunch(THIRD, Encoding.UTF8.GetBytes(Start));  // in no game
+        Beat(THIRD, Clue(3, 1));
+        Beat(THIRD, Clue(4, 2));
+        Assert.Equal("1,2", Completed(THIRD));
+    }
+
+    [Fact]
+    public void TestASinglePlayerMissionGetsNoStartOfAHuntInASession()
+    {
+        Setup(Catalogue(["Start at Test Lodge"], extra: ", \"singleplayer\": true"), "solo-start.db");
+        var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        Assert.Null(state.JoinGame(GUEST, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={game}&loadout_id=0")).Error);  // a hunt started at the lodge, in the game
+        Assert.Equal("", Completed(GUEST));
+        state.NoteLaunch(THIRD, Encoding.UTF8.GetBytes(Start));  // in no game
+        Assert.Equal("1", Completed(THIRD));
+    }
+
+    [Fact]
+    public void TestAHuntStartedInASessionIsNoStartOfASinglePlayerMissionWhenTheMissionsAreCheckedAgain()
+    {
+        Setup("""
+            {"missions": [{"id": 1, "title": "Travel", "singleplayer": true, "dependencies": [], "rewards": [{"text": "10 gm$"}], "objectives": [
+              {"id": 0, "title": "Start at Test Lodge."}, {"id": 1, "title": "Then arrive at the Test Pond"}]}]}
+            """, "solo-start-floor.db");
+        var game = (long)Reply(state.NetworkListReply())[0]!["id"]!;
+        Assert.Null(state.JoinGame(GUEST, Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={game}&loadout_id=0")).Error);  // a hunt started at the lodge, in the game
+        state.NoteLaunch(GUEST, Encoding.UTF8.GetBytes("start=103&reserve=2"));  // then a hunt of his own, from another lodge
+        Beat(GUEST, [Enter("TEST_RESERVE_TEST_POND")]);  // before the start: held back
+        Beat(GUEST, [Enter("TEST_RESERVE_LODGE")]);  // the lodge entered on his own: the start
+        Assert.Equal(0, state.ConfirmMissions());  // the hunt started in the game is no earlier start: the arrival before the lodge stays unmet
+        using var con = state.Store.Open(GUEST);
+        Assert.Equal("[0]", con.Scalar("SELECT objectives FROM missions WHERE account_id = $a AND mission_id = 1"));
+    }
+
+    [Fact]
+    public void TestAMissionOfAGroupTitledSinglePlayerIsASinglePlayerMission()
+    {
+        // the missions carry no mark: the group's title says it, as the catalogue's "... Travel Missions (Single Player)" (group 34)
+        Setup(Catalogue(["Kill a Test Deer", "Harvest a Test Deer"])[..^1] + ", \"mission_groups\": [{\"id\": 34, \"title\": \"Test Travel Missions (Single Player)\", \"missions\": [1]}]}", "solo-group.db");
+        Beat(HOST, Shot(1));
+        Assert.Equal("2", Completed(HOST));  // his own deer in his game: the group's mission 1 gets nothing
+        state.NoteLaunch(THIRD, Encoding.UTF8.GetBytes(Start));  // in no game
+        Beat(THIRD, Shot(2));
+        Assert.Equal("1,2", Completed(THIRD));
     }
 
     [Fact]
@@ -798,7 +978,7 @@ public class MpHarvesterObjectiveTests : MissionTestBase
     {
         Beat(GUEST, Shot(1)[..2]);
         Beat(HOST, Shot(1, hits: 0));
-        Assert.Equal("2,3", Completed(GUEST));
+        Assert.Equal("", Completed(GUEST));
         using (var con = state.Store.Open(GUEST))
             con.Exec("UPDATE events SET picked = NULL WHERE account_id = $a AND event = 3");  // a row of the shooter's made before the column: no pick is known
         Assert.NotEqual(0, state.ConfirmMissions());  // the credits it had given stay as they were: his harvest objectives are met by it, as they were
@@ -810,9 +990,9 @@ public class MpHarvesterObjectiveTests : MissionTestBase
     {
         Beat(GUEST, Shot(1, weapon: 51)[..2]);  // a shotgun
         Beat(HOST, Shot(1, hits: 0));
-        Assert.Equal("4,5,6", Completed(HOST));
+        Assert.Equal("2,3,4,5,6", Completed(HOST));  // not the carbine's
         Beat(GUEST);
-        Assert.Equal("2,3", Completed(GUEST));  // the kill and the take, not the harvests (#1124)
+        Assert.Equal("", Completed(GUEST));
     }
 
     [Fact]
@@ -878,9 +1058,11 @@ public class MpHarvesterObjectiveTests : MissionTestBase
     }
 }
 
-/// <summary>`events.picked` (schema 53, #1124) is added at start to a database that lacks it, whatever its schema number says.</summary>
+/// <summary>`events.picked` (schema 53, #1124) and `events.hand` (#2000) are added at start to a database that lacks them, whatever its schema number says.</summary>
 public class EventsPickedColumnTests : StateTestBase
 {
+    const string LastTwo = "SELECT group_concat(name) FROM (SELECT name FROM pragma_table_info('events') ORDER BY cid DESC LIMIT 2)";
+
     [Fact]
     public void TestADatabaseWithoutThePickedColumnGetsItAtStartAndKeepsItsEvents()
     {
@@ -891,21 +1073,21 @@ public class EventsPickedColumnTests : StateTestBase
             mine.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 3, '{}', 1.0)");
         using (var con = store.Open())
         {
-            con.Exec("ALTER TABLE events DROP COLUMN picked");  // user_version stays at Store.Version, as when another branch's schema 53 made the database
+            con.Script("ALTER TABLE events DROP COLUMN hand; ALTER TABLE events DROP COLUMN picked");  // user_version stays at Store.Version, as when another branch's schema 53 made the database
             Assert.Equal((long)Store.Version, con.Scalar("PRAGMA user_version"));
         }
         var check = new Store(file);
         using var c2 = check.Open();
-        Assert.Equal(1L, c2.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'"));
-        Assert.Equal("picked", c2.Scalar("SELECT name FROM pragma_table_info('events') ORDER BY cid DESC LIMIT 1"));  // last, as in a new database
+        Assert.Equal("hand,picked", c2.Scalar(LastTwo));  // last, as in a new database
         using var c3 = check.Open(7);
-        Assert.Equal((1L, (long?)null), ((long)c3.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a")!, c3.Scalar("SELECT picked FROM events WHERE account_id = $a") as long?));
+        Assert.Equal((1L, (long?)null, (long?)null), ((long)c3.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a")!, c3.Scalar("SELECT picked FROM events WHERE account_id = $a") as long?,
+                                                     c3.Scalar("SELECT hand FROM events WHERE account_id = $a") as long?));
     }
 
     [Fact]
-    public void TestANewDatabaseHasThePickedColumnLast()
+    public void TestANewDatabaseHasThePickedAndHandColumnsLast()
     {
         using var con = new Store(Path.Combine(tmp, "new.db")).Open();
-        Assert.Equal("picked", con.Scalar("SELECT name FROM pragma_table_info('events') ORDER BY cid DESC LIMIT 1"));
+        Assert.Equal("hand,picked", con.Scalar(LastTwo));
     }
 }

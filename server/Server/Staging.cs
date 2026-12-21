@@ -14,7 +14,7 @@ public static class Staging
     static readonly string[] Refused =
     [
         "cloudflare_api_token", "cloudflare_zone_id", "discord_role_bot_token", "discord_client_id", "discord_client_secret",
-        "review_webhook", "news_webhook", "signup_webhook", "sentry_dsn", "steam_web_api_key", "steam_app_id",
+        "review_webhook", "news_webhook", "signup_webhook", "trophy_feed", "sentry_dsn", "steam_web_api_key", "steam_app_id",
         "bug_bounty",  // the block holds the production GitHub webhook secret
         "photo_store",  // the block holds the keys of the production bucket: a staging account deletion would delete real pictures
         "backup_store",  // the block holds the key of the production backup bucket: staging could read every player's data from it

@@ -588,29 +588,40 @@ public sealed partial class State
 
     /// <summary>A hunt's event decision, made once by its first connect (`expeditions.event` and `event_sent`): <paramref name="Event"/> is the event's name when that connect sent the event's content ('' for none: the event does not run,
     /// the player does not play it or the reserve has no content), <paramref name="Sent"/> the event's name when it sent the event itself (`ingame_event`, with the content where the reserve has it), '' for none. Every later connect
-    /// of the hunt sends what this says, whatever the setting, the window or the session are then.</summary>
-    public readonly record struct EventDecision(string Event, string Sent)
+    /// of the hunt sends what this says, whatever the setting, the window or the session are then. <paramref name="Block"/>: the `event` of settings.json it was made under (<see cref="EventOf"/>), null when this run does not know it.</summary>
+    public readonly record struct EventDecision(string Event, string Sent, SeasonalEvent? Block = null)
     {
         /// <summary>The decision a row of `SELECT event, event_sent FROM expeditions` holds; null while undecided. A hunt decided before `event_sent` existed sent the event itself exactly when it sent content.</summary>
-        public static EventDecision? Of(object?[]? row) => row is { } r && r[0] is string e ? new(e, r[1] as string ?? e) : null;
+        public static EventDecision? Of(object?[]? row, SeasonalEvent? block = null) => row is { } r && r[0] is string e ? new(e, r[1] as string ?? e, block) : null;
     }
 
-    /// <summary>The decision a first connect of a hunt of a player who <paramref name="plays"/> seasonal events (his setting) on the game's reserve number <paramref name="reserve"/> makes at <paramref name="now"/> (the setting, the event's window and the reserve).</summary>
-    EventDecision Decide(bool plays, int reserve, double now) =>
-        plays && Seasonal is { } e && e.Running(now) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name) : new("", "");
+    /// <summary>The `event` block each hunt of this run decided under, by account and expedition (#1974): its later connects, and a guest's hunt that took its decision, send that block after an edit of settings.json.
+    /// In memory: after a restart a hunt gets the block in force of the same name, as before.</summary>
+    readonly System.Collections.Concurrent.ConcurrentDictionary<(long Account, long Expedition), SeasonalEvent> huntBlocks = new();
+
+    /// <summary>The decision a first connect of a hunt of a player who <paramref name="plays"/> seasonal events (his setting) on the game's reserve number <paramref name="reserve"/> makes at <paramref name="now"/> (the setting, the event's window and the reserve),
+    /// from one reading of the event in force. A game without the event's content (<paramref name="hasContent"/>, <see cref="HasSpeciesContent"/>) gets no event on the event's own reserves (<see cref="SeasonalEvent.Covers"/>) when the event has content (<see cref="Facts.NeedsContent"/>): its own built-in
+    /// Christmas settings would draw the event's creatures without the event's changes (red-nosed reindeer).</summary>
+    EventDecision Decide(bool plays, bool hasContent, int reserve, double now) =>
+        plays && Seasonal is { } e && e.Running(now) && (hasContent || !(facts.NeedsContent(e.Name) && e.Covers(reserve))) ? new(ContentOf(e, reserve) is null ? "" : e.Name, e.Name, e) : new("", "");
+
+    /// <summary>The event a decision sent, as settings.json had it when the decision was made (an edit since reaches new hunts only, #1974); one the run does not know is the event in force of that name; null when it sent none.</summary>
+    SeasonalEvent? EventOf(EventDecision d) =>
+        d.Sent == "" ? null : d.Block ?? (Seasonal is { } e && e.Name == d.Sent ? e : null);
 
     /// <summary>The event a decision shows for a game on the game's reserve number <paramref name="reserve"/> (the games list's `event`): the event the game sends (`Sent`, with or without content there) when the event lists that reserve, else '' (none).</summary>
-    string ListedEvent(EventDecision d, int reserve) => Seasonal is { } e && e.Covers(reserve) ? d.Sent : "";
+    string ListedEvent(EventDecision d, int reserve) => EventOf(d) is { } e && e.Covers(reserve) ? d.Sent : "";
 
     /// <summary>The decision of a multiplayer game (#996): the one its host's open hunt recorded at its first connect, and while the host has not connected, the one the server would make for him
     /// (<see cref="Decide"/> at <paramref name="now"/>). A game has one decision whoever joins it: the host's.</summary>
-    EventDecision HostDecision(long host, int reserve, double now) => HostRecorded(host) ?? Decide(PlaysEvent(host), reserve, now);
+    EventDecision HostDecision(long host, int reserve, double now) => HostRecorded(host) ?? Decide(PlaysEvent(host), AccountHasSpeciesContent(host), reserve, now);
 
     /// <summary>The decision the host's open hunt recorded; null while he has none.</summary>
     EventDecision? HostRecorded(long host)
     {
         using var con = Con(host);
-        return EventDecision.Of(con.Rows("SELECT event, event_sent FROM expeditions WHERE account_id = $a AND end_ts IS NULL ORDER BY id DESC LIMIT 1").FirstOrDefault());
+        return con.Rows("SELECT event, event_sent, id FROM expeditions WHERE account_id = $a AND end_ts IS NULL ORDER BY id DESC LIMIT 1").FirstOrDefault() is { } row
+            ? EventDecision.Of(row, huntBlocks.GetValueOrDefault((host, (long)row[2]!))) : null;
     }
 
     /// <summary>What a heartbeat tells of the session: event 29 `{port, guid, color}` stores the player's port, network id and colour; event 30 `{guid}` (the connection to the host failed)
@@ -697,7 +708,7 @@ public sealed partial class State
                 var gameReserve = (int)g.Reserve - 1;  // the game's own reserve number, as the lodge's / 100
                 var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve);
                 list["event"] = gameEvent == "" ? null : gameEvent;
-                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, gameReserve, Clock()), gameReserve) != gameEvent;
+                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, caller is { } c && AccountHasSpeciesContent(c), gameReserve, Clock()), gameReserve) != gameEvent;
                 list["joins_fail"] = g.JoinsFail;
                 list["distance"] = caller is null || g.Host == caller || Places is null ? null : HostDistance.Bucket(viewerPlace.Value, Places.Locate(g.Members[0].Ip));
             }
@@ -808,7 +819,7 @@ public sealed partial class State
     }
 
     /// <summary>One harvest of a heartbeat, in its transaction (<see cref="Heartbeat"/>'s `credit`): true when it is not the harvester's, so the heartbeat drops it: a second harvest of an animal (counts for nobody), or the shooter's
-    /// (<see cref="CreditHarvest"/> wrote it, and the shooter is added to `shooters`: its hunterscore follows after the commit; the harvester's mission objectives that ask for a harvest follow it, <see cref="HarvesterEvent"/>, their
+    /// (<see cref="CreditHarvest"/> wrote it, and the shooter is added to `shooters`: its hunterscore follows after the commit; the harvester's mission objectives follow it, <see cref="HarvesterEvent"/>, their
     /// updates 15 added to `updates`, the heartbeat's reply, once the write is released). Once released, the reply also gets the harvester's update 6 for his confirm-kill screen: the shooter's score (score, its text and type,
     /// trophy shot) on his own `individual`, the `css` the shooter was paid for it (bonus included: the screen shows the amount, the original's way, #1441) and `kill_id` 0 (no harvest of his to taxidermize). Nothing is booked for him: the
     /// amount is only in that reply, and nothing reads an update 6 back (the wallet follows update 15, which only the shooter gets, from <see cref="CreditHarvest"/>). `screen` is told, for every harvest, the account of the shooter it is credited to, null when it is not (<see cref="NoteHarvestScreen"/>, after the commit).
@@ -853,7 +864,7 @@ public sealed partial class State
     }
 
     /// <summary>A harvest another member made of an animal this account shot last (<see cref="CreditOf"/>) is stored as this account's own: its events (the harvester's trophy measurement and the harvest) join this
-    /// account's, and the kill, page, score, gm$, missions and challenges follow from them as for a harvest of its own hunt, except that the missions' objectives whose title asks for a harvest are the harvester's (#1124, <see cref="HarvesterEvent"/>): the harvest is stored `picked` (`events.picked`), and <see cref="MissionEvent"/> and the replays of the missions (<see cref="Replay"/>) skip them. Its gm$ (update 15) come with the account's next heartbeat, but not its update 6: this account's
+    /// account's, and the kill, page, score, gm$, missions and challenges follow from them as for a harvest of its own hunt, except that the missions' objectives are the harvester's (#2000, <see cref="HarvesterEvent"/>): the harvest is stored `picked` (`events.picked`), and <see cref="MissionEvent"/> and the replays of the missions (<see cref="Replay"/>) skip them (<see cref="Counts"/>). Its gm$ (update 15) come with the account's next heartbeat, but not its update 6: this account's
     /// game never opened a confirm-kill screen for it, and the update's `kill_id` would become its taxidermy target, so a screen of its own harvest open at that moment would buy for this kill. `theirs` is the shooter's
     /// view (<see cref="Db.Sharing"/>) of the harvester's connection, so the harvest and its credit are one transaction. `e7` stands in for the animal's spawn event when the shooter's own events have none.
     /// Returns the harvest's event id in this account and its update 6 (the score), for the harvester.</summary>
@@ -862,12 +873,12 @@ public sealed partial class State
         var now = Clock();
         if (e22.Count > 0)
             theirs.Exec("INSERT INTO events (account_id, event, body, ts) VALUES ($a, 22, ?, ?)", Py.Dumps(e22), now);
-        var id = theirs.Insert("INSERT INTO events (account_id, event, body, ts, picked) VALUES ($a, 3, ?, ?, 1)", Py.Dumps(e3), now);
+        var id = theirs.Insert("INSERT INTO events (account_id, event, body, ts, picked, hand) VALUES ($a, 3, ?, ?, 1, 1)", Py.Dumps(e3), now);
         void Pending(JsonNode update) => theirs.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(update));
         var gm = GmDecision(now);
-        var score = StoreHarvest(theirs, e3, Trophy, AmmoCheck, HarvestPage, gm.Multiplier, gm.Event, gold => Pending(gold), e7, queue: false, record: (c, e, kill, o) => RecordKill(c, e, kill, o, game, credited: true), settings: gm.Settings, spawnRow: e7Row);
+        var score = StoreHarvest(theirs, e3, Trophy, AmmoCheck, HarvestPage, gm.Multiplier, gm.Event, gold => Pending(gold), e7, queue: false, record: (c, e, kill, o) => RecordKill(c, e, kill, o, game, credited: true), settings: gm.Settings, spawnRow: e7Row, check: CheckCredited);
         var updates = new JsonArray();
-        CountedBy(theirs, Py.L(score["kill_id"]), () => MissionEvent(theirs, e3, updates, picked: true));
+        CountedBy(theirs, Py.L(score["kill_id"]), () => MissionEvent(theirs, e3, updates));
         ChallengeEvent(theirs, e3);
         foreach (var update in updates)
             Pending(update!);

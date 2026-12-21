@@ -251,7 +251,7 @@ public sealed class Store
             id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, account_id INTEGER REFERENCES accounts (id) ON DELETE CASCADE, recipients INTEGER NOT NULL, text TEXT NOT NULL);
         """;
 
-    // the host's multiplayer bans (#937, docs/server.md#the-hosts-bans): `host_id` banned `banned_id` from its games (the in-game Ban button, User/ban_player) at `ts`. Like friends, no foreign keys:
+    // the host's multiplayer bans (#937, docs/server/multiplayer.md#the-hosts-bans): `host_id` banned `banned_id` from its games (the in-game Ban button, User/ban_player) at `ts`. Like friends, no foreign keys:
     // DeleteAccount drops both directions, Restorer.Adopt moves both, and the reads join accounts.
     const string HostBans = """
         CREATE TABLE IF NOT EXISTS host_bans (
@@ -281,7 +281,7 @@ public sealed class Store
             account_id INTEGER NOT NULL, day INTEGER NOT NULL, reads INTEGER NOT NULL, peak INTEGER NOT NULL, PRIMARY KEY (account_id, day)) WITHOUT ROWID;
         """;
 
-    // the launchers' device keys of an account (#1761, docs/server.md#device-key): the RFC 7638 thumbprint of a key, its kind (`tpm`, `soft`) and its first and last use, purged <see cref="DeviceKeys.DeviceDays"/> days after the last one.
+    // the launchers' device keys of an account (#1761, docs/server/sign-in.md#device-key): the RFC 7638 thumbprint of a key, its kind (`tpm`, `soft`) and its first and last use, purged <see cref="DeviceKeys.DeviceDays"/> days after the last one.
     // No foreign key, like `read_days`: DeleteAccount drops the rows and Restorer.Adopt moves them
     const string DevicesTable = """
         CREATE TABLE IF NOT EXISTS devices (
@@ -442,6 +442,79 @@ public sealed class Store
             PRIMARY KEY (event, account_id)) WITHOUT ROWID;
         """;
 
+    /// <summary>An older server (after a rollback) moves an account's hunts to its new id in a restore but knows nothing of the present tables: their rows stay under the old id, which no account has any more or a new one has taken.
+    /// The hunt (`present_hunts.hunt`, `present_pickups.hunt`) is the global expedition id, so its owner now says where the rows belong: they move there, and the gifts (`present_prizes`, no hunt) of an old id that has no hunt of its own left
+    /// go with them. What has no owner is dropped by the caller.</summary>
+    static void MovePresentsOfMovedAccounts(Db con)
+    {
+        // ponytail: statements over two accounts' rows (`Unchecked`: Db refuses a per-player table without `$a`); the ids are numbers read from the database
+        var moves = con.UncheckedRows("SELECT DISTINCT h.account_id, e.account_id FROM present_hunts h JOIN expeditions e ON e.id = h.hunt WHERE e.account_id <> h.account_id")
+            .Select(r => (From: (long)r[0], To: (long)r[1])).ToList();
+        foreach (var (from, to) in moves)
+        {
+            foreach (var table in new[] { "present_hunts", "present_pickups" })
+                con.Unchecked($"UPDATE OR IGNORE {table} SET account_id = {to} WHERE account_id = {from} AND hunt IN (SELECT id FROM expeditions WHERE account_id = {to})");
+            if (con.UncheckedRows($"SELECT 1 FROM present_hunts WHERE account_id = {from}").Count == 0)
+                con.Unchecked($"UPDATE OR IGNORE present_prizes SET account_id = {to} WHERE account_id = {from}");
+        }
+    }
+
+    /// <summary>Rows of `trophy_posts` of an account that is gone (all, or just `id`, which the caller deletes next): a post that is still on Discord becomes `deleting` (the feed's loop deletes the message and then the row), the others go.</summary>
+    internal static void DropTrophyRowsOfGoneAccounts(Db con, long? id = null)
+    {
+        var gone = id is { } a ? $"account_id = {a}" : "account_id NOT IN (SELECT id FROM accounts)";
+        con.Exec($"UPDATE trophy_posts SET state = 'deleting', due_ts = 0, tries = 0 WHERE state IN ('posted', 'deleting') AND message_id IS NOT NULL AND {gone}");
+        con.Exec($"DELETE FROM trophy_posts WHERE state <> 'deleting' AND {gone}");
+    }
+
+    // #2053, the trophy feed (docs/server.md#trophy-feed): one row per animal (`individual` the game's id of it) whose trophy shot waits to be posted to Discord, was posted, or was skipped. `photo_id` is the newest shot of the animal, `due_ts` when it is
+    // posted (each new shot pushes it back), `state` waiting, posted, skipped or failed, `tries` the failed attempts, `message_id` Discord's id of the post (kept to delete it with the picture), `webhook_id` and `channel_id` the webhook that posted it and its channel (a delete goes only through the same webhook), `posted_ts` when. Shared, not in PlayerTables; every
+    // start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`: a restore that gives an account another user id would fail at commit on rows that stay with the old id; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
+    const string TrophyPosts = """
+        CREATE TABLE IF NOT EXISTS trophy_posts (
+            account_id INTEGER NOT NULL, individual INTEGER NOT NULL, photo_id INTEGER NOT NULL, due_ts INTEGER NOT NULL, state TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0,
+            message_id TEXT, posted_ts INTEGER, webhook_id TEXT, channel_id TEXT, PRIMARY KEY (account_id, individual)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS trophy_posts_due ON trophy_posts (state, due_ts);
+        CREATE INDEX IF NOT EXISTS trophy_posts_photo ON trophy_posts (account_id, photo_id);
+        """;
+
+    // #1977, the Christmas presents (docs/server.md, "Presents"): `present_hunts` the hunts whose connect placed an event's presents (a pickup pays only in one, by the `event` it recorded), `present_pickups` one row per pickup the server judged
+    // (`collectable` the game's id, type and place of the pickup, so a resend in another hunt is the same row; `event_id` its first event row, which the missions and the community total read), `present_prizes` the gift of each tier item an account
+    // was given (a second pass gives nothing; `gm` the gm$ of an item it paid back instead, which a restore that keeps the wallet keeps). `event` is the event's name and the year of its start (`christmas@2026`). Shared, not in PlayerTables; every start and guarded
+    // by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `bug_bounty`: an older server after a rollback does not know the tables, and its restore that gives an account another user id would fail at commit on rows that stay with the old
+    // id; a start moves the rows an older server's restore left under the old id to the account that owns their hunt now (`MovePresentsOfMovedAccounts`) and drops those with no owner, `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
+    const string PresentTables = """
+        CREATE TABLE IF NOT EXISTS present_hunts (
+            account_id INTEGER NOT NULL, hunt INTEGER NOT NULL, event TEXT NOT NULL, PRIMARY KEY (account_id, hunt)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS present_pickups (
+            account_id INTEGER NOT NULL, hunt INTEGER NOT NULL, collectable TEXT NOT NULL, event TEXT NOT NULL, type INTEGER NOT NULL, event_id INTEGER NOT NULL,
+            PRIMARY KEY (account_id, event, collectable)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS present_pickups_event ON present_pickups (event, account_id);
+        CREATE TABLE IF NOT EXISTS present_prizes (
+            event TEXT NOT NULL, account_id INTEGER NOT NULL, level INTEGER NOT NULL, item INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (event, account_id, level, item)) WITHOUT ROWID;
+        """;
+
+    // #1976: the kills (kill 0: the whole account) the operator took off a competition's board (`admin competition-void`), and the places `admin competition-prizes --apply` paid (one row each, so a second run gives nothing;
+    // no foreign key: the record stays when the winner's account is deleted, so the place is never paid again). Shared, not in PlayerTables
+    const string CompetitionTables = $"""
+        CREATE TABLE IF NOT EXISTS competition_voids (
+            competition INTEGER NOT NULL, {A}, kill INTEGER NOT NULL, reason TEXT NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (account_id, competition, kill)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS competition_prizes (
+            competition INTEGER NOT NULL, place INTEGER NOT NULL, account_id INTEGER NOT NULL, kill INTEGER NOT NULL, value REAL NOT NULL, em INTEGER NOT NULL, gm INTEGER NOT NULL, ts INTEGER NOT NULL,
+            PRIMARY KEY (competition, place)) WITHOUT ROWID;
+        """;
+
+    // the harvest checks' flags (#1975, HarvestChecks.cs): one row per flagged harvest (kill_id) or pickup (kill_id NULL), by its event row; `checks` the reasons, `state` flagged, refused, cleared or voided
+    // (`decided` when the operator set the last two); shared, not in PlayerTables
+    const string HarvestFlagTables = $"""
+        CREATE TABLE IF NOT EXISTS harvest_flags (
+            {A}, event_id INTEGER NOT NULL, kill_id INTEGER, checks TEXT NOT NULL, state TEXT NOT NULL, ts INTEGER NOT NULL, decided INTEGER,
+            PRIMARY KEY (account_id, event_id)) WITHOUT ROWID;
+        CREATE INDEX IF NOT EXISTS harvest_flags_kill ON harvest_flags (account_id, kill_id);
+        """;
+
     // the event missions an account was given the items and trophy of (#1356), at `ts`: one row each, so a second completion or the catch-up gives nothing; shared, not in PlayerTables
     const string MissionRewards = $"""
         CREATE TABLE IF NOT EXISTS mission_rewards (
@@ -550,7 +623,8 @@ public sealed class Store
         CREATE TABLE events (
             id INTEGER PRIMARY KEY, {A}, event INTEGER, body TEXT NOT NULL, ts REAL,  -- ts: when the server received it (NULL before schema 14)
             individual GENERATED ALWAYS AS (json_extract(body, '$.individual')) VIRTUAL,
-            picked INTEGER);  -- schema 53 (#1124): 1 for a harvest another member picked up that State.CreditHarvest stored for the member who shot the animal; last, as the step that adds it to an older database puts it
+            picked INTEGER,   -- schema 53 (#1124): 1 for a harvest another member picked up that State.CreditHarvest stored for the member who shot the animal
+            hand INTEGER);    -- #2000: an event the missions judge (a harvest, spot, clue, place entered or present picked up) stored by a server that has #2000: 1 made in a multiplayer session (and every pick), 0 not; NULL stored before (State.HandOf). picked and hand last, as the steps that add them to an older database put them
         CREATE INDEX events_account ON events (account_id, id);
         CREATE INDEX events_individual ON events (account_id, event, individual, id);
         CREATE TABLE pending (id INTEGER PRIMARY KEY, {A}, body TEXT NOT NULL);
@@ -586,7 +660,7 @@ public sealed class Store
         CREATE INDEX restore_audit_account ON restore_audit (account_id, ts);
         """;
 
-    readonly string connectionString;
+    string connectionString;
 
     readonly string path;
 
@@ -604,6 +678,10 @@ public sealed class Store
 
     /// <summary>A pooled connection for one account (null: only the shared tables, accounts and tokens).</summary>
     public Db Open(long? account = null) => new(connectionString, account) { Campaign = Campaign };
+
+    /// <summary>Every connection opened after this one is read-only (SQLite's read-only mode), or writable again: a dry run on the live database that cannot write by mistake.</summary>
+    public void ReadOnly(bool on = true) =>
+        connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true, Mode = on ? SqliteOpenMode.ReadOnly : SqliteOpenMode.ReadWriteCreate }.ToString();
 
     internal ICampaignCount? Campaign { get; }
 
@@ -939,9 +1017,12 @@ public sealed class Store
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'card_token'")! == 0)
             con.Script("ALTER TABLE accounts ADD COLUMN card_token TEXT");
         // schema 53 (#1124), guarded by the column and not by the version (every start), like the steps above: `picked` is 1 on a harvest another member picked up that State.CreditHarvest stored for the member who shot the
-        // animal; the missions' objectives that ask for a harvest never count it, when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column)
+        // animal; the missions' objectives never count it (before #2000: those that ask for a harvest), when it is made nor when they are checked again (NULL: every other event, and every harvest stored before this column; State.HandOf)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'picked'")! == 0)
             con.Script("ALTER TABLE events ADD COLUMN picked INTEGER");
+        // #2000, the same: `hand` (State.HandOf), written by this server on the events the missions judge; an older server neither writes nor reads it, so an event it stored (NULL) keeps the rule it was counted under, whenever it was stored
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('events') WHERE name = 'hand'")! == 0)
+            con.Script("ALTER TABLE events ADD COLUMN hand INTEGER");
         // schema 51 (#1032), guarded by the column and not by the version (every start): the event the hunt's first connect sent as `ingame_event` ('' none; NULL: decided before this column, then it is `event`'s), so that
         // every later connect of the hunt sends the same; `event` stays the event whose content was sent
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'event_sent'")! == 0)
@@ -950,6 +1031,9 @@ public sealed class Store
         // joiner has none), so the hunt history names its start a tent as the host's does (NULL: every other hunt, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'host_tent'")! == 0)
             con.Script("ALTER TABLE expeditions ADD COLUMN host_tent INTEGER");
+        // #2000, the same: `hand` of a hunt a launch opened, as `events.hand` (State.HandOf): 1 started in a multiplayer session, 0 not; NULL, a hunt the game opened itself, or one an older server stored (the rule before)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'hand'")! == 0)
+            con.Script("ALTER TABLE expeditions ADD COLUMN hand INTEGER");
         // additive column (#1447), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: the launcher version (numeric core, `0.50.1`) of the User-Agent of the
         // `POST /auth/launch` that opened the hunt (NULL: a start the game made itself, a browser's or no User-Agent, and every hunt before this column)
         if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('expeditions') WHERE name = 'launcher'")! == 0)
@@ -975,6 +1059,11 @@ public sealed class Store
             if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('tokens') WHERE name = ?", column.Split(' ')[0])! == 0)
                 con.Script($"ALTER TABLE tokens ADD COLUMN {column}");
         con.Script("CREATE INDEX IF NOT EXISTS tokens_launch ON tokens (account_id, launch)");  // #1764, every start: the launch's deadline is read at every refresh
+        // additive column (#2053), guarded by the column and not by the version (every start); an older server ignores it, so `Version` stays: 0 when the player turned the trophy feed off (NULL is on)
+        if ((long)con.Scalar("SELECT COUNT(*) FROM pragma_table_info('accounts') WHERE name = 'trophy_feed'")! == 0)
+            con.Script("ALTER TABLE accounts ADD COLUMN trophy_feed INTEGER");
+        con.Script(TrophyPosts);  // #2053, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        DropTrophyRowsOfGoneAccounts(con);  // #2053, every start: the rows of accounts that are gone (a restore or an older server's delete) are cleaned like DeleteAccount does
         con.Script(StoreSalePicks);  // schema 45 (#1047), every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         // #1159, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above: the hunterscore of every heartbeat with hunt events reads the open hunt's harvests through it (State.HuntStatsOf), not all the account's under the write lock
         con.Script("CREATE INDEX IF NOT EXISTS harvests_expedition ON harvests (account_id, json_extract(body, '$.expedition_id'))");
@@ -992,7 +1081,13 @@ public sealed class Store
         con.Script(DailyLinkTables);  // #1563, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
         con.Exec("DELETE FROM daily_link_claims WHERE day < ?", DateTime.UnixEpoch.AddSeconds(Now() - 30 * 86400).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         con.Script(EventPrizes);  // #962, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Script(CompetitionTables);  // #1976, the same
+        con.Script(HarvestFlagTables);  // #1975, the same; before the aggregates, whose rows leave a flagged harvest out
         con.Script(MissionRewards);  // #1356, the same
+        con.Script(PresentTables);  // #1977, the same
+        MovePresentsOfMovedAccounts(con);
+        foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+            con.Exec($"DELETE FROM {table} WHERE account_id NOT IN (SELECT id FROM accounts)");
         con.Script(RestoreKeeps);  // #1473, the same
         con.Script(BundleSharesTable);  // #1729, the same
         con.Script(PictureVersionsTable);  // #1876, the same
@@ -1294,7 +1389,27 @@ public sealed class Store
     public HarvestCardSettings HarvestCardOf(long id)
     {
         using var con = Open();
-        return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string) ?? HarvestCardSettings.Default;
+        return HarvestCardSettings.Parse(con.Scalar("SELECT harvest_card FROM accounts WHERE id = ?", id) as string, stored: true) ?? HarvestCardSettings.Default;
+    }
+
+    /// <summary>Whether the player's trophy shots may be posted to the Discord channel (#2053): on until the player turns it off.</summary>
+    public bool TrophyFeedOn(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT trophy_feed FROM accounts WHERE id = ?", id) is not 0L;
+    }
+
+    public void SetTrophyFeed(long id, bool on)
+    {
+        using var con = Open();
+        con.Exec("UPDATE accounts SET trophy_feed = ? WHERE id = ?", on ? null : 0L, id);
+    }
+
+    /// <summary>The Discord id the account linked (Linked Roles), null without a link.</summary>
+    public string? DiscordIdOf(long id)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT discord_id FROM discord_links WHERE account_id = ?", id) as string;
     }
 
     /// <summary>The account's card token (<see cref="RotateCardToken"/>): "0" for an account that has none yet, null for an account that is not there.</summary>
@@ -1378,7 +1493,10 @@ public sealed class Store
         con.Exec($"DELETE FROM account_ips WHERE account_id = ? AND NOT {KeptForBan}", id);  // no foreign key; the rows of a banned account stay while its ban lasts (the Steam id is on the row)
         con.Exec("UPDATE OR REPLACE account_ips SET account_id = -account_id WHERE account_id = ?", id);  // what stays is evidence, not the account's: under a negative id, so that a restore that takes this user id later does not inherit it
         con.Exec("DELETE FROM bundle_share_payments WHERE account_id = ?", id);  // no foreign key (the table's comment)
+        foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
+            con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
+        DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
         Aggregates.Rebuild(con, id);  // no account: its aggregate rows go
         con.Commit();

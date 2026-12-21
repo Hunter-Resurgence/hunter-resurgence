@@ -198,7 +198,7 @@ When the wording itself has two readings and the pass or a near miss depends on 
 
 ## Traps met in the pilot
 
-- **An event finishes one objective**: the first unfinished one of the mission it meets. A pass for a later objective must not meet an earlier unfinished one (a male animal at 100 % meets an earlier "a male ... at 100 %" before a later "... with a fur other than common"): change something the title leaves open, or do the earlier one first with `done`.
+- **An event finishes one objective**: the first unfinished one of the mission it meets (a mission with [`finish_all`](server.md#missions-finish-all) finishes every one it meets, an ordered one never together with the one before it). A pass for a later objective must not meet an earlier unfinished one (a male animal at 100 % meets an earlier "a male ... at 100 %" before a later "... with a fur other than common"): change something the title leaves open, or do the earlier one first with `done`.
 - **Single-hunt missions** forget their progress at every new hunt: a `hunt` step in the middle of the pass undoes the `done` before it.
 - **The implicit hunt** is in the mission's first reserve: a near miss in another reserve needs an explicit `hunt` as step 0 of the pass.
 - **Two species of one name** (the real catalogue has two): the harness takes the one the mission lists.

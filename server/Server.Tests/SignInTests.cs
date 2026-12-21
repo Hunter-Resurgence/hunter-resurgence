@@ -1610,7 +1610,7 @@ public class SignInFlowTests : StateTestBase, IAsyncLifetime
         Assert.Equal(400, (await Exchange("", "", xhr)).Status);
     }
 
-    // ---- the launcher's device key (docs/server.md#device-key)
+    // ---- the launcher's device key (docs/server/sign-in.md#device-key)
 
     static string Jwk(ECDsa key)
     {

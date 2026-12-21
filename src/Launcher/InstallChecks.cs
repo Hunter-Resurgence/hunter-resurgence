@@ -230,11 +230,29 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         var named = new Regex(Regex.Escape(inside) + @"\\([^\r\n]*?\.(?:dll|exe|sys))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         foreach (var row in (blocks ?? ReadBlocks)())
             if (named.Match(row) is { Success: true } m)
-                return new("windows", "warn", "Check.Windows.Blocked", new Dictionary<string, string> { ["file"] = m.Groups[1].Value });
+            {
+                var args = new Dictionary<string, string> { ["file"] = m.Groups[1].Value };
+                // which event, when, and what it says: Defender's detection or Smart App Control's block (#1930)
+                if (row.StartsWith("event ", StringComparison.Ordinal)) args["event"] = row.Split('\n', 2)[0][6..];
+                return new("windows", "warn", "Check.Windows.Blocked", args);
+            }
         return Ok("windows");
     }
 
-    /// <summary>The last 7 days of Code Integrity blocks (3033, 3077) and Defender detections and blocks (1116, 1121), at most 200 of each log. A log that is missing or not readable for this user adds nothing.</summary>
+    /// <summary>
+    /// The first line of a row of <see cref="ReadBlocks"/> after <c>event </c>: the event's id, its time in UTC and what it names, from the event's own fields (their names do not depend on Windows' language), without a folder:
+    /// Defender's <c>Threat Name</c> (1116), else the <c>File Name</c> Code Integrity did not load and its <c>PolicyName</c> (3033, 3077), else the rule's <c>ID</c> (1121, an attack surface reduction rule).
+    /// </summary>
+    internal static string Summary(int id, DateTime? utc, IReadOnlyDictionary<string, string> data)
+    {
+        string? Field(string name) => data.GetValueOrDefault(name) is { Length: > 0 } v ? v.Trim() : null;
+        var what = Field("Threat Name")
+            ?? (Field("File Name") is { } file ? $"{Path.GetFileName(file)} {Field("PolicyName")}".TrimEnd() : null)
+            ?? Field("ID") ?? "";
+        return $"{id} {utc:u} {what}".TrimEnd();
+    }
+
+    /// <summary>The last 7 days of Code Integrity blocks (3033, 3077) and Defender detections and blocks (1116, 1121), at most 200 of each log, newest first, each <c>event </c> and its <see cref="Summary"/>, then the event's field values, one per line. A log that is missing or not readable for this user adds nothing.</summary>
     internal static IEnumerable<string> ReadBlocks()
     {
         var age = (long)TimeSpan.FromDays(7).TotalMilliseconds;
@@ -242,10 +260,15 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         foreach (var (log, ids) in new[] { ("Microsoft-Windows-CodeIntegrity/Operational", "EventID=3033 or EventID=3077"), ("Microsoft-Windows-Windows Defender/Operational", "EventID=1116 or EventID=1121") })
             try
             {
-                using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, $"*[System[({ids}) and TimeCreated[timediff(@SystemTime) <= {age}]]]"));
+                using var reader = new EventLogReader(new EventLogQuery(log, PathType.LogName, $"*[System[({ids}) and TimeCreated[timediff(@SystemTime) <= {age}]]]") { ReverseDirection = true });
                 for (var n = 0; n < 200 && reader.ReadEvent() is { } e; n++)
                     using (e)
-                        if (e.FormatDescription() is { } text) found.Add(text);
+                    {
+                        var data = new Dictionary<string, string>();
+                        foreach (var d in System.Xml.Linq.XDocument.Parse(e.ToXml()).Descendants().Where(x => x.Name.LocalName == "Data"))
+                            data[(string?)d.Attribute("Name") ?? data.Count.ToString(CultureInfo.InvariantCulture)] = d.Value;
+                        found.Add($"event {Summary(e.Id, e.TimeCreated?.ToUniversalTime(), data)}\n{string.Join('\n', data.Values)}");
+                    }
             }
             catch (Exception e) when (e is EventLogException or UnauthorizedAccessException) { }
         return found;

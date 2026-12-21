@@ -372,37 +372,19 @@ public class PhotoStoreWritesTests : StateTestBase
     }
 
     [Fact]
-    public void ThePagesAskTheStoreOnceForAnOwnAvatarHoweverManyRowsDrawItAndAGoneOneShowsNone()
+    public void AnOwnAvatarIsAnsweredFromTheDatabaseWithNoStoreCall()
     {
         state.Store.SetAvatar(ME, $"{BASE}/photos/{ME}/avatar.jpg", null);
-        Assert.Null(state.AvatarUrl(ME, "https://site.test"));  // not stored: none
-        memory.Write(ME, State.ImportedAvatar, new byte[] { 1 });
+        state.Store.SetAvatar(Other, $"{BASE}/photos/{Other}/avatar-game-5.jpg", null);
+        memory.Write(ME, State.ImportedAvatar, [1]);
+        memory.Write(Other, "avatar-game-5.jpg", [1]);
         for (var row = 0; row < 20; row++)
-            Assert.Equal($"https://site.test/photos/{ME}/avatar.jpg", state.AvatarUrl(ME, "https://site.test"));
-        Assert.Equal(2, memory.Calls("Stat"));  // the miss, then the one that found it
-    }
-
-    [Fact]
-    public void AnOwnAvatarIsLookedForOnceEvery4HoursAndAMissingOneEveryTime()
-    {
-        var now = 1_000_000.0;
-        state.Clock = () => now;
-        state.Store.SetAvatar(ME, $"{BASE}/photos/{ME}/avatar.jpg", null);
-        memory.Write(ME, State.ImportedAvatar, new byte[] { 1 });
-        for (var shown = 0; shown < 100; shown++)
         {
-            Assert.NotNull(state.AvatarUrl(ME, "https://site.test"));
-            now += 108;  // 100 pages in 3 hours
+            Assert.Equal($"https://site.test/photos/{ME}/avatar.jpg", state.AvatarUrl(ME, "https://site.test"));
+            Assert.Equal($"https://site.test/photos/{Other}/avatar-game-5.jpg", state.AvatarUrl(Other, "https://site.test"));
         }
-        Assert.Equal(1, memory.Calls("Stat"));
-        now += 3600;  // 4 hours after the first look
-        Assert.NotNull(state.AvatarUrl(ME, "https://site.test"));
-        Assert.Equal(2, memory.Calls("Stat"));
-        memory.Delete(ME, State.ImportedAvatar);
-        now += 4 * 3600;
-        Assert.Null(state.AvatarUrl(ME, "https://site.test"));
-        Assert.Null(state.AvatarUrl(ME, "https://site.test"));
-        Assert.Equal(4, memory.Calls("Stat"));
+        foreach (var method in new[] { "Stat", "Read", "List" })
+            Assert.Equal(0, memory.Calls(method));  // a blocking bucket call per row held a request thread each: after a start they starved the server (#2082)
     }
 
     [Fact]

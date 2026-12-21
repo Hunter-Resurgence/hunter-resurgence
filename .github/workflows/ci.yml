@@ -63,16 +63,14 @@ jobs:
       - name: Format
         if: ${{ !cancelled() && steps.pr.outputs.cs == 'true' }}
         run: xargs -r -d '\n' node tools/checks/format.mjs < "$RUNNER_TEMP/files"
-  build:
+  # the Rust checks of native/ (hr_core.dll) on the runner's x64, apart from the solution build so that they run in parallel with it
+  rust:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: windows-latest
-    env:
-      RestoreLockedMode: "true" # every restore of this job (build, test, publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-sdk
-      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder), then the Rust checks on the runner's x64; the solution's build then makes the 32-bit DLL (the launcher's csproj runs cargo)
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder), then the Rust checks on the runner's x64
       - name: Install the Rust toolchain
         working-directory: native
         run: rustup toolchain install
@@ -98,9 +96,46 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: native
         run: cargo test --workspace --locked
+  build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-latest
+    env:
+      RestoreLockedMode: "true" # every restore of this job (build, test) fails with NU1004 when a packages.lock.json does not match its project
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-sdk
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder); the solution's build compiles the 32-bit hr_core.dll (the launcher's csproj runs cargo)
+      - name: Install the Rust toolchain
+        working-directory: native
+        run: rustup toolchain install
+      # the crates and native/target, keyed by Cargo.lock and the toolchain; written on main only, read by every run
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: dotnet build hunter-resurgence.slnx -c Release
       # the server's tests run once, in server-ubuntu: the server ships on Linux
       - run: dotnet test --project tests/Resurgence.Tests -c Release --no-build
+  # the launcher: its own job, in parallel with build and rust
+  launcher:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: windows-latest
+    env:
+      RestoreLockedMode: "true" # every restore of this job (publish.cmd) fails with NU1004 when a packages.lock.json does not match its project
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-sdk
+      # hr_core.dll (native/): the toolchain of native/rust-toolchain.toml (rustup reads it from the working folder); publish.cmd compiles the 32-bit hr_core.dll (the launcher's csproj runs cargo)
+      - name: Install the Rust toolchain
+        working-directory: native
+        run: rustup toolchain install
+      # the crates and native/target, keyed by Cargo.lock and the toolchain; written on main only, read by every run
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # the launcher: the exe, its settings and the page it shows (the exe loads wwwroot at start), packed with Velopack
       - name: Install vpk
         run: dotnet tool install -g vpk --version 1.2.161

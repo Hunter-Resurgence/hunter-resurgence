@@ -38,7 +38,7 @@ static class LauncherServices
         services.AddSingleton(sp => new HostMode { Launcher = true, Zone = TimeZoneInfo.Local.Id, Mock = mock, Live = server is not null });
         // installed with Velopack: the launcher's own update drives the patch screens; started otherwise (a dev run, the tests) the panel always reports ready
         var updater = mock is null ? LauncherUpdater.Create() : null;
-        if (updater is not null) { services.AddSingleton(updater); _ = updater.CheckAsync(); }
+        if (updater is not null) { services.AddSingleton(updater); _ = updater.CheckAsync().ContinueWith(_ => updater.RetryAsync(), TaskScheduler.Default); }
         services.AddSingleton<IPatchService>(updater ?? (IPatchService)new MockPatchService(server is null ? mock : null));
         // the first start after the install looks for what an older setup left (docs/launcher.md#install-and-uninstall)
         services.AddSingleton<ICleanupService>(sp => new LauncherCleanup(() => sp.GetRequiredService<LauncherEnv>().Install, Environment.ProcessPath, Program.FirstRun));
@@ -100,6 +100,8 @@ static class LauncherServices
         services.AddSingleton<IMissionItemsService>(sp => new ServerMissionItemsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ServerCache<ServerMissionItems>>(),
             sp.GetRequiredService<ServerCache<ServerPermittedAmmo>>(), sp.GetRequiredService<ILogger<ServerMissionItemsService>>()));
         services.AddSingleton<ISeasonalEventsService>(sp => new ServerSeasonalEventsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerSeasonalEventsService>>()));
+        // the competitions are the server's: automatic entry, no sign-up (docs/launcher.md#competitions)
+        services.AddSingleton<ICompetitionsService>(sp => new ServerCompetitionsService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerCompetitionsService>>()));
         services.AddSingleton<IDiscordInviteService>(sp => new ServerDiscordInviteService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerDiscordInviteService>>()));
         services.AddSingleton<IDonateService>(sp => new ServerDonateService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerDonateService>>()));
         services.AddSingleton<IReferralService>(sp => new ServerReferralService(sp.GetRequiredService<HttpClient>(), sp.GetRequiredService<ServerCookie>(), sp.GetRequiredService<ILogger<ServerReferralService>>()));

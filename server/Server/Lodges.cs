@@ -680,7 +680,7 @@ public sealed partial class State
             }
             // the reply only (the stored row keeps its species, so scores, pages and boards are unchanged), for details the slot came with as for those filled in: the game builds a mount from this reply alone
             if (slot["trophy_details"] is JsonObject d)
-                facts.ForViewer(d, content, kin: kin);
+                facts.ForViewer(d, content, kin: kin, skull: Py.Truthy(slot["is_skull"]) || Py.Truthy(d["is_skull"]));
         }
         for (var i = 0; i < lodges.Count; i++)
             if (lodges[i] is JsonObject lodge) Sendable(account, lodge, i, requested);

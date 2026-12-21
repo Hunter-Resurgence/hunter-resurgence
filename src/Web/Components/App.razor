@@ -43,7 +43,7 @@
         if (Http is not null && Config["SERVER_URL"] is { Length: > 0 })
         {
             (cookie, login, host, clientIp) = (Http.Request.Cookies[ServerSessionApi.Cookie], Http.Request.Cookies[ServerSessionApi.LoginCookie], Http.Request.Host.Value, Http.Connection.RemoteIpAddress?.ToString());
-            browser = BrowserHeaders.Of(h => Http.Request.Headers[h].ToString());  // what the server tells a browser that changes under one session, or a script, by (docs/server.md#session-guard)
+            browser = BrowserHeaders.Of(h => Http.Request.Headers[h].ToString());  // what the server tells a browser that changes under one session, or a script, by (docs/server/sign-in.md#session-guard)
         }
     }
 }

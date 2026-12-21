@@ -164,6 +164,7 @@ public sealed partial class State
         con.Exec("UPDATE kills SET account_id = ?1, kill_id = ?2, context = NULL WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);  // its context names the harvester's hits, wallet row and missions: it has none here (#1965)
         con.Exec("UPDATE harvests SET account_id = ?1, kill_id = ?2, body = ?3 WHERE account_id = $a AND kill_id = ?4", to, kill, Py.Dumps(page), h.Kill);
         con.Exec("UPDATE events SET account_id = ?1 WHERE account_id = $a AND id IN (?2, ?3)", to, h.EventId, e22 ?? h.EventId);  // the trophy measurement goes with the harvest
+        con.Exec("UPDATE harvest_flags SET account_id = ?1, kill_id = ?2 WHERE account_id = $a AND kill_id = ?3", to, kill, h.Kill);  // a flagged harvest stays flagged (HarvestChecks.cs)
         foreach (var l in con.Rows("SELECT n, node FROM lodges WHERE account_id = $a"))  // a mounted trophy is taken down
             if (JsonNode.Parse((string)l[1]) is JsonObject node && node["animal_slots"] is JsonArray slots
                 && slots.Where(s => s is JsonObject o && TrophyId(o["trophy_id"]) is { } tid && Py.Str(tid) == h.Kill.ToString()).ToList() is { Count: > 0 } mounted)

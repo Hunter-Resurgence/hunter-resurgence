@@ -38,5 +38,9 @@
   "sentry_environment": "production",
   "bug_bounty": null,
   "donate_min_hours": 12,
-  "daily_links": []
+  "daily_links": [],
+  "competitions": [],
+  "harvest_checks": {"range": "flag", "distance": "flag", "hits": "off", "timing": "flag", "duplicates": "refuse", "pickups": "flag"},
+  "harvest_bounds": {},
+  "write_limits": {}
 }

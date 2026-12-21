@@ -110,7 +110,7 @@ public static class ServerApp
         builder.Services.AddSingleton(new RequestLog(o.Console, o.WorkDir is null ? null : Path.Combine(o.WorkDir, "misses.jsonl"), telemetryFile, crashHost, o.Game.State?.Store));
         builder.Services.AddSingleton(new SteamOpenId(o.SteamHttp ?? new HttpClient { Timeout = TimeSpan.FromSeconds(10) }));
         if (o.Game.State is { } ipState) IpBans.For(ipState, o.TrustedProxies, o.Game.Cfg, o.CloudflareHttp);  // the bans of addresses: the trusted proxies are never banned, the Cloudflare rule mirrors them (docs/server.md#network-logs)
-        if (o.Game.State is { } guarded)  // the rules against a copied cookie session, and their alerts to the review channel (docs/server.md#session-guard)
+        if (o.Game.State is { } guarded)  // the rules against a copied cookie session, and their alerts to the review channel (docs/server/sign-in.md#session-guard)
         {
             guarded.Guard.WebsitePeers = o.WebsitePeers ?? [];  // the rules are read from the settings by the caller (Program) or stay revoke
             guarded.Guard.Post = text => Alerts.Review(o.Game.Cfg, text);
@@ -140,24 +140,31 @@ public static class ServerApp
         // the account's own pages (/account/) keep and delete files in the work folder; offline or without one they are off
         if (o.Game.State is { Online: true } state && o.WorkDir is not null)
         {
-            var up = o.Game.Cfg;
+            state.TrophyAlert = text => Alerts.Review(o.Game.Cfg, text);
+            state.ListStrayTrophyPosts();  // the settings were applied before the alert existed: the posts of an older webhook that wait for a hand delete are alerted at the start
             state.ReadAlert = (account, limit) => state.Guard.Raise(account, "\U0001F6A8", "Read limit hit", fields: [("limit", limit)]);
-            var uploads = new Uploads(state, o.WorkDir)
-            {
-                Alert = text => Alerts.Review(up, text), Pictures = PictureLinks.FromCfg(up),
-                AccountFiles = (int?)(long?)up["upload_account_files"] ?? Uploads.AccountFilesDefault,
-                AccountBytes = (long?)up["upload_account_bytes"] ?? Uploads.AccountBytesDefault,
-                TotalBytes = (long?)up["upload_total_bytes"] ?? Uploads.TotalBytesDefault,
-                MinFreeBytes = (long?)up["upload_min_free_bytes"] ?? Uploads.MinFreeBytesDefault,
-            };
+            state.WriteAlert = (account, limit) => Alerts.Review(o.Game.Cfg, Alerts.Text("\U0001F6A6", "Write limit hit", $"review diagnostics {account}",
+                ("handle", Alerts.Handle(state.Store.HandleOf(account) ?? "")), ("account", account), ("limit", limit)));  // its own dedupe (WriteLimit.cs): not the guard's hourly budget
+            var uploads = new Uploads(state, o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text) };
             builder.Services.AddSingleton(uploads);
-            builder.Services.AddSingleton(new ProblemReports(state, o.WorkDir)
+            var reports = new ProblemReports(state, o.WorkDir)
             {
-                Alert = (account, handle, reference, trigger, bytes) => Alerts.ProblemReport(up, account, handle, reference, trigger, bytes),
-                MinFreeBytes = uploads.MinFreeBytes, FreeBytes = uploads.FreeBytes,
-            });
+                Alert = (account, handle, reference, trigger, bytes) => Alerts.ProblemReport(o.Game.Cfg, account, handle, reference, trigger, bytes), FreeBytes = uploads.FreeBytes,
+            };
+            builder.Services.AddSingleton(reports);
             // the operator's archive of public profiles to claim (Settings sets archive_db; tests leave it out and put archive.db in the work folder)
-            builder.Services.AddSingleton(new Claims(state, new Archive((string?)o.Game.Cfg["archive_db"] ?? Path.Combine(o.WorkDir, "archive.db")), o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text), Signup = text => Alerts.Signup(o.Game.Cfg, text), Pictures = PictureLinks.FromCfg(o.Game.Cfg) });
+            var claims = new Claims(state, new Archive((string?)o.Game.Cfg["archive_db"] ?? Path.Combine(o.WorkDir, "archive.db")), o.WorkDir) { Alert = text => Alerts.Review(o.Game.Cfg, text), Signup = text => Alerts.Signup(o.Game.Cfg, text) };
+            builder.Services.AddSingleton(claims);
+            void Limits(System.Text.Json.Nodes.JsonObject up)  // at the start and at every change of the file
+            {
+                uploads.AccountFiles = (int?)(long?)up["upload_account_files"] ?? Uploads.AccountFilesDefault;
+                uploads.AccountBytes = (long?)up["upload_account_bytes"] ?? Uploads.AccountBytesDefault;
+                uploads.TotalBytes = (long?)up["upload_total_bytes"] ?? Uploads.TotalBytesDefault;
+                reports.MinFreeBytes = uploads.MinFreeBytes = (long?)up["upload_min_free_bytes"] ?? Uploads.MinFreeBytesDefault;
+                (uploads.Pictures, claims.Pictures) = (PictureLinks.FromCfg(up), PictureLinks.FromCfg(up));
+            }
+            Limits(o.Game.Cfg);
+            o.Game.Reloaded += Limits;
         }
         builder.Services.AddProblemDetails();
         builder.Services.AddOpenApi("game", d =>
@@ -347,6 +354,22 @@ public static class ServerApp
                             ErrorReports.Capture(e, "stale hunts");
                         }
                         finally { try { hunts.Places?.Expire(); } catch (Exception e) { ErrorReports.Capture(e, "places"); } }  // an idle server forgets the places too; a failure here never stops the sweep
+                }
+                catch (OperationCanceledException) { }
+            }));
+        if (o.Game.State is { } feeder)  // the trophy shots posted to Discord (docs/server.md#trophy-feed): one a tick, 5 s, far under the channel's 30 a minute
+            app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+            {
+                using var tick = new PeriodicTimer(TimeSpan.FromSeconds(5));
+                try
+                {
+                    while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+                        try { await feeder.PostTrophiesAsync(); }
+                        catch (Exception e) when (e is not OperationCanceledException)  // logged, and tried again at the next tick
+                        {
+                            Console.Error.WriteLine("trophy feed: " + e.Message);
+                            ErrorReports.Capture(e, "trophy feed");
+                        }
                 }
                 catch (OperationCanceledException) { }
             }));

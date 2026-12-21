@@ -262,6 +262,48 @@ public sealed class GameSettingsModalTests : UiContext
     public void TheUnitsAreOfferedToASignedInPlayer() =>
         Assert.Equal(["False", "True"], Render<GameSettingsModal>().FindAll("#units option").Select(o => o.GetAttribute("value")));  // the mock session is signed in
 
+    sealed class Signed(bool imperial) : ISessionService
+    {
+        public Task<Session?> CurrentAsync() => Task.FromResult<Session?>(new("Hunter01", 74, Imperial: imperial));
+        public event Action? Changed { add { } remove { } }
+        public Task<Result> SetHandleAsync(string handle) => throw new NotSupportedException();
+        public Task<StartOutcome> StartAsync() => throw new NotSupportedException();
+        public Task SignOutAsync() => throw new NotSupportedException();
+        public Task<bool> LicenseAcceptedAsync() => Task.FromResult(true);
+        public Task AcceptLicenseAsync() => Task.CompletedTask;
+    }
+
+    sealed class Posts : HttpMessageHandler
+    {
+        public List<string> Bodies { get; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Bodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(ct));
+            return new(System.Net.HttpStatusCode.OK);
+        }
+    }
+
+    // #1886: the select's string reached the bool unconverted, so Save never sent the choice
+    [Theory]
+    [InlineData(false, "True", "use_imperial=1")]
+    [InlineData(true, "False", "use_imperial=0")]
+    [InlineData(true, "True", null)]
+    [InlineData(false, "False", null)]
+    public async Task TheUnitsChoiceIsSentOnSaveOnlyWhenChanged(bool stored, string chosen, string? sent)
+    {
+        var posts = new Posts();
+        Services.AddSingleton<ISessionService>(new Signed(stored));
+        Services.AddSingleton<IAccountService>(new ServerAccountService(new HttpClient(posts) { BaseAddress = new Uri("http://server.test") }, new ServerCookie { Value = "abc" }, new Resurgence.Services.Mocks.MockAccountService(), Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerAccountService>.Instance));
+        var done = new TaskCompletionSource<bool>();
+        var cut = Render<GameSettingsModal>(p => p.Add(m => m.Done, done));
+        Assert.Equal(stored.ToString(), cut.Find("#units").GetAttribute("value"));  // the dialog shows the stored choice
+        cut.Find("#units").Change(chosen);
+        cut.Find(".btn-primary").Click();
+        Assert.True(await done.Task.WaitAsync(TimeSpan.FromSeconds(10)));  // Save has finished: a post would have been sent
+        Assert.Equal(sent is null ? [] : [sent], posts.Bodies);
+    }
+
     // the time zone of the pages' times: "Automatic (browser)" then the browser's zones, saved on the account only when it was changed
     [Fact]
     public void TheTimeZoneIsAutomaticOrOneOfTheBrowsersZonesAndIsSavedOnlyWhenChanged()

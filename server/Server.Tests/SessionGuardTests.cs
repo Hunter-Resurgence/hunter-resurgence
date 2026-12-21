@@ -5,7 +5,7 @@ using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
-/// <summary>The rules against a copied cookie session (#1761, docs/server.md#session-guard): a website session shown outside the website, a session that keeps reading after refusals, a changed browser, a launcher's
+/// <summary>The rules against a copied cookie session (#1761, docs/server/sign-in.md#session-guard): a website session shown outside the website, a session that keeps reading after refusals, a changed browser, a launcher's
 /// session without the launcher, the alerts, the breaker and the read caps. Nothing here ends a game token.</summary>
 public class SessionGuardTests : StateTestBase, IAsyncLifetime
 {

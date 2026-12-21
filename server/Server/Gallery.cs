@@ -241,6 +241,7 @@ public sealed partial class State
             con.Begin();
             var found = con.Exec("DELETE FROM photos WHERE account_id = $a AND id = ?", photoId) > 0;
             con.Commit();
+            if (found) DeleteTrophyPost(account, photoId);  // #2053: a posted trophy shot's Discord message goes with the picture
             if (row is null) return found;
             // a row the picture never arrived for (file NULL) can still have its thumbnail, or a picture written and not linked: found by the row's id and type, not by a token (an adoption by another user id moved the files under their old token)
             string[] names = row[0] is string file ? [file, ThumbName(file)]

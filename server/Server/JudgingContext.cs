@@ -31,6 +31,48 @@ public sealed partial class State
     public static JsonObject? StoredKillContext(Db con, long killId) =>
         con.Scalar("SELECT context FROM kills WHERE account_id = $a AND kill_id = ?", killId) is string body ? Parse(body) : null;
 
+    /// <summary>Admin (`admin kill`, #1966): one stored kill as the server recorded it, read only: its stored context (null for a kill from before #1965), the hits it was judged on each with its stored context, and the event decision
+    /// of its hunt (<see cref="HuntDecisionOf"/>: `event` null = no decision recorded, `source` and `at` null = unknown) with where and when it was made; null when the account has no such kill. Nothing here is a verdict: it is what was stored.
+    /// The kill is found by its id and its hunt is the one its page names, never by its harvest's body (two kills can have the same body). The hits are the rows its context names (`hits.first` to `hits.last` of its individual);
+    /// a kill with no context has none to name, so they are looked up by body, and null when another kill has the same body (it would be a guess). A copy of an older schema (no `kills.context`, `hit_context` or the hunt decision's
+    /// source columns, the read opens it without migrating) reads those parts as null.</summary>
+    public JsonObject? KillRead(long account, long kill)
+    {
+        using var con = Con(account);
+        if (con.Rows("SELECT k.individual, k.species, k.harvest, json_extract(h.body, '$.expedition_id') FROM kills k LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
+                     + " WHERE k.account_id = $a AND k.kill_id = ?", kill).FirstOrDefault() is not { } k)
+            return null;
+        var hasContext = Has(con, "kills", "context");
+        var context = hasContext ? StoredKillContext(con, kill) : null;
+        var hasHits = Has(con, "hit_context");
+        List<long>? hitRows;
+        if (context is not null)
+            hitRows = context["hits"] is JsonObject range && (long?)range["first"] is { } first && (long?)range["last"] is { } last
+                ? con.Rows("SELECT id FROM events WHERE account_id = $a AND event = 1 AND individual = ? AND id BETWEEN ? AND ? ORDER BY id", k[0], first, last).Select(r => (long)r[0]).ToList() : [];
+        else if (con.Scalar("SELECT COUNT(*) FROM kills WHERE account_id = $a AND harvest = ?", k[2]) is 1L)
+            hitRows = KillHitRows(con, Py.FromSql(k[0]), (string)k[2]).Select(h => h.Id).ToList();
+        else
+            hitRows = null;
+        var decided = k[3] is long own && Has(con, "expeditions", "event_source") && Has(con, "expeditions", "event_at") ? HuntDecisionOf(con, own) : null;
+        return new JsonObject
+        {
+            ["account"] = account,
+            ["kill"] = kill,
+            ["species"] = Py.FromSql(k[1]),
+            ["context"] = context,
+            ["hits"] = hitRows is null ? null : new JsonArray(hitRows.Select(h => (JsonNode)new JsonObject { ["event"] = h, ["context"] = hasHits ? StoredHitContext(con, h) : null }).ToArray()),
+            ["hunt"] = decided is { } d ? new JsonObject
+            {
+                ["id"] = (long)k[3]!, ["event"] = d.Event, ["sent"] = d.Sent, ["undecided"] = d.Undecided, ["source"] = d.Source,
+                ["at"] = d.At is { } at ? DateTimeOffset.FromUnixTimeSeconds((long)at).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture) : null,
+            } : null,
+        };
+    }
+
+    /// <summary>Whether the table (and with <paramref name="column"/> that column) exists: a read-only command on a copy made before the table or column was added must not fail on it.</summary>
+    static bool Has(Db con, string table, string? column = null) =>
+        con.Scalar("SELECT 1 FROM pragma_table_info(?1) WHERE ?2 IS NULL OR name = ?2", table, column) is not null;
+
     /// <summary>A whole number a player sent that fits 64 bits, written as 57 or 57.0 (null for anything else: a text, a fraction, a number with more digits). The context copies no other number of a request, so its size does not depend on what was sent, and nothing it reads can overflow.</summary>
     static long? WholeId(JsonNode? n) =>
         n is not JsonValue v ? null

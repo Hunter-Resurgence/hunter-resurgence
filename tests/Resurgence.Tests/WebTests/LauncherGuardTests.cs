@@ -67,8 +67,9 @@ public class LauncherGuardTests
     [InlineData("missions", false)]                  // the server's: the owner's missions
     [InlineData("/Missions/group/3", false)]
     [InlineData("missions/daily", false)]            // the server's: the owner's streak
-    [InlineData("competitions", true)]               // no source on the live site: the recorded ones ended weeks ago
-    [InlineData("competitions/details/3/history", true)]
+    [InlineData("competitions", false)]              // the server's
+    [InlineData("competitions/details/1000001/leaderboard/2", false)]
+    [InlineData("community-league/3", true)]         // the league has no server side
     [InlineData("restore", false)]
     [InlineData("store", false)]
     [InlineData("profile/x", false)]

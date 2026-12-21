@@ -115,6 +115,7 @@ public sealed partial class State
         Check.Spawn => $"spawn {t.Herd} {SpeciesNames(t.Ids!)} near ({Num(t.X)}, {Num(t.Z)}) m",
         Check.EachSpecies => $"footprints of each of {SpeciesNames(t.Ids!)} within {t.Radius} m of ({Num(t.X)}, {Num(t.Z)})",
         Check.Species => "species: " + SpeciesNames(t.Ids!),
+        Check.Pickup => DescribePresents(t),
         Check.Clue => "clues: " + (t.Ids!.Count == 0 ? "any" : Names(t.Ids.Select(i => ((ClueKind)i).ToString().ToLowerInvariant()))) + " x" + Num(Math.Max(t.Min, 1)),
         Check.Coat => "coat: " + CoatWords(t.Ids!, animals ?? []),
         Check.NotCoat => "not coat: " + CoatWords(t.Ids!, animals ?? []),
@@ -126,6 +127,8 @@ public sealed partial class State
     };
 
     public static string CoatName(long id) => id >= 0 && id < Reader.CoatNames.Length ? Reader.CoatNames[id] : "coat " + id;
+    /// <summary>The coat ids a coat name or word means in a mission title (for the animals of the objective, none: any).</summary>
+    public static long[] CoatIds(string word, params long[] animals) => Reader.CoatIds(word, animals);
 
     /// <summary>The rule of every objective in words, one line each, sorted by mission and objective: `mission 1 objective 0: <title> => <kind>; <species>; <gender>; ordered; <conditions>`, the
     /// conditions sorted; an objective not understood has `not understood, left over: <words>` before the conditions it did read; an overridden one (`mission_rules.json`, whose entries are
