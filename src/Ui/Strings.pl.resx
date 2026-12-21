@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nie jesteś zalogowany. Zaloguj się ponownie i spróbuj jeszcze raz.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Serwer społeczności nie przyjął raportu.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raport jest za duży, by go wysłać. Zapisz go zamiast tego.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Jeden raport jest już w drodze albo w ciągu ostatnich 24 godzin wysłano dziesięć. Spróbuj później.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Jeden raport jest już w drodze albo w ciągu ostatnich 24 godzin wysłano 10. Spróbuj później.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Serwer społeczności nie ma teraz miejsca na raporty. Zapisz raport zamiast tego.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Nie udało się zapisać raportu w Pobranych. Wyślij go zamiast tego.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Nie można połączyć się z serwerem społeczności. Spróbuj ponownie lub zapisz raport zamiast tego.</value></data>

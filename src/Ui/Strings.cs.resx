@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nejste přihlášeni. Přihlaste se znovu a zkuste to ještě jednou.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Komunitní server hlášení nepřijal.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Hlášení je příliš velké na odeslání. Raději ho uložte.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Jedno hlášení už se odesílá, nebo jste za posledních 24 hodin odeslali deset. Zkuste to později.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Jedno hlášení už se odesílá, nebo jste za posledních 24 hodin odeslali 10. Zkuste to později.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Komunitní server teď nemá místo na hlášení. Raději hlášení uložte.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Hlášení se nepodařilo uložit do Stažených souborů. Raději ho odešlete.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Komunitní server není dostupný. Zkuste to znovu, nebo hlášení raději uložte.</value></data>

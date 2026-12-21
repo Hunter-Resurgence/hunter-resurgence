@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nem vagy bejelentkezve. Jelentkezz be újra, és próbáld meg még egyszer.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>A közösségi szerver nem fogadta el a jelentést.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>A jelentés túl nagy a küldéshez. Inkább mentsd el.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Már úton van egy jelentés, vagy az elmúlt 24 órában tízet küldtél. Próbáld később.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Már úton van egy jelentés, vagy az elmúlt 24 órában 10 küldtél. Próbáld később.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>A közösségi szerveren most nincs hely jelentéseknek. Inkább mentsd el a jelentést.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>A jelentést nem sikerült a Letöltések mappába menteni. Inkább küldd el.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>A közösségi szerver nem érhető el. Próbáld újra, vagy inkább mentsd el a jelentést.</value></data>

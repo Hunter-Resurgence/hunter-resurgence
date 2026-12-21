@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Non hai effettuato l'accesso. Accedi di nuovo e riprova.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Il server della community non ha accettato il rapporto.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Il rapporto è troppo grande per essere inviato. Salvalo invece.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Un rapporto è già in corso di invio, oppure ne hai inviati dieci nelle ultime 24 ore. Riprova più tardi.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Un rapporto è già in corso di invio, oppure ne hai inviati 10 nelle ultime 24 ore. Riprova più tardi.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Il server della community non ha spazio per i rapporti in questo momento. Salva invece il rapporto.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Non è stato possibile salvare il rapporto in Download. Invialo invece.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Impossibile raggiungere il server della community. Riprova, oppure salva invece il rapporto.</value></data>

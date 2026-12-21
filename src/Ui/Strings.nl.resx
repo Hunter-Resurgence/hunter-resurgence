@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Je bent niet aangemeld. Meld je opnieuw aan en probeer het nog eens.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>De communityserver heeft het rapport niet geaccepteerd.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Het rapport is te groot om te verzenden. Sla het in plaats daarvan op.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Er is al een rapport onderweg, of je hebt er de afgelopen 24 uur tien verzonden. Probeer het later opnieuw.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Er is al een rapport onderweg, of je hebt er de afgelopen 24 uur 10 verzonden. Probeer het later opnieuw.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>De communityserver heeft nu geen ruimte voor rapporten. Sla het rapport in plaats daarvan op.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Het rapport kon niet worden opgeslagen in Downloads. Stuur het in plaats daarvan.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>De communityserver was niet bereikbaar. Probeer het opnieuw of sla het rapport in plaats daarvan op.</value></data>

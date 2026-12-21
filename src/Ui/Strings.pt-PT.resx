@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Não tem sessão iniciada. Inicie sessão novamente e tente outra vez.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>O servidor da comunidade não aceitou o relatório.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>O relatório é demasiado grande para ser enviado. Guarde-o em vez disso.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Já está um relatório a caminho, ou enviou dez nas últimas 24 horas. Tente novamente mais tarde.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Já está um relatório a caminho, ou enviou 10 nas últimas 24 horas. Tente novamente mais tarde.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>O servidor da comunidade não tem espaço para relatórios neste momento. Guarde o relatório em vez disso.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Não foi possível guardar o relatório em Transferências. Envie-o em vez disso.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Não foi possível contactar o servidor da comunidade. Tente novamente ou guarde o relatório em vez disso.</value></data>

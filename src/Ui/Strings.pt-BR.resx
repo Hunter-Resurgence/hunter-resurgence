@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Você não está conectado. Entre novamente e tente de novo.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>O servidor da comunidade não aceitou o relatório.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>O relatório é grande demais para ser enviado. Salve-o em vez disso.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Um relatório já está a caminho, ou você enviou dez nas últimas 24 horas. Tente novamente mais tarde.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Um relatório já está a caminho, ou você enviou 10 nas últimas 24 horas. Tente novamente mais tarde.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>O servidor da comunidade está sem espaço para relatórios no momento. Salve o relatório em vez disso.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Não foi possível salvar o relatório em Downloads. Envie-o em vez disso.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Não foi possível acessar o servidor da comunidade. Tente de novo ou salve o relatório em vez disso.</value></data>

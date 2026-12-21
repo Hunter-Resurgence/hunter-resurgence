@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Du er ikke logget inn. Logg inn på nytt og prøv igjen.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Fellesskapsserveren godtok ikke rapporten.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapporten er for stor til å sendes. Lagre den i stedet.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>En rapport er allerede på vei, eller du har sendt ti de siste 24 timene. Prøv igjen senere.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>En rapport er allerede på vei, eller du har sendt 10 de siste 24 timene. Prøv igjen senere.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Fellesskapsserveren har ikke plass til rapporter akkurat nå. Lagre rapporten i stedet.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Rapporten kunne ikke lagres i Nedlastinger. Send den i stedet.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Fellesskapsserveren kunne ikke nås. Prøv igjen, eller lagre rapporten i stedet.</value></data>

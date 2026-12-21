@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>You are not signed in. Sign in again and try once more.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>The community server did not accept the report.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>The report is too big to send. Save it instead.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>A report is already on its way, or you sent ten in the last 24 hours. Try again later.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>A report is already on its way, or you sent 10 in the last 24 hours. Try again later.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>The community server has no room for reports right now. Save the report instead.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>The report could not be saved to Downloads. Send it instead.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>The community server could not be reached. Try again, or save the report instead.</value></data>

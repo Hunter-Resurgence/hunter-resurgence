@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Nu sunteți autentificat. Autentificați-vă din nou și încercați încă o dată.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Serverul comunității nu a acceptat raportul.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raportul este prea mare pentru a fi trimis. Salvați-l în schimb.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Un raport este deja în curs de trimitere sau ați trimis zece în ultimele 24 de ore. Încercați mai târziu.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Un raport este deja în curs de trimitere sau ați trimis 10 în ultimele 24 de ore. Încercați mai târziu.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Serverul comunității nu are loc pentru rapoarte în acest moment. Salvați raportul în schimb.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Raportul nu a putut fi salvat în Descărcări. Trimiteți-l în schimb.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Serverul comunității nu a putut fi contactat. Încercați din nou sau salvați raportul în schimb.</value></data>

@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Niste prijavljeni. Prijavite se znova in poskusite še enkrat.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Strežnik skupnosti poročila ni sprejel.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Poročilo je preveliko za pošiljanje. Raje ga shranite.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Eno poročilo je že na poti ali ste jih v zadnjih 24 urah poslali deset. Poskusite pozneje.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Eno poročilo je že na poti ali ste jih v zadnjih 24 urah poslali 10. Poskusite pozneje.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Strežnik skupnosti trenutno nima prostora za poročila. Raje shranite poročilo.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Poročila ni bilo mogoče shraniti v Prenose. Raje ga pošljite.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Strežnika skupnosti ni bilo mogoče doseči. Poskusite znova ali raje shranite poročilo.</value></data>

@@ -1825,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Et ole kirjautunut sisään. Kirjaudu uudelleen ja yritä uudestaan.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Yhteisöpalvelin ei hyväksynyt raporttia.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raportti on liian suuri lähetettäväksi. Tallenna se sen sijaan.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Raportti on jo matkalla, tai olet lähettänyt kymmenen viimeisen 24 tunnin aikana. Yritä myöhemmin uudelleen.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Raportti on jo matkalla, tai olet lähettänyt 10 viimeisen 24 tunnin aikana. Yritä myöhemmin uudelleen.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Yhteisöpalvelimella ei ole nyt tilaa raporteille. Tallenna raportti sen sijaan.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Raporttia ei voitu tallentaa Latauksiin. Lähetä se sen sijaan.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Yhteisöpalvelimeen ei saatu yhteyttä. Yritä uudelleen tai tallenna raportti sen sijaan.</value></data>
