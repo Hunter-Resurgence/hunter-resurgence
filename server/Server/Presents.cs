@@ -52,7 +52,10 @@ public sealed partial class State
             return;
         if (con.Exec("INSERT OR IGNORE INTO present_pickups (account_id, hunt, collectable, event, type, event_id) VALUES ($a, ?, ?, ?, ?, ?)",
                      hunt, PickupKey(e, type), key, type, eventId) == 0)
+        {  // a resend of a paid pickup (this hunt or another): pays nothing, but its update 7 says the reward too
+            SayReward(con, e, updates, present);
             return;
+        }
         var lines = new List<string>();
         foreach (var (currency, amount) in new[] { ("gm", present.Gm), ("em", present.Em) })
             if (amount > 0 && AddCurrency(con, currency, amount, $"{p.Label} ({present.Colour})") is { } balance)
@@ -62,14 +65,20 @@ public sealed partial class State
             }
         if (lines.Count == 0)
             return;
-        // the pickup message shows update 7's text as is: say the reward, not the drawn score as points
-        if (updates.FirstOrDefault(u => u is JsonObject o && Is(o["update"], 7) && Is(o["collectable_id"], Py.D(e["collectable_id"]))) is JsonObject pickup)
-            pickup["score"] = string.Join(Texts.Text(LanguageOf(con), "toast.and", " and "), lines);
+        SayReward(con, e, updates, present);
         var (own, qualify) = (PresentOwn(con, key), p.Qualify);  // where the player stands, so the game says it too
         string Standing(string? lang) => own < qualify ? Texts.Say(lang, "toast.stand.below", " Your presents: {0} of {1}.", $"{own}", $"{qualify}")
             : own == qualify ? Texts.Say(lang, "toast.stand.equal", " Your presents: {0} - you share in the community gifts now!", $"{own}") : Texts.Say(lang, "toast.stand.above", " Your presents: {0}.", $"{own}");
         Toast(con, lang => Texts.Say(lang, "toast.present", "{0} present: {1}.{2}", Texts.Text(lang, $"colour.{present.Colour}", present.Colour),
             string.Join(Texts.Text(lang, "toast.and", " and "), lines), Standing(lang)));
+    }
+
+    /// <summary>The pickup message shows update 7's text as is: the reward of the colour, as the toast says it, not the drawn score as points.</summary>
+    void SayReward(Db con, JsonObject e, JsonArray updates, Facts.PresentType present)
+    {
+        var lines = new[] { ("gm", present.Gm), ("em", present.Em) }.Where(c => c.Item2 > 0).Select(c => $"{c.Item2} {c.Item1}$").ToList();
+        if (updates.LastOrDefault(u => u is JsonObject o && Is(o["update"], 7) && Is(o["collectable_id"], Py.D(e["collectable_id"]))) is JsonObject pickup && lines.Count > 0)
+            pickup["score"] = MissionTexts.ForToast(lang => string.Join(Texts.Text(lang, "toast.and", " and "), lines), LanguageOf(con));
     }
 
     /// <summary>The type of the present pickup the event row <paramref name="eventId"/> carries, when <see cref="PresentEvent"/> judged it (one row per pickup of its hunt, the row that first carried it: a resend is another

@@ -182,6 +182,7 @@ public class PresentsTests : StateTestBase
         Assert.Equal("60 gm$ et 2 em$", Shown(Hb(ME, Pickup(1, 1037)), 1));  // a golden one: update 7 says the reward, not points
         state.NoteLanguage(ME, "en_US");
         Assert.Equal("10 gm$", Shown(Hb(ME, Pickup(2, 1032)), 2));
+        Assert.Equal("10 gm$", Shown(Hb(ME, Pickup(2, 1032)), 2));  // the same pickup resent: no second payment, the same text
         var antler = Shown(Hb(ME, O("""{"event": 36, "collectable_id": 3, "species_id": 0, "antlers_score_percentage": 0.5}""")), 3);
         Assert.True(double.TryParse(antler, System.Globalization.CultureInfo.InvariantCulture, out _), antler);
     }
