@@ -133,6 +133,8 @@ public sealed class Games
     }
 
     /// <summary>The punch-through server's list is current, has clients and lacks the host's network id (<see cref="NatClients.Lacks"/>): the host's game never registered there. Read again at every call (a stat of the file), never stored with the game.</summary>
+    /// <summary>The punch-through server sees the host's game from another port than the one its game announced (<see cref="NatClients.PortDiffers"/>): a port-changing NAT, so a join cannot work. Read again at every call.</summary>
+    public bool PortChanges(Game g) => Nat is not null && g.Ready && Nat.PortDiffers(g.Members[0].Guid, g.Members[0].Port);
     public bool Unpunched(Game g) => Nat is not null && g.Members[0].Guid != "" && Nat.Lacks(g.Members[0].Guid);
     /// <summary>Failed joins that mark a host's games (<see cref="Game.JoinsFail"/>): this many different players, within <see cref="JoinFailureSeconds"/> of now, and no join that worked since. One player trying again and again counts once
     /// (his own network may be the cause); a host whose own network is the cause fails for everyone.</summary>
@@ -348,7 +350,7 @@ public sealed class Games
 
     /// <summary>Why the player cannot join `g` now, the first of: `own` (the player hosts it), `banned` (the host banned the player from its games, `bannedBy` says so of a host), `friends` (a friends-only session of a stranger), `hunterscore` (a score out of its range), `starting` (the host's port and
     /// network id are not known yet, or its network id is another account's, <see cref="Owns"/>), `punch` (the punch-through server's list is current, has clients and the host's network id is not in it: its game never registered there, so a joiner would wait for a punch that cannot come, <see cref="NatClients.Lacks"/>), `network` (the host's connect came over IPv6, which the game cannot use, and the punch-through server has no IPv4 address for its network id, <see cref="SettleNetworkId"/>; the connect's address is already IPv4 for an IPv4-mapped peer), `password` (the session has one and `password` is not it; null asks for none), `full`; null when the player may. The one rule of <see cref="Join"/> and of the games list's `why`.</summary>
-    public static string? Why(Game g, long account, long score, Func<long, bool> friendOf, Func<long, bool> bannedBy, string? password = null, bool unpunched = false)
+    public static string? Why(Game g, long account, long score, Func<long, bool> friendOf, Func<long, bool> bannedBy, string? password = null, bool unpunched = false, bool portChanges = false)
     {
         if (g.Host == account) return "own";
         if (bannedBy(g.Host)) return "banned";
@@ -356,6 +358,7 @@ public sealed class Games
         if (score < g.HsMin || score > g.HsMax) return "hunterscore";
         if (!g.Ready) return "starting";
         if (unpunched) return "punch";
+        if (portChanges) return "port";
         if (IsIpv6(g.Members[0].Ip)) return "network";
         if (g.Password != "" && (password is null || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(password), Encoding.UTF8.GetBytes(g.Password)))) return "password";
         return g.Members.Count(m => m.Account != account) >= g.Max ? "full" : null;
@@ -372,8 +375,8 @@ public sealed class Games
         {
             Prune(now);
             if (!games.TryGetValue(id, out g!) || Silent(g, now)) return "gone";
-            if (Why(g, account, score, friendOf, bannedBy, password, Unpunched(g)) is { } why)
-                return why switch { "own" => "own_game", "friends" or "hunterscore" => "not_allowed", "starting" or "punch" => "host_not_ready", "network" => "host_network", _ => why };
+            if (Why(g, account, score, friendOf, bannedBy, password, Unpunched(g), PortChanges(g)) is { } why)
+                return why switch { "own" => "own_game", "friends" or "hunterscore" => "not_allowed", "starting" or "punch" => "host_not_ready", "network" => "host_network", "port" => "host_port", _ => why };
             if (!startOk) return "bad_start";  // the start first: its reason keeps its priority over the content's
             return g.Content && !declared ? "content_missing" : null;  // a joiner without the content of a host that has it
         }
@@ -676,7 +679,7 @@ public sealed partial class State
         {
             var members = g.Members;
             var reserve = Arr(G(application, "reserves", null)).OfType<JsonObject>().FirstOrDefault(r => TryKey(r["id"], out var k) && k == g.Reserve);
-            var why = caller is { } who ? Games.Why(g, who, score, friends.Contains, bannedBy.Contains, unpunched: games.Unpunched(g)) : null;
+            var why = caller is { } who ? Games.Why(g, who, score, friends.Contains, bannedBy.Contains, unpunched: games.Unpunched(g), portChanges: games.PortChanges(g)) : null;
             var shown = caller is null ? g is { Public: true, Password: "" } : why is null || g.Members.Any(m => m.Account == caller);  // the website's list shows positions to those who may join it or are in it
             var box = caller is not null && shown && g.Members.Any(m => m.Positioned) ? MapBox(g.Reserve, starts.Value.GetValueOrDefault(g.Reserve) ?? []) : default;
             var list = new JsonObject
@@ -727,7 +730,7 @@ public sealed partial class State
     public (string? Why, JsonObject? Items) GamePlaced(long caller, long id, string? password)
     {
         if (games.Find(Clock(), id) is not { } g) return ("gone", null);
-        var why = Games.Why(g, caller, HunterScore(caller), Store.FriendsOf(caller, LocalAccount).Friends.Contains, Store.BannedBy(caller).Contains, password, games.Unpunched(g));
+        var why = Games.Why(g, caller, HunterScore(caller), Store.FriendsOf(caller, LocalAccount).Friends.Contains, Store.BannedBy(caller).Contains, password, games.Unpunched(g), games.PortChanges(g));
         return why is null ? (null, PlacedItems(g.Host, g.Reserve)) : (why, null);
     }
 

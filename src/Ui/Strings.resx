@@ -1918,6 +1918,8 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Host's network</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Not reachable yet</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>You cannot join this game: the host's connection is not supported (the game cannot connect over IPv6). Ask the host to update the launcher and start the game again.</value></data>
+  <data name="Servers.WhyPort" xml:space="preserve"><value>Host's port changes</value></data>
+  <data name="Join.HostPort" xml:space="preserve"><value>You cannot join this game: the host's internet connection changes the game's port, so no one can connect to it. The host's own connection has to be changed.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>This hunt uses content your launcher hasn't downloaded yet. Restart the launcher to get it.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>The map and the host's setup are only shown to players who may join this game.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ at the normal rate, bonuses left out.</value></data>

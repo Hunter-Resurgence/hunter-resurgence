@@ -1293,6 +1293,26 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestAHostSeenFromAnotherPortThanItAnnouncedIsNotJoinableFromItsFirstHeartbeat()
+    {
+        Natpt($"{Guid1} 192.0.2.8 40001 1000000");  // the game announced 32303
+        await ReadyHost();
+        await Agrees(GUEST, "port");
+        var page = await server.SendAsync("POST", "web.test", "/auth/launch",
+            [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(GUEST, TimeSpan.FromHours(1))}")],
+            Encoding.UTF8.GetBytes($"mp=join&network_id={await NetworkId()}&lodge=101&loadout=0"));
+        Assert.Equal((400, "host_port"), (page.Status, (string)Json(page)["error"]!));
+    }
+
+    [Fact]
+    public async Task TestAHostSeenFromTheAnnouncedPortIsUnchanged()
+    {
+        Natpt($"{Guid1} 192.0.2.8 32303 1000000");
+        await ReadyHost();
+        await Agrees(GUEST, null);
+    }
+
+    [Fact]
     public async Task TestAnEmptyCurrentListChangesNothingForItIsAPunchThroughServerThatJustStartedOrNobodyReaches()
     {
         Natpt();
