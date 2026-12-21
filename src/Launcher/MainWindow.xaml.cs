@@ -51,15 +51,17 @@ public partial class MainWindow : Window
         // #1171: the page control (WebView2CompositionControl) keeps drawing a minimized window's page and copying every frame; hidden, the browser stops drawing it (document.hidden) until the window is shown again.
         // A control built before the window is shown or while it is minimized (a start minimized, the busy-start retry, the browser-process recovery) waits collapsed until the window is shown (PageVisibility, #1831)
         Loaded += (_, _) => ShowPage();
+        SourceInitialized += (_, _) => AddReportToSystemMenu();
         StateChanged += (_, _) => { ShowPage(); RedrawSoon(); };
         // #1325: a display change (the game switching its display mode when it starts and ends) while the window is minimized leaves the page control without its Direct3D devices: the rebuild WebView2 runs fails on a window without a drawing area,
         // or is not reported when it gives up, and the page stays black once the window is back. The control is built again when the window is shown (after the game, or brought back by hand during it, #1749) and the display is quiet
         redraw.Tick += (_, _) =>
         {
             redraw.Stop();
-            if (clean.Cleaning || !gameWindow.NeedsRedraw) return;
+            if (clean.Cleaning) return;
+            if (!gameWindow.NeedsRedraw) { if (gameWindow.CapReached) log.LogWarning("page still black: rebuild cap reached"); return; }
             gameWindow.Redrawn();
-            log.LogWarning("The page lost its drawing after a display change: building the page again");
+            log.LogWarning("The page lost its drawing after a display change: building the page again ({N} of {Max})", gameWindow.Rebuilds, GameWindow.MaxRebuilds);
             RecreatePage();
         };
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
@@ -285,6 +287,43 @@ public partial class MainWindow : Window
     });
 
     readonly GameWindow gameWindow;
+
+    // #2056: a way to send the problem report that does not need the page (it can be black): the window's system menu (Alt+Space, the title bar's icon)
+    const int ReportCommand = 0x8F00, WmSysCommand = 0x112, MfString = 0;
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern nint GetSystemMenu(nint window, bool revert);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool AppendMenuW(nint menu, uint flags, nuint id, string text);
+
+    void AddReportToSystemMenu()
+    {
+        var source = System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        if (source is null) return;
+        var menu = GetSystemMenu(source.Handle, false);
+        if (menu == 0) return;
+        AppendMenuW(menu, MfString, ReportCommand, Texts.S("Report.Menu"));
+        source.AddHook((nint hwnd, int msg, nint wParam, nint lParam, ref bool handled) =>
+        {
+            if (msg != WmSysCommand || (wParam.ToInt64() & 0xFFF0) != ReportCommand) return 0;
+            handled = true;
+            _ = SendReportFromMenu();
+            return 0;
+        });
+    }
+
+    bool reporting;
+
+    async Task SendReportFromMenu()
+    {
+        if (reporting) return;
+        reporting = true;
+        try
+        {
+            var bridge = services.GetRequiredService<ILauncherBridge>();
+            var sent = await bridge.SendReportAsync(await bridge.BuildReportAsync("manual"));
+            var text = sent.Reference is { } r ? $"{Texts.S("Report.Sent")}\n{Texts.S("Report.Give")}: {r}" : Texts.S(ReportModal.ErrorKey(sent.Error));
+            MessageBox.Show(this, text, Texts.S("Report.Menu"), MessageBoxButton.OK, sent.Reference is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
+        }
+        finally { reporting = false; }
+    }
     readonly RunningGame running;
 
     /// <summary>Saves the window's normal bounds and whether it was maximized for the next start, through the launcher's one copy of its preferences (a failed save is ignored there).</summary>
