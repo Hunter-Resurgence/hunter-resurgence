@@ -374,7 +374,7 @@ public sealed partial class State
                 // a pickup in a hunt that already closed (a heartbeat after its close): its statistics are counted again
                 con.Exec("UPDATE expeditions SET stats = NULL WHERE account_id = $a AND end_ts IS NOT NULL"
                          + " AND id = (SELECT MAX(id) FROM expeditions WHERE account_id = $a)");
-                // the score goes with the stored event, for the hunt's statistics; the game reads update 7's `score` as a text and closes on a number
+                // the score goes with the stored event, for the hunt's statistics; the game shows update 7's `score` text as it is (a present's is its reward, see PresentEvent)
                 var (score, text) = pickupScore(e, Is(e["event"], 36));
                 con.Exec("UPDATE events SET body = json_set(body, '$.score', ?) WHERE account_id = $a AND id = ?", score, eventId);
                 updates.Add(new JsonObject { ["collectable_id"] = C(e["collectable_id"]), ["score"] = text, ["update"] = 7 });

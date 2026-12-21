@@ -172,6 +172,21 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void TestAPresentPickupShowsItsRewardInTheLanguageAndAnAntlerKeepsItsNumber()
+    {
+        state = New();
+        state.Texts = new([], new() { ["fr"] = new() { ["toast.and"] = " et " } });
+        state.ConnectReply(ME);
+        state.NoteLanguage(ME, "fr_FR");
+        string Shown(JsonArray updates, int id) => (string)updates.Single(u => (long)u!["update"]! == 7 && (long)u["collectable_id"]! == id)!["score"]!;
+        Assert.Equal("60 gm$ et 2 em$", Shown(Hb(ME, Pickup(1, 1037)), 1));  // a golden one: update 7 says the reward, not points
+        state.NoteLanguage(ME, "en_US");
+        Assert.Equal("10 gm$", Shown(Hb(ME, Pickup(2, 1032)), 2));
+        var antler = Shown(Hb(ME, O("""{"event": 36, "collectable_id": 3, "species_id": 0, "antlers_score_percentage": 0.5}""")), 3);
+        Assert.True(double.TryParse(antler, System.Globalization.CultureInfo.InvariantCulture, out _), antler);
+    }
+
+    [Fact]
     public void TestAPickupPaysItsColourOnceAndADayHasNoLimit()
     {
         state = New();

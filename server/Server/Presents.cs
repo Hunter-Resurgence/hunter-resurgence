@@ -62,6 +62,9 @@ public sealed partial class State
             }
         if (lines.Count == 0)
             return;
+        // the pickup message shows update 7's text as is: say the reward, not the drawn score as points
+        if (updates.FirstOrDefault(u => u is JsonObject o && Is(o["update"], 7) && Is(o["collectable_id"], Py.D(e["collectable_id"]))) is JsonObject pickup)
+            pickup["score"] = string.Join(Texts.Text(LanguageOf(con), "toast.and", " and "), lines);
         var (own, qualify) = (PresentOwn(con, key), p.Qualify);  // where the player stands, so the game says it too
         string Standing(string? lang) => own < qualify ? Texts.Say(lang, "toast.stand.below", " Your presents: {0} of {1}.", $"{own}", $"{qualify}")
             : own == qualify ? Texts.Say(lang, "toast.stand.equal", " Your presents: {0} - you share in the community gifts now!", $"{own}") : Texts.Say(lang, "toast.stand.above", " Your presents: {0}.", $"{own}");
