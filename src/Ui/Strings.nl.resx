@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Het rapport bevat deze bestanden:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Deze konden niet worden gelezen en ontbreken:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Opslaan</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Versturen</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Bezig met verzenden…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Opgeslagen als {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Verzonden.</value></data>

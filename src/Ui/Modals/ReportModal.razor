@@ -3,7 +3,7 @@
 @inject IJSRuntime JS
 @inject ILauncherBridge Bridge
 
-@* "Report a problem": one line, the files behind "Show files", then Send or Save (docs/launcher.md#report-a-problem). Opened from the Settings menu (trigger manual) and from the "Done hunting for now?" window (the failed start's trigger) *@
+@* "Report a problem": one line, then the report is built and sent at once (the press is the consent), its files behind "Show files", the reference, Retry after a failed send, Save (docs/launcher.md#report-a-problem). Opened from the Settings menu (trigger manual) and from the "Done hunting for now?" window (the failed start's trigger) *@
 <div class="report dialog-card" role="dialog" aria-modal="true" aria-labelledby="report-title">
     <h1 id="report-title">@L["Report.Menu"]</h1>
     <p>@L["Report.Info"]</p>
@@ -13,6 +13,7 @@
     }
     else
     {
+        @if (sending) { <p id="report-sending" role="status">@L["Report.Sending"]</p> }
         <details class="files">
             <summary>@L["Report.Files"]</summary>
             <h2>@L["Report.Holds"]</h2>
@@ -45,7 +46,10 @@
     }
     <label class="auto"><input type="checkbox" class="tick" id="report-auto" @bind="auto" @bind:after="Remember" /> @L["Report.AutoToggle"]</label>
     <div class="buttons">
-        <button type="button" class="btn btn-primary" id="report-send" disabled="@(report is null || sending || sent?.Reference is not null)" @onclick="Send">@L[sending ? "Report.Sending" : "Report.Send"]</button>
+        @if (sent?.Error is not null)
+        {
+            <button type="button" class="btn btn-primary" id="report-send" disabled="@sending" @onclick="Send">@L["Board.Retry"]</button>
+        }
         <button type="button" class="btn btn-inverse" id="report-save" disabled="@(report is null)" @onclick="Save">@L["Report.Save"]</button>
         <button type="button" class="btn btn-inverse" @onclick="Modal.Close">@L["Alert.Close"]</button>
     </div>
@@ -74,6 +78,8 @@
     {
         auto = Bridge.ReportConsent == "auto";
         report = await Bridge.BuildReportAsync(Trigger);
+        StateHasChanged(); // the files show while it is sent
+        await Send();
     }
 
     void Remember() => Bridge.ReportConsent = auto ? "auto" : "ask";
@@ -108,6 +114,7 @@
     async Task Send()
     {
         (sending, sent) = (true, null);
+        StateHasChanged();
         sent = await Bridge.SendReportAsync(report!);
         sending = false;
     }

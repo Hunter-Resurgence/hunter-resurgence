@@ -188,17 +188,18 @@ public sealed class ProblemReportTests : UiContext
         Assert.Equal(["manual"], bridge.Built);
         Assert.Equal(["cef.log"], cut.FindAll("#report-missing li").Select(li => li.TextContent));
         Assert.Equal(2, cut.Find("details.files").QuerySelectorAll("ul").Length);  // both lists sit behind "Show files"
-        Assert.Equal("report-send", cut.Find(".btn-primary").Id);
 
+        cut.WaitForAssertion(() => Assert.Equal("p7-0a1b2c3d", cut.Find("#report-reference").GetAttribute("value")));  // sent without a click
+        Assert.Contains("Kept 30 days", cut.Find(".report p").TextContent);  // Report.Info stays above
+        Assert.Empty(cut.FindAll("#report-send"));  // nothing to retry
         cut.Find("#report-save").Click();
         Assert.Contains(@"C:\Downloads\report.zip", cut.Find("#report-saved").TextContent);
 
-        cut.Find("#report-send").Click();
-        cut.WaitForAssertion(() => Assert.Equal("p7-0a1b2c3d", cut.Find("#report-reference").GetAttribute("value")));
         Assert.Equal("Give this reference on Discord", cut.Find("#report-give").TextContent);
         Assert.DoesNotContain("p7-0a1b2c3d", cut.Find("#report-sent").TextContent);  // the reference stands alone in its box
         Assert.Equal(1, bridge.Sent);
-        Assert.True(cut.Find("#report-send").HasAttribute("disabled"));
+        Assert.Equal(1, bridge.Saved);
+        Assert.NotEmpty(cut.FindAll("#report-files li"));  // the files stay listed
     }
 
     [Fact]
@@ -208,7 +209,6 @@ public sealed class ProblemReportTests : UiContext
         shell.SetupVoid("copy", _ => true).SetVoidResult();
         Use(new Bridge());
         var cut = Render<ReportModal>();
-        cut.WaitForElement("#report-send").Click();
         cut.WaitForElement("#report-copy").Click();
         Assert.Equal("p7-0a1b2c3d", Assert.Single(shell.Invocations["copy"]).Arguments.Single());
         cut.WaitForAssertion(() => Assert.Equal("Copied", cut.Find("#report-copy").TextContent));
@@ -222,7 +222,6 @@ public sealed class ProblemReportTests : UiContext
         shell.SetupVoid("copy", _ => true).SetException(new JSException("refused"));
         Use(new Bridge());
         var cut = Render<ReportModal>();
-        cut.WaitForElement("#report-send").Click();
         cut.WaitForElement("#report-copy").Click();
         shell.VerifyInvoke("copy");
         Assert.Equal("Copy", cut.Find("#report-copy").TextContent);
@@ -271,22 +270,37 @@ public sealed class ProblemReportTests : UiContext
     {
         Use(new Bridge(answer: new ReportSent(null, "whatever")));
         var cut = Render<ReportModal>();
-        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#report-send")));
-        cut.Find("#report-send").Click();
         cut.WaitForAssertion(() => Assert.Contains("could not be reached", cut.Find("[role=alert]").TextContent));
     }
 
     [Fact]
-    public void ASaveThatCannotWriteSaysSoAndSendStillWorks()
+    public void ASaveThatCannotWriteSaysSoAndTheSentReferenceStays()
     {
         var bridge = Use(new Bridge(saveFails: true));
         var cut = Render<ReportModal>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#report-files li")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#report-reference")));
         cut.Find("#report-save").Click();
         Assert.Contains("could not be saved", cut.Find("[role=alert]").TextContent);
         Assert.Empty(cut.FindAll("#report-saved"));
-        cut.Find("#report-send").Click();
-        cut.WaitForAssertion(() => Assert.Equal(1, bridge.Sent));
+        Assert.Equal(1, bridge.Sent);
+    }
+
+    [Theory]
+    [InlineData("Report.ErrNetwork", "could not be reached")]  // offline or a 5xx
+    [InlineData("Report.ErrLimit", "Try again later")]  // a 429 is shown as refused, not as sent
+    public void AFailedSendShowsItsErrorWithRetryAndSaveAndNoReference(string error, string text)
+    {
+        var bridge = Use(new Bridge(answer: new ReportSent(null, error)));
+        var cut = Render<ReportModal>();
+        cut.WaitForAssertion(() => Assert.Contains(text, cut.Find("[role=alert]").TextContent));
+        Assert.Empty(cut.FindAll("#report-sent"));
+        Assert.Empty(cut.FindAll("#report-reference"));
+        Assert.NotEmpty(cut.FindAll("#report-files li"));
+        Assert.Equal(1, bridge.Sent);
+        cut.Find("#report-send").Click();  // Try again
+        cut.WaitForAssertion(() => Assert.Equal(2, bridge.Sent));
+        cut.Find("#report-save").Click();
+        Assert.Contains("report.zip", cut.Find("#report-saved").TextContent);
     }
 
     [Fact]

@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>The report holds these files:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>These could not be read and are left out:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Save</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Send</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Sending…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Saved as {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Sent.</value></data>

@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Raportul conține aceste fișiere:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Acestea nu au putut fi citite și au fost omise:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Salvează</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Trimite</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Se trimite…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Salvat ca {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Trimis.</value></data>

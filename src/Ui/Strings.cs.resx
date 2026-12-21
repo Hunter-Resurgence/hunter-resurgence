@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Hlášení obsahuje tyto soubory:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Tyto soubory nešlo přečíst a chybí:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Uložit</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Odeslat</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Odesílám…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Uloženo jako {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Odesláno.</value></data>
