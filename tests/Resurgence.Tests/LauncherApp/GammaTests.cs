@@ -637,6 +637,20 @@ public sealed class GammaTests : IDisposable
     }
 
     [Fact]
+    public void ASliderMovedBackAfterASetWhoseReadBackFailedIsSetAgain()
+    {
+        gamma.Tick(7, true, 80);
+        display.HideNext = true;
+        gamma.Tick(7, true, 20); // the display takes the ramp, but it cannot be read back: the slider value 20 is not claimed
+        display.HideNext = false;
+        Assert.Equal(Gamma.Ramp(20), display.Ramps["D1"]);
+        gamma.Tick(7, true, 80);
+        Assert.Equal(Gamma.Ramp(80), display.Ramps["D1"]);
+        gamma.Restore();
+        Assert.Equal(Own(), display.Ramps["D1"]);
+    }
+
+    [Fact]
     public void TheLogSaysWhenARampIsSetAndWhenItIsPutBack()
     {
         var log = new LogLines();
