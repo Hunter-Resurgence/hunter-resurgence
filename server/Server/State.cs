@@ -630,7 +630,7 @@ public sealed partial class State
         return closed;
     }
 
-    /// <summary>Close and credit the stale hunts of every account (the timer's work: a quit through the game's menu sends no disconnect).</summary>
+    /// <summary>Close and credit the stale hunts of every account (the timer's work: the game often leaves without a disconnect).</summary>
     public void CloseStaleHunts()
     {
         List<long> ids;
@@ -2744,7 +2744,7 @@ public sealed partial class State
     public bool EndHunt(long account, string session)
     {
         using var con = Con(account);
-        con.Begin();  // the launch check and the close in one transaction: a new start cannot slip in between
+        con.Begin();  // the launch check and the close in one transaction. A solo or join start writes its hunt just before its launch token exists, so a call in that gap can still close it; the first connect reopens it
         var closed = Store.IsLatestLaunch(con, account, session) && CloseStale(con, double.PositiveInfinity);  // every open hunt counts as stale: the timer's own rule closes it
         con.Commit();
         if (closed)
