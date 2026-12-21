@@ -47,12 +47,12 @@ public sealed partial class State
 
     /// <summary>The harvest and clue objectives of `m` that `events` meet, in order, each with the event that met it. `start` are the objectives counted as done before the first
     /// (those of other kinds, and the ones a restore brought); `after` is the last event the progress is not owed from. A harvest meets only the objectives its hand counts for (<see cref="Counts"/>). `floor` (<see cref="StartFloor"/>): an objective that waits for a start counts the events after it only; any other counts from `after`.</summary>
-    List<(Objective Objective, long At)> Replay(MissionDef m, IEnumerable<long> start, IEnumerable<Recorded> events, long after, long floor = 0)
+    List<(Objective Objective, long At)> Replay(MissionDef m, IEnumerable<long> start, IEnumerable<Recorded> events, long after, long floor = 0, bool? every = null)
     {
         var (done, met) = (start.Distinct().ToList(), new List<(Objective, long)>());
         foreach (var h in events)
             foreach (var kind in h.Arrival is null ? [h.Kind] : new[] { Kind.Start, Kind.Arrive })  // a place entered is a start too when it is a lodge (#1380), first: an ordered arrival after it counts from the same event
-                foreach (var o in Meet(m, done, kind, (r, last) => (h.Id > floor || !WaitsForStart(m, r)) && (r.Kind == Kind.Start && h.Arrival is { } a ? StartedBy(r, a) : h.Meets(r, last)), after, h.Hand))  // every objective the event finishes (`together`), each with it
+                foreach (var o in Meet(m, done, kind, (r, last) => (h.Id > floor || !WaitsForStart(m, r)) && (r.Kind == Kind.Start && h.Arrival is { } a ? StartedBy(r, a) : h.Meets(r, last)), after, h.Hand, every ?? m.FinishAll))  // every objective the event finishes (`together`), each with it
                     met.Add((o, h.Id));
         return met;
     }
@@ -115,13 +115,13 @@ public sealed partial class State
             for (var round = 0; round < 100; round++)  // a round finds what the rows allow; a row a player changed meanwhile is judged again in the next
             {
                 look.BeginRead();  // a fresh snapshot each round: it sees what the last round wrote
-                var found = ConfirmAccountPass(look, read: read, judgeOnly: true);
+                var found = ConfirmAccountPass(look, read: read, judgeOnly: true, every: false);
                 look.Rollback();
                 if (found == 0)
                     break;
                 AfterConfirmJudged?.Invoke(account);
                 using var con = Con(account);
-                confirmed += ConfirmAccountPass(con, read: read, oneRound: true, commitEach: true);  // it begins and ends a transaction for each mission it writes
+                confirmed += ConfirmAccountPass(con, read: read, oneRound: true, commitEach: true, every: false);  // it begins and ends a transaction for each mission it writes
             }
         }
         return confirmed;
@@ -129,9 +129,12 @@ public sealed partial class State
 
     /// <summary>The dry run of <see cref="ConfirmMissions"/> (`admin missions-recheck`): what the start would finish for every account (or `only`), one line per account and mission, with the pay of a mission it completes,
     /// then a total. The start only ever finishes objectives (a stored event that meets an open one under today's rules): it never reopens an objective or a mission, and a finished objective is never checked. Nothing is
-    /// written: the account's changes are made in a transaction that is rolled back.</summary>
-    public IEnumerable<string> RecheckMissions(long? only = null)
+    /// written: the account's changes are made in a transaction that is rolled back. The start finishes the first open objective an event meets, also in a mission with `FinishAll`.
+    /// `backfill` (`admin missions-backfill`, #2054): the same check for the missions with `FinishAll` only, each event finishing every open objective it meets, which the start never does; with `apply` the
+    /// accounts' changes are committed (the same lines as the dry run, then a total per mission); a second apply finds nothing.</summary>
+    public IEnumerable<string> RecheckMissions(long? only = null, bool backfill = false, bool apply = false)
     {
+        bool? every = backfill ? true : false;
         if (missions.Count == 0)
         {
             yield return "no missions: no catalogue file, or a local server";
@@ -141,6 +144,7 @@ public sealed partial class State
         using (var all = Store.Open())
             accounts = (only is { } one ? all.Rows("SELECT id FROM accounts WHERE id = ?", one) : all.Rows("SELECT id FROM accounts ORDER BY id")).Select(r => (long)r[0]).ToList();
         long objectives = 0, completed = 0, gm = 0, em = 0, touched = 0;
+        var perMission = new SortedDictionary<long, (int Accounts, int Objectives)>();
         foreach (var account in accounts)
         {
             var report = new List<(long Mission, List<long> Objectives, bool Completes, long Gm, long Em)>();
@@ -148,22 +152,33 @@ public sealed partial class State
             using (var look = Con(account))
             {
                 look.BeginRead();  // the account is judged in a read snapshot (no lock, no write to go stale): most accounts have nothing to finish, and the judging is the long part (#1199). It stays open to the end of the write pass: the events it loaded read their lazy values from it
-                if (ConfirmAccountPass(look, read: found, judgeOnly: true) == 0)
+                if (ConfirmAccountPass(look, read: found, judgeOnly: true, every: every) == 0)
                     continue;
                 using var con = Con(account);
                 con.Begin();  // what the start would write is written in this transaction and rolled back: the write lock is held for those writes (and the judging of what they changed, in memory), not for the judging of the account
-                ConfirmAccountPass(con, report, found);
-                con.Rollback();
+                ConfirmAccountPass(con, report, found, every: every);
+                if (apply)
+                    con.Commit();
+                else
+                    con.Rollback();
             }
             if (report.Count == 0)
                 continue;
             touched++;
-            foreach (var (_, finished, completes, paidGm, paidEm) in report)
+            foreach (var (mission, finished, completes, paidGm, paidEm) in report)
+            {
                 (objectives, completed, gm, em) = (objectives + finished.Count, completed + (completes ? 1 : 0), gm + paidGm, em + paidEm);
+                var (n, o) = perMission.GetValueOrDefault(mission);
+                perMission[mission] = (n + 1, o + finished.Count);
+            }
             yield return $"account {account}: " + string.Join("; ", report.Select(r => $"mission {r.Mission} finishes objectives {string.Join(", ", r.Objectives)}"
                 + (r.Completes ? $" and completes (pays {r.Gm} gm$, {r.Em} em$)" : "")));
         }
-        yield return $"would finish {objectives} objectives in {touched} accounts, complete {completed} missions and pay {gm} gm$ and {em} em$; would reopen 0 (the start never reopens); dry run: nothing written";
+        if (backfill)
+            foreach (var (mission, (n, o)) in perMission)
+                yield return $"mission {mission}: {o} objectives in {n} accounts";
+        yield return $"{(apply ? "finished" : "would finish")} {objectives} objectives in {touched} accounts, complete {completed} missions and pay {gm} gm$ and {em} em$; "
+            + (apply ? "applied" : "would reopen 0 (the start never reopens); dry run: nothing written");
     }
 
     /// <summary>A test's hook: called after the read pass of an account found something and before its write pass, where a player's or an operator's write can land (#1219).</summary>
@@ -201,7 +216,7 @@ public sealed partial class State
     /// missions whose row differs from what `read` holds (or that it holds nothing of) and keeps the results in `read`; without `judgeOnly` it is the write pass: the dry run (<see cref="RecheckMissions"/>, rolled back) judges
     /// in memory what changed in its own rounds, against the events the read pass loaded; the start (`oneRound`) judges nothing and loads nothing under the lock: it writes a result only while the mission's row, read again
     /// after the transaction began, is the one it was judged on (else the mission waits for the next read pass), each mission in a transaction of its own (`commitEach`). It returns how many objectives it finished.</summary>
-    int ConfirmAccountPass(Db con, List<(long Mission, List<long> Objectives, bool Completes, long Gm, long Em)>? report = null, ConfirmRead? read = null, bool judgeOnly = false, bool oneRound = false, bool commitEach = false)
+    int ConfirmAccountPass(Db con, List<(long Mission, List<long> Objectives, bool Completes, long Gm, long Em)>? report = null, ConfirmRead? read = null, bool judgeOnly = false, bool oneRound = false, bool commitEach = false, bool? every = null)
     {
         if (con.Scalar("SELECT 1 FROM mission_prefs WHERE account_id = $a") is null)
             return 0;
@@ -210,7 +225,7 @@ public sealed partial class State
         {
             again = false;
             var (rows, marks, hunt) = (MissionRows(con), Marks(con), LatestHunt(con));
-            var work = rows.Where(r => r.Value.State == 2 && missions.TryGetValue(r.Key, out var m)
+            var work = rows.Where(r => r.Value.State == 2 && missions.TryGetValue(r.Key, out var m) && (every != true || m.FinishAll)
                                        && m.Objectives.Any(o => o.Rule.Kind is Kind.Harvest or Kind.Track or Kind.Arrive or Kind.Start && !r.Value.Done.Contains(o.Id))).ToList();
             // is the result `read` holds of the mission judged on the row it has now? The judging passes compare with the rows they have just read; the start's write pass reads the row again, under the lock.
             // It compares the mission's row and, for a single-hunt mission, the latest hunt (its `after`), so a hunt a player starts while the start's passes run on a listening server (#1308) never finishes an objective on the
@@ -262,7 +277,7 @@ public sealed partial class State
                 else
                 {
                     var floor = StartFloor(con, m, done, events, after);  // once, not per event
-                    met = [.. Replay(m, StartOf(m, done, mark, confirm: true), events.Where(h => h.Id > after), after, floor).Where(x => !done.Contains(x.Objective.Id) && !MissionTexts.NearerObjectives.Contains((id, x.Objective.Id)))];  // #1291: the start never finishes a nearer objective from a harvest made under the old 3 m
+                    met = [.. Replay(m, StartOf(m, done, mark, confirm: true), events.Where(h => h.Id > after), after, floor, every).Where(x => !done.Contains(x.Objective.Id) && !MissionTexts.NearerObjectives.Contains((id, x.Objective.Id)))];  // #1291: the start never finishes a nearer objective from a harvest made under the old 3 m
                     if (read is not null)
                     {
                         read.Met[id] = met;
