@@ -42,6 +42,7 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
     static readonly TimeSpan AfterExit = TimeSpan.FromMinutes(2);
     /// <summary>How far an entry may be from a ramp the launcher set and still be a driver-rounded copy of it (<see cref="Classify"/>).</summary>
     const int Tolerance = 256;
+    static readonly ushort[] Linear = Ramp(Neutral);
 
     /// <summary>The key of the game's options file: <c>&lt;value name="&lt;Product&gt;_Gamma" type="int"&gt;0 to 100&lt;/value&gt;</c>.</summary>
     static readonly Regex Key = new("""<value name="[^"]*_Gamma" type="int">(\d+)</value>""");
@@ -94,14 +95,15 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
         return d;
     }
 
-    /// <summary>Whose ramp the display holds: exact matches decide first (a ramp near the original can still be exactly ours, as at slider 51). <paramref name="applied"/> was read from the display, so it counts only exactly;
-    /// <paramref name="pending"/> was never read back, so a driver's rounded copy of it counts too, when it is at least as close to it as to the original.</summary>
+    /// <summary>Whose ramp the display holds: exact matches decide first (a ramp near the original can still be exactly ours, as at slider 51). An exactly linear ramp is then a reset: it holds no tint, so there is nothing to undo.
+    /// Any other ramp may be a driver's copy of ours, also one that reads a little differently later on, and is ours when it is at least as close to what the launcher installed (or was about to install) as to the original.</summary>
     static Owner Classify(ushort[] now, ushort[] original, ushort[]? applied, ushort[]? pending)
     {
         var o = Dist(now, original);
-        var u = Dist(now, pending);
+        var u = Math.Min(Dist(now, applied), Dist(now, pending));
         if (o == 0) return Owner.Original;
-        if (u == 0 || Dist(now, applied) == 0) return Owner.Ours;
+        if (u == 0) return Owner.Ours;
+        if (Dist(now, Linear) == 0) return Owner.Foreign;
         if (Math.Min(o, u) > Tolerance) return Owner.Foreign;
         return u <= o ? Owner.Ours : Owner.Original;
     }
@@ -160,6 +162,8 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
                 Drop(display);
                 Hold(display, "the display no longer holds the ramp that was installed");
             }
+            // still ours and the slider has not moved: a driver that reads it back a little differently is not written to at every look
+            else if (installedValue == value && saved.Pending is null) return;
             else if (!Safe(display)) Hold(display, "it is an HDR output, or Windows does not say"); // the record stays: the ramp is still ours to undo
             else Install(display, now, m.Ramp, saved, false, value!.Value); // the slider moved, or a driver reset it to the display's own ramp
         }

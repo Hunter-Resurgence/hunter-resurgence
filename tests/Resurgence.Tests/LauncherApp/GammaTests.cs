@@ -596,6 +596,46 @@ public sealed class GammaTests : IDisposable
         Assert.Null(Rec(prefs));
     }
 
+    // a driver that reads the launcher's committed ramp back a little differently later on
+    void ReadsOneOff() => display.Ramps["D1"] = [.. display.Ramps["D1"].Select(v => (ushort)Math.Max(v - 1, 0))];
+
+    [Theory]
+    [InlineData("game exit")]
+    [InlineData("Alt+Tab")]
+    [InlineData("Alt+Tab, back, exit")]
+    [InlineData("launcher killed")]
+    public void ACommittedRampThatLaterReadsBackOneOffIsStillPutBack(string then)
+    {
+        gamma.Tick(7, true, 100);
+        ReadsOneOff();
+        switch (then)
+        {
+            case "game exit": gamma.Restore(); break;
+            case "Alt+Tab": gamma.Tick(7, false, 100); break;
+            case "launcher killed": new Gamma(display, prefs, () => true, clock: Clock).Restore(); break;
+            default:
+                gamma.Tick(7, false, 100);
+                gamma.Tick(7, true, 100);
+                ReadsOneOff();
+                gamma.Restore();
+                break;
+        }
+        Assert.Equal(Own(), display.Ramps["D1"]);
+        Assert.Null(Rec(prefs));
+    }
+
+    [Fact]
+    public void ARampThatReadsBackOneOffIsNotWrittenAgainAtEveryLook()
+    {
+        gamma.Tick(7, true, 100);
+        ReadsOneOff();
+        var calls = display.SetCalls;
+        for (var i = 0; i < 20; i++) gamma.Tick(7, true, 100);
+        Assert.Equal(calls, display.SetCalls);
+        gamma.Restore();
+        Assert.Equal(Own(), display.Ramps["D1"]);
+    }
+
     [Fact]
     public void TheLogSaysWhenARampIsSetAndWhenItIsPutBack()
     {
