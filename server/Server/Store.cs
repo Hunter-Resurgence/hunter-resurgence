@@ -1960,6 +1960,13 @@ public sealed class Store
         return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Hash(token)) as string;
     }
 
+    /// <summary>Whether <paramref name="token"/> is a live token of <paramref name="account"/> whose launch is the account's latest, read on <paramref name="con"/> (the caller's transaction). Launches are ordered by their start, the oldest token of each, so a renewal of an older launch's token never makes it the latest.</summary>
+    public bool IsLatestLaunch(Db con, long account, string token)
+    {
+        var launch = con.Scalar("SELECT t.launch FROM tokens t JOIN accounts a ON a.id = t.account_id WHERE t.hash = ? AND t.account_id = ? AND (t.expires_ts IS NULL OR t.expires_ts > ?) AND a.banned = 0", Hash(token), account, Now()) as string;
+        return launch is not null && launch == con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL GROUP BY launch ORDER BY MIN(created_ts) DESC, MIN(rowid) DESC LIMIT 1", account) as string;
+    }
+
     /// <summary>The launch of a game token credential (null: none, a cookie session, or no credential).</summary>
     public string? LaunchOf(Credential? under)
     {

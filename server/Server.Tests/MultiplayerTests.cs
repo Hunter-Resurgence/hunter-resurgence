@@ -1082,6 +1082,26 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.Null(Why(GUEST, 150, true, "pw"));
     }
 
+    /// <summary>#1970: the launcher's end of a hunt closes the caller's own hunt only and leaves the session and the other member's hunt as the stale timer leaves them: a host's exit keeps the guest's hunt and the session, a guest's keeps the host's.</summary>
+    [Fact]
+    public async Task TestTheLaunchersHuntEndClosesOnlyTheCallersHuntAndLeavesTheSession()
+    {
+        var (host, guest) = (await ReadyHost(), Joined(await Join(GUEST)));  // the sessions of the two launches
+        state.Store.SetLaunch(host, "LH");
+        state.Store.SetLaunch(guest, "LG");
+        bool Open(long id) { using var con = state.Store.Open(id); return con.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a AND end_ts IS NULL") is > 0L; }
+        Assert.True(Open(HOST) && Open(GUEST));
+
+        Assert.True(state.EndHunt(HOST, host));
+        Assert.False(Open(HOST));
+        Assert.True(Open(GUEST));  // the guest's hunt goes on
+        Assert.Single(await List());  // and the session stays, as with the timer
+
+        Assert.True(state.EndHunt(GUEST, guest));
+        Assert.False(Open(GUEST));
+        Assert.Single(await List());
+    }
+
     [Fact]
     public void TestAJoinMakesItsSessionTokenWithTheGamesLockFree()
     {

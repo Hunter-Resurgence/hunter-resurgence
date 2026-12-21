@@ -56,7 +56,8 @@ public class ServerServersServiceTests
         public void PrepareStart() { Order.Add("content"); OnPrepare?.Invoke(); }
         public List<GameLaunch> Launches { get; } = [];
         public Result StartGame(GameLaunch launch) { Order.Add("start"); Started.Add(launch.Url); Launches.Add(launch); return Next; }
-        public Task<GameExit?> WhenGameExitsAsync() => Task.FromResult<GameExit?>(new(0, 1800, "steam", false, null));
+        public TaskCompletionSource<GameExit?> Exits { get; } = new();  // the game runs on until a test ends it
+        public Task<GameExit?> WhenGameExitsAsync() => Exits.Task;
         public Result RunGameRuntimes() => Result.Success;
         public void ToggleDevTools() { }
         public void RestartLauncher() { }
@@ -193,6 +194,44 @@ public class ServerServersServiceTests
         Assert.Empty(signedOut.Seen);
         Assert.Equal("Launch.Failed", (await Make(new Fake(_ => Json(HttpStatusCode.InternalServerError, "{}")), new Bridge()).JoinMarkersAsync(game, 2, null)).Error);
         Assert.Equal("Launch.Failed", (await Make(new Fake(_ => Json(HttpStatusCode.NotFound, """{"status": "gone"}""")), new Bridge()).JoinMarkersAsync(game, 2, null)).Error);
+    }
+
+    [Fact]
+    public async Task WhenTheStartedGameExitsTheLauncherEndsTheHuntOnceWithTheSessionThatStartedItAndAFailedCallChangesNothing()  // #1970
+    {
+        var cookie = new ServerCookie { Value = "secret", Host = "site.test" };
+        var fake = new Fake(Answer);
+        var bridge = new Bridge();
+        var service = Make(fake, bridge, cookie: cookie);
+        Assert.True((await service.JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.DoesNotContain(fake.Seen, s => s.Path == ServerAccountApi.HuntEnd);  // the game runs: nothing yet
+        Assert.Same(bridge.Exits.Task, bridge.WhenGameExitsAsync());  // the watch stays the UI's too
+
+        cookie.Value = null;  // signed out meanwhile: the call is still the starter's
+        bridge.Exits.SetResult(new(0, 1800, "steam", false, null));
+        await service.HuntEnd;
+        var ends = fake.Seen.Where(s => s.Path == ServerAccountApi.HuntEnd).ToList();
+        Assert.Equal([(HttpMethod.Post, "hr_session=secret", $"session={Session}")], ends.Select(s => (s.Method, s.Cookie, s.Body)));  // the cookie's session and the launch's token
+
+        // a crash is an exit too (the watch ends with its code); a server that does not answer is only logged, and a game that never started makes no call
+        var down = new Fake(r => r.RequestUri!.AbsolutePath == ServerAccountApi.HuntEnd ? throw new HttpRequestException("down") : Answer(r));
+        var crashed = new Bridge();
+        var crashService = Make(down, crashed);
+        Assert.True((await crashService.JoinAsync(4000000002, 101, null, 4)).Ok);
+        crashed.Exits.SetResult(new(-1073741819, 3, "steam", true, "crash"));
+        await crashService.HuntEnd;
+        Assert.Single(down.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+        // no watch (a game this launcher did not start) makes no call
+        var unwatched = new Fake(Answer);
+        var none = new Bridge();
+        none.Exits.SetResult(null);
+        var noneService = Make(unwatched, none);
+        Assert.True((await noneService.JoinAsync(4000000002, 101, null, 4)).Ok);
+        await noneService.HuntEnd;
+        Assert.DoesNotContain(unwatched.Seen, s => s.Path == ServerAccountApi.HuntEnd);
+        var refusedStart = new Fake(Answer);
+        Assert.False((await Make(refusedStart, new Bridge { Next = Result.Fail("x") }).JoinAsync(4000000002, 101, null, 4)).Ok);
+        Assert.DoesNotContain(refusedStart.Seen, s => s.Path == ServerAccountApi.HuntEnd);
     }
 
     static string[] Posted(Fake fake) => [.. fake.Seen.Where(s => s.Path == ServerLaunchApi.LodgeJoin).Select(s => s.Body!)];

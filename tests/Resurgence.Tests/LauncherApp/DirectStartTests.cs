@@ -271,6 +271,22 @@ public class DirectStartTests
         Assert.Equal(["direct:" + Host], pc.Starts); // no second start
     }
 
+    // #1970: the end of the hunt on the server and the UI's dialogs watch the same game: a second caller of the same start gets the same answer, and a new start has a new watch
+    [Fact]
+    public async Task EveryCallerOfAStartsWatchGetsTheSameExitAndANewStartWatchesItsOwnGame()
+    {
+        var ended = false;
+        using var pc = new Pc { Direct = () => new(new GameProcess(() => false, () => ended ? 1 : null)) };
+        var b = pc.Bridge(stopClient: (_, _) => { ended = true; return Task.FromResult(false); }, noWindowWithin: TimeSpan.FromMilliseconds(30));
+        Assert.True(b.StartGame("srv://x").Ok);
+        var (first, second) = (b.WhenGameExitsAsync(), b.WhenGameExitsAsync());
+        Assert.Same(first, second);
+        Assert.NotNull(await first.WaitAsync(TimeSpan.FromSeconds(10)));
+        ended = false;
+        Assert.True(b.StartGame("srv://x").Ok);
+        Assert.NotSame(first, b.WhenGameExitsAsync());
+    }
+
     // #1217 with #1215: a game the watch ended for showing no window exits 1 too, in the netlog's network start-up: it is told as nowindow, never as a router close
     [Fact]
     public async Task AGameTheWatchEndedForNoWindowIsNeverARouterClose()
