@@ -28,17 +28,23 @@ public sealed class GameWindow(RunningGame game, Func<bool> enabled, Func<Window
     /// <summary>How long the display and the window have to be quiet before the page control is built again (<see cref="NeedsRedraw"/>): a game ending changes the display mode a moment after its window has gone.</summary>
     public static readonly TimeSpan RedrawQuiet = TimeSpan.FromSeconds(2);
 
-    /// <summary>The most page rebuilds during one game and, counted again when it ends, after it: a driver that keeps failing must not make the page flash for ever.</summary>
-    const int MaxRebuilds = 2;
+    /// <summary>The most page rebuilds in a row after one display change (#2056): a driver that keeps failing must not make the page flash for ever. A new display change counts again, so a hunt with many alt-tabs rebuilds the page each time.</summary>
+    public const int MaxRebuilds = 2;
+
+    /// <summary>The rebuilds since the last display change.</summary>
+    public int Rebuilds => rebuilds;
 
     /// <summary>#1325: WebView2's control rebuilds its Direct3D devices on a display change, and cannot while the window is minimized (a game starting or ending switches the display mode then, #1279): the page stays black once the window is back.</summary>
-    public void DisplayChanged() { if (get() == WindowState.Minimized) drawingLost = true; }
+    public void DisplayChanged() { rebuilds = 0; if (get() == WindowState.Minimized) drawingLost = true; }
 
     /// <summary>The control reported that its rebuild after a display change failed (<see cref="LauncherLog.FromDisplayChange"/>).</summary>
     public void DrawingLost() => drawingLost = true;
 
     /// <summary>The page control has to be built again: its drawing was lost, the window is shown (after a game, or brought back by hand during one, #1749: the swap of the control touches only the window's own content, never the game or the window's focus, order or state) and no question is open.</summary>
     public bool NeedsRedraw => drawingLost && rebuilds < MaxRebuilds && !Asking && get() != WindowState.Minimized;
+
+    /// <summary>The page is black, the window is shown and the cap stopped the rebuild.</summary>
+    public bool CapReached => drawingLost && rebuilds >= MaxRebuilds && !Asking && get() != WindowState.Minimized;
 
     /// <summary>The page control was built again.</summary>
     public void Redrawn() { drawingLost = false; rebuilds++; }
