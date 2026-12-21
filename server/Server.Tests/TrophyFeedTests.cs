@@ -25,7 +25,9 @@ public class TrophyFeedTests : SeasonTestBase
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Sent.Add((request.Method, request.RequestUri!.ToString(), request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken)));
-            return Replies.Count > 0 ? Replies.Dequeue()() : request.Method == HttpMethod.Delete ? new(HttpStatusCode.NoContent) : Json(HttpStatusCode.OK, $$"""{"id": "m{{Sent.Count}}"}""");
+            // an edit that mentions a user is answered as Discord does for a member it knows: the user is in `mentions`
+            var mention = request.Method == HttpMethod.Patch && JsonNode.Parse(Sent[^1].Body)!["allowed_mentions"]?["users"]?[0] is { } u ? $$""", "mentions": [{"id": "{{(string)u!}}"}]""" : "";
+            return Replies.Count > 0 ? Replies.Dequeue()() : request.Method == HttpMethod.Delete ? new(HttpStatusCode.NoContent) : Json(HttpStatusCode.OK, $$"""{"id": "m{{Sent.Count}}"{{mention}}}""");
         }
     }
 
@@ -167,6 +169,34 @@ public class TrophyFeedTests : SeasonTestBase
         await Drain();
         Assert.StartsWith("`shooter`:", (string)Only()["content"]!);
         Assert.StartsWith("<@2100000000000021>:", (string)JsonNode.Parse(Assert.Single(hook.Sent, s => s.Method == HttpMethod.Patch).Body)!["content"]!);
+    }
+
+    [Fact]
+    public async Task AMentionDiscordDoesNotResolveGoesBackToThePlainHandle()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 2, handle: "gone");
+        Link(20, "2100000000000020");
+        Shot(20, 1);
+        hook.Replies.Enqueue(() => Json(HttpStatusCode.OK, """{"id": "m1"}"""));
+        hook.Replies.Enqueue(() => Json(HttpStatusCode.OK, """{"id": "m1", "mentions": []}"""));
+        await Drain();
+        var edits = hook.Sent.Where(s => s.Method == HttpMethod.Patch).Select(s => JsonNode.Parse(s.Body)!).ToList();
+        Assert.Equal(2, edits.Count);
+        Assert.StartsWith("<@2100000000000020>:", (string)edits[0]["content"]!);
+        Assert.StartsWith("`gone`:", (string)edits[1]["content"]!);
+        Assert.Empty(edits[1]["allowed_mentions"]!["parse"]!.AsArray());
+        Assert.Null(edits[1]["allowed_mentions"]!["users"]);
+    }
+
+    [Fact]
+    public async Task ARareCoatIsNamedAsTheHarvestSheetNamesIt()
+    {
+        Feed();
+        Hunter(20, 1, Deer, "50.0000", coat: 4);  // species 1's coat 4 is a rare one; the fixture's texture 4 is tset13_evergreen
+        Shot(20, 1);
+        await Drain();
+        Assert.Contains("Rare coat: Cross Evergreen", (string)Only()["content"]!);
     }
 
     void Link(long account, string discord)

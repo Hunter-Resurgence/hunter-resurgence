@@ -98,7 +98,7 @@ public sealed partial class State
         return (null, new(content, name, discord));
     }
 
-    string TrophyCoat(long coat) => textures.TryGetValue(coat, out var n) && n.Length > 0 ? char.ToUpperInvariant(n[0]) + n[1..].Replace('_', ' ') : "Possessed";  // the coats without a texture name are Halloween's possessed ones (77 to 82)
+    string TrophyCoat(long coat) => textures.TryGetValue(coat, out var n) && n.Length > 0 ? ScorePage.Loc(locale, "animal_texture_" + n, char.ToUpperInvariant(n[0]) + n[1..].Replace('_', ' ')) : "Possessed";  // the coats without a texture name are Halloween's possessed ones (77 to 82)
 
     void SetTrophyState(long account, long individual, long photoId, string state, long? tries = null, long? due = null)
     {
@@ -286,9 +286,15 @@ public sealed partial class State
         try
         {
             using var reply = await (TrophyHttp ?? Alerts.Shared).PatchAsync(MessageUrl(feed.Webhook, message), new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
-            if (!reply.IsSuccessStatusCode) Console.Error.WriteLine($"trophy feed: the mention edit was refused ({(int)reply.StatusCode}); the post keeps the handle");
+            if (!reply.IsSuccessStatusCode) { Console.Error.WriteLine($"trophy feed: the mention edit was refused ({(int)reply.StatusCode}); the post keeps the handle"); return; }
+            // Discord resolves the mention only for a member it can load: otherwise readers see "@unknown-user", so the post goes back to the handle
+            var mentioned = JsonNode.Parse(await reply.Content.ReadAsStringAsync())?["mentions"] is JsonArray m && m.Any(u => (string?)u?["id"] == discord);
+            if (mentioned) return;
+            payload["content"] = post.Content;
+            payload["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() };
+            using var back = await (TrophyHttp ?? Alerts.Shared).PatchAsync(MessageUrl(feed.Webhook, message), new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Console.Error.WriteLine($"trophy feed: the mention edit failed ({e.GetType().Name}); the post keeps the handle"); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException) { Console.Error.WriteLine($"trophy feed: the mention edit failed ({e.GetType().Name}); the post keeps the handle"); }
     }
 
     /// <summary>A failed attempt: another try later (10, 20, 40, 80 s), the fifth one leaves the row `failed` and logs once. Never the webhook's URL.</summary>
