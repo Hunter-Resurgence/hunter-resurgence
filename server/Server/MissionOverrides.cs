@@ -17,6 +17,9 @@ public sealed partial class State
     /// <summary>How many objectives have their rule from the operator's file.</summary>
     public int OverriddenObjectives => overridden.Count;
 
+    /// <summary>The ids of the missions with `finish_all` (#2054), for the start log.</summary>
+    public long[] FinishAllMissions => [.. missions.Values.Where(m => m.FinishAll).Select(m => m.Id).Order()];
+
     // `, N animals` and a radius are bounded: a herd of 0 never exists, one of a thousand would be spawned
     const long MaxHerd = 20, MaxRadius = 5000;
     static readonly Regex NamedNear = new(@"\Anamed animal near \((?<x>-?\d+(?:\.\d+)?), (?<z>-?\d+(?:\.\d+)?)\) m(?:, (?<n>\d+) animals)?(?:, otherwise place (?<p>[A-Z0-9_]+))?\z", RegexOptions.CultureInvariant);

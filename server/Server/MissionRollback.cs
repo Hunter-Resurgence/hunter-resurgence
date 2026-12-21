@@ -134,7 +134,7 @@ public sealed partial class State
     /// accounts' changes are committed (the same lines as the dry run, then a total per mission); a second apply finds nothing.</summary>
     public IEnumerable<string> RecheckMissions(long? only = null, bool backfill = false, bool apply = false)
     {
-        bool? every = backfill ? true : false;
+        bool? every = backfill;
         if (missions.Count == 0)
         {
             yield return "no missions: no catalogue file, or a local server";
