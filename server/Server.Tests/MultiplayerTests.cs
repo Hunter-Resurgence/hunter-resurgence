@@ -1292,6 +1292,39 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         Assert.Equal("punch", (string?)(await Listed(GUEST))["why"]);
     }
 
+    // run by MultiplayerConsoleTests: the lines are the server's, written on its own threads
+    internal async Task TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers()
+    {
+        var file = Natpt($"{Guid1} 192.0.2.8 32303 1000000");  // the port the game announced
+        await ReadyHost();
+        var (old, output) = (Console.Out, new StringWriter());
+        Console.SetOut(output);
+        try
+        {
+            await Beat(Joined(await Join(GUEST)), GUEST, Port(Guid2));
+            Natpt($"{Guid1} 192.0.2.8 40001 1000000");  // another port
+            await FailedJoin(THIRD);
+            File.Delete(file);  // no list
+            Account(14);
+            await FailedJoin(14);
+            Natpt($"{Guid1} 192.0.2.8 40001 1000000", "damaged");
+            await FailedJoin(THIRD);
+            var pending = Joined(await Join(14));  // a list without the host refuses a new join (`punch`), so this one starts before it
+            Natpt($"{Guid2} 192.0.2.8 40001 1000000");
+            await Beat(pending, 14, $$"""{"event": 30, "guid": "{{Guid1}}"}""");
+            Natpt($"{Guid1} 192.0.2.8 40001 1000000");
+            File.SetLastWriteTimeUtc(file, DateTime.UtcNow - NatClients.Stale - TimeSpan.FromMinutes(1));
+            await FailedJoin(14);
+        }
+        finally
+        {
+            Console.SetOut(old);
+        }
+        Assert.Equal(["worked, host port differs: no, retry: no", "failed, host port differs: yes, retry: no", "failed, host port differs: unknown, retry: no",
+            "failed, host port differs: unknown, retry: yes", "failed, host port differs: unknown, retry: no", "failed, host port differs: unknown, retry: yes"],
+            output.ToString().Split('\n', StringSplitOptions.TrimEntries).Where(l => l.StartsWith("multiplayer: join ")).Select(l => l["multiplayer: join ".Length..]));
+    }
+
     [Fact]
     public async Task TestAnEmptyCurrentListChangesNothingForItIsAPunchThroughServerThatJustStartedOrNobodyReaches()
     {
@@ -1496,7 +1529,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
         {
             Console.SetOut(old);
         }
-        Assert.Equal(["multiplayer: a host's IPv6 address was replaced by the punch-through server's IPv4 address", "multiplayer: a joiner is in the hunt of a host whose IPv6 address was replaced"],
+        Assert.Equal(["multiplayer: a host's IPv6 address was replaced by the punch-through server's IPv4 address", "multiplayer: join worked, host port differs: no, retry: no", "multiplayer: a joiner is in the hunt of a host whose IPv6 address was replaced"],
             output.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("multiplayer:", StringComparison.Ordinal)));  // the guest's start logs its loadout too
         foreach (var leak in new[] { "192.0.2", "2001:db8", Guid1 })
             Assert.DoesNotContain(leak, output.ToString());
@@ -1536,6 +1569,14 @@ public class MultiplayerConsoleTests
         await using var multiplayer = new MultiplayerTests();
         await multiplayer.InitializeAsync();
         await multiplayer.TestTheListWritesNoAddressOrPlaceToTheConsoleOrTheRequestLog();
+    }
+
+    [Fact]
+    public async Task TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers()
+    {
+        await using var multiplayer = new MultiplayerTests();
+        await multiplayer.InitializeAsync();
+        await multiplayer.TestEachJoinResultIsOneLineSayingWhetherTheHostsPortDiffers();
     }
 
     [Fact]

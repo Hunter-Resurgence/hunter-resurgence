@@ -143,11 +143,22 @@ public sealed class Games
     /// joined elsewhere before that, or sent event 30 (could not connect to the host). A host's session ending decides nothing. In memory (a restart forgets); a host whose failures are all over a day old is dropped. Inside the lock.</summary>
     readonly Dictionary<long, Dictionary<long, double>> failedJoins = [];
 
+    /// <summary>One line per join result, without anyone's name, id, address or port: whether it worked, and whether the punch-through server sees the host's game from another port than the one it announced (event 29), and whether this player's join of this host's games already failed (<see cref="failedJoins"/>).</summary>
+    void LogJoin(Game g, long player, double now, bool worked)
+    {
+        var retry = failedJoins.TryGetValue(g.Host, out var players) && players.TryGetValue(player, out var at) && now - at < JoinFailureSeconds;
+        var host = g.Members[0];
+        var differs = Nat?.PortDiffers(host.Guid, host.Port) switch { true => "yes", false => "no", null => "unknown" };
+        Console.WriteLine($"multiplayer: join {(worked ? "worked" : "failed")}, host port differs: {differs}, retry: {(retry ? "yes" : "no")}");
+    }
+
     /// <summary>A failed join is no news while the punch-through server's list is not to be believed or empty (<see cref="NatClients.IsPopulated"/>: it is down, just restarted or unreachable, and every join fails then, whatever the host); without the setting every failure counts.
     /// The hosts whose failures all passed the window are dropped, so the table holds only the recent ones.</summary>
-    void JoinFailed(long host, long player, double now)
+    void JoinFailed(Game g, long player, double now)
     {
+        LogJoin(g, player, now, false);
         if (Nat is { } nat && !nat.IsPopulated()) return;
+        var host = g.Host;
         foreach (var old in failedJoins.Where(h => h.Value.Values.All(at => now - at >= JoinFailureSeconds)).Select(h => h.Key).ToList()) failedJoins.Remove(old);
         if (!failedJoins.TryGetValue(host, out var players)) failedJoins[host] = players = [];
         foreach (var old in players.Where(p => now - p.Value >= JoinFailureSeconds).Select(p => p.Key).ToList()) players.Remove(old);
@@ -170,7 +181,7 @@ public sealed class Games
             if (Gone(g.Members[0], now, host: true)) changed |= games.Remove(g.Id);
             else
             {
-                foreach (var m in g.Members.Where(m => m != g.Members[0] && m.Seen is null && Gone(m, now))) JoinFailed(g.Host, m.Account, now);
+                foreach (var m in g.Members.Where(m => m != g.Members[0] && m.Seen is null && Gone(m, now))) JoinFailed(g, m.Account, now);
                 changed |= g.Members.RemoveAll(m => m != g.Members[0] && Gone(m, now)) > 0;
             }
         if (Retire() | changed) Save();
@@ -309,7 +320,7 @@ public sealed class Games
         if (g.Host == account) games.Remove(g.Id);
         else
         {
-            if (g.Members.Find(m => m.Account == account)?.Seen is null) JoinFailed(g.Host, account, now);  // it left before its game was in the hunt
+            if (g.Members.Find(m => m.Account == account)?.Seen is null) JoinFailed(g, account, now);  // it left before its game was in the hunt
             g.Members.RemoveAll(m => m.Account == account);
         }
         Save();
@@ -482,10 +493,11 @@ public sealed class Games
                 if (first && me.Seen is not null)  // a joiner's first heartbeat: its game is in the hunt, unless it came to say it could not connect (it is out of the session then)
                     if (g.Members.Contains(me))
                     {
+                        LogJoin(g, account, now, true);
                         failedJoins.Remove(g.Host);
                         if (g.Members[0].Natted) Console.WriteLine("multiplayer: a joiner is in the hunt of a host whose IPv6 address was replaced");
                     }
-                    else JoinFailed(g.Host, account, now);
+                    else JoinFailed(g, account, now);
                 SettleNetworkId(g, me, now);
                 Save();  // ponytail: see Save, the whole text is rebuilt on every member heartbeat
             }
