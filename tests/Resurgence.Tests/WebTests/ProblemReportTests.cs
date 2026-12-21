@@ -42,6 +42,7 @@ public sealed class ProblemReportTests : UiContext
         public int Saved { get; private set; }
 
         public TaskCompletionSource? Hold { get; set; }
+        public TaskCompletionSource? SendHold { get; set; }
 
         public async Task<ProblemReport> BuildReportAsync(string trigger)
         {
@@ -50,10 +51,11 @@ public sealed class ProblemReportTests : UiContext
             return new ProblemReport("report.zip", ["debug.log", "system.txt"], ["cef.log"], 1234, trigger);
         }
 
-        public Task<ReportSent> SendReportAsync(ProblemReport report)
+        public async Task<ReportSent> SendReportAsync(ProblemReport report)
         {
             Sent++;
-            return Task.FromResult(answer ?? new ReportSent("p7-0a1b2c3d", null));
+            if (SendHold is not null) await SendHold.Task;
+            return answer ?? new ReportSent("p7-0a1b2c3d", null);
         }
 
         public string SaveReport(ProblemReport report) { Saved++; return saveFails ? throw new UnauthorizedAccessException() : @"C:\Downloads\report.zip"; }
@@ -357,5 +359,30 @@ public sealed class ProblemReportTests : UiContext
         bridge.Hold.SetResult();
         cut.WaitForAssertion(() => Assert.Contains("p7-0a1b2c3d", cut.Find("#exit-sent").TextContent));
         Assert.Empty(cut.FindAll("#exit-report"));
+    }
+
+    [Fact]
+    public void AFailedAutomaticSendBringsTheExitWindowsReportButtonBack()
+    {
+        var bridge = Use(new Bridge("auto", Failed, new ReportSent(null, "Report.ErrNetwork")));
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, new GameExit(0, 1800, "steam", false, null)));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#exit-report")));
+        Assert.Equal(1, bridge.Sent);
+    }
+
+    [Fact]
+    public void ASecondRetryWhileOneIsGoingOutSendsNothingMore()
+    {
+        var bridge = Use(new Bridge(answer: new ReportSent(null, "Report.ErrNetwork")));
+        var cut = Render<ReportModal>();
+        cut.WaitForElement("#report-send");
+        bridge.SendHold = new();
+        var retry = cut.Find("#report-send");
+        retry.Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, bridge.Sent));
+        _ = cut.InvokeAsync(() => retry.Click());  // the button is disabled, but a second event may still arrive
+        bridge.SendHold.SetResult();
+        cut.WaitForAssertion(() => Assert.Contains("could not be reached", cut.Find("[role=alert]").TextContent));
+        Assert.Equal(2, bridge.Sent);
     }
 }

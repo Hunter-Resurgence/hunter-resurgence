@@ -971,4 +971,27 @@ public class ProblemReportTests
         new Prefs { ReportConsent = "ask" }.Save(file);
         Assert.Equal("ask", Prefs.Load(file).ReportConsent);
     }
+
+    [Fact]
+    public void ABuildKeepsTheNewestThreeEarlierRecentZipsAndDeletesTheOldOnes()
+    {
+        using var temp = new TempDir("report-keep-");
+        var g = NewGame(temp);
+        var folder = Path.Combine(temp.Path, "out");
+        Directory.CreateDirectory(folder);
+        string Zip(string name, int minutesAgo)
+        {
+            var path = Path.Combine(folder, $"hunter-resurgence-report-{name}.zip");
+            File.WriteAllText(path, "x");
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(-minutesAgo));
+            return path;
+        }
+        string[] recent = [Zip("a", 1), Zip("b", 2), Zip("c", 3), Zip("d", 4)];
+        var old = Zip("old", 30);
+        var made = Make(temp, g.Install).Build("manual").Path;
+        Assert.True(File.Exists(made));
+        Assert.False(File.Exists(old));
+        Assert.False(File.Exists(recent[3]));  // past the newest three
+        Assert.All(recent[..3], f => Assert.True(File.Exists(f)));
+    }
 }

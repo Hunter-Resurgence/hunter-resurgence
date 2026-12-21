@@ -126,6 +126,6 @@
         if (Modal.Type == typeof(GameExitDialog)) Modal.Close();
     }
 
-    // the failed start's trigger (GameRun.Trigger), as the Done window offers it; a crash always has one, "short" only guards a run the launcher did not record
+    // always a manual report: the click is the player's own choice
     void OpenReport() => Modal.Show<ReportModal>();
 }
