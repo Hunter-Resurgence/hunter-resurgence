@@ -1920,6 +1920,7 @@
   <data name="Join.HostNetwork" xml:space="preserve"><value>Bu oyuna katılamazsın: ev sahibinin bağlantısı desteklenmiyor (oyun IPv6 üzerinden bağlanamıyor). Ev sahibinden başlatıcıyı güncellemesini ve oyunu yeniden başlatmasını iste.</value></data>
   <data name="Servers.WhyPort" xml:space="preserve"><value>Ev sahibinin portu değişiyor</value></data>
   <data name="Join.HostPort" xml:space="preserve"><value>Bu oyuna katılamazsın: ev sahibinin internet bağlantısı oyunun portunu değiştiriyor, bu yüzden kimse bağlanamaz. Ev sahibinin bağlantısı değiştirilmeli.</value></data>
+  <data name="Servers.PortChanges" xml:space="preserve"><value>Diğer oyuncular oyununa katılamaz: internet bağlantın oyunun kullandığı portu değiştiriyor. Bağlantının değiştirilmesi gerekiyor.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Bu av, başlatıcınızın henüz indirmediği içeriği kullanıyor. İçeriği almak için başlatıcıyı yeniden başlatın.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Harita ve ev sahibinin ekipmanı yalnızca bu oyuna katılabilecek oyunculara gösterilir.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>normal oranla gm$, bonuslar hariç.</value></data>

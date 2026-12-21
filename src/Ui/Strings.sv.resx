@@ -1920,6 +1920,7 @@
   <data name="Join.HostNetwork" xml:space="preserve"><value>Du kan inte gå med i det här spelet: värdens anslutning stöds inte (spelet kan inte ansluta via IPv6). Be värden uppdatera launchern och starta spelet igen.</value></data>
   <data name="Servers.WhyPort" xml:space="preserve"><value>Värdens port ändras</value></data>
   <data name="Join.HostPort" xml:space="preserve"><value>Du kan inte gå med i det här spelet: värdens internetanslutning ändrar spelets port, så ingen kan ansluta. Värdens anslutning måste ändras.</value></data>
+  <data name="Servers.PortChanges" xml:space="preserve"><value>Andra spelare kan inte gå med i ditt spel: din internetanslutning ändrar porten som spelet använder. Din anslutning måste ändras.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Den här jakten använder innehåll som din launcher inte har laddat ner än. Starta om launchern för att få det.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Kartan och värdens utrustning visas bara för spelare som får gå med i det här spelet.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ till normal taxa, bonusar ej inräknade.</value></data>

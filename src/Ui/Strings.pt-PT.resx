@@ -1920,6 +1920,7 @@
   <data name="Join.HostNetwork" xml:space="preserve"><value>Não podes entrar neste jogo: a ligação do anfitrião não é suportada (o jogo não consegue ligar-se por IPv6). Pede ao anfitrião para atualizar o launcher e iniciar o jogo novamente.</value></data>
   <data name="Servers.WhyPort" xml:space="preserve"><value>A porta do anfitrião muda</value></data>
   <data name="Join.HostPort" xml:space="preserve"><value>Não podes entrar neste jogo: a ligação à internet do anfitrião muda a porta do jogo, por isso ninguém se consegue ligar. A ligação do anfitrião tem de ser alterada.</value></data>
+  <data name="Servers.PortChanges" xml:space="preserve"><value>Outros jogadores não conseguem entrar no teu jogo: a tua ligação à internet muda a porta que o jogo usa. A tua ligação tem de ser alterada.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Esta caçada usa conteúdo que o seu launcher ainda não transferiu. Reinicie o launcher para o obter.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>O mapa e o equipamento do anfitrião só são mostrados a jogadores que podem entrar neste jogo.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ à taxa normal, sem bónus.</value></data>

@@ -1920,6 +1920,7 @@
   <data name="Join.HostNetwork" xml:space="preserve"><value>No puedes unirte a esta partida: la conexión del anfitrión no es compatible (el juego no puede conectarse por IPv6). Pide al anfitrión que actualice el launcher y vuelva a iniciar la partida.</value></data>
   <data name="Servers.WhyPort" xml:space="preserve"><value>El puerto del anfitrión cambia</value></data>
   <data name="Join.HostPort" xml:space="preserve"><value>No puedes unirte a esta partida: la conexión a internet del anfitrión cambia el puerto del juego, así que nadie puede conectarse. Hay que cambiar la conexión del anfitrión.</value></data>
+  <data name="Servers.PortChanges" xml:space="preserve"><value>Otros jugadores no pueden unirse a tu partida: tu conexión a internet cambia el puerto que usa el juego. Hay que cambiar tu conexión.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Esta cacería usa contenido que tu launcher aún no ha descargado. Reinicia el launcher para obtenerlo.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>El mapa y el equipo del anfitrión solo se muestran a los jugadores que pueden unirse a esta partida.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ a la tarifa normal, sin bonificaciones.</value></data>

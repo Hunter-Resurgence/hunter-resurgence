@@ -1920,6 +1920,7 @@
   <data name="Join.HostNetwork" xml:space="preserve"><value>Je mag niet meedoen aan dit spel: de verbinding van de host wordt niet ondersteund (het spel kan niet verbinden via IPv6). Vraag de host de launcher bij te werken en het spel opnieuw te starten.</value></data>
   <data name="Servers.WhyPort" xml:space="preserve"><value>Poort van de host verandert</value></data>
   <data name="Join.HostPort" xml:space="preserve"><value>Je kunt niet meedoen aan dit spel: de internetverbinding van de host verandert de poort van het spel, waardoor niemand kan verbinden. De verbinding van de host moet worden aangepast.</value></data>
+  <data name="Servers.PortChanges" xml:space="preserve"><value>Andere spelers kunnen niet meedoen aan jouw spel: je internetverbinding verandert de poort die het spel gebruikt. Je verbinding moet worden aangepast.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Deze jacht gebruikt inhoud die je launcher nog niet heeft gedownload. Herstart de launcher om die te krijgen.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>De kaart en de uitrusting van de host zijn alleen te zien voor spelers die aan dit spel mogen meedoen.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ tegen het normale tarief, zonder bonussen.</value></data>

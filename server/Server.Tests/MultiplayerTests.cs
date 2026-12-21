@@ -1302,6 +1302,7 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
             [("Content-Type", "application/x-www-form-urlencoded"), ("X-Requested-With", "XMLHttpRequest"), ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(GUEST, TimeSpan.FromHours(1))}")],
             Encoding.UTF8.GetBytes($"mp=join&network_id={await NetworkId()}&lodge=101&loadout=0"));
         Assert.Equal((400, "host_port"), (page.Status, (string)Json(page)["error"]!));
+        Assert.True((bool)(await Listed(HOST))["port_changes"]!);  // the host's own game says so too
     }
 
     [Fact]

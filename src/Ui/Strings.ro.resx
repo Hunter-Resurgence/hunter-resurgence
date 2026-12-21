@@ -1920,6 +1920,7 @@
   <data name="Join.HostNetwork" xml:space="preserve"><value>Nu te poți alătura acestui joc: conexiunea gazdei nu este acceptată (jocul nu se poate conecta prin IPv6). Roagă gazda să actualizeze launcherul și să pornească jocul din nou.</value></data>
   <data name="Servers.WhyPort" xml:space="preserve"><value>Portul gazdei se schimbă</value></data>
   <data name="Join.HostPort" xml:space="preserve"><value>Nu te poți alătura acestui joc: conexiunea la internet a gazdei schimbă portul jocului, deci nimeni nu se poate conecta. Conexiunea gazdei trebuie schimbată.</value></data>
+  <data name="Servers.PortChanges" xml:space="preserve"><value>Alți jucători nu se pot alătura jocului tău: conexiunea ta la internet schimbă portul folosit de joc. Conexiunea ta trebuie schimbată.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Această vânătoare folosește conținut pe care launcherul tău nu l-a descărcat încă. Repornește launcherul ca să îl primești.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Harta și echipamentul gazdei sunt afișate doar jucătorilor care se pot alătura acestui joc.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ la tariful normal, fără bonusuri.</value></data>

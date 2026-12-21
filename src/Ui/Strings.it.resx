@@ -1920,6 +1920,7 @@
   <data name="Join.HostNetwork" xml:space="preserve"><value>Non puoi unirti a questa partita: la connessione dell'host non è supportata (il gioco non può connettersi tramite IPv6). Chiedi all'host di aggiornare il launcher e di riavviare la partita.</value></data>
   <data name="Servers.WhyPort" xml:space="preserve"><value>La porta dell'host cambia</value></data>
   <data name="Join.HostPort" xml:space="preserve"><value>Non puoi unirti a questa partita: la connessione internet dell'host cambia la porta del gioco, quindi nessuno può collegarsi. La connessione dell'host va modificata.</value></data>
+  <data name="Servers.PortChanges" xml:space="preserve"><value>Gli altri giocatori non possono unirsi alla tua partita: la tua connessione internet cambia la porta usata dal gioco. La tua connessione va modificata.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Questa caccia usa contenuti che il tuo launcher non ha ancora scaricato. Riavvia il launcher per ottenerli.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>La mappa e l'attrezzatura dell'host sono visibili solo ai giocatori che possono unirsi a questa partita.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ alla tariffa normale, bonus esclusi.</value></data>

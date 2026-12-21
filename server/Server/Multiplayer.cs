@@ -132,9 +132,9 @@ public sealed class Games
         }
     }
 
-    /// <summary>The punch-through server's list is current, has clients and lacks the host's network id (<see cref="NatClients.Lacks"/>): the host's game never registered there. Read again at every call (a stat of the file), never stored with the game.</summary>
     /// <summary>The punch-through server sees the host's game from another port than the one its game announced (<see cref="NatClients.PortDiffers"/>): a port-changing NAT, so a join cannot work. Read again at every call.</summary>
     public bool PortChanges(Game g) => Nat is not null && g.Ready && Nat.PortDiffers(g.Members[0].Guid, g.Members[0].Port);
+    /// <summary>The punch-through server's list is current, has clients and lacks the host's network id (<see cref="NatClients.Lacks"/>): the host's game never registered there. Read again at every call (a stat of the file), never stored with the game.</summary>
     public bool Unpunched(Game g) => Nat is not null && g.Members[0].Guid != "" && Nat.Lacks(g.Members[0].Guid);
     /// <summary>Failed joins that mark a host's games (<see cref="Game.JoinsFail"/>): this many different players, within <see cref="JoinFailureSeconds"/> of now, and no join that worked since. One player trying again and again counts once
     /// (his own network may be the cause); a host whose own network is the cause fails for everyone.</summary>
@@ -349,7 +349,7 @@ public sealed class Games
     }
 
     /// <summary>Why the player cannot join `g` now, the first of: `own` (the player hosts it), `banned` (the host banned the player from its games, `bannedBy` says so of a host), `friends` (a friends-only session of a stranger), `hunterscore` (a score out of its range), `starting` (the host's port and
-    /// network id are not known yet, or its network id is another account's, <see cref="Owns"/>), `punch` (the punch-through server's list is current, has clients and the host's network id is not in it: its game never registered there, so a joiner would wait for a punch that cannot come, <see cref="NatClients.Lacks"/>), `network` (the host's connect came over IPv6, which the game cannot use, and the punch-through server has no IPv4 address for its network id, <see cref="SettleNetworkId"/>; the connect's address is already IPv4 for an IPv4-mapped peer), `password` (the session has one and `password` is not it; null asks for none), `full`; null when the player may. The one rule of <see cref="Join"/> and of the games list's `why`.</summary>
+    /// network id are not known yet, or its network id is another account's, <see cref="Owns"/>), `punch` (the punch-through server's list is current, has clients and the host's network id is not in it: its game never registered there, so a joiner would wait for a punch that cannot come, <see cref="NatClients.Lacks"/>), `port` (the punch-through server sees the host's game from another port than its event 29 announced, <see cref="NatClients.PortDiffers"/>: a port-changing NAT), `network` (the host's connect came over IPv6, which the game cannot use, and the punch-through server has no IPv4 address for its network id, <see cref="SettleNetworkId"/>; the connect's address is already IPv4 for an IPv4-mapped peer), `password` (the session has one and `password` is not it; null asks for none), `full`; null when the player may. The one rule of <see cref="Join"/> and of the games list's `why`.</summary>
     public static string? Why(Game g, long account, long score, Func<long, bool> friendOf, Func<long, bool> bannedBy, string? password = null, bool unpunched = false, bool portChanges = false)
     {
         if (g.Host == account) return "own";
@@ -713,6 +713,7 @@ public sealed partial class State
                 list["event"] = gameEvent == "" ? null : gameEvent;
                 list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, caller is { } c && AccountHasSpeciesContent(c), gameReserve, Clock()), gameReserve) != gameEvent;
                 list["joins_fail"] = g.JoinsFail;
+                list["port_changes"] = games.PortChanges(g);
                 list["distance"] = caller is null || g.Host == caller || Places is null ? null : HostDistance.Bucket(viewerPlace.Value, Places.Locate(g.Members[0].Ip));
             }
             if (caller is not null)

@@ -26,8 +26,8 @@ public sealed class NatClients(string path, Func<DateTime>? clock = null)
     /// <summary>True when the list is to be believed (<see cref="IsCurrent"/>), has clients and has none of the network id `guid` (decimal text): that game is not registered with the punch-through server. False for a missing, unreadable, stale or damaged file (a line cut or not well formed; the punch-through server replaces the file whole, so this is never normal) and for an empty one (a punch-through server that just started, or that nobody can reach): they prove nothing.</summary>
     public bool Lacks(string guid) => Current(out var clients) && whole && clients.Count > 0 && !clients.ContainsKey(guid);
 
-    /// <summary>True when the list is to be believed (<see cref="IsCurrent"/>) and has the network id `guid` (decimal text) seen from another port than `announced` (the one its game's event 29 gave): the host's NAT changes ports, so no joiner reaches it. False otherwise, with no entry too (<see cref="Lacks"/> is that case).</summary>
-    public bool PortDiffers(string guid, int announced) => Current(out var clients) && clients.TryGetValue(guid, out var c) && c.Port != announced;
+    /// <summary>True when the list is to be believed (<see cref="IsCurrent"/>, and whole like <see cref="Lacks"/>) and has the network id `guid` (decimal text) seen from another port than `announced` (the one its game's event 29 gave): the host's NAT changes ports, so no joiner reaches it. False otherwise, with no entry too (<see cref="Lacks"/> is that case).</summary>
+    public bool PortDiffers(string guid, int announced) => Current(out var clients) && whole && clients.TryGetValue(guid, out var c) && c.Port != announced;
 
     /// <summary>Whether the file is there, readable and written within <see cref="Stale"/>: the punch-through server is running and its list is to be believed (an empty list then is a server that just started). False for a missing, unreadable or stale file.</summary>
     public bool IsCurrent() => Current(out _);
