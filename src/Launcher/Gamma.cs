@@ -316,7 +316,20 @@ public sealed class Gamma(IDisplayRamp ramps, Prefs prefs, Func<bool> save, ILog
             }
         }
         finally { gamma.Restore(mine); }
-        for (var until = DateTime.UtcNow + (after ?? AfterExit); gamma.Retry(mine) && DateTime.UtcNow < until;) await Task.Delay(step);
+        await gamma.RetryAsync(mine, step, after);
+    }
+
+    /// <summary>At the launcher's start: puts back what a launcher that was killed left on a display. The first try is made before this returns; one that does not take is tried again as after a game's exit, until a game starts.</summary>
+    public Task RecoverAsync(TimeSpan step, TimeSpan? after = null)
+    {
+        var mine = Begin();
+        Restore(mine);
+        return RetryAsync(mine, step, after);
+    }
+
+    async Task RetryAsync(int mine, TimeSpan step, TimeSpan? after)
+    {
+        for (var until = DateTime.UtcNow + (after ?? AfterExit); Retry(mine) && DateTime.UtcNow < until;) await Task.Delay(step);
     }
 
     public static readonly IDisplayRamp Win32 = new Win32Ramp();

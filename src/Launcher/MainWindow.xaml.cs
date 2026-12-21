@@ -69,7 +69,7 @@ public partial class MainWindow : Window
         Dispatcher.UnhandledException += (_, e) => { if (LauncherLog.FromDisplayChange(e.Exception)) { gameWindow.DrawingLost(); RedrawSoon(); } };
         // closing while the game runs closes the game too, so the player is asked; Windows shutdown and sign-out are never held up
         Application.Current.SessionEnding += (_, _) => { ending = true; running.LauncherClosing = true; }; // Windows ends the session: the game's exit is no news, and no cleanup may start
-        env.Gamma.Restore(); // a ramp a launcher that was killed left on the display (#1710)
+        _ = env.Gamma.RecoverAsync(TimeSpan.FromSeconds(1)); // a ramp a launcher that was killed left on the display (#1710)
         AppDomain.CurrentDomain.UnhandledException += (_, e) => { if (e.IsTerminating) env.Gamma.Stop(); }; // an exception that ends the launcher puts the ramp back too
         Closed += (_, _) =>
         {

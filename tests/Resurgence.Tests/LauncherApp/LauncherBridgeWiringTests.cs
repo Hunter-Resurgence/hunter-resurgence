@@ -187,6 +187,24 @@ public sealed class LauncherBridgeWiringTests : IDisposable
         Assert.Equal(1, begun);
     }
 
+    // the exit watch disposes the process once it is done, and a closed handle answers null for the exit code: that must not read as running,
+    // or the gamma run (and the Borderless loop, which asks the same) of a finished game goes on for ever and fights the next one
+    [Fact]
+    public async Task AGameWhoseProcessWasDisposedIsNotRunningForTheLoopsOfItsStart()
+    {
+        var exe = Game();
+        var process = new GameProcess(() => true, () => null);
+        var seen = new TaskCompletionSource<Func<bool>>();
+        var b = new LauncherBridge(() => new(Path.GetDirectoryName(exe)!, exe), rest, _ => false, _ => process, LauncherFakes.Signed, "123",
+            poll: TimeSpan.FromMilliseconds(1), quitWithin: TimeSpan.FromMilliseconds(20), gamma: (_, _, running, _, _) => { seen.SetResult(running); return Task.CompletedTask; });
+
+        Assert.True(b.StartGame("srv://x").Ok);
+        var running = await seen.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(running());
+        process.Dispose(); // between two looks of a loop
+        Assert.False(running());
+    }
+
     // the start's patches see the display mode (the frameless start patch applies only in Borderless), and a later start on the same thread does not inherit it
     [Theory]
     [InlineData(true)]

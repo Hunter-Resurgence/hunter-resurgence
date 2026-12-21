@@ -567,6 +567,21 @@ public sealed class GammaTests : IDisposable
     }
 
     [Fact]
+    public async Task ARestoreThatFailsAtTheLaunchersStartIsTriedAgain()
+    {
+        gamma.Tick(7, true, 80); // the launcher is killed with the ramp applied
+        var next = new Gamma(display, prefs, () => true, null, Clock);
+        display.Hidden.Add("D1");
+        clockStep = TimeSpan.FromSeconds(1);
+        var recovering = next.RecoverAsync(TimeSpan.FromMilliseconds(1));
+        Assert.NotNull(Rec(prefs)); // the first try could not read the display
+        display.Hidden.Clear();
+        await recovering.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Null(Rec(prefs));
+        Assert.Equal(Own(), display.Ramps["D1"]);
+    }
+
+    [Fact]
     public void TheLogSaysWhenARampIsSetAndWhenItIsPutBack()
     {
         var log = new LogLines();

@@ -686,8 +686,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// <summary>Keeps the started game's window borderless until the process has exited (<see cref="Borderless.KeepAsync"/>, every <c>poll</c>).</summary>
     async Task KeepBorderless(GameProcess game) => await Borderless.KeepAsync(Borderless.Win32, game.Id, () => Alive(game), poll ?? TimeSpan.FromSeconds(1));
 
-    /// <summary>The process has not exited; the watch disposes it once it has, which is the same.</summary>
-    static bool Alive(GameProcess game) { try { return game.ExitCode() is null; } catch (InvalidOperationException) { return false; } }
+    /// <summary>The process has not exited and was not disposed (the watch disposes it once it has: <see cref="GameProcess.Gone"/>).</summary>
+    static bool Alive(GameProcess game) => !game.Gone;
 
     readonly object watchGate = new();
     Task<GameExit?>? watch;
