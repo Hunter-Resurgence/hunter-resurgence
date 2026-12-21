@@ -342,6 +342,41 @@ public class LauncherWindowTests
         Assert.True(f.Window.NeedsRedraw);
     }
 
+    // #2056: every alt-tab of a hunt is a new display change; a rebuild after which the page draws must not use up the cap
+    [Fact]
+    public void FiveDisplayChangesInOneHuntEachGetTheirRebuild()
+    {
+        var f = new Fake();
+        f.Game.Started();
+        var rebuilt = 0;
+        for (var i = 0; i < 5; i++)
+        {
+            f.State = WindowState.Minimized;
+            f.Window.DisplayChanged();
+            f.State = WindowState.Normal;
+            if (f.Window.NeedsRedraw) { f.Window.Redrawn(); rebuilt++; } // the page draws: no DrawingLost follows
+            Assert.False(f.Window.NeedsRedraw);
+        }
+        Assert.Equal(5, rebuilt);
+    }
+
+    [Fact]
+    public void ADriverThatFailsEveryRebuildStopsAtTheCapAndNewDisplayChangeTriesAgain()
+    {
+        var f = new Fake();
+        f.Game.Started();
+        f.State = WindowState.Normal;
+        f.Window.DisplayChanged();
+        f.Window.DrawingLost();
+        var rebuilt = 0;
+        for (var i = 0; i < 6; i++) { if (f.Window.NeedsRedraw) { f.Window.Redrawn(); rebuilt++; } f.Window.DrawingLost(); }
+        Assert.Equal(GameWindow.MaxRebuilds, rebuilt);
+        Assert.True(f.Window.CapReached);
+        f.Window.DisplayChanged();
+        f.Window.DrawingLost();
+        Assert.True(f.Window.NeedsRedraw);
+    }
+
     [Fact]
     public void TheCloseQuestionHoldsTheRebuild()
     {

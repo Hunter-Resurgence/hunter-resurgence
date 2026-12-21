@@ -112,7 +112,7 @@ public sealed class LauncherLog(string path) : ILoggerProvider
             if (FromDisplayChange(e.Exception))
             {
                 e.Handled = true;
-                Write(LogLevel.Warning, "WebView2 could not rebuild its drawing after a display change, the launcher builds the page again once its window is shown and the display is quiet (at most twice per game start)", e.Exception);
+                Write(LogLevel.Warning, "WebView2 could not rebuild its drawing after a display change, the launcher builds the page again once its window is shown and the display is quiet (a cap stops rebuilds that fail in a row)", e.Exception);
             }
             else Write(LogLevel.Error, "Unhandled exception on the UI thread", e.Exception);
         };

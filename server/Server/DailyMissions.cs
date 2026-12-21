@@ -171,7 +171,7 @@ public sealed partial class State
             StartStreak(s, today);
             var now = at ?? Clock();
             // what counts from here: this first contact, plus the hunt that is running now (its first event on; a hunt whose heartbeats stopped is over, as everywhere else) and its events of today at its next event (<see cref="DailyAdvance"/>)
-            var hunt = con.Rows("SELECT COALESCE(first_event, 0), end_ts IS NULL AND COALESCE(last_seen, start_ts) >= ? FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1", now - HEARTBEAT_TIMEOUT).FirstOrDefault();
+            var hunt = con.Rows("SELECT COALESCE(first_event, 0), end_ts IS NULL AND COALESCE(last_seen, start_ts) >= ? FROM expeditions WHERE account_id = $a ORDER BY id DESC LIMIT 1", SilenceCut(now, HEARTBEAT_TIMEOUT)).FirstOrDefault();
             var running = hunt is not null && Py.L(Py.FromSql(hunt[1])) == 1;
             s["from"] = running ? Py.L(Py.FromSql(hunt![0])) : (long)con.Scalar("SELECT COALESCE(MAX(id), 0) FROM events WHERE account_id = $a AND id < ?", before ?? long.MaxValue)!;
             if (running)
