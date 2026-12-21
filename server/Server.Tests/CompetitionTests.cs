@@ -212,6 +212,38 @@ public class CompetitionTests : StateTestBase
         Assert.Contains("1 rows recounted, 1 in competition_entries, 0 differ", output.ToString());
     }
 
+    /// <summary>An aggregate that waits in its first rebuild, to hold a refill open while the rest of the server works (#2055).</summary>
+    sealed class SlowFill(IAggregate inner, ManualResetEventSlim started, ManualResetEventSlim go) : IAggregate
+    {
+        public string Table => inner.Table;
+        public string Schema => inner.Schema;
+        public string? Fingerprint(Db con) => inner.Fingerprint(con);
+        public void OnHarvest(Db con, long kill) => inner.OnHarvest(con, kill);
+        public void Rebuild(Db con)
+        {
+            started.Set();
+            go.Wait();
+            inner.Rebuild(con);
+        }
+    }
+
+    [Fact]
+    public void TestARefillSlowedDuringTheStartPassesFailsNoRequestStopsNoPassAndKeepsTheKillMadeMeanwhile()
+    {
+        state = New();
+        Kill(A, 100);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        using var started = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
+        Assert.True(started.Wait(10_000));
+        Kill(B, 50);  // a harvest's own transaction, while the refill is building
+        state.RecountHunterscores();  // a start pass writes each account, and none waits for the refill
+        go.Set();
+        Assert.True(fill.Wait(30_000));
+        Assert.Equal("alpha:100 bravo:50", Board(1_000_001));
+    }
+
     [Fact]
     public void TestAKillMadeBeforeTheDefinitionCountsOnceItIsReadAndAChangeOrRemovalRefillsTheBoard()
     {

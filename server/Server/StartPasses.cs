@@ -50,6 +50,18 @@ public static class StartPasses
         return true;
     }
 
+    /// <summary>Runs one account's step again when another writer held the lock past the busy timeout (`database is locked`, #2055), so a pass does not stop for good on it; what the step committed before stays.</summary>
+    public static void Retry(Action step)
+    {
+        for (var attempt = 1; ; attempt++)
+            try { step(); return; }
+            catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode == 5 && attempt < 20)
+            {
+                Console.WriteLine($"start passes: database is locked, the account is done again ({attempt})");
+                Thread.Sleep(1000);
+            }
+    }
+
     /// <summary>The recount and the missions check, then the stamp: a start that stopped before the end leaves the old stamp, so the next one runs them again. Returns how many objectives the check finished.</summary>
     public static int Run(State state, string dataDir, string stamp)
     {

@@ -111,14 +111,11 @@ public sealed partial class State : ICampaignCount
             Console.WriteLine($"event_counts: filled from every account's harvests in {RefillCampaignCounts()} ms (the event changed)");
     }
 
-    /// <summary>`event_counts` made again from every account's harvests under the rule of today, in one transaction, as the schema step does when the rule changed; returns the milliseconds it took (`admin campaign-check` prints it).</summary>
+    /// <summary>`event_counts` made again from every account's harvests under the rule of today, outside the write lock and swapped in by one short transaction, as the schema step does when the rule changed; returns the milliseconds it took (`admin campaign-check` prints it).</summary>
     public long RefillCampaignCounts()
     {
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        using var con = Store.Open();
-        con.Begin();
-        Aggregates.Fill(con, EventCountsTable.Instance, ((ICampaignCount)this).Rule);
-        con.Commit();
+        Aggregates.FillSwapped(Store, EventCountsTable.Instance, ((ICampaignCount)this).Rule);
         return timer.ElapsedMilliseconds;
     }
 

@@ -399,7 +399,7 @@ public sealed partial class State
             _ => null,
         };
 
-    /// <summary>`competition_entries` filled again from every account's harvests under the definitions in force, in one transaction (it holds the write lock for that time), when its fingerprint differs from the one it was filled
+    /// <summary>`competition_entries` filled again from every account's harvests under the definitions in force, outside the write lock and swapped in by one short transaction (<see cref="Aggregates.FillSwapped"/>), when its fingerprint differs from the one it was filled
     /// under, or always with <paramref name="force"/>. Returns the milliseconds it took, null when nothing changed; logs one line.</summary>
     public long? FillCompetitions(bool force)
     {
@@ -408,11 +408,9 @@ public sealed partial class State
         if (!force && con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table) is string mark && mark == fingerprint)
             return null;
         var timer = Stopwatch.StartNew();
-        con.Begin();
-        Aggregates.Fill(con, CompetitionEntriesTable.Instance, fingerprint);
-        con.Commit();
+        var held = Aggregates.FillSwapped(Store, CompetitionEntriesTable.Instance, fingerprint);
         if (Competitions.Count > 0)  // emptying the table of a server without competitions is not worth a line
-            Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms ({Competitions.Count} competitions)");
+            Console.WriteLine($"competition_entries: filled from every account's harvests in {timer.ElapsedMilliseconds} ms, write lock held {held} ms ({Competitions.Count} competitions)");
         return timer.ElapsedMilliseconds;
     }
 

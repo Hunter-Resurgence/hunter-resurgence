@@ -66,6 +66,7 @@ public static class Aggregates
     public static void OnHarvest(Db con, long kill)
     {
         if (con.Scalar("SELECT banned FROM accounts WHERE id = ?", con.Account) is not 0L) return;
+        Touched(con.Account);
         foreach (var aggregate in All)
             aggregate.OnHarvest(con, kill);
     }
@@ -75,6 +76,7 @@ public static class Aggregates
     public static void Rebuild(Db con, long account)
     {
         var mine = con.Sharing(account);
+        Touched(account);
         foreach (var aggregate in All)
             aggregate.Rebuild(mine);
     }
@@ -109,5 +111,55 @@ public static class Aggregates
         foreach (var id in con.Rows("SELECT id FROM accounts ORDER BY id").Select(r => (long)r[0]).ToList())
             aggregate.Rebuild(con.Sharing(id));
         con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES (?, ?)", aggregate.Table, fingerprint);
+    }
+
+    static readonly object FillLock = new();
+    static HashSet<long>? touched;  // the accounts a harvest or a rebuild wrote while a swapped fill builds (guarded by the set itself)
+
+    static void Touched(long? account)
+    {
+        if (account is { } a && touched is { } set)
+            lock (set) set.Add(a);
+    }
+
+    /// <summary><see cref="Fill"/> without the long write lock (#2055): the rows are built in a temporary table of the same name (SQLite reads an unqualified name from `temp` first, so the aggregate's own SQL builds there, in a read snapshot
+    /// that takes no lock), then one short write transaction replaces the table's rows with them and builds again, in the table itself, the accounts a harvest or a rebuild changed meanwhile. Own connection; returns the milliseconds the write lock was held.</summary>
+    internal static long FillSwapped(Store store, IAggregate aggregate, string fingerprint)
+    {
+        lock (FillLock)
+        {
+            var seen = touched = [];
+            try
+            {
+                using var con = store.Open();
+                try
+                {
+                    con.Script(aggregate.Schema);
+                    con.Script($"DROP TABLE IF EXISTS temp.{aggregate.Table}; CREATE TEMP TABLE {aggregate.Table} AS SELECT * FROM main.{aggregate.Table} WHERE 0; CREATE INDEX temp.fill_account ON {aggregate.Table} (account_id)");
+                    con.BeginRead();
+                    foreach (var id in con.Rows("SELECT id FROM accounts ORDER BY id").Select(r => (long)r[0]).ToList())
+                        aggregate.Rebuild(con.Sharing(id));
+                    con.Commit();  // the temporary rows stay
+                    var held = System.Diagnostics.Stopwatch.StartNew();
+                    con.Begin();
+                    con.Exec($"DELETE FROM main.{aggregate.Table}");
+                    con.Exec($"INSERT INTO main.{aggregate.Table} SELECT * FROM temp.{aggregate.Table}");
+                    con.Script($"DROP TABLE temp.{aggregate.Table}");
+                    long[] again;
+                    lock (seen) again = [.. seen];
+                    foreach (var id in again)
+                        aggregate.Rebuild(con.Sharing(id));
+                    con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES (?, ?)", aggregate.Table, fingerprint);
+                    con.Commit();
+                    return held.ElapsedMilliseconds;
+                }
+                finally  // a pooled connection keeps its temporary table: a failed fill must not leave it shadowing the real one
+                {
+                    try { con.Rollback(); } catch (Microsoft.Data.Sqlite.SqliteException) { }  // none open after a good fill
+                    con.Script($"DROP TABLE IF EXISTS temp.{aggregate.Table}");
+                }
+            }
+            finally { touched = null; }
+        }
     }
 }

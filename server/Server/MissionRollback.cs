@@ -108,22 +108,23 @@ public sealed partial class State
             accounts = all.Rows("SELECT id FROM accounts").Select(r => (long)r[0]).ToList();
         var confirmed = 0;
         foreach (var account in accounts)
-        {
-            // judged in read snapshots, which take no lock; only what a round found is written, each mission in its own short transaction (#1219: an account's judging took up to 31 s under BEGIN IMMEDIATE)
-            var read = new ConfirmRead();
-            using var look = Con(account);
-            for (var round = 0; round < 100; round++)  // a round finds what the rows allow; a row a player changed meanwhile is judged again in the next
+            StartPasses.Retry(() =>
             {
-                look.BeginRead();  // a fresh snapshot each round: it sees what the last round wrote
-                var found = ConfirmAccountPass(look, read: read, judgeOnly: true, every: false);
-                look.Rollback();
-                if (found == 0)
-                    break;
-                AfterConfirmJudged?.Invoke(account);
-                using var con = Con(account);
-                confirmed += ConfirmAccountPass(con, read: read, oneRound: true, commitEach: true, every: false);  // it begins and ends a transaction for each mission it writes
-            }
-        }
+                // judged in read snapshots, which take no lock; only what a round found is written, each mission in its own short transaction (#1219: an account's judging took up to 31 s under BEGIN IMMEDIATE)
+                var read = new ConfirmRead();
+                using var look = Con(account);
+                for (var round = 0; round < 100; round++)  // a round finds what the rows allow; a row a player changed meanwhile is judged again in the next
+                {
+                    look.BeginRead();  // a fresh snapshot each round: it sees what the last round wrote
+                    var found = ConfirmAccountPass(look, read: read, judgeOnly: true, every: false);
+                    look.Rollback();
+                    if (found == 0)
+                        break;
+                    AfterConfirmJudged?.Invoke(account);
+                    using var con = Con(account);
+                    confirmed += ConfirmAccountPass(con, read: read, oneRound: true, commitEach: true, every: false);  // it begins and ends a transaction for each mission it writes
+                }
+            });
         return confirmed;
     }
 

@@ -1240,8 +1240,11 @@ public sealed partial class State
     public void RecountHunterscores()
     {
         foreach (var id in Store.AccountIds())
-            using (var con = Store.Open(id))
+            StartPasses.Retry(() =>
+            {
+                using var con = Store.Open(id);
                 UpdateHunterscore(con, id);
+            });
     }
 
     /// <summary>The start's `account`: the template of every new account. Never the sample's.</summary>
