@@ -107,16 +107,15 @@ public sealed partial class State : ICampaignCount
         LoadCommunity();
         string? mark;
         using (var con = Store.Open()) mark = con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = ?", EventCountsTable.Instance.Table) as string;
-        if (mark != ((ICampaignCount)this).Rule)
-            Console.WriteLine($"event_counts: filled from every account's harvests in {RefillCampaignCounts()} ms (the event changed)");
+        if (mark != ((ICampaignCount)this).Rule && RefillCampaignCounts() is { } ms)
+            Console.WriteLine($"event_counts: filled from every account's harvests in {ms} ms (the event changed)");
     }
 
-    /// <summary>`event_counts` made again from every account's harvests under the rule of today, outside the write lock and swapped in by one short transaction, as the schema step does when the rule changed; returns the milliseconds it took (`admin campaign-check` prints it).</summary>
-    public long RefillCampaignCounts()
+    /// <summary>`event_counts` made again from every account's harvests under the rule of today, outside the write lock and swapped in by one short transaction, as the schema step does when the rule changed; returns the milliseconds it took (`admin campaign-check` prints it), null when another refill took over.</summary>
+    public long? RefillCampaignCounts()
     {
         var timer = System.Diagnostics.Stopwatch.StartNew();
-        Aggregates.FillSwapped(Store, EventCountsTable.Instance, ((ICampaignCount)this).Rule);
-        return timer.ElapsedMilliseconds;
+        return Aggregates.FillSwapped(Store, EventCountsTable.Instance, ((ICampaignCount)this).Rule) is null ? null : timer.ElapsedMilliseconds;
     }
 
     /// <summary>The time of the whole panel answer for <paramref name="account"/>, the median of <paramref name="runs"/> in milliseconds, three ways: as it was with the standing kept (the 60 s copy), as it was right after the copy expired (a recount of every

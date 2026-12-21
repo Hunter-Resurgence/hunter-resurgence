@@ -359,6 +359,19 @@ public class CompetitionTests : StateTestBase
     }
 
     [Fact]
+    public void TestTheNextStartClearsWhatAnEventCountsRefillLeftWhenTheServerWasKilled()
+    {
+        state = New();
+        using var con = state.Store.Open();
+        con.Exec("DELETE FROM aggregate_marks WHERE name = 'event_counts'");
+        con.Exec("INSERT INTO aggregate_touched (aggregate, account_id, fill) VALUES ('event_counts', 0, 1), ('event_counts', 12345, NULL)");
+        con.Begin();
+        Aggregates.Migrate(con);  // the next start's schema step fills the table, which has no mark
+        con.Commit();
+        Assert.Equal(0L, con.Scalar("SELECT COUNT(*) FROM aggregate_touched"));
+    }
+
+    [Fact]
     public void TestAFillThatFollowsOneThatDiedClearsWhatItLeft()
     {
         state = New();

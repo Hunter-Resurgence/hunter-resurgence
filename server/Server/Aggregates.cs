@@ -111,6 +111,7 @@ public static class Aggregates
     {
         con.Script(aggregate.Schema);
         con.Exec($"DELETE FROM {aggregate.Table}");
+        con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?", aggregate.Table);  // what a server killed during a swapped fill left
         foreach (var id in con.Rows("SELECT id FROM accounts ORDER BY id").Select(r => (long)r[0]).ToList())
             aggregate.Rebuild(con.Sharing(id));
         con.Exec("INSERT OR REPLACE INTO aggregate_marks (name, fingerprint) VALUES (?, ?)", aggregate.Table, fingerprint);
@@ -126,8 +127,8 @@ public static class Aggregates
     /// <summary><see cref="Fill"/> without the long write lock (#2055): the table's mark goes first (a fill that fails anywhere leaves none, so the next read or start fills again), the rows are built in a temporary table of the same name (SQLite reads an
     /// unqualified name from `temp` first, so the aggregate's own SQL builds there, in a read snapshot that takes no lock), the accounts a harvest or a rebuild of any process changed meanwhile (`aggregate_touched`) are built again there in a few
     /// rounds, and one write transaction replaces the table's rows, builds the last few of those accounts in the table itself and writes the new mark. A harvest that commits mid-build raises its notices against the old rows; the swap makes
-    /// the table right. A newer fill of the same table (another process) takes over: this one then writes nothing. Own connection; returns the milliseconds the write lock was held by the swap.</summary>
-    internal static long FillSwapped(Store store, IAggregate aggregate, string fingerprint, bool log = true)
+    /// the table right. A newer fill of the same table (another process) takes over: this one then writes nothing, logs that and returns null. Own connection; else returns the milliseconds the write lock was held by the swap.</summary>
+    internal static long? FillSwapped(Store store, IAggregate aggregate, string fingerprint, bool log = true)
     {
         var table = aggregate.Table;
         var fill = Random.Shared.NextInt64();
@@ -156,7 +157,8 @@ public static class Aggregates
                     if (con.Scalar("SELECT fill FROM aggregate_touched WHERE aggregate = ? AND account_id = 0", table) is not long owner || owner != fill)
                     {
                         con.Rollback();
-                        return 0;
+                        if (log) Console.WriteLine($"{table}: another refill took over, this one writes nothing");
+                        return null;
                     }
                     accounts = con.Rows("SELECT account_id FROM aggregate_touched WHERE aggregate = ? AND account_id <> 0", table).Select(r => (long)r[0]).ToList();
                     if (accounts.Count > CatchUpLeft && round < CatchUpRounds)
@@ -184,8 +186,7 @@ public static class Aggregates
                 {
                     con.Script($"DROP TABLE IF EXISTS temp.{table}");
                     // stop the recording of a fill that failed; if the database stays locked the next fill of the table clears it
-                    if (con.Scalar("SELECT 1 FROM aggregate_touched WHERE aggregate = ? AND account_id = 0 AND fill = ?", table, fill) is not null)
-                        con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?", table);
+                    con.Exec("DELETE FROM aggregate_touched WHERE aggregate = ?1 AND EXISTS (SELECT 1 FROM aggregate_touched WHERE aggregate = ?1 AND account_id = 0 AND fill = ?2)", table, fill);
                 }
                 catch (Microsoft.Data.Sqlite.SqliteException) { Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools(); }  // never hand a connection that shadows the table back to the pool
             }
