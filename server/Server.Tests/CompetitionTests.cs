@@ -218,7 +218,7 @@ public class CompetitionTests : StateTestBase
         Assert.Contains("1 rows recounted, 1 in competition_entries, 0 differ", output.ToString());
     }
 
-    /// <summary>An aggregate that waits in its first rebuild, to hold a refill open while the rest of the server works (#2055).</summary>
+    /// <summary>An aggregate whose rebuilds wait, to hold a refill open: every rebuild waits for <c>go</c>, and <c>started</c> is set when the first one begins (#2055).</summary>
     sealed class SlowFill(IAggregate inner, ManualResetEventSlim started, ManualResetEventSlim go) : IAggregate
     {
         public string Table => inner.Table;
@@ -281,8 +281,9 @@ public class CompetitionTests : StateTestBase
             Assert.Null(con.Scalar("SELECT fingerprint FROM aggregate_marks WHERE name = 'competition_entries'"));
             con.Exec("ALTER TABLE voids_away RENAME TO competition_voids");
         }
-        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""), Def(1_000_002, """{"species": 18, "metric": "score"}""", "Second Cup"));
-        Assert.Equal("alpha:100", Board(1_000_002));
+        Kill(B, 50, counted: false);
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));  // the settings are reverted: the table still has no mark, so it is filled again
+        Assert.Equal("alpha:100 bravo:50", Board(1_000_001));
     }
 
     [Fact]
@@ -292,6 +293,25 @@ public class CompetitionTests : StateTestBase
         StartPasses.Retry(() => { if (++runs == 1) throw new Microsoft.Data.Sqlite.SqliteException("database is locked", 5); });
         Assert.Equal(2, runs);
         Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => StartPasses.Retry(() => throw new Microsoft.Data.Sqlite.SqliteException("constraint", 19)));
+    }
+
+    [Fact]
+    public void TestManyAccountsHarvestingDuringTheBuildAreAllInTheTableAfterTheSwap()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        for (var i = 0; i < 40; i++)
+            state.CreateAccount(100 + i, "h" + i);
+        using var started = new ManualResetEventSlim();
+        using var go = new ManualResetEventSlim();
+        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
+        Assert.True(started.Wait(10_000));
+        for (var i = 0; i < 40; i++)
+            Kill(100 + i, 10 + i);  // more accounts than the swap's own catch-up takes
+        go.Set();
+        Assert.True(fill.Wait(30_000));
+        using var con = state.Store.Open();
+        Assert.Equal(40L, con.Scalar("SELECT COUNT(*) FROM competition_entries"));
     }
 
     [Fact]

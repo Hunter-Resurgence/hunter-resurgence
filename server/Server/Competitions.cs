@@ -351,15 +351,9 @@ public sealed partial class State
         {
             if (fill) FillCompetitions(false);  // fills under the new list (the hook points read it from this state)
         }
-        catch (Exception e)
+        catch
         {
-            competitions = previous;  // the fill was rolled back: the table and the list in force stay the previous ones, as the watcher's log says
-            try
-            {
-                using var con = Store.Open();  // harvests meanwhile wrote rows under the new list: the mark goes, so the next read refills the table
-                con.Exec("DELETE FROM aggregate_marks WHERE name = ?", CompetitionEntriesTable.Instance.Table);
-            }
-            catch (Exception clearing) { Console.WriteLine($"competition_entries: the mark was not cleared after a failed fill ({e.Message}): {clearing.Message}"); }
+            competitions = previous;  // the fill was rolled back and its mark cleared, so the next read of the definitions fills the table again; the table and the list in force stay the previous ones, as the watcher's log says
             throw;
         }
         CompetitionsJson = cfg?.ToJsonString();
