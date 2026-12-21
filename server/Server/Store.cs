@@ -1960,6 +1960,13 @@ public sealed class Store
         return con.Scalar("SELECT launch FROM tokens WHERE hash = ?", Hash(token)) as string;
     }
 
+    /// <summary>The launch of the account's newest token that has one (null: none).</summary>
+    public string? LatestLaunch(long account)
+    {
+        using var con = Open();
+        return con.Scalar("SELECT launch FROM tokens WHERE account_id = ? AND launch IS NOT NULL ORDER BY created_ts DESC, rowid DESC LIMIT 1", account) as string;
+    }
+
     /// <summary>The launch of a game token credential (null: none, a cookie session, or no credential).</summary>
     public string? LaunchOf(Credential? under)
     {

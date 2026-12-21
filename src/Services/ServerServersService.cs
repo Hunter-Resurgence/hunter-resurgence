@@ -214,17 +214,18 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         return (0, false);
     }
 
-    /// <summary>#1970: once the game this start launched has exited, for any reason (menu quit, window close, crash), tells the server to end the account's open hunt (<see cref="ServerAccountApi.HuntEnd"/>) so the store sells and the page stops saying a hunt is on without the heartbeat timeout; <paramref name="session"/> is the player who started it, whoever is signed in by then. A failure or no answer leaves that timeout to end it. A launcher that is killed never calls it.</summary>
+    /// <summary>#1970: once the game this start launched has exited, for any reason (menu quit, window close, crash), tells the server to end the account's open hunt (<see cref="ServerAccountApi.HuntEnd"/>) so the store sells and the page stops saying a hunt is on without the heartbeat timeout. <paramref name="session"/> is a token of the start's launch: the server ends the hunt only while that launch is still the latest. The bridge's watch is shared with the UI's; no watch (null: a game this launcher did not start) makes no call. A failure or no answer leaves the heartbeat timeout to end it; a launcher that is killed never calls it.</summary>
     internal Task HuntEnd { get; private set; } = Task.CompletedTask;
 
-    async Task EndHuntWhenGameExitsAsync(string session)
+    async Task EndHuntWhenGameExitsAsync(string userSession, string session)
     {
         try
         {
-            await bridge.WhenGameExitsAsync();
+            if (await bridge.WhenGameExitsAsync() is null) return;
             using var timeout = new CancellationTokenSource(ReportWithin);
-            using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.HuntEnd, session);
+            using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.HuntEnd, userSession);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+            request.Content = new FormUrlEncodedContent([KeyValuePair.Create("session", session)]);
             using var response = await http.SendAsync(request, timeout.Token);
             if (!response.IsSuccessStatusCode) log.LogWarning("The server refused {Path} ({Status})", ServerAccountApi.HuntEnd, (int)response.StatusCode);
         }
@@ -278,7 +279,7 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
                 if (SessionOf(launch.Url) is { } launchSession) game = game with { SpeciesReport = ok => SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok).GetAwaiter().GetResult(), ok, stops) };
                 var started = await Task.Run(() => bridge.StartGame(game));
-                if (started.Ok) HuntEnd = EndHuntWhenGameExitsAsync(session);
+                if (started.Ok && SessionOf(launch.Url) is { } launched) HuntEnd = EndHuntWhenGameExitsAsync(session, launched);
                 return started;
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);

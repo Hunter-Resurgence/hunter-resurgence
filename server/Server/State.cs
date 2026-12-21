@@ -2733,11 +2733,12 @@ public sealed partial class State
         return (s, ty, Scoring.Css(sp, s));
     }
 
-    /// <summary>The launcher saw the account's game exit (#1970): end its open hunt now, as the stale close would after the timeout (same close, credit and daily judgement), and leave its multiplayer game (a host's exit ends it for all, a guest's only his own).
-    /// False when no hunt was open: nothing changes.</summary>
-    public bool EndHunt(long account)
+    /// <summary>The launcher saw the game exit that it started for the launch of <paramref name="session"/> (#1970): end the account's open hunt now, with the stale close (the same close, credit and daily judgement; the multiplayer game is left as the timer leaves it).
+    /// Only while that launch is still the account's latest: a quick restart's new launch is never ended by the old game's late call. False: no hunt was ended.</summary>
+    public bool EndHunt(long account, string session)
     {
-        games.Leave(Clock(), account);
+        if (Store.ResolveToken(session) != account || Store.LaunchOf(session) is not { } launch || Store.LatestLaunch(account) != launch)
+            return false;
         using var con = Con(account);
         con.Begin();
         var closed = CloseStale(con, double.PositiveInfinity);  // every open hunt counts as stale: the timer's own rule closes it

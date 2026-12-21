@@ -477,6 +477,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             withSteam = false;
         }
         // the process of the last start is the one watched (a process the watch never took is let go)
+        lock (watchGate) watch = null;
         Interlocked.Exchange(ref started, game)?.Game.Dispose();
         if (borderless) _ = Task.Run(() => KeepBorderless(game.Game));
         // the mode is told only now, once the game has really started: a start that failed says nothing of Steam
@@ -676,12 +677,21 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         await Borderless.KeepAsync(Borderless.Win32, game.Id, Running, poll ?? TimeSpan.FromSeconds(1));
     }
 
+    readonly object watchGate = new();
+    Task<GameExit?>? watch;
+
+    /// <summary>The one watch of the game started last, shared: the first caller starts it, later callers of the same start get the same task (the UI's dialogs and the end of the hunt on the server, #1970); a new start drops it.</summary>
+    public Task<GameExit?> WhenGameExitsAsync()
+    {
+        lock (watchGate) return watch ??= WatchAsync();
+    }
+
     /// <summary>
     /// Completes when the process the last <see cref="StartGame"/> started (the retry after a 16010) has ended, and records the run (<see cref="LastRun"/>): its mode, exit code and whether a window showed. Without such a
     /// process (#1812: a game started by something else is never looked up by its exe) null at once. Early: it ended within <c>earlyWithin</c> (20 s)
     /// of its start, with a known exit code. A game started without Steam that showed no window (<see cref="NoWindowWithin"/>) is ended: cause <c>nowindow</c>. ponytail: polls every <c>poll</c> (1 s), so <see cref="GameExit.Seconds"/> may be a poll late.
     /// </summary>
-    public async Task<GameExit?> WhenGameExitsAsync()
+    async Task<GameExit?> WatchAsync()
     {
         if (install() is not { } g) return null;
         var step = poll ?? TimeSpan.FromSeconds(1);

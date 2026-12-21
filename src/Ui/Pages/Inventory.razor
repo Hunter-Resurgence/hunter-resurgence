@@ -50,7 +50,13 @@
         Modal.GameChanged += GameChanged;
     }
 
-    public void Dispose() => Modal.GameChanged -= GameChanged;
+    bool disposed;
+
+    public void Dispose()
+    {
+        disposed = true;
+        Modal.GameChanged -= GameChanged;
+    }
 
     // #1970: the game closed while this page is open: the launcher tells the server the hunt is over, a moment after the watch ends, so a hunt still shown is read once more
     void GameChanged()
@@ -58,10 +64,12 @@
         if (!hunting || Modal.GameRunning) return;
         _ = InvokeAsync(async () =>
         {
-            for (var i = 0; i < 3 && hunting; i++)
+            for (var i = 0; i < 3 && hunting && !disposed; i++)
             {
                 await Task.Delay(1500);
+                if (disposed) return;
                 await Load();
+                if (disposed) return;
                 StateHasChanged();
             }
         });

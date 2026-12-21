@@ -17,7 +17,7 @@ public static class ServerAccountApi
     /// <summary>POST with <c>X-Requested-With</c> and the form <c>guid</c> (<see cref="ServerInventoryItem.Guid"/>): sells the copy back for part of its price (its <see cref="ServerInventoryItem.Sell"/>); 200 <c>{status, currency, refund, balance}</c>,
     /// or 409 with the reason in <c>status</c> for a copy that cannot be sold.</summary>
     public const string Sell = "/account/sell";
-    /// <summary>POST with <c>X-Requested-With</c>, no body: ends the player's own open hunt now (the launcher calls it once the game it started has exited); 200 <c>{status: ended|none}</c>.</summary>
+    /// <summary>POST with <c>X-Requested-With</c> and the form <c>session</c> (a token of the launch URL of the game that exited): ends the player's own open hunt now, while that launch is still the account's latest (the launcher calls it once the game it started has exited); 200 <c>{status: ended|none}</c>.</summary>
     public const string HuntEnd = "/account/hunt/end";
     /// <summary>GET with the cookie: 200 <see cref="ServerFriends"/> (the friends, the requests and the pending requests of the player); POST with <c>X-Requested-With</c> to
     /// <c>/add</c> (asks, or accepts the other's request) or <c>/remove</c> (declines, cancels or removes) and the form <c>handle</c>: 200, or 404 for a handle that is not another player.</summary>
