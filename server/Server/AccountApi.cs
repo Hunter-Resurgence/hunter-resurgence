@@ -275,6 +275,17 @@ public static class AccountApi
                              + "or 409 `refused` for something not for sale, a balance too low or an own limit reached. The game gets the items with its next heartbeat or connect.")
             .Produces(200, contentType: "application/json");
 
+        group.MapPost("/hunt/end", (HttpContext ctx) =>
+            {
+                if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");
+                if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
+                return Json(200, new JsonObject { ["status"] = state.EndHunt(account) ? "ended" : "none" });
+            })
+            .WithName("AccountHuntEnd").WithSummary("End the account's open hunt now (the launcher saw the game exit)")
+            .WithDescription("Closes the signed-in account's own open hunt the way the stale-hunt timer does after its timeout (docs/server.md#the-hunt-ends-with-the-game), and leaves its multiplayer game; other hunters' hunts are not touched. "
+                             + "Answers `{status: ended}`, or `{status: none}` when no hunt was open (nothing changes), 401 `signed_out`, or 400 `invalid`.")
+            .Produces(200, contentType: "application/json");
+
         group.MapPost("/sell", async (HttpContext ctx) =>
             {
                 if (!OwnPost(ctx)) return Refuse(400, "invalid", "This request is not from a page of this server.");

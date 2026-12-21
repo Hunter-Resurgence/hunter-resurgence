@@ -2733,6 +2733,20 @@ public sealed partial class State
         return (s, ty, Scoring.Css(sp, s));
     }
 
+    /// <summary>The launcher saw the account's game exit (#1970): end its open hunt now, as the stale close would after the timeout (same close, credit and daily judgement), and leave its multiplayer game (a host's exit ends it for all, a guest's only his own).
+    /// False when no hunt was open: nothing changes.</summary>
+    public bool EndHunt(long account)
+    {
+        games.Leave(Clock(), account);
+        using var con = Con(account);
+        con.Begin();
+        var closed = CloseStale(con, double.PositiveInfinity);  // every open hunt counts as stale: the timer's own rule closes it
+        con.Commit();
+        if (closed)
+            UpdateHunterscore(con, account);
+        return closed;
+    }
+
     /// <summary>The client's disconnect call: close the open expedition; its body carries distance_travelled, the hunt's distance (the measured one, <see cref="Walk"/>, when the body has none).</summary>
     public void Disconnect(long account, byte[] body)
     {

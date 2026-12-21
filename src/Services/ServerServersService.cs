@@ -214,6 +214,26 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
         return (0, false);
     }
 
+    /// <summary>#1970: once the game this start launched has exited, for any reason (menu quit, window close, crash), tells the server to end the account's open hunt (<see cref="ServerAccountApi.HuntEnd"/>) so the store sells and the page stops saying a hunt is on without the heartbeat timeout; <paramref name="session"/> is the player who started it, whoever is signed in by then. A failure or no answer leaves that timeout to end it. A launcher that is killed never calls it.</summary>
+    internal Task HuntEnd { get; private set; } = Task.CompletedTask;
+
+    async Task EndHuntWhenGameExitsAsync(string session)
+    {
+        try
+        {
+            await bridge.WhenGameExitsAsync();
+            using var timeout = new CancellationTokenSource(ReportWithin);
+            using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.HuntEnd, session);
+            request.Headers.Add("X-Requested-With", "XMLHttpRequest");
+            using var response = await http.SendAsync(request, timeout.Token);
+            if (!response.IsSuccessStatusCode) log.LogWarning("The server refused {Path} ({Status})", ServerAccountApi.HuntEnd, (int)response.StatusCode);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+        {
+            log.LogWarning("The server did not answer {Path} ({Reason})", ServerAccountApi.HuntEnd, e.Message);
+        }
+    }
+
     static readonly Dictionary<string, string> Refusals = new() { ["launcher_too_old"] = "Launch.TooOld", ["content_missing"] = "Join.ContentMissing", ["password"] = "Join.WrongPassword", ["full"] = "Join.Full", ["not_allowed"] = "Join.NotAllowed", ["host_not_ready"] = "Join.HostNotReady", ["host_network"] = "Join.HostNetwork", ["banned"] = "Join.Banned" };
 
     /// <summary>A placed tent's marker id is its negated guid (<see cref="Placed"/>).</summary>
@@ -257,7 +277,9 @@ public sealed class ServerServersService(HttpClient http, ServerCookie cookie, S
                 // a join of a host whose game got the content is refused by the server at the connect unless this game has the species: it does not run without them (Launch.SpeciesFixes). A server that does not say whether the host has content gets the same
                 var stops = form.Contains(("mp", "join")) && launch.HostContent != false;
                 if (SessionOf(launch.Url) is { } launchSession) game = game with { SpeciesReport = ok => SpeciesVerdictOf(ReportStartAsync(ServerLaunchApi.SpeciesContent, "species_content", launchSession, ok).GetAwaiter().GetResult(), ok, stops) };
-                return await Task.Run(() => bridge.StartGame(game));
+                var started = await Task.Run(() => bridge.StartGame(game));
+                if (started.Ok) HuntEnd = EndHuntWhenGameExitsAsync(session);
+                return started;
             }
             log.LogWarning("The server refused {Path} ({Status})", ServerLaunchApi.Launch, (int)response.StatusCode);
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden && await response.Content.ReadFromJsonAsync<ServerRefusal>() is { Error: "locked" })

@@ -321,6 +321,38 @@ public class SellBackTests : StateTestBase
         Assert.Equal(gm + 1600, Balance("gm", 1001));
     }
 
+    /// <summary>#1970: the launcher's call closes the caller's open hunt at its last heartbeat, as the stale timer does, at once; another account's hunt stays open, and a second call is a no-op.</summary>
+    [Fact]
+    public async Task TheLaunchersHuntEndClosesOnlyTheCallersOpenHuntAsTheTimerDoes()
+    {
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        var (now, other) = ((long)Py.Now(), state.Store.NextServerId());
+        state.CreateAccount(other, "playertwo", "76561190000000002");
+        foreach (var id in new[] { ME, other })
+            using (var con = state.Store.Open(id))
+                con.Exec("INSERT INTO expeditions (account_id, start_ts, last_seen) VALUES ($a, ?, ?)", now - 100, now - 10);
+        var cookie = ("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}");
+        Task<Reply> End(bool signedIn = true, bool ownPage = true)
+        {
+            List<(string, string)> headers = [];
+            if (signedIn) headers.Add(cookie);
+            if (ownPage) headers.Add(("X-Requested-With", "XMLHttpRequest"));
+            return server.SendAsync("POST", "web.test", "/account/hunt/end", headers, []);
+        }
+        double? EndOf(long id) { using var con = state.Store.Open(id); return con.Scalar("SELECT end_ts FROM expeditions WHERE account_id = $a") is null or DBNull ? null : Convert.ToDouble(con.Scalar("SELECT end_ts FROM expeditions WHERE account_id = $a")); }
+
+        Assert.Equal(401, (await End(signedIn: false)).Status);
+        Assert.Equal(400, (await End(ownPage: false)).Status);
+        Assert.Null(EndOf(ME));
+        var ended = await End();
+        Assert.Equal((200, "ended"), (ended.Status, (string)JsonNode.Parse(ended.Body)!["status"]!));
+        Assert.Equal(now - 10, EndOf(ME));  // at the last heartbeat, as the stale close
+        Assert.Null(EndOf(other));
+        Assert.False((bool)state.WebInventory(ME)["hunting"]!);
+        Assert.Equal("none", (string)JsonNode.Parse((await End()).Body)!["status"]!);
+        Assert.Equal(now - 10, EndOf(ME));
+    }
+
     [Fact]
     public async Task TheEndpointSellsForTheSignedInPlayerAndTheInventoryOffersOnlyWhatSells()
     {
