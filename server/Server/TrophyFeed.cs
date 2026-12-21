@@ -98,7 +98,7 @@ public sealed partial class State
         return (null, new(content, name, discord));
     }
 
-    string TrophyCoat(long coat) => textures.TryGetValue(coat, out var n) && n.Length > 0 ? char.ToUpperInvariant(n[0]) + n[1..].Replace('_', ' ') : "Possessed";  // the coats without a texture name are Halloween's possessed ones (77 to 82)
+    string TrophyCoat(long coat) => textures.TryGetValue(coat, out var n) && n.Length > 0 ? ScorePage.Loc(locale, "animal_texture_" + n, char.ToUpperInvariant(n[0]) + n[1..].Replace('_', ' ')) : "Possessed";  // the coats without a texture name are Halloween's possessed ones (77 to 82)
 
     void SetTrophyState(long account, long individual, long photoId, string state, long? tries = null, long? due = null)
     {
@@ -283,12 +283,27 @@ public sealed partial class State
             ["content"] = $"<@{discord}>{post.Content[handle..]}",
             ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray(), ["users"] = new JsonArray(discord) },
         };
+        async Task<HttpResponseMessage> Edit() => await (TrophyHttp ?? Alerts.Shared).PatchAsync(MessageUrl(feed.Webhook, message), new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
+        var mentionSent = false;
         try
         {
-            using var reply = await (TrophyHttp ?? Alerts.Shared).PatchAsync(MessageUrl(feed.Webhook, message), new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
-            if (!reply.IsSuccessStatusCode) Console.Error.WriteLine($"trophy feed: the mention edit was refused ({(int)reply.StatusCode}); the post keeps the handle");
+            using var reply = await Edit();
+            if (!reply.IsSuccessStatusCode) { Console.Error.WriteLine($"trophy feed: the mention edit was refused ({(int)reply.StatusCode}); the post keeps the handle"); return; }
+            mentionSent = true;
+            // Discord resolves the mention only for a member it can load: otherwise readers see "@unknown-user", so the post goes back to the handle (also when the reply is not JSON)
+            var body = await reply.Content.ReadAsStringAsync();
+            JsonNode? json = null;
+            try { json = JsonNode.Parse(body); } catch (System.Text.Json.JsonException) { }
+            if (json?["mentions"] is JsonArray m && m.Any(u => (string?)u?["id"] == discord)) return;
+            payload["content"] = post.Content;
+            payload["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray() };
+            using var back = await Edit();
+            if (!back.IsSuccessStatusCode) Console.Error.WriteLine($"trophy feed: the edit back to the handle was refused ({(int)back.StatusCode}); the post keeps the mention");
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Console.Error.WriteLine($"trophy feed: the mention edit failed ({e.GetType().Name}); the post keeps the handle"); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+        {
+            Console.Error.WriteLine($"trophy feed: the {(mentionSent ? "edit back to the handle" : "mention edit")} failed ({e.GetType().Name}); the post keeps the {(mentionSent ? "mention" : "handle")}");
+        }
     }
 
     /// <summary>A failed attempt: another try later (10, 20, 40, 80 s), the fifth one leaves the row `failed` and logs once. Never the webhook's URL.</summary>

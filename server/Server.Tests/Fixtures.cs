@@ -158,10 +158,10 @@ public static class Fixtures
          "animal_organ_heart": "Heart",
          "animal_organ_rightlung": "Right Lung", "animal_organ_shoulder_blade": "Shoulder Blade",
          "animal_organ_skull": "Skull", "animal_texture_common": "Common",
-         "animal_texture_albino": "Albino"}
+         "animal_texture_albino": "Albino", "animal_texture_tset13_evergreen": "Cross Evergreen"}
         """);
 
-    public static Dictionary<long, string> TEXTURES => new() { [2] = "albino" };
+    public static Dictionary<long, string> TEXTURES => new() { [2] = "albino", [4] = "tset13_evergreen" };
 
     public static JsonObject CONNECT
     {
