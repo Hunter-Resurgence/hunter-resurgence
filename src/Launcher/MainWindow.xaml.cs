@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 using System.Windows;
+using System.Windows.Input;
 using Resurgence.Services;
 using Resurgence.Ui.Modals;
 
@@ -289,9 +290,10 @@ public partial class MainWindow : Window
     readonly GameWindow gameWindow;
 
     // #2056: a way to send the problem report that does not need the page (it can be black): the window's system menu (Alt+Space, the title bar's icon)
-    const int ReportCommand = 0x8F00, WmSysCommand = 0x112, MfString = 0;
+    const int ReportCommand = 0x8F00, WmSysCommand = 0x112, WmInitMenuPopup = 0x117, MfString = 0;
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern nint GetSystemMenu(nint window, bool revert);
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool AppendMenuW(nint menu, uint flags, nuint id, string text);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool ModifyMenuW(nint menu, uint command, uint flags, nuint id, string text);
 
     void AddReportToSystemMenu()
     {
@@ -302,6 +304,7 @@ public partial class MainWindow : Window
         AppendMenuW(menu, MfString, ReportCommand, Texts.S("Report.Menu"));
         source.AddHook((nint hwnd, int msg, nint wParam, nint lParam, ref bool handled) =>
         {
+            if (msg == WmInitMenuPopup) ModifyMenuW(wParam, ReportCommand, MfString, ReportCommand, Texts.S("Report.Menu")); // the language may have changed since the window opened; fails harmlessly on other menus
             if (msg != WmSysCommand || (wParam.ToInt64() & 0xFFF0) != ReportCommand) return 0;
             handled = true;
             _ = SendReportFromMenu();
@@ -315,14 +318,16 @@ public partial class MainWindow : Window
     {
         if (reporting) return;
         reporting = true;
+        ReportSent sent;
+        Mouse.OverrideCursor = Cursors.Wait;
         try
         {
             var bridge = services.GetRequiredService<ILauncherBridge>();
-            var sent = await bridge.SendReportAsync(await bridge.BuildReportAsync("manual"));
-            var text = sent.Reference is { } r ? $"{Texts.S("Report.Sent")}\n{Texts.S("Report.Give")}: {r}" : Texts.S(ReportModal.ErrorKey(sent.Error));
-            MessageBox.Show(this, text, Texts.S("Report.Menu"), MessageBoxButton.OK, sent.Reference is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
+            sent = await bridge.SendReportAsync(await bridge.BuildReportAsync("manual"));
         }
-        finally { reporting = false; }
+        finally { Mouse.OverrideCursor = null; reporting = false; }
+        var text = sent.Reference is { } r ? $"{Texts.S("Report.Sent")}\n{Texts.S("Report.Give")}: {r}" : Texts.S(ReportModal.ErrorKey(sent.Error));
+        MessageBox.Show(this, text, Texts.S("Report.Menu"), MessageBoxButton.OK, sent.Reference is null ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
     readonly RunningGame running;
 
