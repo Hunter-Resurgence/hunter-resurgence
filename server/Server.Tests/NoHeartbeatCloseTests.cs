@@ -330,14 +330,17 @@ public class NoHeartbeatCloseTests : StateTestBase
         now += State.HEARTBEAT_TIMEOUT - 1;
         state.CloseStaleHunts();
         Assert.Null(Hunts()[0].End);
-        state.HeartbeatReply(B, Events());  // continues it: no new hunt
+        Kill(7);  // a heartbeat with a kill continues the hunt: no new hunt, the kill is credited to it
         Assert.Single(Hunts());
+        Assert.Equal(1L, Stored());  // the kill counts at once, on the same open hunt
         now += State.HEARTBEAT_TIMEOUT - 1;
         state.CloseStaleHunts();
         Assert.Null(Hunts()[0].End);
         now += 2;  // the server stayed up: the usual timeout from that heartbeat
         state.CloseStaleHunts();
         Assert.Equal(Hunts()[0].Seen, Hunts()[0].End);
+        Assert.Single(Hunts());
+        Assert.Equal(1L, Stored());  // the kill of the window, credited by this hunt's close
     }
 
     [Fact]

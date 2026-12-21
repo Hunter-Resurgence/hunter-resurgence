@@ -613,9 +613,9 @@ public sealed partial class State
     }
 
     double? readyAt;
-    /// <summary>The server is up and serving: the time its own downtime stops counting as a hunt's silence (#2114, <see cref="SilenceCut"/>). Not called (tests): silence counts from the last heartbeat alone.</summary>
+    /// <summary>The server is up and serving: the time its own downtime stops counting as a hunt's silence (#2114, <see cref="SilenceCut"/>). Called by <c>ServerApp.Build</c> (so by the in-process HTTP tests); a test that builds a <c>State</c> by hand and does not call it keeps the last heartbeat alone.</summary>
     public void MarkReady() => readyAt = Clock();
-    /// <summary>The time a heartbeat (or start) must reach not to be silent for <paramref name="timeout"/> seconds at <paramref name="now"/>: silence is measured from the later of the heartbeat and <see cref="MarkReady"/>, so a hunt gets a full timeout after a start; until then nothing is silent (MinValue). Every reader of the stale rule takes its cut-off here (the stale close, "in a hunt" checks, daily missions).</summary>
+    /// <summary>The time a heartbeat (or start) must reach not to be silent for <paramref name="timeout"/> seconds at <paramref name="now"/>: silence is measured from the later of the heartbeat and <see cref="MarkReady"/>, so a hunt gets a full timeout after a start; until then nothing is silent (MinValue). Every reader of the stale rule takes its cut-off here (the stale close, the "in a hunt" checks behind the rename refusal, `online`, the store's sell refusal, the inventory's sell offers and the refill barrel, all via HuntAlive, and the daily missions).</summary>
     double SilenceCut(double now, int timeout) => now - timeout is var cut && readyAt is { } ready && cut <= ready ? double.MinValue : cut;
 
     /// <summary>End the open expedition at its last heartbeat if none came for HEARTBEAT_TIMEOUT before <paramref name="now"/>, with the walk measured as its distance; one that never had a heartbeat, started
