@@ -18,7 +18,7 @@ public sealed class ServerCookie
     public string? ClientIp { get; set; }
 
     /// <summary>What the page request said about the visitor's browser (the website only): every request to the server carries it in <c>X-Web-*</c> headers, which the server believes from the website's address in its <c>website_peers</c> only,
-    /// to tell a browser that changes under one session, or a page fetched by a script, from the player's own (docs/server.md#session-guard).</summary>
+    /// to tell a browser that changes under one session, or a page fetched by a script, from the player's own (docs/server/sign-in.md#session-guard).</summary>
     public BrowserHeaders? Browser { get; set; }
 
     /// <summary>How long a session read is remembered (#1290): a page asks for it from a dozen components at once, and the answer does not change in a few seconds. What changes it (a sign-out, a choice of avatar, units, zone or name) calls <see cref="ForgetSession"/>.</summary>

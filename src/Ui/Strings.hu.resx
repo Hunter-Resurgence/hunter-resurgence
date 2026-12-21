@@ -108,23 +108,75 @@
   <data name="Events.Open" xml:space="preserve"><value>{0} esemény megnyitása</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Megnyitás</value></data>
   <data name="Events.Until" xml:space="preserve"><value>eddig: {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Vadássz Halloween Feral Hog disznókra bármelyik rezervátumban, egyedül vagy barátokkal. Minden disznó az egész közösségnek számít. Érj el {0} disznót, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Vadássz Halloween Feral Hog disznókra bármelyik rezervátumban, egyedül vagy barátokkal. Minden disznó az egész közösségnek számít. Érj el {0} disznót, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Közösségi cél</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Közösség: {0} disznó - még {1} a következő szintig</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Közösség: {0} disznó · még {1} a következő szintig</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Minden díj elérve! Az esemény végén kapjátok meg őket.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} disznó, összesen +{2} em$, lámpás</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} disznó, {2} em$, lámpás</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>elérve</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>a lámpás nem jár: magasabb szintet értek el</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Ejts el minél több disznót!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Pontszámod: {0} disznó - még {1} a kvalifikációig</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Pontszámod: {0} disznó · még {1} a kvalifikációig</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalifikáltál a közösségi díjakra!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Ranglista</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Helyezésed: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Még nincs helyezésed.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Versenyek</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Vége: {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Kezdés: {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Helyezésed: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Küldetések</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} disznó</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} disznó</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Vadássz az esemény állataira bármelyik rezervátumában, egyedül vagy barátokkal. Minden zsákmány az egész közösségnek számít. Érj el {0} zsákmányt, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Közösség: {0} zsákmány · még {1} a következő szintig</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Eredményed: {0} zsákmány · még {1} a kvalifikációig</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} zsákmány, {2} em$, trófea</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>a jutalom nem jár: magasabb szintet értek el</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} zsákmány</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Találd meg az ajándékokat!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Minden pályán ajándékok hevernek. Szedj fel egyet, és azonnal fizet, szín szerint.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Közösség: {0} ajándék megtalálva · még {1} a következő ajándékig</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Minden ajándék feloldva!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Ajándékaid: {0} / {1} · még {2}, hogy részesülj az ajándékokból</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Ajándékaid: {0} · minden ajándékból részesülsz, amelyet a közösség feloldott!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>A feloldott ajándékok vadászat közben kerülnek a készletedbe; a játék üzenetet mutat, amikor egy megérkezik.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Zárolva</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Következő</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Feloldva</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Megkapva</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Minden vadász, akinek {0} saját ajándéka van, megkap minden ajándékot, amelyet a közösség feloldott.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>{0} van hátra</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Utolsó nap: vége {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Hol: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Karácsonyi állatok</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Karácsonyi rénszarvas</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Karácsonyi róka: Kandalló</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Karácsonyi róka: Örökzöld</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Karácsonyi róka: Napforduló</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Karácsonyi macska</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Karácsonyi jávorszarvas</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Karácsonyi jávorszarvas: Zúzmara</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Karácsonyi őz</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Karácsonyi őz: Havas lucfenyő</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Nőstény rénszarvas {0} %</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Vörös róka {0} %</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Hiúz {0} %</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Jávorszarvas {0} %</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Őzbak {0} %</value></data>
+  <data name="Events.When" xml:space="preserve"><value>A vadászat {0} és {1} között indulhat.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>A vadászatok ekkor indulnak: {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Minden nap új napi küldetés. Amíg a karácsony tart, minden napi küldetés karácsonyi: Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Teljesítsd a napi küldetést az esemény alatt 10 napon, és megkapod a „Christmas 2026 Daily” trófeát.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Piros</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Zöld</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Kék</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Ezüst</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Lila</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Arany</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Vadássz Christmas Reindeer rénszarvasokra a Hemmeldal rezervátumban, egyedül vagy barátokkal. Minden rénszarvas az egész közösségnek számít. Érj el {0} rénszarvast, hogy kvalifikálj a közösségi díjakra, amelyeket az esemény végén osztunk ki.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Közösség: {0} rénszarvas · még {1} a következő szintig</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Eredményed: {0} rénszarvas · még {1} a kvalifikációig</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>{0}. szint jutalma: {1} rénszarvas, {2} em$, trófea</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} rénszarvas</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Az esemény bolti tárgyai</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>Az esemény vadászterületein az állatok megszállottak: rád rontanak, és a normál lőszer csak megkarcolja őket. Használd az esemény ezüst lőszerét. Ott egyetlen találat más lőszerrel is etikátlanná (kizárttá) teszi az elejtést, még ha az ezüst végez is vele, és ez minden megszállott állatra vonatkozik, az apróvadra is. Az esemény bundáját viselő prérifarkas és feketefarkú szarvas is megszállottnak számít: nem szívósabbak, de rájuk csak az ezüst megengedett.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Ha a normál állatokra szeretnél vadászni, kapcsold ki a „Szezonális események játszása” beállítást; a következő vadászatodtól érvényes. Többjátékos módban a házigazda beállítása érvényes.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Esemény fut: {0}, itt: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>minden vadászterület</value></data>
@@ -503,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Díjak</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trófea</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ és egy trófea</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ és {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ és egy trófea</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ és egy trófea</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Szabályok és feltételek</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Fajok: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Vadászterületek: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>csak az esemény változata</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Leírás</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Fegyverek</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Pontozás</value></data>
@@ -519,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Játékos</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Eredmény</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Nincs megjeleníthető eredmény</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Folyamatban lévő és közelgő versenyek</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Még nincs verseny.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Korlátlan részvétel: minden, a szabályoknak megfelelő zsákmány magától számít.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Nyílt részvétel</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Még egy verseny sem ért véget.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Nincs helyezés</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Még nincs helyezésed. A szabályoknak megfelelő zsákmány felvisz a ranglistára.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nem vettél részt.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>A dobogón állsz.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>A dobogón végeztél.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>A dobogó {0}-nál kezdődik (3. hely).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Még senkinek nincs eredménye. Az első, szabályoknak megfelelő zsákmány viszi el az első helyet.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Senki sem vett részt.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Te</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Helyezésem megmutatása ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Közelgő</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Az eredményed</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Eredmény (a legalacsonyabb nyer)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Dátum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Bármelyik</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Szőrzetek: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Nem: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Hím</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Nőstény</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Bármilyen fegyver</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Csak: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Nem engedélyezett: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>íjak</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>számszeríjak</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>puskák</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>sörétes puskák</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>kézifegyverek</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>elöltöltők</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Legmagasabb pontszám</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Legalacsonyabb pontszám</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Legnehezebb állat</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Legkönnyebb állat</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Leghosszabb lövés</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Legközelebbi lövés</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>A legjobb {0} zsákmányod összege.</value></data>
   <data name="League.Title" xml:space="preserve"><value>KÖZÖSSÉGI LIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Üdvözlünk a Hunter Resurgence Közösségi Ligájában! Ez váltja fel a jelenlegi hétvégi versenyformátumot.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Minden pénteken más állatra vadászhatsz a kijelölt vadászterületen (a vadászterületen kívül elejtett állatok nem számítanak). Egy teljes hét és 7 próbálkozás áll rendelkezésedre a nevezéshez. A versenyt a szokásos módon kell aktiválni és deaktiválni. Azon a héten, amikor egy állatra vadásznak, az adott állatnak szentelt összes rendes verseny szünetel. És igen, a leárazások mostantól egy teljes hétig tartanak. A Liga-versenyek jutalmai megegyeznek az általuk felváltott hétvégi versenyekével.</value></data>
@@ -2254,6 +2349,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Nincs eltávolítva (egy Windows-ablakot elutasítottál): {0}. Már nem csinál semmit: a játék nem használja ezeket a neveket, a hitelesítésszolgáltató pedig semmit sem tud aláírni (a kulcsa a létrehozáskor megsemmisült), és csak a játék régi szerverneveire érvényes. Később a Beállításokban eltávolíthatod.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>A közösségi szerver még nem áll készen erre az indítóra, ezért a játék nem indulhat el. Próbáld újra később.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Az indítód túl régi: töltsd le az újat.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Újabb launcher keresése…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>A launcher frissítése… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Az új launcher letöltődött.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Újraindítás most</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>A játék egy példánya fut ({0}), ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék gombot.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>A launcher nem tudta ellenőrizni a frissítést: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Újabb launchert még nem találtunk.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék gombot.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>A launcher frissítését nem sikerült letölteni: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher most nem tud újraindulni. Zárd be, majd nyomd meg újra az Újraindítás most gombot.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>A játék ezen példánya nem támogatott: a programfájlja nem az, amelyet az indító ismer. Ellenőrizd a játékfájlokat a Steamben, majd indítsd újra.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>A játék nem tudott csatlakozni a közösségi szerverhez, pedig a szerver válaszol az indítónak.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>JUTALMAK</value></data>
@@ -2280,13 +2385,74 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Felső sáv</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Alsó sáv</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Szövegméret</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Kicsi</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Nagy</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Háttérszín</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Szövegszín</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Kiemelőszín</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>A háttér átlátszatlansága</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Szervermárka megjelenítése</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Trófeafotóim közzététele a Discordon</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Alaphelyzet</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Pozíció és elrendezés</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Szöveg</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Színek</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Címke megjelenítése itt</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Kiemelőszín itt</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Egyéni</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Elrendezés</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Oszlop</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Több sor</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Egy sor</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Elemek közti távolság</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Belső margó</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Lekerekített sarkok</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Szövegárnyék</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Húzd a kártyát a képen, vagy mozgasd a nyílbillentyűkkel.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>A kártyát nem sikerült elmenteni vagy letölteni. Próbáld újra.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Minden esély</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Mind a(z) {0} verseny</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Minden térkép</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Mind a(z) {0} cél</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Különleges állatok élnek az esemény térképein. Az esély az adott faj egyedeire vonatkozik.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Az egész esemény</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Közösségi ajándék is {0} ajándéknál</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Közösségi ajándékok</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} cél kész · elrejtés</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} cél kész · mutatás</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Csak a legmagasabb elért szint jár, nem a szintek összege.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Zajló versenyek</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>{0}. küldetés</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampány</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Az eseményem</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>még nincs</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Rénszarvasok</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Disznók</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Zsákmány</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} / {1} nap</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>továbbjutott</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Vége: {0} múlva</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Legritkább – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Az első három</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Ajándékok</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Jelenlegi jutalom</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} / {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Megnyitás az áruházban</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>tárgy</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Jelenlegi jutalom: {0} em$ · csak a legmagasabb szint</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Jelenlegi jutalom: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Beállítás</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Az esemény tárgyai, amíg tart.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Állatok</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampány és ajándékok</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Áttekintés</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Áruház</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} a következő szintig</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Hol vadásszunk</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Éjfél</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Északi</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Dér</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Királyi</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Szokásos</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Clarice-bunda</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Minden jávorszarvast leváltja a térképein</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Minden őzet leváltja a térképein</value></data>
 </root>

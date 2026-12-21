@@ -108,23 +108,75 @@
   <data name="Events.Open" xml:space="preserve"><value>Deschide evenimentul {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Deschide</value></data>
   <data name="Events.Until" xml:space="preserve"><value>până pe {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Vânează Halloween Feral Hogs pe orice rezervație, singur sau cu prietenii. Fiecare porc contează pentru toată comunitatea. Atinge {0} porci ca să te califici pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Vânează Halloween Feral Hogs pe orice rezervație, singur sau cu prietenii. Fiecare porc contează pentru toată comunitatea. Atinge {0} porci ca să te califici pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Obiectivul comunității</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Comunitate: {0} porci - încă {1} până la nivelul următor</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Comunitate: {0} porci · încă {1} până la nivelul următor</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Toate premiile au fost atinse! Se oferă la sfârșitul evenimentului.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} porci, +{2} em$ în total, lanternă</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} porci, {2} em$, lanternă</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>atins</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>lanterna nu se oferă: a fost atins un nivel mai înalt</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Doboară cât mai mulți porci!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Scorul tău: {0} porci - încă {1} pentru calificare</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Scorul tău: {0} porci · încă {1} pentru calificare</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Calificat pentru premiile comunității!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Clasament</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Locul tău: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Încă nu ești în clasament.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Competiții</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Se termină {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Începe {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Locul tău: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misiuni</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} porci</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} porci</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Vânează animalele evenimentului pe oricare dintre rezervațiile lui, singur sau cu prietenii. Fiecare doborâre contează pentru toată comunitatea. Atinge {0} doborâri ca să te califici pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Comunitate: {0} doborâri · încă {1} până la nivelul următor</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Scorul tău: {0} doborâri · încă {1} pentru calificare</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} doborâri, {2} em$, trofeu</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>premiul nu se oferă: a fost atins un nivel mai înalt</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} doborâri</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Găsește cadourile!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Pe fiecare hartă sunt cadouri. Ia unul și plătește pe loc, în funcție de culoare.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Comunitate: {0} cadouri găsite · încă {1} până la următorul cadou</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Toate cadourile sunt deblocate!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Cadourile tale: {0} din {1} · încă {2} ca să primești o parte din cadouri</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Cadourile tale: {0} · primești fiecare cadou pe care comunitatea îl deblochează!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Cadourile deblocate se adaugă în inventarul tău cât timp vânezi; jocul afișează un mesaj când sosește unul.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Blocat</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Următorul</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Deblocat</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Primit</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Fiecare vânător cu {0} cadouri proprii primește fiecare cadou pe care comunitatea îl deblochează.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Mai sunt {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Ultima zi: se încheie {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Unde: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Animalele Crăciunului</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Ren de Crăciun</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Vulpe de Crăciun: Cămin</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Vulpe de Crăciun: Veșnic verde</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Vulpe de Crăciun: Solstițiu</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Pisica de Crăciun</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Elan de Crăciun</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Elan de Crăciun: Chiciură</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Căprior de Crăciun</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Căprior de Crăciun: Molid înzăpezit</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Aproximativ {0} % din femele de ren</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Aproximativ {0} % din vulpi roșii</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Aproximativ {0} % din râși</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Aproximativ {0} % din elani</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Aproximativ {0} % din căpriori masculi</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Vânătoarea poate începe între {0} și {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Vânătorile încep la {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>O nouă misiune zilnică în fiecare zi. Cât ține Crăciunul, fiecare misiune zilnică este una de Crăciun, în Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Finalizează misiunea zilnică în 10 zile diferite ale evenimentului pentru a primi trofeul „Christmas 2026 Daily”.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Roșu</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Albastru</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Argintiu</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Violet</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Auriu</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Vânează Christmas Reindeer în Hemmeldal, singur sau cu prietenii. Fiecare ren contează pentru toată comunitatea. Atinge {0} reni ca să te califici pentru premiile comunității, care se oferă la sfârșitul evenimentului.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunitate: {0} reni · încă {1} până la nivelul următor</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Scorul tău: {0} reni · încă {1} pentru calificare</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Recompensa nivelului {0}: {1} reni, {2} em$, trofeu</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} reni</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Articole din magazin ale evenimentului</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>În rezervațiile evenimentului animalele sunt posedate: te atacă, iar muniția normală doar le zgârie. Folosește muniția de argint a evenimentului. Acolo, o singură lovitură cu altă muniție face vânătoarea neetică (descalificată), chiar dacă argintul o termină, și asta e valabil pentru orice animal posedat, inclusiv vânatul mic. Coiotul și cerbul cu coadă neagră cu blana evenimentului se socotesc și ei posedați: nu sunt mai rezistenți, dar pe ei este permis doar argintul.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Dezactivează „Joacă evenimente sezoniere” ca să vânezi animalele normale de la următoarea ta vânătoare. În multiplayer se aplică setarea gazdei.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Eveniment în desfășurare: {0}, în {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>toate rezervațiile</value></data>
@@ -503,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Premii</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofeu</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ şi un trofeu</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ și {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ şi un trofeu</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ şi un trofeu</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Reguli și condiții</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Specii: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezervații: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>doar varianta evenimentului</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Descriere</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Arme</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Punctaj</value></data>
@@ -519,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Jucător</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Rezultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Niciun rezultat de afișat</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Competiții în desfășurare și viitoare</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Încă nu există competiții.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Participare nelimitată: fiecare captură care respectă regulile se numără automat.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participare liberă</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Nicio competiție nu s-a încheiat încă.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Fără clasare</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Nu ești încă clasat. O captură care respectă regulile te pune în clasament.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nu ai participat.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Ești pe podium.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Ai terminat pe podium.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Podiumul începe de la {0} (locul 3).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Încă nimeni nu are un rezultat. Prima captură care respectă regulile ia primul loc.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nimeni nu a participat.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Tu</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Arată-mi locul ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Viitoare</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Rezultatul tău</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Rezultat (câștigă cel mai mic)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Data</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Oricare</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Blănuri: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Sex: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Mascul</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Femelă</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Orice armă</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Doar: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Interzise: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>arcuri</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>arbalete</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>puști</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>arme cu țeavă lisă</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pistoale</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>arme cu încărcare pe țeavă</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Cel mai mare punctaj</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Cel mai mic punctaj</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Cel mai greu animal</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Cel mai ușor animal</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Cel mai îndepărtat foc</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Cel mai apropiat foc</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Suma celor mai bune {0} capturi ale tale.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA COMUNITĂȚII</value></data>
   <data name="League.P1" xml:space="preserve"><value>Bun venit în Liga comunității Hunter Resurgence, care va înlocui actualul nostru format de competiție de weekend.</value></data>
   <data name="League.P2" xml:space="preserve"><value>În fiecare vineri, vânați un alt animal în rezervația desemnată (animalele vânate în afara acelei rezervații nu se punctează). Aveți o săptămână întreagă și 7 încercări pentru a participa. Competiția se activează și se dezactivează ca de obicei. În săptămâna în care este vânat un anumit animal, toate competițiile obișnuite dedicate acelui animal vor fi suspendate. Și da, reducerile vor dura acum o săptămână întreagă. Recompensele pentru fiecare competiție din Ligă vor fi aceleași ca la competițiile de weekend pe care le înlocuiesc.</value></data>
@@ -2254,6 +2349,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Neeliminat (o fereastră Windows a fost refuzată): {0}. Nu mai face nimic: jocul nu mai folosește aceste nume, iar autoritatea de certificare nu poate semna nimic (cheia ei a fost distrusă la creare) și este valabilă doar pentru numele vechi ale serverelor jocului. O poți elimina mai târziu din Setări.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Serverul comunității nu este încă pregătit pentru acest launcher, așa că jocul nu poate porni. Încearcă din nou mai târziu.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Launcherul tău este prea vechi: descarcă-l pe cel nou.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Se caută un launcher mai nou…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Se actualizează launcherul… {0}%</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Noul launcher a fost descărcat.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Repornește acum</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>O copie a jocului rulează ({0}), așa că launcherul nu se poate actualiza. Închide-o, apoi apasă din nou Joacă.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Launcherul nu a putut verifica dacă există o actualizare: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Încă nu a fost găsit un launcher mai nou.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu se poate actualiza. Închide-o, apoi apasă din nou Joacă.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Actualizarea launcherului nu a putut fi descărcată: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu poate reporni acum. Închide-o, apoi apasă din nou Repornește acum.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Această copie a jocului nu este acceptată: fișierul ei executabil nu este cel pe care îl cunoaște launcherul. Verifică fișierele jocului în Steam, apoi pornește din nou.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Jocul nu s-a putut conecta la serverul comunității, deși serverul răspunde launcherului.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>RECOMPENSE</value></data>
@@ -2280,13 +2385,74 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Bandă sus</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Bandă jos</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Mărimea textului</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Mică</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Mare</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Culoarea fundalului</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Culoarea textului</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Culoarea de accent</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Opacitatea fundalului</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Afișează marca serverului</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Postează fotografiile mele cu trofee pe Discord</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Revino la implicit</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Poziție și aspect</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Text</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Culori</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Arată eticheta pentru</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Culoare de accent pe</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Personalizată</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Aspect</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Coloană</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Mai multe rânduri</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Un rând</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Spațiu între elemente</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Margine interioară</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Colțuri rotunjite</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Umbra textului</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Trage cardul peste imagine sau mută-l cu tastele săgeată.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Cardul nu a putut fi salvat sau descărcat. Încearcă din nou.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Toate șansele</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Toate cele {0} competiții</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Toate hărțile</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Toate cele {0} obiective</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Animale speciale trăiesc pe hărțile evenimentului. Șansa se referă la animalele acelei specii.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Tot evenimentul</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Și un cadou al comunității la {0} cadouri</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Cadourile comunității</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} obiective îndeplinite · ascunde</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} obiective îndeplinite · arată</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Se plătește doar cel mai înalt nivel atins, nu suma nivelurilor.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Competiții în desfășurare</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Misiunea {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Campanie</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Evenimentul meu</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>încă niciuna</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Reni</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Porci</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Doborâri</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} din {1} zile</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>calificat</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Se încheie în {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Cea mai rară – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Primii 3</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Cadouri</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Recompensă acum</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} din {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Deschide în magazin</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>obiecte</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Recompensă acum: {0} em$ · doar nivelul cel mai înalt</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Recompensă acum: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Setare</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Obiectele evenimentului, cât ține.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Animale</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Campanie și cadouri</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Prezentare</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Magazin</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} până la următorul nivel</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Unde să vânezi</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Miezul nopții</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordic</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Chiciură</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Regal</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Obișnuit</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Blana Clarice</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Înlocuiește toți elanii de pe hărțile sale</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Înlocuiește toți căpriorii de pe hărțile sale</value></data>
 </root>

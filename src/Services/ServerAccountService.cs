@@ -158,6 +158,26 @@ public sealed class ServerAccountService(HttpClient http, ServerCookie cookie, M
     public Task<Result> SetHarvestCardAsync(HarvestCardSettings? card) => InCardOrder(sent =>
         card is null ? PostAsync(sent, ServerAccountApi.HarvestCard, "reset", "1", announce: false) : PostAsync(sent, ServerAccountApi.HarvestCard, "card", System.Text.Json.JsonSerializer.Serialize(card, CardJson), announce: false), Result.Fail("Store.Oops"));
 
+    /// <summary><c>GET /account/trophy-feed</c>; null without a session or an answer.</summary>
+    public async Task<bool?> TrophyFeedAsync()
+    {
+        if (cookie.Value is null) return null;
+        try
+        {
+            using var request = cookie.Request(HttpMethod.Get, ServerAccountApi.TrophyFeed);
+            using var response = await http.SendAsync(request);
+            if (response.IsSuccessStatusCode && await response.Content.ReadFromJsonAsync<System.Text.Json.Nodes.JsonObject>() is { } body) return body["post"]?.GetValue<bool>();
+            log.LogWarning("The server answered {Path} with {Status}: the setting is unknown", ServerAccountApi.TrophyFeed, (int)response.StatusCode);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException)
+        {
+            log.LogWarning("The server did not answer {Path} ({Reason}): the setting is unknown", ServerAccountApi.TrophyFeed, e.Message);
+        }
+        return null;
+    }
+
+    public Task<Result> SetTrophyFeedAsync(bool post) => PostAsync(ServerAccountApi.TrophyFeed, "post", post ? "1" : "0", announce: false);
+
     // the card's saves and reads go to the server one after another in the order they were asked: a change still on its way cannot land after a later Reset, and a read sees every save asked before it.
     // Each carries the session of the moment it was asked and is dropped (answers `stale`) when the holder has another by its turn: a sign-out and a new sign-in never send the old account's edit as the new one.
     readonly object cardLock = new();

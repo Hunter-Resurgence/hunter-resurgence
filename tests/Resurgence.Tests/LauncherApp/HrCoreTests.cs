@@ -30,6 +30,7 @@ public class HrCoreTests
         public bool Resumed, Killed, ResumeFails;
         /// <summary>The game is gone: every read fails.</summary>
         public bool Gone;
+        public int? ExitCode { get; set; }
         /// <summary>What hr_core does once the game runs, given the block's address.</summary>
         public Action<Game, uint>? Init;
         public uint Image => image;
@@ -473,9 +474,16 @@ public class HrCoreTests
         Assert.Equal("hr_core did not answer", HrCore.Start(running, new(0), null, dll, TimeSpan.FromMilliseconds(20)).Refused);
 
         var gone = Exe();
-        gone.Init = (g, _) => g.Gone = true;
-        Assert.Equal(new HrCore.Outcome(false, "the game ended while hr_core ran"), HrCore.Start(gone, new(0), null, dll));
+        gone.Init = (g, _) => (g.Gone, g.ExitCode) = (true, -1073741819); // an access violation
+        var log = new LogLines();
+        // the reason stays one text, so that refusals group by it; how and when the game ended is its own line
+        Assert.Equal(new HrCore.Outcome(false, "the game ended while hr_core ran"), HrCore.Start(gone, new(0), log, dll));
+        Assert.Matches($@"^The game ended while hr_core ran: exit code -1073741819 \(0x{-1073741819:X8}\), \d+ ms after the resume$", Assert.Single(log.Seen));
         Assert.True(gone.Killed);
+        // a block that cannot be read in a game that still runs is not called an end
+        var unreadable = Exe();
+        unreadable.Init = (g, _) => g.Gone = true;
+        Assert.Equal("hr_core's status could not be read, the game still runs", HrCore.Start(unreadable, new(0), null, dll).Refused);
 
         var stuck = Exe();
         stuck.ResumeFails = true;
@@ -516,7 +524,7 @@ public class HrCoreTests
     }
 
     static readonly string[] Fixes = ["goose_call", "rabbit_sound", "coat_table", "dog_answer", "joint_guard", "empty_fetch", "shot_weapon_name", "help_hint", "confirm_score", "predator_self", "rack_draw", "pellet_organs",
-        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "animation_list", "frameless_start", "day_end", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "log_lock", "payload"];
+        "lodge_join", "lodge_flag", "lodge_far", "lodge_visibility", "lodge_recount", "remote_kill", "spawn_fuel", "shot_scale", "animation_list", "frameless_start", "day_end", "key_bindings", "decompression", "crash_redirect", "species_slots", "species_kin", "antler_location", "content_folder", "guest_clock", "log_lock", "payload"];
 
     static (List<string> Lines, List<LogLevel> Levels, HrCore.Outcome Outcome) Logged(string report)
     {
@@ -542,7 +550,7 @@ public class HrCoreTests
             "The game's empty fetch patch is applied", "The game's shot weapon name patch is applied", "The game's help hint patch is applied", "The game's confirm kill score patch is applied", "The game's own-predator patch is applied",
             "The game's antler build patch is applied", "The game's pellet organ patch is applied", "The game's lodge join patch is applied", "The game's lodge mark patch is applied", "The game's far lodge patch is applied",
             "The game's lodge visibility patch is applied", "The game's lodge recount patch is applied", "The game's remote kill patch is applied", "The game's spawn fuel patch is applied", "The game's screenshot size patch is applied", "The game's animation list patch is applied",
-            "The game's frameless start patch is applied", "The game's end of day patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's log lock is applied",
+            "The game's frameless start patch is applied", "The game's end of day patch is applied", "The game's key binding patch is applied", "The game's decompression patch is applied", "The game's crash reporter is redirected to " + Host, "The game's species slots patch is applied", "The game's species kin patch is applied", "The game's antler location patch is applied", "The game's content folder patch is applied", "The game's guest clock patch is applied", "The game's log lock is applied",
             "The game's payload is started"], applied);
         Assert.All(levels, l => Assert.Equal(LogLevel.Information, l));
         Assert.Equal(new HrCore.Outcome(true, null, true, true), outcome);
@@ -561,7 +569,7 @@ public class HrCoreTests
             "The game's end of day patch is not applied: no day_end",
             "The game's key binding patch is not applied, the game starts anyway (each template keeps its length, a template written calls the pages' callback object, one not written does nothing as before): no key_bindings",
             "The game's decompression patch is not applied" + Without + "no decompression", "The game's crash reporter stays off, the game starts as it is: no crash_redirect", "The game's species slots patch is not applied, the game starts without the content folder: no species_slots",
-            "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's log lock is not applied" + Without + "no log_lock",
+            "The game's species kin patch is not applied, the game starts without the content folder: no species_kin", "The game's antler location patch is not applied, the game starts without the content folder: no antler_location", "The game's content folder patch is not applied" + Without + "no content_folder", "The game's guest clock patch is not applied" + Without + "no guest_clock", "The game's log lock is not applied" + Without + "no log_lock",
             "The game's payload is not started" + Without + "no payload"], refused);
         Assert.All(refusedLevels, l => Assert.Equal(LogLevel.Warning, l));
         Assert.Equal(new HrCore.Outcome(true, null, false, false), refusedOutcome);

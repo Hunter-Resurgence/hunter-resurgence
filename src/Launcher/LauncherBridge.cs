@@ -352,6 +352,11 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     public void ToggleDevTools() => rest.ToggleDevTools();
     /// <summary>The launcher has updated itself: apply the downloaded update and start the new one (never while the game runs).</summary>
     public void RestartLauncher() { if (restart?.Invoke() != true) rest.RestartLauncher(); }
+    public bool RestartForUpdate()
+    {
+        if (restart is null) { rest.RestartLauncher(); return true; }
+        return restart();
+    }
 
     int starting;
 

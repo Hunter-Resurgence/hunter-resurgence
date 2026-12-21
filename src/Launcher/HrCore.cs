@@ -227,7 +227,7 @@ public static class HrCore
         for (; ; Thread.Sleep(Every))
         {
             // a game that ended meanwhile has no memory left to read
-            if (game.Read(block + StatusAt, 4) is not { } s) return Refuse("the game ended while hr_core ran");
+            if (game.Read(block + StatusAt, 4) is not { } s) return Ended(game, log, waited);
             if ((status = U32(s)) is not (Status.Pending or Status.Running)) break;
             if (waited.Elapsed >= within) return Refuse("hr_core did not answer");
         }
@@ -240,6 +240,22 @@ public static class HrCore
             _ => Refuse($"hr_core answered with status {status}"),
         };
     }
+
+    /// <summary>
+    /// The refusal when hr_core's status cannot be read: a fixed text, so that refusals group by it. How and when the game ended (its exit code, the time since the resume) goes to its own log line: it tells a crash from a kill by
+    /// another program (#2078). A process that is still going away gets <see cref="ExitWithin"/> to end.
+    /// </summary>
+    static Outcome Ended(ISuspendedGame game, ILogger? log, Stopwatch waited)
+    {
+        var ms = waited.ElapsedMilliseconds;
+        var code = game.ExitCode;
+        for (var w = Stopwatch.StartNew(); code is null && w.Elapsed < ExitWithin; code = game.ExitCode) Thread.Sleep(Every);
+        if (code is not { } c) return Refuse("hr_core's status could not be read, the game still runs");
+        log?.LogWarning("The game ended while hr_core ran: exit code {Code} (0x{Hex:X8}), {Ms} ms after the resume", c, c, ms);
+        return Refuse("the game ended while hr_core ran");
+    }
+
+    static readonly TimeSpan ExitWithin = TimeSpan.FromMilliseconds(200);
 
     /// <summary>Logs the report, then lets hr_core return into the game (<c>go</c>).</summary>
     static Outcome Done(ISuspendedGame game, uint block, Request request, ILogger? log, Stopwatch waited)
@@ -333,6 +349,7 @@ public static class HrCore
         ["species_kin"] = ("The game's species kin patch is applied", "The game's species kin patch is not applied, the game starts without the content folder: {Why}"),
         ["antler_location"] = ("The game's antler location patch is applied", "The game's antler location patch is not applied, the game starts without the content folder: {Why}"),
         ["content_folder"] = ("The game's content folder patch is applied", "The game's content folder patch is not applied, the game starts without it: {Why}"),
+        ["guest_clock"] = ("The game's guest clock patch is applied", "The game's guest clock patch is not applied, the game starts without it: {Why}"),
         ["log_lock"] = ("The game's log lock is applied", "The game's log lock is not applied, the game starts without it: {Why}"),
         ["payload"] = ("The game's payload is started", "The game's payload is not started, the game starts without it: {Why}"),
     };

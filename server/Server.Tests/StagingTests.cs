@@ -66,6 +66,7 @@ public class StagingSettingsTests : IDisposable
     [InlineData("review_webhook")]
     [InlineData("news_webhook")]
     [InlineData("signup_webhook")]
+    [InlineData("trophy_feed")]
     [InlineData("sentry_dsn")]
     [InlineData("steam_web_api_key")]
     [InlineData("steam_app_id")]
@@ -78,7 +79,7 @@ public class StagingSettingsTests : IDisposable
         {
             if (variable) On(); else Environment.SetEnvironmentVariable(Staging.Variable, null);
             var o = Staged();
-            o[key] = key is "bug_bounty" or "photo_store" or "backup_store" ? new JsonObject() : "x";
+            o[key] = key is "bug_bounty" or "photo_store" or "backup_store" or "trophy_feed" ? new JsonObject() : "x";
             var message = Assert.Throws<InvalidDataException>(() => Load(o)).Message;
             Assert.Equal($"staging: {key} is set; a staging server never holds it", message);
         }
@@ -242,7 +243,7 @@ public class StagingWatchTests : StateTestBase
         void Replace(JsonObject o)
         {
             var next = SettingsFile + ".new";
-            File.WriteAllText(next, o.ToJsonString());
+            File.WriteAllText(next, SettingsJson(o.ToJsonString()));
             File.SetLastWriteTimeUtc(next, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
             File.Move(next, SettingsFile, overwrite: true);
         }
@@ -255,7 +256,7 @@ public class StagingWatchTests : StateTestBase
         Replace(new() { ["staging"] = true, ["offline_mode"] = false, ["rename_cooldown_days"] = 9, ["cloudflare_api_token"] = "secret-value" });
         watch.Check();
         Assert.Equal(3, state.RenameCooldownDays);
-        Assert.Equal("settings: not applied, the bonuses and sales in force stay: staging: cloudflare_api_token is set; a staging server never holds it", Assert.Single(log));
+        Assert.Equal("settings: not applied, every setting in force stays: staging: cloudflare_api_token is set; a staging server never holds it", Assert.Single(log));
 
         log.Clear();
         Replace(new() { ["staging"] = true, ["offline_mode"] = false, ["rename_cooldown_days"] = 9, ["bug_bounty"] = new JsonObject() });

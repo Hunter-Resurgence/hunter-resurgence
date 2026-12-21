@@ -108,23 +108,75 @@
   <data name="Events.Open" xml:space="preserve"><value>Odpri dogodek {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Odpri</value></data>
   <data name="Events.Until" xml:space="preserve"><value>do {0}</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Lovi Halloween Feral Hogs v katerem koli revirju, sam ali s prijatelji. Vsaka svinja šteje za vso skupnost. Doseži {0} svinj, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Lovi Halloween Feral Hogs v katerem koli revirju, sam ali s prijatelji. Vsaka svinja šteje za vso skupnost. Doseži {0} svinj, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Cilj skupnosti</value></data>
-  <data name="Events.CommunityLine" xml:space="preserve"><value>Skupnost: {0} svinj - še {1} do naslednje ravni</value></data>
+  <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Skupnost: {0} svinj · še {1} do naslednje ravni</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Vse nagrade so dosežene! Podelijo se ob koncu dogodka.</value></data>
-  <data name="Events.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} svinj, skupaj +{2} em$, svetilka</value></data>
+  <data name="Events.halloween.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} svinj, {2} em$, svetilka</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>doseženo</value></data>
-  <data name="Events.TierReplaced" xml:space="preserve"><value>svetilka se ne podeli: dosežena je višja raven</value></data>
-  <data name="Events.Bring" xml:space="preserve"><value>Ulovi čim več svinj!</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} svinj - še {1} do kvalifikacije</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} svinj · še {1} do kvalifikacije</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Kvalificiran za nagrade skupnosti!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Lestvica</value></data>
   <data name="Events.YourRank" xml:space="preserve"><value>Tvoje mesto: {0}</value></data>
   <data name="Events.NoRank" xml:space="preserve"><value>Še nisi na lestvici.</value></data>
+  <data name="Events.Competitions" xml:space="preserve"><value>Tekmovanja</value></data>
+  <data name="Events.CompEnds" xml:space="preserve"><value>Konča se {0}</value></data>
+  <data name="Events.CompStarts" xml:space="preserve"><value>Začne se {0}</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>Tvoje mesto: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Misije</value></data>
-  <data name="Events.Hogs" xml:space="preserve"><value>{0} svinj</value></data>
+  <data name="Events.halloween.Count" xml:space="preserve"><value>{0} svinj</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Lovi živali dogodka v katerem koli njegovem revirju, sam ali s prijatelji. Vsak ulov šteje za vso skupnost. Doseži {0} ulovov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
+  <data name="Events.CommunityLine" xml:space="preserve"><value>Skupnost: {0} ulovov · še {1} do naslednje ravni</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} ulovov · še {1} do kvalifikacije</value></data>
+  <data name="Events.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} ulovov, {2} em$, trofeja</value></data>
+  <data name="Events.TierReplaced" xml:space="preserve"><value>nagrada se ne podeli: dosežena je višja raven</value></data>
+  <data name="Events.Count" xml:space="preserve"><value>{0} ulovov</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Poišči darila!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Na vsakem zemljevidu ležijo darila. Poberi enega in plača takoj, glede na barvo.</value></data>
+  <data name="Events.PresentsLine" xml:space="preserve"><value>Skupnost: najdenih {0} daril · še {1} do naslednjega darila</value></data>
+  <data name="Events.PresentsAll" xml:space="preserve"><value>Vsa darila so odklenjena!</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Tvoja darila: {0} od {1} · še {2}, da boš deležen daril</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Tvoja darila: {0} · deležen si vsakega darila, ki ga skupnost odklene!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Odklenjena darila se med lovom dodajo v tvoj inventar; igra prikaže sporočilo, ko eno prispe.</value></data>
+  <data name="Events.GiftLocked" xml:space="preserve"><value>Zaklenjeno</value></data>
+  <data name="Events.GiftNext" xml:space="preserve"><value>Naslednje</value></data>
+  <data name="Events.GiftUnlocked" xml:space="preserve"><value>Odklenjeno</value></data>
+  <data name="Events.GiftReceived" xml:space="preserve"><value>Prejeto</value></data>
+  <data name="Events.PresentsGifts" xml:space="preserve"><value>Vsak lovec s {0} lastnimi darili prejme vsako darilo, ki ga skupnost odklene.</value></data>
+  <data name="Events.Left" xml:space="preserve"><value>Še {0}</value></data>
+  <data name="Events.LastDay" xml:space="preserve"><value>Zadnji dan: konča se {0}</value></data>
+  <data name="Events.Where" xml:space="preserve"><value>Kje: {0}</value></data>
+  <data name="Events.AnimalsTitle" xml:space="preserve"><value>Božične živali</value></data>
+  <data name="Events.Animal.reindeer" xml:space="preserve"><value>Božični severni jelen</value></data>
+  <data name="Events.Animal.clarice" xml:space="preserve"><value>Clarice</value></data>
+  <data name="Events.Animal.fox-hearth" xml:space="preserve"><value>Božična lisica: Ognjišče</value></data>
+  <data name="Events.Animal.fox-evergreen" xml:space="preserve"><value>Božična lisica: Zimzelen</value></data>
+  <data name="Events.Animal.fox-solstice" xml:space="preserve"><value>Božična lisica: Solsticij</value></data>
+  <data name="Events.Animal.yule-cat" xml:space="preserve"><value>Božična mačka</value></data>
+  <data name="Events.Animal.moose" xml:space="preserve"><value>Božični los</value></data>
+  <data name="Events.Animal.moose-rime" xml:space="preserve"><value>Božični los: Ivje</value></data>
+  <data name="Events.Animal.roe" xml:space="preserve"><value>Božična srna</value></data>
+  <data name="Events.Animal.roe-snowy-spruce" xml:space="preserve"><value>Božična srna: Zasnežena smreka</value></data>
+  <data name="Events.Rarity.female_reindeer" xml:space="preserve"><value>Približno {0} % samic severnega jelena</value></data>
+  <data name="Events.Rarity.red_fox" xml:space="preserve"><value>Približno {0} % rdečih lisic</value></data>
+  <data name="Events.Rarity.lynx" xml:space="preserve"><value>Približno {0} % risov</value></data>
+  <data name="Events.Rarity.moose" xml:space="preserve"><value>Približno {0} % losov</value></data>
+  <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Približno {0} % srnjakov</value></data>
+  <data name="Events.When" xml:space="preserve"><value>Lov se lahko začne med {0} in {1}.</value></data>
+  <data name="Events.WhenAt" xml:space="preserve"><value>Lov se začne ob {0}.</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Vsak dan nova dnevna misija. Medtem ko traja božič, je vsaka dnevna misija božična, v Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Opravi dnevno misijo v 10 dneh med dogodkom in prejmi trofejo »Christmas 2026 Daily«.</value></data>
+  <data name="Events.Colour.Red" xml:space="preserve"><value>Rdeče</value></data>
+  <data name="Events.Colour.Green" xml:space="preserve"><value>Zeleno</value></data>
+  <data name="Events.Colour.Blue" xml:space="preserve"><value>Modro</value></data>
+  <data name="Events.Colour.Silver" xml:space="preserve"><value>Srebrno</value></data>
+  <data name="Events.Colour.Purple" xml:space="preserve"><value>Vijolično</value></data>
+  <data name="Events.Colour.Golden" xml:space="preserve"><value>Zlato</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Lovi Christmas Reindeer v revirju Hemmeldal, sam ali s prijatelji. Vsak severni jelen šteje za vso skupnost. Doseži {0} severnih jelenov, da se kvalificiraš za nagrade skupnosti, ki se podelijo ob koncu dogodka.</value></data>
+  <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Skupnost: {0} severnih jelenov · še {1} do naslednje ravni</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>Tvoj rezultat: {0} severnih jelenov · še {1} do kvalifikacije</value></data>
+  <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} severnih jelenov, {2} em$, trofeja</value></data>
+  <data name="Events.christmas.Count" xml:space="preserve"><value>{0} severnih jelenov</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Predmeti dogodka v trgovini</value></data>
-  <data name="Events.Ammo" xml:space="preserve"><value>V revirjih dogodka so živali obsedene: napadajo vas, običajno strelivo pa jih le oprasne. Uporabite srebrno strelivo dogodka. Tam en sam zadetek z drugim strelivom naredi uplenitev neetično (diskvalificirano), tudi če jo srebro dokonča, in to velja za vse obsedene živali, tudi za malo divjad. Kojot in črnorepi jelen v kožuhu dogodka štejeta prav tako za obsedena: nista bolj žilava, vendar je nanju dovoljeno le srebro.</value></data>
   <data name="Events.AmmoOff" xml:space="preserve"><value>Če želite loviti običajne živali, izklopite »Igraj sezonske dogodke«; to velja od vašega naslednjega lova. V skupinskem lovu velja nastavitev gostitelja.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Dogodek poteka: {0}, v: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>vseh revirjih</value></data>
@@ -503,12 +555,15 @@
   <data name="Comp.Prizes" xml:space="preserve"><value>Nagrade</value></data>
   <data name="Comp.Trophy" xml:space="preserve"><value>Trofeja</value></data>
   <data name="Comp.PrizeEmsTrophy" xml:space="preserve"><value>{0} em$ in trofeja</value></data>
+  <data name="Comp.PrizeEmsGms" xml:space="preserve"><value>{0} em$ in {1} gm$</value></data>
+  <data name="Comp.PrizeEmsGmsTrophy" xml:space="preserve"><value>{0} em$, {1} gm$ in trofeja</value></data>
   <data name="Comp.PrizeGmsTrophy" xml:space="preserve"><value>{0} gm$ in trofeja</value></data>
   <data name="Comp.PrizeEms" xml:space="preserve"><value>{0} em$</value></data>
   <data name="Comp.PrizeGms" xml:space="preserve"><value>{0} gm$</value></data>
   <data name="Comp.Rules" xml:space="preserve"><value>Pravila in pogoji</value></data>
   <data name="Comp.Species" xml:space="preserve"><value>Živali: {0}</value></data>
   <data name="Comp.Reserves" xml:space="preserve"><value>Rezervati: {0}</value></data>
+  <data name="Comp.Variant" xml:space="preserve"><value>samo različica dogodka</value></data>
   <data name="Comp.Description" xml:space="preserve"><value>Opis</value></data>
   <data name="Comp.Weapons" xml:space="preserve"><value>Orožje</value></data>
   <data name="Comp.Scoring" xml:space="preserve"><value>Točkovanje</value></data>
@@ -519,6 +574,46 @@
   <data name="Comp.Player" xml:space="preserve"><value>Igralec</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Rezultat</value></data>
   <data name="Comp.NoResults" xml:space="preserve"><value>Ni rezultatov za prikaz</value></data>
+  <data name="Comp.Current" xml:space="preserve"><value>Potekajoča in prihajajoča tekmovanja</value></data>
+  <data name="Comp.NoneYet" xml:space="preserve"><value>Tekmovanj še ni.</value></data>
+  <data name="Comp.OpenEntry" xml:space="preserve"><value>Neomejeno sodelovanje: vsak ulov, ki ustreza pravilom, se šteje sam.</value></data>
+  <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Odprto sodelovanje</value></data>
+  <data name="Comp.NonePrevious" xml:space="preserve"><value>Nobeno tekmovanje se še ni končalo.</value></data>
+  <data name="Comp.NotRanked" xml:space="preserve"><value>Brez uvrstitve</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Še nimaš uvrstitve. Ulov, ki ustreza pravilom, te uvrsti na lestvico.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Nisi sodeloval.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Si na odru za zmagovalce.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Končal si na odru za zmagovalce.</value></data>
+  <data name="Comp.PodiumAt" xml:space="preserve"><value>Oder za zmagovalce se začne pri {0} (3. mesto).</value></data>
+  <data name="Comp.BoardEmpty" xml:space="preserve"><value>Nihče še nima rezultata. Prvi ulov, ki ustreza pravilom, osvoji prvo mesto.</value></data>
+  <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Nihče ni sodeloval.</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Ti</value></data>
+  <data name="Comp.ShowMine" xml:space="preserve"><value>Pokaži moje mesto ({0})</value></data>
+  <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Prihajajoče</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>Tvoj rezultat</value></data>
+  <data name="Comp.ResultLowest" xml:space="preserve"><value>Rezultat (zmaga najnižji)</value></data>
+  <data name="Comp.When" xml:space="preserve"><value>Datum</value></data>
+  <data name="Comp.Any" xml:space="preserve"><value>Poljubno</value></data>
+  <data name="Comp.Coats" xml:space="preserve"><value>Dlaka: {0}</value></data>
+  <data name="Comp.Gender" xml:space="preserve"><value>Spol: {0}</value></data>
+  <data name="Comp.Male" xml:space="preserve"><value>Samec</value></data>
+  <data name="Comp.Female" xml:space="preserve"><value>Samica</value></data>
+  <data name="Comp.WeaponsAny" xml:space="preserve"><value>Poljubno orožje</value></data>
+  <data name="Comp.WeaponsOnly" xml:space="preserve"><value>Samo: {0}.</value></data>
+  <data name="Comp.WeaponsNot" xml:space="preserve"><value>Ni dovoljeno: {0}.</value></data>
+  <data name="Comp.Weapon.bow" xml:space="preserve"><value>loki</value></data>
+  <data name="Comp.Weapon.crossbow" xml:space="preserve"><value>samostreli</value></data>
+  <data name="Comp.Weapon.rifle" xml:space="preserve"><value>puške</value></data>
+  <data name="Comp.Weapon.shotgun" xml:space="preserve"><value>šibrenice</value></data>
+  <data name="Comp.Weapon.handgun" xml:space="preserve"><value>pištole</value></data>
+  <data name="Comp.Weapon.muzzleloader" xml:space="preserve"><value>kapsulne puške</value></data>
+  <data name="Comp.Scoring.score.highest" xml:space="preserve"><value>Najvišji rezultat</value></data>
+  <data name="Comp.Scoring.score.lowest" xml:space="preserve"><value>Najnižji rezultat</value></data>
+  <data name="Comp.Scoring.weight.highest" xml:space="preserve"><value>Najtežja žival</value></data>
+  <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Najlažja žival</value></data>
+  <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Najdaljši strel</value></data>
+  <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Najbližji strel</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>Vsota tvojih {0} najboljših ulovov.</value></data>
   <data name="League.Title" xml:space="preserve"><value>SKUPNOSTNA LIGA</value></data>
   <data name="League.P1" xml:space="preserve"><value>Dobrodošli v skupnostni ligi Hunter Resurgence, ki bo nadomestila naš dosedanji format vikend tekmovanj.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Vsak petek lovi drugo žival v določenem rezervatu (živali, uplenjene zunaj tega rezervata, se ne štejejo). Za oddajo rezultata imaš cel teden in 7 poskusov. Tekmovanje aktiviraš in deaktiviraš kot običajno. V tednu, ko se lovi določena žival, so vsa redna tekmovanja, namenjena tej živali, ustavljena. In ja, akcije zdaj trajajo cel teden. Nagrade posameznega ligaškega tekmovanja bodo enake nagradam vikend tekmovanj, ki jih nadomeščajo.</value></data>
@@ -2254,6 +2349,16 @@
   <data name="Legacy.Refused" xml:space="preserve"><value>Ni odstranjeno (okno sistema Windows je bilo zavrnjeno): {0}. Ne počne več ničesar: igra teh imen ne uporablja več, overitelj potrdil pa ne more ničesar podpisati (njegov ključ je bil ob nastanku uničen) in velja le za stara imena strežnikov igre. Pozneje ga lahko odstranite v Nastavitvah.</value></data>
   <data name="Launch.NoDirect" xml:space="preserve"><value>Strežnik skupnosti še ni pripravljen za ta launcher, zato se igra ne more zagnati. Poskusite znova pozneje.</value></data>
   <data name="Launch.TooOld" xml:space="preserve"><value>Vaš launcher je prestar: prenesite novega.</value></data>
+  <data name="Update.Checking" xml:space="preserve"><value>Iskanje novejšega zaganjalnika…</value></data>
+  <data name="Update.Progress" xml:space="preserve"><value>Posodabljanje zaganjalnika… {0} %</value></data>
+  <data name="Update.Ready" xml:space="preserve"><value>Novi zaganjalnik je prenesen.</value></data>
+  <data name="Update.RestartNow" xml:space="preserve"><value>Znova zaženi zdaj</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zaprite jo in znova pritisnite Igraj.</value></data>
+  <data name="Update.Failed" xml:space="preserve"><value>Zaganjalnik ni mogel preveriti posodobitve: {0}</value></data>
+  <data name="Update.None" xml:space="preserve"><value>Novejši zaganjalnik še ni bil najden.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik ne more posodobiti. Zaprite jo in znova pritisnite Igraj.</value></data>
+  <data name="Update.DownloadFailed" xml:space="preserve"><value>Posodobitve zaganjalnika ni bilo mogoče prenesti: {0}</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik zdaj ne more znova zagnati. Zaprite jo in znova pritisnite Znova zaženi zdaj.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopija igre ni podprta: njena izvršljiva datoteka ni tista, ki jo launcher pozna. Preverite datoteke igre v Steamu in jo znova zaženite.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Igra se ni mogla povezati s strežnikom skupnosti, čeprav strežnik launcherju odgovarja.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>NAGRADE</value></data>
@@ -2280,13 +2385,74 @@
   <data name="Card.Place.top-band" xml:space="preserve"><value>Pas zgoraj</value></data>
   <data name="Card.Place.bottom-band" xml:space="preserve"><value>Pas spodaj</value></data>
   <data name="Card.Size" xml:space="preserve"><value>Velikost besedila</value></data>
-  <data name="Card.Size.small" xml:space="preserve"><value>Majhna</value></data>
-  <data name="Card.Size.large" xml:space="preserve"><value>Velika</value></data>
   <data name="Card.Bg" xml:space="preserve"><value>Barva ozadja</value></data>
   <data name="Card.Fg" xml:space="preserve"><value>Barva besedila</value></data>
   <data name="Card.Accent" xml:space="preserve"><value>Barva poudarka</value></data>
   <data name="Card.Opacity" xml:space="preserve"><value>Prekrivnost ozadja</value></data>
   <data name="Card.Mark" xml:space="preserve"><value>Pokaži znak strežnika</value></data>
+  <data name="Card.TrophyFeed" xml:space="preserve"><value>Objavi moje fotografije trofej na Discordu</value></data>
   <data name="Card.Reset" xml:space="preserve"><value>Ponastavi na privzeto</value></data>
+  <data name="Card.Group.Position" xml:space="preserve"><value>Položaj in postavitev</value></data>
+  <data name="Card.Group.Text" xml:space="preserve"><value>Besedilo</value></data>
+  <data name="Card.Group.Colours" xml:space="preserve"><value>Barve</value></data>
+  <data name="Card.Labels" xml:space="preserve"><value>Pokaži oznako za</value></data>
+  <data name="Card.AccentOn" xml:space="preserve"><value>Poudarjena barva pri</value></data>
+  <data name="Card.Place.custom" xml:space="preserve"><value>Po meri</value></data>
+  <data name="Card.Layout" xml:space="preserve"><value>Postavitev</value></data>
+  <data name="Card.Layout.column" xml:space="preserve"><value>Stolpec</value></data>
+  <data name="Card.Layout.lines" xml:space="preserve"><value>Več vrstic</value></data>
+  <data name="Card.Layout.line" xml:space="preserve"><value>Ena vrstica</value></data>
+  <data name="Card.Gap" xml:space="preserve"><value>Razmik med elementi</value></data>
+  <data name="Card.Pad" xml:space="preserve"><value>Notranji odmik</value></data>
+  <data name="Card.Radius" xml:space="preserve"><value>Zaobljeni vogali</value></data>
+  <data name="Card.Shadow" xml:space="preserve"><value>Senca besedila</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Kartico povlecite po sliki ali jo premikajte s smernimi tipkami.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kartice ni bilo mogoče shraniti ali prenesti. Poskusi znova.</value></data>
+  <data name="Events.AllChances" xml:space="preserve"><value>Vse možnosti</value></data>
+  <data name="Events.AllComps" xml:space="preserve"><value>Vseh {0} tekmovanj</value></data>
+  <data name="Events.AllMaps" xml:space="preserve"><value>Vsi zemljevidi</value></data>
+  <data name="Events.AllObjectives" xml:space="preserve"><value>Vseh {0} ciljev</value></data>
+  <data name="Events.AnimalsLede" xml:space="preserve"><value>Posebne živali živijo na zemljevidih dogodka. Možnost velja za živali te vrste.</value></data>
+  <data name="Events.CompWhole" xml:space="preserve"><value>Cel dogodek</value></data>
+  <data name="Events.GiftAt" xml:space="preserve"><value>Tudi skupnostno darilo pri {0} darilih</value></data>
+  <data name="Events.GiftsTitle" xml:space="preserve"><value>Darila skupnosti</value></data>
+  <data name="Events.HideDone" xml:space="preserve"><value>{0} opravljenih ciljev · skrij</value></data>
+  <data name="Events.ShowDone" xml:space="preserve"><value>{0} opravljenih ciljev · pokaži</value></data>
+  <data name="Events.HighestOnly" xml:space="preserve"><value>Izplača se le najvišja dosežena stopnja, ne vsota stopenj.</value></data>
+  <data name="Events.LiveComps" xml:space="preserve"><value>Tekmovanja v teku</value></data>
+  <data name="Events.MissionNo" xml:space="preserve"><value>Naloga {0}</value></data>
+  <data name="Events.MyCampaign" xml:space="preserve"><value>Kampanja</value></data>
+  <data name="Events.MyEvent" xml:space="preserve"><value>Moj dogodek</value></data>
+  <data name="Events.MyNone" xml:space="preserve"><value>še ni</value></data>
+  <data name="Events.christmas.MyCount" xml:space="preserve"><value>Severni jeleni</value></data>
+  <data name="Events.halloween.MyCount" xml:space="preserve"><value>Svinje</value></data>
+  <data name="Events.MyCount" xml:space="preserve"><value>Ulovi</value></data>
+  <data name="Events.DailyDays" xml:space="preserve"><value>{0} od {1} dni</value></data>
+  <data name="Events.MyQualified" xml:space="preserve"><value>kvalificiran</value></data>
+  <data name="Events.CompEndsIn" xml:space="preserve"><value>Konča se čez {0}</value></data>
+  <data name="Events.CoatChance" xml:space="preserve"><value>Najredkejša – {0}: {1} %</value></data>
+  <data name="Events.TopThree" xml:space="preserve"><value>Prvi trije</value></data>
+  <data name="Events.MyPresents" xml:space="preserve"><value>Darila</value></data>
+  <data name="Events.MyReward" xml:space="preserve"><value>Nagrada zdaj</value></data>
+  <data name="Events.Of" xml:space="preserve"><value>{0} od {1}</value></data>
+  <data name="Events.OpenStore" xml:space="preserve"><value>Odpri v trgovini</value></data>
+  <data name="Events.RewardItems" xml:space="preserve"><value>predmeti</value></data>
+  <data name="Events.RewardNow" xml:space="preserve"><value>Nagrada zdaj: {0} em$ · samo najvišja stopnja</value></data>
+  <data name="Events.RewardNowShort" xml:space="preserve"><value>Nagrada zdaj: {0} em$</value></data>
+  <data name="Events.Setting" xml:space="preserve"><value>Nastavitev</value></data>
+  <data name="Events.StoreLede" xml:space="preserve"><value>Predmeti dogodka, dokler traja.</value></data>
+  <data name="Events.TabAnimals" xml:space="preserve"><value>Živali</value></data>
+  <data name="Events.TabCampaign" xml:space="preserve"><value>Kampanja in darila</value></data>
+  <data name="Events.TabOverview" xml:space="preserve"><value>Pregled</value></data>
+  <data name="Events.TabStore" xml:space="preserve"><value>Trgovina</value></data>
+  <data name="Events.ToNext" xml:space="preserve"><value>{0} do naslednje stopnje</value></data>
+  <data name="Events.WhereTitle" xml:space="preserve"><value>Kje loviti</value></data>
+  <data name="Events.Coat.midnight" xml:space="preserve"><value>Polnoč</value></data>
+  <data name="Events.Coat.nordic" xml:space="preserve"><value>Nordijski</value></data>
+  <data name="Events.Coat.frost" xml:space="preserve"><value>Slana</value></data>
+  <data name="Events.Coat.royal" xml:space="preserve"><value>Kraljevski</value></data>
+  <data name="Events.Coat.common" xml:space="preserve"><value>Navaden</value></data>
+  <data name="Events.Coat.clarice" xml:space="preserve"><value>Dlaka Clarice</value></data>
+  <data name="Events.Replaces.moose" xml:space="preserve"><value>Nadomesti vse losose na svojih zemljevidih</value></data>
+  <data name="Events.Replaces.roe" xml:space="preserve"><value>Nadomesti vse srnjake na svojih zemljevidih</value></data>
 </root>

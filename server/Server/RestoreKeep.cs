@@ -1,4 +1,4 @@
-// What a restore keeps of the store purchases made here (#1473, docs/server.md#what-a-restore-keeps) and the repair of the restores made before it (`admin restore-repair`).
+// What a restore keeps of the store purchases made here (#1473, docs/server/restore.md#what-a-restore-keeps) and the repair of the restores made before it (`admin restore-repair`).
 using System.Text.Json.Nodes;
 
 namespace Resurgence.Server;

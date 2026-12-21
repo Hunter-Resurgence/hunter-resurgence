@@ -827,7 +827,7 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         var edits = 0;
         void Write(string json)
         {
-            File.WriteAllText(file, json);
+            File.WriteAllText(file, SettingsJson(json));
             File.SetLastWriteTimeUtc(file, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
         }
         var watch = new GmBonusWatch(state, file, null) { Log = Say };
@@ -857,14 +857,14 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         }
         var lines = Lines();
         Assert.Equal(9, lines.Length);
-        Assert.All(lines, l => Assert.StartsWith("bug_bounty: not applied, the bug bounty settings in force stay: ", l));
+        Assert.All(lines, l => Assert.Matches("^(settings: not applied, every setting in force stays: bug_bounty|bug_bounty: not applied, the bug bounty settings in force stay: )", l));  // the file's check refuses the file, the catalogue's the block alone
         Assert.Contains(lines, l => l.Contains("bug_bounty.weekly_cap: unknown"));
         Assert.Contains(lines, l => l.Contains("item 99999 is not in the catalogue"));
         Assert.True(state.PayBountyByHand(601, "alice", "P3", null, apply: false).Done);  // the block in force still pays
         Assert.Equal("P3", state.BugBounty!.KeyOf("p3"));
 
         lock (log) log.Clear();
-        Write("""{"max_body_bytes": 5}""");  // the block removed: off
+        Write("""{"rename_cooldown_days": 30}""");  // the block removed: off
         watch.Check();
         Assert.Null(state.BugBounty);
         Assert.Equal($"bug_bounty: off, read from {file}", Assert.Single(Lines()));
@@ -879,7 +879,7 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         string[] messages = [];
         foreach (var bad in new[] { Config(extra: ", \"nope\": 1"), Config(levels: """{"P3": {"gm": -1}}"""), Config().Replace(Repo, "x"), Config().Replace(Forum, "1"), Config(levels: """{"P3": {"items": [{"id": 99999, "count": 1}]}}"""), Config().Replace($"[\"{Closer}\"", "[1") })
         {
-            File.WriteAllText(file, $$"""{"bug_bounty": {{bad}}}""");
+            File.WriteAllText(file, SettingsJson($$"""{"bug_bounty": {{bad}}}"""));
             File.SetLastWriteTimeUtc(file, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
             watch.Check();
             try { BugBountyConfig.Parse(JsonNode.Parse(bad)); }

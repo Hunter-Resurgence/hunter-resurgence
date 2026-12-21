@@ -74,6 +74,8 @@ public static class ServerAccountApi
     public const string Settings = "/account/settings";
     /// <summary>GET with the cookie: 200 the player's harvest card, <see cref="HarvestCardSettings"/> (camelCase JSON; the default card until one is saved); POST with <c>X-Requested-With</c> and the form <c>card=</c> the settings as JSON (400 for anything else than the exact shape), or <c>reset=1</c>: stores or clears it, 200 like the GET.</summary>
     public const string HarvestCard = "/account/harvest-card";
+    /// <summary>GET with the cookie: 200 <c>{"post": true}</c>, whether the player's notable trophy shots are posted to Discord (true until turned off); POST with <c>X-Requested-With</c> and the form <c>post=1</c> or <c>post=0</c>: stores it, 200 like the GET.</summary>
+    public const string TrophyFeed = "/account/trophy-feed";
     /// <summary>GET with the cookie: 200 <see cref="ServerNameChange"/>; POST with <c>X-Requested-With</c> and the form <c>handle</c> (and <c>check=1</c> to only check it): 200 <see cref="ServerRename"/>, 400 <c>invalid</c>, or 409 with the reason in <c>status</c> (<c>same</c>, <c>taken</c>, <c>cooldown</c> with <c>until</c>, <c>hunt</c>, <c>banned</c>, <c>claim</c>), or 429 past 60 checks or renames an hour.</summary>
     public const string Rename = "/account/rename";
     /// <summary>POST with <c>X-Requested-With</c>: 200 <see cref="ServerDiscordInvite"/>, <c>First</c> true only the first time for the account.</summary>
@@ -113,10 +115,10 @@ public static class ServerAccountApi
     /// <summary>The reader's language, as the server takes it (<c>de</c>, <c>pt-BR</c>); empty without a culture.</summary>
     public static string Language => System.Globalization.CultureInfo.CurrentUICulture.Name;
 
-    /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the item names, variants and descriptions of
+    /// <summary>The path of a page whose texts the server translates (the mission pages <see cref="Missions"/>, <see cref="DailyMissions"/>, <see cref="EventPanel"/>; the competitions <see cref="ServerCompetitionsApi.List"/> and <see cref="ServerCompetitionsApi.One"/> and a hunter's trophies; the item names, variants and descriptions of
     /// <see cref="Inventory"/>, <see cref="ServerCatalogApi.Store"/> and <see cref="ServerCatalogApi.Item"/>) with <c>?lang=</c> the reader's <see cref="Language"/>, as the news feed gets it (the server falls back to English
-    /// where it has no text); the path as it is without a culture.</summary>
-    public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}?lang={Uri.EscapeDataString(language)}" : path;
+    /// where it has no text); the path as it is without a culture. A path with a query gets <c>&amp;lang=</c>.</summary>
+    public static string InLanguage(string path) => Language is { Length: > 0 } language ? $"{path}{(path.Contains('?') ? '&' : '?')}lang={Uri.EscapeDataString(language)}" : path;
 }
 
 /// <summary>A conversation of <see cref="ServerAccountApi.Messages"/>: <c>Ts</c> is unix seconds, <c>Profile</c> whether the partner has a profile to link to (the server's notices have none; a server that does not say has one), <c>Blocked</c> whether the player blocked the partner, <c>Key</c> what the other calls take for it (the handle, but <c>@notice</c> for the server's notices: a player may have the notice sender's name); a server that does not say has the handle.</summary>
@@ -164,8 +166,30 @@ public sealed record CampaignBoard(int? Rank, CampaignRow[] Rows);
 /// <summary>The hog campaign of an event: <c>Qualify</c> hogs make a hunter qualify, <c>Own</c> are the player's, <c>Community</c> all hunters'.</summary>
 public sealed record EventCampaign(int Qualify, int Own, bool Qualified, int Community, CampaignTier[] Tiers, CampaignBoard Leaderboard, DateTimeOffset Ends);
 
-/// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c> is null for an event without one.</summary>
-public sealed record ServerEventPanel(string? Name, string? Title, long Start, long End, ServerEventMission[]? Missions, ServerEventItem[]? Items, EventCampaign? Campaign = null, string? Banner = null, string? Background = null);
+public sealed record PresentItem(int Id, string Name);
+
+/// <summary>What a present of one colour pays: <c>Gm</c> gm$ and <c>Em</c> em$ (0: none).</summary>
+public sealed record PresentType(string Colour, int Gm, int Em);
+
+/// <summary>A gift of the community: <c>Min</c> presents found by all hunters open it, <c>Reached</c> says they have, <c>Given</c> that the player has had it.</summary>
+public sealed record PresentTier(int Level, int Min, bool Reached, bool Given, PresentItem[] Items);
+
+/// <summary>The presents of an event: <c>Qualify</c> presents of the player's own share him in the community's gifts, <c>Own</c> are his, <c>Community</c> all hunters'; every pickup counts. <c>Reserves</c> are the reserves the presents lie on (empty: every reserve; null: the server does not say).</summary>
+public sealed record EventPresents(int Qualify, int Own, bool Qualified, int Community, PresentType[] Types, PresentTier[] Tiers, int[]? Reserves = null);
+
+/// <summary>How rare an event animal is: about 1 in <c>OneIn</c> of <c>Of</c> (a word the window has a text for: <c>female_reindeer</c>, <c>red_fox</c>, <c>lynx</c>, <c>moose</c>, <c>roe_buck</c>).</summary>
+public sealed record EventRarity([property: System.Text.Json.Serialization.JsonPropertyName("one_in")] int OneIn, string Of);
+
+/// <summary>A card of the event's animals block: <c>Key</c> names its picture slot (<c>event-christmas-animal-&lt;key&gt;</c>) and its name, <c>Reserves</c> are the game's reserve numbers (null or empty: every reserve), <c>Rarity</c> is null for an animal that is not rare.</summary>
+public sealed record EventAnimal(string Key, int Species, int? Coat, int[]? Reserves, EventRarity? Rarity, EventCoat[]? Coats = null);
+
+/// <summary>A coat of an event animal and the share of that animal's kind that has it, in percent (<c>Key</c> names its text, <c>Events.Coat.&lt;key&gt;</c>).</summary>
+public sealed record EventCoat(string Key, double Percent);
+
+/// <summary><see cref="ServerAccountApi.EventPanel"/>: <c>Start</c> and <c>End</c> are unix seconds; <c>Name</c> is null when there is no panel; <c>Banner</c> and <c>Background</c> are picture slot names; <c>Campaign</c>, <c>Presents</c> and <c>Animals</c> are null for an event without one.</summary>
+public sealed record ServerEventPanel(string? Name, string? Title, long Start, long End, ServerEventMission[]? Missions, ServerEventItem[]? Items, EventCampaign? Campaign = null, string? Banner = null, string? Background = null,
+    EventPresents? Presents = null, ServerEventCompetition[]? Competitions = null, EventAnimal[]? Animals = null, EventDaily? Daily = null,
+    [property: System.Text.Json.Serialization.JsonPropertyName("ended_competitions")] ServerEventCompetition[]? EndedCompetitions = null);
 /// <summary>An item of <see cref="ServerAccountApi.Inventory"/>: <c>Guid</c> names the copy; <c>Units</c> is null for an item that is not counted; <c>Category</c> and <c>CategoryName</c> are the store's sub-category, "" for none; <c>Slot</c> is above 0 when <c>Equipped</c>; <c>Expires</c> is unix seconds, 0 for an unlimited license, null for none;
 /// <c>Sell</c> is what selling the copy back pays now, null when it cannot be sold.</summary>
 public sealed record ServerInventoryItem(int Id, string Name, string Variant, string Category, string CategoryName, int? Units, int Slot, bool Equipped, long? Expires = null, long Guid = 0, ServerSellOffer? Sell = null);

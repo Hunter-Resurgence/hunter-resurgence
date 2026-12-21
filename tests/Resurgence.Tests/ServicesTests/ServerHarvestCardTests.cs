@@ -24,7 +24,7 @@ public class ServerHarvestCardTests
 
     static HttpResponseMessage Json(HttpStatusCode code, string body) => new(code) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
 
-    const string Saved = """{"fields":["date","species"],"place":"top-band","colors":{"bg":"#102030","fg":"#ffffff","accent":"#ff8800"},"opacity":0.25,"size":"large","mark":false}""";
+    const string Saved = """{"fields":["date","species"],"place":"band","x":0,"y":1,"layout":"lines","colors":{"bg":"#102030","fg":"#ffffff","accent":"#ff8800"},"opacity":0.25,"size":0.025,"gap":0.5,"pad":0.8,"radius":0.5,"shadow":true,"bare":["date"],"accented":["species","date"],"mark":false}""";
 
     [Fact]
     public async Task TheCardIsReadFromTheServerAndTheDefaultWithoutASessionOrAnAnswer()
@@ -32,7 +32,10 @@ public class ServerHarvestCardTests
         var fake = new Fake(_ => Json(HttpStatusCode.OK, Saved));
         var card = await Make(fake).HarvestCardAsync();
         Assert.Equal(["date", "species"], card.Fields);
-        Assert.Equal(("top-band", "#ff8800", 0.25, "large", false), (card.Place, card.Colors.Accent, card.Opacity, card.Size, card.Mark));
+        Assert.Equal(("band", "#ff8800", 0.25, 0.025, false), (card.Place, card.Colors.Accent, card.Opacity, card.Size, card.Mark));
+        Assert.Equal(("lines", 0.5, 0.8, 0.5, true), (card.Layout, card.Gap, card.Pad, card.Radius, card.Shadow));
+        Assert.Equal(["date"], card.Bare);
+        Assert.Equal(["species", "date"], card.Accented);
         var (request, _) = Assert.Single(fake.Seen);
         Assert.Equal(("/account/harvest-card", "hr_session=abc"), (request.RequestUri!.AbsolutePath, request.Headers.GetValues("Cookie").Single()));
 
@@ -48,13 +51,16 @@ public class ServerHarvestCardTests
     {
         var fake = new Fake(_ => Json(HttpStatusCode.OK, Saved));
         var service = Make(fake);
-        Assert.True((await service.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "top-band" })).Ok);
+        Assert.True((await service.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "band" })).Ok);
         var (request, body) = fake.Seen[0];
         Assert.Equal((HttpMethod.Post, "/account/harvest-card", "XMLHttpRequest"), (request.Method, request.RequestUri!.AbsolutePath, request.Headers.GetValues("X-Requested-With").Single()));
         var sent = System.Web.HttpUtility.ParseQueryString(body)["card"]!;
         var parsed = System.Text.Json.JsonDocument.Parse(sent).RootElement;
-        Assert.Equal(("top-band", "#ffd24a", 0.7, true), (parsed.GetProperty("place").GetString(), parsed.GetProperty("colors").GetProperty("accent").GetString(), parsed.GetProperty("opacity").GetDouble(), parsed.GetProperty("mark").GetBoolean()));
-        Assert.Equal(HarvestCardSettings.FieldKeys.Where(k => k != "weight"), parsed.GetProperty("fields").EnumerateArray().Select(f => f.GetString()));
+        Assert.Equal(("band", "#ffd24a", 0.7, true), (parsed.GetProperty("place").GetString(), parsed.GetProperty("colors").GetProperty("accent").GetString(), parsed.GetProperty("opacity").GetDouble(), parsed.GetProperty("mark").GetBoolean()));
+        Assert.Equal(HarvestCardSettings.Default.Fields, parsed.GetProperty("fields").EnumerateArray().Select(f => f.GetString()));
+        // every setting under the name the server reads (its Parse refuses an unknown key and takes a missing optional one as today's card)
+        Assert.Equal(["accented", "bare", "colors", "fields", "gap", "layout", "mark", "opacity", "pad", "place", "radius", "shadow", "size", "x", "y"], parsed.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal((0.0, 0.0, 0.014, "line"), (parsed.GetProperty("x").GetDouble(), parsed.GetProperty("y").GetDouble(), parsed.GetProperty("size").GetDouble(), parsed.GetProperty("layout").GetString()));
 
         Assert.True((await service.SetHarvestCardAsync(null)).Ok);
         Assert.Equal("reset=1", fake.Seen[1].Body);
@@ -83,7 +89,7 @@ public class ServerHarvestCardTests
     {
         var handler = new Gated();
         var service = Make(handler);
-        var save = service.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "top-band" });
+        var save = service.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "band" });
         await handler.FirstSeen.Task;
         var reset = service.SetHarvestCardAsync(null);
         var read = service.HarvestCardAsync();
@@ -96,7 +102,7 @@ public class ServerHarvestCardTests
         Assert.True((await save).Ok && (await reset).Ok);
         await read;
         Assert.Equal(["POST", "POST", "GET"], handler.Order.Select(o => o.Split(' ')[0]));
-        Assert.Contains("top-band", handler.Order[0]);
+        Assert.Contains("band", handler.Order[0]);
         Assert.Equal("POST reset=1", handler.Order[1]);
     }
 
@@ -106,7 +112,7 @@ public class ServerHarvestCardTests
         var handler = new Gated();
         var cookie = new ServerCookie { Value = "account-a", Host = "site.test" };
         var service = new ServerAccountService(new HttpClient(handler) { BaseAddress = new Uri("http://server.test:8080") }, cookie, new MockAccountService(), NullLogger<ServerAccountService>.Instance);
-        var save = service.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "top-band" });
+        var save = service.SetHarvestCardAsync(HarvestCardSettings.Default with { Place = "band" });
         await handler.FirstSeen.Task;
         var reset = service.SetHarvestCardAsync(null);
         var read = service.HarvestCardAsync();

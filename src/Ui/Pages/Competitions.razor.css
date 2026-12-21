@@ -1,4 +1,4 @@
-.enrolled { margin: 0 0 10px; font-size: var(--fs-h4); line-height: 24px; font-weight: 400; color: var(--text-1); }
+.enrolled, .group { margin: 0 0 10px; font-size: var(--fs-h4); line-height: 24px; font-weight: 400; color: var(--text-1); }
 .filter { margin: 0 0 20px; padding: 8px 10px 4px; background: var(--surface-2); }
 .filter p { margin: 0 0 6px; font-size: 12px; line-height: 14px; color: var(--text-2); }
 .species { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 4px; }
@@ -6,4 +6,5 @@
 .chip small { margin-left: 4px; font-size: 12px; color: var(--text-3); }
 .chip.on { background: var(--surface-1); color: #fff; }
 .chip.off { color: var(--text-3); }
-.none { padding: 10px; text-align: center; background: #d9edf7; color: #31708f; }
+.none { padding: 14px 10px; border-radius: var(--r-3); text-align: center; background: var(--surface-2); color: var(--text-3); }
+.group.ongoing::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 9px; border-radius: 50%; vertical-align: middle; background: var(--success); }

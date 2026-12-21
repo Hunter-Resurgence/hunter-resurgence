@@ -17,6 +17,9 @@ public sealed partial class State
     /// <summary>How many objectives have their rule from the operator's file.</summary>
     public int OverriddenObjectives => overridden.Count;
 
+    /// <summary>The ids of the missions with `finish_all` (#2054), for the start log.</summary>
+    public long[] FinishAllMissions => [.. missions.Values.Where(m => m.FinishAll).Select(m => m.Id).Order()];
+
     // `, N animals` and a radius are bounded: a herd of 0 never exists, one of a thousand would be spawned
     const long MaxHerd = 20, MaxRadius = 5000;
     static readonly Regex NamedNear = new(@"\Anamed animal near \((?<x>-?\d+(?:\.\d+)?), (?<z>-?\d+(?:\.\d+)?)\) m(?:, (?<n>\d+) animals)?(?:, otherwise place (?<p>[A-Z0-9_]+))?\z", RegexOptions.CultureInvariant);
@@ -42,7 +45,7 @@ public sealed partial class State
     // `in the mission: <n> different animals` (<see cref="Describe"/>): the animals of every hunt since the mission was activated
     static readonly Regex InTheMission = new(@"\A(?<n>\d+) different animals\z", RegexOptions.CultureInvariant);
 
-    /// <summary>The file's object of `"<mission id>/<objective id>": "<rule in words>"` entries; `//` comments and trailing commas are allowed, a key twice is not. Not JSON or not an
+    /// <summary>The file's object of `"<mission id>/<objective id>": "<rule in words>"` entries and `"<mission id>": {"finish_all": true}` ones; `//` comments and trailing commas are allowed, a key twice is not. Not JSON or not an
     /// object: the start stops.</summary>
     public static JsonObject ReadMissionRules(string path)
     {
@@ -65,6 +68,13 @@ public sealed partial class State
             try
             {
                 var at = key.Split('/');
+                if (at.Length == 1 && long.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var whole))  // a mission's own setting (#2054): `"<mission id>": {"finish_all": true}`
+                {
+                    if (value is not JsonObject setting || setting.Count != 1 || setting["finish_all"] is not JsonValue flag || !flag.TryGetValue<bool>(out var on))
+                        throw new InvalidDataException("a mission's entry is {\"finish_all\": true|false}");
+                    missions[whole] = (missions.GetValueOrDefault(whole) ?? throw new InvalidDataException($"the catalogue has no mission {whole}")) with { FinishAll = on };
+                    continue;
+                }
                 if (at.Length != 2 || !long.TryParse(at[0], NumberStyles.None, CultureInfo.InvariantCulture, out var mission) || !long.TryParse(at[1], NumberStyles.None, CultureInfo.InvariantCulture, out var objective))
                     throw new InvalidDataException("a key is <mission id>/<objective id>");
                 var m = missions.GetValueOrDefault(mission) ?? throw new InvalidDataException($"the catalogue has no mission {mission}");
@@ -94,7 +104,7 @@ public sealed partial class State
                         Text = stated.Tests is { Length: > 0 } ? stated.Text : title.Text,
                     };
                 }
-                m.Objectives[i] = m.Objectives[i] with { Rule = rule with { Tests = InReserves(rule.Kind, rule.Tests ?? [], m.Reserves), Asks = m.Objectives[i].Rule.Asks } };  // an entry that states no `reserve` keeps the mission's (#975)
+                m.Objectives[i] = m.Objectives[i] with { Rule = rule with { Tests = InReserves(rule.Kind, rule.Tests ?? [], m.Reserves), Asks = m.Objectives[i].Rule.Asks, Mission = true, Solo = m.Objectives[i].Rule.Solo } };  // an entry that states no `reserve` keeps the mission's (#975)
                 if (undone)
                     unordered.Add((mission, objective));
                 overridden.Add((mission, objective));
@@ -148,7 +158,8 @@ public sealed partial class State
             "harvest" => Kind.Harvest,
             "spot" => Kind.Spot,
             "track" => Kind.Track,
-            _ => throw new InvalidDataException($"\"{rest[0]}\" is no kind of rule the file sets: harvest, spot, track or arrive"),
+            "pickup" => Kind.Pickup,
+            _ => throw new InvalidDataException($"\"{rest[0]}\" is no kind of rule the file sets: harvest, spot, track, pickup or arrive"),
         };
         if (rest.Count(p => p is "male" or "female") > 1 || rest.Count(p => p.StartsWith("species: ", StringComparison.Ordinal)) > 1 || rest.Count(p => p == "together") > 1)
             throw new InvalidDataException("a gender, a species or \"together\" is given twice");
@@ -192,15 +203,18 @@ public sealed partial class State
         Check[]? only = kind switch
         {
             Kind.Spot => [Check.Stand, Check.Reserve, Check.Place, Check.Named, Check.Spawn, Check.Species, Check.Coat, Check.NotCoat, Check.Different],
+            Kind.Pickup => [Check.Pickup],
             Kind.Track => [Check.Clue, Check.Reserve, Check.Place, Check.Species, Check.Coat, Check.NotCoat, Check.Different, Check.EachSpecies, Check.Spawn, Check.Within, Check.Each],  // `3 tracks from a <species>` counted over the hunt: `in the hunt: 3`
             _ => null,
         };
-        if (tests.FirstOrDefault(t => only is null ? t.Check is Check.Clue or Check.Different or Check.EachSpecies : !only.Contains(t.Check)) is { } wrong)
+        if (tests.FirstOrDefault(t => only is null ? t.Check is Check.Clue or Check.Different or Check.EachSpecies or Check.Pickup : !only.Contains(t.Check)) is { } wrong)
             throw new InvalidDataException($"a {rest[0]} rule cannot check \"{Describe(wrong)}\"");
         if (tests.Count(t => t.Check == Check.Spawn) > 1 || tests.Any(t => t.Check == Check.Spawn) && tests.Any(t => t.Check == Check.Named))
             throw new InvalidDataException("a rule has one \"spawn\" and no \"named animal\"");
         if (kind == Kind.Track && tests.Count(t => t.Check == Check.Clue) != 1)
             throw new InvalidDataException("a track rule has one clues condition");
+        if (kind == Kind.Pickup && tests.Count(t => t.Check == Check.Pickup) != 1)
+            throw new InvalidDataException("a pickup rule has one presents condition");
         return new Rule(kind, speciesId, gender, ordered, string.Join("; ", parts), [.. tests.OrderBy(t => IsSequence(t.Check))], After: after, Together: rest.Contains("together"));  // a sequence last, as the reader puts it
     }
 
@@ -223,6 +237,7 @@ public sealed partial class State
             _ when EachFootprint.Match(part) is { Success: true } each =>
                 new(Check.EachSpecies, Coordinate(each.Groups["x"].Value), Coordinate(each.Groups["z"].Value),
                     Ids: [.. SpeciesIn(each.Groups["s"].Value)], Count: Whole(each.Groups["r"].Value, 1, MaxRadius, "a radius in metres")),
+            "presents" => PresentsIn(value),
             "weapon" => WeaponsIn(value),
             "ammunition" => new(Check.Ammo, Ids: ItemsIn(value, 3, "ammunition")),
             "not ammunition" => new(Check.NotAmmo, Ids: ItemsIn(value, 3, "ammunition")),

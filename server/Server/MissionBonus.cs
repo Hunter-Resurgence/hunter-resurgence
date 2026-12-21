@@ -9,24 +9,28 @@ public sealed partial class State
 {
     volatile ScheduledBonus[] missionScheduled = [];
 
+    /// <summary>What a mission bonus period multiplies: a catalogue mission (not under `dailies_only`), a daily mission (always), a community mission (only under `community`).</summary>
+    internal enum Pays { Mission, Daily, Community }
+
     /// <summary>The mission reward periods in force, swapped whole; each one is written to the events log (a bonus that is over too: the confirmation of a mission at a start pays by the time of its harvest).</summary>
     public void SetMissionBonuses(IEnumerable<GmBonus> bonuses) => missionScheduled = Schedule(bonuses, "Mission rewards", RewardEvents.MissionBonus, RewardEvents.MissionReward, endedToo: true);
 
     /// <summary>Sets the periods from the settings' `mission_reward_bonus` (Settings.cs); a period with no `from` starts now.</summary>
     public void LoadMissionBonuses(JsonNode? cfg) => SetMissionBonuses(Periods(cfg));
 
-    /// <summary>The multiplier a mission reward has at `now` (1 outside every period; `community`: for a community mission, which the bonus multiplies only when its period says so) and the period's events_log id, from one lookup.</summary>
-    internal (double Multiplier, long? Event) MissionAt(double now, bool community = false)
+    /// <summary>The multiplier a mission reward has at `now` (1 outside every period; by `kind`: a community mission only when its period has `community`, a catalogue mission not when it has `dailies_only`, a daily always) and the period's events_log id, from one lookup.</summary>
+    internal (double Multiplier, long? Event) MissionAt(double now, Pays kind = Pays.Mission)
     {
         var running = Array.Find(missionScheduled, s => s.Bonus.From <= now && now < s.Bonus.Until);
-        return running is null || community && !running.Bonus.Community ? (1, null) : (running.Bonus.Multiplier, running.Event);
+        var applies = running is not null && kind switch { Pays.Community => running.Bonus.Community, Pays.Mission => !running.Bonus.DailiesOnly, _ => true };
+        return applies ? (running!.Bonus.Multiplier, running.Event) : (1, null);
     }
 
     /// <summary>Pays a mission, daily or community reward: `amount` times the bonus running at `at` (Unix seconds), rounded to a whole number, with the base `amount` and the bonus event on its wallet row. Null as <see cref="AddCurrency"/> does,
     /// and when the bonus makes it nothing.</summary>
-    JsonNode? PayMission(Db con, string currency, long amount, string summary, double at, bool community = false)
+    JsonNode? PayMission(Db con, string currency, long amount, string summary, double at, Pays kind = Pays.Mission)
     {
-        var (times, bonus) = MissionAt(at, community);
+        var (times, bonus) = MissionAt(at, kind);
         if (times == 1)
             return AddCurrency(con, currency, amount, summary);
         var paid = Py.RoundInt(amount * times);
@@ -44,9 +48,9 @@ public sealed partial class State
     static double EventTime(Db con, long eventId) => con.Scalar("SELECT ts FROM events WHERE account_id = $a AND id = ?", eventId) is double ts ? ts : 0;
 
     /// <summary>A reward amount as the pages show it at `now`: multiplied by the bonus running, whole, and the mark that says so (` (×2)`; empty outside a period), from one lookup.</summary>
-    (long Amount, string Mark) Boosted(long amount, double now, bool community = false)
+    (long Amount, string Mark) Boosted(long amount, double now, Pays kind = Pays.Mission)
     {
-        var times = MissionAt(now, community).Multiplier;
+        var times = MissionAt(now, kind).Multiplier;
         return times == 1 ? (amount, "") : (Py.RoundInt(amount * times), $" (×{times.ToString(CultureInfo.InvariantCulture)})");
     }
 

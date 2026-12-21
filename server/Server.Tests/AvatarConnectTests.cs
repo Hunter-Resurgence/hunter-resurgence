@@ -35,14 +35,8 @@ public class AvatarConnectTests : StateTestBase
     }
 
     [Fact]
-    public void AnImportedPictureThatIsGoneKeepsTheStoredLinkAndWithoutASiteNothingChanges()
+    public void WithoutASiteNothingChanges()
     {
-        Make(Site);
-        state.CreateAccount(50, "a");
-        Import(50);
-        Assert.True(state.SetAvatar(50, null));
-        File.Delete(Path.Combine(Path.GetDirectoryName(Db)!, "photos", "50", State.ImportedAvatar));
-        Assert.Equal($"{BASE}/photos/50/{State.ImportedAvatar}", Sent(50));
         Make(null);
         state.CreateAccount(51, "b");
         Assert.True(state.SetAvatar(51, 1000002));

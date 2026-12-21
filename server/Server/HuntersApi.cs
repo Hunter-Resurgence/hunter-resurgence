@@ -91,13 +91,13 @@ public static class HuntersApi
             .Produces(200, contentType: "application/json").Produces(404, contentType: "application/json");
 
         group.MapGet("/{handle}/trophies", (string handle, HttpContext ctx) => state.PublicAccount(handle) is { } id
-                ? Json(200, state.PublicTrophies(id, int.TryParse(ctx.Request.Query["page"], out var p) ? p : 1))
+                ? Json(200, state.PublicTrophies(id, int.TryParse(ctx.Request.Query["page"], out var p) ? p : 1, ctx.Request.Query["lang"].FirstOrDefault()))
                 : Json(404, new JsonObject { ["error"] = "not found" }))
             .WithName("HunterTrophies").WithSummary("One page of a hunter's trophies")
             .WithDescription($"`{{page, pages, total, rows: [{{name, date, competitionId, competition, image}}]}}`, {State.TrophiesPageSize} rows a page: the restored competition trophies (`Trophy/list`), "
                              + "the hidden ones left out; `name` is the trophy's name, `date` the day it was won (UTC, yyyy-MM-dd), `competitionId` and `competition` the competition's id and name (null without them), "
                              + "`image` the picture's file name without the extension (null without one). 404 for a handle that is unknown or banned.")
-            .QueryParams(("page", "1 for the first"))
+            .QueryParams(("page", "1 for the first"), ("lang", "the language of the names: a language code of the website; names the operator's texts lack stay English"))
             .Produces(200, contentType: "application/json").Produces(404, contentType: "application/json");
 
         group.MapGet("/{handle}/dogs", (string handle) => state.PublicAccount(handle) is { } id

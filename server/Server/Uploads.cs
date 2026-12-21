@@ -1,4 +1,4 @@
-// The community upload: a signed-in player's backup zip and what the server does with it (docs/server.md#upload-a-backup-zip).
+// The community upload: a signed-in player's backup zip and what the server does with it (docs/server/restore.md#upload-a-backup-zip).
 // Every zip is kept for the operator and never restored automatically: `review approve <id>` runs the rules and the restore.
 // A Steam id match is shown to the operator as information, not proof of ownership.
 using System.Collections.Concurrent;
@@ -22,14 +22,14 @@ public sealed class Uploads(State state, string dataDir)
     public const int MaxPartBytes = 90 << 20;
     /// <summary>An open upload that gets no part for this long is deleted and frees its slots.</summary>
     public const double AbandonedSeconds = 30 * 60;
-    /// <summary>The settings `upload_account_files` ... `upload_min_free_bytes` (docs/server.md#upload-a-backup-zip) count the zips stored for the operator:
+    /// <summary>The settings `upload_account_files` ... `upload_min_free_bytes` (docs/server/restore.md#upload-a-backup-zip) count the zips stored for the operator:
     /// the ones waiting for review and the refused ones kept under refused/. Restored zips do not count.</summary>
     public const int AccountFilesDefault = 3;
     public const long AccountBytesDefault = 1L << 30, TotalBytesDefault = 5L << 30, MinFreeBytesDefault = 10L << 30;
-    public int AccountFiles { get; init; } = AccountFilesDefault;
-    public long AccountBytes { get; init; } = AccountBytesDefault;
-    public long TotalBytes { get; init; } = TotalBytesDefault;
-    public long MinFreeBytes { get; init; } = MinFreeBytesDefault;
+    public int AccountFiles { get; set; } = AccountFilesDefault;
+    public long AccountBytes { get; set; } = AccountBytesDefault;
+    public long TotalBytes { get; set; } = TotalBytesDefault;
+    public long MinFreeBytes { get; set; } = MinFreeBytesDefault;
 
 
     /// <summary>Free bytes of the data disk; a test replaces it.</summary>
@@ -47,7 +47,7 @@ public sealed class Uploads(State state, string dataDir)
     public Action<string> Log { get; init; } = Console.WriteLine;
 
     /// <summary>The links of a save's gallery pictures the zip lacks are fetched at upload time and kept with the zip (<see cref="Restorer.PicturesZip"/>); null: none are.</summary>
-    public PictureLinks? Pictures { get; init; }
+    public PictureLinks? Pictures { get; set; }
 
     static readonly UploadOutcome Paused = new(429, "paused", "Uploads are paused for now, try again later.");
     UploadOutcome QuotaFiles => new(429, "quota", $"You have {AccountFiles} backups waiting for the operator. You can upload again once the operator has reviewed them.");

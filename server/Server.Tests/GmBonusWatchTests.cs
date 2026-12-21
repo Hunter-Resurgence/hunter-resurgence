@@ -19,7 +19,7 @@ public class GmBonusWatchTests : StateTestBase
     /// <summary>The settings file with this content; each write gets its own time, as the watch tells a change by it.</summary>
     void Write(string json)
     {
-        File.WriteAllText(SettingsFile, json);
+        File.WriteAllText(SettingsFile, SettingsJson(json));
         File.SetLastWriteTimeUtc(SettingsFile, new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++edits));
     }
 
@@ -60,7 +60,7 @@ public class GmBonusWatchTests : StateTestBase
         Assert.Equal(1, Events());
         Assert.Equal(4, log.Count);
         Assert.Contains("overlap", log[1]);
-        Assert.All(log.Skip(1), line => Assert.Contains("not applied, the bonuses ", line));
+        Assert.All(log.Skip(1), line => Assert.StartsWith("settings: not applied, every setting in force stays: ", line));
 
         Write("""{"harvest_gm_bonus": []}""");  // removing every bonus is a good edit too
         watch.Check();
@@ -77,7 +77,7 @@ public class GmBonusWatchTests : StateTestBase
         watch.Check();  // same file
         Write($$"""{"max_body_bytes": 5, "harvest_gm_bonus": [{{Weekend}}]}""");
         watch.Check();  // another setting changed
-        Assert.Single(log);
+        Assert.Single(log, l => l.StartsWith("harvest_gm_bonus", StringComparison.Ordinal));
     }
 
     // a file that cannot be read at this look (an editor holds it) is no verdict on its content: it is read again at the next look, where a refused file is not
@@ -122,6 +122,27 @@ public class GmBonusWatchTests : StateTestBase
         }
     }
 
+    // a refused file stays on disk and stops the next start: the operator is told at once (Program.cs: the review webhook), once per refused file
+    [Fact]
+    public void ARefusedFileIsAlertedOnceAndAReadThatFailedIsNot()
+    {
+        var watch = Start(0);
+        var alerts = new List<string>();
+        watch.Alert = alerts.Add;
+        watch.Check();
+        Write("{ not json");
+        watch.Check();
+        watch.Check();
+        Write("""{"rename_cooldown_days": -2}""");
+        using (new FileStream(SettingsFile, FileMode.Open, FileAccess.Read, FileShare.None))
+            watch.Check();  // not read: no verdict on the file
+        Assert.Single(alerts);
+        watch.Check();
+        Assert.Equal(2, alerts.Count);
+        Assert.Contains("Settings file refused", alerts[1]);
+        Assert.Contains("why: rename_cooldown_days: ", alerts[1]);
+    }
+
     // an edit made between the start's read of the file and the watch's first look is not missed: the first look reads the file whatever its stamp
     [Fact]
     public void AnEditMadeBeforeTheFirstLookIsApplied()
@@ -139,12 +160,22 @@ public class GmBonusWatchTests : StateTestBase
         var watch = Start(from - 3600);
         Write("""{"mission_reward_bonus": {"multiplier": 2, "from": "2026-11-27T15:00:00Z", "until": "2026-11-30T07:00:00Z", "community": true}}""");
         watch.Check();
-        Assert.Equal([1.0, 2], new[] { from - 1, from }.Select(t => state.MissionAt(t, community: true).Multiplier));
+        Assert.Equal([1.0, 2], new[] { from - 1, from }.Select(t => state.MissionAt(t, State.Pays.Community).Multiplier));
         Assert.Equal(1, state.GmAt(from).Multiplier);  // the harvest bonus is a setting of its own
         Write("""{"mission_reward_bonus": [{"multiplier": 3, "until": "2026-12-01T00:00:00Z", "community": "yes"}]}""");
         watch.Check();
-        Assert.Equal(2, state.MissionAt(from, community: true).Multiplier);
-        Assert.Contains(log, l => l.StartsWith("mission_reward_bonus: not applied"));
+        Assert.Equal(2, state.MissionAt(from, State.Pays.Community).Multiplier);
+        Assert.StartsWith("settings: not applied, every setting in force stays: mission_reward_bonus: ", log[^1]);
+    }
+
+    [Fact]
+    public void ADailiesOnlyPeriodIsReadAgainAndMultipliesOnlyTheDailies()
+    {
+        long from = T("2026-12-20T13:00:00Z");
+        var watch = Start(from - 3600);
+        Write("""{"mission_reward_bonus": {"multiplier": 2, "from": "2026-12-20T13:00:00Z", "until": "2027-01-10T23:00:00Z", "dailies_only": true}}""");
+        watch.Check();
+        Assert.Equal([1.0, 2, 1, 1], new[] { state.MissionAt(from).Multiplier, state.MissionAt(from, State.Pays.Daily).Multiplier, state.MissionAt(from, State.Pays.Community).Multiplier, state.MissionAt(from - 1, State.Pays.Daily).Multiplier });
     }
 
     [Fact]
@@ -161,7 +192,6 @@ public class GmBonusWatchTests : StateTestBase
     public void TheDirectModeSwitchIsReadAgainAndAWrongValueKeepsTheOneInForce()
     {
         var watch = Start(0);
-        watch = new GmBonusWatch(state, SettingsFile, null, directHost: "play.site.test") { Log = log.Add };
         Assert.False(state.GameDirect);
         Write("""{"game_direct_host": "play.site.test", "game_direct": true}""");
         watch.Check();
@@ -174,11 +204,53 @@ public class GmBonusWatchTests : StateTestBase
             Assert.True(state.GameDirect);
         }
         Assert.Equal(3, log.Count);
-        Assert.All(log.Skip(1), line => Assert.StartsWith("game_direct: not applied", line));
+        Assert.All(log.Skip(1), line => Assert.StartsWith("settings: not applied, every setting in force stays: game_direct: ", line));
         Write("""{"game_direct_host": "play.site.test"}""");  // left out: off
         watch.Check();
         Assert.False(state.GameDirect);
         Assert.Equal($"game_direct: direct mode off, read from {SettingsFile}", log[^1]);
+    }
+
+    [Fact]
+    public void TheGameRulesTheEventAndTheTextsAreReadAgainAndLeftOutTheyAreTheDefaultsAgain()
+    {
+        var watch = Start(0);
+        watch.Check();
+        var dir = Path.Combine(tmp, "texts");
+        Directory.CreateDirectory(dir);
+        var texts = state.Texts;
+        Write($$$"""
+            {"all_licenses": false, "unlimited_ammo": false, "unlimited_fuel": false, "default_inventory_capacity": 40000, "event_community_divisor": 7, "avatar_uploads": "https://avatars.test/u",
+             "playtime_since": "2026-01-01T00:00:00Z", "mission_texts_dir": {{{JsonValue.Create(dir).ToJsonString()}}},
+             "event": {"name": "halloween_2026", "define": "HALLOWEEN_2026", "reserves": [], "start": "2026-10-22T00:00:00Z", "end": "2026-11-12T00:00:00Z"}}
+            """);
+        watch.Check();
+        Assert.Equal((false, false, false, 40000L, 7), (state.AllLicenses, state.UnlimitedAmmo, state.UnlimitedFuel, state.InventoryCapacity, state.CommunityDivisor));
+        Assert.Equal(("https://avatars.test/u", T("2026-01-01T00:00:00Z")), (state.AvatarUploads, state.PlaytimeSince));
+        Assert.NotSame(texts, state.Texts);
+        Assert.Equal("halloween_2026", state.Seasonal?.Name);
+        Assert.Contains($"event: changed, read from {SettingsFile}", log);
+        Write("{}");
+        watch.Check();
+        Assert.Equal((true, true, true, State.DefaultInventoryCapacity, 20), (state.AllLicenses, state.UnlimitedAmmo, state.UnlimitedFuel, state.InventoryCapacity, state.CommunityDivisor));
+        Assert.Equal((null, State.DefaultPlaytimeSince), (state.AvatarUploads, state.PlaytimeSince));
+        Assert.Null(state.Seasonal);
+    }
+
+    [Fact]
+    public void TheAddressFilesOfACommunityServerAreOpenedAgainWhenTheirSettingChanges()
+    {
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false);
+        var watch = new GmBonusWatch(state, SettingsFile) { Log = log.Add };
+        Write("{}");
+        watch.Check();
+        Write("""{"natpt_clients_file": "clients.json", "geoip_file": "missing.mmdb"}""");
+        watch.Check();
+        Assert.Contains("punch-through addresses: from clients.json", log);
+        Assert.Contains(log, l => l.StartsWith("distance dots: off (", StringComparison.Ordinal) && l.EndsWith("missing.mmdb not found)", StringComparison.Ordinal));
+        Write("{}");
+        watch.Check();
+        Assert.Equal(["distance dots: off (no geoip_file)", "punch-through addresses: off (no natpt_clients_file)"], log.Where(l => l.Contains(": off (no ")).Order());
     }
 
     [Fact]
@@ -196,7 +268,7 @@ public class GmBonusWatchTests : StateTestBase
         Write($$"""{"donate_btc": "{{now}}", "donate_min_hours": 5, "donate_eth": "short"}""");  // the good threshold beside the wrong address is not applied either
         watch.Check();
         Assert.Equal((now, 0L), ((string?)state.Donation["donate_btc"], (long)state.Donation["donate_min_hours"]!));
-        Assert.StartsWith("donate_*: not applied", log[^1]);
+        Assert.StartsWith("settings: not applied, every setting in force stays: donate_eth: ", log[^1]);
     }
 
     [Fact]
@@ -211,7 +283,7 @@ public class GmBonusWatchTests : StateTestBase
         Write("""{"game_compression": "on"}""");
         watch.Check();
         Assert.False(state.GameCompression);
-        Assert.StartsWith("game_compression: not applied", log[^1]);
+        Assert.StartsWith("settings: not applied, every setting in force stays: game_compression: ", log[^1]);
         Write("{}");  // left out: on
         watch.Check();
         Assert.True(state.GameCompression);
@@ -230,7 +302,7 @@ public class GmBonusWatchTests : StateTestBase
         Write("""{"rename_cooldown_days": -2}""");
         watch.Check();
         Assert.Equal(7, state.RenameCooldownDays);
-        Assert.StartsWith("rename_cooldown_days: not applied", log[^1]);
+        Assert.StartsWith("settings: not applied, every setting in force stays: rename_cooldown_days: ", log[^1]);
         Write("{}");  // left out: 30
         watch.Check();
         Assert.Equal(30, state.RenameCooldownDays);
@@ -251,7 +323,7 @@ public class GmBonusWatchTests : StateTestBase
         watch.Check();
         Assert.Equal(2, state.Guard.WebsitePeers.Count);  // a wrong edit changes nothing
         Assert.Equal(RuleMode.Alert, state.Guard.Modes.BrowserChange);
-        Assert.StartsWith("session_rules: not applied", log[^1]);
+        Assert.StartsWith("settings: not applied, every setting in force stays: website_peers: ", log[^1]);
         Write("{}");
         watch.Check();
         Assert.Empty(state.Guard.WebsitePeers);  // left out: the website-session rule is off
@@ -274,7 +346,7 @@ public class GmBonusWatchTests : StateTestBase
         Write("""{"website_peers": "172.30.10.9", "web_cookie_outside": "alert"}""");  // not a list: neither change is applied
         watch.Check();
         Assert.Same(after, state.Guard.Config);
-        Assert.StartsWith("session_rules: not applied", log[^1]);
+        Assert.StartsWith("settings: not applied, every setting in force stays: website_peers: ", log[^1]);
         Assert.Throws<InvalidDataException>(() => Settings.ParseWebsitePeers(new JsonObject { ["website_peers"] = "172.30.10.9" }));
     }
 
@@ -282,9 +354,10 @@ public class GmBonusWatchTests : StateTestBase
     public void TheSwitchTurnedOnWithoutTheHostInForceSaysDirectModeStaysOffUntilARestart()
     {
         var watch = Start(0);  // started without game_direct_host
+        watch.Check();
         Write("""{"game_direct_host": "play.site.test", "game_direct": true}""");
         watch.Check();
-        Assert.Equal($"game_direct: on in {SettingsFile}, but game_direct_host is not in force: direct mode stays off until a restart", Assert.Single(log));
+        Assert.Equal(["game_direct_host: changed, needs a restart", $"game_direct: on in {SettingsFile}, but game_direct_host is not in force: direct mode stays off until a restart"], log);
     }
 
     [Fact]
@@ -300,7 +373,7 @@ public class GmBonusWatchTests : StateTestBase
         Write("""{"min_launcher": "0.52"}""");
         watch.Check();
         Assert.Equal(new Version(0, 52, 0), state.MinLauncher);
-        Assert.StartsWith("min_launcher: not applied", log[^1]);
+        Assert.StartsWith("settings: not applied, every setting in force stays: min_launcher: ", log[^1]);
         Write("{}");  // left out: no minimum
         watch.Check();
         Assert.Null(state.MinLauncher);
@@ -319,7 +392,7 @@ public class GmBonusWatchTests : StateTestBase
         Write("""{"game_direct_min_launcher": "0.48"}""");
         watch.Check();
         Assert.Equal(new Version(0, 48, 1), state.GameDirectMinLauncher);
-        Assert.StartsWith("game_direct_min_launcher: not applied", log[^1]);
+        Assert.StartsWith("settings: not applied, every setting in force stays: game_direct_min_launcher: ", log[^1]);
         Write("{}");  // left out: no minimum
         watch.Check();
         Assert.Null(state.GameDirectMinLauncher);
@@ -327,32 +400,25 @@ public class GmBonusWatchTests : StateTestBase
     }
 
     [Fact]
-    public void WhileTheMinimumLauncherIsRefusedDirectModeIsOff()
+    public void AMistypedMinimumKeepsTheSwitchAndTheMinimumInForce()
     {
         var watch = Start(0);
-        watch = new GmBonusWatch(state, SettingsFile, null, directHost: "play.site.test") { Log = log.Add };
         const string Host = "\"game_direct_host\": \"play.site.test\"";
-        // switched on in the same edit as a mistyped minimum: stays off, and says why
+        // switched on in the same edit as a mistyped minimum: nothing changes
         Write($$"""{{{Host}}, "game_direct": true, "game_direct_min_launcher": "0.48"}""");
         watch.Check();
         Assert.False(state.GameDirect);
-        Assert.Contains($"game_direct: direct mode stays off while game_direct_min_launcher is refused, read from {SettingsFile}", log);
+        Assert.Null(state.GameDirectMinLauncher);
         // the minimum fixed: on, with it
         Write($$"""{{{Host}}, "game_direct": true, "game_direct_min_launcher": "0.48.1"}""");
         watch.Check();
         Assert.True(state.GameDirect);
         Assert.Equal(new Version(0, 48, 1), state.GameDirectMinLauncher);
-        // mistyped while on: off, the minimum in force kept
-        Write($$"""{{{Host}}, "game_direct": true, "game_direct_min_launcher": "0.49"}""");
+        // mistyped in the edit that turns it off: the pair in force stays whole
+        Write($$"""{{{Host}}, "game_direct": false, "game_direct_min_launcher": "0.49"}""");
         watch.Check();
-        Assert.False(state.GameDirect);
+        Assert.True(state.GameDirect);
         Assert.Equal(new Version(0, 48, 1), state.GameDirectMinLauncher);
-        Assert.Equal($"game_direct: direct mode off while game_direct_min_launcher is refused, read from {SettingsFile}", log[^1]);
-        // `false` always applies
-        Write($$"""{{{Host}}, "game_direct": true, "game_direct_min_launcher": "0.48.1"}""");
-        watch.Check();
-        Write($$"""{{{Host}}, "game_direct": false, "game_direct_min_launcher": "x"}""");
-        watch.Check();
-        Assert.False(state.GameDirect);
+        Assert.StartsWith("settings: not applied, every setting in force stays: game_direct_min_launcher: ", log[^1]);
     }
 }

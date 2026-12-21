@@ -1,5 +1,7 @@
 // Per-player aggregates (docs/server.md#per-player-aggregates): rows kept for each account in a table of their own, so that a board or a count is a query and not a scan of every player's data.
 // One mechanism for all of them: a harvest updates them in its own transaction, whatever changes whether a harvest counts rebuilds the account's rows, and the schema step fills them once.
+using System.Text.Json.Nodes;
+
 namespace Resurgence.Server;
 
 /// <summary>One per-player aggregate. The table is keyed by `account_id` but is not in <see cref="Store.PlayerTables"/> (its readers span accounts), so its SQL names the account itself and `$a` is not used on it.
@@ -25,7 +27,8 @@ public interface IAggregate
 }
 
 /// <summary>What an aggregate reads from the running server and cannot from the database: the event of the campaign that runs and how many of an account's harvests count for it (<see cref="State"/>, which judges their ammunition
-/// by today's rule). The store hands it to every connection it opens (<see cref="Db.Campaign"/>); a store opened by a tool with no server state has none, and then `event_counts` gets no rows.</summary>
+/// by today's rule), and the competitions of settings.json. The store hands it to every connection it opens (<see cref="Db.Campaign"/>); a store opened by a tool with no server state has none, and then `event_counts` and
+/// `competition_entries` get no rows.</summary>
 public interface ICampaignCount
 {
     /// <summary>The event of the campaign that runs (null: none).</summary>
@@ -36,12 +39,27 @@ public interface ICampaignCount
 
     /// <summary>How many of the harvests of the account of <paramref name="con"/> count for <see cref="Event"/>: all of them, or only the kill <paramref name="kill"/>.</summary>
     long Count(Db con, long? kill);
+
+    /// <summary>The server's clock (Unix seconds): a competition before its `visible_from` is not told to the player.</summary>
+    double Now { get; }
+
+    /// <summary>The competitions of settings.json in force (<see cref="CompetitionEntriesTable"/>); null until the state has read them.</summary>
+    IReadOnlyList<Competition>? Competitions { get; }
+
+    /// <summary>The place of the account of <paramref name="con"/> on the board of <paramref name="c"/>, read in the caller's transaction; null when it is not on it.</summary>
+    long? CompetitionPlace(Db con, Competition c);
+
+    /// <summary>The text of the notice that a harvest counted for <paramref name="c"/> (and, when <paramref name="place"/> is set, that the account's place changed), in the account's language.</summary>
+    string CountedToast(Db con, Competition c, long? place);
+
+    /// <summary>The `update 3` notice of the game that shows <paramref name="text"/>.</summary>
+    JsonObject Toast(string text);
 }
 
 /// <summary>The aggregates, and the entry every hook point calls (never an aggregate directly), in the caller's transaction.</summary>
 public static class Aggregates
 {
-    public static readonly IReadOnlyList<IAggregate> All = [BestsTable.Instance, EventCountsTable.Instance];
+    public static readonly IReadOnlyList<IAggregate> All = [BestsTable.Instance, EventCountsTable.Instance, CompetitionEntriesTable.Instance];
 
     /// <summary>A harvest was stored: <see cref="State.StoreHarvest"/>, for the account that holds it (a harvest credited to the member who shot the animal is stored for him). A banned account has no rows
     /// (a member banned during a session is still credited): nothing is updated for it, as <see cref="Rebuild"/> would leave it none.</summary>
