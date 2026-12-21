@@ -261,7 +261,7 @@ public sealed class GameExitTests : UiContext
         if (trigger is null) return;
         cut.Find("#failed-report-link").Click();
         Assert.Equal(typeof(ReportModal), modal.Type);
-        Assert.Equal(trigger, modal.Parameters![nameof(ReportModal.Trigger)]);
+        Assert.Empty(modal.Parameters ?? new Dictionary<string, object?>());  // the dialog always sends as manual
     }
 
     [Theory]
@@ -455,8 +455,8 @@ public sealed class GameExitTests : UiContext
         var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, (GameExit)modal.Parameters![nameof(GameExitDialog.Exit)]!));
         cut.Find("#exit-report").Click();
         Assert.Equal(typeof(ReportModal), modal.Type);
-        Assert.Equal(bridge.LastRun!.Trigger, modal.Parameters![nameof(ReportModal.Trigger)]);
-        Assert.Equal(mock == "exit:crash" ? "exitcode" : "nowindow", bridge.LastRun.Trigger);
+        Assert.Empty(modal.Parameters ?? new Dictionary<string, object?>());
+        Assert.Equal(mock == "exit:crash" ? "exitcode" : "nowindow", bridge.LastRun!.Trigger);
     }
 
     static readonly InstallCheck ModeWarning = new("display", "warn", "Check.Display.Mode", new Dictionary<string, string> { ["mode"] = "1366x768 60 Hz" }, "fix-display");

@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Der Community-Server wird von Freiwilligen betrieben. Es gibt keinen offiziellen Support und kein Ticketsystem: Spieler und die Betreiber des Servers antworten, wenn sie können.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Wo Sie Hilfe bekommen</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: Fragen Sie in #🆘-help, oder melden Sie einen Fehler als Beitrag im Forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Öffnen Sie im Launcher {0} und dann {1}. Das erstellt eine Zip-Datei mit den Logs und Einstellungen des Spiels und ein paar Angaben zu Ihrem PC. Passwörter und Tokens werden aus den Logs entfernt; ein Absturzabbild, falls Windows eines erstellt hat, wird unverändert beigefügt. Sie sehen zuerst die Liste und speichern die Zip-Datei dann in Downloads oder senden sie an den Community-Server, der Ihnen eine Referenz zum Nennen gibt.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Öffnen Sie im Launcher {0} und dann {1}. Das erstellt eine Zip-Datei mit den Logs und Einstellungen des Spiels und ein paar Angaben zu Ihrem PC. Passwörter und Tokens werden aus den Logs entfernt; ein Absturzabbild, falls Windows eines erstellt hat, wird unverändert beigefügt. Die Zip-Datei wird sofort an den Community-Server gesendet, der Ihnen eine Referenz zum Nennen gibt; eine Kopie können Sie zusätzlich in Downloads speichern.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: Einen Fehler oder eine Idee können Sie auch im Issue-Tracker des Projekts melden. Das ist kein Support-Schalter.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Fragen zu deinem Backup oder Konto? Frag auf Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Der Bericht enthält diese Dateien:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Diese konnten nicht gelesen werden und fehlen:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Speichern</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Senden</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Wird gesendet …</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Gespeichert als {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Gesendet.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Du bist nicht angemeldet. Melde dich erneut an und versuche es noch einmal.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Der Community-Server hat den Bericht nicht angenommen.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Der Bericht ist zu groß zum Senden. Speichere ihn stattdessen.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Ein Bericht ist bereits unterwegs, oder du hast in den letzten 24 Stunden zehn gesendet. Versuche es später erneut.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Ein Bericht ist bereits unterwegs, oder du hast in den letzten 24 Stunden 10 gesendet. Versuche es später erneut.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Der Community-Server hat gerade keinen Platz für Berichte. Speichere den Bericht stattdessen.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Der Bericht konnte nicht in Downloads gespeichert werden. Sende ihn stattdessen.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Der Community-Server war nicht erreichbar. Versuche es erneut oder speichere den Bericht stattdessen.</value></data>

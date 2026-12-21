@@ -116,6 +116,15 @@ public class ProblemReportTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestAutomaticReportsAtTheirLimitDoNotRefuseAManualOne()
+    {
+        for (var n = 0; n < 10; n++)
+            Assert.Equal(200, (await Send(Zip($"{n}.txt"), "short")).Reply.Status);
+        Assert.Equal(429, (await Send(Zip("auto.txt"), "exitcode")).Reply.Status);
+        Assert.Equal(200, (await Send(Zip("manual.txt"))).Reply.Status);
+    }
+
+    [Fact]
     public void TestOneReportAtATimePerAccountUntilItEnds()
     {
         var reports = new ProblemReports(state, tmp) { MinFreeBytes = 0 };

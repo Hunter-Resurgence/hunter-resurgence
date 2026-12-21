@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Community-servern drivs av frivilliga. Det finns ingen officiell support och inget ärendesystem: spelare och de som driver servern svarar när de kan.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Var du får hjälp</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: fråga i #🆘-help, eller rapportera ett fel med ett inlägg i forumet #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Öppna {0} i startprogrammet och sedan {1}. Det skapar en zip med spelets loggar och inställningar och några uppgifter om din dator. Lösenord och token tas bort ur loggarna; en kraschdump, om Windows gjorde en, läggs till som den är. Du ser först listan och sparar sedan zip-filen i Hämtade filer eller skickar den till community-servern, som ger dig en referens att uppge.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Öppna {0} i startprogrammet och sedan {1}. Det skapar en zip med spelets loggar och inställningar och några uppgifter om din dator. Lösenord och token tas bort ur loggarna; en kraschdump, om Windows gjorde en, läggs till som den är. Zip-filen skickas direkt till community-servern, som ger dig en referens att uppge; du kan också spara en kopia i Hämtade filer.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: du kan också anmäla ett fel eller en idé i projektets ärendehanterare. Det är ingen supportdisk.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Frågor om din säkerhetskopia eller ditt konto? Fråga på Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Rapporten innehåller dessa filer:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Dessa kunde inte läsas och är utelämnade:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Spara</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Skicka</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Skickar…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Sparad som {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Skickad.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Du är inte inloggad. Logga in igen och försök på nytt.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Gemenskapsservern accepterade inte rapporten.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Rapporten är för stor för att skickas. Spara den i stället.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>En rapport är redan på väg, eller så har du skickat tio de senaste 24 timmarna. Försök igen senare.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>En rapport är redan på väg, eller så har du skickat 10 de senaste 24 timmarna. Försök igen senare.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Gemenskapsservern har inget utrymme för rapporter just nu. Spara rapporten i stället.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Rapporten kunde inte sparas i Hämtade filer. Skicka den i stället.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Gemenskapsservern kunde inte nås. Försök igen eller spara rapporten i stället.</value></data>
