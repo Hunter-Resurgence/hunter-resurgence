@@ -43,6 +43,7 @@ public class TrophyFeedTests : SeasonTestBase
 
     void Feed(int delay = 15, int top = 100)
     {
+        state.TrophyLoopOff = true;  // the loop of this test's own server would otherwise post on its 5 s real-time tick, on this clock: a load that stretches a test past 5 s made it a second poster
         state.Clock = () => clock;
         state.TrophyFeed = new(Hook, delay, top);
         state.TrophyHttp = new HttpClient(hook);
