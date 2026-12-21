@@ -290,7 +290,7 @@ public partial class MainWindow : Window
     readonly GameWindow gameWindow;
 
     // #2056: a way to send the problem report that does not need the page (it can be black): the window's system menu (Alt+Space, the title bar's icon)
-    const int ReportCommand = 0x8F00, WmSysCommand = 0x112, WmInitMenuPopup = 0x117, MfString = 0;
+    const int ReportCommand = 0x8F00, WmSysCommand = 0x112, WmInitMenuPopup = 0x117, MfString = 0, MfSeparator = 0x800;
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern nint GetSystemMenu(nint window, bool revert);
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool AppendMenuW(nint menu, uint flags, nuint id, string text);
     [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool ModifyMenuW(nint menu, uint command, uint flags, nuint id, string text);
@@ -301,6 +301,7 @@ public partial class MainWindow : Window
         if (source is null) return;
         var menu = GetSystemMenu(source.Handle, false);
         if (menu == 0) return;
+        AppendMenuW(menu, MfSeparator, 0, null!);
         AppendMenuW(menu, MfString, ReportCommand, Texts.S("Report.Menu"));
         source.AddHook((nint hwnd, int msg, nint wParam, nint lParam, ref bool handled) =>
         {
