@@ -41,10 +41,13 @@ public sealed class ProblemReportTests : UiContext
         public int Sent { get; private set; }
         public int Saved { get; private set; }
 
-        public Task<ProblemReport> BuildReportAsync(string trigger)
+        public TaskCompletionSource? Hold { get; set; }
+
+        public async Task<ProblemReport> BuildReportAsync(string trigger)
         {
             Built.Add(trigger);
-            return Task.FromResult(new ProblemReport("report.zip", ["debug.log", "system.txt"], ["cef.log"], 1234, trigger));
+            if (Hold is not null) await Hold.Task;
+            return new ProblemReport("report.zip", ["debug.log", "system.txt"], ["cef.log"], 1234, trigger);
         }
 
         public Task<ReportSent> SendReportAsync(ProblemReport report)
@@ -151,7 +154,7 @@ public sealed class ProblemReportTests : UiContext
         var cut = Render<GameStartedModal>();
         cut.Find("#done-report-link").Click();
         Assert.Equal(typeof(ReportModal), modal.Type);
-        Assert.Equal("short", modal.Parameters![nameof(ReportModal.Trigger)]);
+        Assert.Empty(modal.Parameters ?? new Dictionary<string, object?>());
         Assert.Equal(0, bridge.Sent);
     }
 
@@ -306,13 +309,40 @@ public sealed class ProblemReportTests : UiContext
     [Fact]
     public void TheReportFromTheDoneWindowReplacesIt()
     {
-        Use(new Bridge("ask", Failed));
+        var bridge = Use(new Bridge("ask", Failed));
         var modal = Services.GetRequiredService<ModalService>();
         var host = Render<ModalHost>();
         modal.Show<GameStartedModal>();
         host.WaitForElement("#done-report-link").Click();
         host.WaitForElement("#report-files li");
+        Assert.Equal(["manual"], bridge.Built);  // the player's click is his own choice, whatever the failed start's trigger
         Assert.Empty(host.FindAll(".done"));          // the Done window is gone, not stacked under the report
         Assert.Single(host.FindAll(".dialog-card"));
+    }
+
+    [Fact]
+    public void ClosingTheDialogWhileCollectingSendsNothing()
+    {
+        var bridge = Use(new Bridge());
+        bridge.Hold = new();
+        var modal = Services.GetRequiredService<ModalService>();
+        var host = Render<ModalHost>();
+        modal.Show<ReportModal>();
+        host.WaitForState(() => bridge.Built.Count == 1);
+        modal.Close();
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".report")));
+        bridge.Hold.SetResult();
+        Thread.Sleep(200);
+        Assert.Equal(0, bridge.Sent);
+    }
+
+    [Fact]
+    public void AfterTheAutomaticReportWentOutTheExitWindowOffersNoSecondSend()
+    {
+        var bridge = Use(new Bridge("auto", Failed));
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, new GameExit(0, 1800, "steam", false, null)));
+        cut.WaitForAssertion(() => Assert.Contains("p7-0a1b2c3d", cut.Find("#exit-sent").TextContent));
+        Assert.Empty(cut.FindAll("#exit-report"));
+        Assert.Equal(1, bridge.Sent);
     }
 }

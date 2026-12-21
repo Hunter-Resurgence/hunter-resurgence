@@ -61,9 +61,6 @@
     /// <summary>The text key of a send error; a key the UI does not know is the generic one.</summary>
     public static string ErrorKey(string? error) => Errors.Contains(error) ? error! : "Report.ErrNetwork";
 
-    /// <summary>manual from Settings; short, exitcode or nowindow from a failed start.</summary>
-    [Parameter] public string Trigger { get; set; } = "manual";
-
     ProblemReport? report;
     ReportSent? sent;
     string? saved;
@@ -77,7 +74,8 @@
     protected override async Task OnInitializedAsync()
     {
         auto = Bridge.ReportConsent == "auto";
-        report = await Bridge.BuildReportAsync(Trigger);
+        report = await Bridge.BuildReportAsync("manual"); // always the player's own choice, so earlier automatic reports never count against it
+        if (gone.IsCancellationRequested) return; // closed while collecting: nothing is sent
         StateHasChanged(); // the files show while it is sent
         await Send();
     }

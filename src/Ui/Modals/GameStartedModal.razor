@@ -15,7 +15,7 @@
     }
     else if (offer is not null)
     {
-        <p class="report" id="done-report">@L.Frag("Report.Offer", ReportLink(offer))</p>
+        <p class="report" id="done-report">@L.Frag("Report.Offer", ReportLink)</p>
     }
     <div class="info">
         <h4>@L["Done.ConnectionTitle"]</h4>
@@ -60,9 +60,8 @@
         if (!disposed) await InvokeAsync(StateHasChanged);
     }
 
-    RenderFragment ReportLink(string trigger) => @<a href="#" id="done-report-link" @onclick="() => OpenReport(trigger)" @onclick:preventDefault>@L["Report.Menu"]</a>;
+    RenderFragment ReportLink => @<a href="#" id="done-report-link" @onclick="() => Modal.Show<ReportModal>()" @onclick:preventDefault>@L["Report.Menu"]</a>;
 
-    void OpenReport(string trigger) => Modal.Show<ReportModal>(new Dictionary<string, object?> { [nameof(ReportModal.Trigger)] = trigger });
 
     public void Dispose() => disposed = true;
 }

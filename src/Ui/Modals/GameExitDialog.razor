@@ -47,10 +47,10 @@
                 break;
             case "settings": // the graphics file is the cause: written again, the report only for a repeat
                 <button class="btn btn-primary" id="exit-fix" @onclick="FixDisplay">@L["Check.FixDisplay"]</button>
-                <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button>
+                @if (!reported) { <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
                 break;
             default: // steam, crash, the game's own codes, nowindow, closed with the clock in step
-                <button class="btn btn-primary" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button>
+                @if (!reported) { <button class="btn btn-primary" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
                 break;
         }
         <button class="btn @(Exit.Cause == "closed" && Exit.ClockAhead is not null || Exit.Direct == "offline" ? "btn-primary" : null)" id="exit-ok" autofocus @onclick="Modal.Close">@L["Alert.Ok"]</button>
@@ -61,6 +61,7 @@
     [Parameter, EditorRequired] public GameExit Exit { get; set; } = null!;
 
     string? error, sendLine, moveLine;
+    bool reported; // the automatic report went out: its reference is shown, no second send from the button
     bool disposed;
     /// <summary>The backup the files were just moved to; null before a move and after "Put them back".</summary>
     MovedFiles? moved;
@@ -106,6 +107,7 @@
     async Task SendAsync(string trigger)
     {
         var sent = await Bridge.SendReportAsync(await Bridge.BuildReportAsync(trigger));
+        reported = sent.Reference is not null;
         sendLine = sent.Reference is { } reference ? L["Report.AutoSent", reference] : L["Report.AutoFailed", L[ReportModal.ErrorKey(sent.Error)].Value];
         if (!disposed) await InvokeAsync(StateHasChanged);
     }
@@ -125,5 +127,5 @@
     }
 
     // the failed start's trigger (GameRun.Trigger), as the Done window offers it; a crash always has one, "short" only guards a run the launcher did not record
-    void OpenReport() => Modal.Show<ReportModal>(new Dictionary<string, object?> { [nameof(ReportModal.Trigger)] = Bridge.LastRun?.Trigger ?? "short" });
+    void OpenReport() => Modal.Show<ReportModal>();
 }
