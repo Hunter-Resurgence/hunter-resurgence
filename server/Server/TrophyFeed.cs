@@ -66,7 +66,8 @@ public sealed partial class State
         con.Exec("UPDATE trophy_posts SET state = 'deleting', due_ts = 0, tries = 0 WHERE account_id = ? AND photo_id = ? AND state = 'posted'", account, photoId);
     }
 
-    internal sealed record TrophyPost(string Content, string CardName);
+    /// <summary>`Discord`: the owner's linked Discord id, put in by an edit after the post (<see cref="MentionAsync"/>); null without a link.</summary>
+    internal sealed record TrophyPost(string Content, string CardName, string? Discord = null);
 
     /// <summary>Rules 1 and 7 for the shot as it is now: why not (a reason), else the post. The card is not drawn here.</summary>
     internal (string? Skip, TrophyPost? Post) JudgeTrophy(long account, long photoId, TrophyFeedConfig feed)
@@ -89,11 +90,12 @@ public sealed partial class State
         if (feed.Top > 0 && Boards.Place(false, seasons[^1].No, cand.Species, account) is { } place && place.Kill == kill && place.Rank <= feed.Top) why.Add($"#{place.Rank} on the {species} board");
         if (why.Count == 0) return ("not notable", null);
         var reserve = System.Text.RegularExpressions.Regex.Replace((string?)sheet["shotLocation"] ?? "", @"\s*\([^()]*\)\s*$", "");
-        // the handle, never a Discord mention: with no ping allowed, Discord leaves the user out of the post, so a reader who hasn't loaded him sees "@unknown-user"
+        // the handle; a linked owner's mention replaces it by an edit after the post (MentionAsync): a post with a mention that may not ping shows "@unknown-user"
         var content = $"{Alerts.Handle(Store.HandleOf(account) ?? "")}: {string.Join("; ", why)} \u2014 {species}, score {Num(sheet["score"]).ToString("0.0000", CultureInfo.InvariantCulture)}{(reserve.Length > 0 ? ", " + reserve : "")}";
         var lang = CardLanguage(PageLanguageOf(account));
         var name = CardLinkName(photoId, CardMac(account, file), lang, CardKey(CardInputsOf(account), lang));
-        return (null, new(content, name));
+        var discord = Store.DiscordIdOf(account) is { Length: > 0 } id && id.All(char.IsAsciiDigit) ? id : null;
+        return (null, new(content, name, discord));
     }
 
     string TrophyCoat(long coat) => textures.TryGetValue(coat, out var n) && n.Length > 0 ? char.ToUpperInvariant(n[0]) + n[1..].Replace('_', ' ') : "Possessed";  // the coats without a texture name are Halloween's possessed ones (77 to 82)
@@ -163,7 +165,7 @@ public sealed partial class State
         {
             try
             {
-                using var reply = await (TrophyHttp ?? Alerts.Shared).DeleteAsync($"{feed.Webhook.TrimEnd('/')}/messages/{message}");
+                using var reply = await (TrophyHttp ?? Alerts.Shared).DeleteAsync(MessageUrl(feed.Webhook, message));
                 var code = (int)reply.StatusCode;
                 var body = reply.IsSuccessStatusCode ? "" : await reply.Content.ReadAsStringAsync();
                 var discord = body.Length == 0 ? null : TryParseCode(body);
@@ -242,6 +244,7 @@ public sealed partial class State
                 try { (message, channel) = (JsonNode.Parse(body)?["id"]?.ToString(), JsonNode.Parse(body)?["channel_id"]?.ToString()); }
                 catch (System.Text.Json.JsonException) { Console.Error.WriteLine("trophy feed: Discord accepted a post but its answer was no JSON: kept as posted without an id (no retry, no duplicate)"); }
                 SetTrophyPosted(account, individual, photo, message, channel, feed.Webhook, now);
+                if (post.Discord is { } discord && message is not null) await MentionAsync(feed, message, post, discord);
             }
             else if (code == 429)
             {
@@ -260,6 +263,32 @@ public sealed partial class State
             Fail(account, individual, photo, tries, now, e.GetType().Name);
         }
         return true;
+    }
+
+    /// <summary>The webhook's message `message`, keeping the webhook's query (`thread_id`): a bare suffix after the query would hit the webhook itself.</summary>
+    internal static string MessageUrl(string webhook, string message)
+    {
+        var url = new UriBuilder(webhook);
+        url.Path = url.Path.TrimEnd('/') + "/messages/" + message;
+        return url.Uri.ToString();
+    }
+
+    /// <summary>Puts the owner's clickable mention in place of his handle. An edit never notifies, and allowing his id makes Discord carry the user in the message,
+    /// so no reader sees "@unknown-user" (#2084). A failure keeps the plain-handle post.</summary>
+    async Task MentionAsync(TrophyFeedConfig feed, string message, TrophyPost post, string discord)
+    {
+        var handle = post.Content.IndexOf(": ", StringComparison.Ordinal);
+        var payload = new JsonObject
+        {
+            ["content"] = $"<@{discord}>{post.Content[handle..]}",
+            ["allowed_mentions"] = new JsonObject { ["parse"] = new JsonArray(), ["users"] = new JsonArray(discord) },
+        };
+        try
+        {
+            using var reply = await (TrophyHttp ?? Alerts.Shared).PatchAsync(MessageUrl(feed.Webhook, message), new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json"));
+            if (!reply.IsSuccessStatusCode) Console.Error.WriteLine($"trophy feed: the mention edit was refused ({(int)reply.StatusCode}); the post keeps the handle");
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { Console.Error.WriteLine($"trophy feed: the mention edit failed ({e.GetType().Name}); the post keeps the handle"); }
     }
 
     /// <summary>A failed attempt: another try later (10, 20, 40, 80 s), the fifth one leaves the row `failed` and logs once. Never the webhook's URL.</summary>
