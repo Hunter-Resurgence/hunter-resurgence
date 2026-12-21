@@ -29,7 +29,7 @@ Also searched as theHunter (2009), the Hunter Classic, theHunter private server.
 
 Next time, press **Play** in Steam (or **Hunt now** on the website, or the Start menu shortcut); the launcher keeps you signed in for 30 days and updates itself.
 
-**Something goes wrong?** The [player guide's Problems list](docs/guide.md#problems) covers the common cases. In the launcher, **Settings**, **Report a problem** builds a zip of the logs that you can save, or send to the server and quote its reference on Discord ([Help and support](#help-and-support)).
+**Something goes wrong?** The [player guide's Problems list](docs/guide.md#problems) covers the common cases. In the launcher, **Settings**, **Report a problem** builds a zip of the logs and sends it to the server at once; quote its reference on Discord (you can also save a copy) ([Help and support](#help-and-support)).
 
 **To uninstall**: close Steam first, then Windows Settings, Apps, Installed apps, Hunter Resurgence, **Uninstall**. Answer **Yes** when it asks to close Steam, for administrator rights or to delete the certificate: that is how it puts Steam's **Play** button back and removes the old connection setup, if it was in place. It also asks whether to delete the launcher's own data (your choice).
 
@@ -105,7 +105,7 @@ The community server is run by volunteers: there is no official support and no t
 
 - **Questions and help:** the [Discord](https://discord.gg/bRHPJ474Ce)'s help channel.
 - **Bugs and ideas:** the Discord's `#bug-reports` and `#ideas` forums, or a [GitHub issue](https://github.com/yinyin99/hunter-resurgence/issues).
-- **The game fails to start or closes:** in the launcher, **Settings**, **Report a problem**; send it to the server and give the reference you get on Discord.
+- **The game fails to start or closes:** in the launcher, **Settings**, **Report a problem**; it is sent at once, give the reference you get on Discord.
 
 ## Get involved
 

@@ -365,7 +365,7 @@ public static class ServerApp
                 try
                 {
                     while (await tick.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
-                        try { await feeder.PostTrophiesAsync(); }
+                        try { if (!feeder.TrophyLoopOff) await feeder.PostTrophiesAsync(); }
                         catch (Exception e) when (e is not OperationCanceledException)  // logged, and tried again at the next tick
                         {
                             Console.Error.WriteLine("trophy feed: " + e.Message);

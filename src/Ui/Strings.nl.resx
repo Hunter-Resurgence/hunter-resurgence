@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>De communityserver wordt door vrijwilligers gerund. Er is geen officiële support en geen ticketsysteem: spelers en de mensen die de server beheren antwoorden als ze kunnen.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Waar je hulp krijgt</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: stel je vraag in #🆘-help, of meld een bug met een bericht in het forum #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Open in de launcher {0} en dan {1}. Dit maakt een zip met de logs en instellingen van het spel en een paar gegevens over je pc. Wachtwoorden en tokens worden uit de logs gehaald; een crashdump, als Windows er een maakte, wordt ongewijzigd toegevoegd. Je ziet eerst de lijst en slaat de zip daarna op in Downloads of stuurt hem naar de communityserver, die je een referentie geeft om te noemen.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Open in de launcher {0} en dan {1}. Dit maakt een zip met de logs en instellingen van het spel en een paar gegevens over je pc. Wachtwoorden en tokens worden uit de logs gehaald; een crashdump, als Windows er een maakte, wordt ongewijzigd toegevoegd. De zip wordt meteen naar de communityserver gestuurd, die je een referentie geeft om te noemen; je kunt ook een kopie opslaan in Downloads.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: je kunt een bug of idee ook melden in de issuetracker van het project. Het is geen supportloket.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Vragen over je back-up of account? Vraag het op Discord</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Het rapport bevat deze bestanden:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Deze konden niet worden gelezen en ontbreken:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Opslaan</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Versturen</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Bezig met verzenden…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Opgeslagen als {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Verzonden.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Je bent niet aangemeld. Meld je opnieuw aan en probeer het nog eens.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>De communityserver heeft het rapport niet geaccepteerd.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Het rapport is te groot om te verzenden. Sla het in plaats daarvan op.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Er is al een rapport onderweg, of je hebt er de afgelopen 24 uur tien verzonden. Probeer het later opnieuw.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Er is al een rapport onderweg, of je hebt er de afgelopen 24 uur 10 verzonden. Probeer het later opnieuw.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>De communityserver heeft nu geen ruimte voor rapporten. Sla het rapport in plaats daarvan op.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Het rapport kon niet worden opgeslagen in Downloads. Stuur het in plaats daarvan.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>De communityserver was niet bereikbaar. Probeer het opnieuw of sla het rapport in plaats daarvan op.</value></data>

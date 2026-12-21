@@ -34,5 +34,5 @@
 
     void Closed() => Modal.Alert(L["Launch.Closed"].Value);
 
-    RenderFragment ReportLink => @<a href="#" id="failed-report-link" @onclick="@(() => Modal.Show<ReportModal>(new Dictionary<string, object?> { [nameof(ReportModal.Trigger)] = Error == "Launch.NoDirect" ? "manual" : "patch" }))" @onclick:preventDefault>@L["Report.Menu"]</a>;
+    RenderFragment ReportLink => @<a href="#" id="failed-report-link" @onclick="@(() => Modal.Show<ReportModal>())" @onclick:preventDefault>@L["Report.Menu"]</a>;
 }

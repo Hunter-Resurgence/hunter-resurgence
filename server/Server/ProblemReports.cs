@@ -52,14 +52,15 @@ public sealed class ProblemReports(State state, string dataDir)
             .Select(x => new Item(Path.GetFileNameWithoutExtension(x.File), account, null, x.Meta!.Value.Ts, x.Meta.Value.Trigger, x.Meta.Value.Size));
 
     /// <summary>Start a report of `account` (size: the declared body size, null when unknown), refusing it when the trigger is none of ours, the body is over 6 MiB, one is
-    /// in flight already, the account sent 10 in the last 24 h, or the disk is low. Null: go on, and call <see cref="End"/> when done.</summary>
+    /// in flight already, the account sent 10 in the last 24 h (manual ones and automatic ones are counted apart, so reports sent by themselves never refuse the player's own),
+    /// or the disk is low. Null: go on, and call <see cref="End"/> when done.</summary>
     public UploadOutcome? Begin(long account, string trigger, long? size, long now)
     {
         if (!Triggers.Contains(trigger)) return new(400, "invalid", "Unknown trigger.");
         if (size > MaxBytes) return TooLarge;
         if (!inFlight.TryAdd(account, 0)) return new(429, "busy", "A report of yours is already being received.");
         UploadOutcome? refused =
-            Of(account).Count(i => i.Ts > now - 86400) >= PerDay ? new(429, "quota", $"You sent {PerDay} problem reports in the last 24 hours. Try again later.")
+            Of(account).Count(i => i.Ts > now - 86400 && (i.Trigger == "manual") == (trigger == "manual")) >= PerDay ? new(429, "quota", $"You sent {PerDay} problem reports in the last 24 hours. Try again later.")
             : FreeBytes() - (size ?? MaxBytes) < MinFreeBytes ? new(507, "paused", "The server takes no reports for now, try again later.")
             : null;
         if (refused is not null) End(account);

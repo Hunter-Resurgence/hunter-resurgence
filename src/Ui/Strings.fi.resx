@@ -1463,7 +1463,7 @@
   <data name="Help.Support.Intro" xml:space="preserve"><value>Yhteisön palvelinta ylläpitävät vapaaehtoiset. Virallista tukea tai tikettijärjestelmää ei ole: pelaajat ja palvelimen ylläpitäjät vastaavat, kun ehtivät.</value></data>
   <data name="Help.Support.Where.Title" xml:space="preserve"><value>Mistä saat apua</value></data>
   <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: kysy kanavalla #🆘-help tai ilmoita virheestä viestillä #bug-reports-foorumilla.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>Avaa käynnistimessä {0} ja sitten {1}. Se tekee zip-paketin pelin lokeista ja asetuksista sekä muutamasta tiedosta tietokoneestasi. Salasanat ja tunnisteet poistetaan lokeista; kaatumisvedos, jos Windows teki sellaisen, lisätään sellaisenaan. Näet ensin luettelon ja tallennat sitten zipin Lataukset-kansioon tai lähetät sen yhteisön palvelimelle, joka antaa sinulle viitenumeron mainittavaksi.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>Avaa käynnistimessä {0} ja sitten {1}. Se tekee zip-paketin pelin lokeista ja asetuksista sekä muutamasta tiedosta tietokoneestasi. Salasanat ja tunnisteet poistetaan lokeista; kaatumisvedos, jos Windows teki sellaisen, lisätään sellaisenaan. Zip lähetetään heti yhteisön palvelimelle, joka antaa sinulle viitenumeron mainittavaksi; voit tallentaa kopion myös Lataukset-kansioon.</value></data>
   <data name="Help.Support.Github" xml:space="preserve"><value>{0}: voit ilmoittaa virheen tai idean myös projektin issue-seurannassa. Se ei ole tukipiste.</value></data>
   <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Kysyttävää varmuuskopiosta tai tilistä? Kysy Discordissa</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
@@ -1807,7 +1807,6 @@
   <data name="Report.Holds" xml:space="preserve"><value>Raportti sisältää nämä tiedostot:</value></data>
   <data name="Report.Missing" xml:space="preserve"><value>Näitä ei voitu lukea, ja ne jätettiin pois:</value></data>
   <data name="Report.Save" xml:space="preserve"><value>Tallenna</value></data>
-  <data name="Report.Send" xml:space="preserve"><value>Lähetä</value></data>
   <data name="Report.Sending" xml:space="preserve"><value>Lähetetään…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Tallennettu nimellä {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Lähetetty.</value></data>
@@ -1826,7 +1825,7 @@
   <data name="Report.ErrSignIn" xml:space="preserve"><value>Et ole kirjautunut sisään. Kirjaudu uudelleen ja yritä uudestaan.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Yhteisöpalvelin ei hyväksynyt raporttia.</value></data>
   <data name="Report.ErrSize" xml:space="preserve"><value>Raportti on liian suuri lähetettäväksi. Tallenna se sen sijaan.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Raportti on jo matkalla, tai olet lähettänyt kymmenen viimeisen 24 tunnin aikana. Yritä myöhemmin uudelleen.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Raportti on jo matkalla, tai olet lähettänyt 10 viimeisen 24 tunnin aikana. Yritä myöhemmin uudelleen.</value></data>
   <data name="Report.ErrDisk" xml:space="preserve"><value>Yhteisöpalvelimella ei ole nyt tilaa raporteille. Tallenna raportti sen sijaan.</value></data>
   <data name="Report.ErrSave" xml:space="preserve"><value>Raporttia ei voitu tallentaa Latauksiin. Lähetä se sen sijaan.</value></data>
   <data name="Report.ErrNetwork" xml:space="preserve"><value>Yhteisöpalvelimeen ei saatu yhteyttä. Yritä uudelleen tai tallenna raportti sen sijaan.</value></data>

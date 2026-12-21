@@ -41,16 +41,21 @@ public sealed class ProblemReportTests : UiContext
         public int Sent { get; private set; }
         public int Saved { get; private set; }
 
-        public Task<ProblemReport> BuildReportAsync(string trigger)
+        public TaskCompletionSource? Hold { get; set; }
+        public TaskCompletionSource? SendHold { get; set; }
+
+        public async Task<ProblemReport> BuildReportAsync(string trigger)
         {
             Built.Add(trigger);
-            return Task.FromResult(new ProblemReport("report.zip", ["debug.log", "system.txt"], ["cef.log"], 1234, trigger));
+            if (Hold is not null) await Hold.Task;
+            return new ProblemReport("report.zip", ["debug.log", "system.txt"], ["cef.log"], 1234, trigger);
         }
 
-        public Task<ReportSent> SendReportAsync(ProblemReport report)
+        public async Task<ReportSent> SendReportAsync(ProblemReport report)
         {
             Sent++;
-            return Task.FromResult(answer ?? new ReportSent("p7-0a1b2c3d", null));
+            if (SendHold is not null) await SendHold.Task;
+            return answer ?? new ReportSent("p7-0a1b2c3d", null);
         }
 
         public string SaveReport(ProblemReport report) { Saved++; return saveFails ? throw new UnauthorizedAccessException() : @"C:\Downloads\report.zip"; }
@@ -151,7 +156,7 @@ public sealed class ProblemReportTests : UiContext
         var cut = Render<GameStartedModal>();
         cut.Find("#done-report-link").Click();
         Assert.Equal(typeof(ReportModal), modal.Type);
-        Assert.Equal("short", modal.Parameters![nameof(ReportModal.Trigger)]);
+        Assert.Empty(modal.Parameters ?? new Dictionary<string, object?>());
         Assert.Equal(0, bridge.Sent);
     }
 
@@ -188,17 +193,18 @@ public sealed class ProblemReportTests : UiContext
         Assert.Equal(["manual"], bridge.Built);
         Assert.Equal(["cef.log"], cut.FindAll("#report-missing li").Select(li => li.TextContent));
         Assert.Equal(2, cut.Find("details.files").QuerySelectorAll("ul").Length);  // both lists sit behind "Show files"
-        Assert.Equal("report-send", cut.Find(".btn-primary").Id);
 
+        cut.WaitForAssertion(() => Assert.Equal("p7-0a1b2c3d", cut.Find("#report-reference").GetAttribute("value")));  // sent without a click
+        Assert.Contains("Kept 30 days", cut.Find(".report p").TextContent);  // Report.Info stays above
+        Assert.Empty(cut.FindAll("#report-send"));  // nothing to retry
         cut.Find("#report-save").Click();
         Assert.Contains(@"C:\Downloads\report.zip", cut.Find("#report-saved").TextContent);
 
-        cut.Find("#report-send").Click();
-        cut.WaitForAssertion(() => Assert.Equal("p7-0a1b2c3d", cut.Find("#report-reference").GetAttribute("value")));
         Assert.Equal("Give this reference on Discord", cut.Find("#report-give").TextContent);
         Assert.DoesNotContain("p7-0a1b2c3d", cut.Find("#report-sent").TextContent);  // the reference stands alone in its box
         Assert.Equal(1, bridge.Sent);
-        Assert.True(cut.Find("#report-send").HasAttribute("disabled"));
+        Assert.Equal(1, bridge.Saved);
+        Assert.NotEmpty(cut.FindAll("#report-files li"));  // the files stay listed
     }
 
     [Fact]
@@ -208,7 +214,6 @@ public sealed class ProblemReportTests : UiContext
         shell.SetupVoid("copy", _ => true).SetVoidResult();
         Use(new Bridge());
         var cut = Render<ReportModal>();
-        cut.WaitForElement("#report-send").Click();
         cut.WaitForElement("#report-copy").Click();
         Assert.Equal("p7-0a1b2c3d", Assert.Single(shell.Invocations["copy"]).Arguments.Single());
         cut.WaitForAssertion(() => Assert.Equal("Copied", cut.Find("#report-copy").TextContent));
@@ -222,7 +227,6 @@ public sealed class ProblemReportTests : UiContext
         shell.SetupVoid("copy", _ => true).SetException(new JSException("refused"));
         Use(new Bridge());
         var cut = Render<ReportModal>();
-        cut.WaitForElement("#report-send").Click();
         cut.WaitForElement("#report-copy").Click();
         shell.VerifyInvoke("copy");
         Assert.Equal("Copy", cut.Find("#report-copy").TextContent);
@@ -271,34 +275,114 @@ public sealed class ProblemReportTests : UiContext
     {
         Use(new Bridge(answer: new ReportSent(null, "whatever")));
         var cut = Render<ReportModal>();
-        cut.WaitForAssertion(() => Assert.NotNull(cut.Find("#report-send")));
-        cut.Find("#report-send").Click();
         cut.WaitForAssertion(() => Assert.Contains("could not be reached", cut.Find("[role=alert]").TextContent));
     }
 
     [Fact]
-    public void ASaveThatCannotWriteSaysSoAndSendStillWorks()
+    public void ASaveThatCannotWriteSaysSoAndTheSentReferenceStays()
     {
         var bridge = Use(new Bridge(saveFails: true));
         var cut = Render<ReportModal>();
-        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#report-files li")));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#report-reference")));
         cut.Find("#report-save").Click();
         Assert.Contains("could not be saved", cut.Find("[role=alert]").TextContent);
         Assert.Empty(cut.FindAll("#report-saved"));
-        cut.Find("#report-send").Click();
-        cut.WaitForAssertion(() => Assert.Equal(1, bridge.Sent));
+        Assert.Equal(1, bridge.Sent);
+    }
+
+    [Theory]
+    [InlineData("Report.ErrNetwork", "could not be reached")]  // offline or a 5xx
+    [InlineData("Report.ErrLimit", "Try again later")]  // a 429 is shown as refused, not as sent
+    public void AFailedSendShowsItsErrorWithRetryAndSaveAndNoReference(string error, string text)
+    {
+        var bridge = Use(new Bridge(answer: new ReportSent(null, error)));
+        var cut = Render<ReportModal>();
+        cut.WaitForAssertion(() => Assert.Contains(text, cut.Find("[role=alert]").TextContent));
+        Assert.Empty(cut.FindAll("#report-sent"));
+        Assert.Empty(cut.FindAll("#report-reference"));
+        Assert.NotEmpty(cut.FindAll("#report-files li"));
+        Assert.Equal(1, bridge.Sent);
+        cut.Find("#report-send").Click();  // Try again
+        cut.WaitForAssertion(() => Assert.Equal(2, bridge.Sent));
+        cut.Find("#report-save").Click();
+        Assert.Contains("report.zip", cut.Find("#report-saved").TextContent);
     }
 
     [Fact]
     public void TheReportFromTheDoneWindowReplacesIt()
     {
-        Use(new Bridge("ask", Failed));
+        var bridge = Use(new Bridge("ask", Failed));
         var modal = Services.GetRequiredService<ModalService>();
         var host = Render<ModalHost>();
         modal.Show<GameStartedModal>();
         host.WaitForElement("#done-report-link").Click();
         host.WaitForElement("#report-files li");
+        Assert.Equal(["manual"], bridge.Built);  // the player's click is his own choice, whatever the failed start's trigger
         Assert.Empty(host.FindAll(".done"));          // the Done window is gone, not stacked under the report
         Assert.Single(host.FindAll(".dialog-card"));
+    }
+
+    [Fact]
+    public void ClosingTheDialogWhileCollectingSendsNothing()
+    {
+        var bridge = Use(new Bridge());
+        bridge.Hold = new();
+        var modal = Services.GetRequiredService<ModalService>();
+        var host = Render<ModalHost>();
+        modal.Show<ReportModal>();
+        host.WaitForState(() => bridge.Built.Count == 1);
+        modal.Close();
+        host.WaitForAssertion(() => Assert.Empty(host.FindAll(".report")));
+        bridge.Hold.SetResult();
+        host.InvokeAsync(() => { }).GetAwaiter().GetResult();  // queued behind the modal's continuation after the build, which would have sent
+        Assert.Equal(0, bridge.Sent);
+    }
+
+    [Fact]
+    public void AfterTheAutomaticReportWentOutTheExitWindowOffersNoSecondSend()
+    {
+        var bridge = Use(new Bridge("auto", Failed));
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, new GameExit(0, 1800, "steam", false, null)));
+        cut.WaitForAssertion(() => Assert.Contains("p7-0a1b2c3d", cut.Find("#exit-sent").TextContent));
+        Assert.Empty(cut.FindAll("#exit-report"));
+        Assert.Equal(1, bridge.Sent);
+    }
+
+    [Fact]
+    public void WhileTheAutomaticReportGoesOutTheExitWindowHasNoReportButton()
+    {
+        var bridge = Use(new Bridge("auto", Failed));
+        bridge.Hold = new();
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, new GameExit(0, 1800, "steam", false, null)));
+        cut.WaitForState(() => bridge.Built.Count == 1);
+        Assert.Empty(cut.FindAll("#exit-report"));
+        bridge.Hold.SetResult();
+        cut.WaitForAssertion(() => Assert.Contains("p7-0a1b2c3d", cut.Find("#exit-sent").TextContent));
+        Assert.Empty(cut.FindAll("#exit-report"));
+    }
+
+    [Fact]
+    public void AFailedAutomaticSendBringsTheExitWindowsReportButtonBack()
+    {
+        var bridge = Use(new Bridge("auto", Failed, new ReportSent(null, "Report.ErrNetwork")));
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, new GameExit(0, 1800, "steam", false, null)));
+        cut.WaitForAssertion(() => Assert.NotEmpty(cut.FindAll("#exit-report")));
+        Assert.Equal(1, bridge.Sent);
+    }
+
+    [Fact]
+    public void ASecondRetryWhileOneIsGoingOutSendsNothingMore()
+    {
+        var bridge = Use(new Bridge(answer: new ReportSent(null, "Report.ErrNetwork")));
+        var cut = Render<ReportModal>();
+        cut.WaitForElement("#report-send");
+        bridge.SendHold = new();
+        var retry = cut.Find("#report-send");
+        retry.Click();
+        cut.WaitForAssertion(() => Assert.Equal(2, bridge.Sent));
+        _ = cut.InvokeAsync(() => retry.Click());  // the button is disabled, but a second event may still arrive
+        bridge.SendHold.SetResult();
+        cut.WaitForAssertion(() => Assert.Contains("could not be reached", cut.Find("[role=alert]").TextContent));
+        Assert.Equal(2, bridge.Sent);
     }
 }

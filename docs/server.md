@@ -1921,7 +1921,7 @@ When the game fails on a player's PC the launcher builds one zip (its contents: 
 
 | Trigger | Sent when |
 |---|---|
-| `manual` | The player pressed "Report a problem" in the launcher's Settings |
+| `manual` | The player pressed "Report a problem" in the launcher's Settings, or the report button or link of a failed start's window |
 | `short` | The game ran less than 60 s |
 | `exitcode` | The game's exit code was not 0 |
 | `nowindow` | No visible game window was ever seen |
@@ -1933,7 +1933,7 @@ When the game fails on a player's PC the launcher builds one zip (its contents: 
 | `401` | Not signed in |
 | `400` | A trigger that is none of the five above, a request from no page of this server, or a body that is no readable zip (the zip is opened, not unpacked) |
 | `413` | Over 6 MiB (`Content-Length` over it is refused unread; a chunked body stops at the limit) |
-| `429` | A report of the account is being received (one at a time, from the start of the request to the end), or the account sent 10 in the last 24 hours |
+| `429` | A report of the account is being received (one at a time, from the start of the request to the end), or the account sent 10 in the last 24 hours (`manual` reports and the automatic ones are counted apart, so reports the launcher sent by itself never refuse the player's own) |
 | `507` | The data disk would have less than `upload_min_free_bytes` free after it (the setting of [Upload a backup zip](server/restore.md#upload-a-backup-zip), counting the declared size) |
 
 A report is `reports/<account id>/<reference>.zip` with `<reference>.json` beside it (`{ts, trigger, size}`, `ts` in epoch seconds); the 24-hour limit counts those notes. It is only read by the operator: never through `/account/restore/*`, never restored. It is deleted 30 days after `ts` (a zip without a note, by its file time), at server start and once a day, except the reports of an account that is banned or [held](#operator-holds) now (a [lock](#account-locks) alone keeps none: its reports still go after 30 days; the rest stay until the ban or hold is lifted, and the first purge after it applies the 30 days), and with the account (`POST /account/delete`; the live files go, but a held or banned account's delete first writes the operator's evidence zip with them ([What a delete keeps](server/restore.md#what-a-delete-keeps))). When a new report is kept the server posts one `Problem report` alert to the `review_webhook` (see [Discord alerts](#discord-alerts)).

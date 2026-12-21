@@ -36,6 +36,9 @@ public sealed partial class State
     /// <summary>The client the feed posts with: <see cref="Alerts.Shared"/> unless a test gives its own.</summary>
     public HttpClient? TrophyHttp { get; set; }
 
+    /// <summary>The server's 5 s loop (ServerApp) posts nothing while this is set: a test that calls <see cref="PostTrophiesAsync"/> itself, on its own clock, must be the only caller.</summary>
+    internal bool TrophyLoopOff { get; set; }
+
     /// <summary>How many shots were skipped, by reason, since the start (also logged at each skip).</summary>
     public ConcurrentDictionary<string, int> TrophySkips { get; } = new();
 
