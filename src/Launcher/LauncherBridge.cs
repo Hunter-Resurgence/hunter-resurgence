@@ -418,7 +418,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         if (plan is { Host: null, Error: { } error })
         {
             log?.LogWarning("The game cannot start: {Why}", plan.Why);
-            if (error == "Launch.UnknownGame") SendReport("patch");
+            if (error == "Launch.UnknownGame") SendReport("patch", plan.Why);
             return Result.Fail(error);
         }
         displayWarning = results?.FirstOrDefault(r => r is { Id: "display", Level: "warn" });
@@ -461,7 +461,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             // the host patch refused: that game was ended, never resumed
             log?.LogWarning("The direct start was refused, the start fails: {Why}", refused);
             history?.Add(new(DateTimeOffset.Now - ended.Ran, ended.Ran, ended.Code, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));
-            SendReport("patch");
+            SendReport("patch", refused);
             failed = "Launch.Unsupported";
             exit = ended.Code is { } code ? RefusedExit(g, code, ended.Ran, steam ? "steam" : "nosteam") : null;
             return null;
@@ -923,13 +923,26 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         set { if (reports is null) rest.ReportConsent = value; else reports.Consent = value; }
     }
 
-    /// <summary>Builds and sends a problem report by itself, off the calling thread, when the player agreed to that (<c>report_consent</c> auto); the outcome is logged.</summary>
-    void SendReport(string trigger)
+    /// <summary>The reasons whose report went out since the launcher started, or is on its way (#2078).</summary>
+    readonly HashSet<string> reported = [];
+
+    /// <summary>
+    /// Builds and sends a problem report by itself, off the calling thread, when the player agreed to that (<c>report_consent</c> auto); the outcome is logged. One per <paramref name="reason"/> (the refusal's fixed text) and session: the same
+    /// refusal again sends nothing, so that a player who keeps pressing Play does not use up the account's reports of the day (#2078). A report that was not sent does not count.
+    /// </summary>
+    void SendReport(string trigger, string reason)
     {
         if (reports is not { Consent: "auto" } r) return;
+        lock (reported)
+            if (!reported.Add(reason))
+            {
+                log?.LogInformation("Problem report ({Trigger}) not sent again: one for this reason went out since the launcher started", trigger);
+                return;
+            }
         _ = Task.Run(async () =>
         {
             var sent = await r.SendAsync(await r.BuildAsync(trigger));
+            if (sent.Reference is null) lock (reported) reported.Remove(reason);
             log?.LogInformation("Problem report ({Trigger}) sent by itself: {Result}", trigger, sent.Reference ?? sent.Error);
         });
     }

@@ -99,12 +99,12 @@ public class DirectStartTests
             direct: Mode(), earlyWithin: earlyWithin, checks: checks, processes: _ => Listed(), log: log, connectEvery: TimeSpan.FromMilliseconds(1), winHttp: () => { WinHttpCalls++; return WinHttp; }, stopClient: stopClient, noWindowWithin: noWindowWithin, routerWithin: routerWithin, legacyDue: legacyDue, display: display, dxvk: dxvk,
             startDirect: (i, host, _, _) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; });
 
-        /// <summary>A problem reporter that sends by itself (consent auto) into this PC's folder.</summary>
-        public ProblemReporter Reports()
+        /// <summary>A problem reporter that sends by itself (consent auto) into this PC's folder, to <paramref name="server"/>; without one every send fails.</summary>
+        public ProblemReporter Reports(HttpMessageHandler? server = null)
         {
             Prefs.ReportConsent = "auto";
             var diagnostics = new Diagnostics(() => new(dir.Path, Exe), [], "1.0.0", History.Load, ReportsFolder, () => [], () => [], () => [], _ => [], dumps: _ => [], popups: _ => []);
-            return new(diagnostics, Prefs, () => { });
+            return new(diagnostics, Prefs, () => { }, server is null ? null : new HttpClient(server) { BaseAddress = new("https://server.example.test") }, new ServerCookie { Value = "session" });
         }
 
         public string ReportsFolder => Path.Combine(dir.Path, "reports");
@@ -231,6 +231,32 @@ public class DirectStartTests
         StartFilesTests.Deny(dll);
 
         Assert.Equal(("denied", "own.dll"), pc.Bridge().StartGame("srv://x").Exit is { } exit ? (exit.Cause, exit.File) : default);
+    }
+
+    // #2078: the same refusal again sends no report, another one does; a report that was not sent does not count
+    [Fact]
+    public async Task TenIdenticalRefusalsSendOneReport()
+    {
+        var why = "the game ended while hr_core ran";
+        using var pc = new Pc { Direct = () => new(null, why) };
+        var log = new LogLines();
+        var b = pc.Bridge(pc.Reports(new Stub(HttpStatusCode.OK, """{"reference":"R-1"}""")), log: log);
+        int Lines(string part) => log.Seen.ToArray().Count(l => l.Contains(part, StringComparison.Ordinal));
+        async Task Until(string part, int count) { for (var i = 0; Lines(part) < count && i < 1000; i++) await Task.Delay(10); Assert.Equal(count, Lines(part)); }
+
+        for (var i = 0; i < 10; i++) b.StartGame("srv://x");
+
+        Assert.Equal(9, Lines("not sent again"));
+        await Until("sent by itself: R-1", 1);
+        why = "hr_core did not answer";
+        b.StartGame("srv://x");
+        await Until("sent by itself: R-1", 2);
+
+        var offline = pc.Bridge(pc.Reports(), log: log);
+        offline.StartGame("srv://x");
+        await Until("sent by itself: Report.ErrNetwork", 1);
+        offline.StartGame("srv://x");
+        await Until("sent by itself: Report.ErrNetwork", 2);
     }
 
     // a game ended because the content's species cannot be had (GameLaunch.SpeciesReport said no) fails with its own text: no problem report, no Steam retry
