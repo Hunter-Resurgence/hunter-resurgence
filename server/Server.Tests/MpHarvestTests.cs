@@ -709,9 +709,9 @@ public class MpHarvesterObjectiveTests : MissionTestBase
 
     public MpHarvesterObjectiveTests() => Setup(Catalogue(Titles), "mp.db");
 
-    void Setup(string catalogue, string file)
+    void Setup(string catalogue, string file, JsonObject? rules = null, JsonArray? areas = null)
     {
-        state = New(file, catalogue, facts: Daily);
+        state = New(file, catalogue, facts: Daily, rules: rules, areas: areas);
         foreach (var (id, handle) in new[] { (HOST, "host"), (GUEST, "guest"), (THIRD, "third") })
             state.CreateAccount(id, handle);
         state.HostGame(HOST, "host-session", Encoding.UTF8.GetBytes($"{Start}&name=Camp&max_players=3"));
@@ -993,6 +993,26 @@ public class MpHarvesterObjectiveTests : MissionTestBase
         Assert.Equal("2,3,4,5,6", Completed(HOST));  // not the carbine's
         Beat(GUEST);
         Assert.Equal("", Completed(GUEST));
+    }
+
+    [Fact]
+    public void TestTheHarvestersPlaceIsWhereTheShooterStoodAtHisHit()
+    {
+        Setup(Catalogue(["Harvest a Test Deer in the marsh"]), "mp-area.db", Rules(("1/0", "harvest; species: Test Deer; place: TEST_MARSH")),
+            JsonNode.Parse("""[{"define": "TEST_MARSH", "type": "cube", "p1": {"x": 0, "y": 0, "z": 0}, "p2": {"x": 10, "y": 10, "z": 10}}]""")!.AsArray());
+        JsonNode[] ShotFrom(int individual, int x)
+        {
+            var events = Shot(individual)[..2];
+            (events[1]["player_x"], events[1]["player_y"], events[1]["player_z"]) = (x, 5, 5);
+            return events;
+        }
+        Beat(GUEST, ShotFrom(1, 50));
+        Beat(HOST, Shot(1, hits: 0));
+        Assert.Equal("", Completed(HOST));
+        Beat(GUEST, ShotFrom(2, 5));
+        Beat(HOST, Shot(2, hits: 0));
+        Beat(GUEST);
+        Assert.Equal(("1", ""), (Completed(HOST), Completed(GUEST)));  // the harvester's objective (#2000), by the shooter's place
     }
 
     [Fact]

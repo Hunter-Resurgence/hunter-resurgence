@@ -143,7 +143,7 @@ public sealed partial class State
         if (missions.Count == 0)
             return ([], []);
         using var con = Con(h.Account);
-        var (reopened, activated, _) = RollbackAccount(con, false, h.EventId, gone);
+        var (reopened, activated, _, _) = RollbackAccount(con, false, h.EventId, gone);
         return (reopened, activated);
     }
 
@@ -155,7 +155,7 @@ public sealed partial class State
         using var con = Con(h.Account);
         con.Begin();
         var theirs = con.Sharing(to);
-        var (reopened, activated, _) = missions.Count == 0 ? ([], [], 0) : RollbackAccount(con, true, h.EventId, gone);
+        var (reopened, activated, _, _) = missions.Count == 0 ? ([], [], 0, []) : RollbackAccount(con, true, h.EventId, gone);
         var kill = NextKillId(theirs);
         var page = Parse(con.Scalar("SELECT body FROM harvests WHERE account_id = $a AND kill_id = ?", h.Kill)!);
         page["expedition_id"] = toHunt;
