@@ -226,9 +226,12 @@ public class MissionItemsTests : MissionTestBase
             return [.. JsonNode.Parse(reply.Body)!["missions"]!.AsArray().Select(m => (long)m!["id"]!)];
         }
 
-        Assert.Equal([1L, 2, 3, 4, 5, 6, 7, 8, 9], await Listed());
+        var during = await Listed();
         state.Clock = () => EventStart.ToUnixTimeSeconds() + 10 * 86400;
-        Assert.Equal([1L, 2, 5, 6, 7, 8, 9], await Listed());
+        var after = await Listed();
+
+        Assert.Equal([1L, 2, 3, 4, 5, 6, 7, 8, 9], during);
+        Assert.Equal([1L, 2, 5, 6, 7, 8, 9], after);
     }
 
     [Fact]
