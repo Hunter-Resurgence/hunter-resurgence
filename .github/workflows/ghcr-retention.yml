@@ -34,7 +34,7 @@ jobs:
           repo="${repo,,}"
           for pkg in web server natpt; do
             echo "::group::$repo-$pkg"
-            gh api --paginate "users/$GITHUB_REPOSITORY_OWNER/packages/container/$repo-$pkg/versions?per_page=100" \
+            gh api --paginate "orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$repo-$pkg/versions?per_page=100" \
               | jq -r --arg cut "$(date -u -d '7 days ago' +%FT%TZ)" '
                   def t: .metadata.container.tags;
                   # the API lists newest first
@@ -45,7 +45,7 @@ jobs:
             cat delete.txt
             if [ "$DRY_RUN" != true ]; then
               while read -r id _; do
-                gh api -X DELETE "users/$GITHUB_REPOSITORY_OWNER/packages/container/$repo-$pkg/versions/$id"
+                gh api -X DELETE "orgs/$GITHUB_REPOSITORY_OWNER/packages/container/$repo-$pkg/versions/$id"
               done < delete.txt
             fi
             echo "::endgroup::"

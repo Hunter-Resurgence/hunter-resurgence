@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Spec: [#750](https://github.com/yinyin99/hunter-resurgence/issues/750)
+Spec: [#750](https://github.com/hunter-resurgence/hunter-resurgence/issues/750)
 
 Amends [ADR 0005](0005-public-and-owner-only-profile-areas.md). **Friends** move from the public areas to the owner-only ones: a player sees only his own friends and requests (`User/friendslist` with his token for his own user id, `GET /hunters/<handle>/friends` for his own handle, the Friends tab on his own profile). The **online state** shows only to the player himself and his friends.
 

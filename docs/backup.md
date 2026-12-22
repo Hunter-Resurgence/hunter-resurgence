@@ -23,8 +23,10 @@ If the two differ, do not run it.
 To check that the zip of an older release was built by this repository's release workflow from its public source, use the [GitHub CLI](https://cli.github.com/):
 
 ```
-gh attestation verify backup-win-x64.zip -R yinyin99/hunter-resurgence
+gh attestation verify backup-win-x64.zip --owner yinyin99 --signer-repo yinyin99/hunter-resurgence
 ```
+
+The zips were built before the repository moved to its organization (2026-12-22), and their attestations stayed under the old owner.
 
 
 ## Build and run
