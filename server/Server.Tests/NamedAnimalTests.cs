@@ -200,6 +200,34 @@ public class NamedAnimalTests : MissionTestBase
         }
     }
 
+    /// <summary>A single-hunt mission of the two objectives, active, after a hunt with one `kill`.</summary>
+    void OneHunt(string db, string first, string second, JsonNode[] kill)
+    {
+        state = Make(db, "{\"missions\": [{\"id\": 1, \"title\": \"Two\", \"singleExpedition\": true, \"dependencies\": [], \"rewards\": [], \"species\": [1], \"reserves\": [2], \"objectives\": ["
+            + $"{{\"id\": 0, \"title\": \"{first}\"}}, {{\"id\": 1, \"title\": \"{second}\"}}]}}]}}");
+        ActivateAll();
+        Hunt(state);
+        Hb(kill);
+    }
+
+    [Fact]
+    public void TestThePageNamesTheReserveAgainAfterAHuntThatHarvestedThePlacedAnimalOfAnUnfinishedSingleHuntMission()
+    {
+        OneHunt("page-single.db", "Harvest the \\\"Old Mossback\\\" by the lake (X: -1.200, Y: 3.400)", "Harvest a Test Fox", KillOf(1, population: 160));
+        Assert.Equal("1:Test Reserve", Placed(state));  // the next launch forgets the harvest
+        Hunt(state);
+        Assert.Single(Spawn(state.ConnectReply(ME)));
+    }
+
+    [Fact]
+    public void TestThePageNamesNoReserveWhenASingleHuntMissionsNextHuntWaitsForTheFirstObjectiveAgain()
+    {
+        OneHunt("page-single-ordered.db", "Harvest a Test Deer", "Then harvest the \\\"Old Mossback\\\" by the lake (X: -1.200, Y: 3.400)", Shot(1));
+        Assert.Equal("1:", Placed(state));  // the next launch forgets the first objective
+        Hunt(state);
+        Assert.Empty(Spawn(state.ConnectReply(ME)));
+    }
+
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
 
     /// <summary>Sends a service's requests through the loopback server, whatever host they name.</summary>
