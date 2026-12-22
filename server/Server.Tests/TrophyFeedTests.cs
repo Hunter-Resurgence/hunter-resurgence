@@ -74,7 +74,161 @@ public class TrophyFeedTests : SeasonTestBase
     List<object[]> Posts()
     {
         using var con = state.Store.Open();
-        return con.Rows("SELECT account_id, individual, photo_id, state, tries, message_id FROM trophy_posts ORDER BY account_id, individual");
+        return con.Rows("SELECT account_id, individual, photo_id, state, tries, message_id FROM trophy_posts ORDER BY account_id, photo_id");
+    }
+
+    long lastSpawnShot = 100;  // the game's photo ids are never handed out twice, also after a delete
+
+    /// <summary>A trophy shot of account 20 as a heartbeat makes it: the animal's `individual` and its latest spawn (event 7), no kill id; then the upload.</summary>
+    long Snap(long individual)
+    {
+        long id;
+        using (var all = state.Store.Open())
+            id = lastSpawnShot = Math.Max(lastSpawnShot, all.Scalar("SELECT MAX(id) FROM main.photos") as long? ?? 0) + 1;
+        using (var con = state.Store.Open(20))
+            con.Exec("INSERT INTO photos (id, account_id, hash, photo_type, individual, spawn, ts) VALUES (?1, $a, 1, 2, ?2, (SELECT MAX(id) FROM events WHERE account_id = $a AND event = 7 AND individual = ?2), ?3)",
+                     id, individual, (double)clock);
+        Assert.Equal(200, state.UploadReply(20, $"uploadType=resumable&upload_id={id}", Picture()).Status);
+        return id;
+    }
+
+    /// <summary>A rare coat's kill `kill` of the animal the game numbers `individual` (spawned, event 7, then harvested, event 3), and a trophy shot of it.</summary>
+    long Trophy(long kill, long individual, string score = "50.0000", bool spawned = true)
+    {
+        Hunter(20, kill, Deer, score, coat: 2);
+        using (var con = state.Store.Open(20))
+        {
+            var harvest = $$"""{"event": 3, "individual": {{individual}}, "extended_species": {{Deer}}, "of": {{kill}}}""";
+            if (spawned) con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 7, ?)", $$"""{"event": 7, "individual": {{individual}}}""");
+            con.Exec("INSERT INTO events (account_id, event, body) VALUES ($a, 3, ?)", harvest);
+            con.Exec("UPDATE kills SET individual = ?, harvest = ? WHERE account_id = $a AND kill_id = ?", individual, harvest, kill);
+        }
+        return Snap(individual);
+    }
+
+    List<string> Deleted() => [.. hook.Sent.Where(s => s.Method == HttpMethod.Delete).Select(s => s.Url)];
+
+    int PostCount() => hook.Sent.Count(s => s.Method == HttpMethod.Post);
+
+    [Theory]
+    [InlineData("posted")]
+    [InlineData("deleting")]
+    [InlineData("deleted")]
+    public async Task ALaterAnimalWithTheSameNumberIsPostedBesideTheFirstOne(string first)
+    {
+        Feed();
+        var old = Trophy(1, 5);
+        await Drain();
+        if (first != "posted") Assert.True(state.DeletePhoto(20, old));
+        if (first == "deleted") await Drain();
+        Assert.Equal([first], Posts().Select(StateOf));
+        var later = Trophy(2, 5);
+        Assert.Equal([first, "waiting"], Posts().Select(StateOf));
+        Assert.Equal(first == "deleted" ? DBNull.Value : "m1", Posts()[0][5]);  // the first post keeps its message id
+        await Drain();
+        var rows = Posts();
+        Assert.Equal([first == "posted" ? "posted" : "deleted", "posted"], rows.Select(StateOf));
+        Assert.Equal(later, (long)rows[1][2]);
+        Assert.Equal(first == "posted" ? "m2" : "m3", rows[1][5]);
+        Assert.Equal(first == "posted" ? [] : [Hook + "/messages/m1"], Deleted());
+        Snap(5);  // a newer shot of a posted animal
+        await Drain();
+        Assert.Equal(2, PostCount());
+        Assert.Equal(2, Posts().Count);
+    }
+
+    [Fact]
+    public async Task DeletingOneOfTwoAnimalsOfANumberDeletesItsMessageOnly()
+    {
+        Feed();
+        var one = Trophy(1, 5);
+        await Drain();
+        var two = Trophy(2, 5);
+        await Drain();
+        Assert.True(state.DeletePhoto(20, one));
+        await Drain();
+        Assert.Equal([Hook + "/messages/m1"], Deleted());
+        Assert.True(state.DeletePhoto(20, two));
+        await Drain();
+        Assert.Equal([Hook + "/messages/m1", Hook + "/messages/m2"], Deleted());
+    }
+
+    [Fact]
+    public async Task ASecondAnimalWithoutASpawnOfItsOwnIsPostedWithItsOwnKill()
+    {
+        Feed();
+        Trophy(1, 5);
+        await Drain();
+        Trophy(2, 5, score: "60.0000", spawned: false);  // the first animal's spawn matches both kills
+        await Drain();
+        var last = Parts(hook.Sent.Last(s => s.Method == HttpMethod.Post).Body).Json;
+        Assert.Contains("score 60.0000", (string)last["content"]!);
+        Assert.Equal(2, PostCount());
+    }
+
+    [Fact]
+    public async Task ANewerShotOfAWaitingAnimalReplacesIt()
+    {
+        Feed();
+        Trophy(1, 5);
+        clock += 600;
+        var newer = Snap(5);
+        var row = Assert.Single(Posts());
+        Assert.Equal(("waiting", newer), (StateOf(row), (long)row[2]));
+        await Drain();
+        Assert.Equal(1, PostCount());
+    }
+
+    [Fact]
+    public async Task TheStartKeysTheRowsOfAnEarlierServerByTheirKillsAndPostsNothingTwice()
+    {
+        Feed();
+        state.TrophyFeed = null;  // nothing queued: the rows below are an earlier server's, keyed by the game's number
+        var states = new[] { "waiting", "posted", "skipped", "deleting", "deleted" };
+        var shots = Enumerable.Range(0, 5).Select(i => Trophy(i + 1, 11 + i)).ToList();
+        Hunter(20, 6, Deer, "10.0000");
+        var credited = Shot(20, 6);  // another member took it: the shot has its kill's id and no spawn
+        using (var con = state.Store.Open())
+        {
+            for (var i = 0; i < 5; i++)
+                con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state, message_id, webhook_id) VALUES (20, ?, ?, 0, ?, ?, '1')",
+                         11 + i, shots[i], states[i], states[i] is "posted" or "deleting" ? $"old{i}" : null);
+        }
+        using (var con = state.Store.Open(20))
+            con.Exec("DELETE FROM photos WHERE account_id = $a AND id IN (?, ?)", shots[3], shots[4]);  // the pictures of the last two were deleted
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state) VALUES (20, 106, ?, 0, 'skipped')", credited);
+        _ = new Store(Db);  // a start
+        var rows = Posts();
+        Assert.Equal([-1L, -2L, -3L, 14L, 15L, -6L], rows.Select(r => (long)r[1]));
+        Assert.Equal([.. states, "skipped"], rows.Select(StateOf));
+        Assert.Equal([DBNull.Value, "old1", DBNull.Value, "old3", DBNull.Value, DBNull.Value], rows.Select(r => r[5]));
+        Feed();
+        await Drain();
+        Assert.Equal(1, PostCount());  // the waiting one
+        Assert.Equal([Hook + "/messages/old3"], Deleted());
+        Snap(11);
+        Snap(12);
+        await Drain();
+        Assert.Equal(1, PostCount());
+        Assert.Equal(6, Posts().Count);
+        // after a rollback the older server adds a row by the number for a kill that already has one: the next start leaves it
+        var again = Snap(12);
+        using (var con = state.Store.Open())
+            con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state, message_id) VALUES (20, 12, ?, 0, 'posted', 'back')", again);
+        _ = new Store(Db);
+        Assert.Equal([(-2L, "old1"), (12L, "back")], Posts().Where(r => (long)r[1] is -2 or 12).Select(r => ((long)r[1], (string)r[5])));
+    }
+
+    [Fact]
+    public async Task WithoutADelayAShotIsPostedAtTheNextTick()
+    {
+        var parsed = Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}"}"""))!;
+        Feed(delay: (int)parsed["delay_minutes"]!);
+        Hunter(20, 1, Deer, "50.0000", coat: 2);
+        Shot(20, 1);
+        Assert.True(await state.PostTrophiesAsync());
+        Assert.Equal(1, PostCount());
     }
 
     static string StateOf(object[] row) => (string)row[3];
@@ -107,6 +261,8 @@ public class TrophyFeedTests : SeasonTestBase
         Shot(20, 1, type: 9);  // the game's own picture
         Shot(20, 1, restored: true);  // unpacked by a restore
         Shot(20, 1, individual: false);  // not a shot of a hunt's animal
+        Snap(99);  // an animal with no spawn and no kill: not queued, but counted
+        Assert.Equal(1, state.TrophySkips["no kill"]);
         Assert.Empty(Posts());
         var shot = Shot(20, 1);
         Assert.Equal("waiting", StateOf(Assert.Single(Posts())));
@@ -666,7 +822,7 @@ public class TrophyFeedTests : SeasonTestBase
         Assert.Null(Settings.ParseTrophyFeed(null));
         Assert.Null(Settings.ParseTrophyFeed(JsonNode.Parse("{}")));
         var feed = Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}"}"""))!;
-        Assert.Equal((15, 25, true), ((int)feed["delay_minutes"]!, (int)feed["top"]!, (bool)feed["rare"]!));
+        Assert.Equal((0, 25, true), ((int)feed["delay_minutes"]!, (int)feed["top"]!, (bool)feed["rare"]!));
         var off = Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}", "top": 0, "rare": false}"""))!;
         Assert.Equal((0, false), ((int)off["top"]!, (bool)off["rare"]!));
         Assert.Throws<InvalidDataException>(() => Settings.ParseTrophyFeed(JsonNode.Parse($$"""{"webhook": "{{Hook}}", "rare": "no"}""")));

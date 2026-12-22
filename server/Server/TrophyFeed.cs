@@ -42,18 +42,33 @@ public sealed partial class State
     /// <summary>How many shots were skipped, by reason, since the start (also logged at each skip).</summary>
     public ConcurrentDictionary<string, int> TrophySkips { get; } = new();
 
+    /// <summary>SQL of the kill a trophy shot (a `photos` row `p`) shows: its `kill_id` (another member took the shot of the owner's kill: no spawn, the other game's animal number), else the newest kill of its animal, joined by `individual`
+    /// and spawn as the gallery joins them (<see cref="OwnRows"/>); NULL without one.</summary>
+    static readonly string ShotKillSql = "COALESCE(p.kill_id, (SELECT MAX(k.kill_id) FROM kills k WHERE k.account_id = $a AND k.individual = p.individual AND p.spawn = " + KillSpawn("k.individual", "k.harvest") + "))";
+
     /// <summary>Queue the trophy shot `photoId` of `owner` (its file has just arrived): one row per animal, the newest shot replaces the older and pushes the post back; a posted animal stays posted. Only a shot the heartbeat's event 4 made
-    /// (an `individual`, not a picture a restore unpacked: `saved`).</summary>
+    /// (an `individual`, not a picture a restore unpacked: `saved`). The animal is the kill the shot shows: `trophy_posts.individual` holds minus its id, because the game's animal numbers are used again by later hunts.</summary>
     void QueueTrophy(long owner, long photoId, TrophyFeedConfig feed)
     {
         using var con = Con(owner);
         con.Begin();
-        con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state) SELECT account_id, individual, id, ?, 'waiting' FROM photos"
-                 + $" WHERE account_id = $a AND id = ? AND photo_type = {TrophyShot} AND individual IS NOT NULL AND saved IS NULL"
-                 + " ON CONFLICT (account_id, individual) DO UPDATE SET photo_id = excluded.photo_id, due_ts = excluded.due_ts, state = 'waiting', tries = 0 WHERE trophy_posts.state NOT IN ('posted', 'deleting', 'deleted')",
-                 (long)Clock() + feed.DelayMinutes * 60L, photoId);
+        var row = con.Rows($"SELECT {ShotKillSql} FROM photos p WHERE p.account_id = $a AND p.id = ? AND p.photo_type = {TrophyShot} AND p.individual IS NOT NULL AND p.saved IS NULL", photoId).FirstOrDefault();
+        if (row?[0] is long kill)
+            con.Exec("INSERT INTO trophy_posts (account_id, individual, photo_id, due_ts, state) VALUES ($a, ?, ?, ?, 'waiting')"
+                     + " ON CONFLICT (account_id, individual) DO UPDATE SET photo_id = excluded.photo_id, due_ts = excluded.due_ts, state = 'waiting', tries = 0 WHERE trophy_posts.state NOT IN ('posted', 'deleting', 'deleted')",
+                     -kill, photoId, (long)Clock() + feed.DelayMinutes * 60L);
+        else if (row is not null) SkipTrophy("no kill");
         con.Commit();
     }
+
+    /// <summary>Every start (<see cref="Store"/>): a row still keyed by the game's animal number (a database from before #2167, or an older server's after a rollback) is keyed by its shot's kill; one whose shot or kill is gone keeps its number, which no new key meets.</summary>
+    internal static void KeyTrophyPosts(Db con)
+    {
+        foreach (var r in con.Rows("SELECT DISTINCT account_id FROM trophy_posts WHERE individual >= 0"))
+            con.Sharing((long)r[0]).Exec($"UPDATE OR IGNORE trophy_posts SET individual = -COALESCE((SELECT {ShotKillSql} FROM photos p WHERE p.account_id = $a AND p.id = trophy_posts.photo_id), -individual) WHERE account_id = $a AND individual >= 0");
+    }
+
+    void SkipTrophy(string reason) => Console.WriteLine($"trophy feed: skipped, {reason} ({TrophySkips.AddOrUpdate(reason, 1, (_, n) => n + 1)} so far)");
 
     /// <summary>The upload must not fail for the feed: an error while queuing is logged.</summary>
     void QueueTrophySafely(long owner, long photoId, TrophyFeedConfig feed)
@@ -212,7 +227,7 @@ public sealed partial class State
         if (skip is not null)
         {
             SetTrophyState(account, individual, photo, "skipped");
-            Console.WriteLine($"trophy feed: skipped, {skip} ({TrophySkips.AddOrUpdate(skip, 1, (_, n) => n + 1)} so far)");
+            SkipTrophy(skip);
             return true;
         }
         var card = await CardPictureAsync(account, post!.CardName);
