@@ -180,6 +180,16 @@ Test from a host that is not Cloudflare: `curl -m 5 --resolve <domain>:443:<vps-
 3. `cd ~/web && docker compose up -d`, then `docker compose ps`: `web` and `server` healthy, `caddy`, `natpt`, `server-backup` and `server-warm` running.
 4. Open `https://<domain>/` through Cloudflare.
 
+### After the repository moved to another owner
+
+GitHub leaves the image packages with the old owner, while the next deploy pushes to `ghcr.io/<new owner>/`. The VPS pulls the names in `~/web/.env`, which no deploy changes. So before the next `server-X.Y.Z` tag:
+
+1. On the VPS, `docker tag` the running web, server and punch-through images (`*_IMAGE` with their `*_TAG`) to the same names under the new owner, so that a failed deploy can put them back.
+2. Copy `~/web/.env`, then put the new owner, in lower case, into its `WEB_IMAGE`, `SERVER_IMAGE` and `NATPT_IMAGE` lines.
+3. Make the three new packages public ([First start](#first-start), step 2). `ci` on `main` creates them with its layer cache, so this can be done before the deploy. If one is still private, the deploy stops at `cannot pull the images` with nothing changed, and passes when it is run again after the change.
+
+A version from before the move exists only under the old owner. To [roll back](#rollback) to one, put the old owner back into the three lines first.
+
 ## Deploys
 
 `.github/workflows/deploy.yml` runs when a tag `server-MAJOR.MINOR.PATCH` is pushed. The website and the community server have this version of their own, separate from the launcher's `vX.Y.Z` (`release.yml`): a merge to `main` deploys nothing, a launcher release deploys nothing, and a server tag releases no launcher. Patch: fixes only; minor: anything new; major: a change that needs the operator (a new setting, a file on the host). The first is `server-1.0.0`.
