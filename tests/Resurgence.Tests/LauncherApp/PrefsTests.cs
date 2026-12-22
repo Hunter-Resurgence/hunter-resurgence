@@ -28,7 +28,7 @@ public class PrefsTests
         var path = Path.Combine(temp.Path, "launcher.json");
         new Prefs { Language = "fr", GameFolder = "x", GameSettingsSaved = true }.Save(path);
         var keys = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path)).RootElement.EnumerateObject().Select(p => p.Name);
-        Assert.Equal(["language", "game_folder", "start_with_steam", "minimize_while_running", "dxvk_opt_in", "dxvk_fallback", "dxvk_written", "mods_ignored", "mods_answer", "direct_host", "compression", "game_settings_saved", "game_language", "host_language", "last_start", "display_mode", "steam_option_set", "steam_option_before", "steam_option_file", "steam_option_asked", "steam_option_never", "report_consent", "window", "disable_gpu", "old_setup_cleanup"], keys);
+        Assert.Equal(["language", "game_folder", "start_with_steam", "minimize_while_running", "dxvk_opt_in", "dxvk_fallback", "dxvk_written", "mods_ignored", "mods_answer", "direct_host", "compression", "game_settings_saved", "game_language", "host_language", "last_start", "display_mode", "steam_option_set", "steam_option_before", "steam_option_file", "steam_option_asked", "steam_option_never", "report_consent", "window", "disable_gpu", "gamma_originals", "old_setup_cleanup"], keys);
         Assert.False(File.Exists(path + ".part"));
         File.WriteAllText(path, "null");
         Assert.Equal("", Prefs.Load(path).Language);

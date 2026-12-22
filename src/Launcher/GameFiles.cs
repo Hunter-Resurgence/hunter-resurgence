@@ -331,6 +331,14 @@ public static class GameFiles
         ? new() { Width = w, Height = h, Hz = hz, Scene = 1, Texture = 1, Shadow = 1, Vsync = true, ContextualHelp = 1 }
         : new() { Width = 1280, Height = 720, Hz = 60, Scene = 1, Texture = 1, Shadow = 1, Vsync = true, ContextualHelp = 1 };
 
+    /// <summary>The game starts windowed: the graphics file of the start (<see cref="GameSettingsService.PrepareStart"/> chooses it the same way) says so. A missing, unreadable or bad file is not known to: false.</summary>
+    public static bool StartsWindowed(Settings settings, string appData, bool withSteam)
+    {
+        if ((withSteam ? settings.GraphicsFile : settings.GraphicsFileNoSteam ?? settings.GraphicsFile) is not { } file) return false;
+        try { return ReadGraphics(Path.Combine(appData, file)).Value is { Fullscreen: false }; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// <summary>Writes a new graphics file in the game's format: 12 lines, CRLF; the three after vertical sync are contextual help (1, the game's built-in default, unless the caller says otherwise), extended audio memory (0 unless the caller has the switch) and one unknown (0).
     /// Never replaces a file: one that appeared in the meantime is an IOException.</summary>
     public static void CreateGraphics(string path, GraphicsSettings g)

@@ -62,6 +62,10 @@ public sealed class LauncherEnv
     Dxvk? dxvk;
     /// <summary>The Vulkan renderer of this PC (docs/launcher.md#vulkan-renderer-dxvk): the DLL it installs is the <c>dxvk</c> folder next to the launcher's exe, its own log and cache go to the data folder.</summary>
     public Dxvk Dxvk => dxvk ??= new(Prefs, Save, Path.Combine(AppContext.BaseDirectory, "dxvk"), Path.GetDirectoryName(PrefsPath)!, log: launcherLog.CreateLogger(typeof(Dxvk).FullName!));
+    Gamma? gamma;
+    /// <summary>The game's gamma ramp on the display (#1710), restored when the launcher closes.</summary>
+    public Gamma Gamma => gamma ??= new(Gamma.Win32, Prefs, TrySave, launcherLog.CreateLogger(typeof(Gamma).FullName!));
+
     ContentPackages? content;
     /// <summary>The content packages of this PC (docs/launcher.md#content-packages); null without <c>server_url</c> and a valid <c>content_key</c>: such a launcher downloads nothing and leaves its content folder alone.</summary>
     public ContentPackages? Content => contentRead ? content : ReadContent();
@@ -112,10 +116,15 @@ public sealed class LauncherEnv
     /// <summary>Folder of the client exe: the game's logs live next to it.</summary>
     public string? ClientFolder => Install is null ? null : Path.GetDirectoryName(Install.ClientExe);
 
-    public void Save()
+    public void Save() => TrySave();
+
+    /// <summary>Saves launcher.json; whether this very save worked (not the shared <see cref="SaveFailed"/>, which another thread's save may set meanwhile).</summary>
+    public bool TrySave()
     {
-        try { Prefs.Save(PrefsPath); SaveFailed = false; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { SaveFailed = true; FileSwap.Failed(Log, PrefsPath, e); }
+        try { Prefs.Save(PrefsPath); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { SaveFailed = true; FileSwap.Failed(Log, PrefsPath, e); return false; }
+        SaveFailed = false;
+        return true;
     }
 
     /// <summary>The folder the player picked, or null when cancelled; whether it holds the game is up to the caller.</summary>

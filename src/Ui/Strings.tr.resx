@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Açıklama</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Hedefler</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Geçerli silahlar:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>Bu görevin hayvanı {0} rezervinde. Görev etkinken orada bir av başladığında ortaya çıkar.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>{0} görevinin kilidini açmak için şu görevleri tamamlamalısınız:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervler</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Ödüller</value></data>

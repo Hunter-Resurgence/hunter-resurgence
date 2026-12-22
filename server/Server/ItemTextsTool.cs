@@ -12,12 +12,12 @@ public static partial class ItemTextsTool
                            dotnet run --project server/Server -- item-texts <folder> todo
                            dotnet run --project server/Server -- item-texts <folder> check
         <folder> is the setting `item_texts_dir` (default <data_dir>/item-texts); build creates it. build reads the English Application/application reply and, in the second folder, the same reply
-        for each language (app-de_DE.json, app-pt_BR.json, ...), and writes en.json (the name, variant and description of every item and the name and description of every bundle, by key; with the
+        for each language (app-de_DE.json, app-pt_BR.json, ...), and writes en.json (the name, variant and description of every item, the name and description of every bundle and the name of every species, reserve and place, by key; with the
         install folder (the game's, `install_dir`) also those of its items the catalogue lacks, which the game shows in its inventory: no reply in another language has them),
         <lang>.original.json (the original's texts that differ from the English one), names/<lang>.json (the names the texts mention, as the game shows them) and, where missing, an empty <lang>.mt.json;
         then it does todo. When the second folder also holds app-en_US.json, a text of the original counts only where that English reply says what the catalogue says (a changed English text is not
-        the original's translation any more). todo writes todo/<lang>.json: the English texts the original does not translate, all of them to translate (the file does not shrink as <lang>.mt.json fills). check lists every text that neither the original nor <lang>.mt.json has (`no translation`) and verifies every <lang>.mt.json (keys that exist, texts
-        that are not empty, the lines and tags of the English text kept, its calibre figures (`.308`, `9.3x62`) kept, protected names kept); it prints one line per problem and exits 1 when there is one.
+        the original's translation any more). todo writes todo/<lang>.json: the English texts the original does not translate, all of them to translate (the file does not shrink as <lang>.mt.json fills; the names of species, reserves and places are not among them: the original's or English). check lists every such text that neither the original nor <lang>.mt.json has (`no translation`) and verifies every <lang>.mt.json (keys that exist, texts
+        that are not empty and name no species, reserve or place, the lines and tags of the English text kept, its calibre figures (`.308`, `9.3x62`) kept, protected names kept); it prints one line per problem and exits 1 when there is one.
         """;
 
     /// <summary>Runs the command (the words after `item-texts`: the folder, the command and its arguments); 0 when it did what was asked.</summary>
@@ -58,14 +58,17 @@ public static partial class ItemTextsTool
         foreach (var lang in MissionTexts.Languages)
         {
             var original = MissionTextsTool.ReadOrEmpty(MissionTextsTool.FileOf(dir, lang, "original"));
-            var all = english.Where(e => !original.ContainsKey(e.Key)).ToList();
+            var all = english.Where(e => !original.ContainsKey(e.Key) && !NameOnly(e.Key)).ToList();
             MissionTextsTool.WriteFlat(Path.Combine(dir, "todo", $"{lang}.json"), all);
             output.WriteLine($"todo/{lang}.json: {all.Count} texts");
         }
     }
 
-    /// <summary>The catalogue's item and bundle texts by key, in the order of the catalogue: `i&lt;id&gt;.name`, `.variant`, `.desc` of each item, then `b&lt;id&gt;.name` and `.desc` of each bundle.
-    /// A text that is empty is left out.</summary>
+    // a species', reserve's or place's name: translated by the original only, never asked for
+    static bool NameOnly(string key) => ItemTexts.NamedSections.Any(s => key.StartsWith(s.Kind, StringComparison.Ordinal));
+
+    /// <summary>The catalogue's texts by key, in the order of the catalogue: `i&lt;id&gt;.name`, `.variant`, `.desc` of each item, then `b&lt;id&gt;.name` and `.desc` of each bundle, then the `.name` of each
+    /// species (`s&lt;id&gt;`), reserve (`r&lt;id&gt;`) and place (`l&lt;id&gt;`). A text that is empty is left out.</summary>
     public static List<KeyValuePair<string, string>> CatalogueTexts(JsonObject catalogue)
     {
         List<KeyValuePair<string, string>> texts = [];
@@ -80,6 +83,9 @@ public static partial class ItemTextsTool
             Add("i", i, [("name", "name"), ("variationname", "variant"), ("description", "desc")]);
         foreach (var b in catalogue["bundles"] as JsonArray ?? [])
             Add("b", b, [("name", "name"), ("description", "desc")]);
+        foreach (var (section, kind) in ItemTexts.NamedSections)
+            foreach (var entry in catalogue[section] as JsonArray ?? [])
+                Add(kind, entry, [("name", "name")]);
         return texts;
     }
 
@@ -113,7 +119,7 @@ public static partial class ItemTextsTool
             MissionTextsTool.WriteFlat(MissionTextsTool.FileOf(dir, lang, "original"), original);
             if (!File.Exists(MissionTextsTool.FileOf(dir, lang, "mt")))
                 MissionTextsTool.WriteFlat(MissionTextsTool.FileOf(dir, lang, "mt"), []);
-            var names = MissionTextsTool.NamesOf(catalogue, theirs, english.Select(e => e.Value), actions);
+            var names = MissionTextsTool.NamesOf(catalogue, theirs, english.Where(e => !NameOnly(e.Key)).Select(e => e.Value), actions);
             MissionTextsTool.WriteFlat(Path.Combine(dir, "names", $"{lang}.json"), names.OrderBy(n => n.Key, StringComparer.Ordinal));
             output.WriteLine($"{lang}: {original.Count} original texts, {names.Count} names");
         }
@@ -141,7 +147,7 @@ public static partial class ItemTextsTool
             {
                 ours = MissionTextsTool.ReadOrEmpty(MissionTextsTool.FileOf(dir, lang, "mt"));
                 var original = MissionTextsTool.ReadOrEmpty(MissionTextsTool.FileOf(dir, lang, "original"));
-                problems.AddRange(english.Keys.Where(k => !original.ContainsKey(k) && !ours.ContainsKey(k)).Select(k => $"{lang} {k}: no translation"));
+                problems.AddRange(english.Keys.Where(k => !original.ContainsKey(k) && !ours.ContainsKey(k) && !NameOnly(k)).Select(k => $"{lang} {k}: no translation"));
                 if (ours.Count == 0)
                     continue;
                 var namesFile = Path.Combine(dir, "names", $"{lang}.json");
@@ -154,6 +160,7 @@ public static partial class ItemTextsTool
             }
             foreach (var (key, text) in ours)
                 if (!english.TryGetValue(key, out var source)) problems.Add($"{lang} {key}: no such text");
+                else if (NameOnly(key)) problems.Add($"{lang} {key}: a species, reserve or place name is the original's only");
                 else if (MissionTextsTool.Blank(text)) problems.Add($"{lang} {key}: empty");
                 else if (Shape(text) != Shape(source)) problems.Add($"{lang} {key}: lines or tags differ from the English text's");
                 else if (!Calibres.Of(text).SetEquals(Calibres.Of(source))) problems.Add($"{lang} {key}: calibre figures differ from the English text's: {string.Join(" ", Calibres.Of(source).Order())} / {string.Join(" ", Calibres.Of(text).Order())}");

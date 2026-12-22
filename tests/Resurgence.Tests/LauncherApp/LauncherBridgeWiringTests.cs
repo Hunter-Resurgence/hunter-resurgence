@@ -148,6 +148,63 @@ public sealed class LauncherBridgeWiringTests : IDisposable
         Assert.True(checks > 8); // the window was looked after for as long as the game ran
     }
 
+    // #1710: a gamma run begins at every start, before the game is launched; it keeps the ramp only while the graphics file of the start says windowed, in the game's exclusive mode (a fullscreen file, a missing file,
+    // a failed Borderless write) it only waits for the game's end. A start that fails still runs it (without a game) so that what the previous run left outstanding is put right.
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    public async Task AGammaRunBeginsBeforeTheLaunchAndKeepsTheRampOnlyWhenTheStartsGraphicsFileSaysWindowed(bool fullscreen, bool fileExists, bool windowed)
+    {
+        var exe = Game();
+        var settings = new Settings("123", exe, "g.cfg", "o.bin");
+        if (fileExists) GameFiles.CreateGraphics(Path.Combine(tmp.Path, "g.cfg"), GameFiles.DefaultGraphics() with { Fullscreen = fullscreen });
+        var seen = new TaskCompletionSource<(int Run, int Pid, bool Windowed)>();
+        var begun = 0;
+        var beganBeforeLaunch = false;
+        var b = new LauncherBridge(() => new(Path.GetDirectoryName(exe)!, exe), rest, _ => false, _ => { beganBeforeLaunch = begun == 1; return new GameProcess(() => true, () => null); }, LauncherFakes.Signed, "123",
+            poll: TimeSpan.FromMilliseconds(1), quitWithin: TimeSpan.FromMilliseconds(20), settings: settings, appData: tmp.Path, prefs: new() { DisplayMode = DisplayMode.Borderless }, display: _ => (false, "the disk is full"),
+            gamma: (run, pid, _, _, w) => { seen.SetResult((run, pid, w)); return Task.CompletedTask; }, gammaRun: () => ++begun);
+
+        Assert.True(b.StartGame("srv://x").Ok);
+        Assert.True(beganBeforeLaunch);
+        var (r, _, w) = await seen.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal((1, windowed), (r, w));
+    }
+
+    [Fact]
+    public async Task AStartThatFailsStillRunsTheGammaRunWithoutAGame()
+    {
+        var exe = Game();
+        var seen = new TaskCompletionSource<(int Pid, bool Running, bool Windowed)>();
+        var begun = 0;
+        var b = new LauncherBridge(() => new(Path.GetDirectoryName(exe)!, exe), rest, _ => false, _ => null, LauncherFakes.Signed, "123",
+            poll: TimeSpan.FromMilliseconds(1), quitWithin: TimeSpan.FromMilliseconds(20),
+            gamma: (_, pid, running, _, w) => { seen.SetResult((pid, running(), w)); return Task.CompletedTask; }, gammaRun: () => ++begun);
+
+        Assert.False(b.StartGame("srv://x").Ok);
+        Assert.Equal((0, false, false), await seen.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(1, begun);
+    }
+
+    // the exit watch disposes the process once it is done, and a closed handle answers null for the exit code: that must not read as running,
+    // or the gamma run (and the Borderless loop, which asks the same) of a finished game goes on for ever and fights the next one
+    [Fact]
+    public async Task AGameWhoseProcessWasDisposedIsNotRunningForTheLoopsOfItsStart()
+    {
+        var exe = Game();
+        var process = new GameProcess(() => true, () => null);
+        var seen = new TaskCompletionSource<Func<bool>>();
+        var b = new LauncherBridge(() => new(Path.GetDirectoryName(exe)!, exe), rest, _ => false, _ => process, LauncherFakes.Signed, "123",
+            poll: TimeSpan.FromMilliseconds(1), quitWithin: TimeSpan.FromMilliseconds(20), gamma: (_, _, running, _, _) => { seen.SetResult(running); return Task.CompletedTask; });
+
+        Assert.True(b.StartGame("srv://x").Ok);
+        var running = await seen.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(running());
+        process.Dispose(); // between two looks of a loop
+        Assert.False(running());
+    }
+
     // the start's patches see the display mode (the frameless start patch applies only in Borderless), and a later start on the same thread does not inherit it
     [Theory]
     [InlineData(true)]
