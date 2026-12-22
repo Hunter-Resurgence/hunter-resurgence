@@ -7,6 +7,7 @@ using static Resurgence.Server.Tests.Fixtures;
 namespace Resurgence.Server.Tests;
 
 /// <summary>The toasts of a `POST /auth/launch` speak that launch's language (#1436): a `Start at` objective the launch itself meets, on every branch that opens a hunt.</summary>
+[Trait("Category", "Integration")]
 public class LaunchLanguageTests : MissionTestBase, IAsyncLifetime
 {
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
@@ -59,6 +60,67 @@ public class LaunchLanguageTests : MissionTestBase, IAsyncLifetime
         Assert.Equal(200, (await Launch(ME, form + "&lang=cs_CZ")).Status);
         var toast = Assert.Single(Hb(ME).Where(u => (long)u!["update"]! == 3 && ((string)u["text"]!).Contains("Start at Test Lodge")))!;
         Assert.StartsWith("Mission", (string)toast["text"]!);  // the Czech rule: the toast font lacks letters, so English, not Russian
+    }
+
+    void Sql(string script)
+    {
+        using var con = state.Store.Open();
+        con.Script(script);
+    }
+
+    long Hunts()
+    {
+        using var con = state.Store.Open(ME);
+        return (long)con.Scalar("SELECT COUNT(*) FROM expeditions WHERE account_id = $a")!;
+    }
+
+    async Task<string> Form(string mode) => mode switch
+    {
+        "bare" => "",
+        "tutorial" => "tutorial=1",
+        "host" => "mp=host&reserve=2&lodge=101&loadout=0",
+        "join" => $"mp=join&network_id={await HostAGame()}&lodge=101&loadout=0",
+        _ => "reserve=2&lodge=101&loadout=0",
+    };
+
+    // a newer launch stores its language while this one is under way: this one must not write its own over it afterwards
+    [Theory]
+    [InlineData("single")]
+    [InlineData("join")]
+    public async Task ALaunchNotesItsLanguageOnce(string mode)
+    {
+        var form = await Form(mode);
+        Sql($"CREATE TRIGGER newer AFTER INSERT ON expeditions WHEN NEW.account_id = {ME} BEGIN UPDATE accounts SET launch_language = 'de_DE' WHERE id = {ME}; END");
+        Assert.Equal(200, (await Launch(ME, form + "&lang=cs_CZ")).Status);
+        Assert.Equal("de_DE", state.Store.LaunchLanguageOf(ME));
+    }
+
+    [Theory]
+    [InlineData("bare")]
+    [InlineData("tutorial")]
+    [InlineData("single")]
+    [InlineData("host")]
+    [InlineData("join")]
+    public async Task ALaunchThatLosesToSignOutEverywhereStoresNoLanguageAndOpensNoHunt(string mode)
+    {
+        var form = await Form(mode);
+        Assert.Equal(200, (await Launch(ME, "lang=ru_RU")).Status);
+        // Sign out everywhere commits right after the launch's first token was written
+        Sql($"CREATE TRIGGER sign_out AFTER INSERT ON tokens WHEN NEW.account_id = {ME} BEGIN DELETE FROM web_sessions WHERE account_id = {ME}; END");
+        Assert.Equal(401, (await Launch(ME, form + "&lang=cs_CZ")).Status);
+        Assert.Equal("ru_RU", state.Store.LaunchLanguageOf(ME));
+        Assert.Equal("ru_RU", state.LaunchLanguageOf(ME));
+        Assert.Equal(0, Hunts());
+    }
+
+    [Fact]
+    public async Task AJoinWhoseLanguageCannotBeStoredStillJoins()
+    {
+        var form = await Form("join");
+        Sql($"CREATE TRIGGER no_language BEFORE UPDATE OF launch_language ON accounts WHEN OLD.id = {ME} BEGIN SELECT RAISE(ABORT, 'no'); END");
+        Assert.Equal(200, (await Launch(ME, form + "&lang=cs_CZ")).Status);
+        Assert.Equal(1, Hunts());
+        Assert.Equal("cs_CZ", state.LaunchLanguageOf(ME));  // this process still speaks it
     }
 
     [Fact]

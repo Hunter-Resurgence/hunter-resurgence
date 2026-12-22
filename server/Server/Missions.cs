@@ -809,8 +809,10 @@ public sealed partial class State
     public void NoteLanguage(long account, string? lang)
     {
         var code = lang is not null && GameTokens.GameLanguages.Contains(lang) ? lang : "en_US";
-        Store.SetLaunchLanguage(account, code);
         launchLanguage[account] = code;
+        // a launch must not fail for it (a join has already entered the host's game): unstored, only a restart forgets it
+        try { Store.SetLaunchLanguage(account, code); }
+        catch (Microsoft.Data.Sqlite.SqliteException e) { Console.WriteLine($"launch language: not stored: {e.Message}"); }
     }
 
     /// <summary>The game's language of the account's latest launch; null: none noted since the server started.</summary>
