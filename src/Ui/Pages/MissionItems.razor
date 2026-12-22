@@ -232,6 +232,12 @@ else
     public async Task Tick()
     {
         if (Modal.GameRunning) return;
+        // the list too (the service keeps it until it changes, at most 5 minutes): an event's mission leaves a page that stays open
+        if (await Service.ItemsAsync() is { } next)
+        {
+            data = next;
+            if (hovered is not null) hovered = data.Groups.FirstOrDefault(g => g.Key == hovered.Key);
+        }
         await ReadPlayer();
         StateHasChanged();
     }

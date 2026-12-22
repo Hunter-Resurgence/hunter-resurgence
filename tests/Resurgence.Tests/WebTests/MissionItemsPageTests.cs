@@ -207,7 +207,8 @@ public sealed class MissionItemsPageTests : UiContext
 
     sealed class Fixed(MissionNeeds needs) : IMissionItemsService
     {
-        public Task<MissionNeeds?> ItemsAsync() => Task.FromResult<MissionNeeds?>(needs);
+        public MissionNeeds Needs = needs;
+        public Task<MissionNeeds?> ItemsAsync() => Task.FromResult<MissionNeeds?>(Needs);
         public Task<PermittedAmmo?> AmmoAsync() => Task.FromResult<PermittedAmmo?>(null);
     }
 
@@ -226,6 +227,22 @@ public sealed class MissionItemsPageTests : UiContext
         Assert.Equal(["Test Free Round", "Test Rifle (Camo)"], Texts(lines).Select(t => t.Replace("Owned", "")));
         Assert.Equal([true, false], lines.Select(l => l.ClassList.Contains("ok")));
         Assert.Contains("partlylocked", Box(cut, "Test Duck 02").ClassList);  // the box agrees: one need met, one not
+    }
+
+    [Fact]
+    public async Task AMissionTheServerNoLongerListsLeavesAPageThatStaysOpen()
+    {
+        NeedItem[] items = [new(0, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)];
+        NeedMission Duck(int id, string title) => new(id, title, 200, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [0])])]);
+        var service = new Fixed(new MissionNeeds([new(4, "Test Duck", [1082]), new(-1301, "Test Event", [1301])], [Duck(1082, "Test Duck 02"), Duck(1301, "Test Event")], items));
+        Services.AddSingleton<IMissionItemsService>(service);
+        var cut = Render<MissionItems>();
+        Assert.Contains("Test Event", cut.Find("section.packs").TextContent);
+
+        service.Needs = new([new(4, "Test Duck", [1082])], [Duck(1082, "Test Duck 02")], items);
+        await cut.InvokeAsync(cut.Instance.Tick);
+
+        Assert.DoesNotContain("Test Event", cut.Find("section.packs").TextContent);
     }
 
     [Fact]
