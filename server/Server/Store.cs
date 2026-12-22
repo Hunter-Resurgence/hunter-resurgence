@@ -526,6 +526,10 @@ public sealed class Store
     // account was made at an older number lists again. Shared, not in PlayerTables; no foreign key and never deleted (the number only grows), every start and guarded by IF NOT EXISTS (`Version` unchanged: an older server ignores it).
     const string PictureVersionsTable = "CREATE TABLE IF NOT EXISTS photo_versions (account_id INTEGER PRIMARY KEY, v INTEGER NOT NULL) WITHOUT ROWID";
 
+    // #2138, the launchers' reports of whether the game of a launch has the client-side species (State.SetSpeciesContent): one row per launch that reported, kept while the launch has a token (PurgeExpired), so a restart of the server
+    // keeps what a running game is told. Shared, not in PlayerTables; every start and guarded by IF NOT EXISTS (`Version` unchanged). NO foreign key, like `present_hunts`; `DeleteAccount` drops the account's, `Restorer.Adopt` moves them.
+    const string SpeciesReports = "CREATE TABLE IF NOT EXISTS species_reports (account_id INTEGER NOT NULL, launch TEXT NOT NULL, ok INTEGER NOT NULL, ts REAL NOT NULL, PRIMARY KEY (account_id, launch)) WITHOUT ROWID";
+
     // #1729: `bundle_shares` is one row: `since`, when this server first started with the rule that a bundle's copies are tied to their share of the price in `purchases` (State.Charge). `admin backfill-bundle-shares` reads only the
     // payments before it, a later one wrote its own rows. Shared, not in PlayerTables.
     // `bundle_share_payments` is one row per payment (`wallet_log.n`) the back-fill tied, so a sale of one of its copies never reopens it. No foreign key (like `bug_bounty`): an older server after a rollback cannot know to move the rows when its restore gives an account another id, and a deferred key would fail its commit; this server deletes the rows with the account and drops the ones of an id no account has at start.
@@ -1118,6 +1122,8 @@ public sealed class Store
             con.Exec("INSERT INTO schema_marks VALUES (1402, ?, 0)", Now());  // last_event is the schema-41 mark's; unused here
             if (rows > 0) Console.WriteLine($"loadouts: {rows} empty loadouts added for {accounts} accounts that own more loadout slots than loadouts");
         }
+        con.Script(SpeciesReports);  // #2138, every start and guarded by its own IF NOT EXISTS (not by the version), like the steps above
+        con.Exec("INSERT OR IGNORE INTO schema_marks VALUES (2138, ?, 0)", Now());  // once: since when this database keeps the reports, a launch from before has none (State.LaunchPredatesReports)
         // #1458, every start and guarded by the column and by its own `ts IS NULL` (not by the version), like the steps above: `photos.ts`, the time the gallery is ordered by, is added and every picture without one gets it (State.FillPhotoTimes); a second start sets none
         if (State.FillPhotoTimes(con) is var (photoTimes, photoTimesImported) && photoTimes > 0)
             Console.WriteLine($"photo times set: {photoTimes} ({photoTimesImported} imported)");
@@ -1513,6 +1519,7 @@ public sealed class Store
         foreach (var table in new[] { "present_hunts", "present_pickups", "present_prizes" })
             con.Exec($"DELETE FROM {table} WHERE account_id = ?", id);  // no foreign key (the tables' comment)
         con.Exec("DELETE FROM daily_link_claims WHERE account_id = ?", id);
+        con.Exec("DELETE FROM species_reports WHERE account_id = ?", id);  // no foreign key (the table's comment)
         DropTrophyRowsOfGoneAccounts(con, id);  // no foreign key (the table's comment); the account is deleted below, its Discord posts by the feed's loop
         con.Exec("DELETE FROM accounts WHERE id = ?", id);
         Aggregates.Rebuild(con, id);  // no account: its aggregate rows go
@@ -2312,6 +2319,7 @@ public sealed class Store
         using var con = Open();
         var now = Now();
         con.Exec("DELETE FROM tokens WHERE expires_ts <= ?", now);
+        con.Exec("DELETE FROM species_reports WHERE NOT EXISTS (SELECT 1 FROM tokens t WHERE t.account_id = species_reports.account_id AND t.launch = species_reports.launch)");  // a report goes with its launch
         con.Exec("DELETE FROM web_sessions WHERE expires_ts <= ?", now);
         PurgeDeletions(now);
     }

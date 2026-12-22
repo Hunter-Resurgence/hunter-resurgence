@@ -527,14 +527,67 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
             Assert.Equal("christmas", (string?)Connect(Session(Store.NewLaunch()), start)["ingame_event"]!["name"]);
     }
 
-    [Fact]
-    public void AServerRestartDoesNotTakeTheEventFromALaunchMadeBeforeIt()
+    /// <summary>The server started again on the same database: a new <see cref="State"/> (its start's purge included) behind a new listener.</summary>
+    async Task Restart()
     {
-        var old = Session(L2);
+        await server.DisposeAsync();
+        state = Build(EventFacts(), Db, fresh: false);
+        server = await Loopback.StartAsync(new Game(Cfg, state, tmp), tmp);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task AServerRestartKeepsWhatALaunchReported(bool? ok)
+    {
+        MountLodge();
+        if (ok is { } said) state.SetSpeciesContent(ACC, Session(L1), said);
+        var other = Session(L2);
+        await Restart();
+        long[] plain = [18, 18, 18, 14], content = [62, 62, 62, 1014];
+        Assert.Equal(ok == true ? content : plain, Shown(Encoding.UTF8.GetBytes(Lodges(bearer).ToJsonString())));
+        Assert.Equal(plain, Shown(Encoding.UTF8.GetBytes(Lodges(other).ToJsonString())));  // another launch of the account inherits nothing
+        Assert.Equal(ok == true, state.AccountHasSpeciesContent(ACC));  // the daily mission's pick and a host's event
+        if (ok is { } first)  // the first answer still stands
+            Assert.Equal(State.SpeciesReport.Exists, state.SetSpeciesContent(ACC, Session(L1), !first));
+        Assert.Equal(ok == true, Connect(Session(L1))["ingame_event"] is not null);
+    }
+
+    [Fact]
+    public void ALaunchMadeBeforeTheReportsWereKeptKeepsItsEventUnlessItReportedNone()
+    {
+        var (old, failed) = (Session(L2), Session(L1));
+        state.SetSpeciesContent(ACC, failed, false);
         using (var con = state.Store.Open())
-            con.Exec("UPDATE tokens SET created_ts = created_ts - 86400 * 365 WHERE launch = ?", L2);  // a launch from before this process: no report can exist for it
+            con.Exec("UPDATE tokens SET created_ts = created_ts - 86400");  // launches from before the database kept reports
         Assert.Equal("christmas", (string?)Connect(old)["ingame_event"]!["name"]);
-        Assert.Null(Connect(Session(Store.NewLaunch()))["ingame_event"]);  // a launch of this run without a report is still plain
+        Assert.Null(Connect(failed)["ingame_event"]);  // its report says no: never guessed from the launch's age
+        Assert.Null(Connect(Session(Store.NewLaunch()))["ingame_event"]);  // a later launch without a report is plain
+    }
+
+    [Fact]
+    public async Task AReportGoesWithItsLaunchAndAnOlderDatabaseGetsTheTable()
+    {
+        using (var con = state.Store.Open())
+        {
+            con.Script("DROP TABLE species_reports");  // a database of an older server
+            con.Exec("DELETE FROM schema_marks WHERE version = 2138");
+        }
+        await Restart();
+        state.SetSpeciesContent(ACC, Session(L1), true);
+        var ended = Session(L2);
+        state.SetSpeciesContent(ACC, ended, true);
+        using (var con = state.Store.Open())
+        {
+            con.Exec("UPDATE schema_marks SET ts = 1 WHERE version = 2138");
+            con.Exec("UPDATE tokens SET expires_ts = 0 WHERE launch = ?", L2);
+        }
+        await Restart();
+        Assert.True(state.HasSpeciesContent(ACC, L1));
+        Assert.False(state.HasSpeciesContent(ACC, L2));  // its last token ended, so did its report
+        using var after = state.Store.Open();
+        Assert.Equal(1L, after.Scalar("SELECT ts FROM schema_marks WHERE version = 2138"));  // written once
     }
 
     [Fact]
@@ -749,11 +802,22 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         state.KeepGames(file);
         var game = Host(Camp, reported: true);
         var declared = JoinedTo(game, null);  // declared at join, no report yet
-        state = Build(EventFacts(), Db, fresh: false);  // the server starts again on the same database: the reports are gone, the session comes back from the file
+        state = Build(EventFacts(), Db, fresh: false);  // the server starts again on the same database: the session comes back from the file
         state.KeepGames(file);
         Assert.True(state.RefuseUnreportedJoin(MATE, declared));  // the guest that declared before the restart still needs its report at the connect
         Assert.Equal("content_missing", Join(game, Camp));  // a running content host is no host for an unpatched game after the restart either
         Assert.Null(Join(game, Camp, "&species_content=1"));
+    }
+
+    [Fact]
+    public void AGuestThatReportedIsNotDroppedByAConnectAfterARestart()
+    {
+        var file = Path.Combine(tmp, "games.json");
+        state.KeepGames(file);
+        var joined = JoinedTo(Host(Camp, reported: true), true);
+        state = Build(EventFacts(), Db, fresh: false);
+        state.KeepGames(file);
+        Assert.False(state.RefuseUnreportedJoin(MATE, joined));
     }
 
     [Fact]
