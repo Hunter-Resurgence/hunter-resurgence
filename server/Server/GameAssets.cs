@@ -12,6 +12,11 @@ public static class GameAssets
     public const string LeafletFolder = "/static/leaflet/0.7.1/";
     public const string LeafletCss = LeafletFolder + "leaflet.css";
 
+    /// <summary>The paws of the original website's missions pages (`.icon-paw` in both style sheets). Served only when neither the mirror nor the install has the original's picture, with our own drawing.</summary>
+    public const string PawIcon = "/static/img/missions/paw_icon.png";
+    static readonly Lazy<byte[]> paw = new(() => Read("pictures/paw_icon.png"));
+    public static byte[] Paw => paw.Value;
+
     /// <summary>The subsets of Roboto and their `unicode-range`, as Google's CSS gives them (the same for the upright and the italic file); the later one wins where ranges overlap, as in Google's order.</summary>
     static readonly (string Subset, string Range)[] Subsets =
     [
