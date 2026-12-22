@@ -238,6 +238,9 @@ public class CompetitionTests : StateTestBase
         }
     }
 
+    /// <summary>A blocking step on a thread of its own: on a busy machine a pool thread can come later than the wait for it allows.</summary>
+    static Task OnOwnThread(Action step) => Task.Factory.StartNew(step, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+
     [Fact]
     public void TestARefillSlowedDuringTheStartPassesFailsNoRequestStopsNoPassAndKeepsTheKillMadeMeanwhile()
     {
@@ -246,7 +249,7 @@ public class CompetitionTests : StateTestBase
         Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
         using var started = new ManualResetEventSlim();
         using var go = new ManualResetEventSlim();
-        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
+        var fill = OnOwnThread(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
         Assert.True(started.Wait(10_000));
         Kill(B, 50);  // a harvest's own transaction, while the refill is building
         state.RecountHunterscores();  // a start pass writes each account, and none waits for the refill
@@ -263,9 +266,9 @@ public class CompetitionTests : StateTestBase
         using var open = new ManualResetEventSlim();
         using var release = new ManualResetEventSlim();
         using var go = new ManualResetEventSlim(true);
-        var harvest = Task.Run(() => Kill(A, 100, beforeCommit: () => { open.Set(); release.Wait(); }));
+        var harvest = OnOwnThread(() => Kill(A, 100, beforeCommit: () => { open.Set(); release.Wait(); }));
         Assert.True(open.Wait(10_000));
-        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, new(), go), "forced"));
+        var fill = OnOwnThread(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, new(), go), "forced"));
         Thread.Sleep(300);  // the refill is waiting for the harvest's transaction
         release.Set();
         Assert.True(Task.WhenAll(harvest, fill).Wait(30_000));
@@ -310,7 +313,7 @@ public class CompetitionTests : StateTestBase
         using var started = new ManualResetEventSlim();
         using var go = new ManualResetEventSlim();
         var slow = new SlowFill(CompetitionEntriesTable.Instance, started, go);
-        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, slow, "forced"));
+        var fill = OnOwnThread(() => Aggregates.FillSwapped(state.Store, slow, "forced"));
         Assert.True(started.Wait(10_000));
         for (var i = 0; i < 40; i++)
             Kill(100 + i, 10 + i);  // more accounts than the swap's own catch-up takes
@@ -331,7 +334,7 @@ public class CompetitionTests : StateTestBase
         Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
         using var started = new ManualResetEventSlim();
         using var go = new ManualResetEventSlim();
-        var fill = Task.Run(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
+        var fill = OnOwnThread(() => Aggregates.FillSwapped(state.Store, new SlowFill(CompetitionEntriesTable.Instance, started, go), "forced"));
         Assert.True(started.Wait(10_000));  // the build holds its snapshot, with all three kills
         AnotherProcess(A, $"INSERT INTO competition_voids (competition, account_id, kill, reason, ts) VALUES (1000001, $a, {voided}, 'test', 0)");
         AnotherProcess(B, "DELETE FROM accounts WHERE id = $a");
