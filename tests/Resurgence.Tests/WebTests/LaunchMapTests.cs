@@ -423,6 +423,18 @@ public sealed class LaunchMapTests : UiContext
         cut.WaitForAssertion(() => Assert.Equal("reserve-02", cut.Find("button[data-reserve='2'] [role=img]").GetAttribute("aria-label")));
     }
 
+    // #2019: the star is on the event's reserve and on one where only an animal of it is drawn, not on any other
+    [Fact]
+    public void TheStarMarksCoveredAndDrawnReserves()
+    {
+        Services.AddSingleton<ISeasonalEventsService>(new Events(new(true, "christmas", [0], Drawn: [4])));
+
+        var cut = Render<LaunchMap>(p => p.Add(m => m.Kind, 1));
+
+        cut.WaitForAssertion(() => Assert.Equal(["1", "5"], cut.FindAll("button[data-reserve]").Where(b => b.QuerySelector(".mark") is not null).Select(b => b.GetAttribute("data-reserve"))));
+        Assert.Equal(["1", "5"], cut.FindAll("button[data-reserve]").Where(b => b.GetAttribute("aria-label")!.EndsWith(", Seasonal event", StringComparison.Ordinal)).Select(b => b.GetAttribute("data-reserve")));
+    }
+
     // the switch on the start screen is the Settings menu's setting; the badge follows it at once
     [Fact]
     public void WhileAnEventRunsTheSwitchIsShownAndTogglingItChangesTheBadge()

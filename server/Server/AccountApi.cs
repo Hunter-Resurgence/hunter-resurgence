@@ -498,7 +498,7 @@ public static class AccountApi
                 : Refuse(401, "signed_out", "Sign in first."))
             .WithName("AccountEvents").WithSummary("The player's seasonal events setting and the event that runs now")
             .WithDescription("`{play, locked, event}`: `play` is the player's own choice whether he plays seasonal events (on by default; kept while the event is locked), `locked` is true while the configured event has `opt_out` false (every player plays it, `POST` is refused), `event` the event that runs now as `{name, define, reserves}` (the game's reserve numbers, "
-                             + "empty for every reserve), or null outside its window or with none set. The launcher shows the event's pictures only while `play` is true or `locked` is. `locked` holds as long as the settings hold the lock, inside the event's window or not.")
+                             + "empty for every reserve; `drawn_reserves`, when there are any, are the other reserves where one of its animals is drawn or the event's `animals` list names one), or null outside its window or with none set. The launcher shows the event's pictures only while `play` is true or `locked` is. `locked` holds as long as the settings hold the lock, inside the event's window or not.")
             .Produces(200, contentType: "application/json");
 
         group.MapGet("/donate", (HttpContext ctx) =>

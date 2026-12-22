@@ -552,6 +552,62 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.False((bool)list["event_differs"]!);
     }
 
+    // #2019: a reserve where only a client species is drawn is an event reserve for the games list, for a game with the content; one that is neither covered nor drawn is not
+    [Theory]
+    [InlineData(Whiterime, true, "christmas")]  // the moose is drawn there
+    [InlineData(Whiterime, false, null)]        // the host's game lacks the content: nothing is drawn, a plain game
+    [InlineData(Redfeather, true, null)]        // neither covered nor drawn (a moose reserve, but not one of the event's)
+    public void TheGamesListNamesTheEventWhereAClientSpeciesIsDrawn(string start, bool reported, string? expected)
+    {
+        state.SetSpeciesContent(MATE, Session(L2, MATE), true);
+        Host(start, reported);
+        (string?, bool) Listed()
+        {
+            var list = Reply(state.NetworkListReply(MATE, website: true))[0]!;
+            return ((string?)list["event"], (bool)list["event_differs"]!);
+        }
+        Assert.Equal((expected, expected is null && !reported), Listed());  // a caller who plays and has the content: his own hunt on Whiterime would have the moose
+        state.Store.SetPlaysEvents(MATE, false);
+        Assert.Equal((expected, expected is not null), Listed());  // opted out, with the content: told the game differs
+    }
+
+    // #2019: every reserve the event window names for an animal is an event reserve (covered or drawn), and the animal really is there: its species (a client species' base) lives on the reserve, and a client species is drawn there
+    [Fact]
+    public void EveryReserveTheEventWindowNamesForAnAnimalIsMarkedAndHoldsThatAnimal()
+    {
+        var root = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")))!;
+        state = Build(Facts.Load(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json")), Path.Combine(tmp, "shipped.db"));
+        var status = state.EventStatus(ACC)["event"]!;
+        long[] covered = [.. status["reserves"]!.AsArray().Select(Py.L)], drawn = [.. status["drawn_reserves"]!.AsArray().Select(Py.L)];
+        Assert.Equal([4L, 7, 8, 9], drawn);  // 8, Bushrangers Run: the Christmas foxes, a normal species with the event's coats
+        foreach (var card in root["events"]!["christmas"]!["animals"]!.AsArray())
+        {
+            var variant = root["client_species"]![Py.L(card!["species"]).ToString()];
+            var species = Py.L(variant?["base"] ?? card["species"]);
+            foreach (var reserve in card["reserves"]!.AsArray().Select(Py.L))
+            {
+                Assert.Contains(reserve, covered.Concat(drawn));
+                Assert.Contains(species, root["reserves"]!.AsArray().Single(r => Py.L(r!["id"]) == reserve + 1)!["species"]!.AsArray().Select(Py.L));
+                if (variant is not null)
+                    Assert.Contains(reserve, variant["reserves"] is JsonArray own ? own.Select(Py.L) : covered);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task TheGamesListAndTheEventStatusOverHttpNameTheDrawnReserves()
+    {
+        Host(Whiterime, reported: true);
+        state.SetSpeciesContent(MATE, Session(L2, MATE), true);
+        state.Store.SetPlaysEvents(MATE, false);
+        async Task<JsonNode> Get(string path) => JsonNode.Parse((await server.SendAsync("GET", "web.test", path, [("Cookie", "hr_session=" + state.Store.CreateWebSession(MATE, TimeSpan.FromHours(1)))])).Body)!;
+        var list = (await Get("/catalog/games"))[0]!;
+        Assert.Equal(("christmas", true), ((string?)list["event"], (bool)list["event_differs"]!));
+        var running = (await Get("/account/events"))["event"]!;
+        Assert.Equal("[5]", running["reserves"]!.ToJsonString());  // the event's own: the start hours stay on these
+        Assert.Equal("[4,7,9]", running["drawn_reserves"]!.ToJsonString());
+    }
+
     [Fact]
     public void AGameHostedWithoutTheContentIsOnePlainGameForAJoinerWhoHasIt()
     {
