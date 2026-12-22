@@ -1384,7 +1384,10 @@ public sealed partial class State
     /// <summary>(toast update, notice message, why) for a hit with ammo outside the permitted list of its animal (<see cref="KindOf"/>: the species and coat of its sighting, <paramref name="hunt"/> the hunt's):
     /// a possessed animal's event list, a normal animal's species list, and for an undecided kill the list it was made under (its species' list and the event's silver); null if permitted or the species has
     /// no list. The one place every reader of a kill's ethics goes through.</summary>
-    public (JsonObject Toast, string Message, Unethical Why)? AmmoCheck(JsonObject hit, JsonNode? sp, JsonNode? coat, HuntRule hunt)
+    public (JsonObject Toast, string Message, Unethical Why)? AmmoCheck(JsonObject hit, JsonNode? sp, JsonNode? coat, HuntRule hunt) => AmmoCheck(hit, sp, coat, hunt, null);
+
+    /// <summary>As above, the toast in the language `lang` (the account's launch language; English without one); the inbox message stays English.</summary>
+    (JsonObject Toast, string Message, Unethical Why)? AmmoCheck(JsonObject hit, JsonNode? sp, JsonNode? coat, HuntRule hunt, string? lang)
     {
         var (ev, basis, allowed) = Permitted(sp, coat, hunt);
         if (allowed is null || Permits(allowed, hit["ammunition_id"]))
@@ -1392,10 +1395,14 @@ public sealed partial class State
         var possessedBy = basis == "undecided" ? null : ev;
         var reason = possessedBy is not null ? NotSilverOnPossessed : facts.EventAmmo(hit["ammunition_id"]) ? SilverOnNormal : NotPermitted;
         var name = SpeciesName(sp) ?? "None";
-        var ammo = Py.Str(Lookup(items, hit["ammunition_id"])?["name"]);
+        var item = Lookup(items, hit["ammunition_id"]) as JsonObject;
+        var ammo = Py.Str(item?["name"]);
         var toast = new JsonObject
         {
-            ["text"] = $"Not permitted: {ammo} may not be used on {name}. See your inbox.",
+            // the names as the level-up notice has them: the species' without its antler-type suffix
+            ["text"] = MissionTexts.ForToast(l => MissionTexts.WrongAmmunition(l,
+                item?["name"] is null ? ammo : Py.Str(ItemTexts.Name(l, item)!),
+                SpeciesName(sp) is { } english ? ItemTexts.Species(l, Py.L(sp), english).Split(" (")[0] : name), lang),
             ["colour"] = COLOUR, ["destination"] = MediaUrl("doc_64.jpg"), ["update"] = 3, ["timer"] = -1, ["type"] = 100,
         };
         // ponytail: one message template for every species
@@ -3026,7 +3033,7 @@ public sealed partial class State
             var gm = GmDecision(now);
             var session = new Lazy<Games.Game?>(() => games.SnapshotOf(account));  // the account's game, read at most once for the whole heartbeat, for the context of every hit and miss (never for a credit: each harvest reads its own)
             (bool Read, Games.Game? Game) harvest = default;  // the session the latest harvest's credit decision read (<see cref="TryCredit"/>): the context of its kill is of that one
-            updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, AmmoCheck, SkillUpdates, G(connect, "dog_skills", null),
+            updates = Heartbeat(con, now, events, UploadUrl, HarvestPage, Trophy, (hit, sp, coat, hunt) => AmmoCheck(hit, sp, coat, hunt, LanguageOf(con)), SkillUpdates, G(connect, "dog_skills", null),
                                 id => items.GetValueOrDefault(id) is { } item && Is(G(item, "cat", null), DogCategory) && Is(G(item, "type", null), DogType),
                                 (c, e, u) => { PresentEvent(c, e, u); MissionEvent(c, e, u, () => (Is(e["event"], 3) && harvest.Read ? harvest.Game : session.Value) is not null); ChallengeEvent(c, e); },  // a harvest's session is the one its credit decision read, as its kill's context
                                 PickupScore, Box, DropsWhenUsedUp, gm.Multiplier, position, gm.Event,

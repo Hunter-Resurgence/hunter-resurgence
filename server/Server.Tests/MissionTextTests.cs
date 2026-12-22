@@ -269,6 +269,18 @@ public class MissionTextTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public void TestTheWrongAmmunitionWarningOfEveryLanguageCanBeDrawnAndIsItsOwn()
+    {
+        var english = MissionTexts.WrongAmmunition(null, "A", "S");
+        foreach (var language in MissionTexts.Languages)
+        {
+            var text = MissionTexts.WrongAmmunition(language, "A", "S");
+            Assert.True(text != english && text.Contains(": A\n") && text.Contains(": S."), $"{language}: {text}");
+            Assert.True(MissionTexts.ToastCanDraw(MissionTexts.ToastLetters(text)), $"{language}: {text}");
+        }
+    }
+
+    [Fact]
     public void TestEveryLauncherLanguageHasItsOwnToastTextsAndTheOthersAreEnglish()
     {
         var english = (MissionTexts.MissionDone(null, "T"), MissionTexts.ObjectiveDone(null, "T", "O"), MissionTexts.CommunityDone(null, "T"), MissionTexts.DailyDone(null, "T"));

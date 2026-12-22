@@ -10,7 +10,7 @@ namespace Resurgence.Server.Tests;
 public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
 {
     static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
-    static readonly ItemTexts Names = new(new MissionTexts(new() { ["de"] = new() { ["s1.name"] = "Testhirsch (Typisch)", ["i5.name"] = "Testb\u00FCchse" } }, []));
+    static readonly ItemTexts Names = new(new MissionTexts(new() { ["de"] = new() { ["s1.name"] = "Testhirsch (Typisch)", ["i5.name"] = "Testb\u00FCchse", ["i53.name"] = "Testpatrone", ["i70.name"] = "Testpfeil \u011B" } }, []));
     static string Missions => Catalogue(["Harvest a Test Deer"]);
     Loopback server = null!;
 
@@ -33,6 +33,25 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
     }
 
     static string Texts(IEnumerable<JsonNode?> updates) => string.Join("|", updates.Where(u => (long)u!["update"]! == 3).Select(u => (string)u!["text"]!));
+
+    // the deer may be hit with ammunition 52 only: 53 and 70 are warned about
+    [Theory]
+    [InlineData("de_DE", 53, "Nicht waidgerechte Munition: Testpatrone\nTier: Testhirsch. Siehe Mitteilungen")]
+    [InlineData("en_US", 53, "Not permitted: Test Slug Shells may not be used on Test Deer. See your inbox.")]
+    [InlineData("de_DE", 70, "Not permitted: Test Tracer Arrows may not be used on Test Deer. See your inbox.")]  // a name with a letter the toast font lacks
+    public async Task TheWrongAmmunitionWarningIsInTheLaunchLanguage(string lang, int ammunition, string warning)
+    {
+        await server.DisposeAsync();
+        state = New("ammo.db", Missions, permitted: [52], itemTexts: Names);
+        server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        var session = await Launch(lang);
+        (string, string)[] game = [("Authorization", "Bearer " + state.Store.CreateToken(ME)), ("X-Hun-Session", session)];
+        async Task<string> Beat(params JsonNode[] events) => Texts(JsonNode.Parse((await server.SendAsync("POST", "gameserver.test", Replay.HEARTBEAT, game,
+            Encoding.UTF8.GetBytes(new JsonObject { ["events"] = new JsonArray(events.Select(e => (JsonNode?)e.DeepClone()).ToArray()) }.ToJsonString()))).Body)!["updates"]!.AsArray());
+        await server.SendAsync("POST", "gameserver.test", Replay.CONNECT, game, "{}"u8.ToArray());
+        var first = await Beat(Shot(9, ammunition: ammunition)[..2]);  // the spawn and the hit
+        Assert.Contains(warning, first + "|" + await Beat());
+    }
 
     [Theory]
     [InlineData("de_DE", "Hunter Resurgence Community-Server\nFortschritt wird auf dem Community-Server gespeichert", "Testhirsch (Sichtung): Stufe 2 erreicht", "Testb\u00FCchse: Stufe 2 erreicht")]
