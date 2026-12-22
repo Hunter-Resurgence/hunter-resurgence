@@ -30,6 +30,7 @@ pub mod lodge_join;
 pub mod lodge_recount;
 pub mod lodge_visibility;
 pub mod log_lock;
+pub mod lost_track;
 pub mod pellet_organs;
 pub mod predator_self;
 pub mod rabbit_sound;
@@ -171,6 +172,11 @@ pub fn apply_all(
         report,
         "spawn_fuel",
         spawn_fuel::SpawnFuel::KNOWN.apply(game),
+    );
+    tell(
+        report,
+        "lost_track",
+        lost_track::LostTrack::KNOWN.apply(game),
     );
     tell(
         report,
@@ -331,6 +337,7 @@ mod tests {
             lodge_join::LodgeJoin,
             lodge_recount::LodgeRecount,
             lodge_visibility::LodgeVisibility,
+            lost_track::LostTrack,
             pellet_organs::PelletOrgans,
             predator_self::PredatorSelf,
             rabbit_sound::RabbitSound,
@@ -361,7 +368,7 @@ mod tests {
             antler_location::AntlerLocation::KNOWN.checks,
             |g| antler_location::AntlerLocation::KNOWN.apply(g),
         ));
-        assert_eq!(fixes.len(), 28);
+        assert_eq!(fixes.len(), 29);
         // the lodge recount also checks the import of `GetTickCount` and its name
         let recount = lodge_recount::LodgeRecount::KNOWN;
         let at = fixes
