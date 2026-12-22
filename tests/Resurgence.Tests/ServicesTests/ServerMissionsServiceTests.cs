@@ -52,6 +52,20 @@ public class ServerMissionsServiceTests
     }
 
     [Fact]
+    public async Task ACompletedMissionInNoPackIsHandedOnBesideThePacks()
+    {
+        const string page = """
+            {"missions": [
+              {"id": 1, "title": "Test One", "desc": "", "state": "completed", "objectives": [], "reward": "", "reserve": "", "species": "", "weapon": ""},
+              {"id": 2, "title": "Test Two", "desc": "", "state": "completed", "objectives": [], "reward": "", "reserve": "", "species": "", "weapon": ""},
+              {"id": 3, "title": "Test Three", "desc": "", "state": "active", "objectives": [], "reward": "", "reserve": "", "species": "", "weapon": ""}],
+             "groups": [{"id": 10, "title": "Test Pack", "desc": "", "favourite": false, "missions": [1]}], "completed": 2, "auto_mission_activate": false, "activate_only_favourite": false, "hide_completed_favourite": false}
+            """;
+        var data = await Make(new Fake(_ => Json(HttpStatusCode.OK, page))).RegularAsync();
+        Assert.Equal([2], data.DoneUnpacked!.Select(m => m.Id));  // 1 is in a pack, 3 is not completed
+    }
+
+    [Fact]
     public async Task TheWeaponsThatCountForAnObjectiveAreTheServersAndAnEarlierServerHasNone()
     {
         const string page = """
