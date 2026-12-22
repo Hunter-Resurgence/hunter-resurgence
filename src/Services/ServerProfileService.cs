@@ -162,7 +162,7 @@ public sealed class ServerProfileService(HttpClient http, ServerCookie cookie, I
             : null
         : await GetAsync<ServerSheet>($"{ServerSessionApi.Hunters}/{Uri.EscapeDataString(handle)}{ServerSessionApi.ScoreSuffix}/{id}", "score sheet") is { } s
             ? new(s.Worked?.Kind ?? s.Kind, s.Species, s.Worked?.Facts ?? s.Facts ?? [], s.Worked?.Rows ?? s.Rows ?? [], [.. (s.Worked?.Abnormal ?? s.Abnormal ?? []).Select(a => (a.Right, a.Left))], s.Worked?.Sums ?? s.Sums ?? [], s.Weapon, s.Scope, s.Ammo, s.DistanceM, s.State, s.BodyPart, s.Stance, s.Platform,
-                s.WeightKg, s.Type, s.WoundTime, s.Integrity, s.ShotLocation, s.Shots, Utc(s.When), s.ExpeditionId, s.Score, s.HarvestValue, s.Gender ?? "", s.Reserve, s.Hits ?? [], s.Photo, s.ShotRows ?? [], s.Sponsors ?? [], s.Ethical ?? true, s.HasScore ?? true, s.IntegrityExact, s.Texture ?? "", (s.Worked?.Crown ?? s.Crown) is { } crown ? [.. crown.Select(a => (a.Right, a.Left))] : null)
+                s.WeightKg, s.Type, s.WoundTime, s.Integrity, s.ShotLocation, s.Shots, Utc(s.When), s.ExpeditionId, s.Score, s.HarvestValue, s.Gender ?? "", s.Reserve, s.Hits ?? [], s.Photo, s.ShotRows ?? [], s.Sponsors ?? [], s.Ethical ?? true, s.HasScore ?? true, s.IntegrityExact, s.Texture ?? "", (s.Worked?.Crown ?? s.Crown) is { } crown ? [.. crown.Select(a => (a.Right, a.Left))] : null, Carcass: s.Carcass)
             : null;
     /// <summary><c>GET /hunters/&lt;handle&gt;/gallery?page=n&amp;lang=</c> (the interface's language: the texts of the harvest card links): one page of 24 photos, each with the full picture's address. A failed answer is an empty page.</summary>
     public async Task<Page<Photo>> GalleryAsync(string handle, int page)

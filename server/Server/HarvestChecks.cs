@@ -218,7 +218,7 @@ public sealed partial class State
         con.Begin();
         // a carcass is nothing to decide, also one a check flagged before `admin carcasses` has made its row a carcass's
         if (con.Rows("SELECT state, event_id, decided FROM harvest_flags WHERE account_id = $a AND kill_id = ? AND state <> 'carcass'"
-                     + $" AND event_id NOT IN (SELECT id FROM events WHERE account_id = $a AND json_extract(body, '$.base_texture') = '{Facts.CarcassTexture}')", kill).FirstOrDefault() is not [string was, long eventId, var decided])
+                     + $" AND NOT EXISTS (SELECT 1 FROM events e WHERE e.account_id = $a AND e.id = harvest_flags.event_id AND json_extract(e.body, '$.base_texture') = '{Facts.CarcassTexture}')", kill).FirstOrDefault() is not [string was, long eventId, var decided])
         {
             con.Rollback();
             return (false, $"account {account} has no flagged kill {kill}");

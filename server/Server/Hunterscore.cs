@@ -76,6 +76,10 @@ public sealed partial class State
     /// still holds its open counts.</summary>
     const string Unstored = "(end_ts IS NULL OR stats IS NULL OR json_extract(stats, '$.open') = 1)";
 
+    /// <summary>The key of a hunt's stored statistics that says they were counted without carcasses (#2175). A server from before counts them in and writes no such key, so `admin carcasses` takes
+    /// them off exactly the statistics without it: nothing else can make it take a real animal off.</summary>
+    const string CarcassesLeftOut = "noCarcasses";
+
     /// <summary>Store the statistics (<see cref="HuntStatsOf"/>) of every expedition of the account <see cref="Unstored"/>; call it inside a transaction. An open expedition's are flagged `open` and made again every time.</summary>
     void StoreHuntStats(Db con, long account)
     {
@@ -116,8 +120,10 @@ public sealed partial class State
         var distance = Py.FromSql(e[4]);
         try
         {
-            return HuntStats(con, Py.FromSql(e[3]), e[5] is long until ? until : long.MaxValue, kills,
+            var counted = HuntStats(con, Py.FromSql(e[3]), e[5] is long until ? until : long.MaxValue, kills,
                              Math.Max(0, (long)((e[2] is DBNull ? Clock() : Convert.ToDouble(e[2])) - Convert.ToDouble(e[1]))), Py.Truthy(distance) ? distance : 0);
+            counted[CarcassesLeftOut] = true;
+            return counted;
         }
         catch (Exception ex) when (ex is not SqliteException)
         {

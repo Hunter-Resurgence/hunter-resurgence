@@ -159,12 +159,14 @@ public sealed partial class State
         var recounted = new Dictionary<long, string>();
         foreach (var (hunt, counted) in hunts)
             foreach (var e in con.Rows("SELECT id, start_ts, end_ts, first_event, distance, (SELECT MIN(n.first_event) FROM expeditions n WHERE n.account_id = $a AND n.id > e.id), stats FROM expeditions e"
-                                       + " WHERE account_id = $a AND id = ? AND end_ts IS NOT NULL AND stats IS NOT NULL AND json_extract(stats, '$.open') IS NOT 1", hunt))
+                                       + " WHERE account_id = $a AND id = ? AND end_ts IS NOT NULL AND stats IS NOT NULL AND json_extract(stats, '$.open') IS NOT 1"
+                                       + $" AND json_extract(stats, '$.{CarcassesLeftOut}') IS NULL", hunt))
             {
                 var stored = (JsonObject)Parse(e[6])!;
                 var (from, to) = TakeCarcasses(stored["data"] as JsonObject, HuntStatsOf(con, account, e)["data"], counted);
                 if (from.Count == 0)
                     continue;
+                stored[CarcassesLeftOut] = true;
                 recounted[hunt] = Py.Dumps(stored);
                 Line("huntStatistics", "hunt", hunt, from, to);
             }

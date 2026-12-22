@@ -3500,6 +3500,7 @@ public sealed partial class State
             // an open hunt's are those of its events so far; expeditions from before first_event have no scope; a closed one's are stored at its close
             if (row[5] is not DBNull)
                 stats = row[4] is DBNull ? HuntStatsOf(con, account, [row[0], row[3], row[4], row[5], row[6], long.MaxValue]) : row[7] is string s ? Parse(s) : null;
+            (stats as JsonObject)?.Remove(CarcassesLeftOut);  // the server's own mark, not the game's
             pickups = Pickups(con, Py.FromSql(row[5]), con.Scalar("SELECT MIN(first_event) FROM expeditions WHERE account_id = $a AND id > ?", row[0]) is long u ? u : long.MaxValue);
         }
         var (x, y, z) = StartPosition(Py.FromSql(row[2]));

@@ -233,6 +233,7 @@ public class CarcassTests : MissionTestBase
             foreach (var (table, column) in new[] { ("kills", "harvest"), ("events", "body"), ("harvests", "body") })
                 con.Exec($"UPDATE {table} SET {column} = replace({column}, 'before.dds', '{Skin}') WHERE account_id = $a");
             con.Exec("UPDATE events SET body = json_set(body, '$.population', 0) WHERE account_id = $a AND event = 7 AND json_extract(body, '$.texture') = 6");
+            con.Exec("UPDATE expeditions SET stats = json_remove(stats, '$.noCarcasses') WHERE account_id = $a");
             // a counter today's rules would not count from the hunt's events: the command recounts nothing
             con.Exec("UPDATE expeditions SET stats = json_set(stats, '$.data.animal.\"1\"', json('{\"kills\": 5}')) WHERE account_id = $a");
         }
@@ -268,10 +269,16 @@ public class CarcassTests : MissionTestBase
         Assert.Equal(2, Count("SELECT COUNT(DISTINCT kill_id) FROM harvest_flags WHERE account_id = $a AND state = 'carcass' AND kill_id IS NOT NULL"));
         Assert.Empty(state.CorrectCarcasses(apply: true));
 
-        // a rolled-back server counted the first hunt again, carcasses and all; after rolling forward the command takes them out again
+        // this server's statistics left the carcasses out: an elk they hold above today's rules is a real one and stays
+        const string First = " WHERE account_id = $a AND id = (SELECT MIN(id) FROM expeditions WHERE account_id = $a AND stats IS NOT NULL)";
         using (var con = state.Store.Open(B))
-            con.Exec("UPDATE expeditions SET stats = json_set(stats, '$.data.animal.\"38\"', json('{\"kills\": 2, \"ethical_kills\": 2, \"spots\": 1, \"tracks\": 1}'))"
-                     + " WHERE account_id = $a AND id = (SELECT MIN(id) FROM expeditions WHERE account_id = $a AND stats IS NOT NULL)");
+            con.Exec("UPDATE expeditions SET stats = json_set(stats, '$.data.animal.\"38\"', json('{\"kills\": 1}'))" + First);
+        Assert.Empty(state.CorrectCarcasses(apply: true));
+        Assert.Equal(1, Kills(38));
+
+        // a rolled-back server counted the first hunt again, carcasses and all, and left no mark; after rolling forward the command takes them out again
+        using (var con = state.Store.Open(B))
+            con.Exec("UPDATE expeditions SET stats = json_remove(json_set(stats, '$.data.animal.\"38\"', json('{\"kills\": 2, \"ethical_kills\": 2, \"spots\": 1, \"tracks\": 1}')), '$.noCarcasses')" + First);
         Assert.Equal(2, Kills(38));
         Assert.NotEmpty(state.CorrectCarcasses(apply: true).ToList());
         Assert.Equal((0L, 0L, 0L), (Kills(38), Stat(38, "spots"), Stat(38, "tracks")));
