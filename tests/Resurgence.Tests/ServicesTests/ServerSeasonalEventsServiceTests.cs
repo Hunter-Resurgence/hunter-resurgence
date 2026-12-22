@@ -144,6 +144,19 @@ public class ServerSeasonalEventsServiceTests
         Assert.True(every.Shows(id));
     }
 
+    // #2019: the reserves where only an animal of the event is drawn are marked too; the start hours stay on the event's own
+    [Fact]
+    public async Task ADrawnReserveIsMarkedAndNamedButGetsNoStartHours()
+    {
+        const string Body = """{"play":true,"event":{"name":"e","define":"E","reserves":[5],"drawn_reserves":[4],"start_hours":[18]}}""";
+        var events = await Make(new Fake(_ => Json(HttpStatusCode.OK, Body))).GetAsync();
+        Assert.Equal((true, true, false), (events.Shows(6), events.Shows(5), events.Shows(1)));  // covered, drawn, neither
+        Assert.Equal([18], events.StartHours(6));
+        Assert.Null(events.StartHours(5));
+        Assert.Equal(["Covered", "Drawn"], events.ReserveNames([new(1, "Neither"), new(6, "Covered"), new(5, "Drawn")]).Order());
+        Assert.False((await Make(new Fake(_ => Json(HttpStatusCode.OK, Body.Replace("true", "false")))).GetAsync()).Shows(5));  // opted out
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, """{"status":"signed_out"}""")]
     [InlineData(HttpStatusCode.OK, "<html>")]

@@ -113,8 +113,11 @@ public sealed partial class State
     }
 
     /// <summary>Whether a connect on the reserve number <paramref name="reserve"/> that sends the event <paramref name="sent"/> (the hunt's, <see cref="EventOf"/>) hands the game the event's content: the event has content and covers the reserve or draws one of its client species there.</summary>
-    bool SendsContent(SeasonalEvent? sent, int reserve) =>
-        sent is not null && facts.NeedsContent(sent.Name) && (sent.Covers(reserve) || facts.ClientSpecies.Values.Any(v => v.Event == sent.Name && Shows(sent, v, reserve)));
+    bool SendsContent(SeasonalEvent? sent, int reserve) => sent is not null && facts.NeedsContent(sent.Name) && EventReserve(sent, reserve);
+
+    /// <summary>The one rule for "an event reserve" where a player is told where the event is or whether a game differs (#2019): the event covers the game's reserve number <paramref name="reserve"/>, or one of its client-side species is drawn there.
+    /// What the connect adds (populations, start hours, the content rule) stays on <see cref="SeasonalEvent.Covers"/>.</summary>
+    bool EventReserve(SeasonalEvent e, int reserve) => e.Covers(reserve) || facts.ClientSpecies.Values.Any(v => v.Event == e.Name && Shows(e, v, reserve));
 
     /// <summary>Whether the client species <paramref name="v"/> of the event <paramref name="e"/> is drawn on the game's reserve number <paramref name="reserve"/>: its own list (`reserves`), else the event's reserves.</summary>
     static bool Shows(SeasonalEvent e, Facts.Variant v, int reserve) => v.Reserves is { } own ? own.Contains(reserve) : e.Covers(reserve);

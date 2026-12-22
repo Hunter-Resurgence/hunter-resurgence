@@ -2192,8 +2192,16 @@ public sealed partial class State
     {
         ["play"] = Store.PlaysEvents(account),
         ["locked"] = Locked,
-        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithHours(e.Json(), e) : null,
+        ["event"] = Seasonal is { } e && e.Running(Clock()) ? WithDrawn(WithHours(e.Json(), e), e) : null,
     };
+
+    // the reserves beside the event's own where one of its animals is drawn: the launch map's star and the event window's "Where" list them too; the start hours stay on `reserves`
+    JsonObject WithDrawn(JsonObject status, SeasonalEvent e)
+    {
+        var drawn = facts.Reserves.Select(id => id - 1).Where(r => !e.Covers(r) && EventReserve(e, r)).Order().ToArray();
+        if (drawn.Length > 0) status["drawn_reserves"] = new JsonArray([.. drawn.Select(r => (JsonNode?)r)]);
+        return status;
+    }
 
     // the launcher's time list on the event's reserves (the connect's `ingame_event` has no such key)
     static JsonObject WithHours(JsonObject status, SeasonalEvent e)

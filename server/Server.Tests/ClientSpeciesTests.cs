@@ -550,6 +550,39 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.False((bool)list["event_differs"]!);
     }
 
+    // #2019: a reserve where only a client species is drawn is an event reserve for the games list, for a game with the content; one that is neither covered nor drawn is not
+    [Theory]
+    [InlineData(Whiterime, true, "christmas")]  // the moose is drawn there
+    [InlineData(Whiterime, false, null)]        // the host's game lacks the content: nothing is drawn, a plain game
+    [InlineData(Redfeather, true, null)]        // neither covered nor drawn (a moose reserve, but not one of the event's)
+    public void TheGamesListNamesTheEventWhereAClientSpeciesIsDrawn(string start, bool reported, string? expected)
+    {
+        state.SetSpeciesContent(MATE, Session(L2, MATE), true);
+        Host(start, reported);
+        (string?, bool) Listed()
+        {
+            var list = Reply(state.NetworkListReply(MATE, website: true))[0]!;
+            return ((string?)list["event"], (bool)list["event_differs"]!);
+        }
+        Assert.Equal((expected, expected is null && !reported), Listed());  // a caller who plays and has the content: his own hunt on Whiterime would have the moose
+        state.Store.SetPlaysEvents(MATE, false);
+        Assert.Equal((expected, expected is not null), Listed());  // opted out, with the content: told the game differs
+    }
+
+    [Fact]
+    public async Task TheGamesListAndTheEventStatusOverHttpNameTheDrawnReserves()
+    {
+        Host(Whiterime, reported: true);
+        state.SetSpeciesContent(MATE, Session(L2, MATE), true);
+        state.Store.SetPlaysEvents(MATE, false);
+        async Task<JsonNode> Get(string path) => JsonNode.Parse((await server.SendAsync("GET", "web.test", path, [("Cookie", "hr_session=" + state.Store.CreateWebSession(MATE, TimeSpan.FromHours(1)))])).Body)!;
+        var list = (await Get("/catalog/games"))[0]!;
+        Assert.Equal(("christmas", true), ((string?)list["event"], (bool)list["event_differs"]!));
+        var running = (await Get("/account/events"))["event"]!;
+        Assert.Equal("[5]", running["reserves"]!.ToJsonString());  // the event's own: the start hours stay on these
+        Assert.Equal("[4,7,9]", running["drawn_reserves"]!.ToJsonString());
+    }
+
     [Fact]
     public void AGameHostedWithoutTheContentIsOnePlainGameForAJoinerWhoHasIt()
     {

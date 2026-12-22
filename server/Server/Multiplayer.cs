@@ -621,8 +621,9 @@ public sealed partial class State
     SeasonalEvent? EventOf(EventDecision d) =>
         d.Sent == "" ? null : d.Block ?? (Seasonal is { } e && e.Name == d.Sent ? e : null);
 
-    /// <summary>The event a decision shows for a game on the game's reserve number <paramref name="reserve"/> (the games list's `event`): the event the game sends (`Sent`, with or without content there) when the event lists that reserve, else '' (none).</summary>
-    string ListedEvent(EventDecision d, int reserve) => EventOf(d) is { } e && e.Covers(reserve) ? d.Sent : "";
+    /// <summary>The event a decision shows for a game on the game's reserve number <paramref name="reserve"/> (the games list's `event`): the event the game sends (`Sent`, with or without content there) when the event lists that reserve, or when one of its
+    /// client-side species is drawn there (<see cref="EventReserve"/>) and the game has the event's content (<paramref name="hasContent"/>: without it none is drawn); else '' (none).</summary>
+    string ListedEvent(EventDecision d, int reserve, bool hasContent) => EventOf(d) is { } e && (e.Covers(reserve) || hasContent && EventReserve(e, reserve)) ? d.Sent : "";
 
     /// <summary>The decision of a multiplayer game (#996): the one its host's open hunt recorded at its first connect, and while the host has not connected, the one the server would make for him
     /// (<see cref="Decide"/> at <paramref name="now"/>). A game has one decision whoever joins it: the host's.</summary>
@@ -718,9 +719,10 @@ public sealed partial class State
             if (website)
             {
                 var gameReserve = (int)g.Reserve - 1;  // the game's own reserve number, as the lodge's / 100
-                var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve);
+                var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve, g.ContentPinned ? g.Content : AccountHasSpeciesContent(g.Host));  // the host's game as its first connect pinned it
                 list["event"] = gameEvent == "" ? null : gameEvent;
-                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, caller is { } c && AccountHasSpeciesContent(c), gameReserve, Clock()), gameReserve) != gameEvent;
+                var callerContent = caller is { } c && AccountHasSpeciesContent(c);
+                list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, callerContent, gameReserve, Clock()), gameReserve, callerContent) != gameEvent;
                 list["joins_fail"] = g.JoinsFail;
                 list["distance"] = caller is null || g.Host == caller || Places is null ? null : HostDistance.Bucket(viewerPlace.Value, Places.Locate(g.Members[0].Ip));
             }

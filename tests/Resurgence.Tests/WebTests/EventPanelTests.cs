@@ -898,6 +898,17 @@ public sealed class EventPanelTests : UiContext
         Assert.Contains("Christmas Roe Deer, Christmas Roe Deer: Snowy Spruce | Hirschfelden, Hemmeldal, Val-des-Bois", rows);
     }
 
+    [Fact]
+    public async Task TheWindowsWhereListsTheReservesWhereOnlyAnAnimalOfTheEventIsDrawn()
+    {
+        using var _ = new Culture("en-US").Set();
+        var panel = await Data("events:christmas");
+
+        var cut = Window(new Fake(panel, seasonal: new(true, "christmas_2026", [5], Drawn: [4, 9])));
+
+        cut.WaitForAssertion(() => Assert.Equal("Where: Hirschfelden, Hemmeldal, Whiterime Ridge", cut.Find(".where .map").TextContent));
+    }
+
     [Theory]
     [InlineData("18", "Hunts start at 18:00.")]
     [InlineData("6,18", "Hunts start at 06:00, 18:00.")]
