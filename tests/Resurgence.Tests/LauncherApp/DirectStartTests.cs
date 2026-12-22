@@ -202,6 +202,8 @@ public class DirectStartTests
     [InlineData(3221225506, null, "denied", null)]          // access denied, every start file opens (#1466)
     [InlineData(3221225781, "steam_api.dll", "dll", "steam_api.dll")] // with a changed game DLL: that file
     [InlineData(3221225785, null, "dll", null)]
+    [InlineData(3221225785, "steam_api.dll", "dll", "steam_api.dll")]
+    [InlineData(3236495362, "steam_api.dll", "blocked", "steam_api.dll")] // app control with a changed game DLL: its verify comes first
     [InlineData(3221225477, null, null, null)]              // any other code: the refusal's own text
     public async Task ARefusalWhoseGameEndedNamesItsCause(long code, string? changed, string? cause, string? file)
     {
@@ -222,7 +224,7 @@ public class DirectStartTests
 
     // #1466: the file Windows refuses to read and run is named in the dialog, a file of the game folder by its name there
     [Fact]
-    public void ARefusalForAccessDeniedNamesTheRefusedFile()
+    public void ARefusalForAccessDeniedNamesTheRefusedFileAndWhereItLies()
     {
         using var pc = new Pc { Direct = () => new(null, "the game ended while hr_core ran", ExitCode: LauncherBridge.AccessDenied) };
         var dll = Path.Combine(pc.Folder, "own.dll");
@@ -230,7 +232,13 @@ public class DirectStartTests
         StartFilesTests.Pe(dll);
         StartFilesTests.Deny(dll);
 
-        Assert.Equal(("denied", "own.dll"), pc.Bridge().StartGame("srv://x").Exit is { } exit ? (exit.Cause, exit.File) : default);
+        Assert.Equal(("denied", dll, RefusedFileKind.Game), pc.Bridge().StartGame("srv://x").Exit is { } exit ? (exit.Cause, exit.File, exit.FileKind) : default);
+
+        // the build's clean install has no own.dll: a mod's file, which Steam cannot restore
+        var exe = File.ReadAllBytes(pc.Exe);
+        BitConverter.GetBytes(CleanDlls.ExeStamp).CopyTo(exe, 0x48);
+        File.WriteAllBytes(pc.Exe, exe);
+        Assert.Equal(RefusedFileKind.Mod, pc.Bridge().StartGame("srv://x").Exit!.FileKind);
     }
 
     // #2078: the same refusal again sends no report, another one does; a report that was not sent does not count
@@ -251,6 +259,13 @@ public class DirectStartTests
         why = "hr_core did not answer";
         b.StartGame("srv://x");
         await Until("sent by itself: R-1", 2);
+        // the same text with another exit code is another cause
+        foreach (var code in new[] { LauncherBridge.Blocked, LauncherBridge.DllNotFound })
+        {
+            pc.Direct = () => new(null, why, ExitCode: code);
+            b.StartGame("srv://x");
+        }
+        await Until("sent by itself: R-1", 4);
 
         var offline = pc.Bridge(pc.Reports(), log: log);
         offline.StartGame("srv://x");

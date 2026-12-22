@@ -30,18 +30,31 @@ public sealed class GameExitTests : UiContext
 
     static GameExit Early(string? cause) => new(1, 4, "steam", true, cause);
 
-    // #1466: access denied: the refused file and its one action, by where the file is; without one the four checks
+    // #1466: access denied: the refused file and its one action, by where the file is; without one the four checks. The report is offered in each
     [Theory]
-    [InlineData(null, "#exit-security", "CodeIntegrity")]
-    [InlineData("own.dll", "#exit-verify", "Delete only that file")]
-    [InlineData(@"C:\Windows\SysWOW64\msvcr100.dll", "#exit-runtimes", "Do not delete it")]
-    public void ADeniedStartSaysWhatToDoWithTheFile(string? file, string action, string how)
+    [InlineData(null, RefusedFileKind.Game, "#exit-security", "CodeIntegrity")]
+    [InlineData(@"C:\Games\Hunter\own.dll", RefusedFileKind.Game, "#exit-verify", "never a file of the same name in a Windows folder")]
+    [InlineData(@"C:\Games\Hunter\d3d9.dll", RefusedFileKind.Mod, null, "Remove the mod")]
+    [InlineData(@"C:\Windows\SysWOW64\msvcr100.dll", RefusedFileKind.Outside, "#exit-runtimes", "Do not delete it")]
+    public void ADeniedStartSaysWhatToDoWithTheFile(string? file, RefusedFileKind kind, string? action, string how)
     {
         Use(null);
-        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("denied") with { File = file }));
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("denied") with { File = file, FileKind = kind }));
         if (file is not null) Assert.Contains(file, cut.Find(".message").TextContent);
         Assert.Contains(how, cut.Find(".how").TextContent);
-        Assert.Equal([action, "#exit-ok"], cut.FindAll(".actions .btn").Select(b => "#" + b.Id));
+        Assert.Equal(new[] { action, "#exit-report", "#exit-ok" }.OfType<string>(), cut.FindAll(".actions .btn").Select(b => "#" + b.Id));
+    }
+
+    // a DLL of the wrong bitness keeps the report offer it had as a crash; a changed game DLL under app control gets the verify first
+    [Fact]
+    public void WrongBitnessOffersAReportAndABlockedChangedDllItsVerifyFirst()
+    {
+        Use(null);
+        var bad = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("runtime") with { ExitCode = unchecked((int)3221225595u) }));
+        Assert.NotEmpty(bad.FindAll("#exit-report"));
+        var blocked = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("blocked") with { File = "steam_api.dll" }));
+        Assert.Contains("steam_api.dll", blocked.Find(".how").TextContent);
+        Assert.Equal(["exit-verify", "exit-security", "exit-ok"], blocked.FindAll(".actions .btn").Select(b => b.Id));
     }
 
     // #1930: a refused start whose game ended with a code that names its cause opens that cause's dialog, not the refusal's text; its report went out with the refusal, else it is offered

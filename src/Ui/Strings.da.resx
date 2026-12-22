@@ -1853,13 +1853,15 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Spillet kunne ikke starte, hverken med eller uden Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blokerede spillet.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control eller en anden appkontrolregel i Windows tillod ikke, at en af spillets filer kørte. Windows kontrollerer sådanne filer online og kan tillade den samme fil senere, så prøv igen om lidt. Windows-sikkerhed, App- og browserkontrol, viser, om Smart App Control er slået til. Der er ingen undtagelse for et enkelt program: kun hvis det slås fra for hele pc'en, ophæves det, og det mindsker pc'ens beskyttelse.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Bekræft først spillets filer i Steam: disse er blevet ændret, og Windows blokerer måske en af dem: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows eller et sikkerhedsprogram afviste selve spillet (adgang nægtet).</value></data>
   <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Kør spillet som administrator en gang: starter det så, handler det om tilladelser.
 2. Windows-sikkerhed, App- og browserkontrol, Smart App Control: notér, om det er slået til.
 3. Logbog, Microsoft, Windows, CodeIntegrity, Operational: se på tidspunktet for denne start.
 4. Ellers viser Process Monitor filen (filter: spillets programfil, resultat ACCESS DENIED).</value></data>
   <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows nægtede spillet adgang til en fil, det skal bruge: {0}</value></data>
-  <data name="Exit.DeniedGame" xml:space="preserve"><value>Slet kun den fil, og bekræft derefter spillets filer i Steam: den nye kopi får mappens sædvanlige tilladelser.</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Slet kun den fil i spillets mappe, aldrig en fil med samme navn i en Windows-mappe. Bekræft derefter spillets filer i Steam: den nye kopi får mappens sædvanlige tilladelser.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Det er ikke en af spillets egne filer, så bekræftelse i Steam bringer den ikke tilbage. Fjern den mod, den hører til, eller gendan filen fra moden. Kun kopien i spillets mappe menes, aldrig en fil med samme navn i en Windows-mappe.</value></data>
   <data name="Exit.DeniedSystem" xml:space="preserve"><value>Slet den ikke. Nulstil dens tilladelser, eller installer spillets komponenter igen.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>En komponent, som spillet har brug for, mangler eller er af den forkerte slags.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installer spillets komponenter</value></data>

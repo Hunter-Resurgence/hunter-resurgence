@@ -24,6 +24,7 @@
     {
         if (!Mode.Launcher) return;
         Modal.Changed += Changed;
+        Bridge.RuntimesInstalled += Installed;
         await Run();
     }
 
@@ -54,5 +55,12 @@
         _ = InvokeAsync(Run);
     }
 
-    public void Dispose() => Modal.Changed -= Changed;
+    // the game's components were installed, from whichever button: the warning goes
+    void Installed() => _ = InvokeAsync(Run);
+
+    public void Dispose()
+    {
+        Modal.Changed -= Changed;
+        Bridge.RuntimesInstalled -= Installed;
+    }
 }

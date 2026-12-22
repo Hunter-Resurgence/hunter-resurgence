@@ -1853,13 +1853,15 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Nie udało się uruchomić gry, ani ze Steamem, ani bez niego.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>System Windows zablokował grę.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control lub inna reguła kontroli aplikacji systemu Windows nie pozwoliła uruchomić pliku gry. Windows sprawdza takie pliki online i może później zezwolić na ten sam plik, więc spróbuj ponownie po chwili. Zabezpieczenia Windows, Kontrola aplikacji i przeglądarki, pokazują, czy Smart App Control jest włączony. Nie ma w nim wyjątku dla jednego programu: blokadę znosi tylko wyłączenie go dla całego komputera, a to obniża ochronę komputera.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Najpierw zweryfikuj pliki gry w Steamie: te zostały zmienione i Windows może blokować jeden z nich: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows lub program zabezpieczający odrzucił samą grę (odmowa dostępu).</value></data>
   <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Uruchom grę raz jako administrator: jeśli wtedy ruszy, to kwestia uprawnień.
 2. Zabezpieczenia Windows, Kontrola aplikacji i przeglądarki, Smart App Control: sprawdź, czy jest włączony.
 3. Podgląd zdarzeń, Microsoft, Windows, CodeIntegrity, Operational: zajrzyj pod godzinę tego uruchomienia.
 4. W przeciwnym razie plik wskaże Process Monitor (filtr: plik programu gry, wynik ACCESS DENIED).</value></data>
   <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows odmówił grze dostępu do potrzebnego pliku: {0}</value></data>
-  <data name="Exit.DeniedGame" xml:space="preserve"><value>Usuń tylko ten plik, a potem zweryfikuj pliki gry w Steamie: nowa kopia dostanie zwykłe uprawnienia folderu.</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Usuń tylko ten plik w folderze gry, nigdy pliku o tej samej nazwie w folderze Windows. Potem zweryfikuj pliki gry w Steamie: nowa kopia dostanie zwykłe uprawnienia folderu.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>To nie jest plik samej gry, więc weryfikacja w Steamie go nie przywróci. Usuń moda, do którego należy, albo przywróć ten plik z moda. Chodzi tylko o kopię w folderze gry, nigdy o plik o tej samej nazwie w folderze Windows.</value></data>
   <data name="Exit.DeniedSystem" xml:space="preserve"><value>Nie usuwaj go. Zresetuj jego uprawnienia albo ponownie zainstaluj składniki gry.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Brakuje składnika, którego potrzebuje gra, albo jest on niewłaściwego rodzaju.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Zainstaluj składniki gry</value></data>

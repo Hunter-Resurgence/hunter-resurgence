@@ -1853,13 +1853,15 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Spelet kunde inte starta, varken med eller utan Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blockerade spelet.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control eller en annan appkontrollregel i Windows lät inte en av spelets filer köras. Windows kontrollerar sådana filer online och kan tillåta samma fil senare, så försök igen om en stund. Windows-säkerhet, App- och webbläsarkontroll, visar om Smart App Control är på. Det finns inget undantag för ett enskilt program: det hävs bara genom att stänga av det för hela datorn, och det försämrar datorns skydd.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Verifiera spelfilerna i Steam först: de här har ändrats och Windows kanske blockerar en av dem: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows eller ett säkerhetsprogram nekade själva spelet (åtkomst nekad).</value></data>
   <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Kör spelet som administratör en gång: startar det då handlar det om behörigheter.
 2. Windows-säkerhet, App- och webbläsarkontroll, Smart App Control: notera om det är på.
 3. Loggboken, Microsoft, Windows, CodeIntegrity, Operational: titta vid tiden för den här starten.
 4. Annars visar Process Monitor filen (filter: spelets programfil, resultat ACCESS DENIED).</value></data>
   <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows nekade spelet åtkomst till en fil det behöver: {0}</value></data>
-  <data name="Exit.DeniedGame" xml:space="preserve"><value>Ta bort bara den filen och verifiera sedan spelfilerna i Steam: den nya kopian får mappens vanliga behörigheter.</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Ta bara bort den filen i spelmappen, aldrig en fil med samma namn i en Windows-mapp. Verifiera sedan spelfilerna i Steam: den nya kopian får mappens vanliga behörigheter.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Det är inte en av spelets egna filer, så verifiering i Steam hämtar inte tillbaka den. Ta bort modden den hör till eller återställ filen från modden. Det gäller bara kopian i spelmappen, aldrig en fil med samma namn i en Windows-mapp.</value></data>
   <data name="Exit.DeniedSystem" xml:space="preserve"><value>Ta inte bort den. Återställ dess behörigheter eller installera spelets komponenter igen.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>En komponent som spelet behöver saknas eller är av fel slag.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installera spelets komponenter</value></data>

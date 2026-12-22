@@ -23,14 +23,14 @@
         {
             case var _ when Exit.Direct == "offline": // nothing this PC can do while the server does not answer
                 break;
-            case "blocked":
+            case "blocked" when Exit.File is null:
                 <button class="btn btn-primary" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
                 break;
             case "denied" when Exit.File is null: // #1466: nothing found: the steps above
                 <button class="btn btn-primary" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
                 break;
             case "runtime":
-            case "denied" when Path.IsPathRooted(Exit.File): // a file outside the game folder: never deleted, the components bring theirs again
+            case "denied" when Exit.FileKind == RefusedFileKind.Outside: // a file outside the game folder: never deleted, the components bring theirs again
                 <button class="btn btn-primary" id="exit-runtimes" @onclick="RunRuntimes">@L["Exit.RunRuntimes"]</button>
                 break;
             case "mods": // #1253: the files of a mod are moved aside together (never a changed game DLL), and back; Steam's verify puts a changed game DLL right
@@ -40,6 +40,12 @@
                     else { <button class="btn btn-primary" id="exit-restore" @onclick="Restore">@L["Exit.RestoreMods"]</button> }
                 }
                 <button class="btn @(Exit.Mods?.Extra.Count > 0 ? null : "btn-primary")" id="exit-verify" @onclick="@(() => Bridge.OpenExternal("steam://validate/{steam_app_id}"))">@L["Mods.Verify"]</button>
+                break;
+            case "denied" when Exit.FileKind == RefusedFileKind.Mod: // Steam has no copy of it
+                break;
+            case "blocked": // a changed game DLL: its verify first
+                <button class="btn btn-primary" id="exit-verify" @onclick="@(() => Bridge.OpenExternal("steam://validate/{steam_app_id}"))">@L["Exit.Verify"]</button>
+                <button class="btn" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
                 break;
             case "dll" or "denied":
                 <button class="btn btn-primary" id="exit-verify" @onclick="@(() => Bridge.OpenExternal("steam://validate/{steam_app_id}"))">@L["Exit.Verify"]</button>
@@ -57,14 +63,17 @@
                 @if (!reportBusy) { <button class="btn btn-primary" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
                 break;
         }
-        @* #1930: a refused start's report went out by itself when the player agreed to that; else it is offered here, whatever the cause *@
-        @if (Exit.Refused && Bridge.ReportConsent != "auto") { <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
+        @* #1930: a refused start's report went out by itself when the player agreed to that; else it is offered here, whatever the cause. Access denied and a DLL of the wrong bitness keep the offer on an early exit too *@
+        @if (Exit.Refused ? Bridge.ReportConsent != "auto" : !reportBusy && (Exit.Cause == "denied" || Exit.ExitCode == BadImage)) { <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
         <button class="btn @(Exit.Cause == "closed" && Exit.ClockAhead is not null || Exit.Direct == "offline" ? "btn-primary" : null)" id="exit-ok" autofocus @onclick="Modal.Close">@L["Alert.Ok"]</button>
     </div>
 </div>
 
 @code {
     [Parameter, EditorRequired] public GameExit Exit { get; set; } = null!;
+
+    /// <summary>The exit code of a game with a DLL of the wrong bitness (STATUS_INVALID_IMAGE_FORMAT).</summary>
+    const int BadImage = unchecked((int)3221225595u);
 
     string? error, sendLine, moveLine;
     bool reportBusy; // the automatic report is being built and sent, or went out (its reference is shown): no second send from the button; back only after a failed one
@@ -85,8 +94,8 @@
     string? how => Exit.Direct switch { "online" => L["Exit.NoConnect"].Value, "cut" => L["Exit.DirectCut"].Value, "offline" => L["Signin.LinkFailed"].Value, _ => null }
         ?? (Exit.Display is not null || Exit.Router ? null : Exit.Cause switch
     {
-        "blocked" => L["Exit.BlockedHow"].Value,
-        "denied" => L[Exit.File is null ? "Exit.DeniedSteps" : Path.IsPathRooted(Exit.File) ? "Exit.DeniedSystem" : "Exit.DeniedGame"].Value,
+        "blocked" => (Exit.File is { } changed ? L["Exit.BlockedChanged", changed].Value + "\n\n" : "") + L["Exit.BlockedHow"].Value,
+        "denied" => L[Exit.File is null ? "Exit.DeniedSteps" : Exit.FileKind switch { RefusedFileKind.Outside => "Exit.DeniedSystem", RefusedFileKind.Mod => "Exit.DeniedMod", _ => "Exit.DeniedGame" }].Value,
         "closed" when Exit.ClockAhead is { } off => L[off > TimeSpan.Zero ? "Exit.ClockAhead" : "Exit.ClockBehind", Difference(off.Duration())].Value,
         "closed" => L["Exit.ClosedReport"].Value,
         _ => null,

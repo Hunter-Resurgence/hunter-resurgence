@@ -1853,13 +1853,15 @@
   <data name="Exit.Steam" xml:space="preserve"><value>A játékot nem sikerült elindítani, sem Steammel, sem anélkül.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>A Windows letiltotta a játékot.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>A Smart App Control vagy a Windows más alkalmazásvezérlési szabálya nem engedte futni a játék egyik fájlját. A Windows az ilyen fájlokat online ellenőrzi, és ugyanazt a fájlt később engedélyezheti, ezért próbáld újra egy kis idő múlva. A Windows biztonság, Alkalmazás- és böngészővezérlés megmutatja, hogy a Smart App Control be van-e kapcsolva. Egyetlen programra nincs benne kivétel: csak a teljes gépre való kikapcsolása oldja fel, ami csökkenti a gép védelmét.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Először ellenőrizd a játék fájljait a Steamben: ezek megváltoztak, és a Windows talán az egyiket blokkolja: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>A Windows vagy egy biztonsági program magát a játékot utasította el (hozzáférés megtagadva).</value></data>
   <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Indítsd el egyszer a játékot rendszergazdaként: ha úgy elindul, jogosultsági gond.
 2. Windows biztonság, Alkalmazás- és böngészővezérlés, Smart App Control: nézd meg, be van-e kapcsolva.
 3. Eseménynapló, Microsoft, Windows, CodeIntegrity, Operational: nézd meg ennek az indításnak az idejét.
 4. Különben a Process Monitor megmutatja a fájlt (szűrő: a játék programfájlja, eredmény: ACCESS DENIED).</value></data>
   <data name="Exit.DeniedFile" xml:space="preserve"><value>A Windows megtagadta a játéktól a hozzáférést egy szükséges fájlhoz: {0}</value></data>
-  <data name="Exit.DeniedGame" xml:space="preserve"><value>Csak ezt a fájlt töröld, majd ellenőrizd a játék fájljait a Steamben: az új példány megkapja a mappa szokásos jogosultságait.</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Csak ezt a fájlt töröld a játék mappájából, soha ne a Windows valamelyik mappájában lévő azonos nevűt. Utána ellenőrizd a játék fájljait a Steamben: az új példány megkapja a mappa szokásos jogosultságait.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Ez nem a játék saját fájlja, ezért a Steam ellenőrzése nem hozza vissza. Távolítsd el a modot, amelyhez tartozik, vagy állítsd vissza a fájlt a modból. Csak a játék mappájában lévő példányról van szó, soha a Windows mappáiban lévő azonos nevű fájlról.</value></data>
   <data name="Exit.DeniedSystem" xml:space="preserve"><value>Ne töröld. Állítsd vissza a jogosultságait, vagy telepítsd újra a játék összetevőit.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Hiányzik egy összetevő, amelyre a játéknak szüksége van, vagy nem megfelelő fajtájú.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>A játék összetevőinek telepítése</value></data>

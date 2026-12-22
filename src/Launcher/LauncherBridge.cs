@@ -320,12 +320,17 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                     try { await runInstaller(file, args); }
                     catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { log?.LogWarning("A game component was not installed: {Error}", e.Message); return; }
             }
-            finally { Interlocked.Exchange(ref installing, 0); }
+            finally
+            {
+                Interlocked.Exchange(ref installing, 0);
+                RuntimesInstalled?.Invoke();
+            }
         });
         return Result.Success;
     }
 
     int installing;
+    public event Action? RuntimesInstalled;
 
     /// <summary>
     /// What Steam's first-time setup installs for the 32-bit game, from the first redist folder that has any (<c>_CommonRedist</c> or <c>redist</c> in the game folder, else Steam's shared <c>_CommonRedist</c> beside the
@@ -461,7 +466,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             // the host patch refused: that game was ended, never resumed
             log?.LogWarning("The direct start was refused, the start fails: {Why}", refused);
             history?.Add(new(DateTimeOffset.Now - ended.Ran, ended.Ran, ended.Code, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));
-            SendReport("patch", refused);
+            SendReport("patch", $"{refused} {ended.Code}"); // the one refusal text covers several causes: one report per text and exit code
             failed = "Launch.Unsupported";
             exit = ended.Code is { } code ? RefusedExit(g, code, ended.Ran, steam ? "steam" : "nosteam") : null;
             return null;
@@ -775,7 +780,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             var early = !windowless && code is not null && elapsed < (earlyWithin ?? TimeSpan.FromSeconds(20));
             var cause = windowless ? "nowindow" : code is { } exit ? early ? Cause(exit, retried) : OwnCause(exit) : null;
             string? file = null;
-            if (cause is "denied" or "runtime") (cause, file) = Look(g, code!.Value, cause);
+            var kind = default(RefusedFileKind);
+            if (cause is "blocked" or "denied" or "runtime" or "dll") (cause, file, kind) = Look(g, cause);
             // #1253: an abort within a minute with files in the game folder that a clean install does not have (a mod's old copy of d3d9.dll aborts as the game creates its Direct3D device): they are named, whatever else is told
             var mods = !windowless && code == StackBufferOverrun && elapsed < (modsWithin ?? ModsWithin) ? FindMods(g) : null;
             if (mods is not null)
@@ -808,7 +814,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 await Task.Run(() => dxvk.Fallback(windowless ? $"the game showed no window within {(int)elapsed.TotalSeconds} s and was ended" : $"the game closed {(int)elapsed.TotalSeconds} s after its start (exit code {(uint)code!.Value}, {cause})"));
                 dxvkOff = true;
             }
-            return new GameExit(code ?? 0, (int)elapsed.TotalSeconds, mode ?? "", early, cause, ahead, early && cause is "closed" or "crash" or "graphics" && ahead is null && !router ? warned : null, mods is null ? directOutcome : null, router, mods, legacy, dxvkOff, file);
+            return new GameExit(code ?? 0, (int)elapsed.TotalSeconds, mode ?? "", early, cause, ahead, early && cause is "closed" or "crash" or "graphics" && ahead is null && !router ? warned : null, mods is null ? directOutcome : null, router, mods, legacy, dxvkOff, file, FileKind: kind);
         }
         finally { game.Dispose(); }
     }
@@ -821,34 +827,37 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     {
         var cause = Cause(code, false);
         if (cause is not ("blocked" or "denied" or "runtime" or "dll")) return null;
-        (cause, var file) = Look(g, code, cause);
-        return new(code, (int)ran.TotalSeconds, mode, true, cause, File: file, Refused: true);
+        (cause, var file, var kind) = Look(g, cause);
+        return new(code, (int)ran.TotalSeconds, mode, true, cause, File: file, Refused: true, FileKind: kind);
     }
 
-    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>); a DLL not found or of the wrong bitness with a changed game DLL there (#1930: a replaced
-    /// steam_api.dll) is that file's cause, which Steam's verify puts right.</summary>
-    (string Cause, string? File) Look(GameInstall g, int code, string cause) => cause switch
+    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>). A changed game DLL there (#1930: a replaced steam_api.dll) is named, and Steam's verify puts it right: it is
+    /// the cause of a DLL not found, of the wrong bitness or without a function (<c>dll</c>), and it comes first in an app control block.</summary>
+    (string Cause, string? File, RefusedFileKind Kind) Look(GameInstall g, string cause)
     {
-        "denied" => (cause, RefusedFile(g)),
-        "runtime" when FindMods(g) is { Changed.Count: > 0 } found => ("dll", string.Join(", ", found.Changed)),
-        _ => (cause, null),
-    };
+        if (cause == "denied") { var (file, kind) = RefusedFile(g); return (cause, file, kind); }
+        return FindMods(g) is { Changed.Count: > 0 } found ? (cause == "blocked" ? cause : "dll", string.Join(", ", found.Changed), default) : (cause, null, default);
+    }
 
-    // #1466: access denied at the start is Windows' loader refusing the game a file before any of its code ran: it is named, a file of the game folder relative to it; none found: something refuses the game itself.
-    // Whatever goes wrong here must not keep the dialog from showing
-    string? RefusedFile(GameInstall g)
+    // #1466: access denied at the start is Windows' loader refusing the game a file before any of its code ran: it is named by its full path (a file of the same name may lie in a Windows folder), with where it lies, which
+    // decides what to do with it; none found: something refuses the game itself. Whatever goes wrong here must not keep the dialog from showing
+    (string? File, RefusedFileKind Kind) RefusedFile(GameInstall g)
     {
         try
         {
             var file = StartFiles.Refused(g.ClientExe);
             log?.LogWarning("Windows refused the game access at its start: {File}", file ?? "every start file opened; the refusal comes from elsewhere (a security program or policy?)");
-            var folder = Path.GetDirectoryName(g.ClientExe)!;
-            return file?.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true ? Path.GetRelativePath(folder, file) : file;
+            if (file is null) return default;
+            var folder = Path.GetDirectoryName(g.ClientExe)! + Path.DirectorySeparatorChar;
+            if (!file.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return (file, RefusedFileKind.Outside);
+            // a file the clean install of this build does not have is a mod's: Steam's verify does not bring it back
+            var mod = GameFolderMods.Judges(g.ClientExe, startBuild) && !CleanDlls.Files.ContainsKey(file[folder.Length..]);
+            return (file, mod ? RefusedFileKind.Mod : RefusedFileKind.Game);
         }
         catch (Exception e)
         {
             log?.LogWarning(e, "The files of the game's start could not be checked");
-            return null;
+            return default;
         }
     }
 
@@ -927,7 +936,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     readonly HashSet<string> reported = [];
 
     /// <summary>
-    /// Builds and sends a problem report by itself, off the calling thread, when the player agreed to that (<c>report_consent</c> auto); the outcome is logged. One per <paramref name="reason"/> (the refusal's fixed text) and session: the same
+    /// Builds and sends a problem report by itself, off the calling thread, when the player agreed to that (<c>report_consent</c> auto); the outcome is logged. One per <paramref name="reason"/> (the refusal's text, with the game's exit code where it ended) and session: the same
     /// refusal again sends nothing, so that a player who keeps pressing Play does not use up the account's reports of the day (#2078). A report that was not sent does not count.
     /// </summary>
     void SendReport(string trigger, string reason)

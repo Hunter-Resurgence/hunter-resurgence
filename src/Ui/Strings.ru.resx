@@ -1853,13 +1853,15 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Игру не удалось запустить ни через Steam, ни без него.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows заблокировала игру.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control или другое правило управления приложениями Windows не дало запуститься одному из файлов игры. Windows проверяет такие файлы в интернете и может позже разрешить тот же файл, поэтому попробуйте ещё раз через некоторое время. Безопасность Windows, «Управление приложениями и браузером», показывает, включён ли Smart App Control. Исключения для одной программы в нём нет: блокировка снимается только его отключением для всего компьютера, а это снижает защиту компьютера.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Сначала проверьте файлы игры в Steam: эти были изменены, и, возможно, Windows блокирует один из них: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>Windows или программа защиты не пустила саму игру (отказано в доступе).</value></data>
   <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Один раз запустите игру от имени администратора: если так она запустится, дело в правах доступа.
 2. Безопасность Windows, «Управление приложениями и браузером», Smart App Control: посмотрите, включён ли он.
 3. Просмотр событий, Microsoft, Windows, CodeIntegrity, Operational: посмотрите записи за время этого запуска.
 4. Иначе файл покажет Process Monitor (фильтр: программный файл игры, результат ACCESS DENIED).</value></data>
   <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows отказала игре в доступе к нужному ей файлу: {0}</value></data>
-  <data name="Exit.DeniedGame" xml:space="preserve"><value>Удалите только этот файл, затем проверьте файлы игры в Steam: новая копия получит обычные права папки.</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Удалите только этот файл в папке игры, ни в коем случае не одноимённый файл в папке Windows. Затем проверьте файлы игры в Steam: новая копия получит обычные права папки.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Это не файл самой игры, поэтому проверка в Steam его не вернёт. Удалите мод, к которому он относится, или восстановите этот файл из мода. Речь только о копии в папке игры, а не об одноимённом файле в папке Windows.</value></data>
   <data name="Exit.DeniedSystem" xml:space="preserve"><value>Не удаляйте его. Сбросьте его права доступа или снова установите компоненты игры.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Не хватает компонента, который нужен игре, или он не того типа.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Установить компоненты игры</value></data>

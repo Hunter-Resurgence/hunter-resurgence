@@ -1853,13 +1853,15 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Não foi possível iniciar o jogo, nem com a Steam nem sem ela.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>O Windows bloqueou o jogo.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>O Smart App Control ou outra regra de controle de aplicativos do Windows não deixou um arquivo do jogo ser executado. O Windows verifica esses arquivos online e pode permitir o mesmo arquivo mais tarde, então tente de novo depois de um tempo. Segurança do Windows, Controle de aplicativos e do navegador, mostra se o Smart App Control está ativado. Ele não tem exceção para um único programa: só é removido desativando-o para o PC inteiro, o que reduz a proteção do PC.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Primeiro verifique os arquivos do jogo na Steam: estes foram alterados e o Windows pode estar bloqueando um deles: {0}</value></data>
   <data name="Exit.Denied" xml:space="preserve"><value>O Windows ou um programa de segurança recusou o próprio jogo (acesso negado).</value></data>
   <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Execute o jogo como administrador uma vez: se assim ele abrir, é uma questão de permissões.
 2. Segurança do Windows, Controle de aplicativos e do navegador, Smart App Control: anote se está ativado.
 3. Visualizador de Eventos, Microsoft, Windows, CodeIntegrity, Operational: veja o horário desta inicialização.
 4. Caso contrário, o Process Monitor aponta o arquivo (filtro: o executável do jogo, resultado ACCESS DENIED).</value></data>
   <data name="Exit.DeniedFile" xml:space="preserve"><value>O Windows negou ao jogo o acesso a um arquivo de que ele precisa: {0}</value></data>
-  <data name="Exit.DeniedGame" xml:space="preserve"><value>Exclua só esse arquivo e depois verifique os arquivos do jogo na Steam: a nova cópia recebe as permissões normais da pasta.</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Exclua só esse arquivo na pasta do jogo, nunca um arquivo de mesmo nome em uma pasta do Windows. Depois verifique os arquivos do jogo na Steam: a nova cópia recebe as permissões normais da pasta.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Ele não é um arquivo do próprio jogo, então a verificação na Steam não o traz de volta. Remova o mod a que ele pertence ou restaure esse arquivo a partir do mod. Trata-se apenas da cópia na pasta do jogo, nunca de um arquivo de mesmo nome em uma pasta do Windows.</value></data>
   <data name="Exit.DeniedSystem" xml:space="preserve"><value>Não o exclua. Redefina as permissões dele ou instale os componentes do jogo novamente.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Falta um componente de que o jogo precisa, ou ele é do tipo errado.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalar os componentes do jogo</value></data>

@@ -333,4 +333,13 @@ public sealed class GameCheckTests : UiContext
     }
 
     static ILogger<MockLauncherBridge> NullLogger() => Microsoft.Extensions.Logging.Abstractions.NullLogger<MockLauncherBridge>.Instance;
+
+    // #2092: the line turns ok once the game's components are installed, without the page being opened again
+    [Fact]
+    public void TheRuntimeWarningGoesAfterTheInstall()
+    {
+        var cut = Line("check:runtime", out _);
+        cut.Find("#game-check-fix").Click();
+        cut.WaitForAssertion(() => Assert.Contains("ok", cut.Find("#game-check").ClassList));
+    }
 }

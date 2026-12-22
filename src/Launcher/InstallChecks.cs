@@ -29,10 +29,10 @@ namespace Resurgence.Launcher;
 /// <param name="screen">What this PC says of the screen (check 11); null: the check reports ok.</param>
 /// <param name="systemDrive">The system drive's root (Windows' temp folder and the game's caches live there; check 8); null: the drive Windows runs from.</param>
 /// <param name="startWithSteam">The Game settings' box "Start the game using Steam"; false: the start never uses Steam, so check 4 reports ok. Null: checked.</param>
-/// <param name="system32">Where Windows keeps its 32-bit DLLs (check 12); null: <see cref="Environment.SpecialFolder.SystemX86"/>.</param>
+/// <param name="searched">Where Windows looks for a DLL of the game after the exe's folder, the 32-bit system folder first (check 13); null: <see cref="StartFiles.Searched"/>.</param>
 public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Func<Task<long?>> serverBuild, Func<bool> steamSignedIn, Func<string, bool> isRunning,
     Func<GameInstall, string?>? manifest = null, Func<string, bool>? isNetwork = null, Func<IEnumerable<string>>? oneDrive = null, Func<string, long?>? freeBytes = null, string? temp = null,
-    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, string? system32 = null)
+    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, IReadOnlyList<string>? searched = null)
 {
     const long LowBytes = 1L << 30;
     const int LongPath = 200, Archives = 12, NamesShown = 5;
@@ -351,11 +351,13 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
         ("msvcr100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)"), ("msvcp100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)"), ("d3dx9_43.dll", "DirectX End-User Runtime (June 2010)"),
     ];
 
-    // 12: looked for beside the exe and in the 32-bit system folder, where the loader finds them; never loaded, so a DLL of the wrong bitness is left to the game's exit code. A folder that cannot be listed throws: ok
+    // 13: looked for where the loader of the 32-bit game looks (the exe's folder, the system folders, PATH), never loaded, so a DLL of the wrong bitness is left to the game's exit code. No system folder to look into: ok
     InstallCheck Runtime(GameInstall g)
     {
-        var folders = new[] { Path.GetDirectoryName(g.ClientExe)!, system32 ?? Environment.GetFolderPath(Environment.SpecialFolder.SystemX86) };
-        var missing = Needed.Where(n => !folders.Any(f => Directory.EnumerateFiles(f, n.Dll).Any())).ToList();
+        var after = searched ?? [.. StartFiles.Searched(Environment.GetEnvironmentVariable("PATH"))];
+        if (!Directory.Exists(after[0])) return Ok("runtime");
+        var folders = after.Prepend(Path.GetDirectoryName(g.ClientExe)!).Select(f => f.Trim('"')).ToList();
+        var missing = Needed.Where(n => !folders.Any(f => File.Exists(Path.Combine(f, n.Dll)))).ToList();
         return missing.Count == 0 ? Ok("runtime") : new("runtime", "warn", "Check.Runtime.Missing", new Dictionary<string, string>
         {
             ["components"] = string.Join(", ", missing.Select(n => n.Component).Distinct()),

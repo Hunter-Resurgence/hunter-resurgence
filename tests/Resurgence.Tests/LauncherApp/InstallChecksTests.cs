@@ -32,9 +32,9 @@ public class InstallChecksTests
 
     static InstallChecks Make(GameInstall? g, string? manifest = null, long? server = null, bool steam = true, bool running = false, Func<string, bool>? network = null,
         string[]? oneDrive = null, Func<string, long?>? free = null, string[]? events = null, Func<Task<long?>>? serverBuild = null, Func<bool>? steamSignedIn = null, bool? installed = null, IReadOnlyDictionary<string, (long, string)>? clean = null,
-        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", string system32 = @"S:\fictional-system") =>
+        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", params string[] searched) =>
         new(() => g, "1", serverBuild ?? (() => Task.FromResult(server)), steamSignedIn ?? (() => steam), isRunning ?? (_ => running), _ => manifest, network ?? (_ => false), () => oneDrive ?? [],
-            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean, screen, startWithSteam, systemDrive, system32);
+            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean, screen, startWithSteam, systemDrive, searched.Length > 0 ? searched : [@"S:\fictional-system"]);
 
     static readonly (int, int, int)[] Offered = [(1360, 768, 60), (1920, 1080, 60)];
     static readonly DisplayAdapter RealGpu = new("Fictional GPU", true, true, true);
@@ -49,7 +49,7 @@ public class InstallChecksTests
         return path;
     }
 
-    // #2092: the game's three runtime DLLs, in the system folder or beside the exe; a folder that cannot be listed is ok
+    // #2092: the game's three runtime DLLs, beside the exe, in the system folder or in a folder of PATH; without a system folder to look into the check is ok
     [Theory]
     [InlineData("", null)]
     [InlineData("msvcr100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)")]
@@ -65,10 +65,14 @@ public class InstallChecksTests
             Files.Touch(Path.Combine(dll == "msvcp100.dll" ? Path.GetDirectoryName(g.ClientExe)! : system, dll));
         Directory.CreateDirectory(system);
 
-        var check = await Check(Make(g, system32: system), "runtime");
+        var check = await Check(Make(g, searched: [system, Path.Combine(t.Path, "gone")]), "runtime");
 
         Assert.Equal((components is null ? "ok" : "warn", components, components is null ? null : "install-runtimes"), (check.Level, check.Args?.GetValueOrDefault("components"), check.Fix));
-        Assert.Equal("ok", (await Check(Make(g, system32: Path.Combine(t.Path, "no such folder")), "runtime")).Level);
+        Assert.Equal("ok", (await Check(Make(g, searched: Path.Combine(t.Path, "no such folder")), "runtime")).Level);
+        // found further along the loader's search: no warning
+        var further = Path.Combine(t.Path, "on-path");
+        foreach (var dll in missing.Split(' ', StringSplitOptions.RemoveEmptyEntries)) Files.Touch(Path.Combine(further, dll));
+        Assert.Equal("ok", (await Check(Make(g, searched: [system, further]), "runtime")).Level);
     }
 
     static async Task<InstallCheck> Check(InstallChecks c, string id, bool opening = false) => (await c.RunAsync(opening)).Single(r => r.Id == id);
