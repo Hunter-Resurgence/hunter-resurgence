@@ -168,6 +168,7 @@ else { <div class="skeleton skeleton-page"></div> }
                         {
                             <h5>@L["Mis.Description"]</h5><p>@m.Description</p>
                             <h5>@L["Mis.Objectives"]</h5><ol class="goals">@foreach (var (o, n) in m.Objectives.Select((o, n) => (o, n))) { <li>@if (o.Done) { <span class="done" aria-hidden="true">✔</span> } else { <span class="done empty" aria-hidden="true"></span> } @o.Title@if (o.Weapons is { Count: > 0 }) { var key = $"weapons:{m.Name}:{n}"; var listId = $"weapons-{scope}-{m.Id}-{n}"; <div class="weapons"><button type="button" class="disclose" aria-expanded="@(open.Contains(key) ? "true" : "false")" aria-controls="@(open.Contains(key) ? listId : null)" @onclick="() => Toggle(key)"><span class="tri"></span>@L["Mis.WeaponsCount"]</button>@if (open.Contains(key)) { <ul id="@listId">@foreach (var w in o.Weapons.Alphabetical(x => x)) { <li>@w</li> }</ul> }</div> }</li> }</ol>
+                            @if (m.Placed is { Count: > 0 }) { <p class="placed">@L["Mis.Placed", string.Join(", ", m.Placed)]</p> }
                             @if (m.Reward.Length > 0) { <h5>@L["Mis.Rewards"]</h5><ul class="reward"><li><Icon Name="circle" /> @m.Reward</li></ul> }
                         }
                         @if (m.State == "available") { <button type="button" class="btn btn-primary" @onclick="() => Activate(m.Id)">@L["Mis.Activate"]</button> }

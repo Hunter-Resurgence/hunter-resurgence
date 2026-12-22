@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Popis</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Cíle</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Zbraně, které se počítají:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>Zvíře pro tuto misi je v oboře {0}. Objeví se, když tam začne lov, zatímco je mise aktivní.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Pro odemčení mise {0} musíte dokončit tyto mise:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Obory</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Odměny</value></data>
