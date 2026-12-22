@@ -63,7 +63,7 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
         using var con = state.Store.Open(ME);
         var inbox = (string)con.Scalar("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER)!;
         if (lang is "de_DE" or "en_US")
-            Assert.StartsWith(lang == "de_DE" ? "Nicht waidgerechte Munition f\u00FCr dieses Tier: Testhirsch (Typisch). Waidgerecht: " : "Wrong ammunition for Test Deer. Permitted: ", inbox);
+            Assert.StartsWith(lang == "de_DE" ? "Nicht waidgerechte Munition f\u00FCr dieses Tier: Testhirsch. Waidgerecht: " : "Wrong ammunition for Test Deer. Permitted: ", inbox);
     }
 
     [Theory]

@@ -1407,7 +1407,7 @@ public sealed partial class State
         };
         // ponytail: one message template for every species
         var names = string.Join(", ", allowed.Select(i => Lookup(items, i) is JsonObject permitted ? Py.Str(ItemTexts.Name(lang, permitted) ?? "") : ""));
-        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species) : name, names);
+        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species).Split(" (")[0] : name, names);
         return (toast, message, new(reason, Py.IsInt(hit["ammunition_id"]) ? Py.L(hit["ammunition_id"]) : null, basis));
     }
 

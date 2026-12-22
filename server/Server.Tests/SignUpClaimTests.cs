@@ -96,6 +96,17 @@ public class SignUpClaimTests : StateTestBase, IAsyncLifetime
         server.SendAsync("POST", "web.test", "/auth/handle", [.. Form, ("Origin", "https://web.test"), ("Cookie", "hr_login=" + login)], Encoding.UTF8.GetBytes($"csrf={login}&{form}"));
 
     [Fact]
+    public async Task TestTheSignUpMessageIsInTheLanguageThePageWasShownInNotTheBrowsers()
+    {
+        var login = await NewLogin("99999999999999970");
+        await server.SendAsync("POST", "web.test", "/auth/handle",
+            [.. Form, ("Origin", "https://web.test"), ("Accept-Language", "en-US,en;q=0.9"), ("Cookie", $"hr_login={login}; .AspNetCore.Culture=c%3Dde%7Cuic%3Dde")],
+            Encoding.UTF8.GetBytes($"csrf={login}&old=bravo&handle=BRAVO"));
+        using var con = state.Store.Open(state.Store.AccountBySteam("99999999999999970")!.Value);
+        Assert.StartsWith("Ihre Anfrage zu einem alten Profil", (string)con.Scalar("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER)!);
+    }
+
+    [Fact]
     public async Task TestAReturningPlayerGetsTheArchivedProfileAtTheFirstSignIn()
     {
         var login = await NewLogin("99999999999999991");

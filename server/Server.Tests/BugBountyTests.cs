@@ -29,7 +29,8 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
            {"id": 4, "name": "Box @everyone @here", "price": 5, "inventory": {}, "fit": {}},
            {"id": 7, "name": "Test Limited", "price": 5, "ownLimit": 1, "inventory": {}, "fit": {}},
            {"id": 8, "name": "Piece A", "price": 10, "ownLimit": 1, "inventory": {}, "fit": {}},
-           {"id": 9, "name": "Piece B", "price": 30, "ownLimit": 1, "inventory": {}, "fit": {}}],
+           {"id": 9, "name": "Piece B", "price": 30, "ownLimit": 1, "inventory": {}, "fit": {}},
+           {"id": 10, "name": "Test Priceless", "price": 0, "ownLimit": 1, "inventory": {}, "fit": {}}],
          "categories": [{"id": 1, "title": "Weapons", "subcategories": [{"id": 4, "title": "Rifles"}], "default": 4},
                         {"id": 2, "title": "Supplies", "subcategories": [{"id": 5, "title": "Refills"}], "default": 5}],
          "bundles": [{"id": 900, "name": "Test Set", "price": 20, "items": [8, 9]}]}
@@ -231,6 +232,18 @@ public class BugBountyTests : StateTestBase, IAsyncLifetime
         using (var con = state.Store.Open(alice))  // what a running game reads: the wallet and the items
             Assert.Equal((1L, 1L), ((long)con.Scalar("SELECT COUNT(*) FROM pending WHERE account_id = $a AND json_extract(body, '$.update') = 15")!, (long)con.Scalar("SELECT COUNT(*) FROM pending WHERE account_id = $a AND json_extract(body, '$.update') = 10")!));
         Assert.Contains(Lines(), l => l == $"bug bounty: issue #101: paid P2 to account {alice}, thread {thread}");
+    }
+
+    [Fact]
+    public void AReportWhoseRewardCannotBeGivenIsStillRecordedAsPaidAndSendsNoEmptyMessage()
+    {
+        state.LoadBugBounty(JsonNode.Parse(Config(levels: """{"P3": {"items": [{"id": 10, "count": 1}]}}""")));
+        using (var con = state.Store.Open(alice))
+            con.Exec("INSERT INTO items (account_id, guid, item_id, slot, metadata) VALUES ($a, 990002, 10, 0, '{}')");  // owned already, and it has no price
+
+        Assert.Equal(BountyResult.Paid, state.PayBounty(131, null, alice, Reporter, "P3").Result);
+        Assert.Equal(1L, Count("bug_bounty"));
+        Assert.Empty(Inbox(alice));
     }
 
     [Fact]

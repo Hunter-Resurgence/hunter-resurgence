@@ -152,7 +152,8 @@ public sealed partial class State
                  issue, thread, key, paid.Gm, paid.Em, Py.Dumps(new JsonArray([.. items.Select(i => (JsonNode?)i)])), (long)Clock());
         con.Exec("INSERT INTO bug_bounty_paid (hash) VALUES (?)", BountyKey("issue", issue.ToString(CultureInfo.InvariantCulture)));
         if (thread is not null) con.Exec("INSERT INTO bug_bounty_paid (hash) VALUES (?)", BountyKey("thread", thread));
-        Uploads.Notify(con, lang => BountyNotice(lang, paid, items));
+        if (paid.Gm > 0 || paid.Em > 0 || items.Count > 0)  // a level whose items cannot be given pays nothing: no message, as a referral step's
+            Uploads.Notify(con, lang => BountyNotice(lang, paid, items));
         con.Commit();
         return new(BountyResult.Paid, paid, items);
     }

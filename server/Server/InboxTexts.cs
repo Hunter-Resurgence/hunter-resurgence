@@ -19,7 +19,7 @@ static class InboxTexts
     public static string Say(string? lang, string key, params object[] args) =>
         string.Format(CultureInfo.InvariantCulture, All.Value[MissionTexts.Code(lang) ?? "en"][key], args);
 
-    /// <summary>"a", "a and b", "a, b and c" in the language.</summary>
+    /// <summary>"a", "a and b", "a, b and c" in the language; empty for no part.</summary>
     public static string List(string? lang, IReadOnlyList<string> parts) =>
-        parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts.Take(parts.Count - 1))} {Say(lang, "and")} {parts[^1]}";
+        parts.Count < 2 ? string.Concat(parts) : $"{string.Join(", ", parts.Take(parts.Count - 1))} {Say(lang, "and")} {parts[^1]}";
 }
