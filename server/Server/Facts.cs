@@ -148,7 +148,8 @@ public sealed class Facts
     public const string RawSpeciesKey = "client_species";
 
     // The elk carcass wolves have left on the reserve (#2175): the game places it dead and a hunter can pick it up. The game gives it no species number (0, 101 and 1852142194 have arrived), so it is told by what it does send:
-    // the pick-up (event 3) by the carcass's own skin; the sighting (event 7), which names no texture, by all of coat 6, female, no population and an elk's weight (no whitetail or mule deer doe weighs 150 kg, and every live animal has a population).
+    // the pick-up (event 3) by the carcass's own skin; the sighting (event 7), which names no texture, by all of coat 6, female, population 0 and an elk's weight. Population 0 is also the first reserve's deer's,
+    // so the weight is what keeps their coat 6 does out: no whitetail or mule deer doe weighs 150 kg.
     // It is a Rocky Mountain elk on the hunt page and counts for nothing: no statistics, hunterscore, achievements, missions, challenges, competitions, bests, community goal or gm$.
 
     public const long CarcassSpecies = 38, CarcassCoat = 6;

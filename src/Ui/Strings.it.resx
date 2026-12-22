@@ -1139,6 +1139,7 @@
   <data name="Stat.NoShots" xml:space="preserve"><value>Nessun colpo sparato</value></data>
   <data name="Stat.NoShotsExp" xml:space="preserve"><value>Nessun colpo sparato durante questa spedizione.</value></data>
   <data name="Stat.NoAnimalsExp" xml:space="preserve"><value>Nessuna interazione con gli animali durante questa spedizione.</value></data>
+  <data name="Stat.Carcass" xml:space="preserve"><value>Carcassa lasciata dai lupi: non conta come abbattimento.</value></data>
   <data name="Stat.NoKillsExp" xml:space="preserve"><value>Nessun abbattimento confermato durante questa spedizione.</value></data>
   <data name="Stat.NoExpeditions" xml:space="preserve"><value>Questo cacciatore non ha ancora fatto nessuna spedizione.</value></data>
   <data name="Stat.Start" xml:space="preserve"><value>Inizio</value></data>

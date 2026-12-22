@@ -37,11 +37,15 @@ public class CarcassTests : MissionTestBase
 
     long Count(string sql) { using var con = state.Store.Open(B); return Convert.ToInt64(con.Scalar(sql)); }
 
-    long Kills(int species) => Count($"SELECT COALESCE(SUM(json_extract(stats, '$.data.animal.\"{species}\".kills')), 0) FROM expeditions WHERE account_id = $a");
+    long Kills(int species) => Stat(species, "kills");
 
     long Hunterscore() => state.Store.AccountJson(B)["hunterscore"] is { } h ? Py.L(h) : 0;
 
     void End() => state.Disconnect(B, "{}"u8.ToArray());
+
+    long Stat(int species, string counter) => Count($"SELECT COALESCE(SUM(json_extract(stats, '$.data.animal.\"{species}\".{counter}')), 0) FROM expeditions WHERE account_id = $a");
+
+    static bool Is(JsonNode e, int kind) => (int)e["event"]! == kind;
 
     [Theory]
     [InlineData(0)]
@@ -66,16 +70,116 @@ public class CarcassTests : MissionTestBase
         Assert.Equal("1", Completed(B));
         End();
         Assert.Equal((1L, 1L, 1L, 2L), (Kills(0), Kills(1), Kills(38), Hunterscore()));
+        // the hunt page says which kill is the carcass, and names no coat for its skin
+        var page = state.PublicHunt(B, null)!["kills"]!.AsArray();
+        var first = Count("SELECT MIN(kill_id) FROM kills WHERE account_id = $a");
+        Assert.Equal([first], page.Where(k => k!["carcass"] is not null).Select(k => Py.L(k!["id"])));
+        Assert.All(page, k => Assert.Equal("common", (string)k!["texture"]!));
         using var con = state.Store.Open(B);
         Assert.Equal("38,0,38,1", con.Scalar("SELECT group_concat(json_extract(body, '$.species') ORDER BY id) FROM events WHERE account_id = $a AND event = 7"));
     }
 
+    static readonly Facts ElkDaily = Facts.Parse("""
+        {"format": 1,
+         "reserves": [{"id": 2, "name": "Test Reserve", "species": [38]}],
+         "daily_missions": {
+          "cycle": [2],
+          "difficulties": [{"id": 2, "title": "Medium", "alias": "MEDIUM", "cooldown": 20, "color": "blue", "reward_id": 131, "reward": 500}],
+          "templates": [{"id": 13, "difficulty": 2, "title": "Harvest a female Test Rocky Elk", "giver": {"id": 16, "alias": "GIVER"}, "objectives": ["Harvest a female Test Rocky Elk"]}]}}
+        """);
+
+    /// <summary>An elk cow that is no carcass.</summary>
+    static JsonNode[] Cow(int individual) => Animal(individual, 38, 6, 250_000, 1, "rocky_mountains_elk_tset5_dif.dds");
+
+    static JsonNode[] SpottedAndTracked(JsonNode[] animal) =>
+        [animal[0], O($$"""{"event": 11, "individual": {{animal[0]["individual"]}}, "location": 0}"""), O($$"""{"event": 12, "individual": {{animal[0]["individual"]}}, "track_type": 2}"""), animal[1]];
+
+    bool DailyDone() => Reply(state.DailyCalendarReply(B)!)["calendar"]!.AsArray().Single(e => (bool)e!["today"]!)!["objectives"] is { } o
+                        && JsonNode.Parse((string)o!)!.AsArray().All(x => x!["objective_data"]!["completed"] is not null);
+
     [Fact]
-    public void TheCarcassSkinHasNoCoatNameAsAnElk()
+    public void ACarcassSpottedTrackedOrPickedUpMeetsNoMissionNowOrWhenReadAgain()
     {
-        var names = new Dictionary<long, string> { [6] = "blonde" };
-        Assert.Equal("common", ScorePage.Texture(6, 38, names));
-        Assert.Equal("blonde", ScorePage.Texture(6, 0, names));
+        state = New("elk.db", Catalogue(["Harvest a female Test Rocky Elk", "Spot a female Test Rocky Elk"]), facts: ElkDaily);
+        Join();
+        state.MissionCall(B, "activate_all_available", []);
+        Assert.False(DailyDone());
+        Play(SpottedAndTracked(Carcass(101)));
+        Assert.Equal("", Completed(B));
+        Assert.False(DailyDone());
+        // the three events carry a flag a server from before #2175 obeys, which is no finding of the harvest checks
+        Assert.Equal(3, Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a AND state = 'carcass'"));
+        Assert.Empty(state.HarvestFlagList());
+        Assert.Equal(0, state.ConfirmMissions());
+        using (var con = state.Store.Open(B))
+            con.Exec("DELETE FROM harvest_flags");
+        Assert.Equal(0, state.ConfirmMissions());  // the stored harvest is told by its skin too
+        Assert.Equal("", Completed(B));
+
+        Play(SpottedAndTracked(Cow(2)));
+        Assert.Equal("1,2", Completed(B));
+        Assert.True(DailyDone());
+    }
+
+    [Fact]
+    public void AChallengeCountsNoCarcass()
+    {
+        var challenge = new JsonObject
+        {
+            ["id"] = 950, ["update_message"] = "done", ["objectives_hash"] = "h",
+            ["objectives"] = new JsonArray(new JsonObject { ["event_type"] = "CONFIRMKILL", ["objective_data"] = new JsonObject { ["id"] = 1, ["conditions"] = "e.animalCount(300) >= 2" } }).ToJsonString(),
+        };
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false, challenges: new JsonArray(challenge));
+        Join();
+        Play([.. Carcass(0), .. Cow(2)]);
+        Assert.Equal(0, Count("SELECT COUNT(*) FROM challenges WHERE account_id = $a"));
+        Play(Cow(3));
+        Assert.Equal(1, Count("SELECT COUNT(*) FROM challenges WHERE account_id = $a"));
+    }
+
+    [Fact]
+    public void ACarcassEntersNoCompetitionBoardOrTrophyFeed()
+    {
+        state = New("boards.db", Catalogue([]), facts: Ranks);
+        Join();
+        static string Iso(double ts) => DateTimeOffset.FromUnixTimeSeconds((long)ts).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'");
+        state.LoadCompetitions(JsonNode.Parse($$"""
+            [{"id": 1000001, "name": "Elk Cup", "from": "{{Iso(state.Clock() - 3600)}}", "until": "{{Iso(state.Clock() + 3600)}}", "rule": {"species": 38, "metric": "weight"}, "prizes": []}]
+            """));
+        long Rows() => Count("SELECT (SELECT COUNT(*) FROM bests WHERE account_id = $a) + (SELECT COUNT(*) FROM competition_entries WHERE account_id = $a)");
+        string? TrophySkip(int photo)  // a trophy shot of the latest kill
+        {
+            using (var con = state.Store.Open(B))
+                con.Exec("INSERT INTO photos (id, account_id, hash, photo_type, kill_id, file, ts) VALUES (?1, $a, 'h', 2, (SELECT MAX(kill_id) FROM kills WHERE account_id = $a), 'x.jpg', 0)", photo);
+            return state.JudgeTrophy(B, photo, new TrophyFeedConfig("https://hooks.test/x", 0, 10)).Skip;
+        }
+        void Scored()  // as if every harvest had a score, and no flag: the skin alone keeps a carcass out
+        {
+            using var con = state.Store.Open(B);
+            con.Exec("DELETE FROM harvest_flags WHERE account_id = $a");
+            con.Exec("UPDATE harvests SET body = json_set(body, '$.score', 100) WHERE account_id = $a");
+            con.Begin();
+            Aggregates.Rebuild(con, B);
+            con.Commit();
+        }
+        Play(Carcass(0));
+        Scored();
+        Assert.Equal((0L, "disqualified"), (Rows(), TrophySkip(1)));
+        Play(Shot(2, species: 38, gender: 1, grams: 250_000));
+        Scored();
+        Assert.NotEqual(0, Rows());
+        Assert.Null(TrophySkip(2));
+    }
+
+    [Fact]
+    public void ADoeOfTheCarcasssCoatAndNoPopulationIsNoCarcass()
+    {
+        state = New("doe.db", Catalogue([]), facts: Ranks);
+        Join();
+        Play(Animal(1, 0, 6, 60_000, 0, "white_tailed_deer_dif.dds"));
+        End();
+        Assert.Equal((1L, 0L), (Kills(0), Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a")));
+        Assert.Empty(state.CorrectCarcasses(apply: false));
     }
 
     [Fact]
@@ -85,23 +189,31 @@ public class CarcassTests : MissionTestBase
         connect["achievements"] = JsonNode.Parse("""[{"id": 25, "category": 1, "group": 0, "title": "Deer", "description": "%d", "value": "animal.0.kills", "triggers": [1, 5]}]""");
         state = new(Db, Py.DumpBytes(connect), BASE, ICON, app, LOCALE, TEXTURES, offline: false, facts: Ranks);
         Join();
-        Play([.. Carcass(0, "before.dds", population: 1), .. Doe(1)]);
+        var carcass = Carcass(0, "before.dds", population: 1);
+        // picked up twice, so two kills with one harvest text; spotted and tracked, as the doe was spotted
+        Play([.. SpottedAndTracked(carcass), carcass[1].DeepClone(), .. SpottedAndTracked(Doe(1)).Where(e => !Is(e, 12))]);
         End();
         using (var con = state.Store.Open(B))  // as a server from before #2175 stored it
         {
             foreach (var (table, column) in new[] { ("kills", "harvest"), ("events", "body"), ("harvests", "body") })
                 con.Exec($"UPDATE {table} SET {column} = replace({column}, 'before.dds', '{Skin}') WHERE account_id = $a");
             con.Exec("UPDATE events SET body = json_set(body, '$.population', 0) WHERE account_id = $a AND event = 7 AND json_extract(body, '$.texture') = 6");
+            // a counter today's rules would not count from the hunt's events: the command recounts nothing
+            con.Exec("UPDATE expeditions SET stats = json_set(stats, '$.data.animal.\"1\"', json('{\"kills\": 5}')) WHERE account_id = $a");
         }
         const string Achievement = "SELECT value FROM achievements WHERE account_id = $a AND id = 25";
-        Assert.Equal((2L, 2L, 2L), (Kills(0), Hunterscore(), Count(Achievement)));
+        (long, long, long, long, long) Stored() => (Kills(0), Stat(0, "spots"), Stat(0, "tracks"), Hunterscore(), Count(Achievement));
+        var before = Stored();
+        Assert.Equal((3L, 2L, 1L, 3L), (before.Item1, before.Item2, before.Item3, before.Item5));
 
         static string Text(IEnumerable<JsonObject> lines) => string.Join("\n", lines.Select(l => l.ToJsonString()));
-        var dry = state.CorrectCarcasses(apply: false);
-        Assert.Equal(State.CarcassChanges.Order(), dry.Select(l => (string)l["change"]!).Order());
-        Assert.Equal((2L, 2L, 2L), (Kills(0), Hunterscore(), Count(Achievement)));
+        var dry = state.CorrectCarcasses(apply: false).ToList();
+        Assert.Equal(before, Stored());
+        Assert.Equal("achievement:1 flag:4 harvestEvent:2 harvestPage:2 huntStatistics:1 hunterscore:1 kill:2 sighting:1",
+                     string.Join(" ", dry.GroupBy(l => (string)l["change"]!).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}:{g.Count()}")));
         Assert.Equal(Text(dry), Text(state.CorrectCarcasses(apply: true)));
-        Assert.Equal((1L, 1L, 1L), (Kills(0), Hunterscore(), Count(Achievement)));
+        Assert.Equal((1L, 1L, 0L, before.Item4 - 2, 1L), Stored());
+        Assert.Equal(5, Kills(1));
         Assert.Empty(state.CorrectCarcasses(apply: true));
     }
 }

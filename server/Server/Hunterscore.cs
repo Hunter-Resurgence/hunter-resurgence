@@ -242,8 +242,7 @@ public sealed partial class State
             var data = (JsonObject)stats["data"]!;
             var archived = ArchivedRanks(con, account);
             var score = Score(facts, data, archived);
-            con.Exec("UPDATE accounts SET account = json_set(account, '$.hunterscore', ?) WHERE id = ?", score, account);
-            con.Exec("UPDATE profile SET body = json_set(body, '$.hunterscore', ?) WHERE account_id = $a", score);
+            StoreScore(con, account, score);
             if (scoreBefore is { } before) RebaseReferral(con, account, before, score);
             // the first time the archived base is counted (a start recount, a heartbeat or a close, whichever comes first: a claim made before this was counted) moves the entry by it: it is never "gained"
             if (archived is not null && PlayerRows.AddExtra(con, RanksBaseCounted, JsonValue.Create(true)) && scoreBefore is null)
@@ -255,6 +254,13 @@ public sealed partial class State
                 AwardAchievements(con, closed, closedAt is null or DBNull ? (long)Clock() : (long)Convert.ToDouble(closedAt));
             }
         }
+    }
+
+    /// <summary>The hunterscore in the account's connect `account` and, for a restored account, its Me/me profile.</summary>
+    static void StoreScore(Db con, long account, long score)
+    {
+        con.Exec("UPDATE accounts SET account = json_set(account, '$.hunterscore', ?) WHERE id = ?", score, account);
+        con.Exec("UPDATE profile SET body = json_set(body, '$.hunterscore', ?) WHERE account_id = $a", score);
     }
 
     /// <summary>The game's category ids of the rank rows, and the names the website's tabs give them (index = category id - 1).</summary>

@@ -381,8 +381,12 @@ public sealed partial class State
                 updates.Add(new JsonObject { ["collectable_id"] = C(e["collectable_id"]), ["score"] = text, ["update"] = 7 });
                 checkPickup?.Invoke(con, e, eventId);
             }
-            if (carcass)
-                continue;  // no mission, daily mission, challenge or community goal hears of it
+            if (carcass || (Is(e["event"], 11) || Is(e["event"], 12)) && Facts.IsCarcassSighting(SpawnBefore(con, e["individual"], eventId)))
+            {
+                // no mission, daily mission, challenge or community goal hears of it, its spot and clues included; the flag keeps it out of a rolled-back server's missions and boards too
+                FlagCarcass(con, eventId, killed, now);
+                continue;
+            }
             if (killed is { } kill)
                 CountedBy(con, kill, () => mission(con, e, updates));
             else
@@ -740,11 +744,10 @@ public sealed partial class State
                 Inc(Ammo(e), "misses");
             else if (seen.Add(Py.Str(ev) + "\n" + Py.Dumps(e["individual"])))
             {
-                var row = con.Rows("SELECT json_extract(body, '$.species') FROM events WHERE account_id = $a AND event = 7"
-                                   + " AND individual = ? AND id < ? ORDER BY id DESC LIMIT 1",
+                var row = con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 7 AND individual = ? AND id < ? ORDER BY id DESC LIMIT 1",
                                    e["individual"], eventId).FirstOrDefault();
-                if (row is not null)
-                    Inc(Species(Py.FromSql(row[0])), Is(ev, 11) ? "spots" : "tracks");
+                if (row is not null && Parse(row[0]) is JsonObject sighting && !Facts.IsCarcassSighting(sighting))  // a carcass spotted or tracked counts nowhere
+                    Inc(Species(sighting["species"]), Is(ev, 11) ? "spots" : "tracks");
             }
         }
         // per type, as the original servers: the count, the best score and the scores' sum (a text there, three decimals)
@@ -3592,7 +3595,7 @@ public sealed partial class State
             ["features"] = f is not null ? C(f) : new JsonObject(),
             ["weight"] = C(entry["weight"]),
             ["expedition"] = expeditions,
-            ["gender"] = C(entry["gender"]), ["variant"] = C(sp), ["id"] = killId, ["texture"] = C(entry["texture"]),
+            ["gender"] = C(entry["gender"]), ["variant"] = C(sp), ["id"] = killId, ["texture"] = Facts.IsCarcass(page) ? 0 : C(entry["texture"]),  // a carcass's skin is no coat of the elk's
             ["species"] = Mod100(sp),  // the original's: the typical species, the variant (a non-typical rack's 100 and up) apart
         };
         var define = Lookup(species, (JsonNode)Mod100(sp)) is { } s ? Py.Str(G(s, "define", "")) : "";

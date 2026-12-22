@@ -139,7 +139,7 @@ public sealed partial class State
     {
         if (JsonNode.Parse(ExpeditionReply(account, "null"u8.ToArray(), id is { } i ? Encoding.UTF8.GetBytes($"expedition_id={i}") : null)) is not JsonObject reply || reply["expedition"] is not JsonObject e)
             return null;
-        HashSet<long> sheets;
+        HashSet<long> sheets, carcasses;
         bool tentHunt, madeHere = false;
         var collectables = new JsonArray();
         var achievements = new JsonArray();
@@ -156,6 +156,7 @@ public sealed partial class State
         using (var con = Con(account))
         {
             sheets = [.. con.Rows("SELECT kill_id FROM kills WHERE account_id = $a").Select(r => (long)r[0])];
+            carcasses = [.. con.Rows("SELECT kill_id FROM harvests WHERE account_id = $a AND json_extract(body, '$.base_texture') = ?", Facts.CarcassTexture).Select(r => (long)r[0])];
             var huntId = Integer(e["id"]);
             tentHunt = con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND id = ? AND (tent IS NOT NULL OR host_tent IS NOT NULL)", huntId) is not null;
             if (con.Rows("SELECT first_event FROM expeditions WHERE account_id = $a AND id = ?", huntId).FirstOrDefault() is { } made)  // else a restored hunt
@@ -193,13 +194,15 @@ public sealed partial class State
             var kill = new JsonObject
             {
                 ["id"] = killId, ["species"] = Py.IsStr(k["speciesName"]) ? Py.Str(k["speciesName"]) : "#" + Py.Str(k["species"]), ["define"] = PictureDefine(k["species"], typical: true),
-                ["gender"] = !Py.IsNum(k["gender"]) ? "" : Real(k["gender"]) == 0 ? "male" : "female", ["texture"] = ScorePage.Texture(k["texture"], k["species"], textures), ["scoreType"] = Py.IsStr(info?["scoreType"]) ? Py.Str(info!["scoreType"]) : "",
+                ["gender"] = !Py.IsNum(k["gender"]) ? "" : Real(k["gender"]) == 0 ? "male" : "female", ["texture"] = carcasses.Contains(killId) ? "common" : ScorePage.Texture(k["texture"], textures), ["scoreType"] = Py.IsStr(info?["scoreType"]) ? Py.Str(info!["scoreType"]) : "",
                 ["weapon"] = ItemOf(hit, "weapon_id"), ["ammo"] = ItemOf(hit, "ammo_id"),
                 ["distanceM"] = Real(hit?["distance"]) / 1000, ["score"] = Real(info?["score"]), ["harvestValue"] = Real(info?["harvest_value"]), ["weightKg"] = Real(k["weight"]) / 1000, ["when"] = Integer(info?["confirmTs"]),
                 ["shots"] = hits.Count, ["speciesId"] = TryKey(k["species"], out var speciesId) && speciesId is > 0 and < 10000 ? speciesId : 0,
                 ["organs"] = new JsonArray([.. hits.SelectMany(h => ScorePage.OrganIds(Integer(h["organ"]))).Distinct().Order().Select(o => (JsonNode?)o)]), ["weaponsUsed"] = new JsonArray([.. hits.Select(h => ItemOf(h, "weapon_id")).Where(n => n != "").Distinct().Select(n => (JsonNode?)n)]),
                 ["sheet"] = sheets.Contains(killId) || pages.Value.Contains(SavedPageName(killId)), ["photo"] = KillPhotoLink(info?["photo"], account, viewer, site),
             };
+            if (carcasses.Contains(killId))
+                kill["carcass"] = true;  // the page says so: it counts for nothing (#2175)
             if (offers.TryGetValue(killId, out var offer))
                 kill["taxidermy"] = offer;
             return kill;
@@ -250,7 +253,7 @@ public sealed partial class State
         var info = kill["kill"] as JsonObject ?? [];
         long L(JsonNode? n) => Integer(n);
         string At(string axis) => info["pos"] is JsonObject pos && pos[axis] is JsonValue ? Py.Str(pos[axis]) : "";
-        var texture = ScorePage.Texture(kill["texture"], kill["species"], textures);
+        var texture = ScorePage.Texture(kill["texture"], textures);
         sheet["species"] = species;
         sheet["weapon"] = ItemName(shot?["weapon_id"]);
         sheet["scope"] = ItemName(shot?["scope_id"]) != "";

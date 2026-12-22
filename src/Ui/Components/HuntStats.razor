@@ -62,56 +62,54 @@ else
     }
 }
 <h4>@L["Stat.Kills"]</h4>
-@if (Hunt.Kills.Count == 0) { <p>@L["Stat.NoKillsExp"]</p> }
-else
+@if (Hunt.Kills.All(k => k.Carcass)) { <p>@L["Stat.NoKillsExp"]</p> }  @* a carcass is no kill: the hunt list counts none (#2175) *@
+@foreach (var k in Hunt.Kills)
 {
-    @foreach (var k in Hunt.Kills)
-    {
-        <section class="kill" @key="k.Id">
-            <header>
-                <span class="species">@L.Term(k.Species)@if (k.Texture != "common") { <text> (@L.Texture(k.Texture))</text> }@if (k.Gender != "") { <text> (@(k.Gender == "male" ? "M" : "F"))</text> }</span>
-                @{ var score = (Fmt.Score(k.Score) + " " + k.ScoreType).TrimEnd(); }
-                <span class="score">@if (k.Sheet) { <a href="/profile/@Handle/score/@k.Id">@score</a> } else { @score }</span>
-            </header>
-            <div class="body">
-                @{ var drawn = k.Define != "" && k.Gender != ""; }  @* no gender (a restored kill that saved none): no picture to name *@
-                @if (drawn || k.Taxidermy is not null)
-                {
-                    <div class="pic">
-                        @if (drawn)
-                        {
-                            var slot = $"animal-{k.Define}-{k.Gender}-{k.Texture}";
-                            <div class="img">
-                                @if (k.Sheet) { <a href="/profile/@Handle/score/@k.Id"><AssetSlot Name="@slot" Width="128" Height="128" /></a> }
-                                else { <AssetSlot Name="@slot" Width="128" Height="128" /> }
-                            </div>
-                        }
-                        @if (k.Taxidermy is { } t) { <TaxidermyButton Kill="k" Offer="t" /> }
-                    </div>
-                }
-                <dl>
-                    <div><dt>@L["Stat.Score"]</dt><dd>@score</dd></div>
-                    @if (k.HarvestValue is { } harvest) { <div><dt>@L["Stat.HarvestValue"]<span class="tip" data-tip="@L["Stat.HarvestValueTip"]"><Icon Name="circle-info" /></span></dt><dd>@Fmt.Score(harvest)</dd></div> }
-                    <div><dt>@L["Stat.Weight"]</dt><dd>@Fmt.Weight(k.WeightKg, Imperial)</dd></div>
-                    <div><dt>@L["Stat.TimeOfHarvest"]</dt><dd>@Fmt.Zoned(k.When, Zone, DateFormat, TimeFormat)</dd></div>
-                    @if (k.Shots is { } shots) { <div><dt>@L["Stat.ShotsHit"]</dt><dd>@shots</dd></div> }
-                    <div><dt>@L["Stat.Range"]</dt><dd>@Fmt.Metres(k.DistanceM, Imperial)</dd></div>
-                    <div><dt>@L["Stat.WeaponsUsed"]</dt><dd>@string.Join(", ", k.WeaponsUsed ?? [k.Weapon])</dd></div>
-                </dl>
-                @if (k.SpeciesId > 0 && k.Gender != "")  @* the X-ray of the original: the species' outline and one red picture per organ a hit crossed, stacked. A picture the server has not (an organ of no archive, a species without outline) is hidden, never shown broken *@
-                {
-                    var organs = $"{Images.Origin}/hunters/_organs/{k.SpeciesId}";
-                    <div class="organs" aria-hidden="true">
-                        <img class="outline" src="@($"{organs}/{k.Gender}.png")" alt="" loading="lazy" decoding="async" onerror="this.parentNode.hidden=true" />
-                        @foreach (var organ in (k.Organs ?? []).Distinct())
-                        {
-                            <img class="organ" src="@($"{organs}/{organ}.png")" alt="" loading="lazy" decoding="async" onerror="this.hidden=true" />
-                        }
-                    </div>
-                }
-            </div>
-        </section>
-    }
+    <section class="kill" @key="k.Id">
+        <header>
+            <span class="species">@L.Term(k.Species)@if (k.Texture != "common") { <text> (@L.Texture(k.Texture))</text> }@if (k.Gender != "") { <text> (@(k.Gender == "male" ? "M" : "F"))</text> }</span>
+            @{ var score = (Fmt.Score(k.Score) + " " + k.ScoreType).TrimEnd(); }
+            <span class="score">@if (k.Sheet) { <a href="/profile/@Handle/score/@k.Id">@score</a> } else { @score }</span>
+        </header>
+        @if (k.Carcass) { <p>@L["Stat.Carcass"]</p> }
+        <div class="body">
+            @{ var drawn = k.Define != "" && k.Gender != ""; }  @* no gender (a restored kill that saved none): no picture to name *@
+            @if (drawn || k.Taxidermy is not null)
+            {
+                <div class="pic">
+                    @if (drawn)
+                    {
+                        var slot = $"animal-{k.Define}-{k.Gender}-{k.Texture}";
+                        <div class="img">
+                            @if (k.Sheet) { <a href="/profile/@Handle/score/@k.Id"><AssetSlot Name="@slot" Width="128" Height="128" /></a> }
+                            else { <AssetSlot Name="@slot" Width="128" Height="128" /> }
+                        </div>
+                    }
+                    @if (k.Taxidermy is { } t) { <TaxidermyButton Kill="k" Offer="t" /> }
+                </div>
+            }
+            <dl>
+                <div><dt>@L["Stat.Score"]</dt><dd>@score</dd></div>
+                @if (k.HarvestValue is { } harvest) { <div><dt>@L["Stat.HarvestValue"]<span class="tip" data-tip="@L["Stat.HarvestValueTip"]"><Icon Name="circle-info" /></span></dt><dd>@Fmt.Score(harvest)</dd></div> }
+                <div><dt>@L["Stat.Weight"]</dt><dd>@Fmt.Weight(k.WeightKg, Imperial)</dd></div>
+                <div><dt>@L["Stat.TimeOfHarvest"]</dt><dd>@Fmt.Zoned(k.When, Zone, DateFormat, TimeFormat)</dd></div>
+                @if (k.Shots is { } shots) { <div><dt>@L["Stat.ShotsHit"]</dt><dd>@shots</dd></div> }
+                <div><dt>@L["Stat.Range"]</dt><dd>@Fmt.Metres(k.DistanceM, Imperial)</dd></div>
+                <div><dt>@L["Stat.WeaponsUsed"]</dt><dd>@string.Join(", ", k.WeaponsUsed ?? [k.Weapon])</dd></div>
+            </dl>
+            @if (k.SpeciesId > 0 && k.Gender != "")  @* the X-ray of the original: the species' outline and one red picture per organ a hit crossed, stacked. A picture the server has not (an organ of no archive, a species without outline) is hidden, never shown broken *@
+            {
+                var organs = $"{Images.Origin}/hunters/_organs/{k.SpeciesId}";
+                <div class="organs" aria-hidden="true">
+                    <img class="outline" src="@($"{organs}/{k.Gender}.png")" alt="" loading="lazy" decoding="async" onerror="this.parentNode.hidden=true" />
+                    @foreach (var organ in (k.Organs ?? []).Distinct())
+                    {
+                        <img class="organ" src="@($"{organs}/{organ}.png")" alt="" loading="lazy" decoding="async" onerror="this.hidden=true" />
+                    }
+                </div>
+            }
+        </div>
+    </section>
 }
 
 @code {
