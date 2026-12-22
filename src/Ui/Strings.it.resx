@@ -1667,7 +1667,7 @@
   <data name="Claim.Find.limit" xml:space="preserve"><value>Troppe ricerche oggi, riprova domani.</value></data>
   <data name="Claim.Find.unavailable" xml:space="preserve"><value>Il server non ha risposto.</value></data>
   <data name="Claim.Score" xml:space="preserve"><value>HunterScore: {0}</value></data>
-  <data name="Claim.Counts" xml:space="preserve"><value>Oggetti: {0}, trofei: {1}, riserve: {2}</value></data>
+  <data name="Claim.Counts" xml:space="preserve"><value>Oggetti: {0}, trofei: {1}, logge: {2}</value></data>
   <data name="Claim.Flags" xml:space="preserve"><value>Abilità: {0}, statistiche: {1}, obiettivi: {2}</value></data>
   <data name="Claim.Yes" xml:space="preserve"><value>sì</value></data>
   <data name="Claim.No" xml:space="preserve"><value>no</value></data>
