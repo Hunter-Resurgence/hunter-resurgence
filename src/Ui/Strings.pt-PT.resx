@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>A atualizar o launcher… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>O novo launcher foi transferido.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Reiniciar agora</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Está a decorrer uma cópia do jogo ({0}), por isso o launcher não se pode atualizar. Feche-a e carregue em Iniciar jogo novamente.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Está a decorrer uma cópia do jogo ({0}), por isso o launcher não se pode atualizar. Feche-a e tente novamente.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>O launcher não conseguiu verificar se há uma atualização: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Ainda não foi encontrado um launcher mais recente.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Está a decorrer uma cópia do jogo, por isso o launcher não se pode atualizar. Feche-a e carregue em Iniciar jogo novamente.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Está a decorrer uma cópia do jogo, por isso o launcher não se pode atualizar. Feche-a e tente novamente.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Não foi possível transferir a atualização do launcher: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Está a decorrer uma cópia do jogo, por isso o launcher não pode reiniciar agora. Feche-a e carregue em Reiniciar agora novamente.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Esta cópia do jogo não é suportada: o respetivo ficheiro executável não é o que o launcher conhece. Verifique os ficheiros do jogo no Steam e inicie novamente.</value></data>

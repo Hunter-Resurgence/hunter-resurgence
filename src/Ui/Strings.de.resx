@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Launcher wird aktualisiert… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Der neue Launcher wurde heruntergeladen.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Jetzt neu starten</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Eine Kopie des Spiels läuft ({0}), deshalb kann sich der Launcher nicht aktualisieren. Schließen Sie sie und drücken Sie dann erneut auf Spiel starten.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Eine Kopie des Spiels läuft ({0}), deshalb kann sich der Launcher nicht aktualisieren. Schließen Sie sie und versuchen Sie es dann erneut.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Der Launcher konnte nicht nach einem Update suchen: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Es wurde noch kein neuerer Launcher gefunden.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Eine Kopie des Spiels läuft, deshalb kann sich der Launcher nicht aktualisieren. Schließen Sie sie und drücken Sie dann erneut auf Spiel starten.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Eine Kopie des Spiels läuft, deshalb kann sich der Launcher nicht aktualisieren. Schließen Sie sie und versuchen Sie es dann erneut.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Das Launcher-Update konnte nicht heruntergeladen werden: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Eine Kopie des Spiels läuft, deshalb kann der Launcher jetzt nicht neu starten. Schließen Sie sie und drücken Sie dann erneut auf Jetzt neu starten.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Diese Kopie des Spiels wird nicht unterstützt: Die Programmdatei dieser Kopie ist nicht die, die der Launcher kennt. Überprüfen Sie die Spieldateien in Steam und starten Sie dann erneut.</value></data>

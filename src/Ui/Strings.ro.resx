@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Se actualizează launcherul… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Noul launcher a fost descărcat.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Reporniți acum</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>O copie a jocului rulează ({0}), așa că launcherul nu se poate actualiza. Închideți-o, apoi apăsați din nou Începeți jocul.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>O copie a jocului rulează ({0}), așa că launcherul nu se poate actualiza. Închideți-o, apoi încercați din nou.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcherul nu a putut verifica dacă există o actualizare: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Încă nu a fost găsit un launcher mai nou.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu se poate actualiza. Închideți-o, apoi apăsați din nou Începeți jocul.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu se poate actualiza. Închideți-o, apoi încercați din nou.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Actualizarea launcherului nu a putut fi descărcată: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu poate reporni acum. Închideți-o, apoi apăsați din nou Reporniți acum.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Această copie a jocului nu este acceptată: fișierul ei executabil nu este cel pe care îl cunoaște launcherul. Verificați fișierele jocului în Steam, apoi porniți din nou.</value></data>

@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>A launcher frissítése… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Az új launcher letöltődött.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Újraindítás most</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>A játék egy példánya fut ({0}), ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék indítása gombot.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>A játék egy példánya fut ({0}), ezért a launcher nem tud frissíteni. Zárd be, majd próbáld újra.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>A launcher nem tudta ellenőrizni a frissítést: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Újabb launchert még nem találtunk.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher nem tud frissíteni. Zárd be, majd nyomd meg újra a Játék indítása gombot.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher nem tud frissíteni. Zárd be, majd próbáld újra.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>A launcher frissítését nem sikerült letölteni: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>A játék egy példánya fut, ezért a launcher most nem tud újraindulni. Zárd be, majd nyomd meg újra az Újraindítás most gombot.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>A játék ezen példánya nem támogatott: a programfájlja nem az, amelyet az indító ismer. Ellenőrizd a játékfájlokat a Steamben, majd indítsd újra.</value></data>
