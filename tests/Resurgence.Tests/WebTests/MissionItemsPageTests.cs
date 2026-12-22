@@ -245,6 +245,41 @@ public sealed class MissionItemsPageTests : UiContext
         Assert.DoesNotContain("Test Event", cut.Find("section.packs").TextContent);
     }
 
+    // GET /account/missions of a server: mission 1082 in a pack, the event's 1301 in none, in the given state
+    sealed class AccountMissions(string state) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(new HttpResponseMessage
+        {
+            Content = new StringContent($$"""
+                {"missions": [
+                  {"id": 1082, "title": "Test Duck 02", "desc": "", "state": "locked", "objectives": [], "reward": "", "reserve": "", "species": "", "weapon": ""},
+                  {"id": 1301, "title": "Test Event", "desc": "", "state": "{{state}}", "objectives": ["Harvest a Duck animal"], "reward": "", "reserve": "", "species": "", "weapon": ""}],
+                 "groups": [{"id": 4, "title": "Test Duck", "desc": "", "favourite": false, "missions": [1082]}], "completed": 0, "auto_mission_activate": false, "activate_only_favourite": false, "hide_completed_favourite": false}
+                """, System.Text.Encoding.UTF8, "application/json"),
+        });
+    }
+
+    [Theory]
+    [InlineData("completed", "abc", true)]
+    [InlineData("active", "abc", false)]
+    [InlineData("completed", null, false)]  // not signed in: nothing is asked
+    public void AnEventsFinishedMissionIsDoneLikeAPacksOne(string state, string? cookie, bool done)
+    {
+        NeedItem[] items = [new(0, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)];
+        NeedMission Duck(int id, string title, long gms) => new(id, title, gms, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [0])])]);
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082]), new(-1301, "Test Event", [1301])], [Duck(1082, "Test Duck 02", 200), Duck(1301, "Test Event", 700)], items)));
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new AccountMissions(state)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = cookie, Host = "site.test" }, Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerMissionsService>.Instance));
+
+        var cut = Render<MissionItems>();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(done, Box(cut, "Test Event").ClassList.Contains("done"));
+            Assert.Equal($"Earned so far: {(done ? 700 : 0)} gm$", cut.Find(".earned").TextContent.Trim());
+        });
+    }
+
     [Fact]
     public void TwoNeedsThatAcceptDifferentItemsOfTheSameNameStaySeparateInTheChecklist()
     {
