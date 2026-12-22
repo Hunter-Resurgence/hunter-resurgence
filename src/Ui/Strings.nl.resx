@@ -704,13 +704,13 @@
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Je hebt: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Niets om te hervatten</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVEREN</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Je reeks is verbroken. Druk op ACTIVEREN om een nieuwe te starten of KOOP/GEBRUIK Reeks hervatten om je laatste reeks voort te zetten.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>Je reeks is verbroken. Druk op ACTIVEREN om een nieuwe te starten of op KOPEN/GEBRUIKEN (Reeks hervatten) om je laatste reeks voort te zetten.</value></data>
   <data name="Mis.BrokenNote" xml:space="preserve"><value>* Dagelijkse missies blijven inactief totdat je ervoor kiest een reeks te activeren of te hervatten.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activering voltooid!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Veel plezier ermee!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Alles activeren</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>KOPEN</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>GEBRUIK</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>GEBRUIKEN</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Activering bevestigen</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Nieuwe beschikbare missies automatisch activeren</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Alleen favoriete missies automatisch activeren</value></data>
@@ -968,7 +968,7 @@
   <data name="Bank.SteamInternal" xml:space="preserve"><value>Interne Steam-fout, probeer het later opnieuw.</value></data>
   <data name="Bank.SteamError" xml:space="preserve"><value>Er is een fout opgetreden bij het verbinden met Steam. Probeer het opnieuw.</value></data>
   <data name="Bank.Thanks" xml:space="preserve"><value>Bedankt voor het gebruik van de winkel, je account is bijgewerkt met het gekochte item.</value></data>
-  <data name="Bank.ThanksClose" xml:space="preserve"><value>Klik rechtsboven op sluiten om terug te keren naar het spel.</value></data>
+  <data name="Bank.ThanksClose" xml:space="preserve"><value>Klik rechtsboven op Sluiten om terug te keren naar het spel.</value></data>
   <data name="Bank.Unavailable" xml:space="preserve"><value>Er ging iets mis. Probeer het opnieuw. En als het nog niet werkt neem dan contact op met ondersteuning</value></data>
   <data name="Bank.SteamThanks" xml:space="preserve"><value>Bedankt voor je aankoop!</value></data>
   <data name="Bank.SteamDone" xml:space="preserve"><value>Je aankoop van {0} via Steam is voltooid en je goederen zijn aan je account toegevoegd.</value></data>
@@ -1850,14 +1850,14 @@
   <data name="Exit.Title" xml:space="preserve"><value>Het spel sloot meteen af</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Het spel kon niet starten, met of zonder Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows heeft het spel geblokkeerd.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Sta het toe in Windows-beveiliging (Smart App Control of uw beveiligingsprogramma).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Sta het toe in Windows-beveiliging (Smart App Control of je beveiligingsprogramma).</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Een Windows-onderdeel dat het spel nodig heeft, ontbreekt.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Onderdelen van het spel installeren</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Het spel sloot uit zichzelf af voordat de jacht begon.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Het spel sloot tijdens het opstarten met de prestatie-renderer, dus die is voor deze pc uitgezet. Je kunt hem weer aanzetten in Spelinstellingen.</value></data>
   <data name="Exit.ClosedReport" xml:space="preserve"><value>Stuur een probleemrapport, dan kunnen wij ernaar kijken.</value></data>
-  <data name="Exit.ClockAhead" xml:space="preserve"><value>De klok van uw pc loopt {0} voor: stel hem in op automatisch bijwerken.</value></data>
-  <data name="Exit.ClockBehind" xml:space="preserve"><value>De klok van uw pc loopt {0} achter: stel hem in op automatisch bijwerken.</value></data>
+  <data name="Exit.ClockAhead" xml:space="preserve"><value>De klok van je pc loopt {0} voor: stel hem in op automatisch bijwerken.</value></data>
+  <data name="Exit.ClockBehind" xml:space="preserve"><value>De klok van je pc loopt {0} achter: stel hem in op automatisch bijwerken.</value></data>
   <data name="Exit.Dll" xml:space="preserve"><value>Een spelbestand is vervangen (vaak steam_api.dll of de DLL van een mod). Controleer de spelbestanden in Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Spelbestanden in Steam controleren</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Het spel is gestopt.</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>De launcher wordt bijgewerkt… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>De nieuwe launcher is gedownload.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Nu herstarten</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Er draait een kopie van het spel ({0}), dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spelen.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Er draait een kopie van het spel ({0}), dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spel starten.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>De launcher kon niet controleren op een update: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Er is nog geen nieuwere launcher gevonden.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Er draait een kopie van het spel, dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spelen.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Er draait een kopie van het spel, dus de launcher kan niet bijwerken. Sluit het af en druk dan opnieuw op Spel starten.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>De launcher-update kon niet worden gedownload: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Er draait een kopie van het spel, dus de launcher kan nu niet herstarten. Sluit het af en druk dan opnieuw op Nu herstarten.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Deze kopie van het spel wordt niet ondersteund: het programmabestand is niet het bestand dat de launcher kent. Controleer de spelbestanden in Steam en start opnieuw.</value></data>

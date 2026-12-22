@@ -704,12 +704,12 @@
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sinulla on: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Ei jatkettavaa</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>AKTIVOI</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Putkesi on katkennut. Aloita uusi painamalla AKTIVOI tai jatka edellistä putkeasi OSTAMALLA tai KÄYTTÄMÄLLÄ ”Jatka putkea” -palvelua.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>Putkesi on katkennut. Aloita uusi painamalla AKTIVOI tai jatka edellistä putkeasi valitsemalla OSTA tai KÄYTÄ (”Jatka putkea”).</value></data>
   <data name="Mis.BrokenNote" xml:space="preserve"><value>* Päivittäistehtävät pysyvät passiivisina, kunnes päätät aktivoida tai jatkaa putkea.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Aktivointi valmis!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Nauti palvelustasi!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivoi kaikki</value></data>
-  <data name="Mis.Buy" xml:space="preserve"><value>Osta</value></data>
+  <data name="Mis.Buy" xml:space="preserve"><value>OSTA</value></data>
   <data name="Mis.Use" xml:space="preserve"><value>KÄYTÄ</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Vahvista aktivointi</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Aktivoi uudet saatavilla olevat tehtävät automaattisesti</value></data>
@@ -956,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Miten ostan em$ lahjaksi kaverille?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>Valitse tämän ikkunan ”Osta em$” -välilehdellä ”Osta lahjaksi” -ruutu ja napsauta sitten sen em$-määrän ”OSTA”-painiketta, jonka haluat ostaa. Siirryt Steamin verkkosivuston ostoyhteenvetoon. Napsauta ”Valtuuta”-painiketta. Siirryt vahvistussivulle (kiitos ostoksestasi). Napsauta em$-saldoasi näytön yläreunassa (kohdassa ”em$ XXXX”) ja avaa {0}Ostohistoria{1}. Ostohistorian uusimman merkinnän pitäisi olla ”Ostettu lahjaksi. Lahjakoodi:”, jonka perässä on lahjakoodi. Kopioi koodi ja lähetä se kaverille, jolle haluat antaa lahjan. Kaverin täytyy sitten lunastaa koodi, jotta em$-lahja lisätään hänen saldoonsa.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Miten lunastan lahjakoodin?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Napsauta tämän ikkunan oikeassa yläkulmassa olevaa ”Lunasta alennuskoodi” -painiketta, liitä lahjakoodisi siihen ja napsauta ”OK”-painiketta. Näkyviin tulee vahvistusviesti; napsauta ”Napsauta tästä lunastaaksesi tämän lahjan” -painiketta. Näkyviin tulee viesti, joka vahvistaa lahjan lisäämisen tilillesi. Napsauta OK ja nauti lahjastasi!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Napsauta tämän ikkunan oikeassa yläkulmassa olevaa ”Lunasta alennuskoodi” -painiketta, liitä lahjakoodisi siihen ja napsauta ”OK”-painiketta. Näkyviin tulee vahvistusviesti; napsauta ”Lunasta tämä lahja napsauttamalla tästä” -painiketta. Näkyviin tulee viesti, joka vahvistaa lahjan lisäämisen tilillesi. Napsauta OK ja nauti lahjastasi!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Alennushinta jäi minulta väliin. Voinko silti saada alennuksen?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Kun alennus on päättynyt, emme voi enää tarjota alennettua hintaa.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Palautuskäytäntö</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Päivitetään launcheria… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Uusi launcher on ladattu.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Käynnistä uudelleen nyt</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Pelin kopio on käynnissä ({0}), joten launcher ei voi päivittyä. Sulje se ja paina sitten Pelaa uudelleen.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Pelin kopio on käynnissä ({0}), joten launcher ei voi päivittyä. Sulje se ja paina sitten Aloita peli uudelleen.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcher ei voinut tarkistaa päivitystä: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Uudempaa launcheria ei ole vielä löytynyt.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Pelin kopio on käynnissä, joten launcher ei voi päivittyä. Sulje se ja paina sitten Pelaa uudelleen.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Pelin kopio on käynnissä, joten launcher ei voi päivittyä. Sulje se ja paina sitten Aloita peli uudelleen.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Launcherin päivitystä ei voitu ladata: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Pelin kopio on käynnissä, joten launcher ei voi käynnistyä uudelleen nyt. Sulje se ja paina sitten Käynnistä uudelleen nyt.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Tätä pelin kopiota ei tueta: sen ohjelmatiedosto ei ole se, jonka launcher tuntee. Tarkista pelin tiedostot Steamissa ja käynnistä sitten uudelleen.</value></data>

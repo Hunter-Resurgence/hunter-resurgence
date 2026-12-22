@@ -132,10 +132,10 @@ public class MaintenanceTests : IAsyncLifetime
         // neither wording holds "maintenance", which `Toasts` looks for: every update 3
         IEnumerable<string> All(long account) => JsonNode.Parse(state.HeartbeatReply(account, "{\"events\": []}"u8.ToArray()))!["updates"]!.AsArray().Where(u => (long)u!["update"]! == 3).Select(u => (string)u!["text"]!);
         state.NoteLanguage(ME, "tr_TR");
-        Assert.Equal(["Sunucu 5 dk sonra ge\u00E7ici olarak kapanacak\nAv 11:05 UTC'de kesilecek: daha \u00F6nce bitir"], All(ME));
+        Assert.Equal(["Sunucu 5 dk sonra ge\u00E7ici olarak kapanacak\nAv 11:05 UTC'de kesilecek: daha \u00F6nce bitirin"], All(ME));
         state.CreateAccount(8, "second");
         state.NoteLanguage(8, "ro_RO");
-        Assert.Equal(["Mentenan\u0163\u0103 server \u00EEn 5 min\nTermin\u0103 v\u00E2n\u0103toarea: va fi \u00EEntrerupt\u0103 la 11:05 UTC"], All(8));
+        Assert.Equal(["Mentenan\u0163\u0103 server \u00EEn 5 min\nTermina\u0163i v\u00E2n\u0103toarea: va fi \u00EEntrerupt\u0103 la 11:05 UTC"], All(8));
     }
 
     [Fact]

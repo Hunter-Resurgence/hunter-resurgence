@@ -97,7 +97,7 @@ public sealed class LauncherUpdateNoticeTests : UiContext
         Use(PatchStatus.Idle, Check(UpdateOutcome.Blocked, "pid 14824 (main, parent 1204, running)"), mock: "check:running");
         var cut = Refused();
 
-        cut.WaitForAssertion(() => Assert.Equal("A copy of the game is running (pid 14824 (main, parent 1204, running)), so the launcher cannot update. Close it, then press Play again.", cut.Find("#update-blocked").TextContent));
+        cut.WaitForAssertion(() => Assert.Equal("A copy of the game is running (pid 14824 (main, parent 1204, running)), so the launcher cannot update. Close it, then press Start Game again.", cut.Find("#update-blocked").TextContent));
         Assert.Equal("Close the game", cut.Find("#update-close-game").TextContent);
         Assert.Equal(Link, cut.Find("#failed-download").GetAttribute("href"));
     }
@@ -108,7 +108,7 @@ public sealed class LauncherUpdateNoticeTests : UiContext
         Use(PatchStatus.Idle, Check(UpdateOutcome.Blocked));
         var cut = Refused();
 
-        cut.WaitForAssertion(() => Assert.Equal("A copy of the game is running, so the launcher cannot update. Close it, then press Play again.", cut.Find("#update-blocked").TextContent));
+        cut.WaitForAssertion(() => Assert.Equal("A copy of the game is running, so the launcher cannot update. Close it, then press Start Game again.", cut.Find("#update-blocked").TextContent));
         Assert.Equal("Close the game", cut.Find("#update-close-game").TextContent);
     }
 
