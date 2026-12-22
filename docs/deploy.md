@@ -1439,7 +1439,7 @@ A **staging** server serves `/content/*` only when its Caddy site has the path: 
 
 No restart: the server reads the folder per request. Check what players get: `curl -s https://<site-domain>/content/list | openssl dgst -sha256 -verify content-key.pub -signature <(curl -s https://<site-domain>/content/list.sig)` prints `Verified OK`. An empty list (`{"packages": []}`, signed) empties the folder on every PC; removing `list.json` instead only stops the launchers from changing anything. The `content/` folder is in the data volume, which the `backup` does not copy: keep the source folder.
 
-**Withdrawing content a running event needs:** the server cannot tell which package is an event's, so a player whose last start reported the content can still be picked a [daily mission](server.md#event-dailies) that needs it until his next start (7 days at most); that day's pick stays and cannot be completed.
+**Withdrawing content a running event needs:** the server cannot tell which package is an event's. A game that runs through the withdrawal keeps its content and can finish its mission. A player whose last launch reported the content can still be picked a [daily mission](server.md#event-dailies) that needs it until a later start of his gets a launch from the server (a start refused or failed before that does not count, although the launcher may already have removed the content), and at the latest 7 days after that last launch, not after the withdrawal. The day's pick stays: once the content is gone from his game, he cannot finish it that day. To avoid this, withdraw after the event's last day of daily missions; no time of day avoids it before then, so otherwise accept that a few players have one mission they cannot finish that day.
 
 ## The pinned Setup
 
