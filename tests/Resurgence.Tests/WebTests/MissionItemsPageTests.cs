@@ -207,7 +207,8 @@ public sealed class MissionItemsPageTests : UiContext
 
     sealed class Fixed(MissionNeeds needs) : IMissionItemsService
     {
-        public Task<MissionNeeds?> ItemsAsync() => Task.FromResult<MissionNeeds?>(needs);
+        public MissionNeeds? Needs = needs;  // null: the server does not answer
+        public Task<MissionNeeds?> ItemsAsync() => Task.FromResult(Needs);
         public Task<PermittedAmmo?> AmmoAsync() => Task.FromResult<PermittedAmmo?>(null);
     }
 
@@ -240,6 +241,120 @@ public sealed class MissionItemsPageTests : UiContext
         Assert.Equal("Test Revolver", card.QuerySelector(".name")!.TextContent.Trim().TrimStart('*', ' '));  // the plain gun's, though the magnum has the lower id
         Assert.Equal("Test Magnum Revolver (Custom), Test Revolver (Silver)", card.GetAttribute("title"));
         Assert.Equal(["1", "7000", "200"], card.QuerySelectorAll(".num").Select(n => n.TextContent.Trim()));  // uses, the cheaper price, what either earns
+    }
+
+    [Fact]
+    public async Task AMissionTheServerNoLongerListsLeavesAPageThatStaysOpen()
+    {
+        NeedItem[] items = [new(0, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)];
+        NeedMission Duck(int id, string title) => new(id, title, 200, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [0])])]);
+        var service = new Fixed(new MissionNeeds([new(4, "Test Duck", [1082]), new(-1301, "Test Event", [1301])], [Duck(1082, "Test Duck 02"), Duck(1301, "Test Event")], items));
+        Services.AddSingleton<IMissionItemsService>(service);
+        var cut = Render<MissionItems>();
+        Assert.Contains("Test Event", cut.Find("section.packs").TextContent);
+
+        service.Needs = new([new(4, "Test Duck", [1082])], [Duck(1082, "Test Duck 02")], items);
+        await cut.InvokeAsync(cut.Instance.Tick);
+
+        Assert.DoesNotContain("Test Event", cut.Find("section.packs").TextContent);
+    }
+
+    // GET /account/missions of a server: mission 1082 in a pack, the event's 1301 in none, in the given state
+    sealed class AccountMissions(string state) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => Task.FromResult(new HttpResponseMessage
+        {
+            Content = new StringContent($$"""
+                {"missions": [
+                  {"id": 1082, "title": "Test Duck 02", "desc": "", "state": "locked", "objectives": [], "reward": "", "reserve": "", "species": "", "weapon": ""},
+                  {"id": 1301, "title": "Test Event", "desc": "", "state": "{{state}}", "objectives": ["Harvest a Duck animal"], "reward": "", "reserve": "", "species": "", "weapon": ""}],
+                 "groups": [{"id": 4, "title": "Test Duck", "desc": "", "favourite": false, "missions": [1082]}], "completed": 0, "auto_mission_activate": false, "activate_only_favourite": false, "hide_completed_favourite": false}
+                """, System.Text.Encoding.UTF8, "application/json"),
+        });
+    }
+
+    [Theory]
+    [InlineData("completed", "abc", true)]
+    [InlineData("active", "abc", false)]
+    [InlineData("completed", null, false)]  // not signed in: nothing is asked
+    public void AnEventsFinishedMissionIsDoneLikeAPacksOne(string state, string? cookie, bool done)
+    {
+        NeedItem[] items = [new(0, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)];
+        NeedMission Duck(int id, string title, long gms) => new(id, title, gms, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [0])])]);
+        Services.AddSingleton<IMissionItemsService>(new Fixed(new MissionNeeds([new(4, "Test Duck", [1082]), new(-1301, "Test Event", [1301])], [Duck(1082, "Test Duck 02", 200), Duck(1301, "Test Event", 700)], items)));
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new AccountMissions(state)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = cookie, Host = "site.test" }, Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerMissionsService>.Instance));
+
+        var cut = Render<MissionItems>();
+
+        cut.WaitForAssertion(() =>
+        {
+            Assert.Equal(done, Box(cut, "Test Event").ClassList.Contains("done"));
+            Assert.Equal($"Earned so far: {(done ? 700 : 0)} gm$", cut.Find(".earned").TextContent.Trim());
+        });
+    }
+
+    static readonly NeedItem[] Rifle = [new(0, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)];
+
+    static NeedMission DuckMission(int id, string title, DateTimeOffset? until = null) => new(id, title, 20000, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [0])])], until);
+
+    static MissionNeeds Ducks() => new([new(4, "Test Duck", [1082])], [DuckMission(1082, "Test Duck 02")], Rifle);
+
+    static MissionNeeds DucksAndEvent(DateTimeOffset? until = null) =>
+        new([new(4, "Test Duck", [1082]), new(-1301, "Test Event", [1301])], [DuckMission(1082, "Test Duck 02"), DuckMission(1301, "Test Event", until)], Rifle);
+
+    [Fact]
+    public async Task AnEventThatStartsWhileThePageIsOpenDoesNotBreakItBeforeThePlayerIsReadAgain()
+    {
+        var service = new Fixed(Ducks());
+        var missions = new Counting(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(service);
+        Services.AddSingleton<IMissionsService>(missions);
+        var cut = Render<MissionItems>();
+
+        service.Needs = DucksAndEvent();
+        var held = new TaskCompletionSource();
+        missions.Hold = held.Task;
+        var tick = cut.InvokeAsync(cut.Instance.Tick);
+        await cut.InvokeAsync(() => cut.Find("button.box").MouseEnter());  // renders while the player is being read
+
+        Assert.Contains("long", Box(cut, "Test Event").ClassList);
+        held.SetResult();
+        await tick;
+    }
+
+    [Fact]
+    public async Task AnEventsMissionLeavesAtTheEventsEndAlsoWhenTheListCannotBeReadAgain()
+    {
+        var end = new DateTimeOffset(2031, 3, 20, 0, 0, 0, TimeSpan.Zero);
+        var time = new ManualTime { Now = end.AddMinutes(-1) };
+        var service = new Fixed(DucksAndEvent(end));
+        Services.AddSingleton<IMissionItemsService>(service);
+        var cut = Render<MissionItems>(p => p.Add(x => x.Clock, time));
+        cut.FindAll("button.hide").Last().Click();  // the event's pack, hidden
+        Assert.NotEmpty(cut.FindAll(".hiddenpacks"));
+
+        service.Needs = null;
+        await cut.InvokeAsync(cut.Instance.Tick);
+        Assert.NotEmpty(cut.FindAll(".hiddenpacks"));  // still running
+        time.Now = end;
+        await cut.InvokeAsync(cut.Instance.Tick);
+
+        Assert.Empty(cut.FindAll(".hiddenpacks"));
+        Assert.DoesNotContain("Test Event", cut.Find("section.packs").TextContent);
+        Assert.Contains("Test Duck", cut.Find("section.packs").TextContent);
+    }
+
+    [Fact]
+    public async Task AnEventsMissionTheServerStillListsStaysOnAPcWhoseClockRunsAhead()
+    {
+        var end = new DateTimeOffset(2031, 3, 20, 0, 0, 0, TimeSpan.Zero);
+        Services.AddSingleton<IMissionItemsService>(new Fixed(DucksAndEvent(end)));
+        var cut = Render<MissionItems>(p => p.Add(x => x.Clock, new ManualTime { Now = end.AddHours(1) }));
+
+        await cut.InvokeAsync(cut.Instance.Tick);
+
+        Assert.Contains("Test Event", cut.Find("section.packs").TextContent);
     }
 
     [Fact]
@@ -301,9 +416,10 @@ public sealed class MissionItemsPageTests : UiContext
     {
         public int Reads;
         public bool Fail;  // the server does not answer: the services give no missions
+        public Task Hold = Task.CompletedTask;  // the answer waits for this
         public Task<IReadOnlyList<Mission>> ActiveAsync() => inner.ActiveAsync();
         public Task<DailyCalendar> DailyAsync() => inner.DailyAsync();
-        public Task<RegularMissions> RegularAsync() { Interlocked.Increment(ref Reads); return Fail ? Task.FromResult(new RegularMissions([], [], 0, 0, 0, 0, false, false, false)) : inner.RegularAsync(); }
+        public async Task<RegularMissions> RegularAsync() { Interlocked.Increment(ref Reads); await Hold; return Fail ? new RegularMissions([], [], 0, 0, 0, 0, false, false, false) : await inner.RegularAsync(); }
         public Task<Result> ActivateAsync(int id) => inner.ActivateAsync(id);
         public Task<Result> SetFavouriteAsync(int pack, bool favourite) => inner.SetFavouriteAsync(pack, favourite);
         public Task<Result> SetAutomaticAsync(string setting, bool on) => inner.SetAutomaticAsync(setting, on);
@@ -325,6 +441,8 @@ public sealed class MissionItemsPageTests : UiContext
     sealed class ManualTime : TimeProvider
     {
         public ManualTimer? Timer;  // set when the page's loop has started
+        public DateTimeOffset? Now;  // the time of day, when a test sets one
+        public override DateTimeOffset GetUtcNow() => Now ?? base.GetUtcNow();
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => Timer = new(callback, state);
     }
 

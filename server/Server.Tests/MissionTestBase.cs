@@ -53,10 +53,12 @@ public abstract class MissionTestBase : StateTestBase
     ];
 
     /// <summary>A state on `file` whose catalogue is made of these missions (the JSON of the catalogue's `missions`) and the species and items above. `permitted`: no ammunition rule
-    /// (every kill is permitted), or these ammunition ids only for species 1. `rules`: the operator's `mission_rules.json`; `facts`: the facts file (its daily missions); `items`: more items (JSON); `itemDefs`: the install's item definitions (JSON).</summary>
-    protected State New(string file, string missions, int[]? permitted = null, JsonObject? rules = null, Facts? facts = null, string[]? items = null, string? itemDefs = null, bool upkeep = true, ItemTexts? itemTexts = null)
+    /// (every kill is permitted), or these ammunition ids only for species 1. `rules`: the operator's `mission_rules.json`; `facts`: the facts file (its daily missions); `items`: more items (JSON); `listed`: the catalogue's permitted ammunition of species 1, which the rules' reader goes by; `itemDefs`: the install's item definitions (JSON).</summary>
+    protected State New(string file, string missions, int[]? permitted = null, JsonObject? rules = null, Facts? facts = null, string[]? items = null, string? itemDefs = null, bool upkeep = true, ItemTexts? itemTexts = null, int[]? listed = null)
     {
         var app = APP;
+        if (listed is not null)
+            app["species"]!.AsArray().Single(s => (int)s!["id"]! == 1)!["ethicalAmmo"] = new JsonArray([.. listed.Select(a => (JsonNode?)a)]);
         app["missions"] = JsonNode.Parse(missions)!["missions"]!.DeepClone();
         if (JsonNode.Parse(missions)!["mission_groups"] is { } groups)
             app["mission_groups"] = groups.DeepClone();

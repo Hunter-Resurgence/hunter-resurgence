@@ -197,6 +197,48 @@ public class ItemTextTests : StateTestBase
         Assert.Equal("Testbüchse", (string)(await Ask(server, "POST", "game_web.test", "/v1/application/client_application", "de_DE"))["items"]![0]!["name"]!);  // the current build: the player state's own reply
     }
 
+    // #1926: the species', reserves' and places' names of the catalogue, in the language; ids, every other field and the English reply stay
+    [Fact]
+    public void TestTheCatalogueNamesItsSpeciesReservesAndPlacesInTheLanguage()
+    {
+        const string Named = """
+            {"species": [{"id": 1, "name": "Test Deer (Typical)", "define": "TEST_DEER"}, {"id": 2, "name": "Test Fox", "define": "TEST_FOX"}],
+             "reserves": [{"id": 1, "name": "Test Valley"}], "locations": [{"id": 101, "name": "Old Mill", "reserve": 1}], "items": []}
+            """;
+        var texts = new ItemTexts(new(new() { ["de"] = new() { ["s1.name"] = "Testhirsch (Typical)", ["r1.name"] = "Testtal", ["l101.name"] = "Alte Mühle" } }, []));
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { ItemTexts = texts };
+        var recorded = Encoding.UTF8.GetBytes(Named);
+
+        var german = JsonNode.Parse(state.Localized(recorded, "de_DE"))!;
+
+        var expected = JsonNode.Parse(Named)!;
+        expected["species"]![0]!["name"] = "Testhirsch (Typical)";  // the fox has no text: English
+        expected["reserves"]![0]!["name"] = "Testtal";
+        expected["locations"]![0]!["name"] = "Alte Mühle";
+        Assert.True(JsonNode.DeepEquals(expected, german), german.ToJsonString());
+        Assert.Same(recorded, state.Localized(recorded, "en_US"));
+        Assert.Same(recorded, state.Localized(recorded, "fr_FR"));  // a language without texts
+    }
+
+    [Fact]
+    public async Task TestTheGamesCatalogueNamesTheSpeciesInTheLanguageOnEveryRouteAndTheEnglishOnesStay()
+    {
+        var texts = new ItemTexts(new(new() { ["de"] = new() { ["s1.name"] = "Testhirsch" } }, []));
+        state = new State(Db, Py.DumpBytes(CONNECT), BASE, ICON, APP, LOCALE, TEXTURES, offline: false) { ItemTexts = texts, CatalogueFile = Py.DumpBytes(APP) };
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        async Task<byte[]> Ask(string host, string path, string lang) =>
+            (await server.SendAsync("POST", host, path, [("Content-Type", "application/x-www-form-urlencoded")], Encoding.ASCII.GetBytes("oauth_consumer_key=k&lang=" + lang))).Body;
+        foreach (var (host, path) in new[] { ("api.test", Replay.APPLICATION), ("game_web.test", "/v1/application/client_application") })
+        {
+            state.ItemTexts = ItemTexts.None;
+            var before = await Ask(host, path, "en_US");  // the reply of a server without texts
+            state.ItemTexts = texts;
+            var german = JsonNode.Parse(await Ask(host, path, "de_DE"))!;
+            Assert.Equal("Testhirsch", (string)german["species"]!.AsArray().Single(s => (long)s!["id"]! == 1)!["name"]!);
+            Assert.Equal(before, await Ask(host, path, "en_US"));  // byte for byte: the texts, and the German reply, change nothing the English one (or a rule) reads
+        }
+    }
+
     [Fact]
     public void TestTheConnectReplyCarriesATranslatedNameAsUtf8BytesNotAsEscapes()
     {
@@ -272,7 +314,8 @@ public class ItemTextTests : StateTestBase
                    {"id": 2, "cat": 3, "name": "Test Bullet", "variationname": null, "description": "<b>Ammunition</b>."},
                    {"id": 3, "cat": 2, "name": "Test Scope", "variationname": "", "description": "A scope for 3 shots."}],
          "bundles": [{"id": 9, "name": "Test Pack", "description": "Two things."}],
-         "species": [{"id": 1, "name": "Test Deer"}], "reserves": [], "locations": []}
+         "species": [{"id": 1, "name": "Test Deer"}, {"id": 2, "name": "Test Buck (Typical)"}, {"id": 3, "name": "Test Owl"}],
+         "reserves": [{"id": 1, "name": "Test Valley"}], "locations": [{"id": 101, "name": "Old Mill"}]}
         """;
 
     const string FromGerman = """
@@ -280,7 +323,8 @@ public class ItemTextTests : StateTestBase
                    {"id": 2, "name": "Test Bullet", "variationname": null, "description": "<b>Munition</b>."},
                    {"id": 3, "name": "Test Scope", "variationname": "", "description": "Ein Zielfernrohr für 3 Schüsse."}],
          "bundles": [{"id": 9, "name": "Testpaket", "description": "Zwei Dinge."}],
-         "species": [{"id": 1, "name": "Testhirsch"}], "reserves": [], "locations": []}
+         "species": [{"id": 1, "name": "Testhirsch"}, {"id": 2, "name": "Testbock (Typical)"}, {"id": 3, "name": "Test Owl"}],
+         "reserves": [{"id": 1, "name": "Testtal"}], "locations": [{"id": 101, "name": "Old Mill"}]}
         """;
 
     string BuiltItems(string englishAgain)
@@ -299,9 +343,10 @@ public class ItemTextTests : StateTestBase
     public void TestTheToolBuildsTheFilesFromTheRepliesAndTheTodoIsWhatNeitherFileHas()
     {
         var dir = BuiltItems(English);
-        Assert.Equal(["i1.name", "i1.variant", "i1.desc", "i2.name", "i2.desc", "i3.name", "i3.desc", "b9.name", "b9.desc"], MissionTexts.ReadFile(Path.Combine(dir, "en.json")).Keys);  // an empty or missing text is left out
+        Assert.Equal(["i1.name", "i1.variant", "i1.desc", "i2.name", "i2.desc", "i3.name", "i3.desc", "b9.name", "b9.desc", "s1.name", "s2.name", "s3.name", "r1.name", "l101.name"], MissionTexts.ReadFile(Path.Combine(dir, "en.json")).Keys);  // an empty or missing text is left out
         var german = MissionTexts.ReadFile(Path.Combine(dir, "de.original.json"));
-        Assert.Equal(["i1.name", "i1.variant", "i1.desc", "i2.desc", "i3.desc", "b9.name", "b9.desc"], german.Keys);  // what differs from English: not the bullet's name or the scope's
+        Assert.Equal(["i1.name", "i1.variant", "i1.desc", "i2.desc", "i3.desc", "b9.name", "b9.desc", "s1.name", "s2.name", "r1.name"], german.Keys);  // what differs from English: not the bullet's name or the scope's, the owl's or the mill's
+        Assert.Equal("Testbock (Typical)", german["s2.name"]);  // the suffix as the original's reply has it
         Assert.Empty(MissionTexts.ReadFile(Path.Combine(dir, "de.mt.json")));
         Assert.Equal(["i2.name", "i3.name"], MissionTexts.ReadFile(Path.Combine(dir, "todo", "de.json")).Keys);
         Assert.Equal(9, MissionTexts.ReadFile(Path.Combine(dir, "todo", "fr.json")).Count);  // a language with no reply: everything
@@ -316,6 +361,14 @@ public class ItemTextTests : StateTestBase
         File.WriteAllText(Path.Combine(dir, "de.mt.json"), """{"i2.name": "Test Bullet", "i3.name": "Zielfernrohr"}""");
         Assert.Empty(Everything(dir));
         Assert.Equal(1, ItemTextsTool.Run([dir], output, output));  // no command
+    }
+
+    [Fact]
+    public void TestCheckRefusesASpeciesReserveOrPlaceNameOfOurs()
+    {
+        var dir = BuiltItems(English);
+        File.WriteAllText(Path.Combine(dir, "de.mt.json"), """{"s3.name": "Testeule", "r1.name": "Testtal", "l101.name": "Alte Mühle"}""");
+        Assert.Equal(["de s3.name", "de r1.name", "de l101.name"], Check(dir).Select(p => p.Split(':')[0]));
     }
 
     [Fact]

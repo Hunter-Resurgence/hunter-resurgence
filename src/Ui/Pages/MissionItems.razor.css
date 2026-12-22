@@ -49,6 +49,7 @@
 .box.done { background: #34425c; color: #9aa7c0; }
 .box.next { text-decoration: underline; font-weight: 700; }
 .box.outline { box-shadow: inset 0 0 0 3px #ff8c00; }
+.box.long { font-size: 11px; letter-spacing: -.3px; }  /* five digits fit the narrowest box */
 .box[aria-pressed="true"] { outline: 2px solid #fff; }
 .mtip { position: absolute; left: 0; top: 100%; z-index: 10; display: flex; flex-direction: column; gap: 4px; min-width: 300px; max-width: min(520px, 90vw); margin-top: 4px; padding: 10px 14px; border-radius: 8px; background: #2b2b2b; color: #eee; box-shadow: 0 4px 16px rgba(0, 0, 0, .6); }
 .mtip ol, .agenda ol { margin: 0; padding-left: 20px; }

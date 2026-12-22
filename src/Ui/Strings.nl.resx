@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Beschrijving</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Doelen</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Wapens die tellen:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>Het dier voor deze missie is in {0}. Het verschijnt wanneer daar een jacht begint terwijl de missie actief is.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>Je moet de volgende missies voltooien om {0} te ontgrendelen:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reservaten</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Beloningen</value></data>
