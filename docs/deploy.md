@@ -188,7 +188,9 @@ GitHub leaves the image packages with the old owner, while the next deploy pushe
 2. Copy `~/web/.env`, then put the new owner, in lower case, into its `WEB_IMAGE`, `SERVER_IMAGE` and `NATPT_IMAGE` lines.
 3. Make the three new packages public ([First start](#first-start), step 2). `ci` on `main` creates them with its layer cache, so this can be done before the deploy. If one is still private, the deploy stops at `cannot pull the images` with nothing changed, and passes when it is run again after the change.
 
-A version from before the move exists only under the old owner. To [roll back](#rollback) to one, put the old owner back into the three lines first.
+The first deploy after the move also restarts the punch-through server, because its image has a new name: running multiplayer sessions can drop, so pick a quiet hour.
+
+A version from before the move exists only under the old owner. To [roll back](#rollback) to one by hand, put the old owner back into the three lines first, and the new owner again before the next deploy. A new `server-X.Y.Z` tag on the old commit needs neither: it builds the images again under the new owner.
 
 ## Deploys
 
