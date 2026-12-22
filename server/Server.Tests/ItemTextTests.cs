@@ -364,6 +364,14 @@ public class ItemTextTests : StateTestBase
     }
 
     [Fact]
+    public void TestCheckRefusesASpeciesReserveOrPlaceNameOfOurs()
+    {
+        var dir = BuiltItems(English);
+        File.WriteAllText(Path.Combine(dir, "de.mt.json"), """{"s3.name": "Testeule", "r1.name": "Testtal", "l101.name": "Alte Mühle"}""");
+        Assert.Equal(["de s3.name", "de r1.name", "de l101.name"], Check(dir).Select(p => p.Split(':')[0]));
+    }
+
+    [Fact]
     public void TestTheInstallsItemsTheCatalogueLacksGetTheSameKeysAfterTheCatalogues()
     {
         var definitions = (JsonArray)JsonNode.Parse("""

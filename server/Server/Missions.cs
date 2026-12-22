@@ -100,7 +100,7 @@ public sealed partial class State
     /// <summary>The mission texts per language (display only: the rules read the English titles of the catalogue). Loaded from `mission_texts_dir` (Replay.LoadState); none (English) unless given.</summary>
     public MissionTexts Texts { get; set { field = value; localizedReplies = []; } } = MissionTexts.None;  // a new set of texts: the catalogue replies are made again
 
-    /// <summary>The item and bundle texts per language (display only: the rules read the English ones). Loaded from `item_texts_dir` (Replay.LoadState); none (English) unless given.</summary>
+    /// <summary>The item and bundle texts and the species', reserves' and places' names per language (display only: the rules read the English ones). Loaded from `item_texts_dir` (Replay.LoadState); none (English) unless given.</summary>
     public ItemTexts ItemTexts { get; set { field = value; localizedReplies = []; } } = ItemTexts.None;
 
     /// <summary>The operator's data files as read (Replay.LoadState): the bytes the game gets unchanged for Application/application, Avatar/getAvatars and Challenge/get_challenges; null without the file.</summary>
@@ -110,7 +110,7 @@ public sealed partial class State
 
     volatile System.Runtime.CompilerServices.ConditionalWeakTable<byte[], System.Collections.Concurrent.ConcurrentDictionary<string, byte[]>> localizedReplies = [];
 
-    /// <summary>A catalogue reply in the language `lang` names: the missions' texts and the items' (<see cref="Texts"/>, <see cref="ItemTexts"/>), parsed and written once and kept for the next request of that
+    /// <summary>A catalogue reply in the language `lang` names: the missions' texts, then the items', bundles', species', reserves' and places' (<see cref="Texts"/>, <see cref="ItemTexts"/>), parsed and written once and kept for the next request of that
     /// language; the reply itself when neither has a text for it (English, or a language without texts).</summary>
     public byte[] Localized(byte[] reply, string? lang) =>
         localizedReplies.GetOrCreateValue(reply).GetOrAdd(MissionTexts.Code(lang) ?? "", code =>

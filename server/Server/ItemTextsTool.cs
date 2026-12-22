@@ -17,7 +17,7 @@ public static partial class ItemTextsTool
         <lang>.original.json (the original's texts that differ from the English one), names/<lang>.json (the names the texts mention, as the game shows them) and, where missing, an empty <lang>.mt.json;
         then it does todo. When the second folder also holds app-en_US.json, a text of the original counts only where that English reply says what the catalogue says (a changed English text is not
         the original's translation any more). todo writes todo/<lang>.json: the English texts the original does not translate, all of them to translate (the file does not shrink as <lang>.mt.json fills; the names of species, reserves and places are not among them: the original's or English). check lists every such text that neither the original nor <lang>.mt.json has (`no translation`) and verifies every <lang>.mt.json (keys that exist, texts
-        that are not empty, the lines and tags of the English text kept, its calibre figures (`.308`, `9.3x62`) kept, protected names kept); it prints one line per problem and exits 1 when there is one.
+        that are not empty and name no species, reserve or place, the lines and tags of the English text kept, its calibre figures (`.308`, `9.3x62`) kept, protected names kept); it prints one line per problem and exits 1 when there is one.
         """;
 
     /// <summary>Runs the command (the words after `item-texts`: the folder, the command and its arguments); 0 when it did what was asked.</summary>
@@ -160,6 +160,7 @@ public static partial class ItemTextsTool
             }
             foreach (var (key, text) in ours)
                 if (!english.TryGetValue(key, out var source)) problems.Add($"{lang} {key}: no such text");
+                else if (NameOnly(key)) problems.Add($"{lang} {key}: a species, reserve or place name is the original's only");
                 else if (MissionTextsTool.Blank(text)) problems.Add($"{lang} {key}: empty");
                 else if (Shape(text) != Shape(source)) problems.Add($"{lang} {key}: lines or tags differ from the English text's");
                 else if (!Calibres.Of(text).SetEquals(Calibres.Of(source))) problems.Add($"{lang} {key}: calibre figures differ from the English text's: {string.Join(" ", Calibres.Of(source).Order())} / {string.Join(" ", Calibres.Of(text).Order())}");
