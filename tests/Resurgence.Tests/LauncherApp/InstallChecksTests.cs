@@ -215,11 +215,12 @@ public class InstallChecksTests
 
         Files.Write(Path.Combine(folder, "steam_api_o.dll"), original); // the clean original, renamed aside: never "move it out"
         Assert.Equal("Check.Dlls.Changed", (await Dlls()).Text);
-        File.Delete(Path.Combine(folder, "steam_api_o.dll"));
 
         Files.Write(Path.Combine(folder, "d3d9.dll"), "wrapper"); // both: the one the player can fix first
-        Assert.Equal("Check.Dlls.Extra", (await Dlls()).Text);
+        var both = await Dlls();
+        Assert.Equal(("Check.Dlls.Extra", "d3d9.dll"), (both.Text, both.Args!["files"]));
         File.Delete(Path.Combine(folder, "d3d9.dll"));
+        File.Delete(Path.Combine(folder, "steam_api_o.dll"));
 
         Rewrite("steam");
         Files.Write(Path.Combine(folder, "mod.asi"), "x"); // only .dll files are judged by the check (the report lists .asi too)
@@ -227,6 +228,8 @@ public class InstallChecksTests
 
         Rewrite("steam"); // not remembered yet: the check has to open it
         using var held = new FileStream(Path.Combine(folder, "steam_api.dll"), FileMode.Open, FileAccess.Read, FileShare.None); // cannot be read: tells nothing, never a warning (the report names it)
+        Assert.Equal("ok", (await Dlls()).Level);
+        Files.Write(Path.Combine(folder, "steam_api_o.dll"), original);
         Assert.Equal("ok", (await Dlls()).Level);
     }
 

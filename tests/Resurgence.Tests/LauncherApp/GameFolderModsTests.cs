@@ -128,6 +128,10 @@ public sealed class GameFolderModsTests : IDisposable
         File.WriteAllBytes(Path.Combine(Game, dll), new byte[3000]); // changed, at the clean file's size
         File.WriteAllBytes(Path.Combine(Game, renamed), original);
 
+        // the changed DLL is held by another program and was never hashed: unsure, so its original is not offered
+        using (new FileStream(Path.Combine(Game, dll), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.DoesNotContain(renamed, GameFolderMods.Find(Game, clean)!.Extra);
+
         Assert.Equal(["d3d9.dll", "thpatch.asi", "winmm.dll"], GameFolderMods.Find(Game, clean)!.Extra);
         Assert.True(GameFolderMods.Move(Game, Root, DateTimeOffset.Now, null, clean).Ok);
         Assert.True(File.Exists(Path.Combine(Game, renamed)));
