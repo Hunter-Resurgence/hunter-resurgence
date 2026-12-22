@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>In de map van het spel staan bestanden die er niet bij horen: {0}. Grafische hulpprogramma's en mods die daar staan, kunnen voorkomen dat het spel start. Verplaats ze uit de map en start opnieuw.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spelbestanden zijn gewijzigd: {0}. Hierdoor kan het spel niet starten. In Steam, Eigenschappen, Geïnstalleerde bestanden, Integriteit van gamebestanden verifiëren.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Het spel draait al: sluit het af en start het daarna vanaf hier.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Het spel heeft een onderdeel nodig dat deze pc niet heeft: {0} ({1} ontbreekt).</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam openen</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Alles bekijken</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spelcontrole</value></data>
@@ -1748,6 +1749,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Schijfruimte</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Spel draait niet</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Bestanden in de spelmap</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Onderdelen van het spel</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Programmabestand van het spel</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Scherm</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Waarschuwing</value></data>
@@ -1850,8 +1852,18 @@
   <data name="Exit.Title" xml:space="preserve"><value>Het spel sloot meteen af</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Het spel kon niet starten, met of zonder Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows heeft het spel geblokkeerd.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Sta het toe in Windows-beveiliging (Smart App Control of je beveiligingsprogramma).</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Een Windows-onderdeel dat het spel nodig heeft, ontbreekt.</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control of een andere regel voor app-beheer van Windows liet een bestand van het spel niet uitvoeren. Windows controleert zulke bestanden online en kan hetzelfde bestand later toestaan, probeer het dus na een tijdje opnieuw. Windows-beveiliging, App- en browserbeheer, laat zien of Smart App Control aanstaat. Er is geen uitzondering voor één programma: alleen uitschakelen voor de hele pc heft het op, en dat verlaagt de bescherming van de pc.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Controleer eerst de spelbestanden in Steam: deze zijn gewijzigd en Windows blokkeert er misschien een van: {0}</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows of een beveiligingsprogramma weigerde het spel zelf (toegang geweigerd).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Start het spel één keer als administrator: start het dan wel, dan ligt het aan machtigingen.
+2. Windows-beveiliging, App- en browserbeheer, Smart App Control: noteer of het aanstaat.
+3. Logboeken, Microsoft, Windows, CodeIntegrity, Operational: kijk op het tijdstip van deze start.
+4. Anders noemt Process Monitor het bestand (filter: het programmabestand van het spel, resultaat ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows weigerde het spel toegang tot een bestand dat het nodig heeft: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Verwijder alleen dat bestand in de spelmap, nooit een bestand met dezelfde naam in een Windows-map. Controleer daarna de spelbestanden in Steam: de nieuwe kopie krijgt de gewone machtigingen van de map.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Het is geen bestand van het spel zelf, dus controleren in Steam brengt het niet terug. Verwijder de mod waar het bij hoort, of herstel dat bestand uit de mod. Het gaat alleen om de kopie in de spelmap, nooit om een bestand met dezelfde naam in een Windows-map.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Verwijder het niet. Stel de machtigingen opnieuw in of installeer de onderdelen van het spel opnieuw.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Een onderdeel dat het spel nodig heeft, ontbreekt of is van de verkeerde soort.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Onderdelen van het spel installeren</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Het spel sloot uit zichzelf af voordat de jacht begon.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Het spel sloot tijdens het opstarten met de prestatie-renderer, dus die is voor deze pc uitgezet. Je kunt hem weer aanzetten in Spelinstellingen.</value></data>
@@ -1895,7 +1907,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Opnieuw vragen</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Het spel toont “Error!” op zijn pagina's of sluit bij het starten</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Mods en grafische hulpprogramma's zetten bestanden naast het spel (bijvoorbeeld d3d9.dll, winmm.dll of .asi-plug-ins). Op sommige pc's voorkomen ze dat het spel start, of laten ze de inventaris, de kaart en het Esc-menu na enkele seconden mislukken met “Error!”. Staan zulke bestanden in de map van het spel, dan noemt het starten van het spel ze en biedt “{2}” aan: ze gaan naar een eigen back-upmap, er wordt niets verwijderd en het spel start. “{3}” start het met die bestanden. Terugzetten: {0}, “{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>De spelmap bevat geen onderdelen om te installeren: controleer het spel in Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>De spelmap bevat geen onderdelen om te installeren: controleer het spel in Steam, of installeer zelf Microsoft Visual C++ 2010 Redistributable (x86) en DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Voltooid</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Start het spel via Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimaliseer de launcher terwijl het spel draait</value></data>

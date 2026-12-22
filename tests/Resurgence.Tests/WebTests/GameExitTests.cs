@@ -30,6 +30,49 @@ public sealed class GameExitTests : UiContext
 
     static GameExit Early(string? cause) => new(1, 4, "steam", true, cause);
 
+    // #1466: access denied: the refused file and its one action, by where the file is; without one the four checks. The report is offered in each
+    [Theory]
+    [InlineData(null, RefusedFileKind.Game, "#exit-security", "CodeIntegrity")]
+    [InlineData(@"C:\Games\Hunter\own.dll", RefusedFileKind.Game, "#exit-verify", "never a file of the same name in a Windows folder")]
+    [InlineData(@"C:\Games\Hunter\d3d9.dll", RefusedFileKind.Mod, null, "Remove the mod")]
+    [InlineData(@"C:\Windows\SysWOW64\msvcr100.dll", RefusedFileKind.Outside, "#exit-runtimes", "Do not delete it")]
+    public void ADeniedStartSaysWhatToDoWithTheFile(string? file, RefusedFileKind kind, string? action, string how)
+    {
+        Use(null);
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("denied") with { File = file, FileKind = kind }));
+        if (file is not null) Assert.Contains(file, cut.Find(".message").TextContent);
+        Assert.Contains(how, cut.Find(".how").TextContent);
+        Assert.Equal(new[] { action, "#exit-report", "#exit-ok" }.OfType<string>(), cut.FindAll(".actions .btn").Select(b => "#" + b.Id));
+    }
+
+    // a DLL of the wrong bitness keeps the report offer it had as a crash; a changed game DLL under app control gets the verify first
+    [Fact]
+    public void WrongBitnessOffersAReportAndABlockedChangedDllItsVerifyFirst()
+    {
+        Use(null);
+        var bad = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("runtime") with { ExitCode = unchecked((int)3221225595u) }));
+        Assert.NotEmpty(bad.FindAll("#exit-report"));
+        var blocked = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("blocked") with { File = "steam_api.dll" }));
+        Assert.Contains("steam_api.dll", blocked.Find(".how").TextContent);
+        Assert.Equal(["exit-verify", "exit-security", "exit-ok"], blocked.FindAll(".actions .btn").Select(b => b.Id));
+    }
+
+    // #1930: a refused start whose game ended with a code that names its cause opens that cause's dialog, not the refusal's text; its report went out with the refusal, else it is offered
+    [Theory]
+    [InlineData("auto", 0)]
+    [InlineData("ask", 1)]
+    public void ARefusalWithACauseOpensTheCausesDialog(string consent, int offered)
+    {
+        Use(null).ReportConsent = consent;
+        var modal = Services.GetRequiredService<ModalService>();
+        modal.StartFailed(Result.Fail("Launch.Unsupported") with { Exit = Early("dll") with { File = "steam_api.dll", Refused = true } });
+        Assert.Equal(typeof(GameExitDialog), modal.Type);
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, (GameExit)modal.Parameters![nameof(GameExitDialog.Exit)]!));
+        Assert.Contains("steam_api.dll", cut.Find(".message").TextContent);
+        Assert.NotEmpty(cut.FindAll("#exit-verify"));
+        Assert.Equal(offered, cut.FindAll("#exit-report").Count);
+    }
+
     // #1171: from the start until the game has closed the page's animations stop (html.game-running, theme.css), also when the game never appeared; the launcher's root keeps the class
     // in step, so a layout without a dialog host (the sign-in pages) between the start and the exit leaves no stale class behind
     [Theory]
@@ -431,7 +474,7 @@ public sealed class GameExitTests : UiContext
     }
 
     [Theory]
-    [InlineData("exit:noruntime", "The game folder has no components to install: verify the game in Steam.")]
+    [InlineData("exit:noruntime", "The game folder has no components to install: verify the game in Steam, or install Microsoft Visual C++ 2010 Redistributable (x86) and DirectX End-User Runtime (June 2010) yourself.")]
     [InlineData("exit:runtime", null)]
     public void TheRuntimesButtonShowsTheErrorWhenTheGameFolderHasNoRuntimes(string mock, string? error)
     {

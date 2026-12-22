@@ -66,7 +66,7 @@ public sealed class StartFilesTests : IDisposable
         Assert.Equal(new[] { x86, $@"{x86}\Wbem", dir }, StartFiles.Searched(path).TakeLast(3));
     }
 
-    static void Deny(string path)
+    internal static void Deny(string path)
     {
         var file = new FileInfo(path);
         var acl = file.GetAccessControl();
@@ -75,7 +75,7 @@ public sealed class StartFilesTests : IDisposable
     }
 
     /// <summary>A small PE32 file whose import table names <paramref name="imports"/>: one section at 0x1000 holding the descriptors, then the names.</summary>
-    static void Pe(string path, params string[] imports)
+    internal static void Pe(string path, params string[] imports)
     {
         var b = new byte[0x400];
         void U16(int at, int v) => BinaryPrimitives.WriteUInt16LittleEndian(b.AsSpan(at), (ushort)v);

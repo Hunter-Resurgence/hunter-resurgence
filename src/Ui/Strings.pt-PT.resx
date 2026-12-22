@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Há ficheiros que não fazem parte do jogo na pasta dele: {0}. Ferramentas gráficas e mods colocados ali podem impedir o jogo de iniciar. Retire-os da pasta e inicie de novo.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Os ficheiros do jogo foram alterados: {0}. Isto pode impedir o jogo de iniciar. No Steam, Propriedades, Ficheiros instalados, Verificar a integridade dos ficheiros de jogo.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>O jogo já está em execução: feche-o e depois inicie-o a partir daqui.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>O jogo precisa de um componente que este PC não tem: {0} (falta {1}).</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Abrir o Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Ver tudo</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Verificação do jogo</value></data>
@@ -1748,6 +1749,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Espaço em disco</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Jogo fechado</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Ficheiros da pasta do jogo</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Componentes do jogo</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Ficheiro de programa do jogo</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Ecrã</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Aviso</value></data>
@@ -1850,8 +1852,18 @@
   <data name="Exit.Title" xml:space="preserve"><value>O jogo fechou imediatamente</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Não foi possível iniciar o jogo, nem com o Steam nem sem ele.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>O Windows bloqueou o jogo.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permita-o na Segurança do Windows (Smart App Control ou o seu programa de segurança).</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Falta um componente do Windows de que o jogo precisa.</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>O Smart App Control ou outra regra de controlo de aplicações do Windows não deixou executar um ficheiro do jogo. O Windows verifica estes ficheiros online e pode permitir o mesmo ficheiro mais tarde, por isso tente novamente passado algum tempo. Segurança do Windows, Controlo de aplicações e browser, mostra se o Smart App Control está ativado. Não tem exceção para um só programa: só é levantado desativando-o para todo o PC, o que reduz a proteção do PC.</value></data>
+  <data name="Exit.BlockedChanged" xml:space="preserve"><value>Primeiro verifique os ficheiros do jogo no Steam: estes foram alterados e o Windows pode estar a bloquear um deles: {0}</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>O Windows ou um programa de segurança recusou o próprio jogo (acesso negado).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Execute o jogo como administrador uma vez: se assim arrancar, é uma questão de permissões.
+2. Segurança do Windows, Controlo de aplicações e browser, Smart App Control: veja se está ativado.
+3. Visualizador de Eventos, Microsoft, Windows, CodeIntegrity, Operational: veja a hora deste arranque.
+4. Caso contrário, o Process Monitor indica o ficheiro (filtro: o executável do jogo, resultado ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>O Windows negou ao jogo o acesso a um ficheiro de que precisa: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Elimine apenas esse ficheiro na pasta do jogo, nunca um ficheiro com o mesmo nome numa pasta do Windows. Depois verifique os ficheiros do jogo no Steam: a nova cópia recebe as permissões normais da pasta.</value></data>
+  <data name="Exit.DeniedMod" xml:space="preserve"><value>Não é um ficheiro do próprio jogo, por isso a verificação no Steam não o repõe. Remova o mod a que pertence ou reponha esse ficheiro a partir do mod. Trata-se apenas da cópia na pasta do jogo, nunca de um ficheiro com o mesmo nome numa pasta do Windows.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Não o elimine. Reponha as permissões dele ou instale novamente os componentes do jogo.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Falta um componente de que o jogo precisa, ou é do tipo errado.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalar os componentes do jogo</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>O jogo fechou sozinho antes de a caçada começar.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>O jogo fechou ao iniciar com o renderizador de desempenho, por isso foi desativado neste PC. Pode ativá-lo novamente em Definições do jogo.</value></data>
@@ -1895,7 +1907,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Perguntar novamente</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>O jogo mostra “Error!” nas suas páginas ou fecha ao iniciar</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Mods e ferramentas gráficas colocam ficheiros junto do jogo (por exemplo d3d9.dll, winmm.dll ou plug-ins .asi). Em alguns PC impedem o jogo de iniciar ou fazem o inventário, o mapa e o menu Esc falharem com “Error!” passados alguns segundos. Quando a pasta do jogo tem ficheiros assim, ao iniciar o jogo são listados e é oferecido “{2}”: vão para uma pasta de cópia de segurança própria, nada é apagado e o jogo inicia. “{3}” inicia o jogo com eles. Para os repor: {0}, “{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>A pasta do jogo não tem componentes para instalar: verifique o jogo no Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>A pasta do jogo não tem componentes para instalar: verifique o jogo no Steam ou instale você mesmo Microsoft Visual C++ 2010 Redistributable (x86) e DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Concluído</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Iniciar o jogo através do Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimizar o launcher enquanto o jogo está em execução</value></data>

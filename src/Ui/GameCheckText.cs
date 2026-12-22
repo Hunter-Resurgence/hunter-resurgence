@@ -24,6 +24,7 @@ public static class GameCheckText
         "open-steam" or "verify-files" => "Check.OpenSteam",
         "fix-display" => "Check.FixDisplay",
         "close-game" => "Launch.CloseGame",
+        "install-runtimes" => "Exit.RunRuntimes",
         _ => null,
     };
 }

@@ -40,6 +40,8 @@ public interface ILauncherBridge
     Task<GameExit?> WhenGameExitsAsync();
     /// <summary>Installs what Steam's first-time setup would, from the redistributables found in the game folder (<c>_CommonRedist</c> or the install's redist folder) or Steam's shared ones: Visual C++ 2010 and 2005 (x86) and DirectX June 2010, one after the other; Windows asks for the rights of each. A failure is a <see cref="Result"/> whose Error is a text key (<c>Launch.NoRuntimes</c> when there are none).</summary>
     Result RunGameRuntimes();
+    /// <summary>The installers <see cref="RunGameRuntimes"/> started have ended, installed or not: the install check is worth running again.</summary>
+    event Action? RuntimesInstalled { add { } remove { } }
     /// <summary>"Move them aside" (#1253): moves the extra <c>.dll</c> and the <c>.asi</c> files directly in the game folder (<see cref="ModFiles.Extra"/>, judged again now) to a new backup in the launcher's data folder, never a changed game DLL;
     /// refused with nothing moved when one is in use (<c>Mods.Locked</c>, its name). Error keys: <c>Mods.None</c>, <c>Mods.Locked</c>, <c>Mods.Exists</c>, <c>Mods.Failed</c>.</summary>
     FileMove MoveModFiles() => new(false, "Mods.Failed");

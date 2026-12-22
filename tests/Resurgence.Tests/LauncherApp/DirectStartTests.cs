@@ -99,12 +99,12 @@ public class DirectStartTests
             direct: Mode(), earlyWithin: earlyWithin, checks: checks, processes: _ => Listed(), log: log, connectEvery: TimeSpan.FromMilliseconds(1), winHttp: () => { WinHttpCalls++; return WinHttp; }, stopClient: stopClient, noWindowWithin: noWindowWithin, routerWithin: routerWithin, legacyDue: legacyDue, display: display, dxvk: dxvk,
             startDirect: (i, host, _, _) => { Starts.Add("direct:" + host); Args.Add(i.Arguments); DxvkLogs.Add(i.Environment.TryGetValue("DXVK_LOG_PATH", out var logPath) ? logPath : null); var s = Direct(); return s.Game is { } game ? s with { Game = Listing(game) } : s; });
 
-        /// <summary>A problem reporter that sends by itself (consent auto) into this PC's folder.</summary>
-        public ProblemReporter Reports()
+        /// <summary>A problem reporter that sends by itself (consent auto) into this PC's folder, to <paramref name="server"/>; without one every send fails.</summary>
+        public ProblemReporter Reports(HttpMessageHandler? server = null)
         {
             Prefs.ReportConsent = "auto";
             var diagnostics = new Diagnostics(() => new(dir.Path, Exe), [], "1.0.0", History.Load, ReportsFolder, () => [], () => [], () => [], _ => [], dumps: _ => [], popups: _ => []);
-            return new(diagnostics, Prefs, () => { });
+            return new(diagnostics, Prefs, () => { }, server is null ? null : new HttpClient(server) { BaseAddress = new("https://server.example.test") }, new ServerCookie { Value = "session" });
         }
 
         public string ReportsFolder => Path.Combine(dir.Path, "reports");
@@ -192,6 +192,86 @@ public class DirectStartTests
         var run = Assert.Single(pc.History.Load());
         Assert.Equal(("direct", "refused: the game's built-in host name is not game_web_host", false), (run.Connection, run.HostPatch, run.WindowSeen));
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
+    }
+
+    // #1930: the game ended by itself while hr_core ran: a code that names a cause gets that cause's dialog, the refusal stays one text, and the run keeps the code and the time
+    [Theory]
+    [InlineData(3236495362, null, "blocked", null)]         // Windows app control
+    [InlineData(3221225781, null, "runtime", null)]         // a DLL not found
+    [InlineData(3221225595, null, "runtime", null)]         // a DLL of the wrong bitness
+    [InlineData(3221225506, null, "denied", null)]          // access denied, every start file opens (#1466)
+    [InlineData(3221225781, "steam_api.dll", "dll", "steam_api.dll")] // with a changed game DLL: that file
+    [InlineData(3221225785, null, "dll", null)]
+    [InlineData(3221225785, "steam_api.dll", "dll", "steam_api.dll")]
+    [InlineData(3236495362, "steam_api.dll", "blocked", "steam_api.dll")] // app control with a changed game DLL: its verify comes first
+    [InlineData(3221225477, null, null, null)]              // any other code: the refusal's own text
+    public async Task ARefusalWhoseGameEndedNamesItsCause(long code, string? changed, string? cause, string? file)
+    {
+        const string why = "the game ended while hr_core ran";
+        var (exit, ran) = (unchecked((int)code), TimeSpan.FromSeconds(2));
+        using var pc = new Pc { Direct = () => new(null, why, ExitCode: exit, Ran: ran) };
+        InstallChecksTests.Exe(new(pc.Folder, pc.Exe), CleanDlls.ExeStamp);
+        if (changed is not null) File.WriteAllText(Path.Combine(pc.Folder, changed), "not the game's");
+
+        var result = pc.Bridge(pc.Reports()).StartGame("srv://x");
+
+        Assert.Equal("Launch.Unsupported", result.Error);
+        Assert.Equal(cause is null ? null : new GameExit(exit, 2, "nosteam", true, cause, File: file, Refused: true), result.Exit);
+        var run = Assert.Single(pc.History.Load());
+        Assert.Equal((exit, ran, "refused: " + why), (run.ExitCode, run.Ran, run.HostPatch));
+        Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
+    }
+
+    // #1466: the file Windows refuses to read and run is named in the dialog, a file of the game folder by its name there
+    [Fact]
+    public void ARefusalForAccessDeniedNamesTheRefusedFileAndWhereItLies()
+    {
+        using var pc = new Pc { Direct = () => new(null, "the game ended while hr_core ran", ExitCode: LauncherBridge.AccessDenied) };
+        var dll = Path.Combine(pc.Folder, "own.dll");
+        StartFilesTests.Pe(pc.Exe, "own.dll");
+        StartFilesTests.Pe(dll);
+        StartFilesTests.Deny(dll);
+
+        Assert.Equal(("denied", dll, RefusedFileKind.Game), pc.Bridge().StartGame("srv://x").Exit is { } exit ? (exit.Cause, exit.File, exit.FileKind) : default);
+
+        // the build's clean install has no own.dll: a mod's file, which Steam cannot restore
+        var exe = File.ReadAllBytes(pc.Exe);
+        BitConverter.GetBytes(CleanDlls.ExeStamp).CopyTo(exe, 0x48);
+        File.WriteAllBytes(pc.Exe, exe);
+        Assert.Equal(RefusedFileKind.Mod, pc.Bridge().StartGame("srv://x").Exit!.FileKind);
+    }
+
+    // #2078: the same refusal again sends no report, another one does; a report that was not sent does not count
+    [Fact]
+    public async Task TenIdenticalRefusalsSendOneReport()
+    {
+        var why = "the game ended while hr_core ran";
+        using var pc = new Pc { Direct = () => new(null, why) };
+        var log = new LogLines();
+        var b = pc.Bridge(pc.Reports(new Stub(HttpStatusCode.OK, """{"reference":"R-1"}""")), log: log);
+        int Lines(string part) => log.Seen.ToArray().Count(l => l.Contains(part, StringComparison.Ordinal));
+        async Task Until(string part, int count) { for (var i = 0; Lines(part) < count && i < 1000; i++) await Task.Delay(10); Assert.Equal(count, Lines(part)); }
+
+        for (var i = 0; i < 10; i++) b.StartGame("srv://x");
+
+        Assert.Equal(9, Lines("not sent again"));
+        await Until("sent by itself: R-1", 1);
+        why = "hr_core did not answer";
+        b.StartGame("srv://x");
+        await Until("sent by itself: R-1", 2);
+        // the same text with another exit code is another cause
+        foreach (var code in new[] { LauncherBridge.Blocked, LauncherBridge.DllNotFound })
+        {
+            pc.Direct = () => new(null, why, ExitCode: code);
+            b.StartGame("srv://x");
+        }
+        await Until("sent by itself: R-1", 4);
+
+        var offline = pc.Bridge(pc.Reports(), log: log);
+        offline.StartGame("srv://x");
+        await Until("sent by itself: Report.ErrNetwork", 1);
+        offline.StartGame("srv://x");
+        await Until("sent by itself: Report.ErrNetwork", 2);
     }
 
     // a game ended because the content's species cannot be had (GameLaunch.SpeciesReport said no) fails with its own text: no problem report, no Steam retry
@@ -917,6 +997,8 @@ public class DirectStartTests
     [Theory]
     [InlineData(LauncherBridge.Blocked, "blocked")]
     [InlineData(LauncherBridge.DllNotFound, "runtime")]
+    [InlineData(LauncherBridge.AccessDenied, "denied")]
+    [InlineData(LauncherBridge.BadImage, "runtime")]
     [InlineData(LauncherBridge.EntryPointNotFound, "dll")]
     [InlineData(unchecked((int)3221226505u), "crash")]
     [InlineData(0, "closed")]
