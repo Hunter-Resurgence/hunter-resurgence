@@ -234,7 +234,8 @@ else
     {
         if (Modal.GameRunning) return;
         // the list too (the service keeps it until it changes, at most 5 minutes): an event's mission leaves a page that stays open
-        var next = (await Service.ItemsAsync() ?? data!).Without((Clock ?? TimeProvider.System).GetUtcNow());
+        // the PC's clock decides only when the list cannot be read: the server's answer is right, the clock may not be
+        var next = await Service.ItemsAsync() ?? data!.Without((Clock ?? TimeProvider.System).GetUtcNow());
         if (next != data)
         {
             data = next;

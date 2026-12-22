@@ -332,6 +332,18 @@ public sealed class MissionItemsPageTests : UiContext
     }
 
     [Fact]
+    public async Task AnEventsMissionTheServerStillListsStaysOnAPcWhoseClockRunsAhead()
+    {
+        var end = new DateTimeOffset(2031, 3, 20, 0, 0, 0, TimeSpan.Zero);
+        Services.AddSingleton<IMissionItemsService>(new Fixed(DucksAndEvent(end)));
+        var cut = Render<MissionItems>(p => p.Add(x => x.Clock, new ManualTime { Now = end.AddHours(1) }));
+
+        await cut.InvokeAsync(cut.Instance.Tick);
+
+        Assert.Contains("Test Event", cut.Find("section.packs").TextContent);
+    }
+
+    [Fact]
     public void TwoNeedsThatAcceptDifferentItemsOfTheSameNameStaySeparateInTheChecklist()
     {
         // two items of one name and no variant (ids 0 and 1: the player owns 0): the missions need each of them
