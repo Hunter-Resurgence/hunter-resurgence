@@ -19,7 +19,7 @@ namespace Resurgence.Launcher;
 /// <param name="blockers">Names the game processes that block ("pid 41 (main, parent 1, running)"), for the log and the refusal dialog; asked only when <paramref name="gameRunning"/> says a game runs.</param>
 public sealed class LauncherUpdater(UpdateManager manager, Func<bool> gameRunning, Func<bool>? statusRunning = null, ILogger? log = null, Func<string?>? blockers = null, TimeSpan? namingWithin = null) : IPatchService
 {
-    const string Repo = "https://github.com/yinyin99/hunter-resurgence";
+    const string Repo = "https://github.com/hunter-resurgence/hunter-resurgence";
 
     /// <summary>How long a failed or held-back check waits before the next one.</summary>
     public static readonly TimeSpan RetryEvery = TimeSpan.FromMinutes(10);

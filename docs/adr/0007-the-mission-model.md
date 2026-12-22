@@ -2,7 +2,7 @@
 
 Status: accepted, amended by [ADR 0012](0012-the-operator-may-state-an-objectives-rule.md): the conditions of an objective may be stated by the operator's `mission_rules.json`; titles, texts and rewards still come only from the catalogue file.
 
-Spec: [#244](https://github.com/yinyin99/hunter-resurgence/issues/244)
+Spec: [#244](https://github.com/hunter-resurgence/hunter-resurgence/issues/244)
 
 The community server runs missions as four rules:
 
@@ -22,5 +22,5 @@ Daily missions rotate by date, with streaks: a day's mission is picked by the da
 ## Consequences
 
 - A new mission, or a changed reward, needs a new recording of the catalogue.
-- The backup's mission states are kept whole in `extras` ([docs/restore.md](../restore.md)). Reading them for the carry-over, and the details (which events meet which objective, the reward fields, the calendar), come with the missions issue ([#272](https://github.com/yinyin99/hunter-resurgence/issues/272)) and its docs/server.md section; this ADR holds the model only.
+- The backup's mission states are kept whole in `extras` ([docs/restore.md](../restore.md)). Reading them for the carry-over, and the details (which events meet which objective, the reward fields, the calendar), come with the missions issue ([#272](https://github.com/hunter-resurgence/hunter-resurgence/issues/272)) and its docs/server.md section; this ADR holds the model only.
 - Revisit with a new ADR that supersedes this one if the server must define missions of its own.

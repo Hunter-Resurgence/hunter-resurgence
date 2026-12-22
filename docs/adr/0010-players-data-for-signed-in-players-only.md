@@ -2,7 +2,7 @@
 
 Status: accepted
 
-Spec: [#750](https://github.com/yinyin99/hunter-resurgence/issues/750)
+Spec: [#750](https://github.com/hunter-resurgence/hunter-resurgence/issues/750)
 
 Amends [ADR 0005](0005-public-and-owner-only-profile-areas.md): its public areas are public to **signed-in players**, not to everyone.
 

@@ -31,7 +31,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
     public static readonly TimeSpan SweepEvery = TimeSpan.FromMinutes(10);
 
     const string Api = "https://discord.com/api/v10";
-    const string UserAgent = "DiscordBot (https://github.com/yinyin99/hunter-resurgence, 1)";
+    const string UserAgent = "DiscordBot (https://github.com/hunter-resurgence/hunter-resurgence, 1)";
     const string Scope = "identify role_connections.write";
 
     readonly Store store = state.Store;
