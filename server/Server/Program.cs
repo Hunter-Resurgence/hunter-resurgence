@@ -82,6 +82,7 @@ const string AdminUsage = """
     reason: silver_on_normal | not_silver_on_possessed | not_permitted | undecided; basis: coat | species | hunt | undecided. board: it holds a leaderboard row now (boardRows of them, top10 in a top 10). gm$ already paid, taxidermies, lodge mounts and trophy shots stay.
     Then a total line. Without --apply the judging writes nothing and takes no lock (the start-up takes the short write transactions of every admin command); --apply writes each change in its own short transaction (players may hunt meanwhile). A second --apply changes nothing (it prints the unscored lines again).
     admin ethics list [--account <id or handle>] [--kind kept|undecided] [--reason <reason>] [--species <id>] [--since <ISO date>] prints the flagged kills (table unethical_kills), one JSON line each, and a total line.
+    admin carcasses [--apply] (#2175) gives the stored carcass pick-ups and carcass sightings the elk's species and takes the pick-ups out of the hunt statistics, the achievement counters and the hunterscore (no gm$ or mission ever counted one). One JSON line per row that changes: {account, change, kill|event|hunt|id, from, to}, then a total line with the number per kind of change. Without --apply nothing is kept; each account is written in its own short transaction (players may hunt meanwhile). A second --apply changes nothing.
     admin kill <account: id or handle> <kill> (#1966) prints one JSON line with what the server stored of that kill: {account, kill, species, context, hits: [{event, context}], hunt: {id, event, sent, undecided, source, at}}: the kill's context, its hits (the rows its context names; for a kill with no context the rows of its harvest, null when another kill has the same harvest) with their contexts, and the event decision of the kill's own hunt with its source (connect, host, backfill) and time (null: unknown; hunt null when that hunt is gone). A context, or a copy's missing columns, reads null. It opens an existing database of this schema without migrating it and writes nothing; the start-up's diagnostics go to stderr.
     admin gallery-details [--account <id or handle>] sets the species, score and kill of every restored gallery picture (or of one account's), and restores the saved profile background and ribbon an account lacks, from the zips the server kept (restores/<account>/): nothing is fetched, added or removed;
     it prints one line per account: id, handle, pictures updated of pictures restored.
@@ -782,6 +783,25 @@ void Admin(string[] a)
         if (rest.Length == 2 && (only = AdminApi.ResolveAccount(loaded, rest[1])) is null) Die($"no account {rest[1]}");
         foreach (var line in loaded.BackfillLodgeContents(apply, only)) Console.WriteLine(line);
         Console.WriteLine(apply ? "applied" : "dry run: nothing written; add --apply to write");
+        return;
+    }
+    if (a.Length > 0 && a[0] == "carcasses")
+    {
+        if (a[1..] is not ([] or ["--apply"])) { Die(AdminUsage); return; }
+        Directory.CreateDirectory(settings.DataDir);
+        var loaded = Replay.LoadState(settings.Cfg, settings.DataDir, upkeep: false);
+        if (loaded == null) { Die("no connect sample in the install: nothing to seed the player state from"); return; }
+        var apply = a.Length > 1;
+        var lines = loaded.CorrectCarcasses(apply);
+        foreach (var line in lines) Console.WriteLine(line.ToJsonString());
+        Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            total = lines.Count,
+            changes = State.CarcassChanges.ToDictionary(c => c, c => lines.Count(l => (string)l["change"]! == c)),
+            accounts = lines.Select(l => (long)l["account"]!).Distinct().Count(),
+            applied = apply,
+        }));
+        Console.WriteLine(apply ? "applied (the boards of a running server show it at once)" : "dry run: nothing written; add --apply to write");
         return;
     }
     if (a.Length > 0 && a[0] == "renumber-lodge")

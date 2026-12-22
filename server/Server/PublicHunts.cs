@@ -193,7 +193,7 @@ public sealed partial class State
             var kill = new JsonObject
             {
                 ["id"] = killId, ["species"] = Py.IsStr(k["speciesName"]) ? Py.Str(k["speciesName"]) : "#" + Py.Str(k["species"]), ["define"] = PictureDefine(k["species"], typical: true),
-                ["gender"] = !Py.IsNum(k["gender"]) ? "" : Real(k["gender"]) == 0 ? "male" : "female", ["texture"] = ScorePage.Texture(k["texture"], textures), ["scoreType"] = Py.IsStr(info?["scoreType"]) ? Py.Str(info!["scoreType"]) : "",
+                ["gender"] = !Py.IsNum(k["gender"]) ? "" : Real(k["gender"]) == 0 ? "male" : "female", ["texture"] = ScorePage.Texture(k["texture"], k["species"], textures), ["scoreType"] = Py.IsStr(info?["scoreType"]) ? Py.Str(info!["scoreType"]) : "",
                 ["weapon"] = ItemOf(hit, "weapon_id"), ["ammo"] = ItemOf(hit, "ammo_id"),
                 ["distanceM"] = Real(hit?["distance"]) / 1000, ["score"] = Real(info?["score"]), ["harvestValue"] = Real(info?["harvest_value"]), ["weightKg"] = Real(k["weight"]) / 1000, ["when"] = Integer(info?["confirmTs"]),
                 ["shots"] = hits.Count, ["speciesId"] = TryKey(k["species"], out var speciesId) && speciesId is > 0 and < 10000 ? speciesId : 0,
@@ -250,7 +250,7 @@ public sealed partial class State
         var info = kill["kill"] as JsonObject ?? [];
         long L(JsonNode? n) => Integer(n);
         string At(string axis) => info["pos"] is JsonObject pos && pos[axis] is JsonValue ? Py.Str(pos[axis]) : "";
-        var texture = ScorePage.Texture(kill["texture"], textures);
+        var texture = ScorePage.Texture(kill["texture"], kill["species"], textures);
         sheet["species"] = species;
         sheet["weapon"] = ItemName(shot?["weapon_id"]);
         sheet["scope"] = ItemName(shot?["scope_id"]) != "";

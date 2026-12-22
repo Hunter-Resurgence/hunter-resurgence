@@ -87,8 +87,9 @@ public static class ScorePage
     public static string? AnimalStateKey(long state) => KeyOf(ANIMAL_STATES, state - 1);
 
     /// <summary>The texture name of a spawn's texture id (ids 0, 1 and unknown ones are "common", as on the site; a spawn without texture (null) is "common" too, as Python's textures.get(None, "common")).</summary>
-    public static string Texture(JsonNode? tex, Dictionary<long, string> textures) =>
-        Py.IsNum(tex) && Py.D(tex) is var t && t != 0 && t != 1 && t == Math.Floor(t) && textures.TryGetValue((long)t, out var tn) ? tn : "common";
+    public static string Texture(JsonNode? tex, JsonNode? species, Dictionary<long, string> textures) =>
+        State.Is(tex, Facts.CarcassCoat) && State.Is(species, Facts.CarcassSpecies) ? "common"  // the carcass's own skin, no coat of the elk's (#2175): its number is another coat's name
+        : Py.IsNum(tex) && Py.D(tex) is var t && t != 0 && t != 1 && t == Math.Floor(t) && textures.TryGetValue((long)t, out var tn) ? tn : "common";
 
     /// <summary>kill: the page's killData object; items: {item id: Application item}; locale: English label strings;
     /// textures: the facts file's texture names (ids 0, 1 and unknown ones are "common", as on the site);
@@ -96,7 +97,7 @@ public static class ScorePage
     public static string Render(JsonObject kill, string handle, string speciesName, string cssClass, string reserveName,
                                 Dictionary<long, JsonObject> items, JsonObject locale, Dictionary<long, string> textures, string? sheet)
     {
-        var texture = Texture(kill["texture"], textures);
+        var texture = Texture(kill["texture"], kill["species"], textures);
 
         string Label(string[] table, long i) => LabelOf(locale, table, i);
         string Text(string s) => Escape(s, false);  // text nodes keep quotes as-is ("Fox's Hollow")

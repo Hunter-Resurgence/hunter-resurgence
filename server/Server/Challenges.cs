@@ -226,7 +226,7 @@ public sealed partial class State
                     return (long)con.Scalar("SELECT COUNT(*) FROM events WHERE account_id = $a AND event = 12 AND individual = ? AND id > ? AND id <= ? AND json_extract(body, '$.track_type') = ?",
                                             e["individual"], FirstEvent, id, Number(e["track_type"]))!;
                 case "e.animalCount":  // ponytail: the harvests of the animal's own species
-                    return (long)con.Rows("SELECT body FROM events WHERE account_id = $a AND event = 3 AND ts >= ?", now - Int(a[0])).Count(r => SpeciesOf(Number(Parse(r[0])["extended_species"])) == Species);
+                    return (long)con.Rows($"SELECT body FROM events WHERE account_id = $a AND event = 3 AND ts >= ? AND {Facts.NotCarcass("body")}", now - Int(a[0])).Count(r => SpeciesOf(Number(Parse(r[0])["extended_species"])) == Species);
                 case "e.animalCountWithFilters":
                     var seconds = kw.TryGetValue("seconds", out var w) ? Int(w) : (long?)null;
                     var window = Deaths(seconds);

@@ -90,11 +90,11 @@ public sealed partial class State
         }
     }
 
-    /// <summary>The kills of the hunt <paramref name="hunt"/> (its harvests' pages name it), newest first: (individual, harvest, the coat the page holds). Read through `harvests_expedition`, not every harvest
+    /// <summary>The kills of the hunt <paramref name="hunt"/> (its harvests' pages name it; a carcass pick-up is none), newest first: (individual, harvest, the coat the page holds). Read through `harvests_expedition`, not every harvest
     /// of the account, under the write lock of each heartbeat with hunt events (#1159); CROSS JOIN keeps the harvests the outer loop (the planner would rather read the account's kills in order than sort).</summary>
     internal static List<object[]> HuntKills(Db con, object hunt) =>
         con.Rows("SELECT k.individual, k.harvest, json_extract(h.body, '$.texture_id') FROM harvests h CROSS JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id"
-                 + " WHERE h.account_id = $a AND json_extract(h.body, '$.expedition_id') = ? ORDER BY k.kill_id DESC", hunt);
+                 + $" WHERE h.account_id = $a AND json_extract(h.body, '$.expedition_id') = ? AND {Facts.NotCarcass("h.body")} ORDER BY k.kill_id DESC", hunt);
 
     /// <summary>The statistics (<see cref="HuntStats"/>) of the expedition row `e` (id, start_ts, end_ts, first_event, distance, the next expedition's first_event). Its events end where the next expedition's begin; its kills are its
     /// harvests (event 3): each counts for its species and for the ammo of its last hit, ethical when no hit used an ammo not permitted on its species. An open expedition (no end_ts) lasts until now and has no distance

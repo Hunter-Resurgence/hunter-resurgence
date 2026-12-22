@@ -107,7 +107,8 @@ public sealed partial class State
                 other[kind] = other.GetValueOrDefault(kind) + amount;
         }
         var harvested = new Dictionary<(long, long), Cell>();
-        foreach (var k in con.Rows("SELECT k.kill_id, k.species, json_extract(h.body, '$.expedition_id') FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a"))
+        foreach (var k in con.Rows("SELECT k.kill_id, k.species, json_extract(h.body, '$.expedition_id') FROM kills k JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id WHERE k.account_id = $a"
+                                   + $" AND {Facts.NotCarcass("h.body")}"))
         {
             if (k[2] is not long hunt || !hunts.TryGetValue(hunt, out var found) || found.Reserve is not { } reserve || k[1] is not long sp) continue;
             var (gm, baseGm) = paid.GetValueOrDefault((long)k[0]);

@@ -72,11 +72,13 @@ public sealed partial class State
     /// <summary>The harvest checks in force (settings `harvest_checks` and `harvest_bounds`, read again by <see cref="GmBonusWatch"/>).</summary>
     public HarvestRules HarvestRules { get; set; } = HarvestRules.Off;
 
-    /// <summary>The SQL condition that a harvest `h` counts: it has no flag that the operator has not cleared (boards, competitions, the campaign).</summary>
-    internal const string Unflagged = "NOT EXISTS (SELECT 1 FROM harvest_flags f WHERE f.account_id = h.account_id AND f.kill_id = h.kill_id AND f.state <> 'cleared')";
+    /// <summary>The SQL condition that a harvest `h` counts: it has no flag that the operator has not cleared and is no carcass pick-up (boards, competitions, the campaign).</summary>
+    internal const string Unflagged = "NOT EXISTS (SELECT 1 FROM harvest_flags f WHERE f.account_id = h.account_id AND f.kill_id = h.kill_id AND f.state <> 'cleared')"
+                                      + " AND json_extract(h.body, '$.base_texture') IS NOT '" + Facts.CarcassTexture + "'";
 
-    /// <summary>The SQL condition that an event row of `events` counts for the missions: no flag the operator has not cleared (<see cref="RecordedOf"/>, <see cref="StepsOf"/>).</summary>
-    internal const string UnflaggedEvent = "id NOT IN (SELECT event_id FROM harvest_flags WHERE account_id = $a AND state <> 'cleared')";
+    /// <summary>The SQL condition that an event row of `events` counts for the missions: no flag the operator has not cleared (<see cref="RecordedOf"/>, <see cref="StepsOf"/>), and no carcass pick-up.</summary>
+    internal const string UnflaggedEvent = "id NOT IN (SELECT event_id FROM harvest_flags WHERE account_id = $a AND state <> 'cleared')"
+                                           + " AND json_extract(body, '$.base_texture') IS NOT '" + Facts.CarcassTexture + "'";
 
     /// <summary>Whether the account's event (a harvest) has a flag the operator has not cleared: the missions do not count it.</summary>
     static bool Flagged(Db con, long eventId) => con.Scalar("SELECT 1 FROM harvest_flags WHERE account_id = $a AND event_id = ? AND state <> 'cleared'", eventId) is not null;

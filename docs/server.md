@@ -482,6 +482,12 @@ The game's own table that maps a texture layer to its coat number has bad rows. 
 - **The wolverine** (every look reported as coat 0) is not mapped: no harvests exist, the species is unreleased.
 - **Upgrade path:** a launcher patch of the game's coat rows (like the hare's coat table, #1018) would fix sightings as well and make the remap unnecessary.
 
+### A picked-up carcass (#2175)
+
+The wolf-kill elk carcasses lying on a reserve can be picked up. The game never sets their species, so the sighting (event 7) and the harvest (event 3) carry whatever its memory held, often 0, which is the whitetail. The server recognises a pick-up by its base texture (`rocky_mountains_elk_tset6_dif.dds`) and the sighting, which has none, by coat 6, female, population 0 and at least 150 kg (`State.FoldEvents`, `Facts.IsCarcass`, `Facts.IsCarcassSighting`), and stores the Rocky Mountain Elk (38) as its species. It is shown as that elk, with no coat name, and **counts for nothing**: no score and no gm$, no hunt statistics (so no achievement and no hunterscore), mission, daily mission, challenge, competition, best, trophy feed post or harvest check.
+
+`admin carcasses [--apply]` corrects what was stored before: the kill, its harvest page and event, the sighting, the statistics of its hunt, the achievement counters those statistics gave (a larger counter and every earned time stay) and the hunterscore. gm$, missions, boards and competitions never had one (a carcass has no score and no mission accepts it). One JSON line per row that changes and a total line with the number per kind; without `--apply` nothing is kept. Each account with a carcass is written in its own short transaction, so players may hunt meanwhile; a second `--apply` changes nothing.
+
 ## Harvest checks
 
 The server took the numbers of a harvest as the game sent them (#1975). Each harvest the heartbeat stores, and each pickup, is now checked before it counts; a multiplayer harvest credited to the shooter (#1041) is checked on the shooter's account, against his hunt.

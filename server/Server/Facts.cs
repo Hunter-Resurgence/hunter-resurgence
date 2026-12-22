@@ -123,6 +123,11 @@ public sealed class Facts
     /// (the game reports the moose's and the roe deer's kill under the base species and only their shots under the variant: <see cref="State.ShotSpecies"/>).</summary>
     public void FoldEvents(JsonArray events)
     {
+        foreach (var e in events.OfType<JsonObject>())  // a carcass (<see cref="CarcassSpecies"/>) arrives under no number of its own
+            if (IsCarcass(e))
+                e["extended_species"] = CarcassSpecies;
+            else if (IsCarcassSighting(e))
+                e["species"] = CarcassSpecies;
         if (ClientSpecies.Count == 0) return;
         foreach (var e in events.OfType<JsonObject>())
         {
@@ -141,6 +146,23 @@ public sealed class Facts
 
     /// <summary>The key of a harvest event (3) or a shot event (1) that holds the species the game sent when it was a client-side species (<see cref="FoldEvents"/>), whole as sent (a non-typical rack's hundreds kept).</summary>
     public const string RawSpeciesKey = "client_species";
+
+    // The elk carcass wolves have left on the reserve (#2175): the game places it dead and a hunter can pick it up. The game gives it no species number (0, 101 and 1852142194 have arrived), so it is told by what it does send:
+    // the pick-up (event 3) by the carcass's own skin; the sighting (event 7), which names no texture, by all of coat 6, female, no population and an elk's weight (no whitetail or mule deer doe weighs 150 kg, and every live animal has a population).
+    // It is a Rocky Mountain elk on the hunt page and counts for nothing: no statistics, hunterscore, achievements, missions, challenges, competitions, bests, community goal or gm$.
+
+    public const long CarcassSpecies = 38, CarcassCoat = 6;
+    public const string CarcassTexture = "rocky_mountains_elk_tset6_dif.dds";
+
+    /// <summary>The SQL condition that the harvest page or harvest event in the JSON column <paramref name="body"/> is no carcass pick-up.</summary>
+    internal static string NotCarcass(string body) => $"json_extract({body}, '$.base_texture') IS NOT '{CarcassTexture}'";
+
+    /// <summary>Is the harvest event (or its page) <paramref name="e"/> the pick-up of a carcass? Only a harvest has a `base_texture`.</summary>
+    public static bool IsCarcass(JsonObject e) => e["base_texture"] is JsonValue t && t.TryGetValue<string>(out var name) && name == CarcassTexture;
+
+    /// <summary>Is the event <paramref name="e"/> the sighting (event 7) of a carcass?</summary>
+    public static bool IsCarcassSighting(JsonObject e) =>
+        State.Is(e["event"], 7) && State.Is(e["texture"], CarcassCoat) && State.Is(e["gender"], 1) && State.Is(e["population"], 0) && Py.IsNum(e["weight_grams"]) && Py.D(e["weight_grams"]) >= 150_000;
 
     /// <summary>The species field <paramref name="key"/> of <paramref name="node"/> as its base species, in place: a client-side species (<see cref="Folded"/>), or a species a mount model stands for with the coat in <paramref name="coatKey"/>
     /// (`coat_mounts`, reversed: the model a lodge reply names for that coat is the species it was made from). The field is read as the wire reads it (<see cref="State.WireId"/>), and keeps its kind: text stays text.</summary>

@@ -231,7 +231,8 @@ public sealed partial class State
             JsonNode? species = null;
             long? killed = null;  // the kill this event made: its missions are recorded in its context (CountedBy)
             var eventId = con.Insert("INSERT INTO events (account_id, event, body, ts) VALUES ($a, ?, ?, ?)", e["event"], Py.Dumps(e), now);
-            if (Is(e["event"], 3) && credit?.Invoke(con, e, eventId, updates) == true)
+            var carcass = Is(e["event"], 3) && Facts.IsCarcass(e);  // a picked-up carcass: on the hunt page, and counted nowhere
+            if (Is(e["event"], 3) && !carcass && credit?.Invoke(con, e, eventId, updates) == true)
             {
                 con.Exec("DELETE FROM events WHERE account_id = $a AND id = ?", eventId);  // not this account's harvest: nothing of it stays here
                 continue;
@@ -336,7 +337,7 @@ public sealed partial class State
             else if (Is(e["event"], 33))
                 MoveUnits(con, e);
             else if (Is(e["event"], 3))
-                killed = Py.L(StoreHarvest(con, e, trophy, ammoCheck, harvestPage, gmMultiplier, gmEvent, gold => updates.Add(gold), record: recordKill, settings: settings, check: checkHarvest)["kill_id"]);
+                killed = Py.L(StoreHarvest(con, e, trophy, ammoCheck, harvestPage, gmMultiplier, gmEvent, gold => updates.Add(gold), record: recordKill, settings: settings, check: carcass ? null : checkHarvest)["kill_id"]);
             // the hunt's photos are all asked for (this request is already counted)
             else if (Is(e["event"], 4) && (asked = asked is { } prior ? prior + 1 : HuntPhotoRequests(con)) > PhotosPerHunt)
             {
@@ -380,6 +381,8 @@ public sealed partial class State
                 updates.Add(new JsonObject { ["collectable_id"] = C(e["collectable_id"]), ["score"] = text, ["update"] = 7 });
                 checkPickup?.Invoke(con, e, eventId);
             }
+            if (carcass)
+                continue;  // no mission, daily mission, challenge or community goal hears of it
             if (killed is { } kill)
                 CountedBy(con, kill, () => mission(con, e, updates));
             else
@@ -541,7 +544,8 @@ public sealed partial class State
         var seen = e7;
         if (e7.Count == 0 && StoredSpawn(con, harvest) is { } stored)
             (seen, fallback) = (stored, stored.Count > 0 ? "stored" : null);
-        var hits = KillHitRows(con, e3["individual"], harvest);
+        var carcass = Facts.IsCarcass(e3);  // nobody shot it: no hit is its own, and it scores and pays nothing
+        var hits = carcass ? [] : KillHitRows(con, e3["individual"], harvest);
         var hunt = huntRule ?? HarvestEvent(con, harvest);
         Unethical? why = null;
         long? decidedBy = null;
@@ -552,7 +556,7 @@ public sealed partial class State
                 break;
             }
         judged?.Invoke(new(sightingId > 0 ? sightingId : null, trophyId > 0 ? trophyId : null, seen, hits, hunt, decidedBy, fallback, fallback == "harvester" ? spawnRow : null));
-        var (score, type, css) = why is not null ? (null, null, 0.0) : trophy(e3, e7, e22, hits.Count > 0 ? hits[^1].Body : null);
+        var (score, type, css) = why is not null ? (null, null, 0.0) : carcass ? (0, null, 0.0) : trophy(e3, e7, e22, hits.Count > 0 ? hits[^1].Body : null);
         return (e7, why is not null, score, type, css, why);
     }
 
@@ -3616,7 +3620,7 @@ public sealed partial class State
                 UpdateHunterscore(con, account);
             rows = con.Rows(
                 "SELECT e.id, e.reserve, e.location_id, e.start_ts, e.end_ts, (SELECT COUNT(*) FROM harvests"
-                + " WHERE account_id = $a AND json_extract(body, '$.expedition_id') = e.id), e.first_event,"
+                + $" WHERE account_id = $a AND json_extract(body, '$.expedition_id') = e.id AND {Facts.NotCarcass("body")}), e.first_event,"
                 + " (SELECT MIN(n.first_event) FROM expeditions n WHERE n.account_id = $a AND n.id > e.id)"
                 + " FROM expeditions e WHERE e.account_id = $a ORDER BY e.id DESC");
             counts = rows.Select(r => Pickups(con, Py.FromSql(r[6]), r[7] is long u ? u : long.MaxValue).Count).ToList();
@@ -3778,7 +3782,7 @@ public sealed partial class State
     static JsonObject Parse(object text) => JsonNode.Parse((string)text)!.AsObject();
 
     /// <summary>n == v for a JSON number (or bool, as in Python).</summary>
-    static bool Is(JsonNode? n, double v) => n is JsonValue && !Py.IsStr(n) && Py.D(n) == v;
+    internal static bool Is(JsonNode? n, double v) => n is JsonValue && !Py.IsStr(n) && Py.D(n) == v;
 
     /// <summary>n * 10, int stays int; a product beyond a double (a hit distance a player sent) is 0, so it never stores a
     /// number the database cannot read back.</summary>
