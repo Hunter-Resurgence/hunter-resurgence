@@ -700,6 +700,7 @@ public sealed partial class State
         var score = caller is { } me ? HunterScore(me) : 0;
         var friends = caller is { } you ? Store.FriendsOf(you, LocalAccount).Friends : [];
         var callerPlays = website && caller is { } viewer && PlaysEvent(viewer);  // read once for the list, not once per game
+        var callerContent = website && caller is { } reader && AccountHasSpeciesContent(reader);  // the same
         var bannedBy = caller is { } me2 ? Store.BannedBy(me2) : [];
         var starts = new Lazy<Dictionary<long, List<JsonObject>>>(StartLocations);
         // a game whose host is banned or locked since is gone for everyone, and such a member is left out (<see cref="Games.Retire"/>)
@@ -739,7 +740,6 @@ public sealed partial class State
                 var gameReserve = (int)g.Reserve - 1;  // the game's own reserve number, as the lodge's / 100
                 var gameEvent = ListedEvent(HostDecision(g.Host, gameReserve, Clock()), gameReserve, g.ContentPinned ? g.Content : AccountHasSpeciesContent(g.Host));  // the host's game as its first connect pinned it
                 list["event"] = gameEvent == "" ? null : gameEvent;
-                var callerContent = caller is { } c && AccountHasSpeciesContent(c);
                 list["event_differs"] = caller is not null && ListedEvent(Decide(callerPlays, callerContent, gameReserve, Clock()), gameReserve, callerContent) != gameEvent;
                 list["joins_fail"] = g.JoinsFail;
                 list["distance"] = caller is null || g.Host == caller || Places is null ? null : HostDistance.Bucket(viewerPlace.Value, Places.Locate(g.Members[0].Ip));
