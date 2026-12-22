@@ -88,7 +88,7 @@ else
                         {
                             var state = ev.States[m.Id];
                             var live = Live(m.Id);
-                            <button type="button" class="box @state.ToString().ToLowerInvariant() @(live is { State: "active" } ? "act" : live is { State: "available" } ? "avail" : "") @(Next(pack) == m.Id ? "next" : "") @(hovered is { } h && data.Uses(m, h) ? "flash" : "") @(reserve is not null && m.Reserves.Contains(reserve) ? "outline" : "")"
+                            <button type="button" class="box @state.ToString().ToLowerInvariant() @(m.Gms >= 10000 ? "long" : "") @(live is { State: "active" } ? "act" : live is { State: "available" } ? "avail" : "") @(Next(pack) == m.Id ? "next" : "") @(hovered is { } h && data.Uses(m, h) ? "flash" : "") @(reserve is not null && m.Reserves.Contains(reserve) ? "outline" : "")"
                                     aria-label="@m.Title, @m.Gms gm$, @KeyText(state)" aria-pressed="@(pinned == m.Id ? "true" : "false")" style="--p:@Percent(live)%"
                                     @onmouseenter="() => tip = m.Id" @onmouseleave="() => tip = null" @onclick="() => pinned = pinned == m.Id ? null : m.Id">@m.Gms</button>
                         }
@@ -210,11 +210,12 @@ else
     async Task ReadPlayer()
     {
         var items = await Inventory.ItemsAsync();
-        var packs = (await Missions.RegularAsync()).Packs;
+        var regular = await Missions.RegularAsync();
         if (items.Count > 0 || owned.Count == 0) owned = [.. items.Select(i => i.Id)];
-        if (packs.Count > 0)
+        if (regular.Packs.Count > 0)
         {
-            live = packs.SelectMany(p => p.Missions).GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
+            // an event's own mission is in no pack of the game's: its completion comes beside them
+            live = regular.Packs.SelectMany(p => p.Missions).Concat(regular.DoneUnpacked ?? []).GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
             done = [.. live.Values.Where(m => m.State == "completed").Select(m => m.Id)];
         }
         Recalc();
@@ -232,6 +233,16 @@ else
     public async Task Tick()
     {
         if (Modal.GameRunning) return;
+        // the list too (the service keeps it until it changes, at most 5 minutes): an event's mission leaves a page that stays open
+        // the PC's clock decides only when the list cannot be read: the server's answer is right, the clock may not be
+        var next = await Service.ItemsAsync() ?? data!.Without((Clock ?? TimeProvider.System).GetUtcNow());
+        if (next != data)
+        {
+            data = next;
+            if (hovered is not null) hovered = data.Groups.FirstOrDefault(g => g.Key == hovered.Key);
+            hidden.RemoveWhere(id => data.Packs.All(p => p.Id != id));  // a pack that left is not a hidden one any more
+            Recalc();  // before the reads below: a render meanwhile needs the new missions' states
+        }
         await ReadPlayer();
         StateHasChanged();
     }

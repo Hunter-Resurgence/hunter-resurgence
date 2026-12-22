@@ -86,8 +86,17 @@ public sealed partial class State
         ["x"] = (long)x, ["z"] = (long)z, ["interest_x"] = (long)x, ["interest_z"] = (long)z, ["interest_time"] = males + females > 0 ? InterestSeconds : 0, ["wounded_state"] = 0, ["texture_id"] = coat, ["active"] = 1,
     };
 
-    /// <summary>Add to the reply of a hunt in `reserve` (the catalogue's number) a `spawn` entry for each named animal of an open objective of the account's active missions there. An objective
-    /// is open when it is not finished and, when ordered, every one before it is. The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
+    /// <summary>The animals the server places for the open objectives of an active mission that has `done`: an objective is open when it is not finished and, when ordered, every one before it is.</summary>
+    IEnumerable<(NamedAnimal Animal, long Population)> OpenNamedAnimals(MissionDef m, List<long> done)
+    {
+        for (var i = 0; i < m.Objectives.Length; i++)
+            if (m.Objectives[i] is var o && !done.Contains(o.Id) && !(o.Rule.Ordered && Before(m, i).Any(p => !done.Contains(p.Id)))
+                && NamedAnimalOf(o.Rule) is { } animal && namedPopulations.TryGetValue(animal, out var population))
+                yield return (animal, population);
+    }
+
+    /// <summary>Add to the reply of a hunt in `reserve` (the catalogue's number) a `spawn` entry for each named animal of an open objective of the account's active missions there
+    /// (<see cref="OpenNamedAnimals"/>). The entry is a new population of the reserve (its id is the objective's, <see cref="PlaceNamedAnimals"/>) of one
     /// animal after the client's dummy record 0 (it never applies that one); its species must live on the reserve (its population row names the density map the client loads), and
     /// not be unlicensed (2). Nothing is added, and the reply stays as it was, when there is none.</summary>
     void AddNamedAnimals(long account, long reserve, JsonObject reply)
@@ -100,10 +109,7 @@ public sealed partial class State
         var wanted = new SortedSet<long>();
         foreach (var (id, (state, done)) in missionRows)
             if (state == 2 && missions.TryGetValue(id, out var m))
-                for (var i = 0; i < m.Objectives.Length; i++)
-                    if (m.Objectives[i] is var o && !done.Contains(o.Id) && !(o.Rule.Ordered && Before(m, i).Any(p => !done.Contains(p.Id)))
-                        && NamedAnimalOf(o.Rule) is { } animal && namedPopulations.TryGetValue(animal, out var population))
-                        wanted.Add(population);
+                wanted.UnionWith(OpenNamedAnimals(m, done).Select(a => a.Population));
         List<JsonObject> entries = [];
         foreach (var (animal, population) in namedPopulations.Where(p => wanted.Contains(p.Value) && p.Key.Reserve == reserve).OrderBy(p => p.Value))
         {

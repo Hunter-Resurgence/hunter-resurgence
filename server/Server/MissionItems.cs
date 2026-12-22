@@ -1,4 +1,4 @@
-// The items the regular missions ask for and the ammunition each animal permits, as the website's and the launcher's "Mission items" and "Permitted ammunition" pages read them
+// The items the missions ask for and the ammunition each animal permits, as the website's and the launcher's "Mission items" and "Permitted ammunition" pages read them
 // (GET /catalog/mission-items, GET /catalog/permitted-ammo). Both come from what the server already holds: the objectives' rules, the store and the ammunition rule. docs/server.md, "Mission items".
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -78,8 +78,8 @@ public sealed partial class State
         (r.Tests ?? []).Where(t => t.Check == Check.Reserve).SelectMany(t => t.Ids!).Concat(r.Zone?.Reserves ?? []).Distinct()
             .Select(i => reserves.GetValueOrDefault(i)).Where(n => !string.IsNullOrEmpty(n)).Select(n => n!).Order(StringComparer.Ordinal);
 
-    /// <summary>The regular missions with what each asks for (GET /catalog/mission-items): `packs` (`[{id, title, missions: [ids]}]`, the mission packs in the catalogue's order, their missions in the pack's order), `missions` (`[{id, title, gms, ems, reserves: [names],
-    /// objectives: [{id, title, reserves: [names], species, needs: [{kind, ids}]}]}]`, every catalogue mission but an event's own, with its objectives; `needs` is empty for an objective that names no item) and `items` (`[{id, name, variant, kind, ems, gms,
+    /// <summary>The regular missions, and a running event's own, with what each asks for (GET /catalog/mission-items): `packs` (`[{id, title, missions: [ids]}]`, the mission packs in the catalogue's order, their missions in the pack's order), `missions` (`[{id, title, gms, ems, reserves: [names],
+    /// objectives: [{id, title, reserves: [names], species, needs: [{kind, ids}]}]}]`, every catalogue mission with its objectives (an event's own only while that event runs, in a pack of its own when the catalogue puts it in none, and with `until`, the event's end); `needs` is empty for an objective that names no item) and `items` (`[{id, name, variant, kind, ems, gms,
     /// buyable, unlimited}]`, every item a need lists, with today's prices as the store's list shows them). `gms` and `ems` of a mission are what it pays; `reserves` the names of the reserves it lists; `unlimited` is an ammunition
     /// `unlimited_ammo` makes every player's. Titles are in the language `lang` names (<see cref="MissionTexts"/>), the rules never read them. Null when the catalogue has no missions.</summary>
     public JsonObject? WebMissionItems(string? lang = null)
@@ -89,8 +89,20 @@ public sealed partial class State
         lang = MissionTexts.Code(lang);
         var kinds = new SortedDictionary<long, string>();
         var list = new JsonArray();
-        foreach (var m in missions.Values.OrderBy(m => m.Id).Where(m => EventOfMission(m.Id) is null))
-            list.Add(new JsonObject
+        var running = Seasonal is { } s && s.Running(Clock()) ? s : null;
+        var eventMissions = new List<MissionDef>();
+        // the running event's own missions, by its list: another event may name them too
+        var own = running is null ? [] : Ids(facts.EventOf(running.Name)?["missions"]).ToHashSet();
+        foreach (var m in missions.Values.OrderBy(m => m.Id))
+        {
+            var ofEvent = EventOfMission(m.Id) is not null;
+            if (ofEvent)
+            {
+                if (!own.Contains(m.Id))
+                    continue;
+                eventMissions.Add(m);
+            }
+            var entry = new JsonObject
             {
                 ["id"] = m.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.title", m.Title), ["gms"] = m.Gm, ["ems"] = m.Em,
                 ["reserves"] = new JsonArray([.. (m.Reserves ?? []).Select(r => reserves.GetValueOrDefault(r)).Where(n => !string.IsNullOrEmpty(n)).Distinct().Select(n => (JsonNode?)n)]),
@@ -99,22 +111,33 @@ public sealed partial class State
                     ["id"] = o.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.o{o.Id}", o.Title),
                     ["reserves"] = new JsonArray([.. ObjectiveReserves(o.Rule).Select(n => (JsonNode?)n)]),
                     ["species"] = o.Rule.Species is { } sp && species.ContainsKey(sp) ? SpeciesName(sp) : null,
-                    ["needs"] = new JsonArray([.. Needs(o.Rule, EventOfMission(m.Id)).Select(n =>
+                    ["needs"] = new JsonArray([.. Needs(o.Rule, ofEvent ? running!.Name : null).Select(n =>
                     {
                         foreach (var id in n.Ids)
                             kinds[id] = n.Kind;
                         return (JsonNode?)new JsonObject { ["kind"] = n.Kind, ["ids"] = new JsonArray([.. n.Ids.Select(i => (JsonNode?)i)]) };
                     })]),
                 })]),
-            });
+            };
+            if (ofEvent)
+                entry["until"] = RewardEvents.Iso(running!.End.ToUnixTimeSeconds());  // a page left open drops the mission then
+            list.Add((JsonNode)entry);
+        }
         var shown = list.Select(m => (long)m!["id"]!).ToHashSet();
         var packs = new JsonArray([.. Arr(G(application, "mission_groups", null)).OfType<JsonObject>().Where(g => TryKey(g["id"], out _)).Select(g => (JsonNode?)new JsonObject
         {
             ["id"] = Py.L(g["id"]), ["title"] = Texts.Text(lang, $"g{Py.L(g["id"])}.title", Py.Str(G(g, "title", ""))),
             ["missions"] = new JsonArray([.. Ids(g["missions"]).Where(shown.Contains).Select(i => (JsonNode?)i)]),
         }).Where(g => g!["missions"]!.AsArray().Count > 0)]);
+        // the pages list missions by their pack: an event's mission the catalogue puts in none gets one, named like it, with an id no catalogue pack has
+        foreach (var m in eventMissions)
+            if (!packs.Any(p => p!["missions"]!.AsArray().Any(i => (long)i! == m.Id)))
+                packs.Add((JsonNode)new JsonObject { ["id"] = -m.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.title", m.Title), ["missions"] = new JsonArray((JsonNode)m.Id) });
         var now = Clock();
-        var until = kinds.Keys.SelectMany(i => new[] { "price", "silver_price" }.Select(k => SaleOn(items[i], k, now)?.Until)).Where(u => u is not null).Min();
+        var ends = kinds.Keys.SelectMany(i => new[] { "price", "silver_price" }.Select(k => SaleOn(items[i], k, now)?.Until)).Where(u => u is not null).ToList();
+        if (eventMissions.Count > 0)
+            ends.Add(running!.End.ToUnixTimeSeconds());  // the event's mission leaves the list then
+        var until = ends.Min();
         return new JsonObject
         {
             ["packs"] = packs,

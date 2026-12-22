@@ -233,6 +233,20 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["ammo:52"], Needs(state.WebMissionItems()!, 1));
     }
 
+    /// <summary>A mission of an event on an animal the event possesses is judged with the event's list: the silver slug stays and the normal one goes; a regular mission the other way round (#2095).</summary>
+    [Fact]
+    public void TestAnEventsMissionKeepsTheAmmunitionTheEventsAnimalsPermit()
+    {
+        state = New("silver.db", WithPacks(Catalogue([SlugTitles[2], SlugTitles[2]])), permitted: [430], listed: [430], items: [.. Extra, .. WeaponItems, .. SlugItems],
+            facts: Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [2], "items": [], "creatures": [], "ethical": {"ammo": [433], "species": [1]}}}}"""));
+        state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
+        state.Clock = () => EventStart.ToUnixTimeSeconds();
+        var page = state.WebMissionItems()!;
+
+        Assert.Equal(["weapon:424", "ammo:430"], Needs(page, 1));
+        Assert.Equal(["weapon:424", "ammo:433"], Needs(page, 2));
+    }
+
     [Fact]
     public async Task TestTheSignedInPlayerGetsTheFilteredAmmunition()
     {
@@ -244,6 +258,78 @@ public class MissionItemsTests : MissionTestBase
 
         Assert.Equal(200, reply.Status);
         Assert.Equal(["weapon:424", "ammo:430"], Needs(JsonNode.Parse(reply.Body)!, 1));
+    }
+
+    static readonly DateTimeOffset EventStart = new(2031, 3, 10, 0, 0, 0, TimeSpan.Zero);
+
+    // missions 3 (in no pack) and 4 (in "Other Pack") are the event's own; it runs for ten days
+    void EventState(string file, long sinceStart)
+    {
+        Page(file, Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [3, 4], "items": [], "creatures": [], "ethical": {"ammo": [52], "species": [1]}}}}"""));
+        state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
+        state.Clock = () => EventStart.ToUnixTimeSeconds() + sinceStart;
+    }
+
+    static string[] Packs(JsonNode page) => [.. page["packs"]!.AsArray().Select(p => $"{p!["id"]} {p["title"]}:{string.Join(",", p["missions"]!.AsArray().Select(i => (long)i!))}")];
+
+    /// <summary>An event's own missions are listed while its window is open (#2099), one in no catalogue pack in a pack of its own, and the reply ends with the window.</summary>
+    [Fact]
+    public void TestAnEventsMissionIsListedWhileTheEventRuns()
+    {
+        EventState("open.db", 3600);
+        var page = state.WebMissionItems()!;
+
+        Assert.Equal(["sight:80"], Needs(page, 3));
+        Assert.Equal(["weapon:50", "ammo:52"], Needs(page, 4));
+        Assert.Equal(["10 Test Pack:1,2,5", "11 Other Pack:7,4,6", "-3 Harvest a Test Deer using a rifle mounted with a Test Dot sight:3"], Packs(page));
+        Assert.Equal("2031-03-20T00:00:00Z", (string?)page["until"]);
+        Assert.Equal([3L, 4], page["missions"]!.AsArray().Where(m => (string?)m!["until"] == "2031-03-20T00:00:00Z").Select(m => (long)m!["id"]!));
+    }
+
+    /// <summary>A mission an earlier event named too is listed while the later one runs.</summary>
+    [Fact]
+    public void TestARunningEventListsAMissionAnotherEventNamesToo()
+    {
+        Page("reused.db", Facts.Parse("""{"format": 1, "events": {"past": {"title": "Past", "missions": [3], "items": []}, "season": {"title": "Season", "missions": [3, 4], "items": []}}}"""));
+        state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
+        state.Clock = () => EventStart.ToUnixTimeSeconds();
+
+        Assert.Equal([1L, 2, 3, 4, 5, 6, 7, 8, 9], state.WebMissionItems()!["missions"]!.AsArray().Select(m => (long)m!["id"]!));
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(10 * 86400)]
+    public void TestAnEventsMissionIsGoneOutsideItsWindow(long sinceStart)
+    {
+        EventState("closed.db", sinceStart);
+        var page = state.WebMissionItems()!;
+
+        Assert.DoesNotContain(page["missions"]!.AsArray(), m => (long)m!["id"]! is 3 or 4);
+        Assert.Equal(["10 Test Pack:1,2,5", "11 Other Pack:7,6"], Packs(page));
+        Assert.Null(page["until"]);
+    }
+
+    [Fact]
+    public async Task TestTheSignedInPlayerGetsTheEventsMissionOnlyWhileItRuns()
+    {
+        EventState("event-http.db", 3600);
+        var cfg = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+        await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp);
+        var cookie = $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}";
+        async Task<long[]> Listed()
+        {
+            var reply = await server.SendAsync("GET", "web.test", "/catalog/mission-items", [("Cookie", cookie)]);
+            Assert.Equal(200, reply.Status);
+            return [.. JsonNode.Parse(reply.Body)!["missions"]!.AsArray().Select(m => (long)m!["id"]!)];
+        }
+
+        var during = await Listed();
+        state.Clock = () => EventStart.ToUnixTimeSeconds() + 10 * 86400;
+        var after = await Listed();
+
+        Assert.Equal([1L, 2, 3, 4, 5, 6, 7, 8, 9], during);
+        Assert.Equal([1L, 2, 5, 6, 7, 8, 9], after);
     }
 
     [Fact]

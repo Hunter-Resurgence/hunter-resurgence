@@ -642,7 +642,7 @@ public sealed partial class State
                 if (TryKey(dependencies[i], out _) && Beginner.Contains(Py.L(dependencies[i])))
                     dependencies.RemoveAt(i);
         Texts.Apply(reply, lang);  // the missions' texts in the game's language
-        ItemTexts.Apply(reply, lang);  // and the items' and bundles'
+        ItemTexts.Apply(reply, lang);  // and the items' and bundles', and the species', reserves' and places' names
         ShowMissionBonus(reply["missions"]);  // the gm$ and em$ of a mission under a running mission reward bonus
         return Py.DumpBytes(reply);
     }

@@ -165,6 +165,107 @@ public class NamedAnimalTests : MissionTestBase
         Assert.Empty(Spawn(state.ConnectReply(ME)));  // finished: the animal is gone
     }
 
+    /// <summary>`placed` of each mission of the website's page, by id.</summary>
+    static string Placed(State s) => string.Join(" ", s.WebMissions(ME)!["missions"]!.AsArray().Select(m => $"{m!["id"]}:{string.Join(",", m["placed"]!.AsArray().Select(r => (string)r!))}"));
+
+    [Fact]
+    public void TestThePageNamesTheReserveOfAPlacedAnimalOnlyWhileItsObjectiveIsOpen()
+    {
+        // 1: an ordered objective whose animal waits for the first one; 2: no placed animal
+        var missions = "{\"missions\": [{\"id\": 1, \"title\": \"Two\", \"dependencies\": [], \"rewards\": [], \"species\": [1], \"reserves\": [2], \"objectives\": ["
+            + "{\"id\": 0, \"title\": \"Harvest a Test Deer\"}, {\"id\": 1, \"title\": \"Then harvest the \\\"Old Mossback\\\" by the lake (X: -1.200, Y: 3.400)\"}]}, "
+            + "{\"id\": 2, \"title\": \"Fox\", \"dependencies\": [], \"rewards\": [], \"objectives\": [{\"id\": 0, \"title\": \"Harvest a Test Fox\"}]}]}";
+        state = Make("page.db", missions);
+        Assert.Equal("1: 2:", Placed(state));  // not active
+        ActivateAll();
+        Assert.Equal("1: 2:", Placed(state));  // the first objective is open, the animal's waits: a hunt would place nothing
+        Hunt(state);
+        Hb(Shot(1));
+        Assert.Equal("1:Test Reserve 2:", Placed(state));
+        Hunt(state);
+        Hb(KillOf(2, population: 160));
+        Assert.Equal("1", Completed());
+        Assert.Equal("1: 2:", Placed(state));  // finished
+    }
+
+    [Fact]
+    public void TestThePageNamesTheReserveOfASpawnRulesAnimalsAndNoneWithTheSettingOff()
+    {
+        var missions = Catalogue([Pond], OnTest);
+        foreach (var on in new[] { true, false })
+        {
+            state = Make($"page-spawn-{on}.db", missions, on: on, rules: Rules(("1/0", Tracks)));
+            state.MissionCall(ME, "activate", "mission_id=1"u8.ToArray());
+            Assert.Equal(on ? "1:Test Reserve" : "1:", Placed(state));
+        }
+    }
+
+    /// <summary>A single-hunt mission of the two objectives, active, after a hunt with one `kill`.</summary>
+    void OneHunt(string db, string first, string second, JsonNode[] kill)
+    {
+        state = Make(db, "{\"missions\": [{\"id\": 1, \"title\": \"Two\", \"singleExpedition\": true, \"dependencies\": [], \"rewards\": [], \"species\": [1], \"reserves\": [2], \"objectives\": ["
+            + $"{{\"id\": 0, \"title\": \"{first}\"}}, {{\"id\": 1, \"title\": \"{second}\"}}]}}]}}");
+        ActivateAll();
+        Hunt(state);
+        Hb(kill);
+    }
+
+    [Fact]
+    public void TestThePageNamesTheReserveAgainAfterAHuntThatHarvestedThePlacedAnimalOfAnUnfinishedSingleHuntMission()
+    {
+        OneHunt("page-single.db", "Harvest the \\\"Old Mossback\\\" by the lake (X: -1.200, Y: 3.400)", "Harvest a Test Fox", KillOf(1, population: 160));
+        Assert.Equal("1:Test Reserve", Placed(state));  // the next launch forgets the harvest
+        Hunt(state);
+        Assert.Single(Spawn(state.ConnectReply(ME)));
+    }
+
+    [Fact]
+    public void TestThePageNamesNoReserveWhenASingleHuntMissionsNextHuntWaitsForTheFirstObjectiveAgain()
+    {
+        OneHunt("page-single-ordered.db", "Harvest a Test Deer", "Then harvest the \\\"Old Mossback\\\" by the lake (X: -1.200, Y: 3.400)", Shot(1));
+        Assert.Equal("1:", Placed(state));  // the next launch forgets the first objective
+        Hunt(state);
+        Assert.Empty(Spawn(state.ConnectReply(ME)));
+    }
+
+    static readonly JsonObject Cfg = new(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+
+    /// <summary>Sends a service's requests through the loopback server, whatever host they name.</summary>
+    sealed class Via(HttpClient server) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var copy = new HttpRequestMessage(request.Method, request.RequestUri) { Content = request.Content };
+            foreach (var h in request.Headers) copy.Headers.TryAddWithoutValidation(h.Key, h.Value);
+            return server.SendAsync(copy, ct);
+        }
+    }
+
+    [Fact]
+    public async Task TestTheLauncherReadsOverHttpWhereAnActiveMissionsAnimalIsUntilItIsHarvested()
+    {
+        state = Make("page-http.db", "{\"missions\": [{\"id\": 1, \"title\": \"Two\", \"dependencies\": [], \"rewards\": [], \"species\": [1], \"reserves\": [2], \"objectives\": ["
+            + "{\"id\": 0, \"title\": \"Harvest the \\\"Old Mossback\\\" by the lake (X: -1.200, Y: 3.400)\"}, {\"id\": 1, \"title\": \"Harvest a Test Fox\"}]}]}");
+        await using var server = await Loopback.StartAsync(new Replay.Game(Cfg, state, tmp), tmp);
+        var browser = new Resurgence.Services.ServerCookie { Value = state.Store.CreateWebSession(ME, TimeSpan.FromHours(1)), Host = "web.test" };
+        var service = new Resurgence.Services.ServerMissionsService(new HttpClient(new Via(server.Http)) { BaseAddress = new Uri("http://web.test/") }, browser,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<Resurgence.Services.ServerMissionsService>.Instance);
+
+        async Task<(string State, string Placed)> Read()
+        {
+            var m = Assert.Single((await service.RegularAsync()).Missions);
+            return (m.State, string.Join(",", m.Placed!));
+        }
+
+        Assert.Equal(("available", ""), await Read());
+        Assert.True((await service.ActivateAsync(1)).Ok);
+        Assert.Equal(("active", "Test Reserve"), await Read());
+        Hunt(state);
+        Assert.Single(Spawn(state.ConnectReply(ME)));  // where the line says, when the hunt starts
+        Hb(KillOf(1, population: 160));
+        Assert.Equal(("active", ""), await Read());  // its objective is finished, the mission is not
+    }
+
     [Fact]
     public void TestObjectivesNamingTheSameAnimalShareItsPopulationAndAnotherPlaceTakesTheNextOne()
     {

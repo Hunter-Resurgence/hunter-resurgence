@@ -1,7 +1,8 @@
 namespace Resurgence.Services;
 
 /// <param name="State">active, available, completed or locked</param>
-public sealed record Mission(int Id, string Name, string State, string Description, IReadOnlyList<MissionObjective> Objectives, string Reward, string Reserve, string Species, string Weapon, IReadOnlyList<string>? Needs = null);
+/// <param name="Placed">The reserves where an animal of an open objective appears when a hunt starts; null or empty for a mission with none, or one that is not active.</param>
+public sealed record Mission(int Id, string Name, string State, string Description, IReadOnlyList<MissionObjective> Objectives, string Reward, string Reserve, string Species, string Weapon, IReadOnlyList<string>? Needs = null, IReadOnlyList<string>? Placed = null);
 
 /// <param name="Weapons">The weapons that count for an objective that names one, one name per weapon (finishes grouped under it); null or empty for an objective that names none.</param>
 public sealed record MissionObjective(string Title, bool Done, IReadOnlyList<string>? Weapons = null);
@@ -9,7 +10,8 @@ public sealed record MissionObjective(string Title, bool Done, IReadOnlyList<str
 /// <param name="Missions">The missions of the pack, shown when its row is opened.</param>
 public sealed record MissionPack(int Id, string Name, int Done, int Total, bool Favourite, string Description, IReadOnlyList<Mission> Missions);
 
-public sealed record RegularMissions(IReadOnlyList<Mission> Missions, IReadOnlyList<MissionPack> Packs, int Completed, int Total, int PacksDone, int PacksTotal, bool Auto, bool OnlyFavourite, bool HideCompletedFavourite);
+/// <param name="DoneUnpacked">The completed missions that are in no pack (an event's own): the Mission items page counts them as done.</param>
+public sealed record RegularMissions(IReadOnlyList<Mission> Missions, IReadOnlyList<MissionPack> Packs, int Completed, int Total, int PacksDone, int PacksTotal, bool Auto, bool OnlyFavourite, bool HideCompletedFavourite, IReadOnlyList<Mission>? DoneUnpacked = null);
 
 /// <param name="Number">The streak day (Day 9), not the place in the seven-day calendar.</param>
 /// <param name="Protected">The streak's protection carried this day over: it was missed, pays nothing and is not counted.</param>
