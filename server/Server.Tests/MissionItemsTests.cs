@@ -179,7 +179,7 @@ public class MissionItemsTests : MissionTestBase
     // missions 3 (in no pack) and 4 (in "Other Pack") are the event's own; it runs for ten days
     void EventState(string file, long sinceStart)
     {
-        Page(file, Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [3, 4], "items": [], "creatures": []}}}"""));
+        Page(file, Facts.Parse("""{"format": 1, "events": {"season": {"title": "Season", "missions": [3, 4], "items": [], "creatures": [], "ethical": {"ammo": [52], "species": [1]}}}}"""));
         state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
         state.Clock = () => EventStart.ToUnixTimeSeconds() + sinceStart;
     }
