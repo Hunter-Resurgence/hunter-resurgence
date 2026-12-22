@@ -183,6 +183,39 @@ public class LodgeTests : StateTestBase, IAsyncLifetime
         Assert.Equal(200, (await Read(V2, $"/game/user/{OWNER}/lodges/3", viewer))["animal_slots"]!.AsArray().Count);
     }
 
+    [Theory]  // #1913: lodge 3 holds trophy 21 and weapon 5, lodge 4 trophy 30 and weapon 6, both weapon 9; 40 and 7 are in no lodge
+    [InlineData("""[{"slot_id": 0, "trophy_id": 21}]""", """[{"slot_id": 500, "weapon_id": 5}]""", false)]   // lodge 3's trophies and weapons
+    [InlineData(null, """[{"slot_id": 500, "weapon_id": 5}, {"slot_id": 501, "weapon_id": 9}]""", false)]   // weapons only
+    [InlineData("""[{"slot_id": 0, "trophy_id": 30}, {"slot_id": 1, "trophy_id": 21}]""", """[{"slot_id": 500, "weapon_id": 6}]""", false)]   // mixed
+    [InlineData("""[{"slot_id": 0, "trophy_id": 30, "pose_id": 7}, {"slot_id": 1, "trophy_id": 40}]""", """[{"slot_id": 500, "weapon_id": 6, "rotation": 2}, {"slot_id": 501, "weapon_id": 9}, {"slot_id": 502, "weapon_id": 7}]""", true)]   // its own, shared and unplaced items
+    [InlineData(null, null, true)]   // nothing in the save
+    public async Task TestAGameSaveOfAnotherLodgesContentsStoresNothing(string? animals, string? weapons, bool stored)
+    {
+        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/3", owner, """{"animal_slots": [{"slot_id": 0, "trophy_id": 21}], "weapon_slots": [{"slot_id": 500, "weapon_id": 5}, {"slot_id": 501, "weapon_id": 9}]}""", Json));
+        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/4", owner, """{"animal_slots": [{"slot_id": 0, "trophy_id": 30}], "weapon_slots": [{"slot_id": 500, "weapon_id": 6}, {"slot_id": 501, "weapon_id": 9}]}""", Json));
+        var before = (await Read(V2, $"/game/user/{OWNER}/lodges/4", viewer)).ToJsonString();
+        var body = new JsonObject { ["name"] = "x" };
+        if (animals is not null) body["animal_slots"] = JsonNode.Parse(animals);
+        if (weapons is not null) body["weapon_slots"] = JsonNode.Parse(weapons);
+        Assert.Equal((200, ""), await Call("POST", "api.test", "/v1/game/user/lodges/4", owner, body.ToJsonString(), Json));
+        var after = await Read(V2, $"/game/user/{OWNER}/lodges/4", viewer);
+        if (!stored || animals is null) Assert.Equal(before, after.ToJsonString());
+        else Eq("[7, 2, 2, 3]", T(after["animal_slots"]![0]!["pose_id"], after["weapon_slots"]![0]!["rotation"], after["animal_slots"]!.AsArray().Count, after["weapon_slots"]!.AsArray().Count));
+    }
+
+    [Fact]
+    public async Task TestAGameSaveFollowsAnEditorsMoveAndARefusedOneIsLogged()
+    {
+        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/3", owner, """{"animal_slots": [{"slot_id": 0, "trophy_id": 21}]}""", Json));
+        var line = ConsoleText(() => Assert.Equal(200, state.SaveLodgeOfGame(OWNER, 4, """{"animal_slots": [{"slot_id": 0, "trophy_id": 21}], "weapon_slots": [{"slot_id": 500, "weapon_id": 5}]}"""u8.ToArray())));
+        Assert.Equal($"lodges: account {OWNER} lodge 4 game save ignored (2 slot(s)): it holds what lodge 3 stores", line.Trim());
+        // moved in the editor: the trophy is lodge 4's now
+        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/3", owner, """{"animal_slots": []}""", Json));
+        Assert.Equal((200, ""), await Call("PUT", V2, "/game/user/lodges/4", owner, """{"animal_slots": [{"slot_id": 0, "trophy_id": 21}]}""", Json));
+        Assert.Equal((200, ""), await Call("POST", "api.test", "/v1/game/user/lodges/4", owner, """{"animal_slots": [{"slot_id": 0, "trophy_id": 21, "pose_id": 3}]}""", Json));
+        Assert.Equal(3, (int)(await Read(V2, $"/game/user/{OWNER}/lodges/4", viewer))["animal_slots"]![0]!["pose_id"]!);
+    }
+
     [Fact]
     public async Task TestAGameSaveFindsAStoredSlotWhoseIdsAreText()  // a lodge restored before #1091 can store `"7"` where the game sends 7
     {

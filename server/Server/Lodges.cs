@@ -697,6 +697,30 @@ public sealed partial class State
         })]),
     };
 
+    /// <summary>The trophies (by id) and weapons (by item type) in a lodge's slots; 0 and what is no id are an empty slot.</summary>
+    static IEnumerable<(string Key, long Id)> Held(Func<string, JsonNode?> lodge) =>
+        from kind in new[] { (Slots: "animal_slots", Item: "trophy_id"), (Slots: "weapon_slots", Item: "weapon_id") }
+        from slot in (lodge(kind.Slots) as JsonArray)?.OfType<JsonObject>() ?? []
+        let id = IdOf(slot[kind.Item])
+        where id > 0
+        select (kind.Item, id.Value);
+
+    /// <summary>The account's other lodges whose contents the sent slots hold, empty when none: a sent slot has a trophy or weapon that such a lodge stores and lodge <paramref name="id"/> does not.
+    /// An item stored in this lodge or in none never counts.</summary>
+    static long[] OtherLodgesOf(Db con, long id, List<(string Key, JsonNode? Value)> edits)
+    {
+        var sent = Held(key => edits.Find(e => e.Key == key).Value).ToHashSet();
+        if (sent.Count == 0) return [];
+        var elsewhere = new List<(long Lodge, (string, long) Item)>();
+        foreach (var r in con.Rows("SELECT CAST(id AS INTEGER), node FROM lodges WHERE account_id = $a AND source IN (?, ?)", LodgeList, LodgeOne))
+            if (JsonNode.Parse((string)r[1]) is JsonObject node)
+            {
+                if ((long)r[0] == id) sent.ExceptWith(Held(key => node[key]));
+                else elsewhere.AddRange(Held(key => node[key]).Select(item => ((long)r[0], item)));
+            }
+        return [.. elsewhere.Where(e => sent.Contains(e.Item)).Select(e => e.Lodge).Distinct().Order()];
+    }
+
     /// <summary>`PUT lodges/<id>`: the slots (and name) of the account's lodge. 200; 400 for a body that is not as sent; 404 for a lodge the account has not.</summary>
     public int SaveLodge(long account, long id, byte[] body) => EditLodge(account, id, body, SlotFields);
 
@@ -704,7 +728,8 @@ public sealed partial class State
     /// something), and the game web host's rewrite (<see cref="NewBuild.Rewrite"/>) hands it over as a form: each key a field, an array its JSON text. Only the slots are stored, as <see cref="SaveLodge"/> stores them: they carry
     /// the pose and rotation the player set in the lodge, which only the game knows (the editor sends the pose it loaded, and 0 for a trophy it places). `name` and `style_id` are what the game read when it loaded the lodge,
     /// so taking them would undo a rename or a style saved since (#604). A body with no slots changes nothing. The game sends only the items it managed to build (none for a trophy it has no details or model for),
-    /// and inside a lodge it can neither remove nor move one: the slots it sends update the stored slots of the same `slot_id` (<see cref="Merge"/>) and the others stay; removing and moving are the editor's `PUT`. Statuses as <see cref="SaveLodge"/>.</summary>
+    /// and inside a lodge it can neither remove nor move one: the slots it sends update the stored slots of the same `slot_id` (<see cref="Merge"/>) and the others stay; removing and moving are the editor's `PUT`.
+    /// A save that is another lodge's contents (<see cref="OtherLodgesOf"/>) is answered 200 and stores nothing. Statuses as <see cref="SaveLodge"/>.</summary>
     public int SaveLodgeOfGame(long account, long id, byte[] body)
     {
         var text = Encoding.UTF8.GetString(body).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
@@ -746,6 +771,11 @@ public sealed partial class State
         con.Begin();
         StoreMounted(con, account);  // before the slots are rewritten
         var rows = con.Rows("SELECT n, node FROM lodges WHERE account_id = $a AND source IN (?, ?) AND id = ?", LodgeList, LodgeOne, id.ToString());
+        if (keep && rows.Count > 0 && OtherLodgesOf(con, id, edits) is { Length: > 0 } others)  // the game can save the lodge it stands in under the id of the one chosen at the door (#1913)
+        {
+            Console.WriteLine($"lodges: account {account} lodge {id} game save ignored ({edits.Sum(e => (e.Value as JsonArray)?.Count ?? 0)} slot(s)): it holds what lodge {string.Join(", ", others)} stores");
+            return 200;  // the game does not read the answer; the transaction is dropped, nothing is stored
+        }
         var engine = rows.Select(r => (JsonNode.Parse((string)r[1]) as JsonObject)?["lodge_engine_id"]).FirstOrDefault(Py.IsNum);  // either row names the layout
         foreach (var r in rows)
             if (JsonNode.Parse((string)r[1]) is JsonObject node)
