@@ -76,6 +76,38 @@ mod tests {
         assert_eq!([0x90], known.now[target..]);
     }
 
+    /// Runs the new instructions on a random state and a divisor and gives `edx`, the index picked. `edx` starts with a value that is not the result, as in the game.
+    fn pick(code: &[u8], state: u32, ecx: i32) -> i32 {
+        let (mut eax, mut edx, mut at) = (state, 0x1234_5678_u32, 0);
+        while at < code.len() {
+            at += match code[at..] {
+                [0xD1, 0xE0, ..] => {
+                    eax <<= 1;
+                    2
+                }
+                [0xC1, 0xE8, n, ..] => {
+                    eax >>= n;
+                    3
+                }
+                [0x99, ..] => {
+                    edx = ((eax as i32) >> 31) as u32;
+                    1
+                }
+                [0xE3, over, ..] => 2 + if ecx == 0 { usize::from(over) } else { 0 },
+                [0xF7, 0xF9, ..] => {
+                    let dividend = (u64::from(edx) << 32 | u64::from(eax)) as i64;
+                    let quotient = dividend / i64::from(ecx);
+                    assert!(i32::try_from(quotient).is_ok(), "the division faults");
+                    (eax, edx) = (quotient as u32, (dividend % i64::from(ecx)) as u32);
+                    2
+                }
+                [0x90, ..] => 1,
+                _ => panic!("unknown instruction at {at}"),
+            };
+        }
+        edx as i32
+    }
+
     #[test]
     fn on_the_expected_bytes_only_the_one_write_changes() {
         let known = MigrationSpot::KNOWN;
