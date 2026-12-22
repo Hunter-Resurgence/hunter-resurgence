@@ -207,7 +207,7 @@ jobs:
             and ($b | has("network_mode") | not)
             and $b.cap_drop == ["ALL"]
             and $b.security_opt == ["no-new-privileges:true"]
-            and ($b.entrypoint[2] | gsub("\\$\\$"; "$")) == "prune() { for p in pre post; do ls -dt /backups/$p-*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf; done; }; while true; do dotnet server.dll backup /backups 7 --offsite; case $? in 0) prune ;; 1) dotnet server.dll backup /backups 7 && prune || echo backup failed ;; 2) prune; echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"
+            and ($b.entrypoint[2] | gsub("\\$\\$"; "$")) == "prune() { for p in pre post; do rmdir /backups/$p-*/ 2>/dev/null; ls -dt /backups/$p-*/ 2>/dev/null | tail -n +4 | xargs -r rm -rf; done; }; while true; do dotnet server.dll backup /backups 7 --offsite; case $? in 0) prune ;; 1) if dotnet server.dll backup /backups 7; then prune; else echo backup failed; fi ;; 2) prune; echo backup failed ;; *) echo backup failed ;; esac; sleep 86400; done"
             and ([.services[] | select((.networks // {}) | has("egress"))] | length) == 1
             and (.networks.egress.internal // false) == false
             and (.networks.egress.ipam.config // []) == []
