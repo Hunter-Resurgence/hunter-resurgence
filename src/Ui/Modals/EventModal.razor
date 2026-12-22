@@ -474,7 +474,7 @@
     RenderFragment NextMission(EventMission m) => @<section class="card upnext" aria-labelledby="event-next">
         @{ var finished = m.Mission.State == "completed"; var open = m.Mission.Objectives.Where(o => !o.Done).Take(2).ToList(); }
         <h2 id="event-next">@L["Events.MissionNo", m.Mission.Id]</h2>
-        <h3>@m.Mission.Name @if (finished) { <span class="state done">@L["Mis.Completed"]</span> }</h3>
+        <h3>@m.Mission.Name@if (finished) { @(" ")<span class="state done">@L["Mis.Completed"]</span> }</h3>
         <p class="mut">@L["Events.Of", m.Done, m.Mission.Objectives.Count] @L["Mis.Objectives"].Value.ToLowerInvariant()</p>
         <div class="bar mini" role="progressbar" aria-label="@m.Mission.Name" aria-valuenow="@(100 * m.Done / Math.Max(m.Mission.Objectives.Count, 1))" aria-valuemin="0" aria-valuemax="100"><i style="width:@(100 * m.Done / Math.Max(m.Mission.Objectives.Count, 1))%"></i></div>
         @if (!finished && open.Count > 0)
@@ -582,7 +582,7 @@
                         @if (trophy?.Slot is { } slot) { <AssetSlot Name="@slot" Width="96" Height="96" Alt="" /> }
                         <div>
                             <p class="kicker">@L["Events.MissionNo", m.Mission.Id]</p>
-                            <h3>@m.Mission.Name @if (finished || m.Mission.State == "active") { <span class="state @(finished ? "done" : "")">@L[finished ? "Mis.Completed" : "Mis.ActiveRibbon"]</span> }</h3>
+                            <h3>@m.Mission.Name@if (finished || m.Mission.State == "active") { @(" ")<span class="state @(finished ? "done" : "")">@L[finished ? "Mis.Completed" : "Mis.ActiveRibbon"]</span> }</h3>
                             <p class="mut"><span class="count">@m.Done / @count</span></p>
                         </div>
                     </div>

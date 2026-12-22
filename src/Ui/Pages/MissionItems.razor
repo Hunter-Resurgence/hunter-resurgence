@@ -349,7 +349,7 @@ else
     // one need: the items of which one is needed, by name, each marked when owned
     RenderFragment NeedText(Need n) => @<span>@foreach (var (g, i) in data!.GroupsOf(n).Select((g, i) => (g, i)))
     {
-        @if (i > 0) { <text> @L["MI.Or"] </text> }
+        @if (i > 0) { @($" {L["MI.Or"]} ") }  @* one expression: Razor drops the spaces around a word between elements *@
         <span>@g.Name</span>
         @if (Owned(g)) { <span class="mark"><Icon Name="check" /><span class="sr">@L["MI.Owned"]</span></span> }
     }</span>;
