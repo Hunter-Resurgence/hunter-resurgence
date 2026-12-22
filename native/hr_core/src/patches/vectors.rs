@@ -212,6 +212,43 @@ pub(super) fn applied(id: &str) -> FakeGame {
     game
 }
 
+/// A start that asks for everything reports every fix module of `mod.rs` by its name, so none drops out of `apply_all` unnoticed.
+#[test]
+fn every_fix_is_part_of_a_start() {
+    let case = cases(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests_data/vectors/full.json"
+    )))
+    .into_iter()
+    .find(|c| c.args["direct"].is_object() && c.result.is_none())
+    .expect("full: no direct start that is not refused");
+    let direct = &case.args["direct"];
+    let start = Start {
+        direct: Some(Direct {
+            canonical: direct["canonical"].as_str().expect("no canonical name"),
+            host: direct["host"].as_str().expect("no host"),
+        }),
+        frameless: true,
+        compression: true,
+        reporter_off: true,
+        dlls_clean: true,
+        content: Ok(None),
+        antler_colour: true,
+        no_day_end: true,
+    };
+    let mut reported = Vec::new();
+    assert!(apply_all(&mut game(&case), &start, &mut |id, _| {
+        reported.push(id)
+    }));
+    reported.sort_unstable();
+    let mut modules: Vec<&str> = include_str!("mod.rs")
+        .lines()
+        .filter_map(|l| l.strip_prefix("pub mod ")?.strip_suffix(';'))
+        .collect();
+    modules.sort_unstable();
+    assert_eq!(modules, reported);
+}
+
 /// Whole starts on one image that holds every fix's places: the same writes in the same order, and a refused host patch stops the start with its reason.
 #[test]
 fn full() {

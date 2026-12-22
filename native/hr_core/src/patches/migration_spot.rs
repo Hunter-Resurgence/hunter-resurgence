@@ -18,7 +18,7 @@ impl MigrationSpot {
             0xD1, 0xE0, 0xC1, 0xE8, 0x11, 0x99, 0xE3, 0x02, 0xF7, 0xF9, 0x90,
         ],
         // one block: the empty list leaves first, the divisor is the number of places - 1, the random state is stored, then the instructions replaced, the read of the list again, the pick with the result as index, and the next
-        // test of the divisor, which sets the flags anew
+        // test, which sets the flags anew
         checks: &[(
             2523419,
             "8B 8B 24 12 00 00 8B 83 28 12 00 00 3B C8 75 0C 32 C0 5F 5E 5D 5B 83 C4 14 C2 08 00 \
@@ -52,11 +52,16 @@ mod tests {
         (at as usize, expect(text, IMAGE))
     }
 
-    fn game() -> FakeGame {
+    fn game_at(image: u32) -> FakeGame {
         let mut memory = vec![0; 3_000_000];
-        let (at, bytes) = block();
-        memory[at..at + bytes.len()].copy_from_slice(&bytes);
-        FakeGame::new(IMAGE, memory)
+        let (at, text) = MigrationSpot::KNOWN.checks[0];
+        let bytes = expect(text, image);
+        memory[at as usize..][..bytes.len()].copy_from_slice(&bytes);
+        FakeGame::new(image, memory)
+    }
+
+    fn game() -> FakeGame {
+        game_at(IMAGE)
     }
 
     #[test]
@@ -140,13 +145,15 @@ mod tests {
     #[test]
     fn on_the_expected_bytes_only_the_one_write_changes() {
         let known = MigrationSpot::KNOWN;
-        let mut game = game();
-        let mut expected = game.memory.clone();
-        assert_eq!(Ok(()), known.apply(&mut game));
-        assert_eq!(vec![(IMAGE + known.site, known.now.to_vec())], game.writes);
-        let start = known.site as usize;
-        expected[start..start + known.now.len()].copy_from_slice(known.now);
-        assert_eq!(expected, game.memory);
+        for image in [IMAGE, 134217728] {
+            let mut game = game_at(image);
+            let mut expected = game.memory.clone();
+            assert_eq!(Ok(()), known.apply(&mut game));
+            assert_eq!(vec![(image + known.site, known.now.to_vec())], game.writes);
+            let start = known.site as usize;
+            expected[start..start + known.now.len()].copy_from_slice(known.now);
+            assert_eq!(expected, game.memory);
+        }
     }
 
     #[test]
