@@ -118,7 +118,7 @@ public static class AccountApi
                 if (Account(ctx) is not { } account) return Refuse(401, "signed_out", "Sign in first.");
                 var form = Py.ParseQs(await new StreamReader(ctx.Request.Body, Encoding.UTF8).ReadToEndAsync());
                 string One(string key) => form.TryGetValue(key, out var v) ? v[0] : "";
-                var o = claims.Claim(account, One("name"), One("old_name") == "1", One("confirm") == "overwrite", announce: true);
+                var o = claims.Claim(account, One("name"), One("old_name") == "1", One("confirm") == "overwrite", announce: true, website: Lang(ctx));
                 if (o.Kind != "review") Console.WriteLine($"claim of account {account}: {o.Kind}");
                 return Outcome(new(o.Status, o.Kind, o.Message));
             })
@@ -706,7 +706,7 @@ public static class AccountApi
                 catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { code = null; }
                 if (code is null) return Refuse(400, "invalid", "This needs a JSON body {\"code\": \"ABCD2345\"}.");
                 if (WriteLimited(state, account, State.Write.Reward) is { } limited) return limited;
-                var (status, recruiter, reward) = state.EnterReferralCode(account, code);
+                var (status, recruiter, reward) = state.EnterReferralCode(account, code, Lang(ctx));
                 return status == "ok"
                     ? Json(200, new JsonObject { ["status"] = "ok", ["recruiter"] = recruiter, ["reward"] = state.RewardJson(reward) })
                     : Json(409, new JsonObject { ["status"] = status });

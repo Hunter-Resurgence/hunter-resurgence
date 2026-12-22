@@ -1386,7 +1386,7 @@ public sealed partial class State
     /// no list. The one place every reader of a kill's ethics goes through.</summary>
     public (JsonObject Toast, string Message, Unethical Why)? AmmoCheck(JsonObject hit, JsonNode? sp, JsonNode? coat, HuntRule hunt) => AmmoCheck(hit, sp, coat, hunt, null);
 
-    /// <summary>As above, the toast in the language `lang` (the account's launch language; English without one); the inbox message stays English.</summary>
+    /// <summary>As above, the toast and the inbox message in the language `lang` (the account's launch language; English without one).</summary>
     (JsonObject Toast, string Message, Unethical Why)? AmmoCheck(JsonObject hit, JsonNode? sp, JsonNode? coat, HuntRule hunt, string? lang)
     {
         var (ev, basis, allowed) = Permitted(sp, coat, hunt);
@@ -1406,8 +1406,8 @@ public sealed partial class State
             ["colour"] = COLOUR, ["destination"] = MediaUrl("doc_64.jpg"), ["update"] = 3, ["timer"] = -1, ["type"] = 100,
         };
         // ponytail: one message template for every species
-        var names = string.Join(", ", allowed.Select(i => Lookup(items, i) is { } item ? Py.Str(G(item, "name", "")) : ""));
-        var message = $"Wrong ammunition for {name}. Permitted: {names}.";
+        var names = string.Join(", ", allowed.Select(i => Lookup(items, i) is JsonObject permitted ? Py.Str(ItemTexts.Name(lang, permitted) ?? "") : ""));
+        var message = InboxTexts.Say(lang, "ammo", SpeciesName(sp) is { } species ? ItemTexts.Species(lang, Py.L(sp), species) : name, names);
         return (toast, message, new(reason, Py.IsInt(hit["ammunition_id"]) ? Py.L(hit["ammunition_id"]) : null, basis));
     }
 

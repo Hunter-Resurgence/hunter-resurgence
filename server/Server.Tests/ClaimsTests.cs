@@ -794,6 +794,30 @@ public class ClaimsTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task TestTheClaimNoticeIsInTheGamesLanguageElseTheWebsitesElseEnglish()
+    {
+        var (web, webCookie) = SignedIn("web");  // never started the game: the website's language
+        await Call("POST", "/account/archive/claim?lang=de-DE", webCookie, "name=bravo&old_name=1");
+        Assert.Equal("Ihre Anfrage zu einem alten Profil wartet auf einen Betreiber. Bisher wurde nichts wiederhergestellt.", Assert.Single(Notices(web)));
+
+        var (played, playedCookie) = SignedIn("played");  // the game's language wins over the website's
+        state.NoteLanguage(played, "fr_FR");
+        await Call("POST", "/account/archive/claim?lang=de-DE", playedCookie, "name=bravo&old_name=1");
+        Assert.Equal("Votre demande d'ancien profil attend un op\u00E9rateur. Rien n'a encore \u00E9t\u00E9 restaur\u00E9.", Assert.Single(Notices(played)));
+
+        var (plain, plainCookie) = SignedIn("plain");
+        await Call("POST", "/account/archive/claim", plainCookie, "name=bravo&old_name=1");
+        Assert.Equal("Your claim of an old profile waits for an operator. Nothing was restored yet.", Assert.Single(Notices(plain)));
+
+        // fixed when sent: the old message stays, the next one is in the language of then; the operator's reason stays as typed
+        var claims = Make();
+        state.NoteLanguage(web, "fr_FR");
+        Assert.True(claims.Reject(claims.Waiting().Single(c => c.Account == web).Id, "not yours"));
+        Assert.StartsWith("Ihre Anfrage", Notices(web)[0]);
+        Assert.Equal("Votre demande d'ancien profil a \u00E9t\u00E9 rejet\u00E9e par l'op\u00E9rateur : not yours", Notices(web)[1]);
+    }
+
+    [Fact]
     public async Task TestTheEndpointsNeedASignInAndTheClaimNeedsOurOwnPage()
     {
         var (player, cookie) = SignedIn("player");

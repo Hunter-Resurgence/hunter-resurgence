@@ -594,13 +594,14 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         string? claimed = null;
         if (player is not null)  // restored or kept for review: the player's inbox says which
         {
-            var o = claims!.Claim(account, old, useOldName: takesOld, confirmOverwrite: true);
+            var website = GameTokens.FromAcceptLanguage(r.Header("Accept-Language"));  // a new account has launched nothing yet: the sign-up page's language
+            var o = claims!.Claim(account, old, useOldName: takesOld, confirmOverwrite: true, website: website);
             claimed = $"{Alerts.Handle(player.Handle)}, hunterscore {player.Hunterscore}";
             outcome = o.Kind == "restored" ? "claim restored" : o.Kind == "review" ? "claim waiting for review" : $"claim refused ({o.Kind})";
             if (o.Kind == "refused")  // any refused claim (the cooldown after a delete, an empty archive, an unreadable profile): the player's inbox says why
             {
                 using var con = Store.Open(account);
-                Uploads.Notify(con, o.Message);
+                Uploads.Notify(con, o.Inbox ?? (_ => o.Message), website);
             }
         }
         signupAlert?.Invoke(Alerts.Text("\U0001F195", "New account", null, ("handle", Alerts.Handle(Store.HandleOf(account)!)), ("account", account), ("steam", Alerts.Steam(steamId)),

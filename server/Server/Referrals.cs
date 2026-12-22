@@ -208,9 +208,9 @@ public sealed partial class State
 
     /// <summary>The player enters a code (POST /account/referral/code): `ok` with the recruiter's handle and the reward paid at once (null: none is set), or why not: `already`, `expired`, `unknown`, `own`
     /// or `banned` (the code's owner); a refusal is written to the log. His hunterscore and server playtime now are the start of what the qualification counts.</summary>
-    public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw)
+    public (string Status, string? Recruiter, Reward? Reward) EnterReferralCode(long account, string? raw, string? website = null)
     {
-        var result = Enter(account, raw);
+        var result = Enter(account, raw, website);
         if (result.Status != "ok") Console.WriteLine($"referral code refused: account {account}: {result.Status}, entered \"{Printable(raw)}\"");
         return result;
     }
@@ -218,7 +218,7 @@ public sealed partial class State
     /// <summary>The code as entered, for the log: control and line-break characters dropped, at most `max` (32) characters (it is user input).</summary>
     internal static string Printable(string? raw, int max = 32) => new((raw ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (UnicodeCategory.Format or UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)).Take(max).ToArray());
 
-    (string Status, string? Recruiter, Reward? Reward) Enter(long account, string? raw)
+    (string Status, string? Recruiter, Reward? Reward) Enter(long account, string? raw, string? website)
     {
         using var con = Con(account);
         con.Begin();
@@ -233,7 +233,7 @@ public sealed partial class State
                  account, owner, (long)Clock(), ScoreOf(con, account), (double)HuntSecondsHere(con), reward is null ? null : (long)Clock());  // a welcome reward is paid below: the entry is marked
         con.Exec("INSERT OR IGNORE INTO referral_steam (steam_id64, ts) SELECT steam_id64, ? FROM accounts WHERE id = ? AND steam_id64 IS NOT NULL", (long)Clock(), account);
         var paid = reward is null ? null : PayReferral(con, reward);
-        if (paid is not null) NotifyReferral(con, "Thank you for entering a referral code", paid);
+        if (paid is not null) NotifyReferral(con, "referral_code", 0, paid, website);
         con.Commit();
         return ("ok", (string)con.Scalar("SELECT handle FROM accounts WHERE id = ?", owner)!, paid);
     }
@@ -266,27 +266,31 @@ public sealed partial class State
         return (new Reward(reward.Gm + instead.Sum(i => i.Gm), reward.Em, [.. given], instead.Count > 0 ? [.. instead] : null), [.. unpaid]);
     }
 
-    /// <summary>The first words of the inbox message of a payment for a step the recruiter reached: `tier` (reward level), `discord` (Discord milestone) or the recruit past the last one (`tier_extra`, `discord_extra`).</summary>
-    static string StepNotice(string kind, long recruits) => kind switch
+    /// <summary>The first words (an <see cref="InboxTexts"/> key, `{0}` the recruits) of the inbox message of a payment for a step the recruiter reached: `tier` (reward level), `discord` (Discord milestone) or the recruit past the last one (`tier_extra`, `discord_extra`).</summary>
+    static string StepNotice(string kind) => kind switch
     {
-        "tier" => $"Referral reward: reward level {recruits} reached",
-        "discord" => $"Referral reward: Discord milestone {recruits} reached",
-        _ => $"Referral reward: recruit number {recruits} past the last {(kind == "tier_extra" ? "reward level" : "Discord milestone")}",
+        "tier" => "referral_tier",
+        "discord" => "referral_discord",
+        "tier_extra" => "referral_past_tier",
+        _ => "referral_past_discord",
     };
 
     /// <summary>A message from the notice sender in the inbox of the account `con` is scoped to, in the payment's transaction: `intro`, then what was received (the reward's own gm$ and em$, each item given, and each item paid in gm$ instead with
-    /// its amount and the reason), in English like the other notices. Nothing when the payment gave nothing.</summary>
-    void NotifyReferral(Db con, string intro, Reward paid)
+    /// its amount and the reason). Nothing when the payment gave nothing. <paramref name="website"/>: <see cref="Uploads.Notify(Db, Func{string?, string}, string?)"/>.</summary>
+    void NotifyReferral(Db con, string intro, long recruits, Reward paid, string? website = null)
     {
-        string Name(long id) => ItemInfo(id) is { } info ? Py.Str(info["name"]) : $"item {id}";
         var instead = paid.Instead ?? [];
-        var got = new List<string>();
-        if (paid.Gm - instead.Sum(i => i.Gm) is > 0 and var own) got.Add($"{own} gm$");
-        if (paid.Em > 0) got.Add($"{paid.Em} em$");
-        got.AddRange(paid.Items.Select(i => $"{i.Count} x {Name(i.Id)}"));
-        got.AddRange(instead.Select(i => $"{i.Gm} gm$ for the {(i.Count > 1 ? $"{i.Count} x " : "")}{Name(i.Id)}, because you already own {(i.Count > 1 ? "them" : "it")}"));
-        if (got.Count == 0) return;
-        Uploads.Notify(con, $"{intro}: you received {(got.Count == 1 ? got[0] : string.Join(", ", got[..^1]) + " and " + got[^1])}.");
+        var own = paid.Gm - instead.Sum(i => i.Gm);
+        if (own <= 0 && paid.Em <= 0 && paid.Items.Length == 0 && instead.Length == 0) return;
+        Uploads.Notify(con, lang =>
+        {
+            var got = new List<string>();
+            if (own > 0) got.Add($"{own} gm$");
+            if (paid.Em > 0) got.Add($"{paid.Em} em$");
+            got.AddRange(paid.Items.Select(i => $"{i.Count} x {InboxItemName(lang, i.Id)}"));
+            got.AddRange(instead.Select(i => i.Count > 1 ? InboxTexts.Say(lang, "referral_owned_many", i.Gm, i.Count, InboxItemName(lang, i.Id)) : InboxTexts.Say(lang, "referral_owned_one", i.Gm, InboxItemName(lang, i.Id))));
+            return InboxTexts.Say(lang, "referral_received", InboxTexts.Say(lang, intro, recruits), InboxTexts.List(lang, got));
+        }, website);
     }
 
     /// <summary>Pays the reward to the account `con` is scoped to (<see cref="PlanReferral"/>): a wallet row `summary` ("Referral reward", the bug bounty's "Bug report reward") per currency (the items given listed on the first, or on a row of 0 gm$ when only items are paid; the gm$ row
@@ -365,7 +369,7 @@ public sealed partial class State
             var ladder = Ladder(kind);
             var pay = reward is not null && recruits > Math.Max(before[ladder], OnRecord(ladder));
             if (con.Exec("INSERT OR IGNORE INTO referral_payouts (recruiter_id, kind, recruits, paid_ts, paid) VALUES (?, ?, ?, ?, ?)", recruiter, kind, recruits, now, pay ? 1 : 0) > 0 && pay)
-                NotifyReferral(con.Sharing(recruiter), StepNotice(kind, recruits), PayReferral(con.Sharing(recruiter), reward!));
+                NotifyReferral(con.Sharing(recruiter), StepNotice(kind), recruits, PayReferral(con.Sharing(recruiter), reward!));
         }
     }
 
@@ -524,7 +528,7 @@ public sealed partial class State
                 lines.Add($"{recruiter} {con.Scalar("SELECT handle FROM accounts WHERE id = ?", recruiter)}: {kind} {recruits}: {(apply ? "paid" : "would pay")} {PlannedText(con, reward!, planned)}");
                 if (!apply) continue;
                 con.Exec("INSERT OR REPLACE INTO referral_payouts (recruiter_id, kind, recruits, paid_ts, paid) VALUES (?, ?, ?, ?, 1)", recruiter, kind, recruits, (long)Clock());
-                NotifyReferral(con, StepNotice(kind, recruits), PayReferral(con, reward!));
+                NotifyReferral(con, StepNotice(kind), recruits, PayReferral(con, reward!));
             }
             con.Commit();
         }
@@ -594,7 +598,7 @@ public sealed partial class State
             if (apply)
             {
                 con.Exec("UPDATE referrals SET welcome_ts = ? WHERE recruit_id = ?", (long)Clock(), recruit);
-                NotifyReferral(con, "Thank you for entering a referral code", PayReferral(con, reward));
+                NotifyReferral(con, "referral_code", 0, PayReferral(con, reward));
             }
             con.Commit();
         }

@@ -55,7 +55,8 @@ public sealed partial class State
                     lines.Add($"{at}: paid already (account {paid[0]})");
                     continue;
                 }
-                var what = string.Join(", ", new[] { p.Em > 0 ? $"{p.Em} em$" : null, p.Gm > 0 ? $"{p.Gm} gm$" : null, p.Trophy is { } t ? $"the trophy {t}" : null }.OfType<string>());
+                string What(string? lang) => string.Join(", ", new[] { p.Em > 0 ? $"{p.Em} em$" : null, p.Gm > 0 ? $"{p.Gm} gm$" : null, p.Trophy is { } t ? InboxTexts.Say(lang, "prize_trophy", t) : null }.OfType<string>());
+                var what = What(null);
                 var winner = $"{at}: {w.Account} {w.Handle}, {ShownValue(c, w.Value).ToString(CultureInfo.InvariantCulture)} ({c.Rule.Metric})";
                 var wallet = new[] { (p.Em, "em"), (p.Gm, "gm") }.All(x => x.Item1 <= 0 || con.Scalar("SELECT 1 FROM wallet WHERE account_id = $a AND currency = ?", x.Item2) is not null);
                 if (!apply && !wallet)
@@ -79,7 +80,9 @@ public sealed partial class State
                         con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = balance.DeepClone(), ["type"] = type, ["update"] = 15 }));
                 if (p.Trophy is { } image)
                     AddEventTrophy(con, $"{c.Name}: {Ordinal(p.Place)} place", image, null, competition: c);
-                Uploads.Notify(con, $"Congratulations: you took {Ordinal(p.Place)} place in the competition {c.Name}." + (what == "" ? "" : $" Your prize: {what}."));
+                // the translated sentences say "place {0}"; only English has the ordinal
+                Uploads.Notify(con, lang => InboxTexts.Say(lang, "prize", MissionTexts.Code(lang) is null ? Ordinal(p.Place) : p.Place, CompetitionName(lang, c))
+                    + (what == "" ? "" : " " + InboxTexts.Say(lang, "prize_what", What(lang))));
                 con.Exec("INSERT INTO competition_prizes (competition, place, account_id, kill, value, em, gm, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", c.Id, p.Place, w.Account, w.Kill, w.Value, p.Em, p.Gm, (long)now);
                 con.Commit();
                 lines.Add($"{winner}: gave {(what == "" ? "nothing" : what)}");

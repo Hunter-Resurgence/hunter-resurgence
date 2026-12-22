@@ -26,6 +26,9 @@ public sealed partial class State
 
     readonly Dictionary<long, ChallengeDef> challenges = [];
 
+    [GeneratedRegex(@"^Challenge: .* completed\.?$", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
+    private static partial Regex GenericCompletion();
+
     /// <summary>Read the challenge list of `challenges.json` (a community server; none without the file). An objective whose event type or condition is not understood is left out: it never completes.</summary>
     void LoadChallenges(JsonArray? list)
     {
@@ -132,7 +135,8 @@ public sealed partial class State
                     data["completed"] = true;
                 con.Exec("INSERT OR IGNORE INTO challenges (account_id, challenge_id, objectives, objectives_hash, challenge_date) VALUES ($a, ?, ?, ?, ?)",
                          d.Id, Py.Dumps(objectives), d.Hash, DateTimeOffset.FromUnixTimeSeconds((long)Clock()).ToString("yyyy-MM-dd"));
-                Toast(con, d.Message);
+                // the data's "Challenge: <what> completed" is said in the player's language with the challenge's title; a message of its own stays as written
+                Toast(con, lang => MissionTexts.Code(lang) is not null && GenericCompletion().IsMatch(d.Message) ? InboxTexts.Say(lang, "challenge_done", d.Title) : d.Message);
                 break;
             }
     }

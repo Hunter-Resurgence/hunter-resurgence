@@ -74,6 +74,19 @@ public class BigLodgeNoticeTests : StateTestBase
     }
 
     [Fact]
+    public void AMessageSentInAnotherLanguageIsNotSentAgain()
+    {
+        AddLodge(OWNER, 3, "Big Cabin", 80);
+        state.NoteLanguage(OWNER, "de_DE");
+        state.BackfillLodges();
+        state.NoteLanguage(OWNER, "en_US");
+        state.BackfillLodges();
+        using var con = state.Store.Open(OWNER);
+        var sent = Assert.Single(con.Rows("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER).Select(r => (string)r[0]));
+        Assert.StartsWith("Anzahl der Troph\u00E4en in Ihrer Troph\u00E4en-Lodge Big Cabin: 80.", sent);
+    }
+
+    [Fact]
     public void ALodgeThatReaches75ThroughASaveSendsItThenAndTheMessageNamesTheLargestLodge()
     {
         AddLodge(OWNER, 3, "Small", 20);

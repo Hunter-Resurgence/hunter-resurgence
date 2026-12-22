@@ -11,7 +11,15 @@ namespace Resurgence.Server;
 public sealed record LookupResult(ArchivedPlayer? Player, bool Limited, bool NameFree);
 
 /// <summary>What a claim came to. Kind: restored, review (kept for the operator), refused (Message says why), unknown (no such archived name), limit, confirm (the account has played and the overwrite was not confirmed).</summary>
-public sealed record ClaimOutcome(int Status, string Kind, string Message);
+public sealed record ClaimOutcome(int Status, string Kind, string Message)
+{
+    /// <summary><see cref="Message"/> in another language, for the player's inbox; null when the message never goes there.</summary>
+    public Func<string?, string>? Inbox { get; init; }
+
+    /// <summary>An outcome whose English words are an <see cref="InboxTexts"/> message.</summary>
+    public static ClaimOutcome Of(int status, string kind, string key, params object[] args) =>
+        new(status, kind, InboxTexts.Say(null, key, args)) { Inbox = lang => InboxTexts.Say(lang, key, args) };
+}
 
 public sealed class Claims(State state, Archive archive, string dataDir)
 {
@@ -134,30 +142,30 @@ public sealed class Claims(State state, Archive archive, string dataDir)
 
     /// <summary>The account claims the archived player named `name` (the operator may give a user id too). One claim per account, ever. `useOldName`: take the archived handle when it is allowed and free.
     /// `byOperator`: no limit, no review, no confirmation; the account's earlier claim row, if any, is replaced.</summary>
-    public ClaimOutcome Claim(long account, string name, bool useOldName, bool confirmOverwrite, bool byOperator = false, bool announce = false)
+    public ClaimOutcome Claim(long account, string name, bool useOldName, bool confirmOverwrite, bool byOperator = false, bool announce = false, string? website = null)
     {
-        if (!archive.Enabled) return new(404, "unknown", "There is no archive on this server.");
+        if (!archive.Enabled) return ClaimOutcome.Of(404, "unknown", "claim_no_archive");
         lock (decide)
         {
-            if (!byOperator && Of(account) is not null) return new(409, "refused", "This account has made its one claim already.");
+            if (!byOperator && Of(account) is not null) return ClaimOutcome.Of(409, "refused", "claim_once");
             if (!byOperator && Store.SteamId64(account) is { } steam && Store.DeletedAt(steam) is { } gone && gone + CooldownHours * 3600L > (long)state.Clock())
-                return new(409, "refused", $"The account this Steam id had before was deleted less than {CooldownHours} hours ago. A claim is possible from "
-                                           + DateTimeOffset.FromUnixTimeSeconds(gone + CooldownHours * 3600L).ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture) + ".");
+                return ClaimOutcome.Of(409, "refused", "claim_cooldown", CooldownHours,
+                                       DateTimeOffset.FromUnixTimeSeconds(gone + CooldownHours * 3600L).ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture));
             var player = archive.Find(name)
                          ?? (byOperator && long.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var uid) ? archive.Find(uid) : null);
             if (player is null)  // an unknown name costs a lookup: a claim is not a way to list the archive
-                return byOperator || Spend(account) ? new(404, "unknown", "There is no archived player with this name.") : new(429, "limit", "You used your lookups for today. Try again tomorrow.");
+                return byOperator || Spend(account) ? ClaimOutcome.Of(404, "unknown", "claim_unknown") : ClaimOutcome.Of(429, "limit", "claim_limit");
             if (byOperator) return Restore(account, player, useOldName);
             if (!confirmOverwrite && Store.Played(account))
                 return new(409, "confirm", BackupRestored(account)
                     ? "This account has played and restored its own backup. A claim replaces nothing of that backup: it only adds what the backup lacks; hunts, kills and photos made here stay. Confirm to go on."
                     : "This account has played. A claim replaces its items, skills, achievements, trophies and lodges; items bought in the store here, hunts, kills and photos made here stay. Confirm to go on.");
-            if (Store.ProfileHeld(player.Uid) || Store.AccountHeld(account)) return Review(account, player, useOldName, "waiting for the operator: held");  // a hold waits as any claim does: same status, same text, same notice; it is the operator's reason even for a score of 10,000 or more
-            if (player.Hunterscore >= ReviewScore) return Review(account, player, useOldName, $"waiting for the operator: hunterscore {ReviewScore} or more");
+            if (Store.ProfileHeld(player.Uid) || Store.AccountHeld(account)) return Review(account, player, useOldName, "waiting for the operator: held", website);  // a hold waits as any claim does: same status, same text, same notice; it is the operator's reason even for a score of 10,000 or more
+            if (player.Hunterscore >= ReviewScore) return Review(account, player, useOldName, $"waiting for the operator: hunterscore {ReviewScore} or more", website);
             using (var con = Store.Open())
                 if (con.Scalar("SELECT 1 FROM claims WHERE archived_uid = ? AND account_id <> ? AND state <> 'revoked'", player.Uid, account) is not null)
-                    return Review(account, player, useOldName, "waiting for the operator: already claimed by another account");
-            var done = Restore(account, player, useOldName);
+                    return Review(account, player, useOldName, "waiting for the operator: already claimed by another account", website);
+            var done = Restore(account, player, useOldName, website);
             if (announce && done.Kind == "restored")
                 Signup(Alerts.Text("\u2705", "Claim restored", null, ("handle", Alerts.Handle((string)Store.AccountJson(account)["handle"]!)), ("account", account),
                     ("archived handle", Alerts.Handle(player.Handle)), ("hunterscore", player.Hunterscore), ("steam", Alerts.Steam(Store.SteamId64(account))), ("earlier ban", EarlierBan(account))));
@@ -166,7 +174,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     }
 
     /// <summary>Keep the claim for the operator: a `waiting` row, a notice for the player and an alert. Nothing is restored.</summary>
-    ClaimOutcome Review(long account, ArchivedPlayer p, bool useOldName, string note)
+    ClaimOutcome Review(long account, ArchivedPlayer p, bool useOldName, string note, string? website)
     {
         long id;
         using (var con = Store.Open(account))
@@ -174,7 +182,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
             con.Begin();
             id = con.Insert("INSERT INTO claims (account_id, archived_uid, handle, hunterscore, state, ts, note, keep_handle) VALUES (?, ?, ?, ?, 'waiting', ?, ?, ?)",
                             account, p.Uid, p.Handle, p.Hunterscore, Store.Now(), note, useOldName ? 0L : 1L);
-            Uploads.Notify(con, "Your claim of an old profile waits for an operator. Nothing was restored yet.");  // the same for a held profile or account: nothing tells them apart
+            Uploads.Notify(con, lang => InboxTexts.Say(lang, "claim_waiting"), website);  // the same for a held profile or account: nothing tells them apart
             con.Commit();
         }
         // the archive's own text: Alerts.Handle keeps only plain name characters
@@ -195,31 +203,31 @@ public sealed class Claims(State state, Archive archive, string dataDir)
     public Action? BeforeWrite { get; init; }
 
     /// <summary>The restore itself: the archived replies replace the account's profile rows, the account keeps its user id and its hunts, kills and photos, and the claim row is written in the same transaction.</summary>
-    ClaimOutcome Restore(long account, ArchivedPlayer p, bool useOldName)
+    ClaimOutcome Restore(long account, ArchivedPlayer p, bool useOldName, string? website = null)
     {
         Restored read;
         try
         {
             var replies = archive.Replies(p.Uid);
-            if (replies.Count == 0) return new(409, "refused", "The archive holds nothing of this player.");
+            if (replies.Count == 0) return ClaimOutcome.Of(409, "refused", "claim_empty");
             read = Importer.FromReplies(p.Uid.ToString(CultureInfo.InvariantCulture), p.Handle, replies, state.Catalogue);
         }
         catch (RestoreException e)
         {
             Console.Error.WriteLine($"claim of account {account}: archived {p.Uid}: {e.Message}");
-            return new(409, "refused", "This profile cannot be restored.");
+            return ClaimOutcome.Of(409, "refused", "claim_unrestorable");
         }
         while (true)
             try
             {
-                return Write(account, p, useOldName, read);
+                return Write(account, p, useOldName, read, website);
             }
             catch (Restorer.FillChangedException)  // a backup was approved since Write looked (another process may approve): decide again
             {
             }
     }
 
-    ClaimOutcome Write(long account, ArchivedPlayer p, bool useOldName, Restored read)
+    ClaimOutcome Write(long account, ArchivedPlayer p, bool useOldName, Restored read, string? website)
     {
         var current = (string)Store.AccountJson(account)["handle"]!;
         var fill = BackupRestored(account) ? new HashSet<string>() : null;  // the account's own backup was restored: the claim only adds what that left empty (checked again inside the write transaction)
@@ -227,11 +235,10 @@ public sealed class Claims(State state, Archive archive, string dataDir)
         var adopt = fill is null && useOldName && NameFree(account, p.Handle);
         var handle = adopt ? p.Handle : current;
         var m = read.Model;
-        var text = fill is null
-            ? $"Your old profile was restored: {m.Items.Count} items, {m.Trophies.Count} trophies and {m.Lodges.Count} lodges, and its skills, statistics and achievements where the archive had them. "
-              + $"Your user id is unchanged and your name is {handle}."
-            : $"Your old profile was added to the backup you restored: only what the backup left empty was taken from it, and nothing of the backup was replaced. Your user id is unchanged and your name is {handle}.";
-        if (fill is null && useOldName && !adopt) text += " The old name was not used: it is not allowed or belongs to another player.";
+        string Text(string? lang) =>
+            (fill is null ? InboxTexts.Say(lang, "claim_restored", m.Items.Count, m.Trophies.Count, m.Lodges.Count) : InboxTexts.Say(lang, "claim_added"))
+            + " " + InboxTexts.Say(lang, "claim_id_unchanged", handle)
+            + (fill is null && useOldName && !adopt ? " " + InboxTexts.Say(lang, "claim_old_name_unused") : "");
         // the player's own avatar, when the archive holds no picture of it, is fetched now as an upload's gallery links are (a claim has no zip, so the fetched picture is a temporary zip)
         string? links = Path.Combine(dataDir, $"claim-{account}.pictures");
         try
@@ -243,23 +250,23 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                 con.Exec("INSERT INTO claims (account_id, archived_uid, handle, hunterscore, state, ts, decided_ts, note, keep_handle) VALUES (?1, ?2, ?3, ?4, 'restored', ?5, ?5, '', ?6) "
                          + "ON CONFLICT (account_id) DO UPDATE SET archived_uid = ?2, handle = ?3, hunterscore = ?4, state = 'restored', decided_ts = ?5, note = '', keep_handle = ?6",
                          account, p.Uid, p.Handle, p.Hunterscore, Store.Now(), useOldName ? 0L : 1L);
-                Uploads.Notify(con, text);
+                Uploads.Notify(con, Text, website);
             }, links, fill: fill, checkFill: true);
         }
         catch (SqliteException e) when (e.SqliteErrorCode == 19)  // the name was taken between the check and the write
         {
-            return new(409, "refused", "This name was taken a moment ago. Nothing was changed.");
+            return ClaimOutcome.Of(409, "refused", "claim_name_taken");
         }
         catch (RestoreException e)  // refused before anything was written (a lodge id of the server's range): as a profile the reader refuses
         {
             Console.Error.WriteLine($"claim of account {account}: archived {p.Uid}: {e.Message}");
-            return new(409, "refused", "This profile cannot be restored.");
+            return ClaimOutcome.Of(409, "refused", "claim_unrestorable");
         }
         finally
         {
             File.Delete(Path.Combine(dataDir, $"claim-{account}.pictures"));
         }
-        return new(200, "restored", text);
+        return new(200, "restored", Text(null));
     }
 
     /// <summary>A claim waiting for the operator. BackupRestored: the account has a restore of its own backup. EarlierBan: when the claiming Steam id was banned before and the ban was lifted (null: never).</summary>
@@ -294,7 +301,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
             using var con = Store.Open(row.Account);
             con.Begin();
             con.Exec("UPDATE claims SET state = 'rejected', decided_ts = ?, note = ? WHERE id = ?", Store.Now(), reason, id);
-            Uploads.Notify(con, reason == "" ? "Your claim of an old profile was rejected by the operator." : $"Your claim of an old profile was rejected by the operator: {reason}");
+            Uploads.Notify(con, lang => reason == "" ? InboxTexts.Say(lang, "claim_rejected") : InboxTexts.Say(lang, "claim_rejected_reason", reason));
             con.Commit();
             return true;
         }
@@ -402,8 +409,8 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                 return new(200, true, $"Deleted account {account}. Its Steam id can claim again after {CooldownHours} hours."
                                       + (picturesGone ? "" : $" WARNING: its pictures could not all be removed from the store: delete the objects under photos/{account}/ and photos/-{account}/ by hand."), counts);
             }
-            var text = "The operator took back the old profile restored onto your account: it is back to the starting profile."
-                       + (named != handle ? $" Your name is now {named}." : "") + (reason == "" ? "" : $" Reason: {reason}");
+            string Text(string? lang) => InboxTexts.Say(lang, "claim_revoked")
+                + (named != handle ? " " + InboxTexts.Say(lang, "claim_revoked_name", named) : "") + (reason == "" ? "" : " " + InboxTexts.Say(lang, "claim_revoked_reason", reason));
             State.Unpacking pictures;
             using (var con = Store.Open(account))
             {
@@ -422,7 +429,7 @@ public sealed class Claims(State state, Archive archive, string dataDir)
                 con.Exec("DELETE FROM restored_ids WHERE account_id = ?", account);
                 con.Exec("DELETE FROM friends WHERE account_id = ?1 OR other_id = ?1", account);
                 con.Exec("UPDATE claims SET state = 'revoked', decided_ts = ?, note = ? WHERE account_id = ? AND state = 'restored'", Store.Now(), reason, account);
-                Uploads.Notify(con, text);
+                Uploads.Notify(con, Text);
                 Aggregates.Rebuild(con, account);
                 state.HunterscoreIn(con, account, true, before);
                 con.Commit();

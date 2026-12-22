@@ -58,6 +58,12 @@ public class NoticeLanguageTests : MissionTestBase, IAsyncLifetime
         await server.SendAsync("POST", "gameserver.test", Replay.CONNECT, game, "{}"u8.ToArray());
         var first = await Beat(Shot(9, ammunition: ammunition)[..2]);  // the spawn and the hit
         Assert.Contains(warning, first + "|" + await Beat());
+
+        // the inbox message of the same hit, in the launch language too
+        using var con = state.Store.Open(ME);
+        var inbox = (string)con.Scalar("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER)!;
+        if (lang is "de_DE" or "en_US")
+            Assert.StartsWith(lang == "de_DE" ? "Nicht waidgerechte Munition f\u00FCr dieses Tier: Testhirsch (Typisch). Waidgerecht: " : "Wrong ammunition for Test Deer. Permitted: ", inbox);
     }
 
     [Theory]

@@ -479,6 +479,26 @@ public class CompetitionTests : StateTestBase
     }
 
     [Fact]
+    public void TestOnePrizeRunWritesToEachWinnerInHisOwnLanguage()
+    {
+        state = New();
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}""", "Top Reindeer", prizes: """[{"place": 1, "em": 400}, {"place": 2, "gm": 50}]"""));
+        state.NoteLanguage(A, "de_DE");
+        state.NoteLanguage(B, "fr_FR");
+        Kill(A, 100);
+        Kill(B, 90);
+        state.Clock = () => W1;
+        state.CompetitionPrizes(true);
+        string Inbox(long account)
+        {
+            using var con = state.Store.Open(account);
+            return (string)con.Scalar("SELECT content FROM messages WHERE account_id = $a AND sender = ?", State.SYSTEM_SENDER)!;
+        }
+        Assert.Equal("Herzlichen Gl\u00FCckwunsch: Sie haben Platz 1 im Wettbewerb Top Reindeer erreicht. Ihr Preis: 400 em$.", Inbox(A));
+        Assert.Equal("F\u00E9licitations : vous avez obtenu la place n\u00B0 2 dans la comp\u00E9tition Top Reindeer. Votre prix : 50 gm$.", Inbox(B));
+    }
+
+    [Fact]
     public void TestThePrizesArePaidOnceAfterTheEndAndTheDryRunListsTheSame()
     {
         state = New();
