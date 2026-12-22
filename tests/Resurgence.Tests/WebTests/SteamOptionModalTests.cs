@@ -52,8 +52,7 @@ public sealed class SteamOptionModalTests : UiPageContext
         var cut = Render<SteamOptionModal>();
         cut.Find("#steam-set").Click();
         var done = cut.Find("#steam-done").TextContent;
-        Assert.Contains(T("Steam.Done"), done);
-        Assert.Contains(T("Steam.Restarted"), done);
+        Assert.Equal($"{T("Steam.Done")} {T("Steam.Restarted")}", done);
     }
 
     [Fact]

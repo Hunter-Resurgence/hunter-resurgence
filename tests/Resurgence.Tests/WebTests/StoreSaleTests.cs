@@ -216,4 +216,14 @@ public sealed class StoreSaleTests : UiContext
         Assert.Equal(["36 em$", "612 gm$"], Resurgence.Ui.Components.SalePrice.Of(onSale).Select(p => $"{p.Now} {p.Cur}"));
         Assert.Equal([45, 765], Resurgence.Ui.Components.SalePrice.Of(onSale).Select(p => p.Was!.Value));
     }
+
+    [Fact]
+    public void ABundlesStruckGmPriceStandsApartFromThePriceBeforeIt()
+    {
+        Services.AddSingleton<IStoreService>(new One(Filler, new StoreBundle(7, "Made-up Pack", "", 36, true, [new(1, "Made-up Rifle", 1, 0, 36)], Gms: 612, WasGms: 765)));
+
+        var page = Render<BundleDetail>(p => p.Add(b => b.Id, 7));
+
+        page.WaitForAssertion(() => Assert.Equal("or 612 gm$ 765 gm$", page.Find(".buy .gms").TextContent));
+    }
 }
