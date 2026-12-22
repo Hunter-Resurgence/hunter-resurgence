@@ -57,7 +57,7 @@ public static class StartPasses
             try { step(); return; }
             catch (Microsoft.Data.Sqlite.SqliteException e) when (e.SqliteErrorCode == 5 && attempt < 20)
             {
-                Console.WriteLine($"start passes: database is locked, the account is done again ({attempt})");
+                Console.Error.WriteLine($"database is locked, the account is done again ({attempt})");  // stderr: `admin carcasses` prints JSON lines on stdout
                 Thread.Sleep(1000);
             }
     }

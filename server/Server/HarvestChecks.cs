@@ -196,7 +196,8 @@ public sealed partial class State
 
     /// <summary>The flag of a carcass's event (#2175), no check's finding: it keeps the event out of a rolled-back server's missions and boards.</summary>
     static void FlagCarcass(Db con, long eventId, long? killId, double now) =>
-        con.Exec("INSERT OR IGNORE INTO harvest_flags (account_id, event_id, kill_id, checks, state, ts) VALUES ($a, ?, ?, '[]', 'carcass', ?)", eventId, killId, (long)now);
+        con.Exec("INSERT INTO harvest_flags (account_id, event_id, kill_id, checks, state, ts) VALUES ($a, ?, ?, '[]', 'carcass', ?) ON CONFLICT (account_id, event_id) DO UPDATE SET state = 'carcass'",
+                 eventId, killId, (long)now);
 
     /// <summary>`admin harvest-flags`: every flag, oldest first: account, handle, the kill (or pickup event), its state (`flagged`, `refused`, `cleared`, `voided`), when, and the reasons.
     /// The rows of carcasses (state `carcass`, #2175) are no check's finding and are neither listed nor decided: they are there for a rolled-back server, whose missions and boards leave out every flag not cleared.</summary>
@@ -215,7 +216,9 @@ public sealed partial class State
         if (AdminApi.ResolveAccount(this, who) is not { } account) return (false, $"no account {who}");
         using var con = Con(account);
         con.Begin();
-        if (con.Rows("SELECT state, event_id, decided FROM harvest_flags WHERE account_id = $a AND kill_id = ? AND state <> 'carcass'", kill).FirstOrDefault() is not [string was, long eventId, var decided])
+        // a carcass is nothing to decide, also one a check flagged before `admin carcasses` has made its row a carcass's
+        if (con.Rows("SELECT state, event_id, decided FROM harvest_flags WHERE account_id = $a AND kill_id = ? AND state <> 'carcass'"
+                     + $" AND event_id NOT IN (SELECT id FROM events WHERE account_id = $a AND json_extract(body, '$.base_texture') = '{Facts.CarcassTexture}')", kill).FirstOrDefault() is not [string was, long eventId, var decided])
         {
             con.Rollback();
             return (false, $"account {account} has no flagged kill {kill}");

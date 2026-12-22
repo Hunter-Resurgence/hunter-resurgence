@@ -1487,6 +1487,8 @@ public sealed partial class State
         var sp = sighting?["species"];
         string kind;
         double gain;
+        if ((Is(e["event"], 11) || Is(e["event"], 12)) && sighting is not null && Facts.IsCarcassSighting(sighting))
+            return ([], null);  // a carcass spotted or tracked teaches nothing (#2175)
         if (Is(e["event"], 11) && sp is not null)
             (kind, gain) = ("spotting", Skills.SPOT_XP);
         else if (Is(e["event"], 12) && sp is not null)
@@ -3595,7 +3597,7 @@ public sealed partial class State
             ["features"] = f is not null ? C(f) : new JsonObject(),
             ["weight"] = C(entry["weight"]),
             ["expedition"] = expeditions,
-            ["gender"] = C(entry["gender"]), ["variant"] = C(sp), ["id"] = killId, ["texture"] = Facts.IsCarcass(page) ? 0 : C(entry["texture"]),  // a carcass's skin is no coat of the elk's
+            ["gender"] = C(entry["gender"]), ["variant"] = C(sp), ["id"] = killId, ["texture"] = C(entry["texture"]),
             ["species"] = Mod100(sp),  // the original's: the typical species, the variant (a non-typical rack's 100 and up) apart
         };
         var define = Lookup(species, (JsonNode)Mod100(sp)) is { } s ? Py.Str(G(s, "define", "")) : "";
@@ -3692,7 +3694,7 @@ public sealed partial class State
                 ["scoreType"] = Py.Truthy(page["score_type"]) ? C(page["score_type"]) : null,
             },
             ["userId"] = C(userId), ["species"] = C(page["species"]),
-            ["texture"] = C(page["texture_id"]), ["id"] = killId,
+            ["texture"] = Facts.IsCarcass(page) ? 0 : C(page["texture_id"]), ["id"] = killId,  // a carcass's skin is no coat of the elk's
         };
     }
 

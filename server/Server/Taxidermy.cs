@@ -49,8 +49,8 @@ public sealed partial class State
             return (404, "unknown");
         if (TaxidermyDone(page) is not null)
             return (409, "already");
-        if (row[2] is string harvest && Disqualified(con, row[1], harvest, page))
-            return (403, "disqualified");
+        if (Facts.IsCarcass(page) || row[2] is string harvest && Disqualified(con, row[1], harvest, page))
+            return (403, "disqualified");  // a carcass was never shot (#2175): no mount
         if (TaxidermyEnd(page, Store.TaxidermyGrace()) is not { } end || Clock() > end)
             return (410, "too_late");
         var skull = product == SKULL;
@@ -74,7 +74,7 @@ public sealed partial class State
     }
 
     /// <summary>The player's own page of a hunt: per harvest made here `{end, ems, gms, skull, done}` (<c>end</c> ISO UTC, the window's end; <c>skull</c> whether the species has a skull to mount),
-    /// keyed by kill id. A restored harvest has none, nor has a kill today's ammunition rule disqualifies while its window is open and it is not done (<see cref="Taxidermize"/> refuses it).</summary>
+    /// keyed by kill id. A restored harvest has none, nor has a carcass nobody mounted before (#2175), nor a kill today's ammunition rule disqualifies while its window is open and it is not done (<see cref="Taxidermize"/> refuses it).</summary>
     public Dictionary<long, JsonObject> TaxidermyOffers(long account)
     {
         var (ems, gms) = facts.TaxidermyPrice();
@@ -82,7 +82,7 @@ public sealed partial class State
         using var con = Con(account);
         var offers = new Dictionary<long, JsonObject>();
         foreach (var r in con.Rows("SELECT h.kill_id, h.body, k.individual, k.harvest FROM harvests h LEFT JOIN kills k ON k.account_id = $a AND k.kill_id = h.kill_id WHERE h.account_id = $a"))
-            if (JsonNode.Parse((string)r[1]) is JsonObject page && TaxidermyEnd(page, grace) is { } end
+            if (JsonNode.Parse((string)r[1]) is JsonObject page && TaxidermyEnd(page, grace) is { } end && (!Facts.IsCarcass(page) || TaxidermyDone(page) is not null)
                 && (TaxidermyDone(page) is not null || Clock() > end || r[3] is not string harvest || !Disqualified(con, r[2], harvest, page)))
                 offers[(long)r[0]] = new JsonObject
                 {

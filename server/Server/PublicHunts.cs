@@ -156,8 +156,9 @@ public sealed partial class State
         using (var con = Con(account))
         {
             sheets = [.. con.Rows("SELECT kill_id FROM kills WHERE account_id = $a").Select(r => (long)r[0])];
-            carcasses = [.. con.Rows("SELECT kill_id FROM harvests WHERE account_id = $a AND json_extract(body, '$.base_texture') = ?", Facts.CarcassTexture).Select(r => (long)r[0])];
             var huntId = Integer(e["id"]);
+            carcasses = [.. con.Rows("SELECT kill_id FROM harvests WHERE account_id = $a AND json_extract(body, '$.expedition_id') = ? AND json_extract(body, '$.base_texture') = ?", huntId, Facts.CarcassTexture)
+                .Select(r => (long)r[0])];
             tentHunt = con.Scalar("SELECT 1 FROM expeditions WHERE account_id = $a AND id = ? AND (tent IS NOT NULL OR host_tent IS NOT NULL)", huntId) is not null;
             if (con.Rows("SELECT first_event FROM expeditions WHERE account_id = $a AND id = ?", huntId).FirstOrDefault() is { } made)  // else a restored hunt
             {
@@ -194,7 +195,7 @@ public sealed partial class State
             var kill = new JsonObject
             {
                 ["id"] = killId, ["species"] = Py.IsStr(k["speciesName"]) ? Py.Str(k["speciesName"]) : "#" + Py.Str(k["species"]), ["define"] = PictureDefine(k["species"], typical: true),
-                ["gender"] = !Py.IsNum(k["gender"]) ? "" : Real(k["gender"]) == 0 ? "male" : "female", ["texture"] = carcasses.Contains(killId) ? "common" : ScorePage.Texture(k["texture"], textures), ["scoreType"] = Py.IsStr(info?["scoreType"]) ? Py.Str(info!["scoreType"]) : "",
+                ["gender"] = !Py.IsNum(k["gender"]) ? "" : Real(k["gender"]) == 0 ? "male" : "female", ["texture"] = ScorePage.Texture(k["texture"], textures), ["scoreType"] = Py.IsStr(info?["scoreType"]) ? Py.Str(info!["scoreType"]) : "",
                 ["weapon"] = ItemOf(hit, "weapon_id"), ["ammo"] = ItemOf(hit, "ammo_id"),
                 ["distanceM"] = Real(hit?["distance"]) / 1000, ["score"] = Real(info?["score"]), ["harvestValue"] = Real(info?["harvest_value"]), ["weightKg"] = Real(k["weight"]) / 1000, ["when"] = Integer(info?["confirmTs"]),
                 ["shots"] = hits.Count, ["speciesId"] = TryKey(k["species"], out var speciesId) && speciesId is > 0 and < 10000 ? speciesId : 0,

@@ -506,7 +506,7 @@ public sealed class Store
             PRIMARY KEY (competition, place)) WITHOUT ROWID;
         """;
 
-    // the harvest checks' flags (#1975, HarvestChecks.cs): one row per flagged harvest (kill_id) or pickup (kill_id NULL), by its event row; `checks` the reasons, `state` flagged, refused, cleared or voided
+    // the harvest checks' flags (#1975, HarvestChecks.cs): one row per flagged harvest (kill_id) or pickup (kill_id NULL), by its event row; `checks` the reasons, `state` flagged, refused, cleared or voided, or carcass (no check's finding, #2175)
     // (`decided` when the operator set the last two); shared, not in PlayerTables
     const string HarvestFlagTables = $"""
         CREATE TABLE IF NOT EXISTS harvest_flags (

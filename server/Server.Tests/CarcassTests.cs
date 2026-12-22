@@ -75,6 +75,12 @@ public class CarcassTests : MissionTestBase
         var first = Count("SELECT MIN(kill_id) FROM kills WHERE account_id = $a");
         Assert.Equal([first], page.Where(k => k!["carcass"] is not null).Select(k => Py.L(k!["id"])));
         Assert.All(page, k => Assert.Equal("common", (string)k!["texture"]!));
+        // no mount for the carcass; one bought before the server knew it stays
+        Assert.DoesNotContain(first, state.TaxidermyOffers(B).Keys);
+        Assert.Equal((403, "disqualified"), state.Taxidermize(B, first, State.TAXIDERMY, "em"));
+        using (var mounted = state.Store.Open(B))
+            mounted.Exec("UPDATE harvests SET body = json_set(body, '$.taxidermized', json('true')) WHERE account_id = $a AND kill_id = ?", first);
+        Assert.Equal(State.TAXIDERMY, (string)state.TaxidermyOffers(B)[first]["done"]!);
         using var con = state.Store.Open(B);
         Assert.Equal("38,0,38,1", con.Scalar("SELECT group_concat(json_extract(body, '$.species') ORDER BY id) FROM events WHERE account_id = $a AND event = 7"));
     }
@@ -104,9 +110,13 @@ public class CarcassTests : MissionTestBase
         Join();
         state.MissionCall(B, "activate_all_available", []);
         Assert.False(DailyDone());
+        using (var skills = state.Store.Open(B))
+            skills.Exec("INSERT OR IGNORE INTO skills (account_id, kind, key, xp) VALUES ($a, 'spotting', 38, 0), ($a, 'tracking', 38, 0)");
+        const string Xp = "SELECT SUM(xp) FROM skills WHERE account_id = $a AND key = 38 AND kind IN ('spotting', 'tracking')";
         Play(SpottedAndTracked(Carcass(101)));
         Assert.Equal("", Completed(B));
         Assert.False(DailyDone());
+        Assert.Equal(0, Count(Xp));
         // the three events carry a flag a server from before #2175 obeys, which is no finding of the harvest checks
         Assert.Equal(3, Count("SELECT COUNT(*) FROM harvest_flags WHERE account_id = $a AND state = 'carcass'"));
         Assert.Empty(state.HarvestFlagList());
@@ -117,6 +127,7 @@ public class CarcassTests : MissionTestBase
         Assert.Equal("", Completed(B));
 
         Play(SpottedAndTracked(Cow(2)));
+        Assert.NotEqual(0, Count(Xp));
         Assert.Equal("1,2", Completed(B));
         Assert.True(DailyDone());
     }
@@ -202,6 +213,13 @@ public class CarcassTests : MissionTestBase
             con.Exec("UPDATE expeditions SET stats = json_set(stats, '$.data.animal.\"1\"', json('{\"kills\": 5}')) WHERE account_id = $a");
         }
         const string Achievement = "SELECT value FROM achievements WHERE account_id = $a AND id = 25";
+        // a harvest check had flagged one of the stored pick-ups: nothing to decide, and the command makes the row a carcass's
+        using (var con = state.Store.Open(B))
+            con.Exec("INSERT INTO harvest_flags (account_id, event_id, kill_id, checks, state, ts) SELECT $a, MIN(id), (SELECT MIN(kill_id) FROM kills WHERE account_id = $a), '[]', 'flagged', 0"
+                     + " FROM events WHERE account_id = $a AND event = 3");
+        Assert.False(state.HarvestFlagDecide($"{B}", Count("SELECT MIN(kill_id) FROM kills WHERE account_id = $a"), clear: true).Ok);
+        Assert.Single(state.HarvestFlagList());
+
         (long, long, long, long, long) Stored() => (Kills(0), Stat(0, "spots"), Stat(0, "tracks"), Hunterscore(), Count(Achievement));
         var before = Stored();
         Assert.Equal((3L, 2L, 1L, 3L), (before.Item1, before.Item2, before.Item3, before.Item5));
@@ -214,6 +232,7 @@ public class CarcassTests : MissionTestBase
         Assert.Equal(Text(dry), Text(state.CorrectCarcasses(apply: true)));
         Assert.Equal((1L, 1L, 0L, before.Item4 - 2, 1L), Stored());
         Assert.Equal(5, Kills(1));
+        Assert.Empty(state.HarvestFlagList());
         Assert.Empty(state.CorrectCarcasses(apply: true));
     }
 }

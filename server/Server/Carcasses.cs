@@ -67,11 +67,12 @@ public sealed partial class State
         }
         void Flag(long id, long? kill)
         {
-            if (con.Scalar("SELECT 1 FROM harvest_flags WHERE account_id = $a AND event_id = ?", id) is not null)
-                return;
+            var had = con.Scalar("SELECT state FROM harvest_flags WHERE account_id = $a AND event_id = ?", id) as string;
+            if (had == "carcass")
+                return;  // a harvest check's row becomes a carcass's too: it is not listed, cleared or voided any more
             if (apply)
                 FlagCarcass(con, id, kill, Clock());
-            Line("flag", "event", id, null, "carcass");
+            Line("flag", "event", id, had, "carcass");
         }
         var seen = new HashSet<long>();  // two kills with one harvest text have the same events
         foreach (var k in con.Rows("SELECT k.kill_id, k.species, k.harvest, h.body, k.individual FROM kills k LEFT JOIN harvests h ON h.account_id = $a AND h.kill_id = k.kill_id"
