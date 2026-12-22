@@ -300,6 +300,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
 
     static string Animals(JsonNode reply) => string.Join(" ", reply["populations"]!.AsArray().Select(p => (string?)p!["animal"]));
 
+    void Disconnect(long account) => state.Disconnect(account, "{}"u8.ToArray());  // the game's own disconnect: the player leaves his session
+
     [Fact]
     public void EachClientSpeciesIsDrawnOnItsOwnReservesAndOnlyForAGameThatHasTheContent()
     {
@@ -347,11 +349,11 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Equal("content_missing", Join(Host(Whiterime, reported: true), Whiterime));
         Assert.Equal("content_missing", Join(hostNetwork, Whiterime, "&species_content=0"));
         Assert.Null(Join(hostNetwork, Whiterime, "&species_content=1"));
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         Assert.Equal("content_missing", Join(Host(Hirschfelden, reported: true), Hirschfelden));
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         Assert.Null(Join(Host(Redfeather, reported: true), Redfeather));  // no client species there
     }
 
@@ -400,8 +402,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     public void AHostWhoStartedAgainWithoutTheFixesIsNoHostWithTheSpeciesAndTheLaunchesNeverShareAReport()
     {
         Assert.Equal("content_missing", Join(Host(Camp, reported: true), Camp));
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         Assert.Null(Join(Host(Camp, reported: false, launch: L2), Camp));  // the report was of the launch before
         MountLodge();
         var session = Session(L1);  // the viewer's game, too, is the launch it was reported for, whatever he starts after
@@ -417,11 +419,11 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     public void AnyJoinerMayJoinAHostWhoseGameHasNoSpeciesOrAHuntThatSendsNone()
     {
         Assert.Null(Join(Host(Camp, reported: false), Camp));  // the host's game was not reported
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         Assert.Null(Join(Host(Together, reported: true), Together));  // a reserve the event does not cover
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         at = Event.End.ToUnixTimeSeconds() + 60;  // the event is over
         Assert.Null(Join(Host(Camp, reported: true), Camp));
     }
@@ -543,7 +545,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.False((bool)Reply(state.NetworkListReply(MATE, website: true))[0]!["event_differs"]!);  // the caller has no content either: plain for him too
         state.SetSpeciesContent(MATE, Session(L2, MATE), true);
         Assert.True((bool)Reply(state.NetworkListReply(MATE, website: true))[0]!["event_differs"]!);
-        state.LeaveGame(ACC);
+        Disconnect(ACC);
         Host(Camp, reported: true);
         var list = Reply(state.NetworkListReply(MATE, website: true))[0]!;
         Assert.Equal("christmas", (string?)list["event"]);
@@ -561,8 +563,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.Null(reply["ingame_event"]);  // the host's decision: the joiner is in the host's game, not in an event of his own
         Assert.Equal("59 59 59 59", Lists(reply));
 
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         game = Host(Camp, reported: true);  // the other way: the host's game has it
         var withContent = Reconnect(JoinedTo(game, true), MATE);
         Assert.Equal("christmas", (string?)withContent["ingame_event"]!["name"]);
@@ -576,8 +578,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         var game = Host(Camp, reported: true);
         Assert.Equal("content_missing", Join(game, Camp));
         Assert.Null(Join(game, Camp, "&species_content=1"));
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         Assert.Null(Join(Host(Camp, reported: false, launch: L2), Camp));  // the host's game has none
     }
 
@@ -606,12 +608,12 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         var reported = Joined(true);
         Assert.False(state.RefuseUnreportedJoin(MATE, reported));  // declared and reported: its connect goes on
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         var failed = Joined(false);
         Assert.True(state.RefuseUnreportedJoin(MATE, failed));  // its fixes failed
         Assert.Null(state.Store.ResolveToken(failed));  // the session token ended, and the player left the game
-        state.LeaveGame(ACC);
+        Disconnect(ACC);
         var silent = Joined(null);
         Assert.True(state.RefuseUnreportedJoin(MATE, silent));  // no report at all (an older launcher that declares and never reports)
     }
@@ -678,7 +680,7 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
     {
         var refused = PageJoinReply("");
         Assert.Equal((400, "content_missing"), (refused.Status, (string)JsonNode.Parse(refused.Body)!["error"]!));  // a current launcher without the content: not "too old"
-        state.LeaveGame(ACC);
+        Disconnect(ACC);
         var plain = PageJoinReply("", hostReported: false);
         Assert.Equal((200, ""), (plain.Status, plain.Status == 200 ? "" : Encoding.UTF8.GetString(plain.Body)));
         Assert.Equal(false, (bool)JsonNode.Parse(plain.Body)!["host_content"]!);  // the host's game has none: the launcher need not stop its game for a failed report
@@ -847,8 +849,8 @@ public class ClientSpeciesTests : StateTestBase, IAsyncLifetime
         Assert.False(state.RefuseUnreportedJoin(MATE, pending.Session!));
         Assert.DoesNotContain("community_62", string.Join(" ", Reconnect(pending.Session!, MATE)["populations"]!.AsArray().Select(p => (string?)p!["animal"])));  // the connected guest meets the same game
 
-        state.LeaveGame(ACC);
-        state.LeaveGame(MATE);
+        Disconnect(ACC);
+        Disconnect(MATE);
         game = Host(Camp, reported: true);  // the other way: content at its first connect
         host = hostSession;
         var declared = JoinedTo(game, true);

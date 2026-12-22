@@ -599,9 +599,6 @@ public sealed partial class State
     /// <summary>The error of <see cref="JoinGame"/> when the credential of the join ended meanwhile (Sign out everywhere).</summary>
     public const string SignedOut = "signed_out";
 
-    /// <summary>The account leaves the session it is in.</summary>
-    public void LeaveGame(long account) => games.Leave(Clock(), account);
-
     /// <summary>The connect reply's `network` for a player of a session: the host's own, or a joiner's with the host as its one client (its address as the server saw its connect, its port and network id from event 29).</summary>
     static JsonObject Network(Games.Game g, Games.Member me, string? handle, string? hostHandle)
     {
