@@ -15,7 +15,8 @@ public sealed partial class State
     {
         // a species with no list (the dogs) has no rule; an objective that names no animal with a list is not filtered
         JsonArray[] lists = [];  // only an ammunition condition needs them
-        if (r.Tests?.Any(t => t.Check == Check.Ammo) == true)
+        // as the kills are judged: an ammunition is refused only by a rule that asks for permitted rounds (`permitted`), else the hit counts whatever it was
+        if (r.Tests?.Any(t => t.Check == Check.Ammo) == true && r.Tests.Any(t => t.Check == Check.Permitted))
         {
             var animals = (IEnumerable<long>?)r.Tests.FirstOrDefault(t => t.Check == Check.Species)?.Ids ?? (r.Species is { } one ? [one] : []);
             lists = [.. animals.Select(s => JsonValue.Create(s)).Select(s => Allowed(s, KindOf(s, null, new HuntRule(eventName)).Event)).OfType<JsonArray>()];

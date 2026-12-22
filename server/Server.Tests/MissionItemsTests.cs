@@ -192,7 +192,7 @@ public class MissionItemsTests : MissionTestBase
     ];
 
     void SlugState(string file, int[]? permitted) =>
-        state = New(file, WithPacks(Catalogue(SlugTitles)), permitted: permitted, items: [.. Extra, .. WeaponItems, .. SlugItems]);
+        state = New(file, WithPacks(Catalogue(SlugTitles)), permitted: permitted, listed: permitted, items: [.. Extra, .. WeaponItems, .. SlugItems]);
 
     /// <summary>A named weapon keeps only the ammunition it fires (#1932); a broad class keeps every one (53, the fixture's slug with no weapon to fire it, too). The deer permits them all here, the silver one as well.</summary>
     [Fact]
@@ -223,6 +223,16 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["weapon:424", "ammo:430"], Needs(state.WebMissionItems()!, 3));
     }
 
+    /// <summary>A title that names only ammunition the animal does not permit has no `permitted` condition: the kill counts with it, so it stays the need.</summary>
+    [Fact]
+    public void TestAmmunitionATitleNamesAloneStaysThoughNotPermitted()
+    {
+        state = New("named.db", Catalogue(["Harvest a Test Deer using Test Round ammunition"]), permitted: [53], listed: [53], items: Extra);
+
+        Assert.DoesNotContain("permitted", state.RuleLines().Single(), StringComparison.Ordinal);
+        Assert.Equal(["ammo:52"], Needs(state.WebMissionItems()!, 1));
+    }
+
     [Fact]
     public async Task TestTheSignedInPlayerGetsTheFilteredAmmunition()
     {
@@ -250,7 +260,7 @@ public class MissionItemsTests : MissionTestBase
     }
 }
 
-/// <summary>The same over a whole catalogue: the invented sample, and privately the real one (MISSION_CATALOGUE and MISSION_RULES, as for the real mission cases).</summary>
+/// <summary>The same over a whole catalogue: the invented sample, and privately the real one as the live server loads it (<see cref="LiveCatalogue"/>: the install's permitted lists, which differ from the catalogue's).</summary>
 public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>
 {
     [Theory]
@@ -258,14 +268,26 @@ public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixt
     [InlineData("real")]
     public void TestNoListedAmmunitionIsRefusedOnItsAnimalOrUnfiredByItsWeapon(string source)
     {
-        if (source == "real" && MissionCaseSources.RealMissing is { } why)
-            Assert.Skip(why);
-        var c = sources[source];
-        var page = c.Engine.WebMissionItems()!;
+        var dir = Directory.CreateTempSubdirectory("mission-items").FullName;
+        State state;
+        JsonObject app;
+        if (source == "real")
+        {
+            if (LiveCatalogue.Load(dir) is not { } live)
+            {
+                Assert.Skip(LiveCatalogue.Missing);
+                return;
+            }
+            (state, app) = live;
+        }
+        else
+            (state, app) = (sources[source].Engine, sources[source].App);
+        var page = state.WebMissionItems()!;
         static string Animal(JsonNode? name) => ((string)name!).Split(" (")[0];
-        var permitted = c.Engine.PermittedAmmo()["species"]!.AsArray().GroupBy(s => Animal(s!["name"]))
+        var permitted = state.PermittedAmmo()["species"]!.AsArray().GroupBy(s => Animal(s!["name"]))
             .ToDictionary(g => g.Key, g => g.SelectMany(s => s!["ammo"]!.AsArray()).Select(a => (long)a!).ToHashSet());
-        var fit = c.App["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!,
+        var asks = state.RuleLines().Where(l => l.Contains("; permitted", StringComparison.Ordinal)).Select(l => l[..l.IndexOf(':')]).ToHashSet();
+        var fit = app["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!,
             i => (i!["fit"]?["1"] as JsonArray ?? []).Select(f => (long)f!["id"]!).ToArray());
 
         var wrong = new List<string>();
@@ -274,9 +296,10 @@ public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixt
             {
                 var needs = objective!["needs"]!.AsArray().Select(n => (Kind: (string)n!["kind"]!, Ids: n["ids"]!.AsArray().Select(i => (long)i!).ToArray())).ToList();
                 var weapons = needs.Where(n => n.Kind == "weapon").SelectMany(n => n.Ids).ToHashSet();
+                var judged = asks.Contains($"mission {mission["id"]} objective {objective["id"]}");
                 foreach (var id in needs.Where(n => n.Kind == "ammo").SelectMany(n => n.Ids))
                     if (weapons.Count > 0 && !fit[id].Any(weapons.Contains)
-                        || objective["species"] is { } species && permitted.TryGetValue(Animal(species), out var list) && !list.Contains(id))
+                        || judged && objective["species"] is { } species && permitted.TryGetValue(Animal(species), out var list) && !list.Contains(id))
                         wrong.Add($"mission {mission["id"]} objective {objective["id"]}: ammunition {id}");
             }
         Assert.Empty(wrong);
