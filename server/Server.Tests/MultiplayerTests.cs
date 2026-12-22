@@ -281,6 +281,29 @@ public class MultiplayerTests : StateTestBase, IAsyncLifetime
     }
 
     [Fact]
+    public async Task AJoinWhoseLaunchThrowsLeavesTheHostsListWithoutAFailedJoin()
+    {
+        await ReadyHost();
+        Account(14);
+        var body = Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={await NetworkId()}&loadout_id=0");
+        foreach (var who in new[] { GUEST, THIRD, 14L })  // as many players as mark a host (Games.JoinFailures)
+            Assert.Throws<IOException>(() => state.JoinGame(who, body, opening: _ => throw new IOException()));
+        Assert.Equal(1, (int)(await List())[0]!["clients_len"]!);
+        Assert.False(await JoinsFail(GUEST));
+    }
+
+    [Fact]
+    public async Task ARefusedJoinTakesBackOnlyItsOwnMembership()
+    {
+        await ReadyHost();
+        var body = Encoding.UTF8.GetBytes($"start=101&loctype=LODGE&network_id={await NetworkId()}&loadout_id=0");
+        // a second launch of the player joins while the first is still issuing its tokens, then the first is refused
+        var (error, _) = state.JoinGame(GUEST, body, opening: _ => state.JoinGame(GUEST, body).Error is not null);
+        Assert.Equal(State.SignedOut, error);
+        Assert.Equal(2, (int)(await List())[0]!["clients_len"]!);
+    }
+
+    [Fact]
     public async Task TestAHostWithJoinsOfThreeDifferentPlayersFailedAndNoneSuccessfulIsMarkedAndOneSuccessClearsIt()
     {
         await ReadyHost();

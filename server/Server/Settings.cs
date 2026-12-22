@@ -407,7 +407,7 @@ public sealed class Settings
     static JsonArray? ParsePeriods(JsonNode? node, long now, string key, bool withCommunity)
     {
         if (node is null) return null;
-        var shape = $"{key}: a list of {{\"multiplier\": a number above 0, \"from\": an ISO time, \"until\": an ISO time after it, \"name\": optional{(withCommunity ? ", \"community\": true or false, optional, \"dailies_only\": true or false, optional" : "")}}}; times look like \"2026-11-23T05:00:00Z\"";
+        var shape = $"{key}: a list of {{\"multiplier\": a number above 0, \"from\": an ISO time, \"until\": an ISO time after it, \"name\": optional{(withCommunity ? ", \"community\": true or false, optional, \"dailies_only\": true or false, optional" : ", \"names\": optional, by language code")}}}; times look like \"2026-11-23T05:00:00Z\"";
         var rows = node as JsonArray ?? (node is JsonObject ? [node.DeepClone()] : throw new InvalidDataException(shape));
         var found = new List<(double Multiplier, long? From, long Until, string? Name, bool Community, bool DailiesOnly, JsonObject? Names)>();
         foreach (var row in rows)
@@ -429,8 +429,9 @@ public sealed class Settings
                 dailiesOnly = d is JsonValue dv && dv.TryGetValue<bool>(out var only) ? only : throw new InvalidDataException(shape);
             if (community && dailiesOnly) throw new InvalidDataException($"{key}: community and dailies_only cannot both be true (dailies_only multiplies the daily missions alone)");
             JsonObject? names = null;
-            if (!withCommunity && b["names"] is { } byLanguage)
-                names = byLanguage is JsonObject o && o.All(p => MissionTexts.Languages.Contains(p.Key) && p.Value is JsonValue v && v.TryGetValue<string>(out var s) && s.Trim().Length > 0)
+            if (b["names"] is { } byLanguage)
+                names = withCommunity ? throw new InvalidDataException($"{key}: names: only harvest_gm_bonus periods have them")
+                    : byLanguage is JsonObject o && o.All(p => MissionTexts.Languages.Contains(p.Key) && p.Value is JsonValue v && v.TryGetValue<string>(out var s) && s.Trim().Length > 0)
                     ? (JsonObject)o.DeepClone() : throw new InvalidDataException($"{key}: names: an object of names by language code ({string.Join(", ", MissionTexts.Languages)})");
             if (from >= until) throw new InvalidDataException($"{key}: until must be after from ({untilText})");
             found.Add((times, from, until, name, community, dailiesOnly, names));

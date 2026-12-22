@@ -326,6 +326,16 @@ public sealed class Games
         Save();
     }
 
+    /// <summary>Takes back the join that made `session` (its launch was refused or threw): that membership only, so a later join stays, and no failed join of the host.</summary>
+    public void Unjoin(long account, string session)
+    {
+        lock (gate)
+        {
+            var token = Store.Hash(session);
+            if (Of(account)?.Members.RemoveAll(m => m.Account == account && m.Session == token) > 0) Save();
+        }
+    }
+
     /// <summary>The account is in no session any more; its own ends with it.</summary>
     public void Leave(double now, long account)
     {
@@ -549,7 +559,7 @@ public sealed partial class State
 
     /// <summary>Launch/join: the account joins session `network_id` (form as at <see cref="HostGame"/>: `start` and `loctype` or `lodge_id`, `loadout_id`, `password`) and a hunt opens in the
     /// session's reserve, at its time unless the form has one. Error: see <see cref="Games.Join"/>, or <see cref="SignedOut"/> when <paramref name="under"/> (the credential of the request, <see cref="Store.AddTokenUnder"/>) ended meanwhile; else the session token the game will connect with.
-    /// <paramref name="opening"/> (the session token) runs once the join is accepted, before the hunt opens; false: the launch is refused, the player leaves the session, no hunt opens, <see cref="SignedOut"/>.</summary>
+    /// <paramref name="opening"/> (the session token) runs once the join is accepted, before the hunt opens; false: the launch is refused, <see cref="SignedOut"/>. Refused or thrown, the join is taken back (<see cref="Games.Unjoin"/>) and no hunt opens.</summary>
     public (string? Error, string? Session) JoinGame(long account, byte[] formBody, Req? from = null, Store.Credential? under = null, Func<string, bool>? opening = null)
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
@@ -572,11 +582,10 @@ public sealed partial class State
         if (joined is null) return (error, null);
         form["reserve"] = [joined.Reserve.ToString()];
         if (Form1(form, "time") == "") form["time"] = [joined.Time];
-        if (opening?.Invoke(session!) == false)
-        {
-            LeaveGame(account);
-            return (SignedOut, null);
-        }
+        var opened = false;
+        try { opened = opening?.Invoke(session!) ?? true; }
+        finally { if (!opened) games.Unjoin(account, session!); }
+        if (!opened) return (SignedOut, null);
         NoteLaunch(account, form, hostTent is not null, from);
         return (null, session);
     }

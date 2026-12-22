@@ -138,10 +138,10 @@ public sealed class MissionTexts
     {
         ["cs"] = ("Komunitní server Hunter Resurgence\nPostup se ukládá na komunitním serveru", "{0}: dosažena úroveň {1}", "{0} (stopování)", "{0} (pozorování)"),
         ["da"] = ("Hunter Resurgence fællesskabsserver\nDine fremskridt gemmes på fællesskabsserveren", "{0}: niveau {1} nået", "{0} (sporing)", "{0} (observation)"),
-        ["de"] = ("Hunter Resurgence Community-Server\nDer Fortschritt wird auf dem Community-Server gespeichert", "{0}: Stufe {1} erreicht", "{0} (Fährtensuche)", "{0} (Sichtung)"),
+        ["de"] = ("Hunter Resurgence Community-Server\nFortschritt wird auf dem Community-Server gespeichert", "{0}: Stufe {1} erreicht", "{0} (Fährtensuche)", "{0} (Sichtung)"),
         ["es"] = ("Servidor de la comunidad Hunter Resurgence\nEl progreso se guarda en el servidor de la comunidad", "{0}: nivel {1} alcanzado", "{0} (rastreo)", "{0} (avistamiento)"),
         ["fi"] = ("Hunter Resurgence -yhteisöpalvelin\nEdistyminen tallennetaan yhteisöpalvelimelle", "{0}: taso {1} saavutettu", "{0} (jäljitys)", "{0} (tähystys)"),
-        ["fr"] = ("Serveur communautaire Hunter Resurgence\nLa progression est enregistrée sur le serveur communautaire", "{0} : niveau {1} atteint", "{0} (pistage)", "{0} (repérage)"),
+        ["fr"] = ("Serveur communautaire Hunter Resurgence\nProgression enregistrée sur le serveur communautaire", "{0} : niveau {1} atteint", "{0} (pistage)", "{0} (repérage)"),
         ["hu"] = ("Hunter Resurgence közösségi szerver\nAz előrehaladás a közösségi szerveren mentődik", "{0}: {1}. szint elérve", "{0} (nyomkövetés)", "{0} (észlelés)"),
         ["it"] = ("Server della comunità Hunter Resurgence\nI progressi vengono salvati sul server della comunità", "{0}: livello {1} raggiunto", "{0} (tracciamento)", "{0} (avvistamento)"),
         ["nb"] = ("Hunter Resurgence fellesskapsserver\nFremgangen lagres på fellesskapsserveren", "{0}: nivå {1} nådd", "{0} (sporing)", "{0} (observasjon)"),

@@ -115,6 +115,25 @@ public sealed class MissionsPageTests : UiContext
         Assert.Equal("weapons-active-1-1", goals[1].QuerySelector(".weapons button.disclose")!.GetAttribute("aria-controls"));  // points at the list that exists now
     }
 
+    [Theory]
+    [InlineData("\"placed\": [\"Test Reserve\"],", "The animal for this mission is in Test Reserve. It appears when a hunt starts there while the mission is active.")]
+    [InlineData("\"placed\": [\"Test Reserve\", \"Other Reserve\"],", "The animal for this mission is in Test Reserve, Other Reserve. It appears when a hunt starts there while the mission is active.")]
+    [InlineData("\"placed\": [],", null)]
+    [InlineData("", null)]  // an earlier server
+    public void AMissionWithAPlacedAnimalSaysInOneLineWhereAndWhenItAppears(string placed, string? line)
+    {
+        var body = Server.Replace("\"id\": 1, \"title\": \"Test One\",", "\"id\": 1, \"title\": \"Test One\", " + placed);
+        Services.AddSingleton(new HostMode { Live = true });
+        Services.AddSingleton<IMissionsService>(new ServerMissionsService(new HttpClient(new Answer(body)) { BaseAddress = new Uri("http://server.test") },
+            new ServerCookie { Value = "abc" }, NullLogger<ServerMissionsService>.Instance));
+
+        var cut = Render<Missions>();
+        cut.Find("section.box > ul.rows button.row").Click();
+
+        Assert.NotEmpty(cut.FindAll(".more ol.goals"));  // the mission is open
+        Assert.Equal(line is null ? [] : new[] { line }, cut.FindAll(".more p.placed").Select(p => p.TextContent));
+    }
+
     [Fact]
     public void TheMockHasAnObjectiveWithAWeaponOfSeveralMembers()
     {
