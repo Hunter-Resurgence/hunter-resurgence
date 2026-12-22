@@ -13,10 +13,14 @@ public sealed partial class State
     /// need, what one of those weapons fires. Only items the store shows; a requirement with none is left out.</summary>
     IEnumerable<(string Kind, long[] Ids)> Needs(Rule r, string? eventName)
     {
-        var animals = r.Tests?.FirstOrDefault(t => t.Check == Check.Species)?.Ids ?? (r.Species is { } one ? new[] { one } : []);
         // a species with no list (the dogs) has no rule; an objective that names no animal with a list is not filtered
-        JsonArray[] lists = [.. animals.Select(s => JsonValue.Create(s)).Select(s => Allowed(s, KindOf(s, null, new HuntRule(eventName)).Event)).OfType<JsonArray>()];
-        long[] Judged(long[] ammunition) => lists.Length == 0 ? ammunition : [.. ammunition.Where(a => lists.Any(l => Permits(l, JsonValue.Create(a))))];
+        JsonArray[] lists = [];  // only an ammunition condition needs them
+        if (r.Tests?.Any(t => t.Check == Check.Ammo) == true)
+        {
+            var animals = (IEnumerable<long>?)r.Tests.FirstOrDefault(t => t.Check == Check.Species)?.Ids ?? (r.Species is { } one ? [one] : []);
+            lists = [.. animals.Select(s => JsonValue.Create(s)).Select(s => Allowed(s, KindOf(s, null, new HuntRule(eventName)).Event)).OfType<JsonArray>()];
+        }
+        IEnumerable<long> Judged(IEnumerable<long> ammunition) => lists.Length == 0 ? ammunition : ammunition.Where(a => lists.Any(l => Permits(l, JsonValue.Create(a))));
         long[] Shown(IEnumerable<long> ids) => [.. ids.Where(i => items.TryGetValue(i, out var item) && !Py.Truthy(G(item, "hidden", null))).Distinct().Order()];
         var w = WeaponsOf(r);
         var named = w is { } && Shown(w.Value.Ids) is var shown && (w.Value.Basis is WeaponBasis.Name or WeaponBasis.NameAndClass or WeaponBasis.Finish || w.Value.Basis == WeaponBasis.Class && OneCalibreOrModel(shown));

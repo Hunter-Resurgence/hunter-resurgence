@@ -188,6 +188,7 @@ public class MissionItemsTests : MissionTestBase
     [
         "Harvest a Test Deer with the 12 GA Test Side Shotgun using slugs",
         "Harvest a Test Deer with any shotgun using slugs",
+        "Harvest a Test Deer using slugs",
     ];
 
     void SlugState(string file, int[]? permitted) =>
@@ -212,6 +213,14 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["weapon:424", "ammo:430"], Needs(page, 1));
         Assert.Equal(["ammo:430,431"], Needs(page, 2));
         Assert.DoesNotContain(page["items"]!.AsArray(), i => (long)i!["id"]! is 53 or 433);
+    }
+
+    /// <summary>With no weapon named, the weapons are those that fire a permitted ammunition: the 16 GA gun's slug is not permitted here, so it is no way to finish the objective.</summary>
+    [Fact]
+    public void TestAWeaponThatFiresOnlyUnpermittedAmmunitionIsNotNeeded()
+    {
+        SlugState("weapons.db", [430]);
+        Assert.Equal(["weapon:424", "ammo:430"], Needs(state.WebMissionItems()!, 3));
     }
 
     [Fact]
