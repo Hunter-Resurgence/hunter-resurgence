@@ -28,6 +28,7 @@
     <EmbeddedResource Include="pictures\*" LogicalName="pictures/%(Filename)%(Extension)" />
     <!-- the labels, species and organs texts of the harvest card (ShareCard.cs) -->
     <EmbeddedResource Include="card-texts.json" LogicalName="card-texts.json" />
+    <EmbeddedResource Include="inbox-texts.json" LogicalName="inbox-texts.json" />
     <!-- error tracking, shared with the website (docs/server.md#error-tracking) -->
     <Compile Include="..\..\src\Shared\ErrorReports.cs" Link="ErrorReports.cs" />
   </ItemGroup>

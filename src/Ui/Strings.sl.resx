@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Posodabljanje zaganjalnika… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Novi zaganjalnik je prenesen.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Znova zaženi zdaj</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zapri jo in znova pritisni Zaženi igro.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zapri jo in poskusi znova.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Zaganjalnik ni mogel preveriti posodobitve: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Novejši zaganjalnik še ni bil najden.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik ne more posodobiti. Zapri jo in znova pritisni Zaženi igro.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik ne more posodobiti. Zapri jo in poskusi znova.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Posodobitve zaganjalnika ni bilo mogoče prenesti: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik zdaj ne more znova zagnati. Zapri jo in znova pritisni Znova zaženi zdaj.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopija igre ni podprta: njena izvršljiva datoteka ni tista, ki jo launcher pozna. Preveri datoteke igre v Steamu in jo znova zaženi.</value></data>

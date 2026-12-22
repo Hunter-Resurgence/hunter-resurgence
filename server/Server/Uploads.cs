@@ -418,11 +418,11 @@ public sealed class Uploads(State state, string dataDir)
     UploadOutcome? Refusal(long account, long uid)
     {
         if (Store.RestoredBy(uid) is not null)
-            return new(409, "already", "A backup of this hunter was already restored on this server, and a backup can be restored once. Nothing was changed.");
+            return new(409, "already", InboxTexts.Say(null, "reason_already"));
         if (uid < 1 || uid >= Store.FirstServerId)
-            return new(409, "refused", "This backup has a user id this server does not accept.");
+            return new(409, "refused", InboxTexts.Say(null, "reason_user_id"));
         if (uid != account && Store.AccountExists(uid))
-            return new(409, "taken", "Another account on this server already has this backup's user id. Nothing was changed. Ask the operator.");
+            return new(409, "taken", InboxTexts.Say(null, "reason_id_taken"));
         return null;
     }
 
@@ -516,19 +516,21 @@ public sealed class Uploads(State state, string dataDir)
             try { read = Importer.Read(path, state.Catalogue); }
             catch (Exception e) when (e is RestoreException or InvalidDataException or IOException)
             {
-                return Refused(row, new(400, "invalid", $"The kept zip cannot be read: {e.Message}. Nothing was changed."), "The kept zip cannot be read, so it was not restored.");
+                return Refused(row, new(400, "invalid", $"The kept zip cannot be read: {e.Message}. Nothing was changed."), lang => InboxTexts.Say(lang, "reason_unreadable"));
             }
             var model = read.Model;
             var uid = long.Parse(model.Identity.Uid);
             var account = row.Account;
-            if (Refusal(account, uid) is { } refused) return Refused(row, refused);
+            if (Refusal(account, uid) is { } refused)
+                return Refused(row, refused, lang => InboxTexts.Say(lang, refused.Kind switch { "already" => "reason_already", "taken" => "reason_id_taken", _ => "reason_user_id" }));
             var zipHandle = model.Profile.Handle ?? model.Identity.Handle;
             var merge = model.Identity.Mode == "public" && FromClaim(account, uid);  // the claim's profile stays: the save only adds what it lacked
             var finalId = merge || Store.Played(account) ? account : uid;  // an account that has played keeps its id: what it played stays under it and no restored id can clash with the ids handed out here
             var current = (string)Store.AccountJson(account)["handle"]!;
             var adopt = !merge && !keepHandle && zipHandle is not null && AdoptableHandle.IsMatch(zipHandle) && !Handles.Reserved(zipHandle) && (Store.AccountByHandle(zipHandle) is not { } holder || holder == account) && !Store.Reserved(zipHandle, account, (long)state.Clock(), state.RenameCooldownDays);
             var handle = adopt ? zipHandle! : current;
-            var summary = merge ? MergeSummary : Summary(model, handle != current, zipHandle is not null && !adopt, keepHandle);
+            string Summarize(string? lang) => merge ? InboxTexts.Say(lang, "backup_merged") : Summary(lang, model, handle != current, zipHandle is not null && !adopt, keepHandle);
+            var summary = Summarize(null);
             try
             {
                 var result = Restorer.Apply(state, path, row.Sha, read, account, finalId, handle, exists: true, backupDatabase: false, dataDir,
@@ -538,31 +540,31 @@ public sealed class Uploads(State state, string dataDir)
                         con.Exec("DELETE FROM uploads WHERE account_id = $a AND id = ?", id);
                         con.Exec("INSERT INTO upload_results (account_id, ts, kind, user_id, handle, handle_kept, reason) VALUES ($a, ?, 'restored', ?, ?, ?, '')",
                                  Store.Now(), finalId, handle, adopt ? 0 : 1);
-                        Notify(con, merge ? summary : $"{summary} Your user id is {finalId} and your name is {handle}.");
+                        Notify(con, lang => merge ? Summarize(lang) : $"{Summarize(lang)} {InboxTexts.Say(lang, "backup_id_name", finalId, handle)}");
                     }, pictureLinks: Pictures, merge: merge);
                 return new(200, "restored", summary, result.Report);
             }
             catch (SqliteException e) when (e.SqliteErrorCode == 19)  // the user id or the handle was taken between the check and the write
             {
-                return Refused(row, new(409, "taken", "This backup's user id or name was taken a moment ago. Nothing was changed."));
+                return Refused(row, new(409, "taken", InboxTexts.Say(null, "reason_taken_now")), lang => InboxTexts.Say(lang, "reason_taken_now"));
             }
             catch (RestoreException e)  // refused before anything was written (a lodge id of the server's range, which no original has)
             {
-                return Refused(row, new(409, "refused", $"This backup cannot be restored: {e.Message}. Nothing was changed."));
+                return Refused(row, new(409, "refused", InboxTexts.Say(null, "reason_cannot", e.Message)), lang => InboxTexts.Say(lang, "reason_cannot", e.Message));
             }
         }
     }
 
-    /// <summary>A refused approve: the reason becomes the zip's note and the player's notice, unless it is the note already. The player gets the
-    /// outcome's words unless `forPlayer` is given (the operator's outcome may hold a technical detail, such as a path).</summary>
-    UploadOutcome Refused(Row row, UploadOutcome outcome, string? forPlayer = null)
+    /// <summary>A refused approve: the reason becomes the zip's note and the player's notice, unless it is the note already. The note is English; the notice has
+    /// <paramref name="forPlayer"/>'s words in the player's language (the operator's outcome may hold a technical detail, such as a path).</summary>
+    UploadOutcome Refused(Row row, UploadOutcome outcome, Func<string?, string> forPlayer)
     {
-        var reason = forPlayer ?? outcome.Message;
+        var reason = forPlayer(null);
         if (reason == row.Note) return outcome;
         using var con = Store.Open(row.Account);
         con.Begin();
         con.Exec("UPDATE uploads SET note = ? WHERE account_id = $a AND id = ?", reason, row.Id);
-        Notify(con, $"Your backup was not restored: {reason}");
+        Notify(con, lang => InboxTexts.Say(lang, "backup_not_restored", forPlayer(lang)));
         con.Commit();
         return outcome;
     }
@@ -570,6 +572,11 @@ public sealed class Uploads(State state, string dataDir)
     /// <summary>A message in the account's inbox from the server's notice sender (the thread Chat/conversations lists).</summary>
     internal static void Notify(Db con, string text) =>
         con.Exec("INSERT INTO messages (account_id, sender, content, ts) VALUES ($a, ?, ?, ?)", State.SYSTEM_SENDER, text, Store.Now());
+
+    /// <summary>A message of the server's own (<see cref="InboxTexts"/>) in the language of the receiver, the account <paramref name="con"/> is scoped to: the language of its latest launch, else
+    /// <paramref name="website"/> (the language of the request that made the message, when it was the receiver's own), else English.</summary>
+    internal static void Notify(Db con, Func<string?, string> say, string? website = null) =>
+        Notify(con, say(con.Scalar("SELECT launch_language FROM accounts WHERE id = $a") as string ?? website));
 
     /// <summary>The operator's reject: delete the kept zip and its row, keep the reason (may be empty) and tell the player. False: no such id.</summary>
     public bool Reject(long id, string? reason = null)
@@ -584,7 +591,7 @@ public sealed class Uploads(State state, string dataDir)
                 con.Exec("DELETE FROM uploads WHERE account_id = $a AND id = ?", id);
                 con.Exec("INSERT INTO upload_results (account_id, ts, kind, user_id, handle, handle_kept, reason) VALUES ($a, ?, 'rejected', ?, NULL, 0, ?)",
                          Store.Now(), row.UserId, reason);
-                Notify(con, reason == "" ? "Your backup was rejected by the operator." : $"Your backup was rejected by the operator: {reason}");
+                Notify(con, lang => reason == "" ? InboxTexts.Say(lang, "backup_rejected") : InboxTexts.Say(lang, "backup_rejected_reason", reason));
                 con.Commit();
             }
             File.Delete(Kept(row));
@@ -593,20 +600,17 @@ public sealed class Uploads(State state, string dataDir)
         }
     }
 
-    const string MergeSummary = "The backup was added to your restored profile: your hunts and their details, gallery, competitions and lodge contents it had and your profile lacked. Nothing you already have was replaced.";
-
-    static string Summary(PlayerModel m, bool handleChanged, bool handleKept, bool keptByOperator)
+    static string Summary(string? lang, PlayerModel m, bool handleChanged, bool handleKept, bool keptByOperator)
     {
-        var parts = new List<string> { $"{m.Items.Count} items" };
-        if (m.Wallet is not null) parts.Add("gold and silver");
-        if (m.Skills is not null) parts.Add("skills");
-        if (m.Stats is not null) parts.Add("statistics");
-        parts.Add($"{m.Achievements.Count} achievements");
-        parts.Add($"{m.Trophies.Count} trophies");
-        var text = $"The backup was restored: {string.Join(", ", parts)}.";
-        if (handleChanged) text += " The name is now the one in the backup.";
-        else if (handleKept) text += keptByOperator ? " The name was not changed: you keep the one you chose here."
-                                                     : " The name was not changed, because the one in the backup is not allowed or belongs to another player.";
+        var parts = new List<string> { InboxTexts.Say(lang, "part_items", m.Items.Count) };
+        if (m.Wallet is not null) parts.Add(InboxTexts.Say(lang, "part_money"));
+        if (m.Skills is not null) parts.Add(InboxTexts.Say(lang, "part_skills"));
+        if (m.Stats is not null) parts.Add(InboxTexts.Say(lang, "part_statistics"));
+        parts.Add(InboxTexts.Say(lang, "part_achievements", m.Achievements.Count));
+        parts.Add(InboxTexts.Say(lang, "part_trophies", m.Trophies.Count));
+        var text = InboxTexts.Say(lang, "backup_restored", string.Join(", ", parts));
+        if (handleChanged) text += " " + InboxTexts.Say(lang, "backup_name_changed");
+        else if (handleKept) text += " " + InboxTexts.Say(lang, keptByOperator ? "backup_name_kept_chosen" : "backup_name_refused");
         return text;
     }
 

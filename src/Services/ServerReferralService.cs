@@ -37,7 +37,7 @@ public sealed class ServerReferralService(HttpClient http, ServerCookie cookie, 
         if (cookie.Value is not { } sent) return Result<ReferralEntered>.Fail("Referral.Error.failed");
         try
         {
-            using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.ReferralCode, sent);
+            using var request = cookie.Request(HttpMethod.Post, ServerAccountApi.InLanguage(ServerAccountApi.ReferralCode), sent);
             request.Headers.Add("X-Requested-With", "XMLHttpRequest");
             request.Content = JsonContent.Create(new { code });
             using var response = await http.SendAsync(request);

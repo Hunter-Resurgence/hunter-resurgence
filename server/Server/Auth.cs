@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Localization;
 using Microsoft.Data.Sqlite;
 
 namespace Resurgence.Server;
@@ -292,6 +293,12 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
     static string Origin(Req r) => "https://" + (r.DirectHost ?? r.Host);
 
     static string ReturnTo(Req r, string login) => Origin(r) + "/auth/steam/return?login=" + login;
+
+    /// <summary>The language the website shows the request's page in, chosen as the website chooses it (src/Web/Program.cs): `?lang=`, else its language cookie, else the browser's `Accept-Language`.</summary>
+    static string PageLanguage(Req r) =>
+        (MissionTexts.RequestLanguage(r) is { } asked && GameTokens.GameLanguageOf(asked) is not null ? asked : null)
+        ?? (CookieOf(r, CookieRequestCultureProvider.DefaultCookieName) is { } cookie ? CookieRequestCultureProvider.ParseCookieValue(Uri.UnescapeDataString(cookie))?.UICultures[0].Value : null)
+        ?? GameTokens.FromAcceptLanguage(r.Header("Accept-Language"));
 
     public static string? CookieOf(Req r, string name) => CookieOf(r.Header("Cookie"), name);
 
@@ -594,13 +601,14 @@ public sealed class SignIn(State state, SteamOpenId steam, Func<DateTimeOffset>?
         string? claimed = null;
         if (player is not null)  // restored or kept for review: the player's inbox says which
         {
-            var o = claims!.Claim(account, old, useOldName: takesOld, confirmOverwrite: true);
+            var website = PageLanguage(r);  // a new account has launched nothing yet: the sign-up page's language
+            var o = claims!.Claim(account, old, useOldName: takesOld, confirmOverwrite: true, website: website);
             claimed = $"{Alerts.Handle(player.Handle)}, hunterscore {player.Hunterscore}";
             outcome = o.Kind == "restored" ? "claim restored" : o.Kind == "review" ? "claim waiting for review" : $"claim refused ({o.Kind})";
             if (o.Kind == "refused")  // any refused claim (the cooldown after a delete, an empty archive, an unreadable profile): the player's inbox says why
             {
                 using var con = Store.Open(account);
-                Uploads.Notify(con, o.Message);
+                Uploads.Notify(con, o.Inbox ?? (_ => o.Message), website);
             }
         }
         signupAlert?.Invoke(Alerts.Text("\U0001F195", "New account", null, ("handle", Alerts.Handle(Store.HandleOf(account)!)), ("account", account), ("steam", Alerts.Steam(steamId)),

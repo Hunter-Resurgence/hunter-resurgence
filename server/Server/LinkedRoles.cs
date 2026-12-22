@@ -206,7 +206,7 @@ public sealed class LinkedRoles(State state, HttpClient http, string clientId, s
                 var balance = State.AddCurrency(con, currency, amount, RewardSummary) ?? throw new InvalidOperationException($"the account has no {currency}$ wallet");
                 con.Exec("INSERT INTO pending (account_id, body) VALUES ($a, ?)", Py.Dumps(new JsonObject { ["amount"] = balance.DeepClone(), ["type"] = currency, ["update"] = 15 }));
             }
-            Uploads.Notify(con, $"Thank you for linking your Discord account: {RewardGm} gm$ and {RewardEm} em$ were added to your wallet.");
+            Uploads.Notify(con, lang => InboxTexts.Say(lang, "discord_linked", RewardGm, RewardEm));
         }
         state.SettleReferralOf(con, account, fresh);  // a recruit who links Discord counts toward his recruiter's Discord milestone (Referrals.cs)
         con.Commit();
