@@ -333,7 +333,7 @@ public sealed partial class State
     long? ICampaignCount.CompetitionPlace(Db con, Competition c) => CompetitionBoard(con, c).FindIndex(s => s.Account == con.Account) is >= 0 and var i ? i + 1 : null;
 
     string ICampaignCount.CountedToast(Db con, Competition c, long? place) => MissionTexts.ForToast(lang =>
-        Texts.Say(lang, "toast.comp", "Harvest counted for competition {0}", CompetitionName(lang, c)) + (place is { } p ? Texts.Say(lang, "toast.comp.place", ": you are now in place {0}", $"{p}") : ""), LanguageOf(con));
+        Texts.Say(lang, "toast.comp", "Harvest counted for competition {0}", MissionTexts.ToastName(CompetitionName(lang, c), c.Name)) + (place is { } p ? Texts.Say(lang, "toast.comp.place", ": you are now in place {0}", $"{p}") : ""), LanguageOf(con));
 
     JsonObject ICampaignCount.Toast(string text) => new()
     {

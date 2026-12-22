@@ -467,6 +467,20 @@ public class PresentsTests : StateTestBase
     }
 
     [Fact]
+    public void TestAGiftWhoseNameTheToastFontCannotDrawIsNamedInEnglishInTheTranslatedSentence()
+    {
+        state = New();
+        state.Texts = new([], new() { ["tr"] = new() { ["toast.gift"] = "{0} hediyesi {1}: {2}.", ["toast.refund"] = "{1} sende var: {0} gm$", ["label.Test present"] = "Test arma\u011Fan\u0131" } });
+        state.ItemTexts = new(new([], new() { ["tr"] = new() { ["i901.name"] = "Test Atk\u0131s\u0131" } }));
+        state.ConnectReply(ME);
+        state.NoteLanguage(ME, "tr_TR");
+        Hb(ME, Pickup(1, 1032), Pickup(2, 1032), Pickup(3, 1034));  // the first tier
+        Assert.Contains("Test present hediyesi 1: Test Beanie.", Toasts(ME));
+        Hb(ME, Pickup(4, 1034), Pickup(5, 1034));  // the second tier: the beanie owned is paid back
+        Assert.Contains("Test present hediyesi 2: Test Beanie sende var: 400 gm$.", Toasts(ME));
+    }
+
+    [Fact]
     public void TestATierPassedGivesEachQualifiedContributorItsItemOnceAndTheSellBackFallbackWhenOwned()
     {
         state = New();

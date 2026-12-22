@@ -159,6 +159,34 @@ public sealed class MissionTexts
     /// <summary>The welcome and level-up texts of the language.</summary>
     public static (string Welcome, string LevelUp, string Tracking, string Spotting) Notice(string? lang) => Code(lang) is { } code ? Notices[code] : EnglishNotice;
 
+    // The warning of a hit with ammunition the animal may not be hit with: {0} the ammunition's name, {1} the species'; after colons, so that no language puts a case ending on them.
+    const string EnglishWrongAmmunition = "Not permitted: {0} may not be used on {1}. See your inbox.";
+    static readonly Dictionary<string, string> WrongAmmunitions = new()
+    {
+        ["cs"] = "Nepovolené střelivo: {0}\nZvíře: {1}. Viz Zprávy",
+        ["da"] = "Ammunition ikke tilladt: {0}\nDyr: {1}. Se dine meddelelser",
+        ["de"] = "Nicht waidgerechte Munition: {0}\nTier: {1}. Siehe Mitteilungen",
+        ["es"] = "Munición no permitida: {0}\nAnimal: {1}. Mira tus mensajes",
+        ["fi"] = "Ammus ei ole sallittu: {0}\nEläin: {1}. Katso viestit",
+        ["fr"] = "Munitions non autorisées : {0}\nAnimal : {1}. Voir vos messages",
+        ["hu"] = "Nem megengedett lőszer: {0}\nÁllat: {1}. Lásd: Üzenetek",
+        ["it"] = "Munizioni non consentite: {0}\nAnimale: {1}. Leggi i messaggi",
+        ["nb"] = "Ammunisjon ikke tillatt: {0}\nDyr: {1}. Se meldingene dine",
+        ["nl"] = "Munitie niet toegestaan: {0}\nDier: {1}. Zie je berichten",
+        ["pl"] = "Niedozwolona amunicja: {0}\nZwierzę: {1}. Zobacz wiadomości",
+        ["pt-BR"] = "Munição não permitida: {0}\nAnimal: {1}. Veja suas mensagens",
+        ["pt-PT"] = "Munição não permitida: {0}\nAnimal: {1}. Vê as tuas mensagens",
+        ["ro"] = "Muniție neacceptată: {0}\nAnimal: {1}. Vezi mesajele",
+        ["ru"] = "Боеприпасы не разрешены: {0}\nЖивотное: {1}. См. сообщения",
+        ["sl"] = "Nedovoljeno strelivo: {0}\nŽival: {1}. Glej sporočila",
+        ["sv"] = "Otillåten ammunition: {0}\nDjur: {1}. Se dina meddelanden",
+        ["tr"] = "Cephaneye izin yok: {0}\nHayvan: {1}. Mesajlara bak",
+    };
+
+    /// <summary>The wrong-ammunition warning in the language; the names are the caller's, in the same language.</summary>
+    public static string WrongAmmunition(string? lang, string ammunition, string species) =>
+        string.Format(System.Globalization.CultureInfo.InvariantCulture, Code(lang) is { } code ? WrongAmmunitions[code] : EnglishWrongAmmunition, ammunition, species);
+
     /// <summary>"Mission {title} completed." in the language; the titles are the caller's (<see cref="Text"/>).</summary>
     public static string MissionDone(string? lang, string title) => string.Format(System.Globalization.CultureInfo.InvariantCulture, Toast(lang).Mission, title);
 
@@ -201,6 +229,10 @@ public sealed class MissionTexts
             }
         return sb.ToString();
     }
+
+    /// <summary>A translated name to insert into a toast's sentence (an item's, a species', a competition's), or <paramref name="english"/> when the toast font cannot draw it: the sentence then stays in the player's
+    /// language. Not for mission titles: a toast with one the font lacks is English whole (<see cref="ForToast"/>).</summary>
+    public static string ToastName(string translated, string english) => ToastCanDraw(ToastLetters(translated)) ? translated : english;
 
     /// <summary>The text of a toast <paramref name="say"/> builds in the language (<see cref="ToastLetters"/> applied), or all of it in English (titles too) when the toast font cannot draw a character of it
     /// (<see cref="ToastCanDraw"/>): a mixed toast would lose its translated words.</summary>

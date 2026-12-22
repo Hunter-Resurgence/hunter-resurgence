@@ -67,6 +67,19 @@ public class CompetitionTests : StateTestBase
 
     void Load(params string[] defs) => state.LoadCompetitions(JsonNode.Parse("[" + string.Join(",", defs) + "]"));
 
+    [Fact]
+    public void TestACompetitionNameTheToastFontCannotDrawIsEnglishInTheTranslatedNotice()
+    {
+        state = New();
+        state.Texts = new([], new() { ["cs"] = new() { ["k1000001.name"] = "Poh\u00E1r zv\u011B\u0159e", ["toast.comp"] = "\u00DAlovek zaps\u00E1n: {0}", ["toast.comp.place"] = ", m\u00EDsto {0}" } });
+        Load(Def(1_000_001, """{"species": 18, "metric": "score"}"""));
+        state.NoteLanguage(A, "cs_CZ");
+        Kill(B, 100);
+        Kill(A, 50);
+        var toasts = Reply(state.HeartbeatReply(A, "{\"events\": []}"u8.ToArray()))["updates"]!.AsArray().Where(u => Py.Eq(u!["update"], 3)).Select(u => (string)u!["text"]!);
+        Assert.Contains("\u00DAlovek zaps\u00E1n: Test Cup, m\u00EDsto 2", toasts);
+    }
+
     /// <summary>The board of a competition, "handle:value" in rank order.</summary>
     string Board(long id) => string.Join(" ", state.CompetitionDetails(id, A, 1, "")!["rows"]!.AsArray().Select(r => $"{r!["handle"]}:{r["value"]!.GetValue<double>().ToString(System.Globalization.CultureInfo.InvariantCulture)}"));
 
