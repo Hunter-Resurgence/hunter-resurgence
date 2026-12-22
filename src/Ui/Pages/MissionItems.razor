@@ -210,11 +210,12 @@ else
     async Task ReadPlayer()
     {
         var items = await Inventory.ItemsAsync();
-        var packs = (await Missions.RegularAsync()).Packs;
+        var regular = await Missions.RegularAsync();
         if (items.Count > 0 || owned.Count == 0) owned = [.. items.Select(i => i.Id)];
-        if (packs.Count > 0)
+        if (regular.Packs.Count > 0)
         {
-            live = packs.SelectMany(p => p.Missions).GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
+            // an event's own mission is in no pack of the game's: its completion comes beside them
+            live = regular.Packs.SelectMany(p => p.Missions).Concat(regular.DoneUnpacked ?? []).GroupBy(m => m.Id).ToDictionary(g => g.Key, g => g.First());
             done = [.. live.Values.Where(m => m.State == "completed").Select(m => m.Id)];
         }
         Recalc();

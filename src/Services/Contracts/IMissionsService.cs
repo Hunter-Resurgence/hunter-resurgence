@@ -9,7 +9,8 @@ public sealed record MissionObjective(string Title, bool Done, IReadOnlyList<str
 /// <param name="Missions">The missions of the pack, shown when its row is opened.</param>
 public sealed record MissionPack(int Id, string Name, int Done, int Total, bool Favourite, string Description, IReadOnlyList<Mission> Missions);
 
-public sealed record RegularMissions(IReadOnlyList<Mission> Missions, IReadOnlyList<MissionPack> Packs, int Completed, int Total, int PacksDone, int PacksTotal, bool Auto, bool OnlyFavourite, bool HideCompletedFavourite);
+/// <param name="DoneUnpacked">The completed missions that are in no pack (an event's own): the Mission items page counts them as done.</param>
+public sealed record RegularMissions(IReadOnlyList<Mission> Missions, IReadOnlyList<MissionPack> Packs, int Completed, int Total, int PacksDone, int PacksTotal, bool Auto, bool OnlyFavourite, bool HideCompletedFavourite, IReadOnlyList<Mission>? DoneUnpacked = null);
 
 /// <param name="Number">The streak day (Day 9), not the place in the seven-day calendar.</param>
 /// <param name="Protected">The streak's protection carried this day over: it was missed, pays nothing and is not counted.</param>
