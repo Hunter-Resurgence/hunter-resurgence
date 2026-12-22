@@ -1737,7 +1737,7 @@
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Datoteke igre so bile spremenjene: {0}. To lahko prepreči zagon igre. V Steamu Lastnosti, Nameščene datoteke, Preveri celovitost datotek igre.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Igra že teče: zapri jo in jo nato zaženi od tukaj.</value></data>
   <data name="Check.Runtime.Missing" xml:space="preserve"><value>Igra potrebuje komponento, ki je ta računalnik nima: {0} (manjka {1}).</value></data>
-  <data name="Check.Content.UserName" xml:space="preserve"><value>Vsebine dogodka ni bilo mogoče naložiti: vaše uporabniško ime v sistemu Windows vsebuje črke, ki jih igra ne more prebrati.</value></data>
+  <data name="Check.Content.UserName" xml:space="preserve"><value>Vsebine dogodka ni bilo mogoče naložiti: tvoje uporabniško ime v sistemu Windows vsebuje črke, ki jih igra ne more prebrati.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Odpri Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Prikaži vse</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Preverjanje igre</value></data>

@@ -192,26 +192,32 @@ public class HrCoreTests
         foreach (var c in file.GetProperty("spellings").EnumerateArray())
         {
             var (path, page) = (c.GetProperty("path").GetString()!, c.GetProperty("page").GetUInt32());
-            var want = c.GetProperty("bytes") is { ValueKind: System.Text.Json.JsonValueKind.Array } b ? b.EnumerateArray().Select(x => x.GetByte()).ToArray() : null;
+            // page 0 has no bytes of its own: the same as under the system's code page
+            var want = page == 0 ? HrCore.Spell(path, GetACP(), _ => null)
+                : c.GetProperty("bytes") is { ValueKind: System.Text.Json.JsonValueKind.Array } b ? b.EnumerateArray().Select(x => x.GetByte()).ToArray() : null;
             Assert.Equal(want, HrCore.Spell(path, page, _ => null));
         }
         Assert.Equal("C:\\a"u8.ToArray(), HrCore.Spell(@"C:\a", 1252, _ => throw new InvalidOperationException()));
         Assert.Equal("C:\\USER~1"u8.ToArray(), HrCore.Spell("C:\\\u00e9", 1252, _ => @"C:\USER~1"));
     }
 
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern uint GetACP();
+
     [Theory]
-    [InlineData(null, "PathUnreadable")]
-    [InlineData(199, "Refused")] // fits the folder, not with "\pack.arc" below it
-    [InlineData(150, "Found")]
-    [InlineData(200, "Refused")]
-    public void TheContentsAnswerFollowsTheBytesOfTheFoldersSpelling(int? bytes, string want)
+    [InlineData(null, 1, "PathUnreadable")]
+    [InlineData(199, 1, "Found")] // the folder's own limit of 200 bytes decides: the short archive leaves room below 259
+    [InlineData(200, 1, "Refused")]
+    [InlineData(154, 100, "Found")] // 259 bytes with the archive below it
+    [InlineData(155, 100, "Refused")]
+    public void TheContentsAnswerFollowsTheBytesOfTheFoldersSpelling(int? bytes, int name, string want)
     {
         var root = Path.Combine(Path.GetTempPath(), "hr-spell-" + Guid.NewGuid().ToString("N"));
         var content = Directory.CreateDirectory(Path.Combine(root, "hunter-resurgence", "content")).FullName;
         try
         {
-            File.WriteAllText(Path.Combine(content, new string('p', 60) + ".arc"), "x");
-            File.WriteAllText(Path.Combine(content, new string('p', 60) + ".tab"), "x");
+            File.WriteAllText(Path.Combine(content, new string('p', name) + ".arc"), "x");
+            File.WriteAllText(Path.Combine(content, new string('p', name) + ".tab"), "x");
             Assert.Equal(want, HrCore.ContentIn(root, new LauncherProfile(false), _ => bytes is { } n ? new byte[n] : null).ToString());
         }
         finally { Directory.Delete(root, true); }

@@ -90,7 +90,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             Run("running", x => opening && isRunning(x.ClientExe) ? new("running", "block", "Check.Running") : Ok("running")),
             Info("dlls", x => Dlls(x, version.Args?.GetValueOrDefault("build"))),
             Info("runtime", Runtime),
-            // 13: downloaded content the game cannot be told the folder of (hr_core's content folder patch stays off)
+            // 14: downloaded content the game cannot be told the folder of (hr_core's content folder patch stays off)
             Info("content", _ => contentUnreadable?.Invoke() == true ? new("content", "warn", "Check.Content.UserName") : Ok("content")),
         ];
     });

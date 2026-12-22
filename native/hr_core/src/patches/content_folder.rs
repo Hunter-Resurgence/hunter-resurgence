@@ -246,6 +246,7 @@ fn scan_into(dir: &Path, below: usize, walk: &mut Walk) -> Result<(), String> {
 
 /// The path as the game's calls need it: its ANSI bytes. The game mounts with `_findfirst64i32`, `fopen_s` and `CreateFileA`, which read them with the system's ANSI code page (neither the game nor its
 /// C runtime changes that) and nothing on the way changes a byte above 127.
+/// Both this and the launcher's `HrCore.Spell` assume the system's code page: a compatibility layer that gives the game another one makes this refuse what the launcher accepted, or the reverse.
 fn ansi(dir: &Path) -> Result<Vec<u8>, String> {
     spell(dir, 0, short_name)
 }
@@ -680,10 +681,11 @@ mod tests {
         assert_ne!(elsewhere, known);
     }
 
-    /// A non-ASCII folder that exists: its path is the 8.3 name of the same folder, plain ASCII; on a volume with 8.3 names off the refusal is reported instead and the test says it was skipped.
+    /// A non-ASCII folder that exists, spelled as this PC allows: the 8.3 name of the folder; on a volume with 8.3 names off the bytes of the system's code page; refused when that code page lacks the letter.
     #[cfg(windows)]
     #[test]
-    fn a_non_ascii_folder_is_given_by_its_short_name() {
+    fn a_non_ascii_folder_is_given_by_its_short_name_or_in_the_code_page() {
+        use windows_sys::Win32::Globalization::GetACP;
         let base =
             std::env::temp_dir().join(format!("hr-content-{}-\u{fc}ser", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
@@ -691,19 +693,28 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("pack.arc"), b"x").unwrap();
         std::fs::write(dir.join("pack.tab"), b"x").unwrap();
-        match super::resolve(Some(base.clone().into_os_string()), false) {
-            Ok(Some(path)) => {
-                assert!(path.is_ascii() && is_folder(&path, &dir));
-                assert_ne!(PathBuf::from(String::from_utf8(path).unwrap()), dir);
+        let got = super::resolve(Some(base.clone().into_os_string()), false);
+        match (short_name(&dir), in_code_page(&dir, 0)) {
+            (Some(short), _) => {
+                let path = got.unwrap().unwrap();
+                assert_eq!(short.as_bytes(), path);
+                assert!(is_folder(&path, &dir));
+                assert_ne!(PathBuf::from(short), dir);
             }
-            Err(why) => {
-                eprintln!("skipped: this volume has no 8.3 names ({why})");
-                assert_eq!(
-                    "the folder's path has characters the game cannot read and no short name",
-                    why
-                );
+            (None, Some(bytes)) => {
+                assert_eq!(Ok(Some(bytes.clone())), got);
+                // SAFETY: the call takes nothing and only returns the system's code page.
+                if matches!(unsafe { GetACP() }, 1250 | 1252) {
+                    assert!(bytes.contains(&0xFC), "not the code page's u umlaut");
+                }
             }
-            other => panic!("{other:?}"),
+            (None, None) => assert_eq!(
+                Err(
+                    "the folder's path has characters the game cannot read and no short name"
+                        .into()
+                ),
+                got
+            ),
         }
         let _ = std::fs::remove_dir_all(&base);
     }
@@ -727,6 +738,8 @@ mod tests {
         struct Case {
             path: String,
             page: u32,
+            /// Absent for page 0: the same as under the system's own code page.
+            #[serde(default)]
             bytes: Option<Vec<u8>>,
         }
         #[derive(serde::Deserialize)]
@@ -740,7 +753,17 @@ mod tests {
         .unwrap();
         for c in file.spellings {
             let got = spell(Path::new(&c.path), c.page, |_| None);
-            assert_eq!(c.bytes, got.ok(), "{} in {}", c.path, c.page);
+            let want = match c.page {
+                // SAFETY: the call takes nothing and only returns the system's code page.
+                0 => spell(
+                    Path::new(&c.path),
+                    unsafe { windows_sys::Win32::Globalization::GetACP() },
+                    |_| None,
+                )
+                .ok(),
+                _ => c.bytes,
+            };
+            assert_eq!(want, got.ok(), "{} in {}", c.path, c.page);
         }
         assert_eq!(
             Err("the folder's path has characters the game cannot read and no short name".into()),
