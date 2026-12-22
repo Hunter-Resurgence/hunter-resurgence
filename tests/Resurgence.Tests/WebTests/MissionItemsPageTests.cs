@@ -207,8 +207,8 @@ public sealed class MissionItemsPageTests : UiContext
 
     sealed class Fixed(MissionNeeds needs) : IMissionItemsService
     {
-        public MissionNeeds Needs = needs;
-        public Task<MissionNeeds?> ItemsAsync() => Task.FromResult<MissionNeeds?>(Needs);
+        public MissionNeeds? Needs = needs;  // null: the server does not answer
+        public Task<MissionNeeds?> ItemsAsync() => Task.FromResult(Needs);
         public Task<PermittedAmmo?> AmmoAsync() => Task.FromResult<PermittedAmmo?>(null);
     }
 
@@ -280,6 +280,57 @@ public sealed class MissionItemsPageTests : UiContext
         });
     }
 
+    static readonly NeedItem[] Rifle = [new(0, "Test Rifle", "Blue", "weapon", 1200, 20400, true, false)];
+
+    static NeedMission DuckMission(int id, string title, DateTimeOffset? until = null) => new(id, title, 20000, 0, [], [new(0, "Harvest a Duck animal", [new("weapon", [0])])], until);
+
+    static MissionNeeds Ducks() => new([new(4, "Test Duck", [1082])], [DuckMission(1082, "Test Duck 02")], Rifle);
+
+    static MissionNeeds DucksAndEvent(DateTimeOffset? until = null) =>
+        new([new(4, "Test Duck", [1082]), new(-1301, "Test Event", [1301])], [DuckMission(1082, "Test Duck 02"), DuckMission(1301, "Test Event", until)], Rifle);
+
+    [Fact]
+    public async Task AnEventThatStartsWhileThePageIsOpenDoesNotBreakItBeforeThePlayerIsReadAgain()
+    {
+        var service = new Fixed(Ducks());
+        var missions = new Counting(new MockMissionsService("missionitems:many"));
+        Services.AddSingleton<IMissionItemsService>(service);
+        Services.AddSingleton<IMissionsService>(missions);
+        var cut = Render<MissionItems>();
+
+        service.Needs = DucksAndEvent();
+        var held = new TaskCompletionSource();
+        missions.Hold = held.Task;
+        var tick = cut.InvokeAsync(cut.Instance.Tick);
+        await cut.InvokeAsync(() => cut.Find("button.box").MouseEnter());  // renders while the player is being read
+
+        Assert.Contains("long", Box(cut, "Test Event").ClassList);
+        held.SetResult();
+        await tick;
+    }
+
+    [Fact]
+    public async Task AnEventsMissionLeavesAtTheEventsEndAlsoWhenTheListCannotBeReadAgain()
+    {
+        var end = new DateTimeOffset(2031, 3, 20, 0, 0, 0, TimeSpan.Zero);
+        var time = new ManualTime { Now = end.AddMinutes(-1) };
+        var service = new Fixed(DucksAndEvent(end));
+        Services.AddSingleton<IMissionItemsService>(service);
+        var cut = Render<MissionItems>(p => p.Add(x => x.Clock, time));
+        cut.FindAll("button.hide").Last().Click();  // the event's pack, hidden
+        Assert.NotEmpty(cut.FindAll(".hiddenpacks"));
+
+        service.Needs = null;
+        await cut.InvokeAsync(cut.Instance.Tick);
+        Assert.NotEmpty(cut.FindAll(".hiddenpacks"));  // still running
+        time.Now = end;
+        await cut.InvokeAsync(cut.Instance.Tick);
+
+        Assert.Empty(cut.FindAll(".hiddenpacks"));
+        Assert.DoesNotContain("Test Event", cut.Find("section.packs").TextContent);
+        Assert.Contains("Test Duck", cut.Find("section.packs").TextContent);
+    }
+
     [Fact]
     public void TwoNeedsThatAcceptDifferentItemsOfTheSameNameStaySeparateInTheChecklist()
     {
@@ -339,9 +390,10 @@ public sealed class MissionItemsPageTests : UiContext
     {
         public int Reads;
         public bool Fail;  // the server does not answer: the services give no missions
+        public Task Hold = Task.CompletedTask;  // the answer waits for this
         public Task<IReadOnlyList<Mission>> ActiveAsync() => inner.ActiveAsync();
         public Task<DailyCalendar> DailyAsync() => inner.DailyAsync();
-        public Task<RegularMissions> RegularAsync() { Interlocked.Increment(ref Reads); return Fail ? Task.FromResult(new RegularMissions([], [], 0, 0, 0, 0, false, false, false)) : inner.RegularAsync(); }
+        public async Task<RegularMissions> RegularAsync() { Interlocked.Increment(ref Reads); await Hold; return Fail ? new RegularMissions([], [], 0, 0, 0, 0, false, false, false) : await inner.RegularAsync(); }
         public Task<Result> ActivateAsync(int id) => inner.ActivateAsync(id);
         public Task<Result> SetFavouriteAsync(int pack, bool favourite) => inner.SetFavouriteAsync(pack, favourite);
         public Task<Result> SetAutomaticAsync(string setting, bool on) => inner.SetAutomaticAsync(setting, on);
@@ -363,6 +415,8 @@ public sealed class MissionItemsPageTests : UiContext
     sealed class ManualTime : TimeProvider
     {
         public ManualTimer? Timer;  // set when the page's loop has started
+        public DateTimeOffset? Now;  // the time of day, when a test sets one
+        public override DateTimeOffset GetUtcNow() => Now ?? base.GetUtcNow();
         public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) => Timer = new(callback, state);
     }
 

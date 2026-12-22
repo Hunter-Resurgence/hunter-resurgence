@@ -69,15 +69,18 @@ public sealed partial class State
         var list = new JsonArray();
         var running = Seasonal is { } s && s.Running(Clock()) ? s : null;
         var eventMissions = new List<MissionDef>();
+        // the running event's own missions, by its list: another event may name them too
+        var own = running is null ? [] : Ids(facts.EventOf(running.Name)?["missions"]).ToHashSet();
         foreach (var m in missions.Values.OrderBy(m => m.Id))
         {
-            if (EventOfMission(m.Id) is { } own)
+            var ofEvent = EventOfMission(m.Id) is not null;
+            if (ofEvent)
             {
-                if (own != running?.Name)
+                if (!own.Contains(m.Id))
                     continue;
                 eventMissions.Add(m);
             }
-            list.Add(new JsonObject
+            var entry = new JsonObject
             {
                 ["id"] = m.Id, ["title"] = Texts.Text(lang, $"m{m.Id}.title", m.Title), ["gms"] = m.Gm, ["ems"] = m.Em,
                 ["reserves"] = new JsonArray([.. (m.Reserves ?? []).Select(r => reserves.GetValueOrDefault(r)).Where(n => !string.IsNullOrEmpty(n)).Distinct().Select(n => (JsonNode?)n)]),
@@ -93,7 +96,10 @@ public sealed partial class State
                         return (JsonNode?)new JsonObject { ["kind"] = n.Kind, ["ids"] = new JsonArray([.. n.Ids.Select(i => (JsonNode?)i)]) };
                     })]),
                 })]),
-            });
+            };
+            if (ofEvent)
+                entry["until"] = RewardEvents.Iso(running!.End.ToUnixTimeSeconds());  // a page left open drops the mission then
+            list.Add((JsonNode)entry);
         }
         var shown = list.Select(m => (long)m!["id"]!).ToHashSet();
         var packs = new JsonArray([.. Arr(G(application, "mission_groups", null)).OfType<JsonObject>().Where(g => TryKey(g["id"], out _)).Select(g => (JsonNode?)new JsonObject

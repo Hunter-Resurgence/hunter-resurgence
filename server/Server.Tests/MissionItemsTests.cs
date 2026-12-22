@@ -197,6 +197,18 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal(["weapon:50", "ammo:52"], Needs(page, 4));
         Assert.Equal(["10 Test Pack:1,2,5", "11 Other Pack:7,4,6", "-3 Harvest a Test Deer using a rifle mounted with a Test Dot sight:3"], Packs(page));
         Assert.Equal("2031-03-20T00:00:00Z", (string?)page["until"]);
+        Assert.Equal([3L, 4], page["missions"]!.AsArray().Where(m => (string?)m!["until"] == "2031-03-20T00:00:00Z").Select(m => (long)m!["id"]!));
+    }
+
+    /// <summary>A mission an earlier event named too is listed while the later one runs.</summary>
+    [Fact]
+    public void TestARunningEventListsAMissionAnotherEventNamesToo()
+    {
+        Page("reused.db", Facts.Parse("""{"format": 1, "events": {"past": {"title": "Past", "missions": [3], "items": []}, "season": {"title": "Season", "missions": [3, 4], "items": []}}}"""));
+        state.SetSeasonal(new("season", "SEASON", [], EventStart, EventStart.AddDays(10)));
+        state.Clock = () => EventStart.ToUnixTimeSeconds();
+
+        Assert.Equal([1L, 2, 3, 4, 5, 6, 7, 8, 9], state.WebMissionItems()!["missions"]!.AsArray().Select(m => (long)m!["id"]!));
     }
 
     [Theory]
