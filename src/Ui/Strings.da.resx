@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Der ligger filer i spillets mappe, som ikke hører til spillet: {0}. Grafikværktøjer og mods, der er lagt der, kan forhindre spillet i at starte. Flyt dem ud af mappen, og start igen.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Spilfiler er blevet ændret: {0}. Det kan forhindre spillet i at starte. I Steam, Egenskaber, Installerede filer, Bekræft spilfilernes integritet.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Spillet kører allerede: luk det, og start det så herfra.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Spillet har brug for en komponent, som denne pc ikke har: {0} ({1} mangler).</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Åbn Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Se alle</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Spiltjek</value></data>
@@ -1748,6 +1749,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Diskplads</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Spillet kører ikke</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Filer i spilmappen</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Spillets komponenter</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Spillets programfil</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Skærm</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Advarsel</value></data>
@@ -1851,7 +1853,7 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Spillet kunne ikke starte, hverken med eller uden Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blokerede spillet.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control eller en anden appkontrolregel i Windows tillod ikke, at en af spillets filer kørte. Windows kontrollerer sådanne filer online og kan tillade den samme fil senere, så prøv igen om lidt. Windows-sikkerhed, App- og browserkontrol, viser, om Smart App Control er slået til. Der er ingen undtagelse for et enkelt program: kun hvis det slås fra for hele pc'en, ophæves det, og det mindsker pc'ens beskyttelse.</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>En Windows-komponent, som spillet har brug for, mangler.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>En komponent, som spillet har brug for, mangler eller er af den forkerte slags.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installer spillets komponenter</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Spillet lukkede af sig selv, før jagten begyndte.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Spillet lukkede under start med ydelsesrendereren, så den er slået fra på denne pc. Du kan slå den til igen under Spilindstillinger.</value></data>
@@ -1895,7 +1897,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Spørg igen</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Spillet viser “Error!” på sine sider, eller lukker ved start</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Mods og grafikværktøjer lægger filer ved siden af spillet (for eksempel d3d9.dll, winmm.dll eller .asi-plugins). På nogle pc'er forhindrer de spillet i at starte, eller får de inventar, kort og Esc-menu til at fejle med “Error!” efter få sekunder. Når spillets mappe har sådanne filer, nævner starten af spillet dem og tilbyder “{2}”: de kommer i en sikkerhedsmappe for sig, intet slettes, og spillet starter. “{3}” starter det med dem. Sådan lægger du dem tilbage: {0}, “{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Spilmappen har ingen komponenter at installere: bekræft spillets filer i Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Spilmappen har ingen komponenter at installere: bekræft spillets filer i Steam, eller installer selv Microsoft Visual C++ 2010 Redistributable (x86) og DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Færdig</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Start spillet via Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimer launcheren, mens spillet kører</value></data>

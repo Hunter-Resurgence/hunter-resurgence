@@ -14,7 +14,7 @@ public class InstallChecksTests
 {
     const long Gb = 1L << 30;
 
-    static readonly string[] Ids = ["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls"];
+    static readonly string[] Ids = ["game", "version", "files", "exe", "path", "steam", "windows", "disk", "display", "running", "dlls", "runtime"];
 
     /// <summary>A fictional install: the exe in a subfolder and the archive set under game\archives.</summary>
     static GameInstall Game(TempDir t, bool archives = true)
@@ -32,9 +32,9 @@ public class InstallChecksTests
 
     static InstallChecks Make(GameInstall? g, string? manifest = null, long? server = null, bool steam = true, bool running = false, Func<string, bool>? network = null,
         string[]? oneDrive = null, Func<string, long?>? free = null, string[]? events = null, Func<Task<long?>>? serverBuild = null, Func<bool>? steamSignedIn = null, bool? installed = null, IReadOnlyDictionary<string, (long, string)>? clean = null,
-        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\") =>
+        ScreenProbes? screen = null, Func<bool>? startWithSteam = null, Func<string, bool>? isRunning = null, string systemDrive = @"S:\", string system32 = @"S:\fictional-system") =>
         new(() => g, "1", serverBuild ?? (() => Task.FromResult(server)), steamSignedIn ?? (() => steam), isRunning ?? (_ => running), _ => manifest, network ?? (_ => false), () => oneDrive ?? [],
-            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean, screen, startWithSteam, systemDrive);
+            free ?? (_ => 10 * Gb), @"C:\fictional-temp", () => events ?? [], installed is { } i ? () => i : null, clean, screen, startWithSteam, systemDrive, system32);
 
     static readonly (int, int, int)[] Offered = [(1360, 768, 60), (1920, 1080, 60)];
     static readonly DisplayAdapter RealGpu = new("Fictional GPU", true, true, true);
@@ -47,6 +47,28 @@ public class InstallChecksTests
         var path = Path.Combine(t.Path, name);
         GameFiles.CreateGraphics(path, new() { Fullscreen = fullscreen, Width = w, Height = h, Hz = hz, Scene = 2, Texture = 1, Shadow = 3, Msaa = 1, Aniso = 2, Vsync = true });
         return path;
+    }
+
+    // #2092: the game's three runtime DLLs, in the system folder or beside the exe; a folder that cannot be listed is ok
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("msvcr100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)")]
+    [InlineData("msvcp100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)")]
+    [InlineData("d3dx9_43.dll", "DirectX End-User Runtime (June 2010)")]
+    [InlineData("msvcr100.dll d3dx9_43.dll", "Microsoft Visual C++ 2010 Redistributable (x86), DirectX End-User Runtime (June 2010)")]
+    public async Task AMissingRuntimeDllNamesItsComponent(string missing, string? components)
+    {
+        using var t = new TempDir("checks-");
+        var g = Game(t);
+        var system = Path.Combine(t.Path, "system");
+        foreach (var dll in new[] { "msvcr100.dll", "msvcp100.dll", "d3dx9_43.dll" }.Except(missing.Split(' ')))
+            Files.Touch(Path.Combine(dll == "msvcp100.dll" ? Path.GetDirectoryName(g.ClientExe)! : system, dll));
+        Directory.CreateDirectory(system);
+
+        var check = await Check(Make(g, system32: system), "runtime");
+
+        Assert.Equal((components is null ? "ok" : "warn", components, components is null ? null : "install-runtimes"), (check.Level, check.Args?.GetValueOrDefault("components"), check.Fix));
+        Assert.Equal("ok", (await Check(Make(g, system32: Path.Combine(t.Path, "no such folder")), "runtime")).Level);
     }
 
     static async Task<InstallCheck> Check(InstallChecks c, string id, bool opening = false) => (await c.RunAsync(opening)).Single(r => r.Id == id);

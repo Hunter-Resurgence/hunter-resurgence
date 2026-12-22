@@ -830,7 +830,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         return new(code, (int)ran.TotalSeconds, mode, true, cause, File: file, Refused: true);
     }
 
-    /// <summary>What the game folder adds to a start-up cause: a DLL not found with a changed game DLL there (#1930: a replaced steam_api.dll) is that file's cause, which Steam's verify puts right.</summary>
+    /// <summary>What the game folder adds to a start-up cause: a DLL not found or of the wrong bitness with a changed game DLL there (#1930: a replaced steam_api.dll) is that file's cause, which Steam's verify puts right.</summary>
     (string Cause, string? File) Look(GameInstall g, int code, string cause) =>
         cause == "runtime" && FindMods(g) is { Changed.Count: > 0 } found ? ("dll", string.Join(", ", found.Changed)) : (cause, null);
 
@@ -858,12 +858,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     internal const int ElevationRequired = 740;
 
-    /// <summary>The cause of a game that closed right away: steam (16010 of the no-Steam retry after a start with Steam that quit with 16010 too: both were tried), blocked (app control), runtime (a DLL not found), dll (a function a game file imports is missing: a file replaced), closed (exit 0), crash (anything else); and the game's own codes of <see cref="OwnCause"/> at any run time.</summary>
+    /// <summary>The cause of a game that closed right away: steam (16010 of the no-Steam retry after a start with Steam that quit with 16010 too: both were tried), blocked (app control), runtime (a DLL not found, or of the wrong bitness), dll (a function a game file imports is missing: a file replaced), closed (exit 0), crash (anything else); and the game's own codes of <see cref="OwnCause"/> at any run time.</summary>
     internal static string Cause(int code, bool retried) => code switch
     {
         SteamMissing when retried => "steam",
         Blocked => "blocked",
-        DllNotFound => "runtime",
+        DllNotFound or BadImage => "runtime",
         EntryPointNotFound => "dll",
         0 => "closed",
         _ => OwnCause(code) ?? "crash",
@@ -950,6 +950,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     internal const int SteamMissing = 16010;
     // as the signed exit codes of Process: 3236495362 (blocked by Windows app control), 3221225781 (DLL not found) and 3221225785 (STATUS_ENTRYPOINT_NOT_FOUND)
     internal const int Blocked = unchecked((int)3236495362u), DllNotFound = unchecked((int)3221225781u), EntryPointNotFound = unchecked((int)3221225785u);
+    /// <summary>STATUS_INVALID_IMAGE_FORMAT (3221225595: a DLL of the wrong bitness, as a broken or 64-bit runtime) as Process's signed exit code.</summary>
+    internal const int BadImage = unchecked((int)3221225595u);
     /// <summary>STATUS_STACK_BUFFER_OVERRUN, also the C runtime's <c>abort</c> (a fast fail), as Process's signed exit code.</summary>
     internal const int StackBufferOverrun = unchecked((int)3221226505u);
     /// <summary>STATUS_ACCESS_DENIED as Process's signed exit code.</summary>

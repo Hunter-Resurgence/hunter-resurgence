@@ -198,6 +198,7 @@ public class DirectStartTests
     [Theory]
     [InlineData(3236495362, null, "blocked", null)]         // Windows app control
     [InlineData(3221225781, null, "runtime", null)]         // a DLL not found
+    [InlineData(3221225595, null, "runtime", null)]         // a DLL of the wrong bitness
     [InlineData(3221225781, "steam_api.dll", "dll", "steam_api.dll")] // with a changed game DLL: that file
     [InlineData(3221225785, null, "dll", null)]
     [InlineData(3221225477, null, null, null)]              // any other code: the refusal's own text
@@ -941,6 +942,7 @@ public class DirectStartTests
     [Theory]
     [InlineData(LauncherBridge.Blocked, "blocked")]
     [InlineData(LauncherBridge.DllNotFound, "runtime")]
+    [InlineData(LauncherBridge.BadImage, "runtime")]
     [InlineData(LauncherBridge.EntryPointNotFound, "dll")]
     [InlineData(unchecked((int)3221226505u), "crash")]
     [InlineData(0, "closed")]

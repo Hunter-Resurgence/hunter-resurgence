@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>V mapi igre so datoteke, ki niso del igre: {0}. Grafična orodja in modifikacije, postavljeni tja, lahko preprečijo zagon igre. Premakni jih iz mape in znova zaženi.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Datoteke igre so bile spremenjene: {0}. To lahko prepreči zagon igre. V Steamu Lastnosti, Nameščene datoteke, Preveri celovitost datotek igre.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Igra že teče: zapri jo in jo nato zaženi od tukaj.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Igra potrebuje komponento, ki je ta računalnik nima: {0} (manjka {1}).</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Odpri Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Prikaži vse</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Preverjanje igre</value></data>
@@ -1748,6 +1749,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Prostor na disku</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Igra ne teče</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Datoteke v mapi igre</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Komponente igre</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Programska datoteka igre</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Zaslon</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Opozorilo</value></data>
@@ -1851,7 +1853,7 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Igre ni bilo mogoče zagnati, ne s Steamom ne brez njega.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows je igro blokiral.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control ali drugo pravilo za nadzor aplikacij v sistemu Windows ni dovolilo zagnati ene od datotek igre. Windows takšne datoteke preveri prek spleta in lahko isto datoteko pozneje dovoli, zato čez nekaj časa poskusite znova. Varnost sistema Windows, Nadzor aplikacij in brskalnika, pokaže, ali je Smart App Control vklopljen. Izjeme za en sam program nima: blokado odpravi le izklop za ves računalnik, to pa zmanjša zaščito računalnika.</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Manjka komponenta sistema Windows, ki jo igra potrebuje.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Manjka komponenta, ki jo igra potrebuje, ali pa je napačne vrste.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Namesti komponente igre</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Igra se je zaprla sama, preden se je lov začel.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Igra se je zaprla med zagonom z upodabljanjem za boljšo zmogljivost, zato je bilo na tem računalniku izklopljeno. Znova ga lahko vklopiš v Nastavitvah igre.</value></data>
@@ -1895,7 +1897,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Vprašaj znova</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Igra na svojih straneh prikaže „Error!“ ali se ob zagonu zapre</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Modifikacije in grafična orodja postavijo datoteke ob igro (na primer d3d9.dll, winmm.dll ali vtičnike .asi). Na nekaterih računalnikih preprečijo zagon igre ali po nekaj sekundah povzročijo, da inventar, zemljevid in meni Esc odpovedo z „Error!“. Če so v mapi igre take datoteke, jih zagon igre našteje in ponudi „{2}“: gredo v svojo varnostno mapo, nič se ne izbriše in igra se zažene. „{3}“ jo zažene z njimi. Za vrnitev: {0}, „{1}“.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Mapa igre nima komponent za namestitev: preveri igro v Steamu.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Mapa igre nima komponent za namestitev: preverite igro v Steamu ali sami namestite Microsoft Visual C++ 2010 Redistributable (x86) in DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Končano</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Zaženi igro prek Steama</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimiziraj zaganjalnik, medtem ko igra teče</value></data>

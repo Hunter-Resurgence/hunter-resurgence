@@ -447,7 +447,7 @@ public sealed class GameExitTests : UiContext
     }
 
     [Theory]
-    [InlineData("exit:noruntime", "The game folder has no components to install: verify the game in Steam.")]
+    [InlineData("exit:noruntime", "The game folder has no components to install: verify the game in Steam, or install Microsoft Visual C++ 2010 Redistributable (x86) and DirectX End-User Runtime (June 2010) yourself.")]
     [InlineData("exit:runtime", null)]
     public void TheRuntimesButtonShowsTheErrorWhenTheGameFolderHasNoRuntimes(string mock, string? error)
     {

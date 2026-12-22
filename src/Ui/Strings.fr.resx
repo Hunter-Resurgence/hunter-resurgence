@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Des fichiers qui ne font pas partie du jeu se trouvent dans son dossier : {0}. Les outils graphiques et les mods placés là peuvent empêcher le jeu de démarrer. Déplacez-les hors du dossier et relancez.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Des fichiers du jeu ont été modifiés : {0}. Cela peut empêcher le jeu de démarrer. Dans Steam, Propriétés, Fichiers installés, Vérifier l'intégrité des fichiers du jeu.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Le jeu est déjà lancé : fermez-le, puis démarrez-le d'ici.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Le jeu a besoin d'un composant absent de ce PC : {0} ({1} est manquant).</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Ouvrir Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Tout voir</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Vérification du jeu</value></data>
@@ -1748,6 +1749,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Espace disque</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Jeu fermé</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Fichiers du dossier du jeu</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Composants du jeu</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Fichier programme du jeu</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Écran</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Avertissement</value></data>
@@ -1851,7 +1853,7 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Le jeu n'a pas pu démarrer, ni avec Steam ni sans Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows a bloqué le jeu.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control ou une autre règle de contrôle des applications de Windows n'a pas laissé s'exécuter un fichier du jeu. Windows vérifie ces fichiers en ligne et peut autoriser le même fichier plus tard : réessayez après un moment. Sécurité Windows, Contrôle des applications et du navigateur, indique si Smart App Control est activé. Il n'admet pas d'exception pour un seul programme : on ne le lève qu'en le désactivant pour tout le PC, ce qui réduit la protection du PC.</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Un composant Windows dont le jeu a besoin est manquant.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Un composant dont le jeu a besoin est manquant ou n'est pas du bon type.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installer les composants du jeu</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Le jeu s'est fermé tout seul avant le début de la chasse.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Le jeu s’est fermé pendant son démarrage avec le moteur de rendu performant, il a donc été désactivé pour ce PC. Vous pouvez le réactiver dans Paramètres de jeu.</value></data>
@@ -1895,7 +1897,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Redemander</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Le jeu affiche « Error! » sur ses pages, ou se ferme au démarrage</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Les mods et outils graphiques placent des fichiers à côté du jeu (par exemple d3d9.dll, winmm.dll ou des plug-ins .asi). Sur certains PC, ils empêchent le jeu de démarrer ou font échouer l'inventaire, la carte et le menu Échap avec « Error! » au bout de quelques secondes. Quand le dossier du jeu contient de tels fichiers, le démarrage du jeu les nomme et propose « {2} » : ils vont dans un dossier de sauvegarde à part, rien n'est supprimé et le jeu démarre. « {3} » le démarre avec eux. Pour les remettre : {0}, « {1} ».</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Le dossier du jeu ne contient aucun composant à installer : vérifiez le jeu dans Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Le dossier du jeu ne contient aucun composant à installer : vérifiez le jeu dans Steam, ou installez vous-même Microsoft Visual C++ 2010 Redistributable (x86) et DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Terminé</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Lancer le jeu avec Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Réduire le launcher pendant que le jeu tourne</value></data>

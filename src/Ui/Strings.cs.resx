@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>Ve složce hry jsou soubory, které k ní nepatří: {0}. Grafické nástroje a modifikace tam umístěné mohou hře zabránit ve spuštění. Přesuňte je ze složky pryč a spusťte hru znovu.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Herní soubory byly změněny: {0}. To může hře zabránit ve spuštění. Ve Steamu Vlastnosti, Nainstalované soubory, Ověřit integritu herních souborů.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>Hra už běží: zavřete ji a spusťte ji odsud.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>Hra potřebuje součást, kterou tento počítač nemá: {0} (chybí {1}).</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Otevřít Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Zobrazit vše</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Kontrola hry</value></data>
@@ -1748,6 +1749,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Místo na disku</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>Hra neběží</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>Soubory ve složce hry</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>Součásti hry</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>Programový soubor hry</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Obrazovka</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Varování</value></data>
@@ -1851,7 +1853,7 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Hru se nepodařilo spustit, ani se Steamem, ani bez něj.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows hru zablokoval.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control nebo jiné pravidlo řízení aplikací ve Windows nepovolilo spustit některý soubor hry. Windows takové soubory ověřuje online a tentýž soubor může později povolit, zkuste to proto za chvíli znovu. Zda je Smart App Control zapnutý, ukazuje Zabezpečení Windows, Řízení aplikací a prohlížečů. Výjimku pro jeden program nemá: zrušit ho lze jen vypnutím pro celý počítač, a to snižuje ochranu počítače.</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Chybí součást Windows, kterou hra potřebuje.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Chybí součást, kterou hra potřebuje, nebo je nesprávného druhu.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Nainstalovat součásti hry</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Hra se sama zavřela dříve, než lov začal.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>Hra se při startu s výkonným vykreslováním zavřela, proto bylo pro tento počítač vypnuto. Znovu ho můžete zapnout v Nastavení hry.</value></data>
@@ -1895,7 +1897,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Zeptat se znovu</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Hra na svých stránkách hlásí „Error!“ nebo se hned po spuštění zavře</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Modifikace a grafické nástroje umisťují soubory vedle hry (například d3d9.dll, winmm.dll nebo moduly .asi). Na některých počítačích zabrání spuštění hry nebo po několika sekundách způsobí, že inventář, mapa a nabídka Esc skončí chybou „Error!“. Pokud složka hry takové soubory obsahuje, spuštění hry je vypíše a nabídne „{2}“: přesunou se do vlastní záložní složky, nic se nemaže a hra se spustí. „{3}“ ji spustí s nimi. Vrácení: {0}, „{1}“.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Složka hry neobsahuje žádné součásti k instalaci: ověřte hru ve Steamu.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Složka hry neobsahuje žádné součásti k instalaci: ověřte hru ve Steamu, nebo sami nainstalujte Microsoft Visual C++ 2010 Redistributable (x86) a DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Hotovo</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Spouštět hru přes Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimalizovat launcher, dokud hra běží</value></data>

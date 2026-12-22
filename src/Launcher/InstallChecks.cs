@@ -9,8 +9,8 @@ using Resurgence.Services;
 namespace Resurgence.Launcher;
 
 /// <summary>
-/// The install check (#631, docs/launcher.md#the-install-check): eleven read-only checks of the game's install, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
-/// windows, disk, display, running, dlls. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
+/// The install check (#631, docs/launcher.md#the-install-check): twelve read-only checks of the game's install, one <see cref="InstallCheck"/> each, in the order game, version, files, exe, path, steam,
+/// windows, disk, display, running, dlls, runtime. Nothing is ever written into the game folder (the one fix, <see cref="FixDisplay"/>, writes the graphics file in %APPDATA%). A check whose probe fails (no rights, a vanished file, no network) reports ok: a probe never blocks a start.
 /// The probes after <paramref name="isRunning"/> are what this PC says; a test passes fakes.
 /// </summary>
 /// <param name="install">The game in use (check 1); null or without its exe: none.</param>
@@ -29,9 +29,10 @@ namespace Resurgence.Launcher;
 /// <param name="screen">What this PC says of the screen (check 11); null: the check reports ok.</param>
 /// <param name="systemDrive">The system drive's root (Windows' temp folder and the game's caches live there; check 8); null: the drive Windows runs from.</param>
 /// <param name="startWithSteam">The Game settings' box "Start the game using Steam"; false: the start never uses Steam, so check 4 reports ok. Null: checked.</param>
+/// <param name="system32">Where Windows keeps its 32-bit DLLs (check 12); null: <see cref="Environment.SpecialFolder.SystemX86"/>.</param>
 public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Func<Task<long?>> serverBuild, Func<bool> steamSignedIn, Func<string, bool> isRunning,
     Func<GameInstall, string?>? manifest = null, Func<string, bool>? isNetwork = null, Func<IEnumerable<string>>? oneDrive = null, Func<string, long?>? freeBytes = null, string? temp = null,
-    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null)
+    Func<IEnumerable<string>>? blocks = null, Func<bool>? steamInstalled = null, IReadOnlyDictionary<string, (long Size, string Sha256)>? cleanDlls = null, ScreenProbes? screen = null, Func<bool>? startWithSteam = null, string? systemDrive = null, string? system32 = null)
 {
     const long LowBytes = 1L << 30;
     const int LongPath = 200, Archives = 12, NamesShown = 5;
@@ -87,6 +88,7 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
             // a launcher that has just opened has started no game: the one that runs is not its own, so there is nothing for it to close (#1812)
             Run("running", x => opening && isRunning(x.ClientExe) ? new("running", "block", "Check.Running") : Ok("running")),
             Info("dlls", x => Dlls(x, version.Args?.GetValueOrDefault("build"))),
+            Info("runtime", Runtime),
         ];
     });
 
@@ -341,6 +343,24 @@ public sealed class InstallChecks(Func<GameInstall?> install, string? appId, Fun
     {
         try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(path))!).AvailableFreeSpace; }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // the DLLs the 32-bit game imports that a clean Windows does not have, and what brings each (#2092)
+    static readonly (string Dll, string Component)[] Needed =
+    [
+        ("msvcr100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)"), ("msvcp100.dll", "Microsoft Visual C++ 2010 Redistributable (x86)"), ("d3dx9_43.dll", "DirectX End-User Runtime (June 2010)"),
+    ];
+
+    // 12: looked for beside the exe and in the 32-bit system folder, where the loader finds them; never loaded, so a DLL of the wrong bitness is left to the game's exit code. A folder that cannot be listed throws: ok
+    InstallCheck Runtime(GameInstall g)
+    {
+        var folders = new[] { Path.GetDirectoryName(g.ClientExe)!, system32 ?? Environment.GetFolderPath(Environment.SpecialFolder.SystemX86) };
+        var missing = Needed.Where(n => !folders.Any(f => Directory.EnumerateFiles(f, n.Dll).Any())).ToList();
+        return missing.Count == 0 ? Ok("runtime") : new("runtime", "warn", "Check.Runtime.Missing", new Dictionary<string, string>
+        {
+            ["components"] = string.Join(", ", missing.Select(n => n.Component).Distinct()),
+            ["files"] = string.Join(", ", missing.Select(n => n.Dll)),
+        }, "install-runtimes");
     }
 
     // 10: .dll files next to the exe that a clean install of the supported build does not have, or has in another size or content; a warning only, some players use wrappers on purpose.

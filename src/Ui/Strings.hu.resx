@@ -1736,6 +1736,7 @@
   <data name="Check.Dlls.Extra" xml:space="preserve"><value>A játék mappájában olyan fájlok vannak, amelyek nem tartoznak a játékhoz: {0}. Az ide tett grafikai eszközök és modok megakadályozhatják a játék indulását. Vidd ki őket a mappából, és indítsd újra.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Játékfájlok megváltoztak: {0}. Ez megakadályozhatja a játék indulását. A Steamben Tulajdonságok, Telepített fájlok, Játékfájlok épségének ellenőrzése.</value></data>
   <data name="Check.Running" xml:space="preserve"><value>A játék már fut: zárd be, majd innen indítsd el.</value></data>
+  <data name="Check.Runtime.Missing" xml:space="preserve"><value>A játéknak olyan összetevőre van szüksége, amely ezen a gépen nincs meg: {0} (hiányzik: {1}).</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Steam megnyitása</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Összes megtekintése</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Játékellenőrzés</value></data>
@@ -1748,6 +1749,7 @@
   <data name="Check.Name.disk" xml:space="preserve"><value>Lemezterület</value></data>
   <data name="Check.Name.running" xml:space="preserve"><value>A játék nem fut</value></data>
   <data name="Check.Name.dlls" xml:space="preserve"><value>A játék mappájának fájljai</value></data>
+  <data name="Check.Name.runtime" xml:space="preserve"><value>A játék összetevői</value></data>
   <data name="Check.Name.exe" xml:space="preserve"><value>A játék programfájlja</value></data>
   <data name="Check.Name.display" xml:space="preserve"><value>Kijelző</value></data>
   <data name="Check.Level.Warn" xml:space="preserve"><value>Figyelmeztetés</value></data>
@@ -1851,7 +1853,7 @@
   <data name="Exit.Steam" xml:space="preserve"><value>A játékot nem sikerült elindítani, sem Steammel, sem anélkül.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>A Windows letiltotta a játékot.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>A Smart App Control vagy a Windows más alkalmazásvezérlési szabálya nem engedte futni a játék egyik fájlját. A Windows az ilyen fájlokat online ellenőrzi, és ugyanazt a fájlt később engedélyezheti, ezért próbáld újra egy kis idő múlva. A Windows biztonság, Alkalmazás- és böngészővezérlés megmutatja, hogy a Smart App Control be van-e kapcsolva. Egyetlen programra nincs benne kivétel: csak a teljes gépre való kikapcsolása oldja fel, ami csökkenti a gép védelmét.</value></data>
-  <data name="Exit.Runtime" xml:space="preserve"><value>Hiányzik egy Windows-összetevő, amelyre a játéknak szüksége van.</value></data>
+  <data name="Exit.Runtime" xml:space="preserve"><value>Hiányzik egy összetevő, amelyre a játéknak szüksége van, vagy nem megfelelő fajtájú.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>A játék összetevőinek telepítése</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>A játék magától bezárult, mielőtt a vadászat elkezdődött.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>A játék bezárult, amikor a teljesítmény-megjelenítővel indult, ezért ezen a gépen kikapcsoltuk. A Játékbeállításokban újra bekapcsolhatod.</value></data>
@@ -1895,7 +1897,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Kérdezz újra</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>A játék oldalain „Error!” jelenik meg, vagy induláskor bezárul</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>A modok és grafikai eszközök fájlokat tesznek a játék mellé (például d3d9.dll, winmm.dll vagy .asi bővítmények). Egyes gépeken megakadályozzák a játék indulását, vagy pár másodperc után „Error!” hibával leállítják a készletet, a térképet és az Esc menüt. Ha a játék mappájában ilyen fájlok vannak, a játék indítása felsorolja őket, és felkínálja: „{2}”: saját biztonsági mappába kerülnek, semmi sem törlődik, és a játék elindul. A „{3}” velük együtt indítja. Visszatétel: {0}, „{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>A játék mappájában nincs telepíthető összetevő: ellenőrizd a játékot a Steamben.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>A játék mappájában nincs telepíthető összetevő: ellenőrizd a játékot a Steamben, vagy telepítsd magad ezeket: Microsoft Visual C++ 2010 Redistributable (x86) és DirectX End-User Runtime (June 2010).</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Kész</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>A játék indítása Steamen keresztül</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Az indító kis méretűre állítása a játék futása közben</value></data>
