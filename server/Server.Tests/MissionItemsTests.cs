@@ -370,14 +370,17 @@ public class MissionItemsTests : MissionTestBase
 }
 
 /// <summary>The same over a whole catalogue: the invented sample, and privately the real one as the live server loads it (<see cref="LiveCatalogue"/>: the install's permitted lists, which differ from the catalogue's).</summary>
-public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>
+public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>, IDisposable
 {
+    readonly string dir = Directory.CreateTempSubdirectory("mission-items").FullName;  // gets a copy of the real catalogue and the operator's rules
+
+    public void Dispose() => DeleteDir(dir);
+
     [Theory]
     [InlineData("sample")]
     [InlineData("real")]
     public void TestNoListedAmmunitionIsRefusedOnItsAnimalOrUnfiredByItsWeapon(string source)
     {
-        var dir = Directory.CreateTempSubdirectory("mission-items").FullName;
         State state;
         JsonObject app;
         if (source == "real")
@@ -416,14 +419,17 @@ public class MissionItemsCatalogueTests(MissionCaseSources sources) : IClassFixt
 }
 
 /// <summary>The merge over a whole catalogue: the invented sample, and privately the real one as the live server loads it (<see cref="LiveCatalogue"/>: without the install's item definitions the rules accept other weapons).</summary>
-public class MissionItemsGroupCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>
+public class MissionItemsGroupCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>, IDisposable
 {
+    readonly string dir = Directory.CreateTempSubdirectory("mission-items").FullName;  // gets a copy of the real catalogue and the operator's rules
+
+    public void Dispose() => DeleteDir(dir);
+
     [Theory]
     [InlineData("sample")]
     [InlineData("real")]
     public void TestOnlyTheTwoRevolversAreMergedByTheMagnumWord(string source)
     {
-        var dir = Directory.CreateTempSubdirectory("mission-items").FullName;
         State state;
         JsonObject app;
         if (source == "real")
