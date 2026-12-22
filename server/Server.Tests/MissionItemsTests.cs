@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using Resurgence.Server;
+using static Resurgence.Server.Tests.Fixtures;
 
 namespace Resurgence.Server.Tests;
 
@@ -173,6 +174,29 @@ public class MissionItemsTests : MissionTestBase
         Assert.Equal("Test Round", (string)state.PermittedAmmo()["ammo"]!.AsArray().Single(a => (long)a!["id"]! == 52)!["name"]!);
     }
 
+    static string[] Groups(JsonNode page) => [.. page["items"]!.AsArray().Select(i => $"{i!["id"]}:{i["group"]}")];
+
+    /// <summary>101 `Test Revolver` and 102 `Test Magnum Revolver` are one item while every objective takes both (#2088); one that names the magnum alone tells them apart.</summary>
+    [Fact]
+    public void TestAMagnumVariantIsOneItemUntilAnObjectiveTellsThemApart()
+    {
+        Assert.Equal(["101:Test Revolver", "102:Test Revolver"], Groups(Page("magnum.db", titles: ["Harvest a Test Deer with the Test Revolver"])));
+        Assert.Equal(["101:Test Revolver", "102:Test Magnum Revolver"], Groups(Page("apart.db", titles: ["Harvest a Test Deer with the Test Revolver", "Harvest a Test Deer with the Test Magnum Revolver"])));
+    }
+
+    [Fact]
+    public async Task TestTheSignedInPlayerGetsTheRevolversAsOneItem()
+    {
+        Page("magnum-http.db", titles: ["Harvest a Test Deer with the Test Revolver"]);
+        var cfg = new JsonObject(Replay.HostKeys.Select(k => KeyValuePair.Create(k, (JsonNode?)(k[..^"_host".Length] + ".test"))));
+        await using var server = await Loopback.StartAsync(new Replay.Game(cfg, state, tmp), tmp);
+
+        var reply = await server.SendAsync("GET", "web.test", "/catalog/mission-items", [("Cookie", $"{SignIn.SessionCookie}={state.Store.CreateWebSession(ME, TimeSpan.FromHours(1))}")]);
+
+        Assert.Equal(200, reply.Status);
+        Assert.Equal(["101:Test Revolver", "102:Test Revolver"], Groups(JsonNode.Parse(reply.Body)!));
+    }
+
     [Fact]
     public void TestTheReplyEndsWhenTheEarliestSaleOnAListedItemEnds()
     {
@@ -184,5 +208,26 @@ public class MissionItemsTests : MissionTestBase
 
         Assert.Equal("2999-01-01T00:00:00Z", (string?)page["until"]);
         Assert.Equal((85L, 200L), ((long)page["items"]!.AsArray().Single(i => (long)i!["id"]! == 400)!["gms"]!, (long)page["items"]!.AsArray().Single(i => (long)i!["id"]! == 401)!["gms"]!));  // the sale is in the price, for the rifle in it only
+    }
+}
+
+/// <summary>The merge over a whole catalogue: the invented sample, and privately the real one (MISSION_CATALOGUE and MISSION_RULES, as for the real mission cases).</summary>
+public class MissionItemsGroupCatalogueTests(MissionCaseSources sources) : IClassFixture<MissionCaseSources>
+{
+    [Theory]
+    [InlineData("sample")]
+    [InlineData("real")]
+    public void TestNoWeaponNeedTellsTheNamesOfOneItemApartByTheMagnumWord(string source)
+    {
+        if (source == "real" && MissionCaseSources.RealMissing is { } why)
+            Assert.Skip(why);
+        var page = sources[source].Engine.WebMissionItems()!;
+        var names = sources[source].App["items"]!.AsArray().ToDictionary(i => (long)i!["id"]!, i => (string)i!["name"]!);
+        var groups = page["items"]!.AsArray().Where(i => (string)i!["kind"]! == "weapon").ToDictionary(i => (long)i!["id"]!, i => (string)i!["group"]!);
+        var needs = page["missions"]!.AsArray().SelectMany(m => m!["objectives"]!.AsArray()).SelectMany(o => o!["needs"]!.AsArray())
+            .Where(n => (string)n!["kind"]! == "weapon").Select(n => n!["ids"]!.AsArray().Select(i => (long)i!).ToHashSet()).ToList();
+
+        foreach (var group in groups.GroupBy(g => g.Value).Where(g => g.Select(x => names[x.Key]).Distinct().Count() > 1))
+            Assert.All(needs, need => Assert.Single(group.GroupBy(x => names[x.Key]).Select(n => n.Any(x => need.Contains(x.Key))).Distinct()));
     }
 }
