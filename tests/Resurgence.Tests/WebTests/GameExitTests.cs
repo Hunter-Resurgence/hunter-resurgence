@@ -30,6 +30,22 @@ public sealed class GameExitTests : UiContext
 
     static GameExit Early(string? cause) => new(1, 4, "steam", true, cause);
 
+    // #1930: a refused start whose game ended with a code that names its cause opens that cause's dialog, not the refusal's text; its report went out with the refusal, else it is offered
+    [Theory]
+    [InlineData("auto", 0)]
+    [InlineData("ask", 1)]
+    public void ARefusalWithACauseOpensTheCausesDialog(string consent, int offered)
+    {
+        Use(null).ReportConsent = consent;
+        var modal = Services.GetRequiredService<ModalService>();
+        modal.StartFailed(Result.Fail("Launch.Unsupported") with { Exit = Early("dll") with { File = "steam_api.dll", Refused = true } });
+        Assert.Equal(typeof(GameExitDialog), modal.Type);
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, (GameExit)modal.Parameters![nameof(GameExitDialog.Exit)]!));
+        Assert.Contains("steam_api.dll", cut.Find(".message").TextContent);
+        Assert.NotEmpty(cut.FindAll("#exit-verify"));
+        Assert.Equal(offered, cut.FindAll("#exit-report").Count);
+    }
+
     // #1171: from the start until the game has closed the page's animations stop (html.game-running, theme.css), also when the game never appeared; the launcher's root keeps the class
     // in step, so a layout without a dialog host (the sign-in pages) between the start and the exit leaves no stale class behind
     [Theory]

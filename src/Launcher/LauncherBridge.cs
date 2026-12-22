@@ -424,6 +424,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         displayWarning = results?.FirstOrDefault(r => r is { Id: "display", Level: "warn" });
         startBuild = results?.FirstOrDefault(r => r.Id == "version")?.Args?.GetValueOrDefault("build");
         string? failed = null;
+        GameExit? exit = null; // a refused start whose game ended with a code that names its cause
         var param = Random.Shared.Next();
         preflight = plan?.Preflight;
         // this start has no mode yet: the last one's must not show while it waits for Steam or if it fails
@@ -439,7 +440,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         // one start of the game (the first, or the retry without Steam): a refused host patch fails the start with Launch.Unsupported, a tampered one with the text of a copy the launcher does not know
         Started? Go(bool steam)
         {
-            var game = Launch(g, launch, param, steam, plan?.Host, plan?.Why ?? "this launcher has no direct connection", out var refused, out var tampered);
+            var game = Launch(g, launch, param, steam, plan?.Host, plan?.Why ?? "this launcher has no direct connection", out var refused, out var tampered, out var ended);
             if (tampered)
             {
                 // that game was ended while it started; nothing is reported
@@ -459,9 +460,10 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             }
             // the host patch refused: that game was ended, never resumed
             log?.LogWarning("The direct start was refused, the start fails: {Why}", refused);
-            history?.Add(new(DateTimeOffset.Now, TimeSpan.Zero, null, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));
+            history?.Add(new(DateTimeOffset.Now - ended.Ran, ended.Ran, ended.Code, false, steam ? "steam" : "nosteam", null, "direct", "refused: " + refused, Preflight: preflight));
             SendReport("patch");
             failed = "Launch.Unsupported";
+            exit = ended.Code is { } code ? RefusedExit(g, code, ended.Ran, steam ? "steam" : "nosteam") : null;
             return null;
         }
 
@@ -472,7 +474,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         Result Failed(string error)
         {
             if (gamma is not null) _ = Task.Run(() => gamma(run, 0, () => false, poll ?? TimeSpan.FromSeconds(1), false));
-            return Result.Fail(error);
+            return Result.Fail(error) with { Exit = exit };
         }
         var game = Go(withSteam);
         if (game is null) return Failed(failed ?? StartFailure(GameProcess.StartError));
@@ -772,6 +774,8 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             if (setup is not null) log?.LogInformation("The PC's WinHTTP setup: {Setup}", setup);
             var early = !windowless && code is not null && elapsed < (earlyWithin ?? TimeSpan.FromSeconds(20));
             var cause = windowless ? "nowindow" : code is { } exit ? early ? Cause(exit, retried) : OwnCause(exit) : null;
+            string? file = null;
+            if (cause == "runtime") (cause, file) = Look(g, code!.Value, cause);
             // #1253: an abort within a minute with files in the game folder that a clean install does not have (a mod's old copy of d3d9.dll aborts as the game creates its Direct3D device): they are named, whatever else is told
             var mods = !windowless && code == StackBufferOverrun && elapsed < (modsWithin ?? ModsWithin) ? FindMods(g) : null;
             if (mods is not null)
@@ -809,10 +813,26 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 await Task.Run(() => dxvk.Fallback(windowless ? $"the game showed no window within {(int)elapsed.TotalSeconds} s and was ended" : $"the game closed {(int)elapsed.TotalSeconds} s after its start (exit code {(uint)code!.Value}, {cause})"));
                 dxvkOff = true;
             }
-            return new GameExit(code ?? 0, (int)elapsed.TotalSeconds, mode ?? "", early, cause, ahead, early && cause is "closed" or "crash" or "graphics" && ahead is null && !router ? warned : null, mods is null ? directOutcome : null, router, mods, legacy, dxvkOff);
+            return new GameExit(code ?? 0, (int)elapsed.TotalSeconds, mode ?? "", early, cause, ahead, early && cause is "closed" or "crash" or "graphics" && ahead is null && !router ? warned : null, mods is null ? directOutcome : null, router, mods, legacy, dxvkOff, file);
         }
         finally { game.Dispose(); }
     }
+
+    /// <summary>
+    /// The exit dialog of a refused start whose game ended by itself with a code that names its cause (#1930: Windows' app control, a DLL that is missing or changed); null for any other code, the start then fails with the refusal's own
+    /// text. The refusal itself stays one text, so refusals group by it.
+    /// </summary>
+    GameExit? RefusedExit(GameInstall g, int code, TimeSpan ran, string mode)
+    {
+        var cause = Cause(code, false);
+        if (cause is not ("blocked" or "runtime" or "dll")) return null;
+        (cause, var file) = Look(g, code, cause);
+        return new(code, (int)ran.TotalSeconds, mode, true, cause, File: file, Refused: true);
+    }
+
+    /// <summary>What the game folder adds to a start-up cause: a DLL not found with a changed game DLL there (#1930: a replaced steam_api.dll) is that file's cause, which Steam's verify puts right.</summary>
+    (string Cause, string? File) Look(GameInstall g, int code, string cause) =>
+        cause == "runtime" && FindMods(g) is { Changed.Count: > 0 } found ? ("dll", string.Join(", ", found.Changed)) : (cause, null);
 
     /// <summary>
     /// How long a game started without Steam may show no window before the watch ends it. The window is there within seconds of the start (problem reports: the game's connect result, which comes after it, is read 2 to 7 s after
@@ -984,7 +1004,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     /// and the server's time): <paramref name="refused"/> is then why the host patch refused, <paramref name="tampered"/> whether the payload ended the start (that game was ended either way). One line in the log per start: the mode,
     /// the connection and why, the host patch's result.
     /// </summary>
-    Started? Launch(GameInstall g, GameLaunch launch, int param, bool withSteam, string? host, string why, out string? refused, out bool tampered)
+    Started? Launch(GameInstall g, GameLaunch launch, int param, bool withSteam, string? host, string why, out string? refused, out bool tampered, out (int? Code, TimeSpan Ran) ended)
     {
         var url = launch.Url;
         var info = new ProcessStartInfo(g.ClientExe, Arguments(url, param, withSteam)) { WorkingDirectory = Path.GetDirectoryName(g.ClientExe) };
@@ -998,6 +1018,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
         GameProcess? game;
         refused = null;
         tampered = false;
+        ended = default;
         GameProcess.StartError = 0;
         GameProcess.LodgePatches = false;  // a start that is not patched must not inherit the last one's answer
         var redirected = false;
@@ -1014,7 +1035,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 // the server's time, from this PC's clock and its offset; 0: not measured
                 var now = clock?.Offset is { } offset ? (DateTimeOffset.UtcNow - offset).ToUnixTimeSeconds() : 0;
                 var s = startDirect!(info, host, launch, now);
-                (game, refused, tampered) = (s.Game, s.Refused, s.Tampered);
+                (game, refused, tampered, ended) = (s.Game, s.Refused, s.Tampered, (s.ExitCode, s.Ran));
                 redirected = s.CrashRedirected == true && game is not null;
                 // a game that did not start or could not be resumed was ended: whatever was written, nothing of it runs
                 patch = tampered ? "tampered" : refused is not null ? "refused: " + refused : game is null ? "none: the game did not start" : "applied";

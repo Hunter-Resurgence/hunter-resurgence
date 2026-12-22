@@ -144,9 +144,13 @@ public sealed class ModalService(RunningGame? game = null, ILegacyCleanupService
 
     public void Alert(string text) => Show<AlertDialog>(new Dictionary<string, object?> { ["Text"] = text }, "alert");
 
-    /// <summary>A refused game start: the text of its error key and, when the install check that refused it has a fix, that fix's button (<see cref="StartFailedDialog"/>).</summary>
-    public void StartFailed(Result r) =>
-        Show<StartFailedDialog>(new Dictionary<string, object?> { [nameof(StartFailedDialog.Error)] = r.Error ?? "Launch.Failed", [nameof(StartFailedDialog.Link)] = r.Link }, "alert");
+    /// <summary>A refused game start: the text of its error key and, when the install check that refused it has a fix, that fix's button (<see cref="StartFailedDialog"/>); one whose game ended with a code that names its cause
+    /// (<see cref="Result.Exit"/>, #1930) opens that cause's <see cref="GameExitDialog"/>.</summary>
+    public void StartFailed(Result r)
+    {
+        if (r.Exit is { } exit) Show<GameExitDialog>(new Dictionary<string, object?> { [nameof(GameExitDialog.Exit)] = exit }, "alert");
+        else Show<StartFailedDialog>(new Dictionary<string, object?> { [nameof(StartFailedDialog.Error)] = r.Error ?? "Launch.Failed", [nameof(StartFailedDialog.Link)] = r.Link }, "alert");
+    }
 
     bool closingGame;
     volatile bool gameClosedByPlayer; // the close button ends the watched game: its exit is no news, the next start's is

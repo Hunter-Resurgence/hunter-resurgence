@@ -10,7 +10,7 @@
         <h2 id="exit-title">@L[Exit.Early ? "Exit.Title" : "Exit.Crash"]</h2>
     </header>
     <section>
-        @if (Exit.Early || Exit.Router || Exit.Cause is not null && Exit.Direct is null) { <p class="message">@(Exit.Display is { } warned ? L.Text(warned) : Exit.Mods is { } mods ? L["Exit.Mods", mods.Named].Value : L[message].Value)</p> }
+        @if (Exit.Early || Exit.Router || Exit.Cause is not null && Exit.Direct is null) { <p class="message">@(Exit.Display is { } warned ? L.Text(warned) : Exit.Mods is { } mods ? L["Exit.Mods", mods.Named].Value : Exit.Cause == "dll" && Exit.File is { } changed ? L["Check.Dlls.Changed", changed].Value : L[message].Value)</p> }
         @if (how is not null) { <p class="how">@how</p> }
         @* #1637: the Vulkan renderer was on and the game closed while it started: the launcher turned it off for this PC; told once, by this dialog *@
         @if (Exit.DxvkOff) { <p class="how" id="exit-dxvk" role="status">@L["Exit.DxvkOff"]</p> }
@@ -53,6 +53,8 @@
                 @if (!reportBusy) { <button class="btn btn-primary" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
                 break;
         }
+        @* #1930: a refused start's report went out by itself when the player agreed to that; else it is offered here, whatever the cause *@
+        @if (Exit.Refused && Bridge.ReportConsent != "auto") { <button class="btn" id="exit-report" @onclick="OpenReport">@L["Exit.Report"]</button> }
         <button class="btn @(Exit.Cause == "closed" && Exit.ClockAhead is not null || Exit.Direct == "offline" ? "btn-primary" : null)" id="exit-ok" autofocus @onclick="Modal.Close">@L["Alert.Ok"]</button>
     </div>
 </div>

@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Le jeu s'est fermé aussitôt</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Le jeu n'a pas pu démarrer, ni avec Steam ni sans Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows a bloqué le jeu.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Autorisez-le dans Sécurité Windows (Smart App Control ou votre logiciel de sécurité).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control ou une autre règle de contrôle des applications de Windows n'a pas laissé s'exécuter un fichier du jeu. Windows vérifie ces fichiers en ligne et peut autoriser le même fichier plus tard : réessayez après un moment. Sécurité Windows, Contrôle des applications et du navigateur, indique si Smart App Control est activé. Il n'admet pas d'exception pour un seul programme : on ne le lève qu'en le désactivant pour tout le PC, ce qui réduit la protection du PC.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Un composant Windows dont le jeu a besoin est manquant.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installer les composants du jeu</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Le jeu s'est fermé tout seul avant le début de la chasse.</value></data>

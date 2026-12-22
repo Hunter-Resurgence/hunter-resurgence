@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Het spel sloot meteen af</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Het spel kon niet starten, met of zonder Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows heeft het spel geblokkeerd.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Sta het toe in Windows-beveiliging (Smart App Control of je beveiligingsprogramma).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control of een andere regel voor app-beheer van Windows liet een bestand van het spel niet uitvoeren. Windows controleert zulke bestanden online en kan hetzelfde bestand later toestaan, probeer het dus na een tijdje opnieuw. Windows-beveiliging, App- en browserbeheer, laat zien of Smart App Control aanstaat. Er is geen uitzondering voor één programma: alleen uitschakelen voor de hele pc heft het op, en dat verlaagt de bescherming van de pc.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Een Windows-onderdeel dat het spel nodig heeft, ontbreekt.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Onderdelen van het spel installeren</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Het spel sloot uit zichzelf af voordat de jacht begon.</value></data>

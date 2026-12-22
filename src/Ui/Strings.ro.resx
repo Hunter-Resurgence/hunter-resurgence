@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Jocul s-a închis imediat</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Jocul nu a putut porni, nici cu Steam, nici fără.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows a blocat jocul.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permiteți-l în Securitate Windows (Smart App Control sau programul dvs. de securitate).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control sau altă regulă de control al aplicațiilor din Windows nu a lăsat un fișier al jocului să ruleze. Windows verifică online astfel de fișiere și poate permite mai târziu același fișier, așa că încercați din nou peste puțin timp. Securitate Windows, Control aplicații și browser, arată dacă Smart App Control este pornit. Nu are excepții pentru un singur program: blocarea se ridică doar oprindu-l pentru tot PC-ul, ceea ce scade protecția PC-ului.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Lipsește o componentă Windows de care jocul are nevoie.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalați componentele jocului</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Jocul s-a închis de la sine înainte de începerea vânătorii.</value></data>

@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>O jogo fechou imediatamente</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Não foi possível iniciar o jogo, nem com o Steam nem sem ele.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>O Windows bloqueou o jogo.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permita-o na Segurança do Windows (Smart App Control ou o seu programa de segurança).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>O Smart App Control ou outra regra de controlo de aplicações do Windows não deixou executar um ficheiro do jogo. O Windows verifica estes ficheiros online e pode permitir o mesmo ficheiro mais tarde, por isso tente novamente passado algum tempo. Segurança do Windows, Controlo de aplicações e browser, mostra se o Smart App Control está ativado. Não tem exceção para um só programa: só é levantado desativando-o para todo o PC, o que reduz a proteção do PC.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Falta um componente do Windows de que o jogo precisa.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalar os componentes do jogo</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>O jogo fechou sozinho antes de a caçada começar.</value></data>

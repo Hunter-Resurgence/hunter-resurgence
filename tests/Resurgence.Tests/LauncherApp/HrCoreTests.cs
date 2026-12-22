@@ -477,7 +477,8 @@ public class HrCoreTests
         gone.Init = (g, _) => (g.Gone, g.ExitCode) = (true, -1073741819); // an access violation
         var log = new LogLines();
         // the reason stays one text, so that refusals group by it; how and when the game ended is its own line
-        Assert.Equal(new HrCore.Outcome(false, "the game ended while hr_core ran"), HrCore.Start(gone, new(0), log, dll));
+        var ended = HrCore.Start(gone, new(0), log, dll);
+        Assert.Equal(new HrCore.Outcome(false, "the game ended while hr_core ran", ExitCode: -1073741819, Ran: ended.Ran), ended);
         Assert.Matches($@"^The game ended while hr_core ran: exit code -1073741819 \(0x{-1073741819:X8}\), \d+ ms after the resume$", Assert.Single(log.Seen));
         Assert.True(gone.Killed);
         // a block that cannot be read in a game that still runs is not called an end
@@ -674,9 +675,9 @@ public class HrCoreTests
 
         var log = new LogLines();
         var game = SuspendedProcess.Create(Info(), log)!;
-        var (resumed, refused, _) = GameProcess.Patch(game, null, log, dll: dll);
-        Assert.Null(refused);
-        Assert.True(resumed);
+        var outcome = GameProcess.Patch(game, null, log, dll: dll);
+        Assert.Null(outcome.Refused);
+        Assert.True(outcome.Resumed);
         using (var started = game.Started())
         {
             for (var waited = Stopwatch.StartNew(); started.ExitCode() is null && waited.Elapsed < TimeSpan.FromSeconds(30);) Thread.Sleep(10);
@@ -687,9 +688,9 @@ public class HrCoreTests
 
         File.Delete(marker);
         var direct = SuspendedProcess.Create(Info(), log)!;
-        (resumed, refused, _) = GameProcess.Patch(direct, (Canonical, Host), log, dll: dll);
-        Assert.False(resumed);
-        Assert.Equal("the game's built-in host name is not game_web_host", refused);
+        outcome = GameProcess.Patch(direct, (Canonical, Host), log, dll: dll);
+        Assert.False(outcome.Resumed);
+        Assert.Equal("the game's built-in host name is not game_web_host", outcome.Refused);
         Thread.Sleep(200);
         Assert.False(File.Exists(marker));
     }

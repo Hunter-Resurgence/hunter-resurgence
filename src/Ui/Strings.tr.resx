@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Oyun hemen kapandı</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Oyun Steam ile de Steam olmadan da başlatılamadı.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows oyunu engelledi.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Windows Güvenliği'nde izin verin (Smart App Control veya güvenlik programınız).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control veya Windows'un başka bir uygulama denetimi kuralı, oyunun bir dosyasının çalışmasına izin vermedi. Windows bu tür dosyaları çevrimiçi denetler ve aynı dosyaya daha sonra izin verebilir; bu yüzden bir süre sonra yeniden deneyin. Windows Güvenliği'ndeki Uygulama ve tarayıcı denetimi, Smart App Control'ün açık olup olmadığını gösterir. Tek bir program için istisnası yoktur: engel yalnızca tüm bilgisayar için kapatılarak kalkar ve bu, bilgisayarın korumasını azaltır.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Oyunun ihtiyaç duyduğu bir Windows bileşeni eksik.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Oyunun bileşenlerini yükle</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Oyun, av başlamadan kendiliğinden kapandı.</value></data>

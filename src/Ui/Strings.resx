@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>The game closed right away</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>The game could not start, with or without Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blocked the game.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Allow it in Windows Security (Smart App Control or your security program).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control or another Windows app control rule did not let a file of the game run. Windows checks such files online and can allow the same file later, so try again after a while. Windows Security, App &amp; browser control, shows whether Smart App Control is on. It has no exception for a single program: only turning it off for the whole PC lifts it, and that lowers the PC's protection.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>A Windows component the game needs is missing.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Install the game's components</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>The game closed by itself before the hunt started.</value></data>

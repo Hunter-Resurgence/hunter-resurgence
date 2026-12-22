@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Spillet lukkede med det samme</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Spillet kunne ikke starte, hverken med eller uden Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blokerede spillet.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Tillad det i Windows-sikkerhed (Smart App Control eller dit sikkerhedsprogram).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control eller en anden appkontrolregel i Windows tillod ikke, at en af spillets filer kørte. Windows kontrollerer sådanne filer online og kan tillade den samme fil senere, så prøv igen om lidt. Windows-sikkerhed, App- og browserkontrol, viser, om Smart App Control er slået til. Der er ingen undtagelse for et enkelt program: kun hvis det slås fra for hele pc'en, ophæves det, og det mindsker pc'ens beskyttelse.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>En Windows-komponent, som spillet har brug for, mangler.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installer spillets komponenter</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Spillet lukkede af sig selv, før jagten begyndte.</value></data>

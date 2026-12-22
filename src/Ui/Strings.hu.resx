@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>A játék azonnal bezárult</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>A játékot nem sikerült elindítani, sem Steammel, sem anélkül.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>A Windows letiltotta a játékot.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Engedélyezd a Windows biztonságban (Smart App Control vagy a biztonsági programod).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>A Smart App Control vagy a Windows más alkalmazásvezérlési szabálya nem engedte futni a játék egyik fájlját. A Windows az ilyen fájlokat online ellenőrzi, és ugyanazt a fájlt később engedélyezheti, ezért próbáld újra egy kis idő múlva. A Windows biztonság, Alkalmazás- és böngészővezérlés megmutatja, hogy a Smart App Control be van-e kapcsolva. Egyetlen programra nincs benne kivétel: csak a teljes gépre való kikapcsolása oldja fel, ami csökkenti a gép védelmét.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Hiányzik egy Windows-összetevő, amelyre a játéknak szüksége van.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>A játék összetevőinek telepítése</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>A játék magától bezárult, mielőtt a vadászat elkezdődött.</value></data>

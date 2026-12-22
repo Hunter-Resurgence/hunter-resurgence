@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Peli sulkeutui heti</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Peliä ei voitu käynnistää, ei Steamin kanssa eikä ilman sitä.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows esti pelin.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Salli se Windows-suojauksessa (Smart App Control tai tietoturvaohjelmasi).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control tai jokin muu Windowsin sovellustenhallinnan sääntö ei sallinut pelin tiedoston suorittamista. Windows tarkistaa tällaiset tiedostot verkossa ja voi sallia saman tiedoston myöhemmin, joten yritä hetken kuluttua uudelleen. Windows-suojaus, Sovellusten ja selaimen hallinta, näyttää, onko Smart App Control käytössä. Siinä ei ole poikkeusta yksittäiselle ohjelmalle: esto poistuu vain kytkemällä se pois koko tietokoneelta, mikä heikentää tietokoneen suojausta.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Pelin tarvitsema Windows-osa puuttuu.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Asenna pelin osat</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Peli sulkeutui itsestään ennen kuin metsästys alkoi.</value></data>

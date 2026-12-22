@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Das Spiel wurde sofort beendet</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Das Spiel konnte weder mit noch ohne Steam gestartet werden.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows hat das Spiel blockiert.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Erlauben Sie es in der Windows-Sicherheit (Smart App Control oder Ihr Sicherheitsprogramm).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control oder eine andere App-Steuerungsregel von Windows hat eine Datei des Spiels nicht ausführen lassen. Windows prüft solche Dateien online und kann dieselbe Datei später zulassen, versuchen Sie es also nach einer Weile erneut. Windows-Sicherheit, App- &amp; Browsersteuerung, zeigt, ob Smart App Control eingeschaltet ist. Eine Ausnahme für ein einzelnes Programm gibt es nicht: Aufheben lässt es sich nur, indem man es für den ganzen PC ausschaltet, und das verringert den Schutz des PCs.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Eine Windows-Komponente, die das Spiel braucht, fehlt.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Komponenten des Spiels installieren</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Das Spiel wurde von selbst beendet, bevor die Jagd begann.</value></data>

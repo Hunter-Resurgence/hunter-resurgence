@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Gra zamknęła się od razu</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Nie udało się uruchomić gry, ani ze Steamem, ani bez niego.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>System Windows zablokował grę.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Zezwól na nią w Zabezpieczeniach Windows (Smart App Control lub Twój program zabezpieczający).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control lub inna reguła kontroli aplikacji systemu Windows nie pozwoliła uruchomić pliku gry. Windows sprawdza takie pliki online i może później zezwolić na ten sam plik, więc spróbuj ponownie po chwili. Zabezpieczenia Windows, Kontrola aplikacji i przeglądarki, pokazują, czy Smart App Control jest włączony. Nie ma w nim wyjątku dla jednego programu: blokadę znosi tylko wyłączenie go dla całego komputera, a to obniża ochronę komputera.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Brakuje składnika systemu Windows, którego potrzebuje gra.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Zainstaluj składniki gry</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Gra zamknęła się sama, zanim zaczęło się polowanie.</value></data>

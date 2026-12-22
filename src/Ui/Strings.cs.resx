@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Hra se hned zavřela</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Hru se nepodařilo spustit, ani se Steamem, ani bez něj.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows hru zablokoval.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Povolte ji v Zabezpečení Windows (Smart App Control nebo váš bezpečnostní program).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control nebo jiné pravidlo řízení aplikací ve Windows nepovolilo spustit některý soubor hry. Windows takové soubory ověřuje online a tentýž soubor může později povolit, zkuste to proto za chvíli znovu. Zda je Smart App Control zapnutý, ukazuje Zabezpečení Windows, Řízení aplikací a prohlížečů. Výjimku pro jeden program nemá: zrušit ho lze jen vypnutím pro celý počítač, a to snižuje ochranu počítače.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Chybí součást Windows, kterou hra potřebuje.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Nainstalovat součásti hry</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Hra se sama zavřela dříve, než lov začal.</value></data>

@@ -1850,7 +1850,7 @@
   <data name="Exit.Title" xml:space="preserve"><value>Igra se je takoj zaprla</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Igre ni bilo mogoče zagnati, ne s Steamom ne brez njega.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows je igro blokiral.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Dovoli jo v Varnosti sistema Windows (Smart App Control ali tvoj varnostni program).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control ali drugo pravilo za nadzor aplikacij v sistemu Windows ni dovolilo zagnati ene od datotek igre. Windows takšne datoteke preveri prek spleta in lahko isto datoteko pozneje dovoli, zato čez nekaj časa poskusite znova. Varnost sistema Windows, Nadzor aplikacij in brskalnika, pokaže, ali je Smart App Control vklopljen. Izjeme za en sam program nima: blokado odpravi le izklop za ves računalnik, to pa zmanjša zaščito računalnika.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Manjka komponenta sistema Windows, ki jo igra potrebuje.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Namesti komponente igre</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Igra se je zaprla sama, preden se je lov začel.</value></data>

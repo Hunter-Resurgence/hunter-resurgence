@@ -159,8 +159,9 @@ public static class HrCore
     /// <summary>
     /// How a start went. <paramref name="Resumed"/>: the game runs (every other game was ended). <paramref name="Refused"/>: why the game was ended on purpose (the host patch's reason, or why hr_core could not run).
     /// <paramref name="CrashRedirected"/>: whether the crash reporter's call was retargeted, null when not tried. <paramref name="LodgePatches"/>: the three lodge patches all applied. <paramref name="Tampered"/>: the payload ended the start.
+    /// <paramref name="ExitCode"/>: only when the game ended by itself while hr_core ran (#1930), with <paramref name="Ran"/> the time from its resume.
     /// </summary>
-    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false);
+    public sealed record Outcome(bool Resumed, string? Refused = null, bool? CrashRedirected = null, bool LodgePatches = false, bool Tampered = false, int? ExitCode = null, TimeSpan Ran = default);
 
     /// <summary>
     /// Starts <paramref name="game"/> (created suspended) through hr_core (<paramref name="dll"/>, default <see cref="DllPath"/>), logs the report as each fix logged it before, and lets the game run. Every game that does not run
@@ -242,17 +243,18 @@ public static class HrCore
     }
 
     /// <summary>
-    /// The refusal when hr_core's status cannot be read: a fixed text, so that refusals group by it. How and when the game ended (its exit code, the time since the resume) goes to its own log line: it tells a crash from a kill by
-    /// another program (#2078). A process that is still going away gets <see cref="ExitWithin"/> to end.
+    /// The refusal when hr_core's status cannot be read: a fixed text, so that refusals group by it. How and when the game ended (its exit code, the time since the resume) goes to its own log line, to the run's record and to the
+    /// dialog's cause (#1930): it tells a crash from a kill by another program (#2078). A process that is still going away gets <see cref="ExitWithin"/> to end.
     /// </summary>
     static Outcome Ended(ISuspendedGame game, ILogger? log, Stopwatch waited)
     {
-        var ms = waited.ElapsedMilliseconds;
+        var ran = waited.Elapsed;
+        var ms = (long)ran.TotalMilliseconds;
         var code = game.ExitCode;
         for (var w = Stopwatch.StartNew(); code is null && w.Elapsed < ExitWithin; code = game.ExitCode) Thread.Sleep(Every);
         if (code is not { } c) return Refuse("hr_core's status could not be read, the game still runs");
         log?.LogWarning("The game ended while hr_core ran: exit code {Code} (0x{Hex:X8}), {Ms} ms after the resume", c, c, ms);
-        return Refuse("the game ended while hr_core ran");
+        return Refuse("the game ended while hr_core ran") with { ExitCode = c, Ran = ran };
     }
 
     static readonly TimeSpan ExitWithin = TimeSpan.FromMilliseconds(200);

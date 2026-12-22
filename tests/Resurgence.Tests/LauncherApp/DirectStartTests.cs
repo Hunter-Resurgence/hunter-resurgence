@@ -194,6 +194,30 @@ public class DirectStartTests
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
     }
 
+    // #1930: the game ended by itself while hr_core ran: a code that names a cause gets that cause's dialog, the refusal stays one text, and the run keeps the code and the time
+    [Theory]
+    [InlineData(3236495362, null, "blocked", null)]         // Windows app control
+    [InlineData(3221225781, null, "runtime", null)]         // a DLL not found
+    [InlineData(3221225781, "steam_api.dll", "dll", "steam_api.dll")] // with a changed game DLL: that file
+    [InlineData(3221225785, null, "dll", null)]
+    [InlineData(3221225477, null, null, null)]              // any other code: the refusal's own text
+    public async Task ARefusalWhoseGameEndedNamesItsCause(long code, string? changed, string? cause, string? file)
+    {
+        const string why = "the game ended while hr_core ran";
+        var (exit, ran) = (unchecked((int)code), TimeSpan.FromSeconds(2));
+        using var pc = new Pc { Direct = () => new(null, why, ExitCode: exit, Ran: ran) };
+        InstallChecksTests.Exe(new(pc.Folder, pc.Exe), CleanDlls.ExeStamp);
+        if (changed is not null) File.WriteAllText(Path.Combine(pc.Folder, changed), "not the game's");
+
+        var result = pc.Bridge(pc.Reports()).StartGame("srv://x");
+
+        Assert.Equal("Launch.Unsupported", result.Error);
+        Assert.Equal(cause is null ? null : new GameExit(exit, 2, "nosteam", true, cause, File: file, Refused: true), result.Exit);
+        var run = Assert.Single(pc.History.Load());
+        Assert.Equal((exit, ran, "refused: " + why), (run.ExitCode, run.Ran, run.HostPatch));
+        Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
+    }
+
     // a game ended because the content's species cannot be had (GameLaunch.SpeciesReport said no) fails with its own text: no problem report, no Steam retry
     [Fact]
     public void AGameEndedForItsSpeciesFixesFailsWithItsOwnTextAndSendsNoReport()
