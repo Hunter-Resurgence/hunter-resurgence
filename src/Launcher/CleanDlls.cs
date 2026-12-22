@@ -7,8 +7,8 @@ namespace Resurgence.Launcher;
 /// (docs/launcher.md#the-install-check, check 10), is foreign: a graphics wrapper, a mod, a replaced or an old file. Data: a new supported build is a new table, with <c>game_build</c> changed together.</summary>
 public static class CleanDlls
 {
-    /// <summary>How a DLL next to the exe differs from a clean install: it is not in the list, it is in it with another size or SHA-256, or it could not be read to tell (gone or locked since it was listed).</summary>
-    public enum State { Extra, Changed, Unreadable }
+    /// <summary>How a DLL next to the exe differs from a clean install: it is not in the list, it is in it with another size or SHA-256, or it could not be read to tell (gone or locked since it was listed). <see cref="State.Original"/> is an extra one that is byte for byte the clean file of a <see cref="State.Changed"/> one, or of an <see cref="State.Unreadable"/> one that may be changed: what was renamed aside, which the changed DLL may load (#2130).</summary>
+    public enum State { Extra, Changed, Unreadable, Original }
 
     public const long Build = 26432499;
 
@@ -60,6 +60,15 @@ public static class CleanDlls
             try { if (Differs(file, clean, dxvk) is { } state) found.Add((file, state)); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { found.Add((file, State.Unreadable)); } // gone or locked since it was listed: the others are still judged
         }
+        // an unreadable game DLL may be a changed one: when unsure, its original stays
+        var originals = found.Where(f => f.Item2 is State.Changed or State.Unreadable && clean.ContainsKey(f.Item1.Name)).Select(f => clean[f.Item1.Name]).ToList();
+        for (var i = 0; i < found.Count; i++)
+        {
+            var (file, state) = found[i];
+            if (state != State.Extra) continue;
+            try { if (originals.Any(o => Is(file, o))) found[i] = (file, State.Original); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { found[i] = (file, State.Unreadable); }
+        }
         return found;
     }
 
@@ -75,8 +84,11 @@ public static class CleanDlls
     {
         if (file.Name.Equals(Dxvk.Dll, StringComparison.OrdinalIgnoreCase) && Dxvk.IsDll(file, dxvk)) return null;
         if (!clean.TryGetValue(file.Name, out var want)) return State.Extra;
-        return file.Length != want.Size || !Hashes.GetOrAdd($"{file.FullName}|{file.Length}|{file.LastWriteTimeUtc.Ticks}", _ => Sha256Of(file.FullName)).Equals(want.Sha256.Replace(" ", ""), StringComparison.OrdinalIgnoreCase) ? State.Changed : null;
+        return Is(file, want) ? null : State.Changed;
     }
+
+    static bool Is(FileInfo file, (long Size, string Sha256) want) =>
+        file.Length == want.Size && Hashes.GetOrAdd($"{file.FullName}|{file.Length}|{file.LastWriteTimeUtc.Ticks}", _ => Sha256Of(file.FullName)).Equals(want.Sha256.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether the DLLs of a game of this Steam build (null: not known, as for a folder outside a Steam library) are judged: the table is of <see cref="Build"/> alone.</summary>
     public static bool Judges(string? build) => build is null || build == Build.ToString(System.Globalization.CultureInfo.InvariantCulture);

@@ -23,7 +23,7 @@ public static class GameFolderMods
     /// <summary>The folder of the backups, next to the launcher's prefs (<c>%APPDATA%\hunter-resurgence\moved-files</c>); each backup is a folder named by its date and time.</summary>
     public static string RootNextTo(string prefsPath) => Path.Combine(Path.GetDirectoryName(prefsPath)!, "moved-files");
 
-    /// <summary>The files of <paramref name="folder"/> that a clean install does not have (<see cref="CleanDlls.Foreign"/>, <c>.dll</c> and <c>.asi</c>), <c>d3d9.dll</c> first; null when there are none. A file that cannot be read is left out.</summary>
+    /// <summary>The files of <paramref name="folder"/> that a clean install does not have (<see cref="CleanDlls.Foreign"/>, <c>.dll</c> and <c>.asi</c>), <c>d3d9.dll</c> first; null when there are none. A file that cannot be read is left out, and so is the renamed original of a changed or unreadable game DLL (<see cref="CleanDlls.State.Original"/>).</summary>
     public static ModFiles? Find(string folder, IReadOnlyDictionary<string, (long Size, string Sha256)>? clean = null)
     {
         var found = CleanDlls.Foreign(folder, clean ?? CleanDlls.Files);

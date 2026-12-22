@@ -118,6 +118,30 @@ public sealed class GameFolderModsTests : IDisposable
         Assert.Null(GameFolderMods.Newest(Root, Game));
     }
 
+    [Theory]
+    [InlineData("steam_api.dll", "steam_api_o.dll")]
+    [InlineData("msvcp140.dll", "msvcp140_original.dll")]
+    public void TheRenamedOriginalOfAChangedDllIsNotOfferedOrMovedAnUnrelatedExtraFileIs(string dll, string renamed)
+    {
+        var original = RandomNumberGenerator.GetBytes(3000);
+        clean[dll] = (original.Length, Convert.ToHexString(SHA256.HashData(original)));
+        File.WriteAllBytes(Path.Combine(Game, dll), new byte[3000]); // changed, at the clean file's size
+        File.WriteAllBytes(Path.Combine(Game, renamed), original);
+
+        // the changed DLL is held by another program and was never hashed: unsure, so its original is not offered
+        using (new FileStream(Path.Combine(Game, dll), FileMode.Open, FileAccess.Read, FileShare.None))
+            Assert.DoesNotContain(renamed, GameFolderMods.Find(Game, clean)!.Extra);
+
+        Assert.Equal(["d3d9.dll", "thpatch.asi", "winmm.dll"], GameFolderMods.Find(Game, clean)!.Extra);
+        Assert.True(GameFolderMods.Move(Game, Root, DateTimeOffset.Now, null, clean).Ok);
+        Assert.True(File.Exists(Path.Combine(Game, renamed)));
+        Assert.Empty(GameFolderMods.Find(Game, clean)!.Extra);
+
+        File.WriteAllBytes(Path.Combine(Game, dll), original); // Steam's verify: now it is an ordinary extra file
+        File.SetLastWriteTimeUtc(Path.Combine(Game, dll), new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal([renamed], GameFolderMods.Find(Game, clean)!.Extra);
+    }
+
     [Fact]
     public void AChangedGameDllAloneIsNeverMoved()
     {
