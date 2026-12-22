@@ -6,7 +6,7 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
 
   <data name="App.Name" xml:space="preserve"><value>Hunter Resurgence</value></data>
-  <data name="App.Description" xml:space="preserve"><value>Servidor comunitário não oficial do clássico jogo de caça: continua a jogar, com o teu perfil restaurado a partir de uma cópia de segurança.</value></data>
+  <data name="App.Description" xml:space="preserve"><value>Servidor comunitário não oficial do clássico jogo de caça: continue a jogar, com o seu perfil restaurado a partir de uma cópia de segurança.</value></data>
   <data name="Landing.Heading" xml:space="preserve"><value>Hunter Resurgence: o servidor de caça da comunidade</value></data>
   <data name="NotFound.Title" xml:space="preserve"><value>Página não encontrada</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Esta página não existe.</value></data>
@@ -21,9 +21,9 @@
   <data name="Online.Hunters" xml:space="preserve"><value>{0} caçadores online</value></data>
   <data name="Online.MpGame" xml:space="preserve"><value>{0} jogo multijogador</value></data>
   <data name="Online.MpGames" xml:space="preserve"><value>{0} jogos multijogador</value></data>
-  <data name="Maintenance.Banner" xml:space="preserve"><value>Manutenção do servidor prevista: {0}. Termina a tua caçada antes.</value></data>
+  <data name="Maintenance.Banner" xml:space="preserve"><value>Manutenção do servidor prevista: {0}. Termine a sua caçada antes.</value></data>
   <data name="Maintenance.Length" xml:space="preserve"><value>Duração prevista: cerca de {0} min.</value></data>
-  <data name="Maintenance.Soon" xml:space="preserve"><value>Manutenção do servidor dentro de {0} min: a tua caçada será interrompida. Iniciar mesmo assim?</value></data>
+  <data name="Maintenance.Soon" xml:space="preserve"><value>Manutenção do servidor dentro de {0} min: a sua caçada será interrompida. Iniciar mesmo assim?</value></data>
   <data name="Maintenance.StartAnyway" xml:space="preserve"><value>Iniciar mesmo assim</value></data>
   <data name="Maintenance.Wait" xml:space="preserve"><value>Esperar</value></data>
   <data name="Menu.GetEms" xml:space="preserve"><value>OBTER EM$</value></data>
@@ -58,17 +58,17 @@
   <data name="Inv.Equipped" xml:space="preserve"><value>Equipado</value></data>
   <data name="Inv.Other" xml:space="preserve"><value>Outros</value></data>
   <data name="Inv.Sell" xml:space="preserve"><value>Vender</value></data>
-  <data name="Inv.SellConfirm" xml:space="preserve"><value>Vender {0} de volta à loja por {1} {2}? O item é removido do teu inventário. Isto não pode ser anulado.</value></data>
-  <data name="Inv.SellFailed" xml:space="preserve"><value>Não foi possível vender o item. Tenta novamente.</value></data>
-  <data name="Inv.Hunting" xml:space="preserve"><value>Estás numa caçada: nada pode ser vendido até saíres dela, porque o jogo guarda o teu inventário. Sai da caçada e recarrega a página.</value></data>
+  <data name="Inv.SellConfirm" xml:space="preserve"><value>Vender {0} de volta à loja por {1} {2}? O item é removido do seu inventário. Isto não pode ser anulado.</value></data>
+  <data name="Inv.SellFailed" xml:space="preserve"><value>Não foi possível vender o item. Tente novamente.</value></data>
+  <data name="Inv.Hunting" xml:space="preserve"><value>Está numa caçada: nada pode ser vendido até sair dela, porque o jogo guarda o seu inventário. Saia da caçada e recarregue a página.</value></data>
   <data name="Tip.SignOut" xml:space="preserve"><value>Terminar sessão</value></data>
-  <data name="Tip.HunterScore" xml:space="preserve"><value>O teu HunterScore</value></data>
-  <data name="Tip.Profile" xml:space="preserve"><value>O teu perfil</value></data>
+  <data name="Tip.HunterScore" xml:space="preserve"><value>O seu HunterScore</value></data>
+  <data name="Tip.Profile" xml:space="preserve"><value>O seu perfil</value></data>
   <data name="Settings.Account" xml:space="preserve"><value>Definições da conta</value></data>
   <data name="Settings.GameManagement" xml:space="preserve"><value>Gestão do jogo</value></data>
   <data name="Settings.ComingLater" xml:space="preserve"><value>Em breve</value></data>
   <data name="Settings.SteamOption" xml:space="preserve"><value>Usar o botão Jogar do Steam</value></data>
-  <data name="Steam.Help" xml:space="preserve"><value>Cola esta linha nas opções de arranque do jogo no Steam (Propriedades) para o iniciar através deste launcher:</value></data>
+  <data name="Steam.Help" xml:space="preserve"><value>Cole esta linha nas opções de arranque do jogo no Steam (Propriedades) para o iniciar através deste launcher:</value></data>
   <data name="Steam.Copy" xml:space="preserve"><value>Copiar</value></data>
   <data name="Steam.Title" xml:space="preserve"><value>Iniciar o jogo através do botão Jogar do Steam</value></data>
   <data name="Steam.Why" xml:space="preserve"><value>Os servidores oficiais estão encerrados. O lançador do próprio jogo, que o Steam abre quando carrega em Jogar, já não consegue chegar a um servidor sozinho: precisa deste lançador, que leva a sua ligação ao servidor da comunidade.</value></data>
@@ -81,8 +81,8 @@
   <data name="Steam.Set" xml:space="preserve"><value>Fechar o Steam e definir</value></data>
   <data name="Steam.CopyInstead" xml:space="preserve"><value>Copiar antes a linha</value></data>
   <data name="Steam.Never" xml:space="preserve"><value>Não perguntar novamente</value></data>
-  <data name="Discord.Title" xml:space="preserve"><value>Junta-te a nós no Discord</value></data>
-  <data name="Discord.Text" xml:space="preserve"><value>A comunidade reúne-se no Discord: novidades, ajuda e outros caçadores. Vem dizer olá!</value></data>
+  <data name="Discord.Title" xml:space="preserve"><value>Junte-se a nós no Discord</value></data>
+  <data name="Discord.Text" xml:space="preserve"><value>A comunidade reúne-se no Discord: novidades, ajuda e outros caçadores. Venha dizer olá!</value></data>
   <data name="Discord.Join" xml:space="preserve"><value>Entrar no Discord</value></data>
   <data name="Discord.LinkTitle" xml:space="preserve"><value>Associe o seu Discord</value></data>
   <data name="Discord.LinkText" xml:space="preserve"><value>Receba 5000 gm$ e 250 em$, uma única vez. O seu HunterScore aparece no seu perfil do Discord.</value></data>
@@ -108,36 +108,36 @@
   <data name="Events.Open" xml:space="preserve"><value>Abrir o evento {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Abrir</value></data>
   <data name="Events.Until" xml:space="preserve"><value>até {0}</value></data>
-  <data name="Events.halloween.Rule" xml:space="preserve"><value>Caça Halloween Feral Hogs em qualquer reserva, sozinho ou com amigos. Cada porco conta para toda a comunidade. Alcança {0} porcos para te qualificares para os prémios da comunidade, entregues no fim do evento.</value></data>
+  <data name="Events.halloween.Rule" xml:space="preserve"><value>Cace Halloween Feral Hogs em qualquer reserva, sozinho ou com amigos. Cada porco conta para toda a comunidade. Alcance {0} porcos para se qualificar para os prémios da comunidade, entregues no fim do evento.</value></data>
   <data name="Events.CommunityTitle" xml:space="preserve"><value>Objetivo da comunidade</value></data>
   <data name="Events.halloween.CommunityLine" xml:space="preserve"><value>Comunidade: {0} porcos · faltam {1} para o nível seguinte</value></data>
   <data name="Events.AllReached" xml:space="preserve"><value>Todos os prémios alcançados! São entregues no fim do evento.</value></data>
   <data name="Events.halloween.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} porcos, {2} em$, lanterna</value></data>
   <data name="Events.TierReached" xml:space="preserve"><value>alcançado</value></data>
-  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>A tua pontuação: {0} porcos · faltam {1} para te qualificares</value></data>
+  <data name="Events.halloween.OwnScore" xml:space="preserve"><value>A sua pontuação: {0} porcos · faltam {1} para se qualificar</value></data>
   <data name="Events.Qualified" xml:space="preserve"><value>Qualificado para os prémios da comunidade!</value></data>
   <data name="Events.Board" xml:space="preserve"><value>Classificação</value></data>
-  <data name="Events.YourRank" xml:space="preserve"><value>A tua posição: {0}</value></data>
-  <data name="Events.NoRank" xml:space="preserve"><value>Ainda não estás classificado.</value></data>
+  <data name="Events.YourRank" xml:space="preserve"><value>A sua posição: {0}</value></data>
+  <data name="Events.NoRank" xml:space="preserve"><value>Ainda não está classificado.</value></data>
   <data name="Events.Competitions" xml:space="preserve"><value>Competições</value></data>
   <data name="Events.CompEnds" xml:space="preserve"><value>Termina em {0}</value></data>
   <data name="Events.CompStarts" xml:space="preserve"><value>Começa em {0}</value></data>
-  <data name="Events.CompOwn" xml:space="preserve"><value>A tua posição: {0} ({1})</value></data>
+  <data name="Events.CompOwn" xml:space="preserve"><value>A sua posição: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missões</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} porcos</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Caça os animais do evento em qualquer uma das suas reservas, sozinho ou com amigos. Cada abate conta para toda a comunidade. Alcança {0} abates para te qualificares para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Cace os animais do evento em qualquer uma das suas reservas, sozinho ou com amigos. Cada abate conta para toda a comunidade. Alcance {0} abates para se qualificar para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidade: {0} abates · faltam {1} para o nível seguinte</value></data>
-  <data name="Events.OwnScore" xml:space="preserve"><value>A tua pontuação: {0} abates · faltam {1} para te qualificares</value></data>
+  <data name="Events.OwnScore" xml:space="preserve"><value>A sua pontuação: {0} abates · faltam {1} para se qualificar</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} abates, {2} em$, troféu</value></data>
   <data name="Events.TierReplaced" xml:space="preserve"><value>o prémio não é dado: foi atingido um nível superior</value></data>
   <data name="Events.Count" xml:space="preserve"><value>{0} abates</value></data>
-  <data name="Events.PresentsTitle" xml:space="preserve"><value>Encontra as prendas!</value></data>
-  <data name="Events.PresentsRule" xml:space="preserve"><value>Há presentes espalhados por todos os mapas. Apanha um e paga logo, consoante a cor.</value></data>
+  <data name="Events.PresentsTitle" xml:space="preserve"><value>Encontre as prendas!</value></data>
+  <data name="Events.PresentsRule" xml:space="preserve"><value>Há presentes espalhados por todos os mapas. Apanhe um e paga logo, consoante a cor.</value></data>
   <data name="Events.PresentsLine" xml:space="preserve"><value>Comunidade: {0} prendas encontradas · faltam {1} para a próxima prenda</value></data>
   <data name="Events.PresentsAll" xml:space="preserve"><value>Todas as prendas estão desbloqueadas!</value></data>
-  <data name="Events.PresentsOwn" xml:space="preserve"><value>Os teus presentes: {0} de {1} · faltam {2} para partilhares os presentes</value></data>
-  <data name="Events.PresentsQualified" xml:space="preserve"><value>Os teus presentes: {0} · partilhas cada presente que a comunidade desbloqueia!</value></data>
-  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Os presentes desbloqueados são adicionados ao teu inventário enquanto caças; o jogo mostra uma mensagem quando chega um.</value></data>
+  <data name="Events.PresentsOwn" xml:space="preserve"><value>Os seus presentes: {0} de {1} · faltam {2} para partilhar os presentes</value></data>
+  <data name="Events.PresentsQualified" xml:space="preserve"><value>Os seus presentes: {0} · partilha cada presente que a comunidade desbloqueia!</value></data>
+  <data name="Events.PresentsDelivery" xml:space="preserve"><value>Os presentes desbloqueados são adicionados ao seu inventário enquanto caça; o jogo mostra uma mensagem quando chega um.</value></data>
   <data name="Events.GiftLocked" xml:space="preserve"><value>Bloqueado</value></data>
   <data name="Events.GiftNext" xml:space="preserve"><value>Seguinte</value></data>
   <data name="Events.GiftUnlocked" xml:space="preserve"><value>Desbloqueado</value></data>
@@ -164,16 +164,16 @@
   <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Cerca de {0} % dos corços machos</value></data>
   <data name="Events.When" xml:space="preserve"><value>A caça pode começar entre as {0} e as {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>As caçadas começam às {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Uma nova missão diária todos os dias. Enquanto o Natal decorrer, todas as missões diárias são natalícias, em Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Conclui a missão diária em 10 dias diferentes do evento para ganhares o troféu "Christmas 2026 Daily".</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Uma nova missão diária todos os dias. Enquanto o Natal decorrer, todas as missões diárias são natalícias, em Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Conclua a missão diária em 10 dias diferentes do evento para ganhar o troféu "Christmas 2026 Daily".</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Vermelho</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Verde</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Azul</value></data>
   <data name="Events.Colour.Silver" xml:space="preserve"><value>Prata</value></data>
   <data name="Events.Colour.Purple" xml:space="preserve"><value>Roxo</value></data>
   <data name="Events.Colour.Golden" xml:space="preserve"><value>Dourado</value></data>
-  <data name="Events.christmas.Rule" xml:space="preserve"><value>Caça Christmas Reindeer em Hemmeldal, sozinho ou com amigos. Cada rena conta para toda a comunidade. Alcança {0} renas para te qualificares para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
+  <data name="Events.christmas.Rule" xml:space="preserve"><value>Cace Christmas Reindeer em Hemmeldal, sozinho ou com amigos. Cada rena conta para toda a comunidade. Alcance {0} renas para se qualificar para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.christmas.CommunityLine" xml:space="preserve"><value>Comunidade: {0} renas · faltam {1} para o nível seguinte</value></data>
-  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>A tua pontuação: {0} renas · faltam {1} para te qualificares</value></data>
+  <data name="Events.christmas.OwnScore" xml:space="preserve"><value>A sua pontuação: {0} renas · faltam {1} para se qualificar</value></data>
   <data name="Events.christmas.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} renas, {2} em$, troféu</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} renas</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Artigos do evento na loja</value></data>
@@ -204,7 +204,7 @@
   <data name="Friends.Search" xml:space="preserve"><value>Procurar outros caçadores…</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Enviar mensagem</value></data>
   <data name="Friends.Remove" xml:space="preserve"><value>Remover</value></data>
-  <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Tens a certeza de que queres remover {0} da tua lista de amigos?</value></data>
+  <data name="Friends.RemoveConfirm" xml:space="preserve"><value>Tem a certeza de que quer remover {0} da sua lista de amigos?</value></data>
   <data name="Friends.None" xml:space="preserve"><value>Ainda sem amigos</value></data>
   <data name="Friends.Results" xml:space="preserve"><value>Resultados da pesquisa ({0})</value></data>
   <data name="Friends.NoHunters" xml:space="preserve"><value>Nenhum caçador encontrado</value></data>
@@ -212,12 +212,12 @@
   <data name="Friends.SendRequest" xml:space="preserve"><value>Enviar pedido de amizade</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Pedido de amizade enviado</value></data>
   <data name="Friends.Request" xml:space="preserve"><value>Pedido de amizade {0} de {1}</value></data>
-  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} quer ser teu amigo!</value></data>
+  <data name="Friends.WantsToBe" xml:space="preserve"><value>{0} quer ser seu amigo!</value></data>
   <data name="Friends.Accept" xml:space="preserve"><value>Aceitar</value></data>
   <data name="Friends.Decline" xml:space="preserve"><value>Recusar</value></data>
   <data name="Friends.Previous" xml:space="preserve"><value>Pedido anterior</value></data>
   <data name="Friends.Next" xml:space="preserve"><value>Pedido seguinte</value></data>
-  <data name="Language.Title" xml:space="preserve"><value>Seleciona o teu idioma</value></data>
+  <data name="Language.Title" xml:space="preserve"><value>Selecione o seu idioma</value></data>
   <data name="Language.English" xml:space="preserve"><value>Inglês</value></data>
   <data name="Language.French" xml:space="preserve"><value>Francês</value></data>
   <data name="Alert.Ok" xml:space="preserve"><value>OK</value></data>
@@ -240,22 +240,22 @@
   <data name="Eula.By" xml:space="preserve"><value>Ao clicar no botão "Continuar", aceita os {0}. O tratamento dos seus dados é explicado na página {1}.</value></data>
   <data name="Eula.AgreeEula" xml:space="preserve"><value>Aceito os Termos de utilização</value></data>
   <data name="Eula.AgreePrivacy" xml:space="preserve"><value>Li a página Os seus dados</value></data>
-  <data name="Public.Already" xml:space="preserve"><value>Já és caçador?</value></data>
-  <data name="Landing.Play" xml:space="preserve"><value>JOGA GRATUITAMENTE</value></data>
+  <data name="Public.Already" xml:space="preserve"><value>Já é caçador?</value></data>
+  <data name="Landing.Play" xml:space="preserve"><value>JOGUE GRATUITAMENTE</value></data>
   <data name="News.ReadIt" xml:space="preserve"><value>Leia aqui</value></data>
   <data name="Hunt.Go" xml:space="preserve"><value>Caçar</value></data>
   <data name="Hunt.Single" xml:space="preserve"><value>UM JOGADOR</value></data>
   <data name="Hunt.Multi" xml:space="preserve"><value>MULTIJOGADOR COOPERATIVO</value></data>
   <data name="Hunt.ActiveMissions" xml:space="preserve"><value>Missões ativas:</value></data>
-  <data name="Hunt.NoMissions" xml:space="preserve"><value>Não tens nenhuma missão ativa. Ativa missões na {0}página de missões{1}.</value></data>
+  <data name="Hunt.NoMissions" xml:space="preserve"><value>Não tem nenhuma missão ativa. Ative missões na {0}página de missões{1}.</value></data>
   <data name="Hunt.MoreMissions" xml:space="preserve"><value>e mais {0}…</value></data>
-  <data name="Hunt.NoFriends" xml:space="preserve"><value>Nenhum dos teus amigos está online</value></data>
+  <data name="Hunt.NoFriends" xml:space="preserve"><value>Nenhum dos seus amigos está online</value></data>
   <data name="Hunt.FriendsOnline" xml:space="preserve"><value>Amigos online:</value></data>
   <data name="Hunt.StartSingle" xml:space="preserve"><value>Iniciar um jogo para um jogador</value></data>
   <data name="Hunt.StartMulti" xml:space="preserve"><value>Iniciar um jogo multijogador</value></data>
-  <data name="Hunt.OrJoin" xml:space="preserve"><value>Ou junta-te a um</value></data>
+  <data name="Hunt.OrJoin" xml:space="preserve"><value>Ou junte-se a um</value></data>
   <data name="Hunt.QuickJoin" xml:space="preserve"><value>Entrada rápida</value></data>
-  <data name="Hunt.Progress" xml:space="preserve"><value>O teu progresso</value></data>
+  <data name="Hunt.Progress" xml:space="preserve"><value>O seu progresso</value></data>
   <data name="Hunt.Current" xml:space="preserve"><value>Caçada em curso</value></data>
   <data name="Hunt.CurrentView" xml:space="preserve"><value>Ver a caçada</value></data>
   <data name="Hunt.HunterScore" xml:space="preserve"><value>HunterScore</value></data>
@@ -263,19 +263,19 @@
   <data name="Hunt.LatestAchievement" xml:space="preserve"><value>Conquista mais recente</value></data>
   <data name="Hunt.NoAchievements" xml:space="preserve"><value>Ainda sem conquistas</value></data>
   <data name="Hunt.Competitions" xml:space="preserve"><value>Competições</value></data>
-  <data name="Hunt.CompetitionsIn" xml:space="preserve"><value>Competições em que participas:</value></data>
+  <data name="Hunt.CompetitionsIn" xml:space="preserve"><value>Competições em que participa:</value></data>
   <data name="Hunt.ViewCompetitions" xml:space="preserve"><value>Ver próximas competições</value></data>
   <data name="Launch.TitleSingle" xml:space="preserve"><value>CRIAR UM JOGO PARA UM JOGADOR</value></data>
   <data name="Launch.TitleMulti" xml:space="preserve"><value>CRIAR UM JOGO MULTIJOGADOR</value></data>
-  <data name="Launch.Intro1" xml:space="preserve"><value>Escolhe onde queres iniciar a tua sessão de caça. Clica num dos 12 logótipos de reservas abaixo para ver o mapa da reserva correspondente e clica nas cabanas (os símbolos de casa) para saberes que espécies se encontram nessa zona. Também podes percorrer o mapa-múndi ao clicar e arrastar, e aumentar ou diminuir o zoom com a roda do rato.</value></data>
-  <data name="Launch.Intro2" xml:space="preserve"><value>Alguns dos ambientes naturais mais magníficos do mundo e 45 espécies diferentes de animais esperam por ti. Boa caçada!</value></data>
+  <data name="Launch.Intro1" xml:space="preserve"><value>Escolha onde quer iniciar a sua sessão de caça. Clique num dos 12 logótipos de reservas abaixo para ver o mapa da reserva correspondente e clique nas cabanas (os símbolos de casa) para saber que espécies se encontram nessa zona. Também pode percorrer o mapa-múndi ao clicar e arrastar, e aumentar ou diminuir o zoom com a roda do rato.</value></data>
+  <data name="Launch.Intro2" xml:space="preserve"><value>Alguns dos ambientes naturais mais magníficos do mundo e 45 espécies diferentes de animais esperam por si. Boa caçada!</value></data>
   <data name="Launch.StartTime" xml:space="preserve"><value>Hora de início:</value></data>
   <data name="Launch.EventTime" xml:space="preserve"><value>Definida pelo evento: {0}</value></data>
   <data name="Launch.StartGame" xml:space="preserve"><value>Iniciar jogo</value></data>
   <data name="Launch.Patching" xml:space="preserve"><value>A atualizar</value></data>
   <data name="Launch.Lodges" xml:space="preserve"><value>Cabanas:</value></data>
   <data name="Launch.Tents" xml:space="preserve"><value>Tendas:</value></data>
-  <data name="Launch.NoTents" xml:space="preserve"><value>Não tens nenhuma tenda nesta reserva. As tendas que colocas numa reserva funcionam como pontos de partida portáteis e pontos de acesso ao inventário. Obtém as tuas tendas na {0}loja{1}.</value></data>
+  <data name="Launch.NoTents" xml:space="preserve"><value>Não tem nenhuma tenda nesta reserva. As tendas que coloca numa reserva funcionam como pontos de partida portáteis e pontos de acesso ao inventário. Obtenha as suas tendas na {0}loja{1}.</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Aumentar zoom</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Diminuir zoom</value></data>
   <data name="Map.Label" xml:space="preserve"><value>Mapa: arraste para mover, use a roda do rato ou + / − para ampliar, as setas movem o mapa</value></data>
@@ -297,7 +297,7 @@
   <data name="Launch.Create" xml:space="preserve"><value>Criar jogo</value></data>
   <data name="Launch.Loadout" xml:space="preserve"><value>Equipamento Inicial</value></data>
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Último equipamento utilizado</value></data>
-  <data name="Launch.Failed" xml:space="preserve"><value>Algo correu mal ao criar a sessão do teu jogo. Recarrega a lista de servidores e tenta juntar-te a outro jogo.</value></data>
+  <data name="Launch.Failed" xml:space="preserve"><value>Algo correu mal ao criar a sessão do seu jogo. Recarregue a lista de servidores e tente juntar-se a outro jogo.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>O jogo já está em execução.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Uma cópia do jogo ainda está em execução em segundo plano, sem janela, provavelmente após uma falha. Feche-a e inicie de novo.</value></data>
   <data name="Launch.OtherGame" xml:space="preserve"><value>Está uma cópia do jogo em execução que este launcher não iniciou (outro launcher, a Steam, um atalho ou este launcher antes de ser reiniciado), ou outro launcher está a iniciar o jogo neste momento. Feche esse jogo você mesmo ou aguarde um momento e inicie de novo.</value></data>
@@ -341,16 +341,16 @@
   <data name="Servers.MaxScore" xml:space="preserve"><value>HunterScore máx.:</value></data>
   <data name="Servers.PlayerList" xml:space="preserve"><value>Jogadores ({0}/{1})</value></data>
   <data name="Servers.InfoTitle" xml:space="preserve"><value>Informações sobre ligações multijogador</value></data>
-  <data name="Servers.Info" xml:space="preserve"><value>Jogar em multijogador com pessoas que estão muito longe de ti pode causar problemas de ligação ou latência. Recomendamos que entres em jogos cujo anfitrião esteja perto de ti. Os pontos coloridos junto às bandeiras na lista de servidores indicam a distância a que estás do anfitrião do jogo.</value></data>
-  <data name="Servers.InfoLink" xml:space="preserve"><value>Clica aqui para saberes mais sobre ligações</value></data>
+  <data name="Servers.Info" xml:space="preserve"><value>Jogar em multijogador com pessoas que estão muito longe de si pode causar problemas de ligação ou latência. Recomendamos que entre em jogos cujo anfitrião esteja perto de si. Os pontos coloridos junto às bandeiras na lista de servidores indicam a distância a que está do anfitrião do jogo.</value></data>
+  <data name="Servers.InfoLink" xml:space="preserve"><value>Clique aqui para saber mais sobre ligações</value></data>
   <data name="Servers.WhyJoinsFail" xml:space="preserve"><value>Entrar costuma falhar</value></data>
   <data name="Servers.JoinsFail" xml:space="preserve"><value>Os jogadores não conseguiram entrar neste jogo recentemente; a rede do anfitrião pode estar a bloquear ligações de entrada (UPnP desligado, porta UDP 32303 fechada ou uma VPN).</value></data>
   <data name="Servers.Short" xml:space="preserve"><value>Curta distância</value></data>
   <data name="Servers.Medium" xml:space="preserve"><value>Média distância</value></data>
   <data name="Servers.Long" xml:space="preserve"><value>Longa distância</value></data>
   <data name="Servers.NoGames" xml:space="preserve"><value>Nenhum jogo encontrado</value></data>
-  <data name="Servers.NoGamesDesc" xml:space="preserve"><value>Não encontrámos nenhum jogo multijogador público em que possas entrar.</value></data>
-  <data name="Servers.HostOwn" xml:space="preserve"><value>CRIA O TEU PRÓPRIO JOGO</value></data>
+  <data name="Servers.NoGamesDesc" xml:space="preserve"><value>Não encontrámos nenhum jogo multijogador público em que possa entrar.</value></data>
+  <data name="Servers.HostOwn" xml:space="preserve"><value>CRIE O SEU PRÓPRIO JOGO</value></data>
   <data name="Servers.Locked" xml:space="preserve"><value>Este jogo está protegido por palavra-passe</value></data>
   <data name="Servers.PasswordRequired" xml:space="preserve"><value>Palavra-passe necessária</value></data>
   <data name="Servers.WhyFriends" xml:space="preserve"><value>Só amigos</value></data>
@@ -359,30 +359,30 @@
   <data name="Servers.WhyOwn" xml:space="preserve"><value>O seu jogo</value></data>
   <data name="Servers.WhyStarting" xml:space="preserve"><value>A iniciar…</value></data>
   <data name="Servers.Patching" xml:space="preserve"><value>A atualizar...</value></data>
-  <data name="Join.Hint" xml:space="preserve"><value>Clica num ponto de partida no mapa para entrares neste jogo</value></data>
-  <data name="Join.Password" xml:space="preserve"><value>Introduz a palavra-passe para entrares neste jogo:</value></data>
-  <data name="Join.PasswordPlaceholder" xml:space="preserve"><value>Introduz a palavra-passe</value></data>
+  <data name="Join.Hint" xml:space="preserve"><value>Clique num ponto de partida no mapa para entrar neste jogo</value></data>
+  <data name="Join.Password" xml:space="preserve"><value>Introduza a palavra-passe para entrar neste jogo:</value></data>
+  <data name="Join.PasswordPlaceholder" xml:space="preserve"><value>Introduza a palavra-passe</value></data>
   <data name="Join.Go" xml:space="preserve"><value>Entrar no jogo</value></data>
   <data name="Join.Close" xml:space="preserve"><value>Fechar</value></data>
-  <data name="Join.WrongPassword" xml:space="preserve"><value>Palavra-passe errada. Tenta novamente.</value></data>
-  <data name="Join.Full" xml:space="preserve"><value>Este jogo está cheio. Tenta outro jogo.</value></data>
-  <data name="Join.NotAllowed" xml:space="preserve"><value>Não podes entrar neste jogo: é só para amigos do anfitrião ou o teu HunterScore está fora dos limites dele.</value></data>
-  <data name="Join.HostNotReady" xml:space="preserve"><value>O anfitrião ainda não está pronto. Tenta novamente daqui a pouco.</value></data>
+  <data name="Join.WrongPassword" xml:space="preserve"><value>Palavra-passe errada. Tente novamente.</value></data>
+  <data name="Join.Full" xml:space="preserve"><value>Este jogo está cheio. Tente outro jogo.</value></data>
+  <data name="Join.NotAllowed" xml:space="preserve"><value>Não pode entrar neste jogo: é só para amigos do anfitrião ou o seu HunterScore está fora dos limites dele.</value></data>
+  <data name="Join.HostNotReady" xml:space="preserve"><value>O anfitrião ainda não está pronto. Tente novamente daqui a pouco.</value></data>
   <data name="Done.Title" xml:space="preserve"><value>Já chega de caçar por agora?</value></data>
   <data name="Done.Stats" xml:space="preserve"><value>Ver estatísticas de caça</value></data>
   <data name="Done.HuntNow" xml:space="preserve"><value>CAÇAR AGORA</value></data>
-  <data name="Done.Next" xml:space="preserve"><value>Para iniciar outro jogo, fecha esta janela e clica novamente no botão {0}.</value></data>
+  <data name="Done.Next" xml:space="preserve"><value>Para iniciar outro jogo, feche esta janela e clique novamente no botão {0}.</value></data>
   <data name="Done.ConnectionTitle" xml:space="preserve"><value>Houve um problema de ligação?</value></data>
-  <data name="Done.ConnectionText" xml:space="preserve"><value>Tens problemas em ligar-te aos teus amigos no modo multijogador? Pode haver muitas causas e nem tudo está diretamente relacionado com o jogo em si. Consulta a secção {0} no guia de resolução de problemas para mais informações.</value></data>
+  <data name="Done.ConnectionText" xml:space="preserve"><value>Tem problemas em ligar-se aos seus amigos no modo multijogador? Pode haver muitas causas e nem tudo está diretamente relacionado com o jogo em si. Consulte a secção {0} no guia de resolução de problemas para mais informações.</value></data>
   <data name="Done.ConnectionLink" xml:space="preserve"><value>problemas de ligação</value></data>
-  <data name="Done.InfoTitle" xml:space="preserve"><value>Precisas de mais informações sobre as funcionalidades do jogo?</value></data>
-  <data name="Done.InfoText" xml:space="preserve"><value>Não consegues encontrar a tua presa? Não sabes como usar um determinado equipamento? Queres saber qual a reserva de caça que mais te convém? Consulta {0} para mais informações. A wiki é criada e gerida pela comunidade.</value></data>
+  <data name="Done.InfoTitle" xml:space="preserve"><value>Precisa de mais informações sobre as funcionalidades do jogo?</value></data>
+  <data name="Done.InfoText" xml:space="preserve"><value>Não consegue encontrar a sua presa? Não sabe como usar um determinado equipamento? Quer saber qual a reserva de caça que mais lhe convém? Consulte {0} para mais informações. A wiki é criada e gerida pela comunidade.</value></data>
   <data name="Done.Wiki" xml:space="preserve"><value>Wiki da comunidade</value></data>
-  <data name="Done.TechTitle" xml:space="preserve"><value>Tens outros problemas técnicos?</value></data>
-  <data name="Done.TechText" xml:space="preserve"><value>Houve um problema ao iniciar o jogo? Apareceu uma mensagem de erro estranha? Consulta o {0} e, se não encontrares a resposta ao teu problema, envia uma mensagem à nossa {1}.</value></data>
+  <data name="Done.TechTitle" xml:space="preserve"><value>Tem outros problemas técnicos?</value></data>
+  <data name="Done.TechText" xml:space="preserve"><value>Houve um problema ao iniciar o jogo? Apareceu uma mensagem de erro estranha? Consulte o {0} e, se não encontrar a resposta ao seu problema, envie uma mensagem à nossa {1}.</value></data>
   <data name="Done.Guide" xml:space="preserve"><value>guia de resolução de problemas</value></data>
   <data name="Done.Support" xml:space="preserve"><value>equipa de suporte</value></data>
-  <data name="Tut.Intro" xml:space="preserve"><value>Recomendamos que faças os tutoriais básicos antes de começares a tua primeira caçada a sério na primeira reserva. Nestes tutoriais vais conhecer o guarda residente dessa reserva. Ele vai explicar-te o essencial e ensinar-te o que precisas de saber para teres sucesso como caçador.</value></data>
+  <data name="Tut.Intro" xml:space="preserve"><value>Recomendamos que faça os tutoriais básicos antes de começar a sua primeira caçada a sério na primeira reserva. Nestes tutoriais vai conhecer o guarda residente dessa reserva. Ele vai explicar-lhe o essencial e ensinar-lhe o que precisa de saber para ter sucesso como caçador.</value></data>
   <data name="Tut.Start" xml:space="preserve"><value>Iniciar tutorial</value></data>
   <data name="Tut.Location" xml:space="preserve"><value>Local: {0}</value></data>
   <data name="GameSettings.Title" xml:space="preserve"><value>Definições do jogo</value></data>
@@ -402,7 +402,7 @@
   <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Define a distância de visão (Baixo 220 m, Médio 270 m, Alto e Muito alto 320 m) e a densidade da vegetação.</value></data>
   <data name="GameSettings.Texture" xml:space="preserve"><value>Qualidade das texturas</value></data>
   <data name="GameSettings.TextureHelp" xml:space="preserve"><value>Alta exige 512 MB de memória de vídeo no modo para um jogador e 768 MB no multijogador.</value></data>
-  <data name="GameSettings.TextureMemory" xml:space="preserve"><value>Tens {0} MB de memória de vídeo</value></data>
+  <data name="GameSettings.TextureMemory" xml:space="preserve"><value>Tem {0} MB de memória de vídeo</value></data>
   <data name="GameSettings.Shadow" xml:space="preserve"><value>Qualidade das sombras</value></data>
   <data name="GameSettings.Msaa" xml:space="preserve"><value>Suavização de serrilhado multiamostra</value></data>
   <data name="GameSettings.Aniso" xml:space="preserve"><value>Filtragem anisotrópica</value></data>
@@ -420,23 +420,23 @@
   <data name="GameSettings.X16" xml:space="preserve"><value>16x</value></data>
   <data name="GameSettings.NotConfigured" xml:space="preserve"><value>O launcher não sabe onde estão os ficheiros de definições do jogo.</value></data>
   <data name="GameSettings.BadFormat" xml:space="preserve"><value>O launcher não consegue ler um ficheiro de definições e deixou-o intacto.</value></data>
-  <data name="GameSettings.ClientRunning" xml:space="preserve"><value>Fecha o jogo antes de guardar, ou ele irá substituir as tuas alterações.</value></data>
+  <data name="GameSettings.ClientRunning" xml:space="preserve"><value>Feche o jogo antes de guardar, ou ele irá substituir as suas alterações.</value></data>
   <data name="GameSettings.SaveFailed" xml:space="preserve"><value>Não foi possível guardar as definições.</value></data>
   <data name="Patch.GotIt" xml:space="preserve"><value>Entendido!</value></data>
   <data name="Patch.NewTitle" xml:space="preserve"><value>Nova atualização do jogo</value></data>
-  <data name="Patch.NewText" xml:space="preserve"><value>Foi lançada uma nova atualização do jogo. O teu jogo será atualizado automaticamente e poderás iniciar uma nova expedição assim que terminar! Entretanto, podes navegar à vontade.</value></data>
+  <data name="Patch.NewText" xml:space="preserve"><value>Foi lançada uma nova atualização do jogo. O seu jogo será atualizado automaticamente e poderá iniciar uma nova expedição assim que terminar! Entretanto, pode navegar à vontade.</value></data>
   <data name="Patch.UpdateNotes" xml:space="preserve"><value>Notas de atualização</value></data>
   <data name="Patch.UpdateTitle" xml:space="preserve"><value>Atualização de {0}</value></data>
   <data name="Patch.ViewChangelog" xml:space="preserve"><value>Ver registo de alterações</value></data>
   <data name="Patch.FullTitle" xml:space="preserve"><value>A transferir a instalação completa</value></data>
-  <data name="Patch.FullText" xml:space="preserve"><value>Está a ser transferida para o teu computador uma instalação completa. Poderás começar a jogar assim que terminar. Entretanto, podes navegar à vontade.</value></data>
+  <data name="Patch.FullText" xml:space="preserve"><value>Está a ser transferida para o seu computador uma instalação completa. Poderá começar a jogar assim que terminar. Entretanto, pode navegar à vontade.</value></data>
   <data name="Patch.LauncherTitle" xml:space="preserve"><value>O launcher está a ser atualizado</value></data>
   <data name="Patch.LauncherText" xml:space="preserve"><value>O launcher precisa de ser atualizado. A atualização será transferida automaticamente. Depois de atualizado, o launcher terá de ser reiniciado.</value></data>
   <data name="Patch.LauncherReady" xml:space="preserve"><value>Actualização feita. O lançador tem de reiniciar.</value></data>
   <data name="Patch.SteamUpdateTitle" xml:space="preserve"><value>Atualização do jogo necessária</value></data>
-  <data name="Patch.SteamUpdateText" xml:space="preserve"><value>Está disponível uma atualização do jogo da tua biblioteca Steam. Tens de o atualizar na Steam antes de poderes jogar. Para atualizar, é necessário fechar o launcher.</value></data>
+  <data name="Patch.SteamUpdateText" xml:space="preserve"><value>Está disponível uma atualização do jogo da sua biblioteca Steam. Tem de o atualizar na Steam antes de poder jogar. Para atualizar, é necessário fechar o launcher.</value></data>
   <data name="Patch.SteamOnlyTitle" xml:space="preserve"><value>A Steam é obrigatória</value></data>
-  <data name="Patch.SteamOnlyText" xml:space="preserve"><value>A partir de agora, tens de jogar através da plataforma Steam!</value></data>
+  <data name="Patch.SteamOnlyText" xml:space="preserve"><value>A partir de agora, tem de jogar através da plataforma Steam!</value></data>
   <data name="Patch.GoToSteam" xml:space="preserve"><value>Ir para a Steam</value></data>
   <data name="Patch.StateDownloading" xml:space="preserve"><value>A TRANSFERIR</value></data>
   <data name="Patch.StateVerifying" xml:space="preserve"><value>A VERIFICAR</value></data>
@@ -447,44 +447,44 @@
   <data name="Patch.KindFull" xml:space="preserve"><value>instalação completa</value></data>
   <data name="Patch.KindPatch" xml:space="preserve"><value>atualização</value></data>
   <data name="Patch.KindLauncher" xml:space="preserve"><value>atualização do launcher</value></data>
-  <data name="Patch.Verifying" xml:space="preserve"><value>Aguarda enquanto os ficheiros transferidos são verificados.</value></data>
-  <data name="Patch.Extracting" xml:space="preserve"><value>Aguarda enquanto o instalador é executado.</value></data>
+  <data name="Patch.Verifying" xml:space="preserve"><value>Aguarde enquanto os ficheiros transferidos são verificados.</value></data>
+  <data name="Patch.Extracting" xml:space="preserve"><value>Aguarde enquanto o instalador é executado.</value></data>
   <data name="Patch.Checksum" xml:space="preserve"><value>A verificar a soma de verificação do ficheiro: {0} / {1} ({2})</value></data>
   <data name="Patch.File" xml:space="preserve"><value>A atualizar ficheiro: {0} / {1}</value></data>
   <data name="Patch.Finishing" xml:space="preserve"><value>A concluir…</value></data>
   <data name="Patch.PatchError" xml:space="preserve"><value>Erro!</value></data>
-  <data name="Patch.Done" xml:space="preserve"><value>Já podes iniciar o jogo.</value></data>
+  <data name="Patch.Done" xml:space="preserve"><value>Já pode iniciar o jogo.</value></data>
   <data name="Installer.DownloadingGame" xml:space="preserve"><value>A transferir…</value></data>
   <data name="Installer.DownloadingUpdate" xml:space="preserve"><value>A transferir a atualização…</value></data>
   <data name="Installer.Verifying" xml:space="preserve"><value>A verificar</value></data>
   <data name="Installer.Installing" xml:space="preserve"><value>A instalar</value></data>
   <data name="Installer.Updating" xml:space="preserve"><value>A atualizar: {0}/{1} ficheiros</value></data>
-  <data name="Installer.UpdateComplete" xml:space="preserve"><value>Atualização concluída. Termina o assistente para começares a jogar.</value></data>
+  <data name="Installer.UpdateComplete" xml:space="preserve"><value>Atualização concluída. Termine o assistente para começar a jogar.</value></data>
   <data name="Installer.Ready" xml:space="preserve"><value>Tudo pronto para jogar!</value></data>
-  <data name="Signup.Trying" xml:space="preserve"><value>Aguarda, estamos a tentar iniciar a tua sessão…</value></data>
-  <data name="Signup.SteamIntro" xml:space="preserve"><value>Inicia sessão com a tua conta Steam para jogar. Se for a tua primeira vez, a seguir escolhes o teu nome de caçador.</value></data>
+  <data name="Signup.Trying" xml:space="preserve"><value>Aguarde, estamos a tentar iniciar a sua sessão…</value></data>
+  <data name="Signup.SteamIntro" xml:space="preserve"><value>Inicie sessão com a sua conta Steam para jogar. Se for a sua primeira vez, a seguir escolhe o seu nome de caçador.</value></data>
   <data name="Signup.Continue" xml:space="preserve"><value>Continuar</value></data>
   <data name="Signup.P1.Title" xml:space="preserve"><value>NOME DE UTILIZADOR E AVATAR</value></data>
-  <data name="Signup.P1.Pick" xml:space="preserve"><value>Escolhe um nome</value></data>
+  <data name="Signup.P1.Pick" xml:space="preserve"><value>Escolha um nome</value></data>
   <data name="Signup.P1.Required" xml:space="preserve"><value>Obrigatório</value></data>
   <data name="Signup.P1.Taken" xml:space="preserve"><value>Nome de utilizador indisponível</value></data>
   <data name="Signup.P1.Dice" xml:space="preserve"><value>Sugerir nomes</value></data>
   <data name="Signup.P1.Prev" xml:space="preserve"><value>Avatar anterior</value></data>
   <data name="Signup.P1.Next" xml:space="preserve"><value>Avatar seguinte</value></data>
-  <data name="Signup.P2.Title" xml:space="preserve"><value>OBTÉM A TUA PRIMEIRA ARMA</value></data>
-  <data name="Signup.P2.Text" xml:space="preserve"><value>Chegaste até aqui, fantástico! Aqui tens um presente de boas-vindas: a tua primeira arma, a reluzente espingarda de calibre 12 de tiro único, com munições gratuitas e reabastecíveis. Com esta beleza robusta podes caçar de forma ética todos os animais do jogo, exceto o bisonte.</value></data>
-  <data name="Signup.P3.Title" xml:space="preserve"><value>APROVEITA AS TUAS LICENÇAS DE CAÇA</value></data>
-  <data name="Signup.P3.Text" xml:space="preserve"><value>Está quase na hora da tua primeira caçada! O que vais caçar? Como jogador convidado, tens licenças de caça gratuitas e vitalícias para o veado-de-cauda-branca, o coelho-europeu e o faisão, além de mais dois animais gratuitos que mudam todas as semanas. Os membros pagantes podem caçar todas as espécies; vê a nossa loja de Subscrições se quiseres tornar-te um.</value></data>
-  <data name="Signup.P4.Title" xml:space="preserve"><value>CONFIRMA O TEU E-MAIL</value></data>
-  <data name="Signup.P4.Text" xml:space="preserve"><value>Quem confirma o e-mail é bem recompensado! Verifica a tua caixa de entrada: enviámos-te uma mensagem com instruções. O teu e-mail atual é {0}. Se não estiver correto, altera-o abaixo e clica em «Reenviar e-mail».</value></data>
-  <data name="Signup.P4.ConfirmedTitle" xml:space="preserve"><value>A TUA RECOMPENSA</value></data>
-  <data name="Signup.P4.Confirmed" xml:space="preserve"><value>Obrigado por confirmares o teu e-mail.</value></data>
+  <data name="Signup.P2.Title" xml:space="preserve"><value>OBTENHA A SUA PRIMEIRA ARMA</value></data>
+  <data name="Signup.P2.Text" xml:space="preserve"><value>Chegou até aqui, fantástico! Aqui tem um presente de boas-vindas: a sua primeira arma, a reluzente espingarda de calibre 12 de tiro único, com munições gratuitas e reabastecíveis. Com esta beleza robusta pode caçar de forma ética todos os animais do jogo, exceto o bisonte.</value></data>
+  <data name="Signup.P3.Title" xml:space="preserve"><value>APROVEITE AS SUAS LICENÇAS DE CAÇA</value></data>
+  <data name="Signup.P3.Text" xml:space="preserve"><value>Está quase na hora da sua primeira caçada! O que vai caçar? Como jogador convidado, tem licenças de caça gratuitas e vitalícias para o veado-de-cauda-branca, o coelho-europeu e o faisão, além de mais dois animais gratuitos que mudam todas as semanas. Os membros pagantes podem caçar todas as espécies; veja a nossa loja de Subscrições se quiser tornar-se um.</value></data>
+  <data name="Signup.P4.Title" xml:space="preserve"><value>CONFIRME O SEU E-MAIL</value></data>
+  <data name="Signup.P4.Text" xml:space="preserve"><value>Quem confirma o e-mail é bem recompensado! Verifique a sua caixa de entrada: enviámos-lhe uma mensagem com instruções. O seu e-mail atual é {0}. Se não estiver correto, altere-o abaixo e clique em «Reenviar e-mail».</value></data>
+  <data name="Signup.P4.ConfirmedTitle" xml:space="preserve"><value>A SUA RECOMPENSA</value></data>
+  <data name="Signup.P4.Confirmed" xml:space="preserve"><value>Obrigado por confirmar o seu e-mail.</value></data>
   <data name="Signup.P4.Change" xml:space="preserve"><value>Atualizar endereço de e-mail</value></data>
   <data name="Signup.P4.Resend" xml:space="preserve"><value>Reenviar e-mail</value></data>
   <data name="Signup.P4.Launch" xml:space="preserve"><value>Iniciar tutorial</value></data>
   <data name="Signup.P4.Settings" xml:space="preserve"><value>Definições do jogo</value></data>
-  <data name="Signup.P5.Title" xml:space="preserve"><value>ESTÁS PRONTO PARA ENFRENTAR A CAÇA GROSSA</value></data>
-  <data name="Signup.P5.Text" xml:space="preserve"><value>Podes repetir os tutoriais no botão CAÇAR AGORA.</value></data>
+  <data name="Signup.P5.Title" xml:space="preserve"><value>ESTÁ PRONTO PARA ENFRENTAR A CAÇA GROSSA</value></data>
+  <data name="Signup.P5.Text" xml:space="preserve"><value>Pode repetir os tutoriais no botão CAÇAR AGORA.</value></data>
   <data name="Signup.P5.Hunt" xml:space="preserve"><value>Caçar agora!</value></data>
   <data name="Dialog.Login.Title" xml:space="preserve"><value>Iniciar sessão</value></data>
   <data name="Dialog.Email" xml:space="preserve"><value>Endereço de e-mail</value></data>
@@ -495,7 +495,7 @@
   <data name="Dialog.Change.Title" xml:space="preserve"><value>Alterar e-mail</value></data>
   <data name="Dialog.Change.Submit" xml:space="preserve"><value>Alterar</value></data>
   <data name="Dialog.Sent.Title" xml:space="preserve"><value>E-mail enviado</value></data>
-  <data name="Dialog.Sent.Text" xml:space="preserve"><value>Enviámos-te um novo e-mail com uma ligação para confirmares o teu endereço de e-mail.</value></data>
+  <data name="Dialog.Sent.Text" xml:space="preserve"><value>Enviámos-lhe um novo e-mail com uma ligação para confirmar o seu endereço de e-mail.</value></data>
   <data name="Dialog.Ok" xml:space="preserve"><value>OK</value></data>
   <data name="Dialog.Tutorial.Title" xml:space="preserve"><value>Iniciar tutorial</value></data>
   <data name="Dialog.Tutorial.Save" xml:space="preserve"><value>Guardar e iniciar</value></data>
@@ -527,14 +527,14 @@
   <data name="Comp.Players" xml:space="preserve"><value>Jogadores</value></data>
   <data name="Comp.Activate" xml:space="preserve"><value>Ativar</value></data>
   <data name="Comp.Deactivate" xml:space="preserve"><value>Desativar</value></data>
-  <data name="Comp.CantJoin" xml:space="preserve"><value>Não podes entrar</value></data>
+  <data name="Comp.CantJoin" xml:space="preserve"><value>Não pode entrar</value></data>
   <data name="Comp.Multi" xml:space="preserve"><value>Multijogador</value></data>
   <data name="Comp.Multispecies" xml:space="preserve"><value>Várias espécies</value></data>
   <data name="Comp.Requirements" xml:space="preserve"><value>Requisitos:</value></data>
   <data name="Comp.Upcoming" xml:space="preserve"><value>Próximas competições</value></data>
   <data name="Comp.Previous" xml:space="preserve"><value>Competições anteriores</value></data>
-  <data name="Comp.Filter" xml:space="preserve"><value>Clica para filtrar por espécie:</value></data>
-  <data name="Comp.NoneFound" xml:space="preserve"><value>Nenhuma competição encontrada. Tenta alterar os filtros.</value></data>
+  <data name="Comp.Filter" xml:space="preserve"><value>Clique para filtrar por espécie:</value></data>
+  <data name="Comp.NoneFound" xml:space="preserve"><value>Nenhuma competição encontrada. Tente alterar os filtros.</value></data>
   <data name="Comp.StatusSignup" xml:space="preserve"><value>Inscrições</value></data>
   <data name="Comp.StatusStarted" xml:space="preserve"><value>Iniciada</value></data>
   <data name="Comp.StatusFinished" xml:space="preserve"><value>Terminada</value></data>
@@ -547,7 +547,7 @@
   <data name="Comp.StateEnded" xml:space="preserve"><value>Terminada</value></data>
   <data name="Comp.StartsIn" xml:space="preserve"><value>Começa em</value></data>
   <data name="Comp.EndsIn" xml:space="preserve"><value>Termina em</value></data>
-  <data name="Comp.YourPosition" xml:space="preserve"><value>A tua posição</value></data>
+  <data name="Comp.YourPosition" xml:space="preserve"><value>A sua posição</value></data>
   <data name="Comp.ScoreToBeat" xml:space="preserve"><value>Pontuação a superar</value></data>
   <data name="Comp.Overview" xml:space="preserve"><value>Visão geral</value></data>
   <data name="Comp.Leaderboard" xml:space="preserve"><value>Tabela de líderes</value></data>
@@ -569,7 +569,7 @@
   <data name="Comp.Scoring" xml:space="preserve"><value>Pontuação</value></data>
   <data name="Comp.Special" xml:space="preserve"><value>Requisitos especiais</value></data>
   <data name="Comp.Gamemode" xml:space="preserve"><value>Modo de jogo</value></data>
-  <data name="Comp.Disclaimer" xml:space="preserve"><value>É descontada uma tentativa sempre que uma caçada é iniciada numa reserva onde esteja ativa uma competição. As competições não podem ser ativadas enquanto estás no jogo; quaisquer alterações feitas durante o jogo só terão efeito na próxima vez que iniciares uma caçada.</value></data>
+  <data name="Comp.Disclaimer" xml:space="preserve"><value>É descontada uma tentativa sempre que uma caçada é iniciada numa reserva onde esteja ativa uma competição. As competições não podem ser ativadas enquanto está no jogo; quaisquer alterações feitas durante o jogo só terão efeito na próxima vez que iniciar uma caçada.</value></data>
   <data name="Comp.Participants" xml:space="preserve"><value>Participantes com resultado ({0})</value></data>
   <data name="Comp.Player" xml:space="preserve"><value>Jogador</value></data>
   <data name="Comp.Result" xml:space="preserve"><value>Resultado</value></data>
@@ -580,17 +580,17 @@
   <data name="Comp.OpenEntryTag" xml:space="preserve"><value>Participação aberta</value></data>
   <data name="Comp.NonePrevious" xml:space="preserve"><value>Nenhuma competição terminou ainda.</value></data>
   <data name="Comp.NotRanked" xml:space="preserve"><value>Sem classificação</value></data>
-  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Ainda não estás classificado. Um abate que cumpra as regras coloca-te na classificação.</value></data>
-  <data name="Comp.DidNotTake" xml:space="preserve"><value>Não participaste.</value></data>
-  <data name="Comp.OnPodium" xml:space="preserve"><value>Estás no pódio.</value></data>
-  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Terminaste no pódio.</value></data>
+  <data name="Comp.NotRankedHint" xml:space="preserve"><value>Ainda não está classificado. Um abate que cumpra as regras coloca-o na classificação.</value></data>
+  <data name="Comp.DidNotTake" xml:space="preserve"><value>Não participou.</value></data>
+  <data name="Comp.OnPodium" xml:space="preserve"><value>Está no pódio.</value></data>
+  <data name="Comp.FinishedOnPodium" xml:space="preserve"><value>Terminou no pódio.</value></data>
   <data name="Comp.PodiumAt" xml:space="preserve"><value>O pódio começa em {0} (3.º lugar).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Ninguém tem resultado ainda. O primeiro abate que cumpra as regras fica com o primeiro lugar.</value></data>
   <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Ninguém participou.</value></data>
-  <data name="Comp.You" xml:space="preserve"><value>Tu</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Você</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Mostrar o meu lugar ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>Próxima</value></data>
-  <data name="Comp.YourResult" xml:space="preserve"><value>O teu resultado</value></data>
+  <data name="Comp.YourResult" xml:space="preserve"><value>O seu resultado</value></data>
   <data name="Comp.ResultLowest" xml:space="preserve"><value>Resultado (ganha o mais baixo)</value></data>
   <data name="Comp.When" xml:space="preserve"><value>Data</value></data>
   <data name="Comp.Any" xml:space="preserve"><value>Qualquer</value></data>
@@ -613,15 +613,15 @@
   <data name="Comp.Scoring.weight.lowest" xml:space="preserve"><value>Animal mais leve</value></data>
   <data name="Comp.Scoring.distance.highest" xml:space="preserve"><value>Tiro mais longo</value></data>
   <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Tiro mais próximo</value></data>
-  <data name="Comp.Sum" xml:space="preserve"><value>A soma dos teus {0} melhores abates.</value></data>
+  <data name="Comp.Sum" xml:space="preserve"><value>A soma dos seus {0} melhores abates.</value></data>
   <data name="League.Title" xml:space="preserve"><value>LIGA DA COMUNIDADE</value></data>
   <data name="League.P1" xml:space="preserve"><value>Bem-vindo à Liga da Comunidade do Hunter Resurgence, que vai substituir o nosso atual formato de competições de fim de semana.</value></data>
-  <data name="League.P2" xml:space="preserve"><value>Todas as sextas-feiras, caça um animal diferente na reserva designada (os animais caçados fora dessa reserva não contam). Tens uma semana inteira e 7 tentativas para fazeres a tua participação. A competição é ativada e desativada como de costume. Durante a semana em que um animal está a ser caçado, todas as competições regulares dedicadas a esse animal ficam suspensas. E sim, as promoções passam a durar uma semana inteira. As recompensas de cada Competição da Liga correspondem às das competições de fim de semana que estas substituem.</value></data>
+  <data name="League.P2" xml:space="preserve"><value>Todas as sextas-feiras, cace um animal diferente na reserva designada (os animais caçados fora dessa reserva não contam). Tem uma semana inteira e 7 tentativas para fazer a sua participação. A competição é ativada e desativada como de costume. Durante a semana em que um animal está a ser caçado, todas as competições regulares dedicadas a esse animal ficam suspensas. E sim, as promoções passam a durar uma semana inteira. As recompensas de cada Competição da Liga correspondem às das competições de fim de semana que estas substituem.</value></data>
   <data name="League.P3" xml:space="preserve"><value>Os eventos não serão afetados pela Liga.</value></data>
   <data name="League.P4" xml:space="preserve"><value>Todas as competições serão apenas para um jogador, exceto as de pato ou ganso.</value></data>
   <data name="League.P5" xml:space="preserve"><value>De 4 em 4 semanas passamos para uma nova reserva, e cada 3 reservas formam uma Temporada.</value></data>
-  <data name="League.P6" xml:space="preserve"><value>Não tens de participar em todas as Competições da Liga para te qualificares para os prémios mensais ou da Temporada, mas há vantagens óbvias em entrares na disputa sempre que puderes.</value></data>
-  <data name="League.NotEnrolled" xml:space="preserve"><value>Não estás inscrito em nenhuma competição</value></data>
+  <data name="League.P6" xml:space="preserve"><value>Não tem de participar em todas as Competições da Liga para se qualificar para os prémios mensais ou da Temporada, mas há vantagens óbvias em entrar na disputa sempre que puder.</value></data>
+  <data name="League.NotEnrolled" xml:space="preserve"><value>Não está inscrito em nenhuma competição</value></data>
   <data name="League.Monthly" xml:space="preserve"><value>Tabela de líderes mensal</value></data>
   <data name="League.Season" xml:space="preserve"><value>Tabela de líderes da Temporada</value></data>
   <data name="League.Points" xml:space="preserve"><value>Pontos</value></data>
@@ -637,10 +637,10 @@
   <data name="Board.TopScores" xml:space="preserve"><value>Melhores pontuações da Temporada {0}</value></data>
   <data name="Board.TopRanges" xml:space="preserve"><value>Maiores distâncias da Temporada {0}</value></data>
   <data name="Board.Full" xml:space="preserve"><value>Ver tabela de líderes completa</value></data>
-  <data name="Board.YourRank" xml:space="preserve"><value>A tua posição</value></data>
+  <data name="Board.YourRank" xml:space="preserve"><value>A sua posição</value></data>
   <data name="Board.Top100" xml:space="preserve"><value>Os 100 melhores</value></data>
-  <data name="Board.Around" xml:space="preserve"><value>À volta da tua posição</value></data>
-  <data name="Board.NoRank" xml:space="preserve"><value>Ainda não estás classificado nesta categoria</value></data>
+  <data name="Board.Around" xml:space="preserve"><value>À volta da sua posição</value></data>
+  <data name="Board.NoRank" xml:space="preserve"><value>Ainda não está classificado nesta categoria</value></data>
   <data name="Board.AllTime" xml:space="preserve"><value>Top HunterScore de sempre</value></data>
   <data name="Board.Rank" xml:space="preserve"><value>Posição</value></data>
   <data name="Board.Hunter" xml:space="preserve"><value>Caçador</value></data>
@@ -671,19 +671,19 @@
   <data name="Fmt.OnServer" xml:space="preserve"><value>no {0}</value></data>
   <data name="Board.NoHall" xml:space="preserve"><value>Ainda não terminou nenhuma temporada</value></data>
   <data name="Board.TopLane" xml:space="preserve"><value>Melhores pontuações do Lane Bandit</value></data>
-  <data name="Board.LaneInfo" xml:space="preserve"><value>O Lane Bandit é um jogo de arcada retro fixe que podes jogar no teu HunterMate para te entreteres enquanto esperas que aquele troféu apareça!</value></data>
+  <data name="Board.LaneInfo" xml:space="preserve"><value>O Lane Bandit é um jogo de arcada retro fixe que pode jogar no seu HunterMate para se entreter enquanto espera que aquele troféu apareça!</value></data>
   <data name="Board.GetLane" xml:space="preserve"><value>Obter o Lane Bandit</value></data>
   <data name="Board.TopBust" xml:space="preserve"><value>Melhores pontuações do Bust Through</value></data>
-  <data name="Board.BustInfo" xml:space="preserve"><value>O Bust Through é um jogo de arcada retro fixe que podes jogar no teu HunterMate para te entreteres enquanto esperas que aquele troféu apareça!</value></data>
+  <data name="Board.BustInfo" xml:space="preserve"><value>O Bust Through é um jogo de arcada retro fixe que pode jogar no seu HunterMate para se entreter enquanto espera que aquele troféu apareça!</value></data>
   <data name="Board.SP" xml:space="preserve"><value>Solo</value></data>
   <data name="Pager.Prev" xml:space="preserve"><value>Anterior</value></data>
   <data name="Pager.Next" xml:space="preserve"><value>Seguinte</value></data>
   <data name="Pager.Label" xml:space="preserve"><value>Páginas</value></data>
   <data name="Board.Avatar" xml:space="preserve"><value>Avatar de {0}</value></data>
-  <data name="Comp.Failed" xml:space="preserve"><value>Não foi possível alterar a competição. Tenta novamente.</value></data>
+  <data name="Comp.Failed" xml:space="preserve"><value>Não foi possível alterar a competição. Tente novamente.</value></data>
   <data name="Mis.Daily" xml:space="preserve"><value>Missões diárias</value></data>
   <data name="Mis.Regular" xml:space="preserve"><value>Missões regulares</value></data>
-  <data name="Mis.Help" xml:space="preserve"><value>Clica para obter ajuda</value></data>
+  <data name="Mis.Help" xml:space="preserve"><value>Clique para obter ajuda</value></data>
   <data name="Mis.Day" xml:space="preserve"><value>Dia {0}</value></data>
   <data name="Mis.Today" xml:space="preserve"><value>hoje</value></data>
   <data name="Mis.Ended" xml:space="preserve"><value>Terminou</value></data>
@@ -700,21 +700,21 @@
   <data name="Mis.Inactive" xml:space="preserve"><value>Inativa</value></data>
   <data name="Mis.Completed" xml:space="preserve"><value>Concluída</value></data>
   <data name="Mis.ActiveRibbon" xml:space="preserve"><value>Ativa</value></data>
-  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua a tua última sequência interrompida.</value></data>
-  <data name="Mis.ResumeOwned" xml:space="preserve"><value>Tens: {0}</value></data>
+  <data name="Mis.ResumeWhat" xml:space="preserve"><value>Continua a sua última sequência interrompida.</value></data>
+  <data name="Mis.ResumeOwned" xml:space="preserve"><value>Tem: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nada para retomar</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ATIVAR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>A tua sequência foi interrompida. Prime ATIVAR para iniciares uma nova ou COMPRAR/USAR Retomar Sequência para continuares a tua última sequência.</value></data>
-  <data name="Mis.BrokenNote" xml:space="preserve"><value>* As Missões Diárias ficarão inativas até escolheres ativar ou retomar uma sequência.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>A sua sequência foi interrompida. Prima ATIVAR para iniciar uma nova ou COMPRAR/USAR Retomar Sequência para continuar a sua última sequência.</value></data>
+  <data name="Mis.BrokenNote" xml:space="preserve"><value>* As Missões Diárias ficarão inativas até escolher ativar ou retomar uma sequência.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Ativação concluída!</value></data>
-  <data name="Mis.Enjoy" xml:space="preserve"><value>Aproveita o teu serviço!</value></data>
+  <data name="Mis.Enjoy" xml:space="preserve"><value>Aproveite o seu serviço!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Ativar todas</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>COMPRAR</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>Usa</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>Use</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Confirmar ativação</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Ativar automaticamente as novas missões disponíveis</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Ativar automaticamente apenas as missões favoritas</value></data>
-  <data name="Mis.ResetDesc" xml:space="preserve"><value>Podes repor as tuas missões mediante o pagamento de uma taxa na loja.</value></data>
+  <data name="Mis.ResetDesc" xml:space="preserve"><value>Pode repor as suas missões mediante o pagamento de uma taxa na loja.</value></data>
   <data name="Mis.GoToStore" xml:space="preserve"><value>Ir para a loja</value></data>
   <data name="Mis.Completion" xml:space="preserve"><value>Concluiu {0} de {1} missões e um total de {2} de {3} pacotes de missões.</value></data>
   <data name="Mis.Filters" xml:space="preserve"><value>Filtros</value></data>
@@ -733,14 +733,14 @@
   <data name="Mis.Search" xml:space="preserve"><value>Pesquisar</value></data>
   <data name="Mis.Filter" xml:space="preserve"><value>Filtrar</value></data>
   <data name="Mis.Progress" xml:space="preserve"><value>Progresso:</value></data>
-  <data name="Mis.FavouriteTip" xml:space="preserve"><value>Clica para adicionar/remover dos favoritos</value></data>
-  <data name="Mis.NoFavourites" xml:space="preserve"><value>Ainda não tens missões favoritas</value></data>
-  <data name="Mis.NoActive" xml:space="preserve"><value>De momento não tens nenhuma missão ativa. Ativa uma missão disponível abaixo para começares.</value></data>
+  <data name="Mis.FavouriteTip" xml:space="preserve"><value>Clique para adicionar/remover dos favoritos</value></data>
+  <data name="Mis.NoFavourites" xml:space="preserve"><value>Ainda não tem missões favoritas</value></data>
+  <data name="Mis.NoActive" xml:space="preserve"><value>De momento não tem nenhuma missão ativa. Ative uma missão disponível abaixo para começar.</value></data>
   <data name="Mis.NoAvailable" xml:space="preserve"><value>Nenhuma missão disponível</value></data>
-  <data name="Mis.Unlock" xml:space="preserve"><value>Tens de concluir as seguintes missões para desbloqueares {0}:</value></data>
-  <data name="Mis.Failed" xml:space="preserve"><value>Algo correu mal e não recebeste o teu item. Pedimos desculpa. Tenta novamente!</value></data>
+  <data name="Mis.Unlock" xml:space="preserve"><value>Tem de concluir as seguintes missões para desbloquear {0}:</value></data>
+  <data name="Mis.Failed" xml:space="preserve"><value>Algo correu mal e não recebeu o seu item. Pedimos desculpa. Tente novamente!</value></data>
   <data name="Mis.Protected" xml:space="preserve"><value>Protegido</value></data>
-  <data name="Mis.ProtectionReady" xml:space="preserve"><value>A proteção de sequência está pronta: um dia falhado não interrompe a tua sequência.</value></data>
+  <data name="Mis.ProtectionReady" xml:space="preserve"><value>A proteção de sequência está pronta: um dia falhado não interrompe a sua sequência.</value></data>
   <data name="Mis.ProtectionUsed" xml:space="preserve"><value>A proteção de sequência foi usada. Estará pronta de novo a partir de {0}.</value></data>
   <data name="Store.Cat.sales" xml:space="preserve"><value>Promoções</value></data>
   <data name="Store.Cat.all" xml:space="preserve"><value>Todos os itens</value></data>
@@ -828,8 +828,8 @@
   <data name="Store.Search" xml:space="preserve"><value>Pesquisar</value></data>
   <data name="Store.Buy" xml:space="preserve"><value>COMPRAR</value></data>
   <data name="Store.NotBuyable" xml:space="preserve"><value>Indisponível</value></data>
-  <data name="Store.Login" xml:space="preserve"><value>Inicia sessão para comprar</value></data>
-  <data name="Store.Own" xml:space="preserve"><value>Possuis:</value></data>
+  <data name="Store.Login" xml:space="preserve"><value>Inicie sessão para comprar</value></data>
+  <data name="Store.Own" xml:space="preserve"><value>Possui:</value></data>
   <data name="Store.Owned" xml:space="preserve"><value>Comprado</value></data>
   <data name="Store.Expires" xml:space="preserve"><value>Expira em:</value></data>
   <data name="Store.LicenseUntil" xml:space="preserve"><value>Possui uma licença válida até:</value></data>
@@ -874,22 +874,22 @@
   <data name="Store.None" xml:space="preserve"><value>Nenhum item nesta categoria</value></data>
   <data name="Store.LoadFailed" xml:space="preserve"><value>Não foi possível carregar a loja. Tente novamente.</value></data>
   <data name="Store.Details" xml:space="preserve"><value>Detalhes</value></data>
-  <data name="Store.ClickMore" xml:space="preserve"><value>Clica para ver os detalhes</value></data>
+  <data name="Store.ClickMore" xml:space="preserve"><value>Clique para ver os detalhes</value></data>
   <data name="Store.Confirm" xml:space="preserve"><value>Confirmar compra</value></data>
   <data name="Store.BuyEms" xml:space="preserve"><value>Comprar com em$</value></data>
   <data name="Store.BuyGms" xml:space="preserve"><value>Comprar com gm$</value></data>
   <data name="Store.ResetWarn" xml:space="preserve"><value>Todas as suas missões serão repostas. As recompensas já ganhas são mantidas. As missões diárias, os desafios e as missões do evento não mudam.</value></data>
   <data name="Store.NotEnoughGms" xml:space="preserve"><value>gm$ insuficientes</value></data>
-  <data name="Store.NotEnoughEms" xml:space="preserve"><value>em$ insuficientes: tens {0}, custa {1}.</value></data>
-  <data name="Store.NotEnoughGmsHave" xml:space="preserve"><value>gm$ insuficientes: tens {0}, custa {1}.</value></data>
-  <data name="Store.BalanceUnknown" xml:space="preserve"><value>Não foi possível ler o teu saldo agora. Podes comprar na mesma: o servidor verifica o teu saldo.</value></data>
+  <data name="Store.NotEnoughEms" xml:space="preserve"><value>em$ insuficientes: tem {0}, custa {1}.</value></data>
+  <data name="Store.NotEnoughGmsHave" xml:space="preserve"><value>gm$ insuficientes: tem {0}, custa {1}.</value></data>
+  <data name="Store.BalanceUnknown" xml:space="preserve"><value>Não foi possível ler o seu saldo agora. Pode comprar na mesma: o servidor verifica o seu saldo.</value></data>
   <data name="Store.GetMoreEms" xml:space="preserve"><value>Obter mais em$</value></data>
   <data name="Store.Includes" xml:space="preserve"><value>Inclui</value></data>
   <data name="Store.Complete" xml:space="preserve"><value>Compra concluída!</value></data>
-  <data name="Store.Enjoy" xml:space="preserve"><value>Aproveita: {0}!</value></data>
+  <data name="Store.Enjoy" xml:space="preserve"><value>Aproveite: {0}!</value></data>
   <data name="Store.Oops" xml:space="preserve"><value>Ups.</value></data>
   <data name="Store.Close" xml:space="preserve"><value>Fechar</value></data>
-  <data name="Store.YouSave" xml:space="preserve"><value>Poupas</value></data>
+  <data name="Store.YouSave" xml:space="preserve"><value>Poupa</value></data>
   <data name="Wal.MyWallet" xml:space="preserve"><value>A minha carteira</value></data>
   <data name="Wal.History" xml:space="preserve"><value>Histórico de compras</value></data>
   <data name="Wal.Balance" xml:space="preserve"><value>Saldo atual</value></data>
@@ -903,9 +903,9 @@
   <data name="Wal.Item" xml:space="preserve"><value>Item</value></data>
   <data name="Wal.Amount" xml:space="preserve"><value>Valor</value></data>
   <data name="Wal.Provider" xml:space="preserve"><value>Plataforma</value></data>
-  <data name="Wal.EmsDesc" xml:space="preserve"><value>Esta página lista todas as compras que fizeste com {0}.</value></data>
-  <data name="Wal.NoneVirtual" xml:space="preserve"><value>Ainda não fizeste nenhuma compra com {0}.</value></data>
-  <data name="Wal.NoneBank" xml:space="preserve"><value>Ainda não fizeste nenhuma compra.</value></data>
+  <data name="Wal.EmsDesc" xml:space="preserve"><value>Esta página lista todas as compras que fez com {0}.</value></data>
+  <data name="Wal.NoneVirtual" xml:space="preserve"><value>Ainda não fez nenhuma compra com {0}.</value></data>
+  <data name="Wal.NoneBank" xml:space="preserve"><value>Ainda não fez nenhuma compra.</value></data>
   <data name="Wal.AmountOf" xml:space="preserve"><value>Valor ({0})</value></data>
   <data name="Wal.Before" xml:space="preserve"><value>Saldo anterior</value></data>
   <data name="Wal.After" xml:space="preserve"><value>Saldo posterior</value></data>
@@ -916,7 +916,7 @@
   <data name="Bank.BuyEms" xml:space="preserve"><value>Comprar em$</value></data>
   <data name="Bank.Help" xml:space="preserve"><value>Ajuda</value></data>
   <data name="Bank.History" xml:space="preserve"><value>Histórico de compras</value></data>
-  <data name="Bank.Balance" xml:space="preserve"><value>O teu saldo de em$:</value></data>
+  <data name="Bank.Balance" xml:space="preserve"><value>O seu saldo de em$:</value></data>
   <data name="Bank.MembershipType" xml:space="preserve"><value>Tipo de Licença:</value></data>
   <data name="Bank.Expires" xml:space="preserve"><value>Expira em:</value></data>
   <data name="Bank.Never" xml:space="preserve"><value>Nunca</value></data>
@@ -927,19 +927,19 @@
   <data name="Bank.Invalid" xml:space="preserve"><value>O código de desconto introduzido é inválido ou expirou</value></data>
   <data name="Bank.Active" xml:space="preserve"><value>Código Ativado</value></data>
   <data name="Bank.Deactivate" xml:space="preserve"><value>Desativa o código</value></data>
-  <data name="Bank.RedeemTitle" xml:space="preserve"><value>Resgata a tua oferta</value></data>
-  <data name="Bank.RedeemHas" xml:space="preserve"><value>Introduziste um código de oferta que contém</value></data>
-  <data name="Bank.RedeemButton" xml:space="preserve"><value>Clica aqui para resgatar esta oferta</value></data>
-  <data name="Bank.Redeemed" xml:space="preserve"><value>A tua oferta foi adicionada à tua conta!</value></data>
+  <data name="Bank.RedeemTitle" xml:space="preserve"><value>Resgate a sua oferta</value></data>
+  <data name="Bank.RedeemHas" xml:space="preserve"><value>Introduziu um código de oferta que contém</value></data>
+  <data name="Bank.RedeemButton" xml:space="preserve"><value>Clique aqui para resgatar esta oferta</value></data>
+  <data name="Bank.Redeemed" xml:space="preserve"><value>A sua oferta foi adicionada à sua conta!</value></data>
   <data name="Bank.InGame" xml:space="preserve"><value>Moeda do jogo</value></data>
   <data name="Bank.EmsDesc" xml:space="preserve"><value>Armas, tendas, vestuário, licenças de caça e muito mais podem ser comprados com a moeda do jogo (em$).</value></data>
   <data name="Bank.Gift" xml:space="preserve"><value>Comprar como presente</value></data>
   <data name="Bank.Compare" xml:space="preserve"><value>* Em comparação com 500 em$</value></data>
-  <data name="Bank.Save" xml:space="preserve"><value>Poupa {0}%*</value></data>
+  <data name="Bank.Save" xml:space="preserve"><value>Poupe {0}%*</value></data>
   <data name="Bank.Starter" xml:space="preserve"><value>Pacotes Iniciais</value></data>
-  <data name="Bank.StarterDesc" xml:space="preserve"><value>Obtém tudo o que precisas para começar a caçar qualquer animal da Evergreen Hunting Reserve. Os nossos pacotes iniciais incluem uma Subscrição Básica, que te dá uma licença para caçar todos os animais do jogo, e uma seleção especial de itens para te pôr a caminho de te tornares um mestre caçador.</value></data>
+  <data name="Bank.StarterDesc" xml:space="preserve"><value>Obtenha tudo o que precisa para começar a caçar qualquer animal da Evergreen Hunting Reserve. Os nossos pacotes iniciais incluem uma Subscrição Básica, que lhe dá uma licença para caçar todos os animais do jogo, e uma seleção especial de itens para o pôr a caminho de se tornar um mestre caçador.</value></data>
   <data name="Bank.Special" xml:space="preserve"><value>Pacotes Especiais</value></data>
-  <data name="Bank.SpecialDesc" xml:space="preserve"><value>Escolhe um dos nossos pacotes especiais para teres tudo o que precisas para caçar os animais mais populares. Todos estes pacotes incluem uma Subscrição Básica, que te dá uma licença para caçar todas as espécies do jogo, e uma seleção de itens recomendados para te concentrares em animais específicos e na jogabilidade de caça dos mesmos.</value></data>
+  <data name="Bank.SpecialDesc" xml:space="preserve"><value>Escolha um dos nossos pacotes especiais para ter tudo o que precisa para caçar os animais mais populares. Todos estes pacotes incluem uma Subscrição Básica, que lhe dá uma licença para caçar todas as espécies do jogo, e uma seleção de itens recomendados para se concentrar em animais específicos e na jogabilidade de caça dos mesmos.</value></data>
   <data name="Bank.Basic" xml:space="preserve"><value>Subscrições Básicas</value></data>
   <data name="Bank.Months" xml:space="preserve"><value>Subscrição de {0} meses</value></data>
   <data name="Bank.Animals" xml:space="preserve"><value>Licença para caçar todos os animais</value></data>
@@ -948,32 +948,32 @@
   <data name="Bank.Details" xml:space="preserve"><value>Detalhes</value></data>
   <data name="Bank.WeaponsIncluded" xml:space="preserve"><value>Armas incluídas:</value></data>
   <data name="Bank.ItemsIncluded" xml:space="preserve"><value>Os itens incluem: </value></data>
-  <data name="Bank.Kept" xml:space="preserve"><value>Os itens incluídos numa subscrição ou comprados separadamente são mantidos mesmo que a tua subscrição expire</value></data>
+  <data name="Bank.Kept" xml:space="preserve"><value>Os itens incluídos numa subscrição ou comprados separadamente são mantidos mesmo que a sua subscrição expire</value></data>
   <data name="Bank.ComparePrize" xml:space="preserve"><value>* Em comparação com a Subscrição de 3 meses</value></data>
   <data name="Bank.HelpTitle" xml:space="preserve"><value>Perguntas e respostas sobre a loja</value></data>
   <data name="Bank.Q1" xml:space="preserve"><value>O que são em$?</value></data>
-  <data name="Bank.A1" xml:space="preserve"><value>O em$ é a moeda virtual do jogo, que podes usar para comprar itens na Loja, como armas, equipamento, vestuário e muito mais.</value></data>
+  <data name="Bank.A1" xml:space="preserve"><value>O em$ é a moeda virtual do jogo, que pode usar para comprar itens na Loja, como armas, equipamento, vestuário e muito mais.</value></data>
   <data name="Bank.Q2" xml:space="preserve"><value>Como compro em$ como presente para um amigo?</value></data>
-  <data name="Bank.A2" xml:space="preserve"><value>No separador «Comprar em$» desta janela, assinala a caixa «Comprar como presente» e depois clica no botão «COMPRAR» da quantidade de moeda que pretendes adquirir. Serás encaminhado para um resumo da compra no website da Steam. Clica no botão «Autorizar». Serás encaminhado para uma página de confirmação (obrigado pela tua compra). Clica no teu saldo de em$ no topo do ecrã (onde diz «em$ XXXX») e consulta o teu {0}Histórico de compras{1}. A entrada mais recente do teu Histórico de compras deverá dizer «Comprado como presente. Código do presente:», seguido do código do presente. Copia o código e envia-o ao amigo a quem queres oferecer o presente. O teu amigo terá então de resgatar o código para que o presente de em$ seja adicionado ao saldo dele.</value></data>
+  <data name="Bank.A2" xml:space="preserve"><value>No separador «Comprar em$» desta janela, assinale a caixa «Comprar como presente» e depois clique no botão «COMPRAR» da quantidade de moeda que pretende adquirir. Será encaminhado para um resumo da compra no website da Steam. Clique no botão «Autorizar». Será encaminhado para uma página de confirmação (obrigado pela sua compra). Clique no seu saldo de em$ no topo do ecrã (onde diz «em$ XXXX») e consulte o seu {0}Histórico de compras{1}. A entrada mais recente do seu Histórico de compras deverá dizer «Comprado como presente. Código do presente:», seguido do código do presente. Copie o código e envie-o ao amigo a quem quer oferecer o presente. O seu amigo terá então de resgatar o código para que o presente de em$ seja adicionado ao saldo dele.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Como resgato um código de presente?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Clica no botão «Resgatar um código de desconto» no canto superior direito desta janela, cola aí o teu código de presente e clica no botão «OK». Vai aparecer uma mensagem de confirmação; clica no botão «Clica aqui para resgatar este presente». Outra mensagem vai confirmar que o teu presente foi adicionado à tua conta. Clica em OK e aproveita o presente!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Clique no botão «Resgatar um código de desconto» no canto superior direito desta janela, cole aí o seu código de presente e clique no botão «OK». Vai aparecer uma mensagem de confirmação; clique no botão «Clique aqui para resgatar este presente». Outra mensagem vai confirmar que o seu presente foi adicionado à sua conta. Clique em OK e aproveite o presente!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Perdi uma promoção. Ainda posso obter o desconto?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Depois de uma promoção ou desconto terminar, já não conseguimos oferecer o preço com desconto.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Política de reembolso</value></data>
-  <data name="Bank.A5" xml:space="preserve"><value>Tal como acontece com a maioria das moedas digitais, não oferecemos reembolsos por compras de em$. O jogo é gratuito para transferir e experimentar; verifica se funciona no teu computador e se é o que esperas antes de comprares em$.</value></data>
+  <data name="Bank.A5" xml:space="preserve"><value>Tal como acontece com a maioria das moedas digitais, não oferecemos reembolsos por compras de em$. O jogo é gratuito para transferir e experimentar; verifique se funciona no seu computador e se é o que espera antes de comprar em$.</value></data>
   <data name="Bank.Q6" xml:space="preserve"><value>Aviso legal</value></data>
-  <data name="Bank.A6" xml:space="preserve"><value>Tem em atenção que os em$ não podem ser vendidos nem transferidos e não podem ser trocados por dinheiro nem por qualquer outra coisa além do conteúdo do jogo. Os em$ não são reembolsáveis. Os em$ não têm valor monetário e não constituem moeda nem propriedade de qualquer tipo.</value></data>
+  <data name="Bank.A6" xml:space="preserve"><value>Tenha em atenção que os em$ não podem ser vendidos nem transferidos e não podem ser trocados por dinheiro nem por qualquer outra coisa além do conteúdo do jogo. Os em$ não são reembolsáveis. Os em$ não têm valor monetário e não constituem moeda nem propriedade de qualquer tipo.</value></data>
   <data name="Bank.Extras" xml:space="preserve"><value>Armas extra: {0}, outros itens: {1}</value></data>
   <data name="Bank.MonthsOnly" xml:space="preserve"><value>{0} meses</value></data>
-  <data name="Bank.SteamInternal" xml:space="preserve"><value>Erro interno da Steam, tenta novamente mais tarde.</value></data>
-  <data name="Bank.SteamError" xml:space="preserve"><value>Ocorreu um erro ao ligar à Steam. Tenta novamente.</value></data>
-  <data name="Bank.Thanks" xml:space="preserve"><value>Obrigado por usares a loja, a tua conta foi atualizada com o item comprado.</value></data>
-  <data name="Bank.ThanksClose" xml:space="preserve"><value>Clica em fechar no canto superior direito para voltares ao jogo.</value></data>
+  <data name="Bank.SteamInternal" xml:space="preserve"><value>Erro interno da Steam, tente novamente mais tarde.</value></data>
+  <data name="Bank.SteamError" xml:space="preserve"><value>Ocorreu um erro ao ligar à Steam. Tente novamente.</value></data>
+  <data name="Bank.Thanks" xml:space="preserve"><value>Obrigado por usar a loja, a sua conta foi atualizada com o item comprado.</value></data>
+  <data name="Bank.ThanksClose" xml:space="preserve"><value>Clique em fechar no canto superior direito para voltar ao jogo.</value></data>
   <data name="Bank.Unavailable" xml:space="preserve"><value>Algo correu mal. Por favor, tente novamente. E se ainda não funcionar entre em contato com o suporte</value></data>
-  <data name="Bank.SteamThanks" xml:space="preserve"><value>Obrigado pela tua compra!</value></data>
-  <data name="Bank.SteamDone" xml:space="preserve"><value>A tua compra de {0} através da Steam foi concluída e os teus artigos foram adicionados à tua conta.</value></data>
+  <data name="Bank.SteamThanks" xml:space="preserve"><value>Obrigado pela sua compra!</value></data>
+  <data name="Bank.SteamDone" xml:space="preserve"><value>A sua compra de {0} através da Steam foi concluída e os seus artigos foram adicionados à sua conta.</value></data>
   <data name="Bank.SteamFailed" xml:space="preserve"><value>Falha na compra</value></data>
-  <data name="Bank.SteamAborted" xml:space="preserve"><value>Algo correu mal e a tua compra na Steam foi cancelada. Tenta novamente.</value></data>
+  <data name="Bank.SteamAborted" xml:space="preserve"><value>Algo correu mal e a sua compra na Steam foi cancelada. Tente novamente.</value></data>
   <data name="Bank.HuntNow" xml:space="preserve"><value>Caçar agora</value></data>
   <data name="Msg.Title" xml:space="preserve"><value>Mensagens</value></data>
   <data name="Msg.New" xml:space="preserve"><value>Nova mensagem</value></data>
@@ -983,16 +983,16 @@
   <data name="Msg.To" xml:space="preserve"><value>Para:</value></data>
   <data name="Msg.Sent" xml:space="preserve"><value>Enviada {0}</value></data>
   <data name="Msg.Unread" xml:space="preserve"><value>Não lida</value></data>
-  <data name="Msg.Empty" xml:space="preserve"><value>Ainda não enviaste nem recebeste mensagens. Quando iniciares uma conversa com outro caçador, ela aparecerá aqui.</value></data>
+  <data name="Msg.Empty" xml:space="preserve"><value>Ainda não enviou nem recebeu mensagens. Quando iniciar uma conversa com outro caçador, ela aparecerá aqui.</value></data>
   <data name="Msg.NoUser" xml:space="preserve"><value>Utilizador não encontrado.</value></data>
-  <data name="Msg.Self" xml:space="preserve"><value>Não podes enviar mensagens a ti próprio.</value></data>
-  <data name="Msg.Failed" xml:space="preserve"><value>Ocorreu um erro ao enviar a tua mensagem.</value></data>
-  <data name="Msg.NotFriend" xml:space="preserve"><value>Só podes enviar mensagens aos teus amigos.</value></data>
+  <data name="Msg.Self" xml:space="preserve"><value>Não pode enviar mensagens a si próprio.</value></data>
+  <data name="Msg.Failed" xml:space="preserve"><value>Ocorreu um erro ao enviar a sua mensagem.</value></data>
+  <data name="Msg.NotFriend" xml:space="preserve"><value>Só pode enviar mensagens aos seus amigos.</value></data>
   <data name="Msg.TooLong" xml:space="preserve"><value>Uma mensagem pode ter no máximo 1.024 caracteres.</value></data>
-  <data name="Msg.Rate" xml:space="preserve"><value>Estás a enviar mensagens depressa demais. Tenta novamente dentro de alguns minutos.</value></data>
+  <data name="Msg.Rate" xml:space="preserve"><value>Está a enviar mensagens depressa demais. Tente novamente dentro de alguns minutos.</value></data>
   <data name="Msg.Block" xml:space="preserve"><value>Bloquear</value></data>
   <data name="Msg.Unblock" xml:space="preserve"><value>Desbloquear</value></data>
-  <data name="Msg.Blocked" xml:space="preserve"><value>Bloqueaste este jogador: as mensagens que ele te enviar não são entregues.</value></data>
+  <data name="Msg.Blocked" xml:space="preserve"><value>Bloqueou este jogador: as mensagens que ele lhe enviar não são entregues.</value></data>
   <data name="Msg.Report" xml:space="preserve"><value>Denunciar</value></data>
   <data name="Msg.Reported" xml:space="preserve"><value>Denunciada. O operador deste servidor vai ler a mensagem.</value></data>
   <data name="Msg.NoReply" xml:space="preserve"><value>Os avisos do servidor não podem ser respondidos aqui.</value></data>
@@ -1021,60 +1021,60 @@
   <data name="Set.TabSteam" xml:space="preserve"><value>Definições da Steam</value></data>
   <data name="Set.TabProfile" xml:space="preserve"><value>Definições do perfil</value></data>
   <data name="Set.AvatarTitle" xml:space="preserve"><value>Avatar do jogador</value></data>
-  <data name="Set.AvatarInfo" xml:space="preserve"><value>O avatar que escolheres representar-te-á tanto no jogo como na web</value></data>
+  <data name="Set.AvatarInfo" xml:space="preserve"><value>O avatar que escolher representá-lo-á tanto no jogo como na web</value></data>
   <data name="Set.AvatarCurrent" xml:space="preserve"><value>O teu avatar atual</value></data>
   <data name="Set.AvatarSelect" xml:space="preserve"><value>Seleciona um novo avatar</value></data>
   <data name="Set.AvatarUnlockable" xml:space="preserve"><value>Avatares desbloqueáveis</value></data>
-  <data name="Set.AvatarLocked" xml:space="preserve"><value>Este avatar está bloqueado. Podes desbloqueá-lo ao comprá-lo na loja.</value></data>
+  <data name="Set.AvatarLocked" xml:space="preserve"><value>Este avatar está bloqueado. Pode desbloqueá-lo ao comprá-lo na loja.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Imagem</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>No jogo</value></data>
   <data name="Set.AvatarFromGame" xml:space="preserve"><value>Imagem do jogo</value></data>
   <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Imagem da sua cópia de segurança</value></data>
-  <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Enquanto a tua imagem estiver selecionada, a cabeça usada pelo jogo fica marcada com “No jogo”. Para a mudares, escolhe um avatar da lista e depois escolhe outra vez a tua imagem.</value></data>
+  <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Enquanto a sua imagem estiver selecionada, a cabeça usada pelo jogo fica marcada com “No jogo”. Para a mudar, escolha um avatar da lista e depois escolha outra vez a sua imagem.</value></data>
   <data name="Welcome.Title" xml:space="preserve"><value>Bem-vindo ao Hunter Resurgence</value></data>
-  <data name="Welcome.Congrats" xml:space="preserve"><value>Parabéns, {0}! A tua nova conta do Hunter Resurgence foi criada!</value></data>
-  <data name="Welcome.Intro" xml:space="preserve"><value>Se já instalaste o launcher do Hunter Resurgence e o jogo a partir da tua biblioteca Steam, estás pronto para começar a jogar! Se és novo no Hunter Resurgence, recomendamos que faças os tutoriais antes da tua primeira caçada a sério. Os tutoriais ensinam tudo o que precisas de saber para te desenrascares sozinho na Evergreen Hunting Reserve. Começa abaixo.</value></data>
-  <data name="Welcome.Retail" xml:space="preserve"><value>Tens um código de revenda?</value></data>
-  <data name="Welcome.RetailText" xml:space="preserve"><value>Se compraste uma versão de revenda, {0}clica aqui{1} para ativares o teu código de revenda.</value></data>
+  <data name="Welcome.Congrats" xml:space="preserve"><value>Parabéns, {0}! A sua nova conta do Hunter Resurgence foi criada!</value></data>
+  <data name="Welcome.Intro" xml:space="preserve"><value>Se já instalou o launcher do Hunter Resurgence e o jogo a partir da sua biblioteca Steam, está pronto para começar a jogar! Se é novo no Hunter Resurgence, recomendamos que faça os tutoriais antes da sua primeira caçada a sério. Os tutoriais ensinam tudo o que precisa de saber para se desenrascar sozinho na Evergreen Hunting Reserve. Comece abaixo.</value></data>
+  <data name="Welcome.Retail" xml:space="preserve"><value>Tem um código de revenda?</value></data>
+  <data name="Welcome.RetailText" xml:space="preserve"><value>Se comprou uma versão de revenda, {0}clique aqui{1} para ativar o seu código de revenda.</value></data>
   <data name="Welcome.Tutorials" xml:space="preserve"><value>Tutoriais</value></data>
-  <data name="Welcome.TutorialsText" xml:space="preserve"><value>Deixa o Doc, o guarda residente da Evergreen Hunting Reserve, ensinar-te tudo o que precisas de saber para começares a caçar.</value></data>
+  <data name="Welcome.TutorialsText" xml:space="preserve"><value>Deixe o Doc, o guarda residente da Evergreen Hunting Reserve, ensinar-lhe tudo o que precisa de saber para começar a caçar.</value></data>
   <data name="Welcome.TutorialsGo" xml:space="preserve"><value>Ir para os tutoriais</value></data>
   <data name="Welcome.Hunting" xml:space="preserve"><value>Caçar</value></data>
-  <data name="Welcome.HuntingText" xml:space="preserve"><value>Começa uma caçada a sério se já conheces o Hunter Resurgence ou se estás ansioso demais para sair por aí.</value></data>
+  <data name="Welcome.HuntingText" xml:space="preserve"><value>Comece uma caçada a sério se já conhece o Hunter Resurgence ou se está ansioso demais para sair por aí.</value></data>
   <data name="Welcome.HuntingGo" xml:space="preserve"><value>Iniciar um novo jogo</value></data>
   <data name="Welcome.Downloads" xml:space="preserve"><value>Transferências</value></data>
-  <data name="Welcome.DownloadsText" xml:space="preserve"><value>Se ainda não transferiste o launcher do Hunter Resurgence, tens de o fazer antes de começares a caçar. O jogo em si vem da tua própria biblioteca Steam.</value></data>
+  <data name="Welcome.DownloadsText" xml:space="preserve"><value>Se ainda não transferiu o launcher do Hunter Resurgence, tem de o fazer antes de começar a caçar. O jogo em si vem da sua própria biblioteca Steam.</value></data>
   <data name="Welcome.DownloadsGo" xml:space="preserve"><value>Ir para Transferências</value></data>
   <data name="Welcome.Settings" xml:space="preserve"><value>Definições</value></data>
   <data name="Welcome.SettingsText" xml:space="preserve"><value>Se quiser alterar o avatar do seu jogador, pode fazê-lo na página de definições.</value></data>
   <data name="Welcome.SettingsGo" xml:space="preserve"><value>Alterar definições da conta</value></data>
   <data name="Welcome.Profile" xml:space="preserve"><value>Perfil</value></data>
-  <data name="Welcome.ProfileText" xml:space="preserve"><value>Todo o teu progresso aparece na página do teu perfil, onde encontras estatísticas detalhadas de todas as tuas caçadas anteriores.</value></data>
+  <data name="Welcome.ProfileText" xml:space="preserve"><value>Todo o seu progresso aparece na página do seu perfil, onde encontra estatísticas detalhadas de todas as suas caçadas anteriores.</value></data>
   <data name="Welcome.ProfileGo" xml:space="preserve"><value>Ver o meu perfil</value></data>
   <data name="Welcome.Help" xml:space="preserve"><value>Ajuda</value></data>
-  <data name="Welcome.HelpText" xml:space="preserve"><value>Precisas de ajuda para começar? Consulta a secção de ajuda e os nossos ótimos recursos geridos pela comunidade.</value></data>
+  <data name="Welcome.HelpText" xml:space="preserve"><value>Precisa de ajuda para começar? Consulte a secção de ajuda e os nossos ótimos recursos geridos pela comunidade.</value></data>
   <data name="Welcome.HelpGo" xml:space="preserve"><value>Ver secção de ajuda</value></data>
   <data name="Invite.Title" xml:space="preserve"><value>Recrutar um amigo</value></data>
   <data name="Invite.How" xml:space="preserve"><value>Como recrutar um amigo</value></data>
-  <data name="Invite.Step1" xml:space="preserve"><value>Envia um convite</value></data>
-  <data name="Invite.Step1Text" xml:space="preserve"><value>Clica no botão abaixo para obteres a tua ligação de indicação e enviá-la a um amigo que queiras convidar para o Hunter Resurgence.</value></data>
+  <data name="Invite.Step1" xml:space="preserve"><value>Envie um convite</value></data>
+  <data name="Invite.Step1Text" xml:space="preserve"><value>Clique no botão abaixo para obter a sua ligação de indicação e enviá-la a um amigo que queira convidar para o Hunter Resurgence.</value></data>
   <data name="Invite.Step2" xml:space="preserve"><value>Jogar juntos</value></data>
-  <data name="Invite.Step2Text" xml:space="preserve"><value>Quando o teu amigo registar uma conta {0}através da tua ligação{1}, recebe 200 em$, um telémetro 5x30mm, um chamariz de alce e um eliminador de odores!</value></data>
-  <data name="Invite.Step3" xml:space="preserve"><value>Recebe a tua recompensa</value></data>
-  <data name="Invite.Step3Text" xml:space="preserve"><value>Se o teu amigo comprar em$, serás recompensado!</value></data>
-  <data name="Invite.SeeRewards" xml:space="preserve"><value>Vê as recompensas abaixo</value></data>
-  <data name="Invite.Button" xml:space="preserve"><value>Clica aqui para convidar um amigo</value></data>
+  <data name="Invite.Step2Text" xml:space="preserve"><value>Quando o seu amigo registar uma conta {0}através da sua ligação{1}, recebe 200 em$, um telémetro 5x30mm, um chamariz de alce e um eliminador de odores!</value></data>
+  <data name="Invite.Step3" xml:space="preserve"><value>Receba a sua recompensa</value></data>
+  <data name="Invite.Step3Text" xml:space="preserve"><value>Se o seu amigo comprar em$, será recompensado!</value></data>
+  <data name="Invite.SeeRewards" xml:space="preserve"><value>Veja as recompensas abaixo</value></data>
+  <data name="Invite.Button" xml:space="preserve"><value>Clique aqui para convidar um amigo</value></data>
   <data name="Invite.Rewards" xml:space="preserve"><value>Recompensas</value></data>
-  <data name="Invite.Note1" xml:space="preserve"><value>* A recompensa de indicação é atribuída na primeira vez que um amigo indicado compra em$. Só serás recompensado uma vez por CADA indicação.</value></data>
-  <data name="Invite.Note2" xml:space="preserve"><value>** A recompensa de primeira compra é atribuída na primeira vez que QUALQUER um dos teus amigos indicados compra essa quantidade de em$. Só receberás cada uma destas recompensas uma vez, e não por compra.</value></data>
+  <data name="Invite.Note1" xml:space="preserve"><value>* A recompensa de indicação é atribuída na primeira vez que um amigo indicado compra em$. Só será recompensado uma vez por CADA indicação.</value></data>
+  <data name="Invite.Note2" xml:space="preserve"><value>** A recompensa de primeira compra é atribuída na primeira vez que QUALQUER um dos seus amigos indicados compra essa quantidade de em$. Só receberá cada uma destas recompensas uma vez, e não por compra.</value></data>
   <data name="Invite.Purchases" xml:space="preserve"><value>Se o teu amigo comprar:</value></data>
-  <data name="Invite.YouGet" xml:space="preserve"><value>Recebes*</value></data>
+  <data name="Invite.YouGet" xml:space="preserve"><value>Recebe*</value></data>
   <data name="Invite.OneTime" xml:space="preserve"><value>Recompensa única**</value></data>
   <data name="Invite.Recruits" xml:space="preserve"><value>Os meus recrutas</value></data>
   <data name="Invite.User" xml:space="preserve"><value>Utilizador</value></data>
   <data name="Invite.Joined" xml:space="preserve"><value>Inscrito</value></data>
   <data name="Invite.Reward" xml:space="preserve"><value>Recompensa</value></data>
-  <data name="Invite.LinkText" xml:space="preserve"><value>Esta é a tua ligação de indicação; copia-a e envia-a a quem quiseres convidar para o Hunter Resurgence:</value></data>
+  <data name="Invite.LinkText" xml:space="preserve"><value>Esta é a sua ligação de indicação; copie-a e envie-a a quem quiser convidar para o Hunter Resurgence:</value></data>
   <data name="Prof.Title" xml:space="preserve"><value>Perfil de {0}</value></data>
   <data name="Prof.TabRanks" xml:space="preserve"><value>Posições</value></data>
   <data name="Prof.TabAchievements" xml:space="preserve"><value>Conquistas</value></data>
@@ -1150,10 +1150,10 @@
   <data name="Stat.AllTime" xml:space="preserve"><value>De sempre</value></data>
   <data name="Stat.Season" xml:space="preserve"><value>Temporada {0}</value></data>
   <data name="Stat.BestDisabled" xml:space="preserve"><value>A função de recorde pessoal está atualmente desativada.</value></data>
-  <data name="Stat.BestQueued" xml:space="preserve"><value>O recorde pessoal de {0} na temporada {1} está em fila para ser calculado. Volta em breve.</value></data>
+  <data name="Stat.BestQueued" xml:space="preserve"><value>O recorde pessoal de {0} na temporada {1} está em fila para ser calculado. Volte em breve.</value></data>
   <data name="Stat.BestBuilding" xml:space="preserve"><value>O recorde pessoal de {0} na temporada {1} está a ser calculado e estará disponível em breve.</value></data>
   <data name="Stat.BestNone" xml:space="preserve"><value>{0} não fez nenhuma expedição na temporada {1}.</value></data>
-  <data name="Stat.BestAllQueued" xml:space="preserve"><value>O recorde pessoal de sempre de {0} está em fila para ser calculado. Volta em breve.</value></data>
+  <data name="Stat.BestAllQueued" xml:space="preserve"><value>O recorde pessoal de sempre de {0} está em fila para ser calculado. Volte em breve.</value></data>
   <data name="Stat.BestAllBuilding" xml:space="preserve"><value>O recorde pessoal de sempre de {0} está a ser calculado e estará disponível em breve.</value></data>
   <data name="Stat.BestAllNone" xml:space="preserve"><value>{0} ainda não fez nenhuma expedição para calcular o recorde pessoal de sempre.</value></data>
   <data name="Stat.Score" xml:space="preserve"><value>Pontuação</value></data>
@@ -1251,9 +1251,9 @@
   <data name="Prof.FriendsEmpty" xml:space="preserve"><value>Sem amigos para apresentar.</value></data>
   <data name="Prof.DownloadGallery" xml:space="preserve"><value>Transferir galeria</value></data>
   <data name="Prof.GalleryGenerating" xml:space="preserve"><value>A gerar a galeria para transferência</value></data>
-  <data name="Prof.GalleryReady" xml:space="preserve"><value>A tua galeria está pronta para ser transferida!</value></data>
-  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Não feches a janela</value></data>
-  <data name="Prof.GalleryDelete" xml:space="preserve"><value>Tens a certeza de que queres eliminar esta imagem? Esta ação não pode ser anulada!</value></data>
+  <data name="Prof.GalleryReady" xml:space="preserve"><value>A sua galeria está pronta para ser transferida!</value></data>
+  <data name="Prof.GalleryKeepOpen" xml:space="preserve"><value>Não feche a janela</value></data>
+  <data name="Prof.GalleryDelete" xml:space="preserve"><value>Tem a certeza de que quer eliminar esta imagem? Esta ação não pode ser anulada!</value></data>
   <data name="Prof.GalleryKillBy" xml:space="preserve"><value>Abatido por {0}</value></data>
   <data name="Prof.DogLvl" xml:space="preserve"><value>Nív.:</value></data>
   <data name="Prof.DogSkills" xml:space="preserve"><value>Habilidades</value></data>
@@ -1262,19 +1262,19 @@
   <data name="Prof.Delete" xml:space="preserve"><value>Eliminar</value></data>
   <data name="Prof.Share" xml:space="preserve"><value>Share</value></data>
   <data name="Prof.ShareHeading" xml:space="preserve"><value>Partilha esta foto de troféu</value></data>
-  <data name="Prof.ShareDesc" xml:space="preserve"><value>Copia o URL ou o BBCode para partilhares esta foto de troféu com os teus amigos num fórum ou nas redes sociais.</value></data>
+  <data name="Prof.ShareDesc" xml:space="preserve"><value>Copie o URL ou o BBCode para partilhar esta foto de troféu com os seus amigos num fórum ou nas redes sociais.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL da imagem</value></data>
   <data name="Prof.ShareCard" xml:space="preserve"><value>Mostrar o meu cartão de abate na imagem</value></data>
   <data name="Prof.ImageBbcode" xml:space="preserve"><value>CódigoBB da imagem</value></data>
   <data name="Browser.LoginProgress" xml:space="preserve"><value>A iniciar sessão…</value></data>
   <data name="Browser.LoginDone" xml:space="preserve"><value>Sessão iniciada!</value></data>
-  <data name="Browser.AutoLoginText" xml:space="preserve"><value>Esta página foi aberta porque o launcher precisa de iniciar a tua sessão.</value></data>
-  <data name="Browser.Wait" xml:space="preserve"><value>Aguarda…</value></data>
-  <data name="Browser.CanClose" xml:space="preserve"><value>Já podes fechar esta janela/separador, se quiseres.</value></data>
+  <data name="Browser.AutoLoginText" xml:space="preserve"><value>Esta página foi aberta porque o launcher precisa de iniciar a sua sessão.</value></data>
+  <data name="Browser.Wait" xml:space="preserve"><value>Aguarde…</value></data>
+  <data name="Browser.CanClose" xml:space="preserve"><value>Já pode fechar esta janela/separador, se quiser.</value></data>
   <data name="Browser.Delay" xml:space="preserve"><value>Isto pode demorar alguns segundos…</value></data>
   <data name="Browser.EmailProgress" xml:space="preserve"><value>Confirmação de e-mail em curso…</value></data>
   <data name="Browser.EmailDone" xml:space="preserve"><value>Confirmação de e-mail concluída!</value></data>
-  <data name="Browser.ThankYou" xml:space="preserve"><value>Obrigado por te juntares a nós! Continua no launcher para começares a jogar!</value></data>
+  <data name="Browser.ThankYou" xml:space="preserve"><value>Obrigado por se juntar a nós! Continue no launcher para começar a jogar!</value></data>
   <data name="Browser.Logout" xml:space="preserve"><value>Sessão terminada</value></data>
   <data name="Term.species.19" xml:space="preserve"><value>Íbex-dos-Alpes</value></data>
   <data name="Term.species.28" xml:space="preserve"><value>Pato-preto-americano</value></data>
@@ -1474,27 +1474,27 @@
   <data name="Help.Lang.French" xml:space="preserve"><value>Francês</value></data>
   <data name="Help.Lang.Spanish" xml:space="preserve"><value>Espanhol</value></data>
   <data name="Help.Support.NewTo" xml:space="preserve"><value>Novo no Hunter Resurgence?</value></data>
-  <data name="Help.Support.Videos" xml:space="preserve"><value>Vê alguns tutoriais em vídeo &gt;</value></data>
+  <data name="Help.Support.Videos" xml:space="preserve"><value>Veja alguns tutoriais em vídeo &gt;</value></data>
   <data name="Help.Guides.Title" xml:space="preserve"><value>Recursos e guias da comunidade</value></data>
-  <data name="Help.Guides.Text" xml:space="preserve"><value>O Hunter Resurgence tem uma grande comunidade; descobre alguns destes excelentes recursos criados pelos nossos membros.</value></data>
-  <data name="Help.Tut.Intro" xml:space="preserve"><value>Aprende o essencial sobre como jogar. Não te esqueças de fazer também os {0}tutoriais jogáveis{1} antes da tua primeira caçada na Evergreen Hunting Reserve!</value></data>
+  <data name="Help.Guides.Text" xml:space="preserve"><value>O Hunter Resurgence tem uma grande comunidade; descubra alguns destes excelentes recursos criados pelos nossos membros.</value></data>
+  <data name="Help.Tut.Intro" xml:space="preserve"><value>Aprenda o essencial sobre como jogar. Não se esqueça de fazer também os {0}tutoriais jogáveis{1} antes da sua primeira caçada na Evergreen Hunting Reserve!</value></data>
   <data name="Help.Tut.By" xml:space="preserve"><value>Por {0}</value></data>
   <data name="Help.Community.Title" xml:space="preserve"><value>Websites das comunidades locais</value></data>
-  <data name="Help.Community.Text" xml:space="preserve"><value>O Hunter Resurgence tem uma comunidade vibrante e muitos dos nossos jogadores reúnem-se em comunidades locais com jogadores da respetiva região! Descobre estes sites de fãs locais!</value></data>
+  <data name="Help.Community.Text" xml:space="preserve"><value>O Hunter Resurgence tem uma comunidade vibrante e muitos dos nossos jogadores reúnem-se em comunidades locais com jogadores da respetiva região! Descubra estes sites de fãs locais!</value></data>
   <data name="DayHelp.Index" xml:space="preserve"><value>ÍNDICE</value></data>
   <data name="DayHelp.Services.Title" xml:space="preserve"><value>Serviços das Missões Diárias</value></data>
   <data name="DayHelp.Resume.Nav" xml:space="preserve"><value>Retomar Sequência</value></data>
   <data name="DayHelp.Resume.Title" xml:space="preserve"><value>Retomar uma sequência</value></data>
   <data name="DayHelp.Intro.1" xml:space="preserve"><value>As missões diárias são uma novidade no sistema de missões e encontram-se na {0}secção Missões{1} do Launcher ou do website.</value></data>
-  <data name="DayHelp.Intro.2" xml:space="preserve"><value>Como se destinam a ser concluídas num só dia, as Missões Diárias são bastante simples e a maioria não exige armas ou equipamento específicos. As Missões Diárias difíceis podem por vezes ser uma exceção, mas não desanimes! Se quiseres, podes concluir as diárias em multijogador.</value></data>
+  <data name="DayHelp.Intro.2" xml:space="preserve"><value>Como se destinam a ser concluídas num só dia, as Missões Diárias são bastante simples e a maioria não exige armas ou equipamento específicos. As Missões Diárias difíceis podem por vezes ser uma exceção, mas não desanime! Se quiser, pode concluir as diárias em multijogador.</value></data>
   <data name="DayHelp.Intro.Cap" xml:space="preserve"><value>A nova interface das Missões Diárias</value></data>
   <data name="DayHelp.How.Title" xml:space="preserve"><value>Como funciona?</value></data>
   <data name="DayHelp.How.1" xml:space="preserve"><value>Todos os dias, cada jogador recebe uma nova Missão Diária para concluir. Jogadores diferentes recebem Missões Diárias diferentes (MD, daqui em diante).</value></data>
-  <data name="DayHelp.How.2" xml:space="preserve"><value>Concluir uma MD aumenta a tua sequência de MD em 1. Uma {0}sequência{1} é uma série de MD consecutivas concluídas.</value></data>
-  <data name="DayHelp.How.3" xml:space="preserve"><value>Saltar ou falhar uma MD «interrompe a tua sequência» e faz-te voltar ao primeiro dia.</value></data>
-  <data name="DayHelp.How.4" xml:space="preserve"><value>Se interromperes a tua sequência, as Missões Diárias ficam inativas até as ativares para iniciar uma nova sequência ou retomares a última. Uma sequência interrompida pode ser recuperada com o serviço {0}Retomar Sequência{1} da Loja, para continuares a partir da tua última Missão Diária concluída.</value></data>
+  <data name="DayHelp.How.2" xml:space="preserve"><value>Concluir uma MD aumenta a sua sequência de MD em 1. Uma {0}sequência{1} é uma série de MD consecutivas concluídas.</value></data>
+  <data name="DayHelp.How.3" xml:space="preserve"><value>Saltar ou falhar uma MD «interrompe a sua sequência» e fá-lo voltar ao primeiro dia.</value></data>
+  <data name="DayHelp.How.4" xml:space="preserve"><value>Se interromper a sua sequência, as Missões Diárias ficam inativas até as ativar para iniciar uma nova sequência ou retomar a última. Uma sequência interrompida pode ser recuperada com o serviço {0}Retomar Sequência{1} da Loja, para continuar a partir da sua última Missão Diária concluída.</value></data>
   <data name="DayHelp.Protect.Title" xml:space="preserve"><value>Proteção de sequência</value></data>
-  <data name="DayHelp.Protect.1" xml:space="preserve"><value>Uma vez a cada 14 dias, uma MD falhada não interrompe a tua sequência: esse dia conta como protegido, não dá recompensa nem é contado como concluído, e a tua sequência continua no dia seguinte. Dois dias falhados seguidos, ou um segundo dia falhado nos 14 dias seguintes a um protegido, interrompem a tua sequência como descrito acima. A página de Missões diárias mostra se a tua proteção está pronta e, se não estiver, a partir de que data.</value></data>
+  <data name="DayHelp.Protect.1" xml:space="preserve"><value>Uma vez a cada 14 dias, uma MD falhada não interrompe a sua sequência: esse dia conta como protegido, não dá recompensa nem é contado como concluído, e a sua sequência continua no dia seguinte. Dois dias falhados seguidos, ou um segundo dia falhado nos 14 dias seguintes a um protegido, interrompem a sua sequência como descrito acima. A página de Missões diárias mostra se a sua proteção está pronta e, se não estiver, a partir de que data.</value></data>
   <data name="DayHelp.Diff.Title" xml:space="preserve"><value>Níveis de dificuldade</value></data>
   <data name="DayHelp.Diff.Intro" xml:space="preserve"><value>As MD têm três níveis de dificuldade:</value></data>
   <data name="DayHelp.Easy" xml:space="preserve"><value>Fácil</value></data>
@@ -1503,30 +1503,30 @@
   <data name="DayHelp.Diff.1" xml:space="preserve"><value>Cada nível de dificuldade tem um código de cores: uma MD fácil é representada por um ícone verde, uma média por um ícone azul e uma difícil por um ícone vermelho.</value></data>
   <data name="DayHelp.Diff.2" xml:space="preserve"><value>Além das cores, cada nível de dificuldade tem um número diferente de estrelas: 1 estrela para fácil, 2 para média e 3 para difícil.</value></data>
   <data name="DayHelp.Diff.3" xml:space="preserve"><value>Cada nível de dificuldade tem recompensas base diferentes: {0}100 gm$ para Fácil, 500 gm$ para Média e 1000 gm$ para Difícil{1}, respetivamente.</value></data>
-  <data name="DayHelp.Diff.4" xml:space="preserve"><value>As recompensas aumentam à medida que a tua sequência de MD cresce; mais sobre isto abaixo.</value></data>
+  <data name="DayHelp.Diff.4" xml:space="preserve"><value>As recompensas aumentam à medida que a sua sequência de MD cresce; mais sobre isto abaixo.</value></data>
   <data name="DayHelp.Prog.Title" xml:space="preserve"><value>Progressão</value></data>
-  <data name="DayHelp.Prog.1" xml:space="preserve"><value>A tua primeira MD será sempre fácil. Se a concluíres, as MD de diferentes níveis de dificuldade alternam segundo um padrão a que chamamos {0}ciclo{1}.</value></data>
+  <data name="DayHelp.Prog.1" xml:space="preserve"><value>A sua primeira MD será sempre fácil. Se a concluir, as MD de diferentes níveis de dificuldade alternam segundo um padrão a que chamamos {0}ciclo{1}.</value></data>
   <data name="DayHelp.Prog.2" xml:space="preserve"><value>Um ciclo é assim:</value></data>
-  <data name="DayHelp.Prog.3" xml:space="preserve"><value>Como podes ver, um ciclo dura 16 dias, desde que continues, claro, a concluir dia após dia as MD que te são atribuídas.</value></data>
+  <data name="DayHelp.Prog.3" xml:space="preserve"><value>Como pode ver, um ciclo dura 16 dias, desde que continue, claro, a concluir dia após dia as MD que lhe são atribuídas.</value></data>
   <data name="DayHelp.Prog.4" xml:space="preserve"><value>Depois de concluído o primeiro ciclo, começa um novo ciclo com {0}recompensas em gm$ aumentadas em 10%{1} (Fácil = 110 gm$, Média = 550 gm$, Difícil = 1100 gm$).</value></data>
   <data name="DayHelp.Prog.5" xml:space="preserve"><value>A cada ciclo seguinte, as recompensas aumentam mais 10%, até ao máximo do dobro das recompensas base (um aumento de 100%).</value></data>
-  <data name="DayHelp.Prog.6" xml:space="preserve"><value>Assim, por exemplo, se conseguires concluir 10 ciclos seguidos sem interromper a tua sequência, passas a receber uma recompensa x2 por cada missão, o que se mantém até interromperes a tua sequência.</value></data>
+  <data name="DayHelp.Prog.6" xml:space="preserve"><value>Assim, por exemplo, se conseguir concluir 10 ciclos seguidos sem interromper a sua sequência, passa a receber uma recompensa x2 por cada missão, o que se mantém até interromper a sua sequência.</value></data>
   <data name="DayHelp.Reg.Title" xml:space="preserve"><value>Diferenças em relação às missões regulares</value></data>
-  <data name="DayHelp.Reg.1" xml:space="preserve"><value>Ao contrário das missões regulares, para um abate ser válido nas MD tens de abater o animal tu próprio. Os amigos podem, ainda assim, ajudar-te a {0}encontrar{1} o animal pretendido numa sessão multijogador.</value></data>
+  <data name="DayHelp.Reg.1" xml:space="preserve"><value>Ao contrário das missões regulares, para um abate ser válido nas MD tem de abater o animal por si próprio. Os amigos podem, ainda assim, ajudá-lo a {0}encontrar{1} o animal pretendido numa sessão multijogador.</value></data>
   <data name="DayHelp.Reg.2" xml:space="preserve"><value>Ao contrário das missões regulares, as Missões Diárias não precisam de ser ativadas. Uma Missão Diária está sempre ativa durante o tempo em que decorre (24 horas).</value></data>
-  <data name="DayHelp.Ach.1" xml:space="preserve"><value>Podes obter conquistas ao concluir MD. Podes consultar as tuas conquistas de MD na secção Conquistas do teu perfil de jogador:</value></data>
+  <data name="DayHelp.Ach.1" xml:space="preserve"><value>Pode obter conquistas ao concluir MD. Pode consultar as suas conquistas de MD na secção Conquistas do seu perfil de jogador:</value></data>
   <data name="DayHelp.Ach.2" xml:space="preserve"><value>Concluir MD contribui para 3 tipos diferentes de conquistas, um por cada nível de dificuldade.</value></data>
   <data name="DayHelp.Ach.3" xml:space="preserve"><value>Eis uma tabela com os marcos de cada nível de dificuldade:</value></data>
   <data name="DayHelp.Ach.Col.Difficulty" xml:space="preserve"><value>Dificuldade</value></data>
   <data name="DayHelp.Ach.Col.Completed" xml:space="preserve"><value>Missões concluídas</value></data>
   <data name="DayHelp.Rewards.Title" xml:space="preserve"><value>Recompensas especiais</value></data>
-  <data name="DayHelp.Rewards.1" xml:space="preserve"><value>À medida que avanças na tua sequência de MD, receberás recompensas especiais por concluíres MD Difíceis.</value></data>
+  <data name="DayHelp.Rewards.1" xml:space="preserve"><value>À medida que avança na sua sequência de MD, receberá recompensas especiais por concluir MD Difíceis.</value></data>
   <data name="DayHelp.Rewards.2" xml:space="preserve"><value>As recompensas especiais são:</value></data>
   <data name="DayHelp.Rewards.Items" xml:space="preserve"><value>itens</value></data>
   <data name="DayHelp.Rewards.Trophies" xml:space="preserve"><value>troféus</value></data>
-  <data name="DayHelp.Rewards.3" xml:space="preserve"><value>Os itens e troféus são recompensas exclusivas que só podes ganhar ao concluir MD (ou seja, não há outra forma de os obter!). As tuas recompensas só aparecem no início de um novo jogo.</value></data>
-  <data name="DayHelp.Rewards.4" xml:space="preserve"><value>{0}IMPORTANTE:{1} Todas as Recompensas Especiais das MD só podem ser ganhas uma vez! Se interromperes a tua sequência e iniciares uma nova, continuas a receber gm$, mas terás de superar a tua sequência anterior para ganhares novas Recompensas Especiais.</value></data>
-  <data name="DayHelp.Rewards.5" xml:space="preserve"><value>Poderás ver as recompensas especiais na secção Recompensas da tua MD:</value></data>
+  <data name="DayHelp.Rewards.3" xml:space="preserve"><value>Os itens e troféus são recompensas exclusivas que só pode ganhar ao concluir MD (ou seja, não há outra forma de os obter!). As suas recompensas só aparecem no início de um novo jogo.</value></data>
+  <data name="DayHelp.Rewards.4" xml:space="preserve"><value>{0}IMPORTANTE:{1} Todas as Recompensas Especiais das MD só podem ser ganhas uma vez! Se interromper a sua sequência e iniciar uma nova, continua a receber gm$, mas terá de superar a sua sequência anterior para ganhar novas Recompensas Especiais.</value></data>
+  <data name="DayHelp.Rewards.5" xml:space="preserve"><value>Poderá ver as recompensas especiais na secção Recompensas da sua MD:</value></data>
   <data name="DayHelp.Rewards.6" xml:space="preserve"><value>Eis uma tabela útil que mostra como funciona:</value></data>
   <data name="DayHelp.Rewards.Col.Streak" xml:space="preserve"><value>Número de MD Difíceis concluídas seguidas (sequência)</value></data>
   <data name="DayHelp.Rewards.Col.Reward" xml:space="preserve"><value>Recompensa especial</value></data>
@@ -1544,12 +1544,12 @@
   <data name="DayHelp.Reward.Trophy6Months" xml:space="preserve"><value>Troféu único (6 meses)</value></data>
   <data name="DayHelp.Reward.TrophyHardDms" xml:space="preserve"><value>Troféu único ({0} MD Difíceis)</value></data>
   <data name="DayHelp.Reward.TrophyYear" xml:space="preserve"><value>Troféu único (1 ano)</value></data>
-  <data name="DayHelp.Resume.1" xml:space="preserve"><value>Como o nome indica, este serviço permite-te retomar a sequência de uma MD. Por exemplo, se tiveres uma longa sequência de MD concluídas e depois falhares ou perderes uma MD, podes usar este serviço para retomar a tua sequência e continuar a partir da tua última MD concluída.</value></data>
-  <data name="DayHelp.Resume.2" xml:space="preserve"><value>O melhor é que não importa quanto tempo passou desde que interrompeste a sequência: poderás sempre retomá-la, mesmo que a tenhas interrompido, por exemplo, há um ano.</value></data>
-  <data name="DayHelp.Resume.3" xml:space="preserve"><value>Este serviço pode ser comprado antecipadamente e ativado quando for necessário. Não há limite para o número destes cartões que podes comprar ou possuir.</value></data>
-  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Podes comprar este serviço diretamente na página das MD: assim que interromperes a tua sequência, aparecerá um botão à esquerda da tua MD «Dia 1», a convidar-te a comprá-lo (ou a usá-lo, se já possuíres pelo menos um).</value></data>
-  <data name="DayHelp.Resume.5" xml:space="preserve"><value>Em alternativa, podes comprá-lo na {0}Loja{1}.</value></data>
-  <data name="DayHelp.Resume.6" xml:space="preserve"><value>Depois de comprado, poderás usar este serviço diretamente na página das MD:</value></data>
+  <data name="DayHelp.Resume.1" xml:space="preserve"><value>Como o nome indica, este serviço permite-lhe retomar a sequência de uma MD. Por exemplo, se tiver uma longa sequência de MD concluídas e depois falhar ou perder uma MD, pode usar este serviço para retomar a sua sequência e continuar a partir da sua última MD concluída.</value></data>
+  <data name="DayHelp.Resume.2" xml:space="preserve"><value>O melhor é que não importa quanto tempo passou desde que interrompeu a sequência: poderá sempre retomá-la, mesmo que a tenha interrompido, por exemplo, há um ano.</value></data>
+  <data name="DayHelp.Resume.3" xml:space="preserve"><value>Este serviço pode ser comprado antecipadamente e ativado quando for necessário. Não há limite para o número destes cartões que pode comprar ou possuir.</value></data>
+  <data name="DayHelp.Resume.4" xml:space="preserve"><value>Pode comprar este serviço diretamente na página das MD: assim que interromper a sua sequência, aparecerá um botão à esquerda da sua MD «Dia 1», a convidá-lo a comprá-lo (ou a usá-lo, se já possuir pelo menos um).</value></data>
+  <data name="DayHelp.Resume.5" xml:space="preserve"><value>Em alternativa, pode comprá-lo na {0}Loja{1}.</value></data>
+  <data name="DayHelp.Resume.6" xml:space="preserve"><value>Depois de comprado, poderá usar este serviço diretamente na página das MD:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Como jogar no Hunter Resurgence</value></data>
   <data name="Download.Need.Title" xml:space="preserve"><value>O que precisa</value></data>
   <data name="Download.Need.Text" xml:space="preserve"><value>Um PC com Windows 10 ou 11, o Steam e a sua própria cópia do jogo, instalada a partir da sua biblioteca do Steam. O Hunter Resurgence não contém ficheiros do jogo: o seu launcher liga a sua cópia ao servidor da comunidade.</value></data>
@@ -1795,13 +1795,13 @@
   <data name="DiscordLink.Role" xml:space="preserve"><value>O seu cargo no Discord: {0}</value></data>
   <data name="DiscordLink.More" xml:space="preserve"><value>Faltam {0} para {1} ({2})</value></data>
   <data name="DiscordLink.Back" xml:space="preserve"><value>Voltar ao Discord</value></data>
-  <data name="DiscordLink.Claim" xml:space="preserve"><value>Para mostrares o teu HunterScore no teu perfil do Discord, faz isto uma vez no servidor do Discord: nome do servidor → {0} → {1}.</value></data>
+  <data name="DiscordLink.Claim" xml:space="preserve"><value>Para mostrar o seu HunterScore no seu perfil do Discord, faça isto uma vez no servidor do Discord: nome do servidor → {0} → {1}.</value></data>
   <data name="DiscordLink.LinkedRoles" xml:space="preserve"><value>Cargos vinculados (Linked Roles)</value></data>
-  <data name="Launcher.CloseQuestion" xml:space="preserve"><value>Tens a certeza de que queres fechar o launcher e o jogo?</value></data>
-  <data name="WebView.Install" xml:space="preserve"><value>O launcher precisa do Microsoft Edge WebView2, que está em falta ou não funciona neste PC. Queres instalá-lo agora? Sim abre a página de transferência da Microsoft e fecha o launcher: inicia-o novamente depois de instalar o WebView2. Não fecha o launcher.</value></data>
+  <data name="Launcher.CloseQuestion" xml:space="preserve"><value>Tem a certeza de que quer fechar o launcher e o jogo?</value></data>
+  <data name="WebView.Install" xml:space="preserve"><value>O launcher precisa do Microsoft Edge WebView2, que está em falta ou não funciona neste PC. Quer instalá-lo agora? Sim abre a página de transferência da Microsoft e fecha o launcher: inicie-o novamente depois de instalar o WebView2. Não fecha o launcher.</value></data>
   <data name="WebView.StartFailed" xml:space="preserve"><value>O navegador do launcher (Microsoft Edge WebView2) não conseguiu iniciar. Reiniciar o launcher sem aceleração de hardware? O launcher lembra-se desta escolha. Sim reinicia-o, Não fecha-o.</value></data>
   <data name="WebView.NotLoaded" xml:space="preserve"><value>A janela do launcher não apareceu após 20 segundos. Reiniciar o launcher sem aceleração de hardware? O launcher lembra-se desta escolha. Sim reinicia-o, Não continua a esperar.</value></data>
-  <data name="WebView.Last" xml:space="preserve"><value>A janela do launcher não apareceu, nem mesmo sem aceleração de hardware. Atualiza o controlador da placa gráfica e o Microsoft Edge WebView2 e inicia o launcher novamente. O que aconteceu está registado em launcher.log, na pasta %APPDATA%\hunter-resurgence.</value></data>
+  <data name="WebView.Last" xml:space="preserve"><value>A janela do launcher não apareceu, nem mesmo sem aceleração de hardware. Atualize o controlador da placa gráfica e o Microsoft Edge WebView2 e inicie o launcher novamente. O que aconteceu está registado em launcher.log, na pasta %APPDATA%\hunter-resurgence.</value></data>
   <data name="Report.Menu" xml:space="preserve"><value>Comunicar um problema</value></data>
   <data name="Report.Info" xml:space="preserve"><value>Envia os registos e eventos de falha do jogo e do launcher (incluindo o WebView2) para o servidor da comunidade para podermos ajudar. Guardados durante 30 dias.</value></data>
   <data name="Report.Building" xml:space="preserve"><value>A reunir os ficheiros…</value></data>
@@ -1834,19 +1834,19 @@
   <data name="Taxidermy.HoursLeft" xml:space="preserve"><value>restam {0} h</value></data>
   <data name="Taxidermy.MinutesLeft" xml:space="preserve"><value>restam {0} min</value></data>
   <data name="Taxidermy.Skull" xml:space="preserve"><value>Crânio montado</value></data>
-  <data name="Taxidermy.MessageNoSkull" xml:space="preserve"><value>Podes empalhar o teu animal para a tua cabana*</value></data>
-  <data name="Taxidermy.MessageSkull" xml:space="preserve"><value>Podes empalhar o teu animal ou criar uma montagem de crânio para a tua cabana*</value></data>
-  <data name="Taxidermy.Note" xml:space="preserve"><value>* Precisas de uma cabana para os exibir, mas ficam guardados se ainda não tiveres uma</value></data>
+  <data name="Taxidermy.MessageNoSkull" xml:space="preserve"><value>Pode empalhar o seu animal para a sua cabana*</value></data>
+  <data name="Taxidermy.MessageSkull" xml:space="preserve"><value>Pode empalhar o seu animal ou criar uma montagem de crânio para a sua cabana*</value></data>
+  <data name="Taxidermy.Note" xml:space="preserve"><value>* Precisa de uma cabana para os exibir, mas ficam guardados se ainda não tiver uma</value></data>
   <data name="Taxidermy.Done" xml:space="preserve"><value>Taxidermia concluída. O animal empalhado foi enviado para o Gestor de Troféus.</value></data>
   <data name="Taxidermy.SkullDone" xml:space="preserve"><value>Crânio montado com sucesso. A montagem de crânio foi enviada para o Gestor de Troféus.</value></data>
   <data name="Taxidermy.Badge" xml:space="preserve"><value>Empalhado</value></data>
   <data name="Taxidermy.SkullBadge" xml:space="preserve"><value>Crânio montado</value></data>
-  <data name="Taxidermy.Lodge" xml:space="preserve"><value>Exibe-o na tua cabana de troféus no jogo.</value></data>
+  <data name="Taxidermy.Lodge" xml:space="preserve"><value>Exiba-o na sua cabana de troféus no jogo.</value></data>
   <data name="Taxidermy.NotEnoughEms" xml:space="preserve"><value>em$ insuficientes</value></data>
   <data name="Taxidermy.NotEnoughGms" xml:space="preserve"><value>gm$ insuficientes</value></data>
   <data name="Taxidermy.Already" xml:space="preserve"><value>Já feito para este animal.</value></data>
   <data name="Taxidermy.TooLate" xml:space="preserve"><value>Tarde demais: as 72 horas terminaram.</value></data>
-  <data name="Taxidermy.Failed" xml:space="preserve"><value>Algo correu mal. Tenta novamente.</value></data>
+  <data name="Taxidermy.Failed" xml:space="preserve"><value>Algo correu mal. Tente novamente.</value></data>
   <data name="Exit.Title" xml:space="preserve"><value>O jogo fechou imediatamente</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Não foi possível iniciar o jogo, nem com o Steam nem sem ele.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>O Windows bloqueou o jogo.</value></data>
@@ -1917,25 +1917,25 @@
   <data name="GameSettings.TimeFormat" xml:space="preserve"><value>Formato da hora</value></data>
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Rede do anfitrião</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Ainda não acessível</value></data>
-  <data name="Join.HostNetwork" xml:space="preserve"><value>Não podes entrar neste jogo: a ligação do anfitrião não é suportada (o jogo não consegue ligar-se por IPv6). Pede ao anfitrião para atualizar o launcher e iniciar o jogo novamente.</value></data>
+  <data name="Join.HostNetwork" xml:space="preserve"><value>Não pode entrar neste jogo: a ligação do anfitrião não é suportada (o jogo não consegue ligar-se por IPv6). Peça ao anfitrião para atualizar o launcher e iniciar o jogo novamente.</value></data>
   <data name="Join.ContentMissing" xml:space="preserve"><value>Esta caçada usa conteúdo que o seu launcher ainda não transferiu. Reinicie o launcher para o obter.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>O mapa e o equipamento do anfitrião só são mostrados a jogadores que podem entrar neste jogo.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ à taxa normal, sem bónus.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Eventos de bónus no período:</value></data>
   <data name="Join.EventWith" xml:space="preserve"><value>Este jogo é jogado com o evento sazonal.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Este jogo é jogado sem o evento sazonal.</value></data>
-  <data name="Join.EventHost" xml:space="preserve"><value>No multijogador, o jogo segue a caçada do anfitrião, independentemente da tua definição ou das datas do evento.</value></data>
+  <data name="Join.EventHost" xml:space="preserve"><value>No multijogador, o jogo segue a caçada do anfitrião, independentemente da sua definição ou das datas do evento.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Banido pelo anfitrião</value></data>
-  <data name="Join.Banned" xml:space="preserve"><value>Não podes entrar neste jogo: o anfitrião baniu-te dos jogos dele.</value></data>
-  <data name="Set.BansInfo" xml:space="preserve"><value>Os jogadores que baneres com o botão Banir da página de jogadores do jogo não podem entrar nos teus jogos multijogador até removeres o banimento.</value></data>
-  <data name="Set.BansEmpty" xml:space="preserve"><value>Não baniste nenhum jogador.</value></data>
-  <data name="Set.HeaderInfo" xml:space="preserve"><value>Escolhe a imagem no topo do teu perfil. Desbloqueias mais ao obteres conquistas.</value></data>
+  <data name="Join.Banned" xml:space="preserve"><value>Não pode entrar neste jogo: o anfitrião baniu-o dos jogos dele.</value></data>
+  <data name="Set.BansInfo" xml:space="preserve"><value>Os jogadores que banir com o botão Banir da página de jogadores do jogo não podem entrar nos seus jogos multijogador até remover o banimento.</value></data>
+  <data name="Set.BansEmpty" xml:space="preserve"><value>Não baniu nenhum jogador.</value></data>
+  <data name="Set.HeaderInfo" xml:space="preserve"><value>Escolha a imagem no topo do seu perfil. Desbloqueia mais ao obter conquistas.</value></data>
   <data name="Set.HeaderDefault" xml:space="preserve"><value>Predefinida</value></data>
-  <data name="Set.HeaderEmpty" xml:space="preserve"><value>Ainda não desbloqueaste nenhuma imagem de cabeçalho.</value></data>
+  <data name="Set.HeaderEmpty" xml:space="preserve"><value>Ainda não desbloqueou nenhuma imagem de cabeçalho.</value></data>
   <data name="Set.BansUnban" xml:space="preserve"><value>Remover banimento</value></data>
-  <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Tens a certeza de que queres remover o banimento de {0} dos teus jogos?</value></data>
+  <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Tem a certeza de que quer remover o banimento de {0} dos seus jogos?</value></data>
   <data name="Set.TabDevices" xml:space="preserve"><value>Dispositivos com sessão iniciada</value></data>
-  <data name="Set.DevicesInfo" xml:space="preserve"><value>Onde a tua conta tem a sessão iniciada. Termina uma sessão que não reconheças ou termina sessão em todo o lado.</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Onde a sua conta tem a sessão iniciada. Termine uma sessão que não reconheça ou termine sessão em todo o lado.</value></data>
   <data name="Set.DevicesEmpty" xml:space="preserve"><value>Nenhuma sessão encontrada.</value></data>
   <data name="Set.DevicesWeb" xml:space="preserve"><value>Site</value></data>
   <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
@@ -1946,10 +1946,10 @@
   <data name="Set.DevicesRevoke" xml:space="preserve"><value>Terminar sessão</value></data>
   <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Terminar a sessão deste dispositivo?</value></data>
   <data name="Set.DevicesAll" xml:space="preserve"><value>Terminar sessão em todo o lado</value></data>
-  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Termina todas as sessões da lista e todos os tokens de jogo da tua conta. Um jogo em curso pára no pedido seguinte e voltas a iniciar sessão com a Steam.</value></data>
-  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Terminar sessão em todo o lado? Todas as sessões e todos os tokens de jogo da tua conta terminam, e uma caçada em curso pára.</value></data>
-  <data name="Prof.ReadWait" xml:space="preserve"><value>Foram lidas demasiadas páginas em pouco tempo. Espera um pouco e volta a carregar a página.</value></data>
-  <data name="Set.DevicesFailed" xml:space="preserve"><value>Não resultou, nenhuma sessão foi terminada. Tenta novamente.</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Termina todas as sessões da lista e todos os tokens de jogo da sua conta. Um jogo em curso pára no pedido seguinte e volta a iniciar sessão com a Steam.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Terminar sessão em todo o lado? Todas as sessões e todos os tokens de jogo da sua conta terminam, e uma caçada em curso pára.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>Foram lidas demasiadas páginas em pouco tempo. Espere um pouco e volte a carregar a página.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Não resultou, nenhuma sessão foi terminada. Tente novamente.</value></data>
   <data name="Set.DevicesRetry" xml:space="preserve"><value>Tentar novamente</value></data>
   <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Não foi possível carregar a lista de sessões.</value></data>
   <data name="Set.DevicesOther" xml:space="preserve"><value>Outra aplicação</value></data>
@@ -2406,7 +2406,7 @@
   <data name="Card.Pad" xml:space="preserve"><value>Margem interior</value></data>
   <data name="Card.Radius" xml:space="preserve"><value>Cantos arredondados</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Sombra do texto</value></data>
-  <data name="Card.Drag" xml:space="preserve"><value>Arrasta o cartão sobre a imagem ou move-o com as teclas de seta.</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Arraste o cartão sobre a imagem ou mova-o com as teclas de seta.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Não foi possível guardar ou transferir o cartão. Tente novamente.</value></data>
   <data name="Events.AllChances" xml:space="preserve"><value>Todas as probabilidades</value></data>
   <data name="Events.AllComps" xml:space="preserve"><value>Todas as {0} competições</value></data>

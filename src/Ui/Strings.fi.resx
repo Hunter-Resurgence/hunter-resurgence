@@ -1058,7 +1058,7 @@
   <data name="Invite.How" xml:space="preserve"><value>Näin kutsut kaverin</value></data>
   <data name="Invite.Step1" xml:space="preserve"><value>Lähetä kutsu</value></data>
   <data name="Invite.Step1Text" xml:space="preserve"><value>Napsauta alla olevaa painiketta saadaksesi suosituslinkkisi ja lähetä se kaverille, jonka haluat kutsua Hunter Resurgenceen.</value></data>
-  <data name="Invite.Step2" xml:space="preserve"><value>Pelatkaa yhdessä</value></data>
+  <data name="Invite.Step2" xml:space="preserve"><value>Pelaa yhdessä</value></data>
   <data name="Invite.Step2Text" xml:space="preserve"><value>Kun kaverisi luo tilin {0}linkkisi kautta{1}, hän saa 200 em$, 5x30 mm etäisyysmittarin, hirvenkutsupillin ja hajunpoistajan!</value></data>
   <data name="Invite.Step3" xml:space="preserve"><value>Tule palkituksi</value></data>
   <data name="Invite.Step3Text" xml:space="preserve"><value>Jos kaverisi ostaa em$, sinut palkitaan!</value></data>

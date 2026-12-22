@@ -836,9 +836,9 @@
   <data name="Store.UnlimitedLicense" xml:space="preserve"><value>Usted tiene una licencia ilimitada</value></data>
   <data name="Store.UnlimitedAmmo" xml:space="preserve"><value>Munición ilimitada</value></data>
   <data name="Store.UnlimitedFuel" xml:space="preserve"><value>Combustible ilimitado</value></data>
-  <data name="Store.BundleOwn" xml:space="preserve"><value>Usted tiene {0} de {1} elementos: {2} em$ en lugar de {3} em$</value></data>
-  <data name="Store.BundleOwnCount" xml:space="preserve"><value>Usted tiene {0} de {1} elementos</value></data>
-  <data name="Store.BundleAllOwned" xml:space="preserve"><value>Usted ya tiene todos los elementos de este pack</value></data>
+  <data name="Store.BundleOwn" xml:space="preserve"><value>Tienes {0} de {1} elementos: {2} em$ en lugar de {3} em$</value></data>
+  <data name="Store.BundleOwnCount" xml:space="preserve"><value>Tienes {0} de {1} elementos</value></data>
+  <data name="Store.BundleAllOwned" xml:space="preserve"><value>Ya tienes todos los elementos de este pack</value></data>
   <data name="Store.Or" xml:space="preserve"><value>o</value></data>
   <data name="Store.Was" xml:space="preserve"><value>antes</value></data>
   <data name="Store.Days" xml:space="preserve"><value>días</value></data>
@@ -1850,15 +1850,15 @@
   <data name="Exit.Title" xml:space="preserve"><value>El juego se cerró enseguida</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>El juego no pudo iniciarse, ni con Steam ni sin él.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows bloqueó el juego.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permítalo en Seguridad de Windows (Smart App Control o su programa de seguridad).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Permítelo en Seguridad de Windows (Smart App Control o tu programa de seguridad).</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Falta un componente de Windows que el juego necesita.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Instalar los componentes del juego</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>El juego se cerró solo antes de que empezara la caza.</value></data>
   <data name="Exit.DxvkOff" xml:space="preserve"><value>El juego se cerró al iniciarse con el renderizador de rendimiento, así que se desactivó en este PC. Puedes volver a activarlo en Configuración del juego.</value></data>
-  <data name="Exit.ClosedReport" xml:space="preserve"><value>Envíe un informe del problema para que podamos echarle un vistazo.</value></data>
-  <data name="Exit.ClockAhead" xml:space="preserve"><value>El reloj de su PC va {0} adelantado: configúrelo para que se actualice automáticamente.</value></data>
-  <data name="Exit.ClockBehind" xml:space="preserve"><value>El reloj de su PC va {0} atrasado: configúrelo para que se actualice automáticamente.</value></data>
-  <data name="Exit.Dll" xml:space="preserve"><value>Se reemplazó un archivo del juego (a menudo steam_api.dll o la DLL de un mod). Verifique los archivos del juego en Steam.</value></data>
+  <data name="Exit.ClosedReport" xml:space="preserve"><value>Envía un informe del problema para que podamos echarle un vistazo.</value></data>
+  <data name="Exit.ClockAhead" xml:space="preserve"><value>El reloj de tu PC va {0} adelantado: configúralo para que se actualice automáticamente.</value></data>
+  <data name="Exit.ClockBehind" xml:space="preserve"><value>El reloj de tu PC va {0} atrasado: configúralo para que se actualice automáticamente.</value></data>
+  <data name="Exit.Dll" xml:space="preserve"><value>Se reemplazó un archivo del juego (a menudo steam_api.dll o la DLL de un mod). Verifica los archivos del juego en Steam.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Verificar los archivos del juego en Steam</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>El juego se detuvo.</value></data>
   <data name="Exit.Report" xml:space="preserve"><value>Enviar un informe del problema</value></data>
@@ -1876,10 +1876,10 @@
   <data name="Exit.MoveMods" xml:space="preserve"><value>Moverlos</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Devolverlos</value></data>
   <data name="Mods.Verify" xml:space="preserve"><value>Verificar en Steam</value></data>
-  <data name="Mods.Moved" xml:space="preserve"><value>Movidos. Puede devolverlos en Ajustes.</value></data>
+  <data name="Mods.Moved" xml:space="preserve"><value>Movidos. Puedes devolverlos en Ajustes.</value></data>
   <data name="Mods.Restored" xml:space="preserve"><value>Los archivos han vuelto.</value></data>
   <data name="Mods.None" xml:space="preserve"><value>No hay archivos de mods que mover.</value></data>
-  <data name="Mods.Locked" xml:space="preserve"><value>{0} está en uso. Cierre el programa que lo usa e inténtelo de nuevo.</value></data>
+  <data name="Mods.Locked" xml:space="preserve"><value>{0} está en uso. Cierra el programa que lo usa e inténtalo de nuevo.</value></data>
   <data name="Mods.Exists" xml:space="preserve"><value>{0} ya está en la carpeta del juego.</value></data>
   <data name="Mods.Failed" xml:space="preserve"><value>No se pudieron mover los archivos.</value></data>
   <data name="Settings.MovedFiles" xml:space="preserve"><value>Devolver archivos movidos</value></data>
@@ -1895,7 +1895,7 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Preguntar de nuevo</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>El juego muestra “Error!” en sus páginas o se cierra al iniciar</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Los mods y las herramientas gráficas colocan archivos junto al juego (por ejemplo d3d9.dll, winmm.dll o complementos .asi). En algunos PC impiden que el juego se inicie o hacen que el inventario, el mapa y el menú Esc fallen con “Error!” a los pocos segundos. Cuando la carpeta del juego tiene archivos así, al iniciar el juego se nombran y se ofrece “{2}”: pasan a una carpeta de copia de seguridad propia, no se borra nada y el juego se inicia. “{3}” lo inicia con ellos. Para devolverlos: {0}, “{1}”.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>La carpeta del juego no tiene componentes que instalar: verifique el juego en Steam.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>La carpeta del juego no tiene componentes que instalar: verifica el juego en Steam.</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Hecho</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Iniciar el juego con Steam</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimizar el launcher mientras el juego se ejecuta</value></data>

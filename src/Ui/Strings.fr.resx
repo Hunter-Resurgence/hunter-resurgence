@@ -164,7 +164,7 @@
   <data name="Events.Rarity.roe_buck" xml:space="preserve"><value>Brocard : environ {0} %</value></data>
   <data name="Events.When" xml:space="preserve"><value>Une chasse peut commencer entre {0} et {1}.</value></data>
   <data name="Events.WhenAt" xml:space="preserve"><value>Les chasses commencent à {0}.</value></data>
-  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Une nouvelle mission quotidienne chaque jour. Pendant Noël, chaque mission quotidienne est une mission de Noël, à Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Termine la mission quotidienne pendant 10 jours de l'événement pour gagner le trophée « Christmas 2026 Daily ».</value></data>
+  <data name="Events.christmas.Dailies" xml:space="preserve"><value>Une nouvelle mission quotidienne chaque jour. Pendant Noël, chaque mission quotidienne est une mission de Noël, à Hemmeldal, Whiterime Ridge, Hirschfelden, Val-des-Bois, Bushrangers Run. Terminez la mission quotidienne pendant 10 jours de l'événement pour gagner le trophée « Christmas 2026 Daily ».</value></data>
   <data name="Events.Colour.Red" xml:space="preserve"><value>Rouge</value></data>
   <data name="Events.Colour.Green" xml:space="preserve"><value>Vert</value></data>
   <data name="Events.Colour.Blue" xml:space="preserve"><value>Bleu</value></data>
@@ -587,7 +587,7 @@
   <data name="Comp.PodiumAt" xml:space="preserve"><value>Le podium commence à {0} (place 3).</value></data>
   <data name="Comp.BoardEmpty" xml:space="preserve"><value>Personne n'a encore de résultat. Le premier prélèvement qui respecte les règles prend la première place.</value></data>
   <data name="Comp.BoardEmptyEnded" xml:space="preserve"><value>Personne n'a participé.</value></data>
-  <data name="Comp.You" xml:space="preserve"><value>Toi</value></data>
+  <data name="Comp.You" xml:space="preserve"><value>Vous</value></data>
   <data name="Comp.ShowMine" xml:space="preserve"><value>Voir ma place ({0})</value></data>
   <data name="Comp.StatusUpcoming" xml:space="preserve"><value>À venir</value></data>
   <data name="Comp.YourResult" xml:space="preserve"><value>Votre résultat</value></data>

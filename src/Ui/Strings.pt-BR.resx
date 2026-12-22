@@ -1988,7 +1988,7 @@
   <data name="Referral.Enter" xml:space="preserve"><value>Digitar código</value></data>
   <data name="Referral.EnterUntil" xml:space="preserve"><value>Você pode digitar um código até {0}.</value></data>
   <data name="Referral.EnterReward" xml:space="preserve"><value>Recompensa por digitar um código: {0}</value></data>
-  <data name="Referral.Accepted" xml:space="preserve"><value>Código aceito. {0} é quem te convidou.</value></data>
+  <data name="Referral.Accepted" xml:space="preserve"><value>Código aceito. {0} é quem convidou você.</value></data>
   <data name="Referral.Received" xml:space="preserve"><value>Você recebeu:</value></data>
   <data name="Referral.ReceivedInstead" xml:space="preserve"><value>{0} gm$ por {1}, porque você já tem</value></data>
   <data name="Referral.EnteredBy" xml:space="preserve"><value>Você digitou o código {0} de {1}.</value></data>

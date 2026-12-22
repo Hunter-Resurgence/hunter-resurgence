@@ -6,11 +6,11 @@
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
 
   <data name="App.Name" xml:space="preserve"><value>Hunter Resurgence</value></data>
-  <data name="App.Description" xml:space="preserve"><value>Neuradni skupnostni strežnik za klasično lovsko igro: igrajte naprej, s profilom, obnovljenim iz varnostne kopije.</value></data>
+  <data name="App.Description" xml:space="preserve"><value>Neuradni skupnostni strežnik za klasično lovsko igro: igraj naprej, s profilom, obnovljenim iz varnostne kopije.</value></data>
   <data name="Landing.Heading" xml:space="preserve"><value>Hunter Resurgence: skupnostni lovski strežnik</value></data>
   <data name="NotFound.Title" xml:space="preserve"><value>Strani ni mogoče najti</value></data>
   <data name="NotFound.Lead" xml:space="preserve"><value>Ta stran ne obstaja.</value></data>
-  <data name="SignIn.Required" xml:space="preserve"><value>Za ogled te strani se prijavite</value></data>
+  <data name="SignIn.Required" xml:space="preserve"><value>Za ogled te strani se prijavi</value></data>
   <data name="SignIn.Required.Why" xml:space="preserve"><value>Podatki igralcev, trgovina, misije in tekmovanja so samo za prijavljene lovce.</value></data>
   <data name="Menu.HuntNow" xml:space="preserve"><value>NA LOV</value></data>
   <data name="Online.Player" xml:space="preserve"><value>Igralci: {0}</value></data>
@@ -53,7 +53,7 @@
   <data name="Tip.MessagesNew" xml:space="preserve"><value>Sporočila ({0} novih)</value></data>
   <data name="Tip.Wallet" xml:space="preserve"><value>Moja denarnica / zgodovina nakupov</value></data>
   <data name="Inv.Title" xml:space="preserve"><value>Inventar</value></data>
-  <data name="Inv.None" xml:space="preserve"><value>Zaenkrat nimate nobenih predmetov.</value></data>
+  <data name="Inv.None" xml:space="preserve"><value>Zaenkrat nimaš nobenih predmetov.</value></data>
   <data name="Inv.Units" xml:space="preserve"><value>še {0}</value></data>
   <data name="Inv.Equipped" xml:space="preserve"><value>Opremljeno</value></data>
   <data name="Inv.Other" xml:space="preserve"><value>Drugo</value></data>
@@ -68,42 +68,42 @@
   <data name="Settings.GameManagement" xml:space="preserve"><value>Upravljanje igre</value></data>
   <data name="Settings.ComingLater" xml:space="preserve"><value>Pride pozneje</value></data>
   <data name="Settings.SteamOption" xml:space="preserve"><value>Uporabi gumb Igraj v Steamu</value></data>
-  <data name="Steam.Help" xml:space="preserve"><value>Prilepite to vrstico v zagonske možnosti igre v Steamu (Lastnosti), da se igra zažene prek tega zaganjalnika:</value></data>
+  <data name="Steam.Help" xml:space="preserve"><value>Prilepi to vrstico v zagonske možnosti igre v Steamu (Lastnosti), da se igra zažene prek tega zaganjalnika:</value></data>
   <data name="Steam.Copy" xml:space="preserve"><value>Kopiraj</value></data>
   <data name="Steam.Title" xml:space="preserve"><value>Zagon igre z gumbom Igraj v Steamu</value></data>
-  <data name="Steam.Why" xml:space="preserve"><value>Uradni strežniki so zaprti. Lasten zaganjalnik igre, ki ga Steam odpre ob pritisku na Igraj, sam ne more več doseči strežnika: potrebuje ta zaganjalnik, ki nosi vašo povezavo s strežnikom skupnosti.</value></data>
+  <data name="Steam.Why" xml:space="preserve"><value>Uradni strežniki so zaprti. Lasten zaganjalnik igre, ki ga Steam odpre ob pritisku na Igraj, sam ne more več doseči strežnika: potrebuje ta zaganjalnik, ki nosi tvojo povezavo s strežnikom skupnosti.</value></data>
   <data name="Steam.What" xml:space="preserve"><value>Da bi Igraj še naprej deloval, lahko ta zaganjalnik Steamu naroči, naj odpre njega.</value></data>
-  <data name="Steam.Changes" xml:space="preserve"><value>Spremeni eno samo nastavitev te igre v Steamu (možnosti zagona) in nič drugega: ne vaših drugih iger, ne samega Steama, ne datotek igre.</value></data>
-  <data name="Steam.Where" xml:space="preserve"><value>Vidite jo v Steamu: desni klik na igro, Lastnosti, Možnosti zagona.</value></data>
+  <data name="Steam.Changes" xml:space="preserve"><value>Spremeni eno samo nastavitev te igre v Steamu (možnosti zagona) in nič drugega: ne tvojih drugih iger, ne samega Steama, ne datotek igre.</value></data>
+  <data name="Steam.Where" xml:space="preserve"><value>Vidiš jo v Steamu: desni klik na igro, Lastnosti, Možnosti zagona.</value></data>
   <data name="Steam.Closed" xml:space="preserve"><value>Steam mora biti zaprt, medtem ko se nastavitev zapisuje, ker Steam ob izhodu shrani svojo kopijo.</value></data>
   <data name="Steam.Undo" xml:space="preserve"><value>Z odstranitvijo tega zaganjalnika se nastavitev vrne.</value></data>
-  <data name="Steam.Current" xml:space="preserve"><value>Vaša trenutna možnost zagona te igre je: {0}. Zamenja se le, če izberete prvi gumb.</value></data>
+  <data name="Steam.Current" xml:space="preserve"><value>Tvoja trenutna možnost zagona te igre je: {0}. Zamenja se le, če izbereš prvi gumb.</value></data>
   <data name="Steam.Set" xml:space="preserve"><value>Zapri Steam in nastavi</value></data>
   <data name="Steam.CopyInstead" xml:space="preserve"><value>Namesto tega kopiraj vrstico</value></data>
   <data name="Steam.Never" xml:space="preserve"><value>Ne vprašaj več</value></data>
   <data name="Discord.Title" xml:space="preserve"><value>Pridruži se nam na Discordu</value></data>
   <data name="Discord.Text" xml:space="preserve"><value>Skupnost se zbira na Discordu: novice, pomoč in drugi lovci. Pridi pozdravit!</value></data>
   <data name="Discord.Join" xml:space="preserve"><value>Pridruži se Discordu</value></data>
-  <data name="Discord.LinkTitle" xml:space="preserve"><value>Povežite svoj Discord</value></data>
-  <data name="Discord.LinkText" xml:space="preserve"><value>Prejmite 5000 gm$ in 250 em$, enkrat. Vaš HunterScore se prikaže na vašem profilu Discord.</value></data>
+  <data name="Discord.LinkTitle" xml:space="preserve"><value>Poveži svoj Discord</value></data>
+  <data name="Discord.LinkText" xml:space="preserve"><value>Prejmi 5000 gm$ in 250 em$, enkrat. Tvoj HunterScore se prikaže na tvojem profilu Discord.</value></data>
   <data name="Discord.LinkButton" xml:space="preserve"><value>Poveži Discord</value></data>
-  <data name="Discord.LinkPill" xml:space="preserve"><value>Poveži Discord · prejmite 5000 gm$ + 250 em$</value></data>
+  <data name="Discord.LinkPill" xml:space="preserve"><value>Poveži Discord · prejmi 5000 gm$ + 250 em$</value></data>
   <data name="Discord.Later" xml:space="preserve"><value>Pozneje</value></data>
-  <data name="RestoreOffer.Title" xml:space="preserve"><value>Imate varnostno kopijo svojega profila?</value></data>
-  <data name="RestoreOffer.Text" xml:space="preserve"><value>Varnostna kopija je zip, ki ga je shranilo orodje za varnostno kopiranje, ali shranjeno stanje z drugim orodjem skupnosti. Obnovite jo zdaj in dobite nazaj svoje love, predmete in trofeje.</value></data>
+  <data name="RestoreOffer.Title" xml:space="preserve"><value>Imaš varnostno kopijo svojega profila?</value></data>
+  <data name="RestoreOffer.Text" xml:space="preserve"><value>Varnostna kopija je zip, ki ga je shranilo orodje za varnostno kopiranje, ali shranjeno stanje z drugim orodjem skupnosti. Obnovi jo zdaj in dobi nazaj svoje love, predmete in trofeje.</value></data>
   <data name="RestoreOffer.Go" xml:space="preserve"><value>Obnovi moj profil</value></data>
   <data name="Steam.Done" xml:space="preserve"><value>Končano. Gumb Igraj v Steamu zdaj odpre ta zaganjalnik.</value></data>
   <data name="Steam.Restarted" xml:space="preserve"><value>Steam se znova zaganja.</value></data>
-  <data name="Steam.NotInstalled" xml:space="preserve"><value>Ta zaganjalnik ni bil nameščen z namestitvenim programom (razvojna ali razpakirana kopija), zato ne more namesto vas nastaviti možnosti zagona v Steamu.</value></data>
+  <data name="Steam.NotInstalled" xml:space="preserve"><value>Ta zaganjalnik ni bil nameščen z namestitvenim programom (razvojna ali razpakirana kopija), zato ne more namesto tebe nastaviti možnosti zagona v Steamu.</value></data>
   <data name="Steam.Unreadable" xml:space="preserve"><value>Zaganjalnik ni mogel varno prebrati datoteke z nastavitvami Steama za to igro in jo je pustil nespremenjeno.</value></data>
-  <data name="Steam.NoClose" xml:space="preserve"><value>Steam se ni pravočasno zaprl. Zaprite ga sami in poskusite znova.</value></data>
-  <data name="Steam.UninstallClose" xml:space="preserve"><value>Steam mora biti zaprt, da se možnost zagona igre vrne. Naj zaprem Steam? Izberite Ne, če želite možnost pustiti, kot je.</value></data>
+  <data name="Steam.NoClose" xml:space="preserve"><value>Steam se ni pravočasno zaprl. Zapri ga sam in poskusi znova.</value></data>
+  <data name="Steam.UninstallClose" xml:space="preserve"><value>Steam mora biti zaprt, da se možnost zagona igre vrne. Naj zaprem Steam? Izberi Ne, če želiš možnost pustiti, kot je.</value></data>
   <data name="Settings.Language" xml:space="preserve"><value>Jezik</value></data>
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Sezonski dogodki</value></data>
-  <data name="Events.Info" xml:space="preserve"><value>Dokler poteka sezonski dogodek, strežnik skupnosti igri doda njegove živali, zaganjalnik pa prikaže njegove slike. Izklopite to, če želite igrati brez dogodka. Sprememba velja ob naslednjem zagonu igre.</value></data>
+  <data name="Events.Info" xml:space="preserve"><value>Dokler poteka sezonski dogodek, strežnik skupnosti igri doda njegove živali, zaganjalnik pa prikaže njegove slike. Izklopi to, če želiš igrati brez dogodka. Sprememba velja ob naslednjem zagonu igre.</value></data>
   <data name="Events.Play" xml:space="preserve"><value>Igraj sezonske dogodke</value></data>
-  <data name="Events.Off" xml:space="preserve"><value>Dogodek je za vas izklopljen: v vaših lovih ni ničesar iz njegove vsebine. Vklopite "Igraj sezonske dogodke", da sodelujete od naslednjega lova.</value></data>
-  <data name="Events.Failed" xml:space="preserve"><value>Nastavitve ni bilo mogoče shraniti. Poskusite znova.</value></data>
+  <data name="Events.Off" xml:space="preserve"><value>Dogodek je zate izklopljen: v tvojih lovih ni ničesar iz njegove vsebine. Vklopi "Igraj sezonske dogodke", da sodeluješ od naslednjega lova.</value></data>
+  <data name="Events.Failed" xml:space="preserve"><value>Nastavitve ni bilo mogoče shraniti. Poskusi znova.</value></data>
   <data name="Events.Locked" xml:space="preserve"><value>Tega dogodka ni mogoče izklopiti.</value></data>
   <data name="Events.Open" xml:space="preserve"><value>Odpri dogodek {0}</value></data>
   <data name="Events.Show" xml:space="preserve"><value>Odpri</value></data>
@@ -177,7 +177,7 @@
   <data name="Events.christmas.TierTip" xml:space="preserve"><value>Nagrada ravni {0}: {1} severnih jelenov, {2} em$, trofeja</value></data>
   <data name="Events.christmas.Count" xml:space="preserve"><value>{0} severnih jelenov</value></data>
   <data name="Events.Items" xml:space="preserve"><value>Predmeti dogodka v trgovini</value></data>
-  <data name="Events.AmmoOff" xml:space="preserve"><value>Če želite loviti običajne živali, izklopite »Igraj sezonske dogodke«; to velja od vašega naslednjega lova. V skupinskem lovu velja nastavitev gostitelja.</value></data>
+  <data name="Events.AmmoOff" xml:space="preserve"><value>Če želiš loviti običajne živali, izklopi »Igraj sezonske dogodke«; to velja od tvojega naslednjega lova. V skupinskem lovu velja nastavitev gostitelja.</value></data>
   <data name="Event.Line" xml:space="preserve"><value>Dogodek poteka: {0}, v: {1}.</value></data>
   <data name="Event.AllReserves" xml:space="preserve"><value>vseh revirjih</value></data>
   <data name="Event.Mark" xml:space="preserve"><value>Sezonski dogodek</value></data>
@@ -192,14 +192,14 @@
   <data name="GameFolder.Choose" xml:space="preserve"><value>Izberi mapo…</value></data>
   <data name="GameFolder.Automatic" xml:space="preserve"><value>Uporabi samodejno</value></data>
   <data name="GameFolder.Open" xml:space="preserve"><value>Odpri mapo</value></data>
-  <data name="GameFolder.manual" xml:space="preserve"><value>Izbrali ste sami</value></data>
+  <data name="GameFolder.manual" xml:space="preserve"><value>Izbral si sam</value></data>
   <data name="GameFolder.steam-option" xml:space="preserve"><value>Iz možnosti zagona v Steamu</value></data>
-  <data name="GameFolder.steam-library" xml:space="preserve"><value>Najdeno v vaši knjižnici Steam</value></data>
+  <data name="GameFolder.steam-library" xml:space="preserve"><value>Najdeno v tvoji knjižnici Steam</value></data>
   <data name="GameFolder.Other" xml:space="preserve"><value>Najdena je bila še ena namestitev: {0}</value></data>
-  <data name="GameFolder.Gone" xml:space="preserve"><value>Mapa, ki ste jo izbrali, ne vsebuje več igre: {0}</value></data>
-  <data name="Settings.FolderNoGame" xml:space="preserve"><value>Igra v tej mapi ni bila najdena. Izberite mapo, v kateri je igra nameščena.</value></data>
-  <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Najprej zaprite igro, nato izpraznite njen predpomnilnik.</value></data>
-  <data name="Settings.CacheFailed" xml:space="preserve"><value>Nekaterih datotek ni bilo mogoče izbrisati. Poskusite znova pozneje.</value></data>
+  <data name="GameFolder.Gone" xml:space="preserve"><value>Mapa, ki si jo izbral, ne vsebuje več igre: {0}</value></data>
+  <data name="Settings.FolderNoGame" xml:space="preserve"><value>Igra v tej mapi ni bila najdena. Izberi mapo, v kateri je igra nameščena.</value></data>
+  <data name="Settings.CacheGameRunning" xml:space="preserve"><value>Najprej zapri igro, nato izprazni njen predpomnilnik.</value></data>
+  <data name="Settings.CacheFailed" xml:space="preserve"><value>Nekaterih datotek ni bilo mogoče izbrisati. Poskusi znova pozneje.</value></data>
   <data name="Friends.Title" xml:space="preserve"><value>Prijatelji ({0})</value></data>
   <data name="Friends.Search" xml:space="preserve"><value>Poišči druge lovce ...</value></data>
   <data name="Friends.SendMessage" xml:space="preserve"><value>Pošlji sporočilo</value></data>
@@ -208,7 +208,7 @@
   <data name="Friends.None" xml:space="preserve"><value>Še nimaš prijateljev</value></data>
   <data name="Friends.Results" xml:space="preserve"><value>Rezultati iskanja ({0})</value></data>
   <data name="Friends.NoHunters" xml:space="preserve"><value>Ni najdenih lovcev</value></data>
-  <data name="Friends.SearchLimit" xml:space="preserve"><value>Iskali ste prepogosto. Poskusite znova čez eno uro.</value></data>
+  <data name="Friends.SearchLimit" xml:space="preserve"><value>Iskal si prepogosto. Poskusi znova čez eno uro.</value></data>
   <data name="Friends.SendRequest" xml:space="preserve"><value>Pošlji prošnjo za prijateljstvo</value></data>
   <data name="Friends.RequestSent" xml:space="preserve"><value>Prošnja je poslana</value></data>
   <data name="Friends.Request" xml:space="preserve"><value>Prošnja za prijateljstvo {0} od {1}</value></data>
@@ -227,22 +227,22 @@
   <data name="Footer.Ratings" xml:space="preserve"><value>OCENE</value></data>
   <data name="Wip.Banner" xml:space="preserve"><value>V izdelavi: nekatere funkcije izvirnika še manjkajo.</value></data>
   <data name="Backup.Banner" xml:space="preserve"><value>Uradni strežniki so delovali do 2026-11-11: o orodju za varnostno kopiranje</value></data>
-  <data name="Backup.Title" xml:space="preserve"><value>Shranite svoj profil z orodjem za varnostno kopiranje</value></data>
-  <data name="Backup.Intro" xml:space="preserve"><value>Orodje za varnostno kopiranje je majhna aplikacija za Windows, ki vaš profil (statistiko, inventar, trofeje, zgodovino lovov in drugo) shrani kot datoteke na vaš računalnik, dokler so uradni strežniki še delovali, do 2026-11-11. Samo bere; na strežniku ne spremeni ničesar.</value></data>
-  <data name="Backup.Step1" xml:space="preserve"><value>Prenesite backup-win-x64.zip in ga razširite. Datoteki backup.exe in settings.json naj bosta v isti mapi.</value></data>
-  <data name="Backup.Step2" xml:space="preserve"><value>Zaženite backup.exe. Za svoj račun odprite igro in začnite lov (orodje je lahko odprto prej ali pozneje); ali izberite „Public profile“ in vpišite vzdevek ali id.</value></data>
-  <data name="Backup.Step3" xml:space="preserve"><value>Označite, kaj želite shraniti, in pritisnite „Start“. Rezultat je mapa varnostne kopije in zip varnostne kopije v Documents\game-backup. Ta zip obdržite zase.</value></data>
-  <data name="Backup.SmartScreen" xml:space="preserve"><value>Datoteka exe je podpisana, vendar lahko Windows pri novi različici še vedno prikaže „Windows protected your PC“. Izberite „More info“ in nato „Run anyway“.</value></data>
-  <data name="Backup.Download" xml:space="preserve"><value>Prenesite orodje za varnostno kopiranje</value></data>
+  <data name="Backup.Title" xml:space="preserve"><value>Shrani svoj profil z orodjem za varnostno kopiranje</value></data>
+  <data name="Backup.Intro" xml:space="preserve"><value>Orodje za varnostno kopiranje je majhna aplikacija za Windows, ki tvoj profil (statistiko, inventar, trofeje, zgodovino lovov in drugo) shrani kot datoteke na tvoj računalnik, dokler so uradni strežniki še delovali, do 2026-11-11. Samo bere; na strežniku ne spremeni ničesar.</value></data>
+  <data name="Backup.Step1" xml:space="preserve"><value>Prenesi backup-win-x64.zip in ga razširi. Datoteki backup.exe in settings.json naj bosta v isti mapi.</value></data>
+  <data name="Backup.Step2" xml:space="preserve"><value>Zaženi backup.exe. Za svoj račun odpri igro in začni lov (orodje je lahko odprto prej ali pozneje); ali izberi „Public profile“ in vpiši vzdevek ali id.</value></data>
+  <data name="Backup.Step3" xml:space="preserve"><value>Označi, kaj želiš shraniti, in pritisni „Start“. Rezultat je mapa varnostne kopije in zip varnostne kopije v Documents\game-backup. Ta zip obdrži zase.</value></data>
+  <data name="Backup.SmartScreen" xml:space="preserve"><value>Datoteka exe je podpisana, vendar lahko Windows pri novi različici še vedno prikaže „Windows protected your PC“. Izberi „More info“ in nato „Run anyway“.</value></data>
+  <data name="Backup.Download" xml:space="preserve"><value>Prenesi orodje za varnostno kopiranje</value></data>
   <data name="Footer.Privacy" xml:space="preserve"><value>Pravilnik o zasebnosti</value></data>
   <data name="Footer.Terms" xml:space="preserve"><value>Pogoji uporabe</value></data>
-  <data name="Eula.Title" xml:space="preserve"><value>Pred nadaljevanjem morate sprejeti pogoje uporabe.</value></data>
-  <data name="Eula.By" xml:space="preserve"><value>S klikom na gumb »Nadaljuj« sprejmete {0}. Kako ravnamo z vašimi podatki, je razloženo na strani {1}.</value></data>
+  <data name="Eula.Title" xml:space="preserve"><value>Pred nadaljevanjem moraš sprejeti pogoje uporabe.</value></data>
+  <data name="Eula.By" xml:space="preserve"><value>S klikom na gumb »Nadaljuj« sprejmeš {0}. Kako ravnamo s tvojimi podatki, je razloženo na strani {1}.</value></data>
   <data name="Eula.AgreeEula" xml:space="preserve"><value>Sprejemam pogoje uporabe</value></data>
-  <data name="Eula.AgreePrivacy" xml:space="preserve"><value>Prebral/-a sem stran »Vaši podatki«</value></data>
+  <data name="Eula.AgreePrivacy" xml:space="preserve"><value>Prebral/-a sem stran »Tvoji podatki«</value></data>
   <data name="Public.Already" xml:space="preserve"><value>Si že lovec?</value></data>
   <data name="Landing.Play" xml:space="preserve"><value>IGRAJ BREZPLAČNO</value></data>
-  <data name="News.ReadIt" xml:space="preserve"><value>Preberite tukaj</value></data>
+  <data name="News.ReadIt" xml:space="preserve"><value>Preberi tukaj</value></data>
   <data name="Hunt.Go" xml:space="preserve"><value>Pojdi na lov</value></data>
   <data name="Hunt.Single" xml:space="preserve"><value>SAMOSTOJNI LOV</value></data>
   <data name="Hunt.Multi" xml:space="preserve"><value>SKUPINSKI LOV</value></data>
@@ -278,7 +278,7 @@
   <data name="Launch.NoTents" xml:space="preserve"><value>V tem rezervatu nimaš šotorov. Šotori, ki jih postaviš v rezervatu, služijo kot prenosne začetne točke in dostop do inventarja. Šotore dobiš v {0}trgovini{1}.</value></data>
   <data name="Launch.ZoomIn" xml:space="preserve"><value>Približaj</value></data>
   <data name="Launch.ZoomOut" xml:space="preserve"><value>Oddalji</value></data>
-  <data name="Map.Label" xml:space="preserve"><value>Zemljevid: povlecite za premik, kolesce miške ali + / − za povečavo, puščice premikajo zemljevid</value></data>
+  <data name="Map.Label" xml:space="preserve"><value>Zemljevid: povleci za premik, kolesce miške ali + / − za povečavo, puščice premikajo zemljevid</value></data>
   <data name="Launch.StartingAt" xml:space="preserve"><value>Začetek: {0}</value></data>
   <data name="Launch.Info" xml:space="preserve"><value>Podatki o igri in začetna točka</value></data>
   <data name="Launch.GameName" xml:space="preserve"><value>Ime igre:</value></data>
@@ -299,28 +299,28 @@
   <data name="Launch.LoadoutCurrent" xml:space="preserve"><value>Last used equipment</value></data>
   <data name="Launch.Failed" xml:space="preserve"><value>Pri ustvarjanju seje igre je prišlo do napake. Osveži seznam strežnikov in se poskusi pridružiti drugi igri.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>Igra že teče.</value></data>
-  <data name="Launch.LeftOver" xml:space="preserve"><value>Kopija igre še vedno teče v ozadju brez okna, verjetno po sesutju. Zaprite jo in zaženite znova.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Teče kopija igre, ki je ta launcher ni zagnal (drug launcher, Steam, bližnjica ali ta launcher pred ponovnim zagonom), ali pa drug launcher ravno zdaj zaganja igro. To igro zaprite sami ali malo počakajte in nato zaženite znova.</value></data>
+  <data name="Launch.LeftOver" xml:space="preserve"><value>Kopija igre še vedno teče v ozadju brez okna, verjetno po sesutju. Zapri jo in zaženi znova.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Teče kopija igre, ki je ta launcher ni zagnal (drug launcher, Steam, bližnjica ali ta launcher pred ponovnim zagonom), ali pa drug launcher ravno zdaj zaganja igro. To igro zapri sam ali malo počakaj in nato zaženi znova.</value></data>
   <data name="Launch.AlreadyStarting" xml:space="preserve"><value>Igra se že zaganja.</value></data>
-  <data name="Launch.LowMemory" xml:space="preserve"><value>Za zagon igre ni dovolj prostega pomnilnika. Zaprite druge programe in poskusite znova.</value></data>
-  <data name="Launch.DxvkRetry" xml:space="preserve"><value>Datoteke upodabljanja za boljšo zmogljivost ni bilo mogoče pripraviti v mapi igre, ker jo drži drug program. Igra ni bila zagnana: počakajte trenutek in poskusite znova.</value></data>
+  <data name="Launch.LowMemory" xml:space="preserve"><value>Za zagon igre ni dovolj prostega pomnilnika. Zapri druge programe in poskusi znova.</value></data>
+  <data name="Launch.DxvkRetry" xml:space="preserve"><value>Datoteke upodabljanja za boljšo zmogljivost ni bilo mogoče pripraviti v mapi igre, ker jo drži drug program. Igra ni bila zagnana: počakaj trenutek in poskusi znova.</value></data>
   <data name="Launch.CloseGame" xml:space="preserve"><value>Zapri igro</value></data>
-  <data name="Launch.Closed" xml:space="preserve"><value>Igra je zaprta. Znova jo zaženite od tu.</value></data>
-  <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows igre ni mogel končati. Znova zaženite računalnik.</value></data>
-  <data name="Launch.CloseDenied" xml:space="preserve"><value>Igra teče s skrbniškimi pravicami. Zaprite jo v upravitelju opravil ali zaženite zaganjalnik kot skrbnik.</value></data>
+  <data name="Launch.Closed" xml:space="preserve"><value>Igra je zaprta. Znova jo zaženi od tu.</value></data>
+  <data name="Launch.CloseFailed" xml:space="preserve"><value>Windows igre ni mogel končati. Znova zaženi računalnik.</value></data>
+  <data name="Launch.CloseDenied" xml:space="preserve"><value>Igra teče s skrbniškimi pravicami. Zapri jo v upravitelju opravil ali zaženi zaganjalnik kot skrbnik.</value></data>
   <data name="Launch.Closing" xml:space="preserve"><value>Zapiranje igre …</value></data>
   <data name="Launch.ClosingPrevious" xml:space="preserve"><value>Zapiranje prejšnje igre …</value></data>
   <data name="Launch.ContentDownload" xml:space="preserve"><value>Prenašanje vsebine igre… ({0} / {1} MB)</value></data>
-  <data name="Launch.NoGame" xml:space="preserve"><value>Igre ni bilo mogoče najti. Preverite njeno mapo v nastavitvah.</value></data>
+  <data name="Launch.NoGame" xml:space="preserve"><value>Igre ni bilo mogoče najti. Preveri njeno mapo v nastavitvah.</value></data>
   <data name="Launch.StartFailed" xml:space="preserve"><value>Igre ni bilo mogoče zagnati.</value></data>
-  <data name="Launch.StartElevation" xml:space="preserve"><value>Igre ni bilo mogoče zagnati: Windows zanjo zahteva skrbniške pravice. Odprite Lastnosti programske datoteke igre, zavihek Združljivost, odkljukajte "Zaženi ta program kot skrbnik" (tudi pod "Spremeni nastavitve za vse uporabnike") in znova zaženite.</value></data>
-  <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher te kopije igre ni mogel povezati s strežnikom skupnosti, zato se ni zagnala. Poskusite znova; če še vedno ne uspe, launcher morda blokira varnostni program.</value></data>
-  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Popravkov igre za vsebino tega lova ni bilo mogoče uporabiti, zato se igra ni zagnala. Poskusite znova.</value></data>
-  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Strežnik ni potrdil vsebine tega lova, zato se igra ni zagnala. Poskusite znova.</value></data>
+  <data name="Launch.StartElevation" xml:space="preserve"><value>Igre ni bilo mogoče zagnati: Windows zanjo zahteva skrbniške pravice. Odpri Lastnosti programske datoteke igre, zavihek Združljivost, odkljukaj "Zaženi ta program kot skrbnik" (tudi pod "Spremeni nastavitve za vse uporabnike") in znova zaženi.</value></data>
+  <data name="Launch.Unsupported" xml:space="preserve"><value>Launcher te kopije igre ni mogel povezati s strežnikom skupnosti, zato se ni zagnala. Poskusi znova; če še vedno ne uspe, launcher morda blokira varnostni program.</value></data>
+  <data name="Launch.SpeciesFixes" xml:space="preserve"><value>Popravkov igre za vsebino tega lova ni bilo mogoče uporabiti, zato se igra ni zagnala. Poskusi znova.</value></data>
+  <data name="Launch.SpeciesUnconfirmed" xml:space="preserve"><value>Strežnik ni potrdil vsebine tega lova, zato se igra ni zagnala. Poskusi znova.</value></data>
   <data name="Launch.StartingSteam" xml:space="preserve"><value>Zagon Steama …</value></data>
   <data name="Launch.StartWithoutSteam" xml:space="preserve"><value>Zaženi brez Steama</value></data>
   <data name="Launch.NoSteamNote" xml:space="preserve"><value>Zagnano brez Steama: Steamovi dosežki so v tej seji izklopljeni.</value></data>
-  <data name="Launch.RouterWait" xml:space="preserve"><value>Začetek lova lahko traja do 30 sekund, medtem ko igra išče vaš usmerjevalnik. Okno se morda ne odziva: počakajte.</value></data>
+  <data name="Launch.RouterWait" xml:space="preserve"><value>Začetek lova lahko traja do 30 sekund, medtem ko igra išče tvoj usmerjevalnik. Okno se morda ne odziva: počakaj.</value></data>
   <data name="Servers.Title" xml:space="preserve"><value>NAJDI SKUPINSKI LOV</value></data>
   <data name="Servers.Search" xml:space="preserve"><value>Poišči igro ali gostitelja ...</value></data>
   <data name="Servers.Clear" xml:space="preserve"><value>Počisti</value></data>
@@ -364,22 +364,22 @@
   <data name="Join.PasswordPlaceholder" xml:space="preserve"><value>Vnesi geslo</value></data>
   <data name="Join.Go" xml:space="preserve"><value>Pridruži se</value></data>
   <data name="Join.Close" xml:space="preserve"><value>Zapri</value></data>
-  <data name="Join.WrongPassword" xml:space="preserve"><value>Napačno geslo. Poskusite znova.</value></data>
+  <data name="Join.WrongPassword" xml:space="preserve"><value>Napačno geslo. Poskusi znova.</value></data>
   <data name="Join.Full" xml:space="preserve"><value>Ta igra je polna. Poskusi z drugo igro.</value></data>
   <data name="Join.NotAllowed" xml:space="preserve"><value>Tej igri se ne moreš pridružiti: je samo za prijatelje gostitelja ali je tvoj HunterScore zunaj njegovih omejitev.</value></data>
   <data name="Join.HostNotReady" xml:space="preserve"><value>Gostitelj še ni pripravljen. Poskusi znova čez trenutek.</value></data>
-  <data name="Done.Title" xml:space="preserve"><value>Ste za zdaj končali z lovom?</value></data>
+  <data name="Done.Title" xml:space="preserve"><value>Si za zdaj končal z lovom?</value></data>
   <data name="Done.Stats" xml:space="preserve"><value>Ogled statistike lova</value></data>
   <data name="Done.HuntNow" xml:space="preserve"><value>NA LOV</value></data>
-  <data name="Done.Next" xml:space="preserve"><value>Za začetek nove igre zaprite to okno in znova kliknite gumb {0}.</value></data>
+  <data name="Done.Next" xml:space="preserve"><value>Za začetek nove igre zapri to okno in znova klikni gumb {0}.</value></data>
   <data name="Done.ConnectionTitle" xml:space="preserve"><value>Je prišlo do težave s povezavo?</value></data>
-  <data name="Done.ConnectionText" xml:space="preserve"><value>Imate težave s povezovanjem s prijatelji v igri za več igralcev? Vzrokov je lahko veliko in vsi niso nujno neposredno povezani z igro. Za več informacij si oglejte razdelek {0} v vodniku za odpravljanje težav.</value></data>
+  <data name="Done.ConnectionText" xml:space="preserve"><value>Imaš težave s povezovanjem s prijatelji v igri za več igralcev? Vzrokov je lahko veliko in vsi niso nujno neposredno povezani z igro. Za več informacij si oglej razdelek {0} v vodniku za odpravljanje težav.</value></data>
   <data name="Done.ConnectionLink" xml:space="preserve"><value>težave s povezavo</value></data>
-  <data name="Done.InfoTitle" xml:space="preserve"><value>Potrebujete več informacij o funkcijah igre?</value></data>
-  <data name="Done.InfoText" xml:space="preserve"><value>Ne najdete plena? Ne veste, kako uporabiti določeno opremo? Se sprašujete, kateri lovski revir vam najbolj ustreza? Za več informacij si oglejte {0}. Wiki ustvarja in upravlja skupnost.</value></data>
+  <data name="Done.InfoTitle" xml:space="preserve"><value>Potrebuješ več informacij o funkcijah igre?</value></data>
+  <data name="Done.InfoText" xml:space="preserve"><value>Ne najdeš plena? Ne veš, kako uporabiti določeno opremo? Se sprašuješ, kateri lovski revir ti najbolj ustreza? Za več informacij si oglej {0}. Wiki ustvarja in upravlja skupnost.</value></data>
   <data name="Done.Wiki" xml:space="preserve"><value>Wiki skupnosti</value></data>
-  <data name="Done.TechTitle" xml:space="preserve"><value>Imate druge tehnične težave?</value></data>
-  <data name="Done.TechText" xml:space="preserve"><value>Je prišlo do težave pri zagonu igre? Ste prejeli čudno sporočilo o napaki? Obiščite {0}, če pa ne najdete rešitve svoje težave, se obrnite na {1}.</value></data>
+  <data name="Done.TechTitle" xml:space="preserve"><value>Imaš druge tehnične težave?</value></data>
+  <data name="Done.TechText" xml:space="preserve"><value>Je prišlo do težave pri zagonu igre? Si prejel čudno sporočilo o napaki? Obišči {0}, če pa ne najdeš rešitve svoje težave, se obrni na {1}.</value></data>
   <data name="Done.Guide" xml:space="preserve"><value>vodnik za odpravljanje težav</value></data>
   <data name="Done.Support" xml:space="preserve"><value>podporo</value></data>
   <data name="Tut.Intro" xml:space="preserve"><value>Priporočamo, da preden začneš prvi pravi lov v prvem rezervatu, opraviš osnovne vadnice. V njih spoznaš lovskega čuvaja tamkajšnjega rezervata, ki ti bo predstavil osnove in te naučil vsega, kar potrebuješ za uspeh kot lovec.</value></data>
@@ -399,7 +399,7 @@
   <data name="GameSettings.Resolution" xml:space="preserve"><value>Ločljivost zaslona</value></data>
   <data name="GameSettings.ResolutionFormat" xml:space="preserve"><value>{0} x {1} ({2} Hz)</value></data>
   <data name="GameSettings.Scene" xml:space="preserve"><value>Kompleksnost scene</value></data>
-  <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Določa, kako daleč vidite (nizka 220 m, srednja 270 m, visoka in zelo visoka 320 m) in kako gosto je rastlinje.</value></data>
+  <data name="GameSettings.SceneHelp" xml:space="preserve"><value>Določa, kako daleč vidiš (nizka 220 m, srednja 270 m, visoka in zelo visoka 320 m) in kako gosto je rastlinje.</value></data>
   <data name="GameSettings.Texture" xml:space="preserve"><value>Kakovost tekstur</value></data>
   <data name="GameSettings.TextureHelp" xml:space="preserve"><value>Visoka kakovost zahteva 512 MB video pomnilnika pri samostojnem lovu in 768 MB pri skupinskem.</value></data>
   <data name="GameSettings.TextureMemory" xml:space="preserve"><value>Video pomnilnik: {0} MB</value></data>
@@ -420,7 +420,7 @@
   <data name="GameSettings.X16" xml:space="preserve"><value>16x</value></data>
   <data name="GameSettings.NotConfigured" xml:space="preserve"><value>Zaganjalnik ne ve, kje so datoteke z nastavitvami igre.</value></data>
   <data name="GameSettings.BadFormat" xml:space="preserve"><value>Zaganjalnik ne more prebrati datoteke z nastavitvami, zato je ni spremenil.</value></data>
-  <data name="GameSettings.ClientRunning" xml:space="preserve"><value>Pred shranjevanjem zaprite igro, sicer bo prepisala vaše spremembe.</value></data>
+  <data name="GameSettings.ClientRunning" xml:space="preserve"><value>Pred shranjevanjem zapri igro, sicer bo prepisala tvoje spremembe.</value></data>
   <data name="GameSettings.SaveFailed" xml:space="preserve"><value>Nastavitev ni bilo mogoče shraniti.</value></data>
   <data name="Patch.GotIt" xml:space="preserve"><value>Razumem!</value></data>
   <data name="Patch.NewTitle" xml:space="preserve"><value>Nova posodobitev igre</value></data>
@@ -615,7 +615,7 @@
   <data name="Comp.Scoring.distance.lowest" xml:space="preserve"><value>Najbližji strel</value></data>
   <data name="Comp.Sum" xml:space="preserve"><value>Vsota tvojih {0} najboljših ulovov.</value></data>
   <data name="League.Title" xml:space="preserve"><value>SKUPNOSTNA LIGA</value></data>
-  <data name="League.P1" xml:space="preserve"><value>Dobrodošli v skupnostni ligi Hunter Resurgence, ki bo nadomestila naš dosedanji format vikend tekmovanj.</value></data>
+  <data name="League.P1" xml:space="preserve"><value>Dobrodošel v skupnostni ligi Hunter Resurgence, ki bo nadomestila naš dosedanji format vikend tekmovanj.</value></data>
   <data name="League.P2" xml:space="preserve"><value>Vsak petek lovi drugo žival v določenem rezervatu (živali, uplenjene zunaj tega rezervata, se ne štejejo). Za oddajo rezultata imaš cel teden in 7 poskusov. Tekmovanje aktiviraš in deaktiviraš kot običajno. V tednu, ko se lovi določena žival, so vsa redna tekmovanja, namenjena tej živali, ustavljena. In ja, akcije zdaj trajajo cel teden. Nagrade posameznega ligaškega tekmovanja bodo enake nagradam vikend tekmovanj, ki jih nadomeščajo.</value></data>
   <data name="League.P3" xml:space="preserve"><value>Liga ne vpliva na dogodke.</value></data>
   <data name="League.P4" xml:space="preserve"><value>Vsa tekmovanja bodo samo samostojna, razen tekmovanj v lovu na race ali gosi.</value></data>
@@ -654,7 +654,7 @@
   <data name="Board.TopScoresAll" xml:space="preserve"><value>Najboljši rezultati vseh časov</value></data>
   <data name="Board.TopRangesAll" xml:space="preserve"><value>Najdaljše razdalje vseh časov</value></data>
   <data name="Board.Empty" xml:space="preserve"><value>Tu še nihče nima uvrstitve</value></data>
-  <data name="Board.LoadFailed" xml:space="preserve"><value>Lestvice ni bilo mogoče naložiti. Poskusite znova.</value></data>
+  <data name="Board.LoadFailed" xml:space="preserve"><value>Lestvice ni bilo mogoče naložiti. Poskusi znova.</value></data>
   <data name="Board.Retry" xml:space="preserve"><value>Poskusi znova</value></data>
   <data name="Board.Hunting" xml:space="preserve"><value>Lovska statistika</value></data>
   <data name="Board.HuntingInfo" xml:space="preserve"><value>Lovi vseh igralcev na tem strežniku po rezervatih in po vrstah. Vrstica, ki temelji na manj kot 5 lovcih, ni prikazana.</value></data>
@@ -694,7 +694,7 @@
   <data name="Mis.Objectives" xml:space="preserve"><value>Naloge</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Orožje, ki šteje:</value></data>
   <data name="Mis.Placed" xml:space="preserve"><value>Žival za to misijo je v rezervatu {0}. Pojavi se, ko se tam začne lov, medtem ko je misija aktivna.</value></data>
-  <data name="Mis.LockedBy" xml:space="preserve"><value>Za odklenitev misije {0} morate dokončati naslednje misije:</value></data>
+  <data name="Mis.LockedBy" xml:space="preserve"><value>Za odklenitev misije {0} moraš dokončati naslednje misije:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Rezervati</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Nagrade</value></data>
   <data name="Mis.Inactive" xml:space="preserve"><value>Neaktivno</value></data>
@@ -716,7 +716,7 @@
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Samodejno aktiviraj samo priljubljene misije</value></data>
   <data name="Mis.ResetDesc" xml:space="preserve"><value>Misije lahko proti plačilu ponastaviš v trgovini.</value></data>
   <data name="Mis.GoToStore" xml:space="preserve"><value>V trgovino</value></data>
-  <data name="Mis.Completion" xml:space="preserve"><value>Dokončali ste {0} od {1} misij in skupaj {2} od {3} paketov misij.</value></data>
+  <data name="Mis.Completion" xml:space="preserve"><value>Dokončal si {0} od {1} misij in skupaj {2} od {3} paketov misij.</value></data>
   <data name="Mis.Filters" xml:space="preserve"><value>Filtri</value></data>
   <data name="Mis.FilterIn" xml:space="preserve"><value>Vključi</value></data>
   <data name="Mis.All" xml:space="preserve"><value>Vse</value></data>
@@ -872,13 +872,13 @@
   <data name="Store.AlreadyOwn" xml:space="preserve"><value>Si že lastnik tega artikla</value></data>
   <data name="Store.MaxOwn" xml:space="preserve"><value>Tega paketa ni mogoče kupiti. Za vsaj enega od vključenih predmetov je dosežena meja lastništva.</value></data>
   <data name="Store.None" xml:space="preserve"><value>V tej kategoriji ni predmetov</value></data>
-  <data name="Store.LoadFailed" xml:space="preserve"><value>Trgovine ni bilo mogoče naložiti. Poskusite znova.</value></data>
+  <data name="Store.LoadFailed" xml:space="preserve"><value>Trgovine ni bilo mogoče naložiti. Poskusi znova.</value></data>
   <data name="Store.Details" xml:space="preserve"><value>Podrobnosti</value></data>
   <data name="Store.ClickMore" xml:space="preserve"><value>Klikni za ogled podrobnosti</value></data>
   <data name="Store.Confirm" xml:space="preserve"><value>Potrdi nakup</value></data>
   <data name="Store.BuyEms" xml:space="preserve"><value>KUPI z em$</value></data>
   <data name="Store.BuyGms" xml:space="preserve"><value>KUPI z gm$</value></data>
-  <data name="Store.ResetWarn" xml:space="preserve"><value>Vse vaše misije bodo ponastavljene. Že prislužene nagrade ostanejo. Dnevne misije, izzivi in dogodkovne misije se ne spremenijo.</value></data>
+  <data name="Store.ResetWarn" xml:space="preserve"><value>Vse tvoje misije bodo ponastavljene. Že prislužene nagrade ostanejo. Dnevne misije, izzivi in dogodkovne misije se ne spremenijo.</value></data>
   <data name="Store.NotEnoughGms" xml:space="preserve"><value>Premalo gm$</value></data>
   <data name="Store.NotEnoughEms" xml:space="preserve"><value>Premalo em$: imaš jih {0}, stane {1}.</value></data>
   <data name="Store.NotEnoughGmsHave" xml:space="preserve"><value>Premalo gm$: imaš jih {0}, stane {1}.</value></data>
@@ -1003,21 +1003,21 @@
   <data name="Set.TabBans" xml:space="preserve"><value>Večigralske prepovedi</value></data>
   <data name="Set.TabName" xml:space="preserve"><value>Ime</value></data>
   <data name="Set.NameTitle" xml:space="preserve"><value>Spremeni svoje ime</value></data>
-  <data name="Set.NameInfo" xml:space="preserve"><value>Drugi lovci vidijo to ime. Spremenite ga lahko enkrat na {0} dni, prva sprememba je brezplačna. Ime, ki ga zapustite, ostane {0} dni rezervirano za vas.</value></data>
-  <data name="Set.NameCurrent" xml:space="preserve"><value>Vaše ime</value></data>
-  <data name="Set.NameFormerly" xml:space="preserve"><value>Vaše staro ime, {0}, je še vedno rezervirano za vas.</value></data>
+  <data name="Set.NameInfo" xml:space="preserve"><value>Drugi lovci vidijo to ime. Spremeniš ga lahko enkrat na {0} dni, prva sprememba je brezplačna. Ime, ki ga zapustiš, ostane {0} dni rezervirano zate.</value></data>
+  <data name="Set.NameCurrent" xml:space="preserve"><value>Tvoje ime</value></data>
+  <data name="Set.NameFormerly" xml:space="preserve"><value>Tvoje staro ime, {0}, je še vedno rezervirano zate.</value></data>
   <data name="Set.NameNew" xml:space="preserve"><value>Novo ime</value></data>
   <data name="Set.NameButton" xml:space="preserve"><value>Spremeni ime</value></data>
-  <data name="Set.NameConfirm" xml:space="preserve"><value>Želite spremeniti ime v {0}? Znova ga boste lahko spremenili {1}.</value></data>
-  <data name="Set.NameDone" xml:space="preserve"><value>Vaše ime je zdaj {0}. Znova ga boste lahko spremenili {1}.</value></data>
+  <data name="Set.NameConfirm" xml:space="preserve"><value>Želiš spremeniti ime v {0}? Znova ga boš lahko spremenil {1}.</value></data>
+  <data name="Set.NameDone" xml:space="preserve"><value>Tvoje ime je zdaj {0}. Znova ga boš lahko spremenil {1}.</value></data>
   <data name="Set.NameFree" xml:space="preserve"><value>To ime je prosto.</value></data>
-  <data name="Set.NameSame" xml:space="preserve"><value>To je že vaše ime.</value></data>
-  <data name="Set.NameCooldown" xml:space="preserve"><value>Svoje ime boste lahko znova spremenili {0}.</value></data>
-  <data name="Set.NameHunt" xml:space="preserve"><value>Lov je odprt in igra drži vaše ime. Najprej zaprite igro, nato poskusite znova.</value></data>
+  <data name="Set.NameSame" xml:space="preserve"><value>To je že tvoje ime.</value></data>
+  <data name="Set.NameCooldown" xml:space="preserve"><value>Svoje ime boš lahko znova spremenil {0}.</value></data>
+  <data name="Set.NameHunt" xml:space="preserve"><value>Lov je odprt in igra drži tvoje ime. Najprej zapri igro, nato poskusi znova.</value></data>
   <data name="Set.NameBanned" xml:space="preserve"><value>Ta račun ne more spremeniti imena.</value></data>
-  <data name="Set.NameClaim" xml:space="preserve"><value>Vaš stari profil čaka na pregled. Ime boste lahko spremenili po odločitvi.</value></data>
-  <data name="Set.NameError" xml:space="preserve"><value>Imena ni bilo mogoče preveriti. Poskusite znova.</value></data>
-  <data name="Set.NameLimited" xml:space="preserve"><value>Preveč poskusov. Poskusite znova pozneje.</value></data>
+  <data name="Set.NameClaim" xml:space="preserve"><value>Tvoj stari profil čaka na pregled. Ime boš lahko spremenil po odločitvi.</value></data>
+  <data name="Set.NameError" xml:space="preserve"><value>Imena ni bilo mogoče preveriti. Poskusi znova.</value></data>
+  <data name="Set.NameLimited" xml:space="preserve"><value>Preveč poskusov. Poskusi znova pozneje.</value></data>
   <data name="Set.TabSteam" xml:space="preserve"><value>Nastavitve za Steam</value></data>
   <data name="Set.TabProfile" xml:space="preserve"><value>Nastavitve profila</value></data>
   <data name="Set.AvatarTitle" xml:space="preserve"><value>Avatar igralca</value></data>
@@ -1029,9 +1029,9 @@
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Slika</value></data>
   <data name="Set.AvatarInGame" xml:space="preserve"><value>V igri</value></data>
   <data name="Set.AvatarFromGame" xml:space="preserve"><value>Slika iz igre</value></data>
-  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Slika iz vaše varnostne kopije</value></data>
+  <data name="Set.AvatarFromBackup" xml:space="preserve"><value>Slika iz tvoje varnostne kopije</value></data>
   <data name="Set.AvatarHeadHint" xml:space="preserve"><value>Dokler je izbrana tvoja slika, je glava, ki jo uporablja igra, označena z »V igri«. Če jo želiš spremeniti, izberi avatar s seznama in nato znova izberi svojo sliko.</value></data>
-  <data name="Welcome.Title" xml:space="preserve"><value>Dobrodošli v Hunter Resurgence</value></data>
+  <data name="Welcome.Title" xml:space="preserve"><value>Dobrodošel v Hunter Resurgence</value></data>
   <data name="Welcome.Congrats" xml:space="preserve"><value>Čestitamo, {0}! Tvoj povsem nov račun za Hunter Resurgence je ustvarjen!</value></data>
   <data name="Welcome.Intro" xml:space="preserve"><value>Če imaš launcher Hunter Resurgence in igro iz knjižnice Steam že nameščena, lahko začneš igrati! Če je Hunter Resurgence zate nov, priporočamo, da pred prvim pravim lovom opraviš vadnice. Vadnice te bodo naučile vsega, kar moraš vedeti, da se samostojno znajdeš v rezervatu Evergreen Hunting. Začni spodaj.</value></data>
   <data name="Welcome.Retail" xml:space="preserve"><value>Imaš kodo od prodajalca?</value></data>
@@ -1046,7 +1046,7 @@
   <data name="Welcome.DownloadsText" xml:space="preserve"><value>Če launcherja Hunter Resurgence še nisi prenesel, ga moraš prenesti, preden se odpraviš na lov. Sama igra prihaja iz tvoje knjižnice Steam.</value></data>
   <data name="Welcome.DownloadsGo" xml:space="preserve"><value>K prenosom</value></data>
   <data name="Welcome.Settings" xml:space="preserve"><value>Nastavitve</value></data>
-  <data name="Welcome.SettingsText" xml:space="preserve"><value>Če želite spremeniti svoj avatar igralca, lahko to storite na strani z nastavitvami.</value></data>
+  <data name="Welcome.SettingsText" xml:space="preserve"><value>Če želiš spremeniti svoj avatar igralca, lahko to storiš na strani z nastavitvami.</value></data>
   <data name="Welcome.SettingsGo" xml:space="preserve"><value>Spremeni nastavitve računa</value></data>
   <data name="Welcome.Profile" xml:space="preserve"><value>Profil</value></data>
   <data name="Welcome.ProfileText" xml:space="preserve"><value>Ves tvoj napredek je prikazan na strani tvojega profila, kjer najdeš podrobno statistiko vseh svojih preteklih lovov.</value></data>
@@ -1418,11 +1418,11 @@
   <data name="Term.lodge.0" xml:space="preserve"><value>The Causeway, skrit v zalivu na severnem koncu otoka Whitehart, je bil nekoč vhodna koča za vse lovce, ki so prihajali v lovski revir Evergreen. Čeprav je zdaj glavno pristanišče Logger's Point, je to še vedno eno najboljših območij za doživetje vznemirjenja pri zalezovanju Rooseveltovega vapitija.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Rooseveltov vapiti, Črnorepa jelenjad, Puran, Kojot&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Strelišča&lt;/b&gt;&lt;br/&gt;Streljanje na glinaste golobe (enojni met), Pištola</value></data>
   <data name="Term.lodge.1" xml:space="preserve"><value>South Cliff Lodge, ki se je zavila med skale na južnem rtu otoka Whitehart, ustreza lovcem vseh ravni, od začetnikov do profesionalcev. Nedavni geološki dogodki so ustvarili zelo ugodne razmere za belorepo jelenjad, kar je privedlo do močnega porasta populacije.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Belorepa jelenjad, Rooseveltov vapiti, Kojot, Rdeči ris&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Strelišča&lt;/b&gt;&lt;br/&gt;Puška</value></data>
   <data name="Term.lodge.100" xml:space="preserve"><value>Poljska koča pri Logger's Point je novi vstopni kraj za vse lovce, ki prihajajo v lovski revir Evergreen. Glavna znamenitost je mulasta jelenjad, vendar je na poljih tudi veliko druge zanimive divjadi, med drugim fazani in velika populacija divjih prašičev, ki jih je privabila nedavna sečnja.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Mulasta jelenjad, Fazan, Divja svinja, Kojot, Belorepa jelenjad, Ameriški kunec, Rdeči ris&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Strelišča&lt;/b&gt;&lt;br/&gt;Streljanje na glinaste golobe (dvojni met), Puška</value></data>
-  <data name="Term.lodge.101" xml:space="preserve"><value>Začnite lov na ozkem prehodu, ki povezuje polotok Logger's Point z drugimi revirji na velikem otoku Evergreen. Območje ima gostejše rastje, združeno s hribovito pokrajino in odprtimi polji.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Mulasta jelenjad, Fazan, Divja svinja, Kojot, Rdeči ris&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Strelišča&lt;/b&gt;&lt;br/&gt;Lok</value></data>
-  <data name="Term.lodge.200" xml:space="preserve"><value>Začnite lov pri Highland Lodge in uživajte v enem najlepših razgledov v lovskem revirju Evergreen. Vapitije in purane najdete više na pobočju, medtem ko divji prašiči in belorepa jelenjad tavajo po poljih spodaj.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Rooseveltov vapiti, Divja svinja, Puran, Belorepa jelenjad, Ameriški črni medved, Ameriški kunec, Rdeči ris</value></data>
+  <data name="Term.lodge.101" xml:space="preserve"><value>Začni lov na ozkem prehodu, ki povezuje polotok Logger's Point z drugimi revirji na velikem otoku Evergreen. Območje ima gostejše rastje, združeno s hribovito pokrajino in odprtimi polji.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Mulasta jelenjad, Fazan, Divja svinja, Kojot, Rdeči ris&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Strelišča&lt;/b&gt;&lt;br/&gt;Lok</value></data>
+  <data name="Term.lodge.200" xml:space="preserve"><value>Začni lov pri Highland Lodge in uživaj v enem najlepših razgledov v lovskem revirju Evergreen. Vapitije in purane najdeš više na pobočju, medtem ko divji prašiči in belorepa jelenjad tavajo po poljih spodaj.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Rooseveltov vapiti, Divja svinja, Puran, Belorepa jelenjad, Ameriški črni medved, Ameriški kunec, Rdeči ris</value></data>
   <data name="Term.lodge.201" xml:space="preserve"><value>Homestead Lodge je preurejena stara kmetija, obdana z zapuščenimi polji in majhnimi brezovimi goščavami. Stare stavbe in improvizirani stolpi nudijo gibčnim lovcem odlične priložnosti za zasedo.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Divja svinja, Puran, Belorepa jelenjad, Ameriški črni medved, Ameriški kunec, Rdeči ris</value></data>
-  <data name="Term.lodge.300" xml:space="preserve"><value>Raziščite Redfeather Falls tako, da začnete pri Trapper's Rest Lodge, ki je ugodno ob jugozahodni obali. Izjemno območje za lov na belorepo jelenjad z občasnimi opažanji medvedov na severu.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Belorepa jelenjad, Los</value></data>
-  <data name="Term.lodge.303" xml:space="preserve"><value>Začnite odpravo globoko v gozdu pri Darkwood Lodge. Srečanja z medvedi so pogosta, če pa se odpravite proti severozahodu ob meji, boste našli odlične priložnosti za lov na vapitije.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Ameriški črni medved, Rooseveltov vapiti, Črnorepa jelenjad, Belorepa jelenjad&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Strelišča&lt;/b&gt;&lt;br/&gt;Archery Addictions Range</value></data>
+  <data name="Term.lodge.300" xml:space="preserve"><value>Razišči Redfeather Falls tako, da začneš pri Trapper's Rest Lodge, ki je ugodno ob jugozahodni obali. Izjemno območje za lov na belorepo jelenjad z občasnimi opažanji medvedov na severu.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Belorepa jelenjad, Los</value></data>
+  <data name="Term.lodge.303" xml:space="preserve"><value>Začni odpravo globoko v gozdu pri Darkwood Lodge. Srečanja z medvedi so pogosta, če pa se odpraviš proti severozahodu ob meji, boš našel odlične priložnosti za lov na vapitije.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Ameriški črni medved, Rooseveltov vapiti, Črnorepa jelenjad, Belorepa jelenjad&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Strelišča&lt;/b&gt;&lt;br/&gt;Archery Addictions Range</value></data>
   <data name="Term.lodge.400" xml:space="preserve"><value>Ta koča stoji v precej divjem zahodnem delu Hirschfelden in je že od nekdaj izhodišče lovskih odprav. Lahek dostop do globokih gozdov in prostranih polj jo uvršča med najboljša območja za iskanje izmuzljive srnjadi.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Navadna jelenjad, Srnjad, Lisica, Kanadska gos, Damjak, Divji petelin</value></data>
   <data name="Term.lodge.401" xml:space="preserve"><value>V primerjavi z Rittersteinhütte je Müllerwald razmeroma nov dodatek Hirschfelden. Leta 1965 ga je ustanovil ekscentričen pivovar, zdaj pa je končno odprt za javnost. Zaradi lahkega dostopa do nekaterih največjih polj v Hirschfeldnu to območje včasih imenujejo fazanji raj...&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Fazan, Divji prašič, Kanadska gos, Damjak, Divji petelin</value></data>
   <data name="Term.lodge.500" xml:space="preserve"><value>Ta samotna koča je bila leta 1782 postavljena kot „knekttorp“, bivališče za vojake v okviru švedskega razdelitvenega sistema vojske. Nato jo je kupila bližnja kmetija in jo uporabljala za bivališče najetih delavcev, preden so jo leta 1934 končno preuredili v lovsko kočo.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Los, Lisica, Srnjad, Severni jelen, Barjanski jereb, Divji petelin</value></data>
@@ -1435,9 +1435,9 @@
   <data name="Term.lodge.801" xml:space="preserve"><value>Pred več kot 100 leti je bil Walkabout Creek območje kmetijskih zemljišč. A staro kmetijo so opustili po letih suše, ki ji je sledilo bohotenje živalskih populacij. Zdaj sem prihajajo pohodniki in lovci, da bi našli aksis jelene, divje prašiče in rdeče kenguruje, ki uživajo v samoti.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Divja svinja, Rdeči kenguru, Podivjana koza, Aksis jelen</value></data>
   <data name="Term.lodge.900" xml:space="preserve"><value>Čudno ime za čudno mesto. Ime izvira iz legende, da naj bi bila hiša zgrajena na svetem kraju, kjer so se starodavni šamani pogovarjali z duhovi mrtvih. S kočo Afterland Lodge je povezanih veliko zgodb. Na primer zgodba o majhni skupini lovcev na krzno, ki se je odpravila od tod, se izgubila v strašnem snežnem plazu leta 1915 in zdaj domnevno straši na Whiterime Ridge. Ali govorice o lovcih, ki so podlegli prekletstvu Wendiga in drugim strašnim usodam, vse pa izvirajo izpod škripajočih lesenih tramov koče Afterland Lodge.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Bizon, Sitka jelen, Los, Dallov ovn, Snežna gos</value></data>
   <data name="Term.lodge.901" xml:space="preserve"><value>Kočo je zgradil moški, ki je poskušal pobegniti pred svetom. Lesena notranjost stavbe je prekrita s čudnimi geometrijskimi rezbarijami, ki jih je izdelal sam. Rezbarije so večinoma prekrite s tekstilijami in živalskimi kožami, saj imajo omamen učinek na čute. Že zdavnaj ga ni več, a hiša ostaja kot zapuščena lovska koča za tiste, ki so dovolj pogumni za lov v teh divjih krajih.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Ameriški snežni zajec, Polarna lisica, Polarni medved, Dallov ovn, Snežna gos</value></data>
-  <data name="Term.lodge.1000" xml:space="preserve"><value>Ta živahna lovska koča, obdana z divjino in iglastimi gozdovi, ponuja osupljive razglede in dostop do nekaterih najboljših poti v okolici. Everfall Lodge je priljubljena izbira lovcev na veliko divjad in ponuja nekaj za vsakogar, ne glede na to, ali ste prišli lovit ali spirat zlato. Po sončnem zahodu vam bo strašljivo odmevanje volčjega tuljenja podarilo zanimive zgodbe ob taboriščnem ognju.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Mulasta jelenjad, Vapiti s Skalnega gorovja, Grizli, Sivi volk, Puma&lt;br/&gt;&lt;b&gt;Redka divjad&lt;/b&gt;&lt;br/&gt;Volkodlak</value></data>
+  <data name="Term.lodge.1000" xml:space="preserve"><value>Ta živahna lovska koča, obdana z divjino in iglastimi gozdovi, ponuja osupljive razglede in dostop do nekaterih najboljših poti v okolici. Everfall Lodge je priljubljena izbira lovcev na veliko divjad in ponuja nekaj za vsakogar, ne glede na to, ali si prišel lovit ali spirat zlato. Po sončnem zahodu ti bo strašljivo odmevanje volčjega tuljenja podarilo zanimive zgodbe ob taboriščnem ognju.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Mulasta jelenjad, Vapiti s Skalnega gorovja, Grizli, Sivi volk, Puma&lt;br/&gt;&lt;b&gt;Redka divjad&lt;/b&gt;&lt;br/&gt;Volkodlak</value></data>
   <data name="Term.lodge.1001" xml:space="preserve"><value>Nekoč dom številnih raziskovalcev, lovcev na krzno in iskalcev, ki so sem prišli iskat zaklade, potem ko so slišali zgodbe o rekah, ki prekipevajo od zlata, je ta koča prepojena z zgodovino. Goldhorn Pass, ki ga je prvotno v 1850. letih zgradilo lokalno pleme, je kljuboval času in skoraj stoletje služil kot koča za lovce, ki so prihajali od blizu in daleč. Zdaj zapuščena, so ostale le prašne stvari prejšnjih lovskih družb in strašljivi ročno napisani zapiski lovcev, ki so se odpravili iskat mogočnega grizlija in se niso nikoli vrnili.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Vapiti s Skalnega gorovja, Grizli, Debelorogi ovn, Belorepa belka, Sivi volk, Puma&lt;br/&gt;&lt;b&gt;Redka divjad&lt;/b&gt;&lt;br/&gt;Volkodlak</value></data>
-  <data name="Term.lodge.1100" xml:space="preserve"><value>Folklora pravi, da je bil Cicada Cove nekoč priljubljeno pristanišče piratov. Nekateri pravijo, da so ostanki potopljene galeone skupaj s številnimi neodkritimi zakladi ob obali v temnih globinah zaliva. Danes zapuščeni svetilnik bdi nad nekoč živahnim zalivom, ki je zdaj priljubljena destinacija ljubiteljev lova, ki iščejo rusa jelena. Bodite pa previdni: ti tropski gozdovi so lahko gosti in v njih prežijo vodni bivoli in divji prašiči.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Rusa jelen, Vodni bivol, Divja svinja</value></data>
+  <data name="Term.lodge.1100" xml:space="preserve"><value>Folklora pravi, da je bil Cicada Cove nekoč priljubljeno pristanišče piratov. Nekateri pravijo, da so ostanki potopljene galeone skupaj s številnimi neodkritimi zakladi ob obali v temnih globinah zaliva. Danes zapuščeni svetilnik bdi nad nekoč živahnim zalivom, ki je zdaj priljubljena destinacija ljubiteljev lova, ki iščejo rusa jelena. Bodi pa previden: ti tropski gozdovi so lahko gosti in v njih prežijo vodni bivoli in divji prašiči.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Rusa jelen, Vodni bivol, Divja svinja</value></data>
   <data name="Term.lodge.1101" xml:space="preserve"><value>Rooingong, ki stoji na najvišji točki zaliva Piccabeen, je prvovrstno lovišče z osupljivimi razgledi na dolino in reko. Že generacije so lokalni vaščani tu gradili svoja naselja. Zdavnaj opuščeno območje je zdaj dom številnim eksotičnim vrstam, kot nalašč za lovce, ki iščejo edinstveno doživetje in priložnost za odstrel čudovitih živali, od ogromnega bantenga in vodnega bivola do izmuzljivega, a vzvišenega sambar jelena.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Pogosta divjad&lt;/b&gt;&lt;br/&gt;Sambar jelen, Vodni bivol, Banteng, Divja svinja, Strakasta gos</value></data>
   <data name="Fmt.Days" xml:space="preserve"><value>{0} d</value></data>
   <data name="Fmt.Hours" xml:space="preserve"><value>{0} h</value></data>
@@ -1462,11 +1462,11 @@
   <data name="Help.Tabs.Video" xml:space="preserve"><value>Video vadnice</value></data>
   <data name="Help.Tabs.Community" xml:space="preserve"><value>Lokalne skupnosti</value></data>
   <data name="Help.Support.Intro" xml:space="preserve"><value>Strežnik skupnosti vzdržujejo prostovoljci. Uradne podpore in sistema za prijave ni: igralci in tisti, ki strežnik vodijo, odgovorijo, ko lahko.</value></data>
-  <data name="Help.Support.Where.Title" xml:space="preserve"><value>Kje dobite pomoč</value></data>
-  <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: vprašajte v #🆘-help ali prijavite napako z objavo v forumu #bug-reports.</value></data>
-  <data name="Help.Support.Report" xml:space="preserve"><value>V zaganjalniku odprite {0}, nato {1}. Ustvari se zip z dnevniki in nastavitvami igre ter nekaj podatki o vašem računalniku. Iz dnevnikov se odstranijo gesla in žetoni; izpis zrušitve, če ga je Windows naredil, se doda nespremenjen. Zip se takoj pošlje strežniku skupnosti, ki vam da referenco za navedbo; kopijo lahko shranite tudi v Prenose.</value></data>
-  <data name="Help.Support.Github" xml:space="preserve"><value>{0}: napako ali idejo lahko prijavite tudi v sledilniku težav (issues) projekta. To ni okence za podporo.</value></data>
-  <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Vprašanja o varnostni kopiji ali računu? Vprašajte na Discordu</value></data>
+  <data name="Help.Support.Where.Title" xml:space="preserve"><value>Kje dobiš pomoč</value></data>
+  <data name="Help.Support.Discord" xml:space="preserve"><value>{0}: vprašaj v #🆘-help ali prijavi napako z objavo v forumu #bug-reports.</value></data>
+  <data name="Help.Support.Report" xml:space="preserve"><value>V zaganjalniku odpri {0}, nato {1}. Ustvari se zip z dnevniki in nastavitvami igre ter nekaj podatki o tvojem računalniku. Iz dnevnikov se odstranijo gesla in žetoni; izpis zrušitve, če ga je Windows naredil, se doda nespremenjen. Zip se takoj pošlje strežniku skupnosti, ki ti da referenco za navedbo; kopijo lahko shraniš tudi v Prenose.</value></data>
+  <data name="Help.Support.Github" xml:space="preserve"><value>{0}: napako ali idejo lahko prijaviš tudi v sledilniku težav (issues) projekta. To ni okence za podporo.</value></data>
+  <data name="Help.Support.LinkDiscord" xml:space="preserve"><value>Vprašanja o varnostni kopiji ali računu? Vprašaj na Discordu</value></data>
   <data name="Help.Support.LinkWiki" xml:space="preserve"><value>Wiki</value></data>
   <data name="Help.Support.Wiki" xml:space="preserve"><value>Wiki skupnosti, deloma zastarel: {0}</value></data>
   <data name="Help.Support.WikiAlso" xml:space="preserve"><value>tudi v jezikih: {0}</value></data>
@@ -1551,67 +1551,67 @@
   <data name="DayHelp.Resume.5" xml:space="preserve"><value>Lahko jo kupiš tudi v {0}trgovini{1}.</value></data>
   <data name="DayHelp.Resume.6" xml:space="preserve"><value>Ko jo kupiš, jo lahko uporabiš neposredno na strani DM:</value></data>
   <data name="Download.Title" xml:space="preserve"><value>Kako igrati na Hunter Resurgence</value></data>
-  <data name="Download.Need.Title" xml:space="preserve"><value>Kaj potrebujete</value></data>
-  <data name="Download.Need.Text" xml:space="preserve"><value>Računalnik z Windows 10 ali 11, Steam in lastno kopijo igre, nameščeno iz knjižnice Steam. Hunter Resurgence ne vsebuje datotek igre: njegov launcher poveže vašo kopijo s skupnostnim strežnikom.</value></data>
-  <data name="Download.Installed" xml:space="preserve"><value>Že nameščeno? Zaženite Hunter Resurgence iz menija Start.</value></data>
-  <data name="Download.Step1.Text" xml:space="preserve"><value>Prenesite zaganjalnik Hunter Resurgence in ga zaženite. Namesti se samo za vašega uporabnika (brez vprašanja za skrbnika), doda bližnjico in se sam posodablja.</value></data>
-  <data name="Download.Restore.Title" xml:space="preserve"><value>Ste že igrali? Povrnite svoj profil</value></data>
-  <data name="Download.Restore.Text" xml:space="preserve"><value>Prijavite se na tem spletnem mestu in odprite {0}Obnovitev varnostne kopije{1}. Imate zip z varnostno kopijo? Naložite ga tam: operater ga ročno preveri in nato obnovi. Nimate zipa z varnostno kopijo? Tam uporabite „Zahtevajte svoj stari profil“ s svojim starim lovskim imenom.</value></data>
+  <data name="Download.Need.Title" xml:space="preserve"><value>Kaj potrebuješ</value></data>
+  <data name="Download.Need.Text" xml:space="preserve"><value>Računalnik z Windows 10 ali 11, Steam in lastno kopijo igre, nameščeno iz knjižnice Steam. Hunter Resurgence ne vsebuje datotek igre: njegov launcher poveže tvojo kopijo s skupnostnim strežnikom.</value></data>
+  <data name="Download.Installed" xml:space="preserve"><value>Že nameščeno? Zaženi Hunter Resurgence iz menija Start.</value></data>
+  <data name="Download.Step1.Text" xml:space="preserve"><value>Prenesi zaganjalnik Hunter Resurgence in ga zaženi. Namesti se samo za tvojega uporabnika (brez vprašanja za skrbnika), doda bližnjico in se sam posodablja.</value></data>
+  <data name="Download.Restore.Title" xml:space="preserve"><value>Si že igral? Povrni svoj profil</value></data>
+  <data name="Download.Restore.Text" xml:space="preserve"><value>Prijavi se na tem spletnem mestu in odpri {0}Obnovitev varnostne kopije{1}. Imaš zip z varnostno kopijo? Naloži ga tam: operater ga ročno preveri in nato obnovi. Nimaš zipa z varnostno kopijo? Tam uporabi „Zahtevaj svoj stari profil“ s svojim starim lovskim imenom.</value></data>
   <data name="Download.Trouble.Guide" xml:space="preserve"><value>Vodnik za igralce: vsak korak in rešitve pogostih težav</value></data>
   <data name="Download.Click" xml:space="preserve"><value>Prenesi zaganjalnik</value></data>
   <data name="Download.Step" xml:space="preserve"><value>Korak {0}</value></data>
-  <data name="Download.Step2.Text" xml:space="preserve"><value>Nič ni treba nastavljati: zaganjalnik sam poveže igro s strežnikom skupnosti. Ponudi, da prevzame gumb Igraj v Steamu, največ enkrat na dan, dokler ne sprejmete ali ne označite „Ne vprašaj več“: izberite „Zapri Steam in nastavi“ (Steam se sam znova zažene). Datoteke igre se nikoli ne spremenijo.</value></data>
-  <data name="Download.Step3.Text" xml:space="preserve"><value>V zaganjalniku pritisnite „Prijava s Steamom“ in se v brskalniku, ki se odpre, prijavite z računom Steam, s katerim igrate. Izberite lovišče in začetno točko ter pritisnite Zaženi igro. Prvič požarni zid Windows vpraša o igri: izberite Dovoli. Med igranjem pustite zaganjalnik odprt.</value></data>
+  <data name="Download.Step2.Text" xml:space="preserve"><value>Nič ni treba nastavljati: zaganjalnik sam poveže igro s strežnikom skupnosti. Ponudi, da prevzame gumb Igraj v Steamu, največ enkrat na dan, dokler ne sprejmeš ali ne označiš „Ne vprašaj več“: izberi „Zapri Steam in nastavi“ (Steam se sam znova zažene). Datoteke igre se nikoli ne spremenijo.</value></data>
+  <data name="Download.Step3.Text" xml:space="preserve"><value>V zaganjalniku pritisni „Prijava s Steamom“ in se v brskalniku, ki se odpre, prijavi z računom Steam, s katerim igraš. Izberi lovišče in začetno točko ter pritisni Zaženi igro. Prvič požarni zid Windows vpraša o igri: izberi Dovoli. Med igranjem pusti zaganjalnik odprt.</value></data>
   <data name="Download.Trouble.Title" xml:space="preserve"><value>Odpravljanje težav</value></data>
   <data name="Settings.Restore" xml:space="preserve"><value>Obnovitev varnostne kopije</value></data>
-  <data name="Footer.YourData" xml:space="preserve"><value>Vaši podatki</value></data>
+  <data name="Footer.YourData" xml:space="preserve"><value>Tvoji podatki</value></data>
   <data name="Restore.Title" xml:space="preserve"><value>Obnovitev varnostne kopije</value></data>
-  <data name="Restore.Intro" xml:space="preserve"><value>Naložite zip, ki ga je ustvarilo orodje za varnostno kopiranje. Operater ga preveri ročno in, če je vse v redu, na tem strežniku obnovi vaš inventar, denarnico, spretnosti, statistiko, dosežke in trofeje.</value></data>
-  <data name="Restore.Hint" xml:space="preserve"><value>Z nalaganjem varnostne kopije se vaš profil na tem strežniku zamenja: predmeti, denarnica, spretnosti, statistika, dosežki, trofeje in koče. Lovi, odigrani tukaj, ostanejo, prav tako predmeti, kupljeni tukaj v trgovini.</value></data>
-  <data name="Restore.Rule1" xml:space="preserve"><value>Uporabite varnostno kopijo, narejeno v načinu „My account“. Operater vidi, ali je bila narejena za račun Steam, s katerim ste se prijavili; to je namig, ne dokaz.</value></data>
-  <data name="Restore.Rule2" xml:space="preserve"><value>Varnostno kopijo je mogoče obnoviti enkrat. Če na tem strežniku še niste igrali, vaš račun nato prevzame uporabniški id in ime iz varnostne kopije.</value></data>
+  <data name="Restore.Intro" xml:space="preserve"><value>Naloži zip, ki ga je ustvarilo orodje za varnostno kopiranje. Operater ga preveri ročno in, če je vse v redu, na tem strežniku obnovi tvoj inventar, denarnico, spretnosti, statistiko, dosežke in trofeje.</value></data>
+  <data name="Restore.Hint" xml:space="preserve"><value>Z nalaganjem varnostne kopije se tvoj profil na tem strežniku zamenja: predmeti, denarnica, spretnosti, statistika, dosežki, trofeje in koče. Lovi, odigrani tukaj, ostanejo, prav tako predmeti, kupljeni tukaj v trgovini.</value></data>
+  <data name="Restore.Rule1" xml:space="preserve"><value>Uporabi varnostno kopijo, narejeno v načinu „My account“. Operater vidi, ali je bila narejena za račun Steam, s katerim si se prijavil; to je namig, ne dokaz.</value></data>
+  <data name="Restore.Rule2" xml:space="preserve"><value>Varnostno kopijo je mogoče obnoviti enkrat. Če na tem strežniku še nisi igral, tvoj račun nato prevzame uporabniški id in ime iz varnostne kopije.</value></data>
   <data name="Restore.Rule3" xml:space="preserve"><value>Vsak zip se shrani, da ga operater preveri ročno. Nič se ne obnovi samodejno, zato lahko traja nekaj časa.</value></data>
   <data name="Restore.Rule4" xml:space="preserve"><value>Zip je lahko velik največ 1 GiB.</value></data>
   <data name="Restore.Choose" xml:space="preserve"><value>Zip varnostne kopije</value></data>
   <data name="Restore.Upload" xml:space="preserve"><value>Naloži</value></data>
   <data name="Restore.Working" xml:space="preserve"><value>Nalaganje …</value></data>
-  <data name="Restore.Restored" xml:space="preserve"><value>Vaša varnostna kopija uporabnika z id {0} je obnovljena na tem računu.</value></data>
+  <data name="Restore.Restored" xml:space="preserve"><value>Tvoja varnostna kopija uporabnika z id {0} je obnovljena na tem računu.</value></data>
   <data name="Restore.Waiting" xml:space="preserve"><value>Varnostne kopije, ki čakajo na pregled operaterja: {0}</value></data>
-  <data name="Restore.Done.restored" xml:space="preserve"><value>Obnovljeno {0}: vaš id uporabnika je {1}, vaše ime pa {2}.</value></data>
-  <data name="Restore.Done.nameBackup" xml:space="preserve"><value>Ime je tisto iz vaše varnostne kopije.</value></data>
-  <data name="Restore.Done.nameKept" xml:space="preserve"><value>Vaše ime je ostalo: ime iz varnostne kopije ni dovoljeno ali pripada drugemu igralcu.</value></data>
+  <data name="Restore.Done.restored" xml:space="preserve"><value>Obnovljeno {0}: tvoj id uporabnika je {1}, tvoje ime pa {2}.</value></data>
+  <data name="Restore.Done.nameBackup" xml:space="preserve"><value>Ime je tisto iz tvoje varnostne kopije.</value></data>
+  <data name="Restore.Done.nameKept" xml:space="preserve"><value>Tvoje ime je ostalo: ime iz varnostne kopije ni dovoljeno ali pripada drugemu igralcu.</value></data>
   <data name="Restore.Done.rejected" xml:space="preserve"><value>Operater je zavrnil {0}</value></data>
-  <data name="Restore.Done.refused" xml:space="preserve"><value>Vaše naložitve z dne {0} ni bilo mogoče prebrati</value></data>
+  <data name="Restore.Done.refused" xml:space="preserve"><value>Tvoje naložitve z dne {0} ni bilo mogoče prebrati</value></data>
   <data name="Restore.Details" xml:space="preserve"><value>Podrobnosti</value></data>
-  <data name="Restore.DataLink" xml:space="preserve"><value>Kaj ta strežnik shranjuje o vas</value></data>
+  <data name="Restore.DataLink" xml:space="preserve"><value>Kaj ta strežnik shranjuje o tebi</value></data>
   <data name="Restore.Result.restored" xml:space="preserve"><value>Obnovljeno</value></data>
   <data name="Restore.Result.review" xml:space="preserve"><value>Prejeto: operater jo bo preveril</value></data>
   <data name="Restore.Result.already" xml:space="preserve"><value>Že obnovljeno</value></data>
   <data name="Restore.Result.taken" xml:space="preserve"><value>Uporabniški id je že v uporabi</value></data>
   <data name="Restore.Result.invalid" xml:space="preserve"><value>Neuporabna varnostna kopija</value></data>
-  <data name="Restore.Result.busy" xml:space="preserve"><value>Poskusite znova pozneje</value></data>
+  <data name="Restore.Result.busy" xml:space="preserve"><value>Poskusi znova pozneje</value></data>
   <data name="Restore.Result.too_large" xml:space="preserve"><value>Datoteka je prevelika</value></data>
-  <data name="Restore.Result.quota" xml:space="preserve"><value>Dosežena omejitev varnostnih kopij: počakajte na pregled operaterja</value></data>
-  <data name="Restore.Result.paused" xml:space="preserve"><value>Nalaganje je za zdaj začasno ustavljeno, poskusite znova pozneje</value></data>
-  <data name="Restore.Result.signed_out" xml:space="preserve"><value>Odjavljeni ste</value></data>
+  <data name="Restore.Result.quota" xml:space="preserve"><value>Dosežena omejitev varnostnih kopij: počakaj na pregled operaterja</value></data>
+  <data name="Restore.Result.paused" xml:space="preserve"><value>Nalaganje je za zdaj začasno ustavljeno, poskusi znova pozneje</value></data>
+  <data name="Restore.Result.signed_out" xml:space="preserve"><value>Odjavljen si</value></data>
   <data name="Restore.Result.unavailable" xml:space="preserve"><value>Tukaj ni na voljo</value></data>
-  <data name="Restore.Step.what" xml:space="preserve"><value>Kaj imate</value></data>
+  <data name="Restore.Step.what" xml:space="preserve"><value>Kaj imaš</value></data>
   <data name="Restore.Step.upload" xml:space="preserve"><value>Nalaganje</value></data>
   <data name="Restore.Step.claim" xml:space="preserve"><value>Zahtevek</value></data>
   <data name="Restore.Step.next" xml:space="preserve"><value>Kaj sledi</value></data>
-  <data name="Restore.Pick.Title" xml:space="preserve"><value>Kaj imate?</value></data>
+  <data name="Restore.Pick.Title" xml:space="preserve"><value>Kaj imaš?</value></data>
   <data name="Restore.Pick.Zip" xml:space="preserve"><value>Imam zip z varnostno kopijo</value></data>
-  <data name="Restore.Pick.ZipText" xml:space="preserve"><value>Narejen z našim orodjem za varnostno kopiranje ali drugim orodjem za shranjevanje. Naložite ga takšnega, kot je, brez razpakiranja.</value></data>
+  <data name="Restore.Pick.ZipText" xml:space="preserve"><value>Narejen z našim orodjem za varnostno kopiranje ali drugim orodjem za shranjevanje. Naloži ga takšnega, kot je, brez razpakiranja.</value></data>
   <data name="Restore.Pick.None" xml:space="preserve"><value>Nimam varnostne kopije</value></data>
-  <data name="Restore.Pick.NoneText" xml:space="preserve"><value>Poiščite svoje staro ime lovca med profili, ki jih je ta strežnik shranil, in ga zahtevajte.</value></data>
-  <data name="Restore.Upload.Title" xml:space="preserve"><value>Naložite svoj zip</value></data>
-  <data name="Restore.Check1" xml:space="preserve"><value>Zip, ki ga je naredilo vaše orodje za varnostno kopiranje, takšen, kot je: zip našega orodja ali izvoz drugega orodja (na primer _PRIVATE.zip).</value></data>
-  <data name="Restore.Check2" xml:space="preserve"><value>En zip do 1 GiB. Obnovite ga lahko samo enkrat in zamenja vaš profil tukaj.</value></data>
+  <data name="Restore.Pick.NoneText" xml:space="preserve"><value>Poišči svoje staro ime lovca med profili, ki jih je ta strežnik shranil, in ga zahtevaj.</value></data>
+  <data name="Restore.Upload.Title" xml:space="preserve"><value>Naloži svoj zip</value></data>
+  <data name="Restore.Check1" xml:space="preserve"><value>Zip, ki ga je naredilo tvoje orodje za varnostno kopiranje, takšen, kot je: zip našega orodja ali izvoz drugega orodja (na primer _PRIVATE.zip).</value></data>
+  <data name="Restore.Check2" xml:space="preserve"><value>En zip do 1 GiB. Obnoviš ga lahko samo enkrat in zamenja tvoj profil tukaj.</value></data>
   <data name="Restore.Check3" xml:space="preserve"><value>Operater ga preveri ročno: nič se ne obnovi samodejno.</value></data>
   <data name="Restore.AllRules" xml:space="preserve"><value>Vsa pravila</value></data>
   <data name="Restore.Back" xml:space="preserve"><value>Nazaj</value></data>
   <data name="Restore.NextLabel" xml:space="preserve"><value>Naprej:</value></data>
-  <data name="Restore.Uploads" xml:space="preserve"><value>Vaša nalaganja</value></data>
+  <data name="Restore.Uploads" xml:space="preserve"><value>Tvoja nalaganja</value></data>
   <data name="Restore.NoUploads" xml:space="preserve"><value>Še nič.</value></data>
   <data name="Restore.Col.Date" xml:space="preserve"><value>Datum</value></data>
   <data name="Restore.Col.What" xml:space="preserve"><value>Kaj</value></data>
@@ -1626,9 +1626,9 @@
   <data name="Restore.WaitingOther" xml:space="preserve"><value>Prejeto: varnostna kopija iz drugega orodja. Operater jo bo preveril.</value></data>
   <data name="Restore.Empty" xml:space="preserve"><value>Varnostna kopija še ni naložena</value></data>
   <data name="Restore.UploadAnother" xml:space="preserve"><value>Naloži drugo varnostno kopijo</value></data>
-  <data name="Restore.NoRoom" xml:space="preserve"><value>Zdaj ne morete naložiti druge varnostne kopije: dosežena je omejitev zipov, shranjenih za operaterja, ali pa je nalaganje ustavljeno. Poskusite znova, ko jih operater pregleda.</value></data>
-  <data name="Shots.Title" xml:space="preserve"><value>Dodajte svoje fotografije trofej</value></data>
-  <data name="Shots.Text" xml:space="preserve"><value>Igra je vsako fotografijo trofeje shranila kot sliko na tem računalniku. Pošljite jih: operater vsako preveri, preden se prikaže pri vašem odstrelu. Fotografija brez ustreznega vašega odstrela lahko še vedno pride v vašo galerijo, brez točk, ko si jo operater ogleda.</value></data>
+  <data name="Restore.NoRoom" xml:space="preserve"><value>Zdaj ne moreš naložiti druge varnostne kopije: dosežena je omejitev zipov, shranjenih za operaterja, ali pa je nalaganje ustavljeno. Poskusi znova, ko jih operater pregleda.</value></data>
+  <data name="Shots.Title" xml:space="preserve"><value>Dodaj svoje fotografije trofej</value></data>
+  <data name="Shots.Text" xml:space="preserve"><value>Igra je vsako fotografijo trofeje shranila kot sliko na tem računalniku. Pošlji jih: operater vsako preveri, preden se prikaže pri tvojem odstrelu. Fotografija brez ustreznega tvojega odstrela lahko še vedno pride v tvojo galerijo, brez točk, ko si jo operater ogleda.</value></data>
   <data name="Shots.Choose" xml:space="preserve"><value>Slike fotografij trofej</value></data>
   <data name="Shots.Find" xml:space="preserve"><value>Poišči jih na tem računalniku</value></data>
   <data name="Shots.Working" xml:space="preserve"><value>Pošiljanje {0} od {1}…</value></data>
@@ -1637,34 +1637,34 @@
   <data name="Shots.review" xml:space="preserve"><value>Poslano v pregled: prikaže se, ko jo operater odobri</value></data>
   <data name="Shots.already" xml:space="preserve"><value>Že poslano</value></data>
   <data name="Shots.invalid" xml:space="preserve"><value>To ni fotografija trofeje iz igre</value></data>
-  <data name="Shots.limit" xml:space="preserve"><value>Danes preveč datotek: poskusite jutri</value></data>
+  <data name="Shots.limit" xml:space="preserve"><value>Danes preveč datotek: poskusi jutri</value></data>
   <data name="Shots.full" xml:space="preserve"><value>Pri operaterju že čaka preveč datotek</value></data>
   <data name="Shots.unavailable" xml:space="preserve"><value>Strežnik ni odgovoril</value></data>
-  <data name="Shots.paused" xml:space="preserve"><value>Strežnik zdaj nima prostora: poskusite pozneje</value></data>
+  <data name="Shots.paused" xml:space="preserve"><value>Strežnik zdaj nima prostora: poskusi pozneje</value></data>
   <data name="Restore.Next.waiting" xml:space="preserve"><value>Zdaj ni treba storiti ničesar. Operater vsak zip preveri ročno, zato lahko traja.</value></data>
-  <data name="Restore.Next.restored" xml:space="preserve"><value>Ni več ničesar za storiti: vaš profil je na tem računu. Varnostno kopijo lahko obnovite samo enkrat.</value></data>
-  <data name="Restore.Next.redo" xml:space="preserve"><value>Naložite zip, ki ga je naredilo vaše orodje za varnostno kopiranje, takšen, kot je. Če ga nimate, najprej naredite novo varnostno kopijo.</value></data>
-  <data name="Restore.Next.rejected" xml:space="preserve"><value>Preberite razlog, nato naložite drugo varnostno kopijo.</value></data>
-  <data name="Restore.Next.quota" xml:space="preserve"><value>Počakajte, da operater pregleda enega od zipov v čakalni vrsti, nato naložite znova.</value></data>
-  <data name="Restore.Next.retry" xml:space="preserve"><value>Nič ni izgubljeno. Poskusite znova pozneje.</value></data>
-  <data name="Restore.Next.tooLarge" xml:space="preserve"><value>Zip je velik največ 1 GiB. Naredite manjšo varnostno kopijo.</value></data>
-  <data name="Restore.Next.signedOut" xml:space="preserve"><value>Prijavite se, nato naložite znova.</value></data>
-  <data name="Restore.Next.check" xml:space="preserve"><value>Preverite sporočilo, nato naložite znova.</value></data>
-  <data name="Restore.Next.claimWaiting" xml:space="preserve"><value>Zdaj ni treba storiti ničesar. Operater preveri vaš zahtevek, sporočilo pa prejmete v nabiralnik.</value></data>
-  <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Zahtevate lahko samo en profil. Če imate zip z varnostno kopijo, ga raje naložite.</value></data>
-  <data name="Restore.Next.empty" xml:space="preserve"><value>Izberite zip z varnostno kopijo in ga naložite.</value></data>
+  <data name="Restore.Next.restored" xml:space="preserve"><value>Ni več ničesar za storiti: tvoj profil je na tem računu. Varnostno kopijo lahko obnoviš samo enkrat.</value></data>
+  <data name="Restore.Next.redo" xml:space="preserve"><value>Naloži zip, ki ga je naredilo tvoje orodje za varnostno kopiranje, takšen, kot je. Če ga nimaš, najprej naredi novo varnostno kopijo.</value></data>
+  <data name="Restore.Next.rejected" xml:space="preserve"><value>Preberi razlog, nato naloži drugo varnostno kopijo.</value></data>
+  <data name="Restore.Next.quota" xml:space="preserve"><value>Počakaj, da operater pregleda enega od zipov v čakalni vrsti, nato naloži znova.</value></data>
+  <data name="Restore.Next.retry" xml:space="preserve"><value>Nič ni izgubljeno. Poskusi znova pozneje.</value></data>
+  <data name="Restore.Next.tooLarge" xml:space="preserve"><value>Zip je velik največ 1 GiB. Naredi manjšo varnostno kopijo.</value></data>
+  <data name="Restore.Next.signedOut" xml:space="preserve"><value>Prijavi se, nato naloži znova.</value></data>
+  <data name="Restore.Next.check" xml:space="preserve"><value>Preveri sporočilo, nato naloži znova.</value></data>
+  <data name="Restore.Next.claimWaiting" xml:space="preserve"><value>Zdaj ni treba storiti ničesar. Operater preveri tvoj zahtevek, sporočilo pa prejmeš v nabiralnik.</value></data>
+  <data name="Restore.Next.claimRejected" xml:space="preserve"><value>Zahtevaš lahko samo en profil. Če imaš zip z varnostno kopijo, ga raje naloži.</value></data>
+  <data name="Restore.Next.empty" xml:space="preserve"><value>Izberi zip z varnostno kopijo in ga naloži.</value></data>
   <data name="Restore.Delete.Title" xml:space="preserve"><value>Izbriši moje podatke</value></data>
-  <data name="Restore.Delete.Text" xml:space="preserve"><value>S tem izbrišete svoj račun na tem strežniku in vse, kar je z njim shranjeno: svoje ime, svoje podatke o igri, shranjene zip datoteke varnostnih kopij in svoje fotografije. Le vaš Steam id in čas izbrisa ostaneta 24 ur, da novi račun ne more takoj prevzeti starega profila; če upravljavec o vašem Steam id vodi varnostni zapis (blokado, nadzor ali zaklenitev), ostane tudi ta zapis. Odjavljeni boste, prijava iz zaganjalnika pa preneha delovati. Tega ni mogoče razveljaviti.</value></data>
-  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Če ste povezali Discord, ostane še ena stvar: zgoščena vrednost s ključem vašega ID-ja Discord, brez računa, imena ali datuma, da se nagrada za povezavo nikoli ne izplača dvakrat. Vaš ID Discord in žetoni se izbrišejo.</value></data>
+  <data name="Restore.Delete.Text" xml:space="preserve"><value>S tem izbrišeš svoj račun na tem strežniku in vse, kar je z njim shranjeno: svoje ime, svoje podatke o igri, shranjene zip datoteke varnostnih kopij in svoje fotografije. Le tvoj Steam id in čas izbrisa ostaneta 24 ur, da novi račun ne more takoj prevzeti starega profila; če upravljavec o tvojem Steam id vodi varnostni zapis (blokado, nadzor ali zaklenitev), ostane tudi ta zapis. Odjavljen boš, prijava iz zaganjalnika pa preneha delovati. Tega ni mogoče razveljaviti.</value></data>
+  <data name="Restore.Delete.Discord" xml:space="preserve"><value>Če si povezal Discord, ostane še ena stvar: zgoščena vrednost s ključem tvojega ID-ja Discord, brez računa, imena ali datuma, da se nagrada za povezavo nikoli ne izplača dvakrat. Tvoj ID Discord in žetoni se izbrišejo.</value></data>
   <data name="Restore.Delete.Confirm" xml:space="preserve"><value>Razumem, izbriši vse</value></data>
   <data name="Restore.Delete.Button" xml:space="preserve"><value>Izbriši moje podatke</value></data>
-  <data name="Restore.Delete.Failed" xml:space="preserve"><value>Podatkov ni bilo mogoče izbrisati. Poskusite znova.</value></data>
-  <data name="Restore.Delete.Warn" xml:space="preserve"><value>Vaš račun in vse, kar ste počeli na tem strežniku (lovi, trofeje, koče, denar, fotografije), bo izbrisano za vedno.&#10;Tega ni mogoče razveljaviti.</value></data>
-  <data name="Claim.Title" xml:space="preserve"><value>Zahtevajte svoj stari profil</value></data>
-  <data name="Claim.Name" xml:space="preserve"><value>Vaše staro ime lovca</value></data>
+  <data name="Restore.Delete.Failed" xml:space="preserve"><value>Podatkov ni bilo mogoče izbrisati. Poskusi znova.</value></data>
+  <data name="Restore.Delete.Warn" xml:space="preserve"><value>Tvoj račun in vse, kar si počel na tem strežniku (lovi, trofeje, koče, denar, fotografije), bo izbrisano za vedno.&#10;Tega ni mogoče razveljaviti.</value></data>
+  <data name="Claim.Title" xml:space="preserve"><value>Zahtevaj svoj stari profil</value></data>
+  <data name="Claim.Name" xml:space="preserve"><value>Tvoje staro ime lovca</value></data>
   <data name="Claim.Find" xml:space="preserve"><value>Poišči</value></data>
   <data name="Claim.Find.notfound" xml:space="preserve"><value>Pod tem imenom nismo shranili profila.</value></data>
-  <data name="Claim.Find.limit" xml:space="preserve"><value>Danes preveč iskanj, poskusite jutri.</value></data>
+  <data name="Claim.Find.limit" xml:space="preserve"><value>Danes preveč iskanj, poskusi jutri.</value></data>
   <data name="Claim.Find.unavailable" xml:space="preserve"><value>Strežnik se ni odzval.</value></data>
   <data name="Claim.Score" xml:space="preserve"><value>HunterScore: {0}</value></data>
   <data name="Claim.Counts" xml:space="preserve"><value>Predmeti: {0}, trofeje: {1}, koče: {2}</value></data>
@@ -1672,50 +1672,50 @@
   <data name="Claim.Yes" xml:space="preserve"><value>da</value></data>
   <data name="Claim.No" xml:space="preserve"><value>ne</value></data>
   <data name="Claim.UseName" xml:space="preserve"><value>Uporabi moje staro ime</value></data>
-  <data name="Claim.Warning" xml:space="preserve"><value>To na tem strežniku zamenja vaše predmete, spretnosti, dosežke, trofeje in koče s starim profilom. Predmeti, kupljeni tukaj v trgovini, ostanejo. Če ste že obnovili svojo varnostno kopijo, se nič iz nje ne zamenja: zahtevek doda le tisto, česar v kopiji ni. Lovi, odstreli in fotografije, narejene tukaj, ostanejo. Zahtevate lahko samo en profil.</value></data>
+  <data name="Claim.Warning" xml:space="preserve"><value>To na tem strežniku zamenja tvoje predmete, spretnosti, dosežke, trofeje in koče s starim profilom. Predmeti, kupljeni tukaj v trgovini, ostanejo. Če si že obnovil svojo varnostno kopijo, se nič iz nje ne zamenja: zahtevek doda le tisto, česar v kopiji ni. Lovi, odstreli in fotografije, narejene tukaj, ostanejo. Zahtevaš lahko samo en profil.</value></data>
   <data name="Claim.Button" xml:space="preserve"><value>Zahtevaj ta profil</value></data>
-  <data name="Claim.State.waiting" xml:space="preserve"><value>Vaša zahteva za {0} (oddana {1}) čaka na operaterja.</value></data>
-  <data name="Claim.State.restored" xml:space="preserve"><value>Vaš stari profil {0} je obnovljen ({1}).</value></data>
-  <data name="Claim.State.rejected" xml:space="preserve"><value>Vaša zahteva za {0} (oddana {1}) je bila zavrnjena.</value></data>
-  <data name="Claim.Result.restored" xml:space="preserve"><value>Vaš stari profil je obnovljen.</value></data>
-  <data name="Claim.Result.review" xml:space="preserve"><value>Operater bo zahtevo preveril; sporočilo boste prejeli v nabiralnik.</value></data>
-  <data name="Data.Title" xml:space="preserve"><value>Vaši podatki</value></data>
-  <data name="Data.Intro" xml:space="preserve"><value>Kaj ta strežnik hrani o vas in kako se tega znebite.</value></data>
+  <data name="Claim.State.waiting" xml:space="preserve"><value>Tvoja zahteva za {0} (oddana {1}) čaka na operaterja.</value></data>
+  <data name="Claim.State.restored" xml:space="preserve"><value>Tvoj stari profil {0} je obnovljen ({1}).</value></data>
+  <data name="Claim.State.rejected" xml:space="preserve"><value>Tvoja zahteva za {0} (oddana {1}) je bila zavrnjena.</value></data>
+  <data name="Claim.Result.restored" xml:space="preserve"><value>Tvoj stari profil je obnovljen.</value></data>
+  <data name="Claim.Result.review" xml:space="preserve"><value>Operater bo zahtevo preveril; sporočilo boš prejel v nabiralnik.</value></data>
+  <data name="Data.Title" xml:space="preserve"><value>Tvoji podatki</value></data>
+  <data name="Data.Intro" xml:space="preserve"><value>Kaj ta strežnik hrani o tebi in kako se tega znebiš.</value></data>
   <data name="Data.Stored.Title" xml:space="preserve"><value>Kaj je shranjeno</value></data>
-  <data name="Data.Stored.Text" xml:space="preserve"><value>Vaš račun in podatki igre (lovi, točke, sporočila), vaše slike (in njihove kopije z vašo kartico ulova za povezave za deljenje, izbrisane iz naše shrambe skupaj s sliko; predogledi, ki so jih shranila druga spletna mesta v predpomnilnik, tam potečejo sami), zip-i varnostnih kopij in poročila o težavah, ki jih pošljete, vaš Discord id, če ga povežete, in podatki o povezavi. Drugi lovci vidijo vaše ime, love, točke in slike.</value></data>
-  <data name="Data.Delete.Title" xml:space="preserve"><value>Brisanje vaših podatkov</value></data>
-  <data name="Data.Delete.Text" xml:space="preserve"><value>Prijavite se, odprite Obnovitev varnostne kopije in uporabite Izbriši moje podatke. Izbriše vaš račun, podatke igre, slike in zip-e ter vas odjavi. Nekaj zapisov ostane za kratek čas ali zaradi varnosti (na primer prepoved), vaši podatki pa izginejo iz naših varnostnih kopij, ko se stare izbrišejo.</value></data>
+  <data name="Data.Stored.Text" xml:space="preserve"><value>Tvoj račun in podatki igre (lovi, točke, sporočila), tvoje slike (in njihove kopije s tvojo kartico ulova za povezave za deljenje, izbrisane iz naše shrambe skupaj s sliko; predogledi, ki so jih shranila druga spletna mesta v predpomnilnik, tam potečejo sami), zip-i varnostnih kopij in poročila o težavah, ki jih pošlješ, tvoj Discord id, če ga povežeš, in podatki o povezavi. Drugi lovci vidijo tvoje ime, love, točke in slike.</value></data>
+  <data name="Data.Delete.Title" xml:space="preserve"><value>Brisanje tvojih podatkov</value></data>
+  <data name="Data.Delete.Text" xml:space="preserve"><value>Prijavi se, odpri Obnovitev varnostne kopije in uporabi Izbriši moje podatke. Izbriše tvoj račun, podatke igre, slike in zip-e ter te odjavi. Nekaj zapisov ostane za kratek čas ali zaradi varnosti (na primer prepoved), tvoji podatki pa izginejo iz naših varnostnih kopij, ko se stare izbrišejo.</value></data>
   <data name="Terms.Title" xml:space="preserve"><value>Pogoji uporabe</value></data>
   <data name="Terms.Intro" xml:space="preserve"><value>Hunter Resurgence je brezplačen, neuradni projekt oboževalcev. Ni povezan z založnikom igre.</value></data>
-  <data name="Terms.AsIs" xml:space="preserve"><value>Storitev je ponujena takšna, kot je, brez jamstva, da deluje, ostaja na voljo ali hrani vaše podatke.</value></data>
+  <data name="Terms.AsIs" xml:space="preserve"><value>Storitev je ponujena takšna, kot je, brez jamstva, da deluje, ostaja na voljo ali hrani tvoje podatke.</value></data>
   <data name="Terms.Change" xml:space="preserve"><value>Storitev in njeni računi se lahko kadar koli spremenijo ali prenehajo.</value></data>
   <data name="Terms.Conduct.Title" xml:space="preserve"><value>Pravila vedenja</value></data>
-  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne nadlegujte in ne žalite drugih lovcev, ne uporabljajte računa druge osebe in ne dovolite, da kdo drug uporablja vašega (to vključuje deljenje vaše prijave, piškotkov ali žetonov), ne zahtevajte tujega arhiviranega profila in ne nalagajte tuje varnostne kopije, ter ne napadajte in ne preobremenjujte storitve.</value></data>
-  <data name="Terms.Cheats" xml:space="preserve"><value>Ne uporabljajte goljufij, urejanja pomnilnika ali spremenjenih datotek igre.</value></data>
+  <data name="Terms.Conduct.Text" xml:space="preserve"><value>Ne nadleguj in ne žali drugih lovcev, ne uporabljaj računa druge osebe in ne dovoli, da kdo drug uporablja tvojega (to vključuje deljenje svoje prijave, piškotkov ali žetonov), ne zahtevaj tujega arhiviranega profila in ne nalagaj tuje varnostne kopije, ter ne napadaj in ne preobremenjuj storitve.</value></data>
+  <data name="Terms.Cheats" xml:space="preserve"><value>Ne uporabljaj goljufij, urejanja pomnilnika ali spremenjenih datotek igre.</value></data>
   <data name="Terms.Suspend" xml:space="preserve"><value>Operater lahko začasno onemogoči ali blokira vse vpletene račune, če so ta pravila kršena.</value></data>
   <data name="Terms.Game" xml:space="preserve"><value>Igra sama ostaja pod svojo licenco; ti pogoji je ne spreminjajo.</value></data>
-  <data name="Terms.Data" xml:space="preserve"><value>Kako ravnamo z vašimi podatki, je razloženo na strani {0}.</value></data>
+  <data name="Terms.Data" xml:space="preserve"><value>Kako ravnamo s tvojimi podatki, je razloženo na strani {0}.</value></data>
   <data name="Data.Who.Title" xml:space="preserve"><value>Kdo upravlja to storitev</value></data>
-  <data name="Data.Who.Text" xml:space="preserve"><value>Hunter Resurgence je brezplačen projekt oboževalcev, ki ga vodi njegov operater. Operaterja dosežete s sporočilom na strežniku Discord projekta (povezava v nogi strani) ali na contact@hunter-resurgence.com.</value></data>
+  <data name="Data.Who.Text" xml:space="preserve"><value>Hunter Resurgence je brezplačen projekt oboževalcev, ki ga vodi njegov operater. Operaterja dosežeš s sporočilom na strežniku Discord projekta (povezava v nogi strani) ali na contact@hunter-resurgence.com.</value></data>
   <data name="Data.Why.Title" xml:space="preserve"><value>Zakaj se hranijo</value></data>
   <data name="Data.Why.Text" xml:space="preserve"><value>Za delovanje strežnika igre in spletnega mesta ter za njuno varnost. Nič se ne prodaja ali uporablja za oglaševanje.</value></data>
   <data name="Data.Helpers.Title" xml:space="preserve"><value>Kdo nam pomaga</value></data>
   <data name="Data.Helpers.Text" xml:space="preserve"><value>Naši ponudniki gostovanja, omrežja, shranjevanja in sledenja napakam. Podatke obdelujejo le za nas.</value></data>
   <data name="Data.Keep.Title" xml:space="preserve"><value>Kako dolgo se hranijo</value></data>
-  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišete. Podatki o povezavi, varnosti in napakah se samodejno izbrišejo po nekaj tednih, najkasneje po treh mesecih, razen če se hranijo zaradi varnosti (na primer prepoved).</value></data>
+  <data name="Data.Keep.Text" xml:space="preserve"><value>Dokler jih ne izbrišeš. Podatki o povezavi, varnosti in napakah se samodejno izbrišejo po nekaj tednih, najkasneje po treh mesecih, razen če se hranijo zaradi varnosti (na primer prepoved).</value></data>
   <data name="Data.Keep.Holds" xml:space="preserve"><value>Upravljavec lahko vodi varnostni zapis o Steam id: blokado ali nadzor (hold), s katerim spremlja račun zaradi zlorabe, ne da bi ga blokiral. Zapis o nadzoru so Steam id, čas in razlog upravljavca; ostane, dokler ga upravljavec ne odpravi, in ostane tudi po izbrisu računa. Za nadzorovani račun zasebni kanal opozoril upravljavca prejme vrstico ob vsaki prijavi, zagonu igre in iskanju profila z računom, časom in naslovom IP; ta sporočila se ne čistijo po 14 ali 30 dneh, ostanejo, dokler jih upravljavec ne izbriše.</value></data>
-  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Če je bilo eno od vaših poročil o napaki nagrajeno, hranimo nečitljiv znak tega poročila, da ga ni mogoče nagraditi dvakrat. Znak ne vsebuje računa, imena ali zneska in brez skrivnega ključa strežnika ga ni mogoče spremeniti nazaj v poročilo.</value></data>
+  <data name="Data.Keep.Bounty" xml:space="preserve"><value>Če je bilo eno od tvojih poročil o napaki nagrajeno, hranimo nečitljiv znak tega poročila, da ga ni mogoče nagraditi dvakrat. Znak ne vsebuje računa, imena ali zneska in brez skrivnega ključa strežnika ga ni mogoče spremeniti nazaj v poročilo.</value></data>
   <data name="Data.Keep.Terms" xml:space="preserve"><value>Podatki, potrebni za obravnavo kršitve Pogojev uporabe, se lahko po izbrisu hranijo, samo za upravljavca.</value></data>
-  <data name="Signin.Link" xml:space="preserve"><value>Brskalnik je odprt. Tam se prijavite s Steamom.</value></data>
-  <data name="Signin.LinkCopy" xml:space="preserve"><value>Se brskalnik ni odprl? Kopirajte ta naslov v svoj brskalnik.</value></data>
-  <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Brskalnika ni bilo mogoče odpreti: kopirajte ta naslov v svoj brskalnik.</value></data>
+  <data name="Signin.Link" xml:space="preserve"><value>Brskalnik je odprt. Tam se prijavi s Steamom.</value></data>
+  <data name="Signin.LinkCopy" xml:space="preserve"><value>Se brskalnik ni odprl? Kopiraj ta naslov v svoj brskalnik.</value></data>
+  <data name="Signin.LinkNotOpened" xml:space="preserve"><value>Brskalnika ni bilo mogoče odpreti: kopiraj ta naslov v svoj brskalnik.</value></data>
   <data name="Signin.Steam" xml:space="preserve"><value>Prijava s Steamom</value></data>
-  <data name="Signin.LinkExpired" xml:space="preserve"><value>Prijava ni bila pravočasno potrjena. Poskusite znova.</value></data>
-  <data name="Signin.LinkFailed" xml:space="preserve"><value>Strežnik ni dosegljiv. Poskusite znova.</value></data>
+  <data name="Signin.LinkExpired" xml:space="preserve"><value>Prijava ni bila pravočasno potrjena. Poskusi znova.</value></data>
+  <data name="Signin.LinkFailed" xml:space="preserve"><value>Strežnik ni dosegljiv. Poskusi znova.</value></data>
   <data name="Alert.NotNow" xml:space="preserve"><value>Ne zdaj</value></data>
   <data name="Check.Ok" xml:space="preserve"><value>Preverjanje igre: v redu</value></data>
   <data name="Check.Game.NotFound" xml:space="preserve"><value>Igre ni bilo mogoče najti.</value></data>
-  <data name="Check.Version.Old" xml:space="preserve"><value>Igra ni posodobljena: posodobite jo v Steamu.</value></data>
+  <data name="Check.Version.Old" xml:space="preserve"><value>Igra ni posodobljena: posodobi jo v Steamu.</value></data>
   <data name="Check.Version.Updating" xml:space="preserve"><value>Steam še posodablja igro.</value></data>
   <data name="Check.Version.Newer" xml:space="preserve"><value>Ta različica igre je novejša, kot jo pozna strežnik; morda še ne deluje.</value></data>
   <data name="Check.Files.Missing" xml:space="preserve"><value>Nekaj datotek igre manjka: v Steamu Lastnosti, Nameščene datoteke, Preveri celovitost datotek igre.</value></data>
@@ -1727,15 +1727,15 @@
   <data name="Check.Steam.SignedOut" xml:space="preserve"><value>Steam ni prijavljen.</value></data>
   <data name="Check.Steam.Fallback" xml:space="preserve"><value>Steam ni prijavljen: igra se bo zagnala brez Steama.</value></data>
   <data name="Check.Steam.NotInstalled" xml:space="preserve"><value>Steam ni nameščen: igra se bo zagnala brez Steama.</value></data>
-  <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows je blokiral datoteko igre ({0}): dovolite jo v Varnosti sistema Windows.</value></data>
+  <data name="Check.Windows.Blocked" xml:space="preserve"><value>Windows je blokiral datoteko igre ({0}): dovoli jo v Varnosti sistema Windows.</value></data>
   <data name="Check.Disk.Low" xml:space="preserve"><value>Malo prostora na disku {0} (ostaja {1}).</value></data>
-  <data name="Check.Disk.System" xml:space="preserve"><value>Na disku {0}, s katerega teče Windows, je ostalo le še {1}: igra se bo ob zagonu verjetno zrušila. Sprostite prostor: izpraznite mapo Prenosi in začasno mapo ali zaženite Čiščenje diska.</value></data>
-  <data name="Check.Display.Mode" xml:space="preserve"><value>Celozaslonski način je nastavljen na {0}, ki ga vaš zaslon ne ponuja: igra se lahko ob zagonu zapre.</value></data>
-  <data name="Check.Display.Virtual" xml:space="preserve"><value>Igra riše na {0}, na katerega ni priključen noben zaslon: za glavni zaslon nastavite svoj pravi zaslon ali onemogočite ta vmesnik v upravitelju naprav.</value></data>
+  <data name="Check.Disk.System" xml:space="preserve"><value>Na disku {0}, s katerega teče Windows, je ostalo le še {1}: igra se bo ob zagonu verjetno zrušila. Sprosti prostor: izprazni mapo Prenosi in začasno mapo ali zaženi Čiščenje diska.</value></data>
+  <data name="Check.Display.Mode" xml:space="preserve"><value>Celozaslonski način je nastavljen na {0}, ki ga tvoj zaslon ne ponuja: igra se lahko ob zagonu zapre.</value></data>
+  <data name="Check.Display.Virtual" xml:space="preserve"><value>Igra riše na {0}, na katerega ni priključen noben zaslon: za glavni zaslon nastavi svoj pravi zaslon ali onemogoči ta vmesnik v upravitelju naprav.</value></data>
   <data name="Check.FixDisplay" xml:space="preserve"><value>Uporabi način mojega zaslona</value></data>
-  <data name="Check.Dlls.Extra" xml:space="preserve"><value>V mapi igre so datoteke, ki niso del igre: {0}. Grafična orodja in modifikacije, postavljeni tja, lahko preprečijo zagon igre. Premaknite jih iz mape in znova zaženite.</value></data>
+  <data name="Check.Dlls.Extra" xml:space="preserve"><value>V mapi igre so datoteke, ki niso del igre: {0}. Grafična orodja in modifikacije, postavljeni tja, lahko preprečijo zagon igre. Premakni jih iz mape in znova zaženi.</value></data>
   <data name="Check.Dlls.Changed" xml:space="preserve"><value>Datoteke igre so bile spremenjene: {0}. To lahko prepreči zagon igre. V Steamu Lastnosti, Nameščene datoteke, Preveri celovitost datotek igre.</value></data>
-  <data name="Check.Running" xml:space="preserve"><value>Igra že teče: zaprite jo in jo nato zaženite od tukaj.</value></data>
+  <data name="Check.Running" xml:space="preserve"><value>Igra že teče: zapri jo in jo nato zaženi od tukaj.</value></data>
   <data name="Check.OpenSteam" xml:space="preserve"><value>Odpri Steam</value></data>
   <data name="Check.SeeAll" xml:space="preserve"><value>Prikaži vse</value></data>
   <data name="Check.Title" xml:space="preserve"><value>Preverjanje igre</value></data>
@@ -1757,45 +1757,45 @@
   <data name="Cleanup.Folders" xml:space="preserve"><value>Stare razpakirane mape (Izbriši odstrani vsako skupaj z vsebino):</value></data>
   <data name="Cleanup.Logs" xml:space="preserve"><value>Ostanki dnevnikov igre v namestitveni mapi igre:</value></data>
   <data name="Cleanup.Delete" xml:space="preserve"><value>Izbriši</value></data>
-  <data name="Uninstall.DeleteData" xml:space="preserve"><value>Izbrišem tudi podatke zaganjalnika (jezik, mapo igre in shranjeno prijavo v %APPDATA%\hunter-resurgence)? Izberite Ne, če jih želite obdržati.</value></data>
-  <data name="SignInPage.Handle.Title" xml:space="preserve"><value>Izberite svoje ime</value></data>
-  <data name="SignInPage.Handle.Intro" xml:space="preserve"><value>Ta račun Steam še nima lovca. Izberite ime, ki ga vidijo drugi lovci.</value></data>
-  <data name="SignInPage.Handle.Label" xml:space="preserve"><value>Vaše ime</value></data>
+  <data name="Uninstall.DeleteData" xml:space="preserve"><value>Izbrišem tudi podatke zaganjalnika (jezik, mapo igre in shranjeno prijavo v %APPDATA%\hunter-resurgence)? Izberi Ne, če jih želiš obdržati.</value></data>
+  <data name="SignInPage.Handle.Title" xml:space="preserve"><value>Izberi svoje ime</value></data>
+  <data name="SignInPage.Handle.Intro" xml:space="preserve"><value>Ta račun Steam še nima lovca. Izberi ime, ki ga vidijo drugi lovci.</value></data>
+  <data name="SignInPage.Handle.Label" xml:space="preserve"><value>Tvoje ime</value></data>
   <data name="SignInPage.Handle.Rule" xml:space="preserve"><value>3 do 30 črk, števk, - ali _.</value></data>
-  <data name="SignInPage.Handle.Old" xml:space="preserve"><value>Ste že igrali?</value></data>
+  <data name="SignInPage.Handle.Old" xml:space="preserve"><value>Si že igral?</value></data>
   <data name="SignInPage.Handle.OldNote" xml:space="preserve"><value>Shranili smo del javnih profilov: predmete, trofeje, koče, spretnosti, statistiko in dosežke. Lovi, fotografije in denar niso bili shranjeni. Profile z visokim izidom najprej preveri operater.</value></data>
   <data name="SignInPage.Handle.Invalid" xml:space="preserve"><value>Ime ima 3 do 30 črk, števk, - ali _ in se začne s črko ali števko.</value></data>
   <data name="SignInPage.Handle.Taken" xml:space="preserve"><value>To ime je zasedeno.</value></data>
-  <data name="SignInPage.Handle.OldTaken" xml:space="preserve"><value>Izberite ime: staro je zasedeno.</value></data>
+  <data name="SignInPage.Handle.OldTaken" xml:space="preserve"><value>Izberi ime: staro je zasedeno.</value></data>
   <data name="SignInPage.Confirm.CodeTitle" xml:space="preserve"><value>Prijavim aplikacijo, ki prikazuje to kodo?</value></data>
-  <data name="SignInPage.Confirm.CodeText" xml:space="preserve"><value>Vi ste {0}. Začetna stran starega zaganjalnika, ki prikazuje to kodo, bo prijavljena kot vi.</value></data>
-  <data name="SignInPage.Confirm.CodeNote" xml:space="preserve"><value>Potrdite le, če je ta koda zdaj na vašem zaslonu.</value></data>
+  <data name="SignInPage.Confirm.CodeText" xml:space="preserve"><value>Ti si {0}. Začetna stran starega zaganjalnika, ki prikazuje to kodo, bo prijavljena kot ti.</value></data>
+  <data name="SignInPage.Confirm.CodeNote" xml:space="preserve"><value>Potrdi le, če je ta koda zdaj na tvojem zaslonu.</value></data>
   <data name="SignInPage.Confirm.AppTitle" xml:space="preserve"><value>Prijavim aplikacijo na tem računalniku?</value></data>
-  <data name="SignInPage.Confirm.AppText" xml:space="preserve"><value>Vi ste {0}. Aplikacija, ki ste jo pravkar zagnali na tem računalniku (zaganjalnik ali orodje za varnostno kopiranje), bo prijavljena kot vi.</value></data>
-  <data name="SignInPage.Confirm.AppNote" xml:space="preserve"><value>Potrdite le, če ste pravkar pritisnili »{0}« v eni od njiju.</value></data>
+  <data name="SignInPage.Confirm.AppText" xml:space="preserve"><value>Ti si {0}. Aplikacija, ki si jo pravkar zagnal na tem računalniku (zaganjalnik ali orodje za varnostno kopiranje), bo prijavljena kot ti.</value></data>
+  <data name="SignInPage.Confirm.AppNote" xml:space="preserve"><value>Potrdi le, če si pravkar pritisnil »{0}« v eni od njiju.</value></data>
   <data name="SignInPage.Confirm.Yes" xml:space="preserve"><value>Da, prijavi</value></data>
   <data name="SignInPage.Done.Title" xml:space="preserve"><value>Končano</value></data>
-  <data name="SignInPage.Done.Text" xml:space="preserve"><value>Vrnite se na začetno stran starega zaganjalnika, ki je prikazala kodo.</value></data>
-  <data name="SignInPage.Discord" xml:space="preserve"><value>Pridružite se Discordu: novice, pomoč in operater</value></data>
-  <data name="SignInPage.Problem.Title" xml:space="preserve"><value>Oprostite</value></data>
-  <data name="SignInPage.Problem.Expired" xml:space="preserve"><value>Ta prijava je potekla ali je bila začeta v drugem brskalniku. Začnite znova.</value></data>
-  <data name="SignInPage.Problem.Link" xml:space="preserve"><value>Ta povezava za prijavo je potekla. Začnite znova iz zaganjalnika ali orodja za varnostno kopiranje.</value></data>
-  <data name="SignInPage.Problem.App" xml:space="preserve"><value>Ta povezava za prijavo ni veljavna. Začnite znova iz zaganjalnika ali orodja za varnostno kopiranje.</value></data>
-  <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam prijave ni potrdil. Začnite znova.</value></data>
+  <data name="SignInPage.Done.Text" xml:space="preserve"><value>Vrni se na začetno stran starega zaganjalnika, ki je prikazala kodo.</value></data>
+  <data name="SignInPage.Discord" xml:space="preserve"><value>Pridruži se Discordu: novice, pomoč in operater</value></data>
+  <data name="SignInPage.Problem.Title" xml:space="preserve"><value>Oprosti</value></data>
+  <data name="SignInPage.Problem.Expired" xml:space="preserve"><value>Ta prijava je potekla ali je bila začeta v drugem brskalniku. Začni znova.</value></data>
+  <data name="SignInPage.Problem.Link" xml:space="preserve"><value>Ta povezava za prijavo je potekla. Začni znova iz zaganjalnika ali orodja za varnostno kopiranje.</value></data>
+  <data name="SignInPage.Problem.App" xml:space="preserve"><value>Ta povezava za prijavo ni veljavna. Začni znova iz zaganjalnika ali orodja za varnostno kopiranje.</value></data>
+  <data name="SignInPage.Problem.Steam" xml:space="preserve"><value>Steam prijave ni potrdil. Začni znova.</value></data>
   <data name="SignInPage.Problem.Banned" xml:space="preserve"><value>Ta račun Steam je blokiran in se ne more prijaviti.</value></data>
   <data name="SignInPage.Problem.Form" xml:space="preserve"><value>Ta obrazec ni s tega strežnika.</value></data>
   <data name="SignInPage.Problem.Confirmed" xml:space="preserve"><value>Ta prijava je že potrjena.</value></data>
-  <data name="Account.Locked" xml:space="preserve"><value>Ta račun je zaklenjen. Pišite nam na Discordu.</value></data>
+  <data name="Account.Locked" xml:space="preserve"><value>Ta račun je zaklenjen. Piši nam na Discordu.</value></data>
   <data name="DiscordLink.Linked" xml:space="preserve"><value>Povezano</value></data>
-  <data name="DiscordLink.Reward" xml:space="preserve"><value>Vaš račun Discord je povezan z vašim lovcem in prejeli ste 5000 gm$ in 250 em$. Vaše vloge na strežniku Discord sledijo vašemu HunterScore.</value></data>
-  <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Vaš račun Discord je povezan z vašim lovcem. 5000 gm$ in 250 em$ za povezavo ste že prejeli, zato nove nagrade ni. Vaše vloge na strežniku Discord sledijo vašemu HunterScore.</value></data>
+  <data name="DiscordLink.Reward" xml:space="preserve"><value>Tvoj račun Discord je povezan s tvojim lovcem in prejel si 5000 gm$ in 250 em$. Tvoje vloge na strežniku Discord sledijo tvojemu HunterScore.</value></data>
+  <data name="DiscordLink.Rewarded" xml:space="preserve"><value>Tvoj račun Discord je povezan s tvojim lovcem. 5000 gm$ in 250 em$ za povezavo si že prejel, zato nove nagrade ni. Tvoje vloge na strežniku Discord sledijo tvojemu HunterScore.</value></data>
   <data name="DiscordLink.Taken" xml:space="preserve"><value>Ta račun Discord je povezan z drugim lovcem. Račun Discord je mogoče povezati samo z enim lovcem.</value></data>
-  <data name="DiscordLink.Other" xml:space="preserve"><value>Vaš lovec je že povezan z drugim računom Discord. Lovca je mogoče povezati samo z enim računom Discord.</value></data>
-  <data name="DiscordLink.Error" xml:space="preserve"><value>Povezava ni uspela. Vrnite se v Discord in poskusite znova.</value></data>
-  <data name="DiscordLink.Role" xml:space="preserve"><value>Vaša vloga na Discordu: {0}</value></data>
+  <data name="DiscordLink.Other" xml:space="preserve"><value>Tvoj lovec je že povezan z drugim računom Discord. Lovca je mogoče povezati samo z enim računom Discord.</value></data>
+  <data name="DiscordLink.Error" xml:space="preserve"><value>Povezava ni uspela. Vrni se v Discord in poskusi znova.</value></data>
+  <data name="DiscordLink.Role" xml:space="preserve"><value>Tvoja vloga na Discordu: {0}</value></data>
   <data name="DiscordLink.More" xml:space="preserve"><value>Še {0} do vloge {1} ({2})</value></data>
   <data name="DiscordLink.Back" xml:space="preserve"><value>Nazaj na Discord</value></data>
-  <data name="DiscordLink.Claim" xml:space="preserve"><value>Da bo vaš HunterScore viden na vašem profilu Discord, enkrat na strežniku Discord izberite: ime strežnika → {0} → {1}.</value></data>
+  <data name="DiscordLink.Claim" xml:space="preserve"><value>Da bo tvoj HunterScore viden na tvojem profilu Discord, enkrat na strežniku Discord izberi: ime strežnika → {0} → {1}.</value></data>
   <data name="DiscordLink.LinkedRoles" xml:space="preserve"><value>Linked Roles</value></data>
   <data name="Launcher.CloseQuestion" xml:space="preserve"><value>Ali res želiš zapreti launcher in igro?</value></data>
   <data name="WebView.Install" xml:space="preserve"><value>Launcher potrebuje Microsoft Edge WebView2, ki na tem računalniku manjka ali ne deluje. Ga želiš namestiti zdaj? Da odpre Microsoftovo stran za prenos in zapre launcher: ponovno ga zaženi, ko bo WebView2 nameščen. Ne zapre launcher.</value></data>
@@ -1811,7 +1811,7 @@
   <data name="Report.Sending" xml:space="preserve"><value>Pošiljanje…</value></data>
   <data name="Report.Saved" xml:space="preserve"><value>Shranjeno kot {0}</value></data>
   <data name="Report.Sent" xml:space="preserve"><value>Poslano.</value></data>
-  <data name="Report.Give" xml:space="preserve"><value>Navedite to referenco na Discordu</value></data>
+  <data name="Report.Give" xml:space="preserve"><value>Navedi to referenco na Discordu</value></data>
   <data name="Report.Copied" xml:space="preserve"><value>Kopirano</value></data>
   <data name="Report.ErrShow" xml:space="preserve"><value>Datoteke ni bilo mogoče prikazati v Raziskovalcu.</value></data>
   <data name="Report.AutoToggle" xml:space="preserve"><value>Samodejno pošlji po neuspešnem zagonu</value></data>
@@ -1823,63 +1823,63 @@
   <data name="Report.Files" xml:space="preserve"><value>Pokaži datoteke</value></data>
   <data name="Report.ConsentAuto" xml:space="preserve"><value>Pošlji samodejno</value></data>
   <data name="Report.ConsentAsk" xml:space="preserve"><value>Vprašaj me vsakič</value></data>
-  <data name="Report.ErrSignIn" xml:space="preserve"><value>Niste prijavljeni. Prijavite se znova in poskusite še enkrat.</value></data>
+  <data name="Report.ErrSignIn" xml:space="preserve"><value>Nisi prijavljen. Prijavi se znova in poskusi še enkrat.</value></data>
   <data name="Report.ErrFormat" xml:space="preserve"><value>Strežnik skupnosti poročila ni sprejel.</value></data>
-  <data name="Report.ErrSize" xml:space="preserve"><value>Poročilo je preveliko za pošiljanje. Raje ga shranite.</value></data>
-  <data name="Report.ErrLimit" xml:space="preserve"><value>Eno poročilo je že na poti ali ste jih v zadnjih 24 urah poslali 10. Poskusite pozneje.</value></data>
-  <data name="Report.ErrDisk" xml:space="preserve"><value>Strežnik skupnosti trenutno nima prostora za poročila. Raje shranite poročilo.</value></data>
-  <data name="Report.ErrSave" xml:space="preserve"><value>Poročila ni bilo mogoče shraniti v Prenose. Raje ga pošljite.</value></data>
-  <data name="Report.ErrNetwork" xml:space="preserve"><value>Strežnika skupnosti ni bilo mogoče doseči. Poskusite znova ali raje shranite poročilo.</value></data>
+  <data name="Report.ErrSize" xml:space="preserve"><value>Poročilo je preveliko za pošiljanje. Raje ga shrani.</value></data>
+  <data name="Report.ErrLimit" xml:space="preserve"><value>Eno poročilo je že na poti ali si jih v zadnjih 24 urah poslal 10. Poskusi pozneje.</value></data>
+  <data name="Report.ErrDisk" xml:space="preserve"><value>Strežnik skupnosti trenutno nima prostora za poročila. Raje shrani poročilo.</value></data>
+  <data name="Report.ErrSave" xml:space="preserve"><value>Poročila ni bilo mogoče shraniti v Prenose. Raje ga pošlji.</value></data>
+  <data name="Report.ErrNetwork" xml:space="preserve"><value>Strežnika skupnosti ni bilo mogoče doseči. Poskusi znova ali raje shrani poročilo.</value></data>
   <data name="Taxidermy.Button" xml:space="preserve"><value>Nagači</value></data>
   <data name="Taxidermy.HoursLeft" xml:space="preserve"><value>še {0} h</value></data>
   <data name="Taxidermy.MinutesLeft" xml:space="preserve"><value>še {0} min</value></data>
   <data name="Taxidermy.Skull" xml:space="preserve"><value>Montirana lobanja</value></data>
-  <data name="Taxidermy.MessageNoSkull" xml:space="preserve"><value>Žival lahko nagačite za svojo kočo*</value></data>
-  <data name="Taxidermy.MessageSkull" xml:space="preserve"><value>Žival lahko nagačite ali ustvarite montažo lobanje za svojo kočo*</value></data>
-  <data name="Taxidermy.Note" xml:space="preserve"><value>* Za razstavljanje potrebujete kočo, vendar se shranijo, če je še nimate</value></data>
+  <data name="Taxidermy.MessageNoSkull" xml:space="preserve"><value>Žival lahko nagačiš za svojo kočo*</value></data>
+  <data name="Taxidermy.MessageSkull" xml:space="preserve"><value>Žival lahko nagačiš ali ustvariš montažo lobanje za svojo kočo*</value></data>
+  <data name="Taxidermy.Note" xml:space="preserve"><value>* Za razstavljanje potrebuješ kočo, vendar se shranijo, če je še nimaš</value></data>
   <data name="Taxidermy.Done" xml:space="preserve"><value>Nagačenje je uspelo. Nagačena žival je poslana upravitelju trofej.</value></data>
   <data name="Taxidermy.SkullDone" xml:space="preserve"><value>Lobanja je uspešno montirana. Montaža lobanje je poslana upravitelju trofej.</value></data>
   <data name="Taxidermy.Badge" xml:space="preserve"><value>Nagačeno</value></data>
   <data name="Taxidermy.SkullBadge" xml:space="preserve"><value>Lobanja montirana</value></data>
-  <data name="Taxidermy.Lodge" xml:space="preserve"><value>Razstavite jo v trofejni koči v igri.</value></data>
+  <data name="Taxidermy.Lodge" xml:space="preserve"><value>Razstavi jo v trofejni koči v igri.</value></data>
   <data name="Taxidermy.NotEnoughEms" xml:space="preserve"><value>Premalo em$</value></data>
   <data name="Taxidermy.NotEnoughGms" xml:space="preserve"><value>Premalo gm$</value></data>
   <data name="Taxidermy.Already" xml:space="preserve"><value>Za to žival je že narejeno.</value></data>
   <data name="Taxidermy.TooLate" xml:space="preserve"><value>Prepozno: 72 ur je minilo.</value></data>
-  <data name="Taxidermy.Failed" xml:space="preserve"><value>Nekaj je šlo narobe. Poskusite znova.</value></data>
+  <data name="Taxidermy.Failed" xml:space="preserve"><value>Nekaj je šlo narobe. Poskusi znova.</value></data>
   <data name="Exit.Title" xml:space="preserve"><value>Igra se je takoj zaprla</value></data>
   <data name="Exit.Steam" xml:space="preserve"><value>Igre ni bilo mogoče zagnati, ne s Steamom ne brez njega.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows je igro blokiral.</value></data>
-  <data name="Exit.BlockedHow" xml:space="preserve"><value>Dovolite jo v Varnosti sistema Windows (Smart App Control ali vaš varnostni program).</value></data>
+  <data name="Exit.BlockedHow" xml:space="preserve"><value>Dovoli jo v Varnosti sistema Windows (Smart App Control ali tvoj varnostni program).</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Manjka komponenta sistema Windows, ki jo igra potrebuje.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Namesti komponente igre</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Igra se je zaprla sama, preden se je lov začel.</value></data>
-  <data name="Exit.DxvkOff" xml:space="preserve"><value>Igra se je zaprla med zagonom z upodabljanjem za boljšo zmogljivost, zato je bilo na tem računalniku izklopljeno. Znova ga lahko vklopite v Nastavitvah igre.</value></data>
-  <data name="Exit.ClosedReport" xml:space="preserve"><value>Pošljite poročilo o težavi, da si lahko ogledamo.</value></data>
-  <data name="Exit.ClockAhead" xml:space="preserve"><value>Ura vašega računalnika prehiteva za {0}: nastavite jo na samodejno posodabljanje.</value></data>
-  <data name="Exit.ClockBehind" xml:space="preserve"><value>Ura vašega računalnika zaostaja za {0}: nastavite jo na samodejno posodabljanje.</value></data>
-  <data name="Exit.Dll" xml:space="preserve"><value>Datoteka igre je bila zamenjana (pogosto steam_api.dll ali DLL modifikacije). Preverite datoteke igre v Steamu.</value></data>
+  <data name="Exit.DxvkOff" xml:space="preserve"><value>Igra se je zaprla med zagonom z upodabljanjem za boljšo zmogljivost, zato je bilo na tem računalniku izklopljeno. Znova ga lahko vklopiš v Nastavitvah igre.</value></data>
+  <data name="Exit.ClosedReport" xml:space="preserve"><value>Pošlji poročilo o težavi, da si lahko ogledamo.</value></data>
+  <data name="Exit.ClockAhead" xml:space="preserve"><value>Ura tvojega računalnika prehiteva za {0}: nastavi jo na samodejno posodabljanje.</value></data>
+  <data name="Exit.ClockBehind" xml:space="preserve"><value>Ura tvojega računalnika zaostaja za {0}: nastavi jo na samodejno posodabljanje.</value></data>
+  <data name="Exit.Dll" xml:space="preserve"><value>Datoteka igre je bila zamenjana (pogosto steam_api.dll ali DLL modifikacije). Preveri datoteke igre v Steamu.</value></data>
   <data name="Exit.Verify" xml:space="preserve"><value>Preveri datoteke igre v Steamu</value></data>
   <data name="Exit.Crash" xml:space="preserve"><value>Igra se je ustavila.</value></data>
   <data name="Exit.Report" xml:space="preserve"><value>Pošlji poročilo o težavi</value></data>
   <data name="Exit.OpenSecurity" xml:space="preserve"><value>Odpri Varnost sistema Windows</value></data>
-  <data name="Exit.Session" xml:space="preserve"><value>Strežnik tega zagona ni sprejel (neveljavna seja). Igro znova zaženite od tu. Če se bo ponovilo, pošljite poročilo o težavi.</value></data>
-  <data name="Exit.Connect" xml:space="preserve"><value>Igra se ni mogla povezati s strežnikom. Preverite internetno povezavo in znova zaženite. Če se bo ponovilo, pošljite poročilo o težavi.</value></data>
-  <data name="Exit.Launch" xml:space="preserve"><value>Igra ni bila zagnana od tu ali njena povezava ni vzpostavljena. Zaženite jo od tu, ne iz njene datoteke ali iz Steama. Če se bo ponovilo, pošljite poročilo o težavi.</value></data>
-  <data name="Exit.Running" xml:space="preserve"><value>Druga kopija igre že teče. Zaprite jo in znova zaženite. Če se bo ponovilo, pošljite poročilo o težavi.</value></data>
-  <data name="Exit.Settings" xml:space="preserve"><value>Datoteka z grafičnimi nastavitvami igre nima oblike, ki jo igra pričakuje. Znova jo zapišite z gumbom spodaj, nato znova zaženite igro.</value></data>
-  <data name="Exit.Graphics" xml:space="preserve"><value>Igra ni mogla pripraviti grafike (Direct3D 9). Posodobite gonilnik grafične kartice in preverite, da igra teče na glavnem zaslonu. Če se bo ponovilo, pošljite poročilo o težavi.</value></data>
-  <data name="Exit.NoWindow" xml:space="preserve"><value>Igra ni odprla okna, zato jo je zaganjalnik zaprl. Posodobite gonilnik grafične kartice, zaprite vse druge kopije igre in jo znova zaženite. Če se bo ponovilo, pošljite poročilo o težavi.</value></data>
-  <data name="Exit.Router" xml:space="preserve"><value>Igra je bila zaprta med začetkom lova. To lahko traja do 30 sekund, medtem ko igra išče vaš usmerjevalnik, okno pa se morda ne odziva. Zaženite znova in počakajte.</value></data>
-  <data name="Exit.DirectCut" xml:space="preserve"><value>Strežnik je odgovoril, vendar njegov odgovor nikoli ni prišel do igre. Videti je, da vaše omrežje prekinja velike prenose z gostitelja našega strežnika (Cloudflare). Pomaga VPN v načinu polnega tunela (TUN) ali Cloudflare WARP; aplikacija VPN v načinu proxy zajema samo zaganjalnik, ne igre.</value></data>
+  <data name="Exit.Session" xml:space="preserve"><value>Strežnik tega zagona ni sprejel (neveljavna seja). Igro znova zaženi od tu. Če se bo ponovilo, pošlji poročilo o težavi.</value></data>
+  <data name="Exit.Connect" xml:space="preserve"><value>Igra se ni mogla povezati s strežnikom. Preveri internetno povezavo in znova zaženi. Če se bo ponovilo, pošlji poročilo o težavi.</value></data>
+  <data name="Exit.Launch" xml:space="preserve"><value>Igra ni bila zagnana od tu ali njena povezava ni vzpostavljena. Zaženi jo od tu, ne iz njene datoteke ali iz Steama. Če se bo ponovilo, pošlji poročilo o težavi.</value></data>
+  <data name="Exit.Running" xml:space="preserve"><value>Druga kopija igre že teče. Zapri jo in znova zaženi. Če se bo ponovilo, pošlji poročilo o težavi.</value></data>
+  <data name="Exit.Settings" xml:space="preserve"><value>Datoteka z grafičnimi nastavitvami igre nima oblike, ki jo igra pričakuje. Znova jo zapiši z gumbom spodaj, nato znova zaženi igro.</value></data>
+  <data name="Exit.Graphics" xml:space="preserve"><value>Igra ni mogla pripraviti grafike (Direct3D 9). Posodobi gonilnik grafične kartice in preveri, da igra teče na glavnem zaslonu. Če se bo ponovilo, pošlji poročilo o težavi.</value></data>
+  <data name="Exit.NoWindow" xml:space="preserve"><value>Igra ni odprla okna, zato jo je zaganjalnik zaprl. Posodobi gonilnik grafične kartice, zapri vse druge kopije igre in jo znova zaženi. Če se bo ponovilo, pošlji poročilo o težavi.</value></data>
+  <data name="Exit.Router" xml:space="preserve"><value>Igra je bila zaprta med začetkom lova. To lahko traja do 30 sekund, medtem ko igra išče tvoj usmerjevalnik, okno pa se morda ne odziva. Zaženi znova in počakaj.</value></data>
+  <data name="Exit.DirectCut" xml:space="preserve"><value>Strežnik je odgovoril, vendar njegov odgovor nikoli ni prišel do igre. Videti je, da tvoje omrežje prekinja velike prenose z gostitelja našega strežnika (Cloudflare). Pomaga VPN v načinu polnega tunela (TUN) ali Cloudflare WARP; aplikacija VPN v načinu proxy zajema samo zaganjalnik, ne igre.</value></data>
   <data name="Exit.Mods" xml:space="preserve"><value>Igra se je sesula zaradi datotek modifikacij v njeni mapi: {0}.</value></data>
   <data name="Exit.MoveMods" xml:space="preserve"><value>Premakni jih</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Vrni jih</value></data>
   <data name="Mods.Verify" xml:space="preserve"><value>Preveri v Steamu</value></data>
-  <data name="Mods.Moved" xml:space="preserve"><value>Premaknjeno. Vrnete jih lahko v Nastavitvah.</value></data>
+  <data name="Mods.Moved" xml:space="preserve"><value>Premaknjeno. Vrneš jih lahko v Nastavitvah.</value></data>
   <data name="Mods.Restored" xml:space="preserve"><value>Datoteke so vrnjene.</value></data>
   <data name="Mods.None" xml:space="preserve"><value>Ni datotek modifikacij za premik.</value></data>
-  <data name="Mods.Locked" xml:space="preserve"><value>{0} je v uporabi. Zaprite program, ki jo uporablja, in poskusite znova.</value></data>
+  <data name="Mods.Locked" xml:space="preserve"><value>{0} je v uporabi. Zapri program, ki jo uporablja, in poskusi znova.</value></data>
   <data name="Mods.Exists" xml:space="preserve"><value>{0} je že v mapi igre.</value></data>
   <data name="Mods.Failed" xml:space="preserve"><value>Datotek ni bilo mogoče premakniti.</value></data>
   <data name="Settings.MovedFiles" xml:space="preserve"><value>Vrni premaknjene datoteke</value></data>
@@ -1895,14 +1895,14 @@
   <data name="Mods.AskAgain" xml:space="preserve"><value>Vprašaj znova</value></data>
   <data name="Help.Faq.Mods.Title" xml:space="preserve"><value>Igra na svojih straneh prikaže „Error!“ ali se ob zagonu zapre</value></data>
   <data name="Help.Faq.Mods.Text" xml:space="preserve"><value>Modifikacije in grafična orodja postavijo datoteke ob igro (na primer d3d9.dll, winmm.dll ali vtičnike .asi). Na nekaterih računalnikih preprečijo zagon igre ali po nekaj sekundah povzročijo, da inventar, zemljevid in meni Esc odpovedo z „Error!“. Če so v mapi igre take datoteke, jih zagon igre našteje in ponudi „{2}“: gredo v svojo varnostno mapo, nič se ne izbriše in igra se zažene. „{3}“ jo zažene z njimi. Za vrnitev: {0}, „{1}“.</value></data>
-  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Mapa igre nima komponent za namestitev: preverite igro v Steamu.</value></data>
+  <data name="Launch.NoRuntimes" xml:space="preserve"><value>Mapa igre nima komponent za namestitev: preveri igro v Steamu.</value></data>
   <data name="Prof.AchDone" xml:space="preserve"><value>Končano</value></data>
   <data name="GameSettings.StartWithSteam" xml:space="preserve"><value>Zaženi igro prek Steama</value></data>
   <data name="GameSettings.MinimizeLauncher" xml:space="preserve"><value>Minimiziraj zaganjalnik, medtem ko igra teče</value></data>
   <data name="GameSettings.Dxvk" xml:space="preserve"><value>Upodabljanje za boljšo zmogljivost (beta)</value></data>
-  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Približno 20 % več FPS in manj sesutij zaradi pomanjkanja pomnilnika. Porabi približno 1 GB več video pomnilnika. Izklopite, če je slika videti napačna ali imate malo video pomnilnika.</value></data>
+  <data name="GameSettings.DxvkHelp" xml:space="preserve"><value>Približno 20 % več FPS in manj sesutij zaradi pomanjkanja pomnilnika. Porabi približno 1 GB več video pomnilnika. Izklopi, če je slika videti napačna ali imaš malo video pomnilnika.</value></data>
   <data name="GameSettings.DxvkNo" xml:space="preserve"><value>Ta računalnik ga ne more zagnati, zato se igra zažene brez njega. Rezultat preverjanja: {0}</value></data>
-  <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Gonilnik grafične kartice je prestar za to upodabljanje (potrebuje Vulkan 1.4): posodobite ga. Do takrat se igra zažene brez njega. Rezultat preverjanja: {0}</value></data>
+  <data name="GameSettings.DxvkOldDriver" xml:space="preserve"><value>Gonilnik grafične kartice je prestar za to upodabljanje (potrebuje Vulkan 1.4): posodobi ga. Do takrat se igra zažene brez njega. Rezultat preverjanja: {0}</value></data>
   <data name="GameSettings.MsaaDxvk" xml:space="preserve"><value>Zmogljivostni upodabljalnik dovoli največ 4x: pri 8x merjenje čez listje zmanjša sličice na sekundo.</value></data>
   <data name="GameFolder.Change" xml:space="preserve"><value>Spremeni…</value></data>
   <data name="GameSettings.Language" xml:space="preserve"><value>Jezik igre</value></data>
@@ -1918,13 +1918,13 @@
   <data name="Servers.WhyHostNetwork" xml:space="preserve"><value>Omrežje gostitelja</value></data>
   <data name="Servers.WhyPunch" xml:space="preserve"><value>Še ni dosegljiva</value></data>
   <data name="Join.HostNetwork" xml:space="preserve"><value>Tej igri se ne moreš pridružiti: povezava gostitelja ni podprta (igra se ne more povezati prek IPv6). Prosi gostitelja, naj posodobi zaganjalnik in igro zažene znova.</value></data>
-  <data name="Join.ContentMissing" xml:space="preserve"><value>Ta lov uporablja vsebino, ki je vaš launcher še ni prenesel. Znova zaženite launcher, da jo dobi.</value></data>
+  <data name="Join.ContentMissing" xml:space="preserve"><value>Ta lov uporablja vsebino, ki je tvoj launcher še ni prenesel. Znova zaženi launcher, da jo dobi.</value></data>
   <data name="Join.Hidden" xml:space="preserve"><value>Zemljevid in opremo gostitelja vidijo samo igralci, ki se smejo pridružiti tej igri.</value></data>
   <data name="Board.HuntingBase" xml:space="preserve"><value>gm$ po običajni stopnji, brez bonusov.</value></data>
   <data name="Board.HuntingEvents" xml:space="preserve"><value>Bonus dogodki v obdobju:</value></data>
   <data name="Join.EventWith" xml:space="preserve"><value>Ta igra poteka s sezonskim dogodkom.</value></data>
   <data name="Join.EventWithout" xml:space="preserve"><value>Ta igra poteka brez sezonskega dogodka.</value></data>
-  <data name="Join.EventHost" xml:space="preserve"><value>V skupinskem lovu igra sledi lovu gostitelja, ne glede na vašo nastavitev ali datume dogodka.</value></data>
+  <data name="Join.EventHost" xml:space="preserve"><value>V skupinskem lovu igra sledi lovu gostitelja, ne glede na tvojo nastavitev ali datume dogodka.</value></data>
   <data name="Servers.WhyBanned" xml:space="preserve"><value>Prepovedano s strani gostitelja</value></data>
   <data name="Join.Banned" xml:space="preserve"><value>Tej igri se ne moreš pridružiti: gostitelj ti je prepovedal dostop do svojih iger.</value></data>
   <data name="Set.BansInfo" xml:space="preserve"><value>Igralci, ki jim prepoveš dostop z gumbom Prepoved na strani igralcev v igri, se ne morejo pridružiti tvojim večigralskim igram, dokler prepovedi ne odpraviš.</value></data>
@@ -1935,7 +1935,7 @@
   <data name="Set.BansUnban" xml:space="preserve"><value>Odpravi prepoved</value></data>
   <data name="Set.BansUnbanConfirm" xml:space="preserve"><value>Ali res želiš odpraviti prepoved za {0} v tvojih igrah?</value></data>
   <data name="Set.TabDevices" xml:space="preserve"><value>Prijavljene naprave</value></data>
-  <data name="Set.DevicesInfo" xml:space="preserve"><value>Kje je vaš račun prijavljen. Končajte prijavo, ki je ne prepoznate, ali se odjavite povsod.</value></data>
+  <data name="Set.DevicesInfo" xml:space="preserve"><value>Kje je tvoj račun prijavljen. Končaj prijavo, ki je ne prepoznaš, ali se odjavi povsod.</value></data>
   <data name="Set.DevicesEmpty" xml:space="preserve"><value>Nobene prijave ni bilo najti.</value></data>
   <data name="Set.DevicesWeb" xml:space="preserve"><value>Spletno mesto</value></data>
   <data name="Set.DevicesApp" xml:space="preserve"><value>Launcher</value></data>
@@ -1946,10 +1946,10 @@
   <data name="Set.DevicesRevoke" xml:space="preserve"><value>Odjava</value></data>
   <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Odjavim to napravo?</value></data>
   <data name="Set.DevicesAll" xml:space="preserve"><value>Odjava povsod</value></data>
-  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Konča vsako prijavo na seznamu in vsak igralni žeton vašega računa. Igra, ki teče, se ustavi ob naslednji zahtevi, vi pa se znova prijavite prek Steama.</value></data>
-  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Odjava povsod? Vsaka prijava in vsak igralni žeton vašega računa se konča, lov, ki poteka, pa se ustavi.</value></data>
-  <data name="Prof.ReadWait" xml:space="preserve"><value>V kratkem času je bilo prebranih preveč strani. Počakajte malo, nato znova naložite stran.</value></data>
-  <data name="Set.DevicesFailed" xml:space="preserve"><value>Ni uspelo, nič ni bilo odjavljeno. Poskusite znova.</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Konča vsako prijavo na seznamu in vsak igralni žeton tvojega računa. Igra, ki teče, se ustavi ob naslednji zahtevi, ti pa se znova prijaviš prek Steama.</value></data>
+  <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Odjava povsod? Vsaka prijava in vsak igralni žeton tvojega računa se konča, lov, ki poteka, pa se ustavi.</value></data>
+  <data name="Prof.ReadWait" xml:space="preserve"><value>V kratkem času je bilo prebranih preveč strani. Počakaj malo, nato znova naloži stran.</value></data>
+  <data name="Set.DevicesFailed" xml:space="preserve"><value>Ni uspelo, nič ni bilo odjavljeno. Poskusi znova.</value></data>
   <data name="Set.DevicesRetry" xml:space="preserve"><value>Poskusi znova</value></data>
   <data name="Set.DevicesUnavailable" xml:space="preserve"><value>Seznama prijav ni bilo mogoče naložiti.</value></data>
   <data name="Set.DevicesOther" xml:space="preserve"><value>Druga aplikacija</value></data>
@@ -1957,22 +1957,22 @@
   <data name="Servers.LanguageLabel" xml:space="preserve"><value>Jezik:</value></data>
   <data name="Servers.OnlyMyLanguage" xml:space="preserve"><value>Samo igre v mojem jeziku</value></data>
   <data name="SteamInstall.Button" xml:space="preserve"><value>Namesti prek Steama</value></data>
-  <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam ni nameščen: prenesite Steam</value></data>
+  <data name="SteamInstall.NoSteam" xml:space="preserve"><value>Steam ni nameščen: prenesi Steam</value></data>
   <data name="SteamInstall.Again" xml:space="preserve"><value>Preveri znova</value></data>
-  <data name="SteamInstall.Owned" xml:space="preserve"><value>Vaš račun Steam ima igro: namestite jo prek Steama.</value></data>
-  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Vaš račun Steam nima licence za igro.</value></data>
+  <data name="SteamInstall.Owned" xml:space="preserve"><value>Tvoj račun Steam ima igro: namesti jo prek Steama.</value></data>
+  <data name="SteamInstall.NotOwned" xml:space="preserve"><value>Tvoj račun Steam nima licence za igro.</value></data>
   <data name="SteamInstall.Faq" xml:space="preserve"><value>Kaj lahko storim?</value></data>
   <data name="Help.Faq.Steam.Title" xml:space="preserve"><value>Igre ne najdem v Steamu</value></data>
-  <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>V Steamu odprite Račun → Licence in aktivacije ključev izdelkov ter tam poiščite igro. Če je tam, uporabite gumb „Namesti prek Steama“ v zaganjalniku ali svojo knjižnico Steam. Če je ni, vam je Steam ne more več dati.</value></data>
-  <data name="Help.Faq.Steam.Link" xml:space="preserve"><value>Odpri vaše licence Steam</value></data>
+  <data name="Help.Faq.Steam.Text" xml:space="preserve"><value>V Steamu odpri Račun → Licence in aktivacije ključev izdelkov ter tam poišči igro. Če je tam, uporabi gumb „Namesti prek Steama“ v zaganjalniku ali svojo knjižnico Steam. Če je ni, ti je Steam ne more več dati.</value></data>
+  <data name="Help.Faq.Steam.Link" xml:space="preserve"><value>Odpri svoje licence Steam</value></data>
   <data name="Help.Faq.Install.Title" xml:space="preserve"><value>Windows pokaže »Windows je zaščitil vaš računalnik«, ko namestim zaganjalnik</value></data>
   <data name="Help.Faq.Old.Title" xml:space="preserve"><value>Že prej sem igral: kako dobim nazaj star profil?</value></data>
-  <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Prijavite se z računom Steam, s katerim igrate. Ob prvi prijavi izberite »{0}«; pozneje odprite {2}, nato {1} in izberite »{3}«. Vnesite svoje staro ime lovca in ga poiščite. Zahtevek vrne predmete, spretnosti, dosežke, trofeje, koče, opreme, misije in statistiko, ne pa denarnice. En zahtevek na račun.</value></data>
-  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Igralce z več kot 500 HunterScore najpogosteje najdemo. Profila pod 500 verjetno ni v arhivu, in takrat začnete kot nov lovec. Če imate še zip varnostne kopije, narejen z orodjem za varnostno kopiranje, ga naložite na istem mestu: operater ga preveri ročno.</value></data>
+  <data name="Help.Faq.Old.Text" xml:space="preserve"><value>Prijavi se z računom Steam, s katerim igraš. Ob prvi prijavi izberi »{0}«; pozneje odpri {2}, nato {1} in izberi »{3}«. Vnesi svoje staro ime lovca in ga poišči. Zahtevek vrne predmete, spretnosti, dosežke, trofeje, koče, opreme, misije in statistiko, ne pa denarnice. En zahtevek na račun.</value></data>
+  <data name="Help.Faq.Old.Low" xml:space="preserve"><value>Igralce z več kot 500 HunterScore najpogosteje najdemo. Profila pod 500 verjetno ni v arhivu, in takrat začneš kot nov lovec. Če imaš še zip varnostne kopije, narejen z orodjem za varnostno kopiranje, ga naloži na istem mestu: operater ga preveri ročno.</value></data>
   <data name="Help.Faq.Net.Title" xml:space="preserve"><value>Slike ostanejo prazne ali pa se igra ne poveže</value></data>
-  <data name="Help.Faq.Net.Text" xml:space="preserve"><value>Pri nekaterih ponudnikih interneta večji odgovori strežnika ne pridejo do vas: zaganjalnik namesto slik pokaže prazna označena polja ali pa igra obstane na črnem zaslonu. Najprej znova zaženite zaganjalnik. Če ne pomaga, je igralcem pomagal VPN, kot je Cloudflare WARP. Nato nam na Discordu povejte, iz katere države ste in kdo je vaš ponudnik, da lahko stvar raziščemo.</value></data>
+  <data name="Help.Faq.Net.Text" xml:space="preserve"><value>Pri nekaterih ponudnikih interneta večji odgovori strežnika ne pridejo do tebe: zaganjalnik namesto slik pokaže prazna označena polja ali pa igra obstane na črnem zaslonu. Najprej znova zaženi zaganjalnik. Če ne pomaga, je igralcem pomagal VPN, kot je Cloudflare WARP. Nato nam na Discordu povej, iz katere države si in kdo je tvoj ponudnik, da lahko stvar raziščemo.</value></data>
   <data name="Help.Faq.Logs.Title" xml:space="preserve"><value>Kje so dnevniki?</value></data>
-  <data name="Help.Faq.Logs.Text" xml:space="preserve"><value>Dnevnik zaganjalnika je %APPDATA%\hunter-resurgence\launcher.log (prilepite ga v naslovno vrstico Raziskovalca; starejši del je launcher.1.log). Dnevniki igre so v mapi igre: odprite {1}, nato {0}. Oba sta v poročilu o težavi.</value></data>
+  <data name="Help.Faq.Logs.Text" xml:space="preserve"><value>Dnevnik zaganjalnika je %APPDATA%\hunter-resurgence\launcher.log (prilepi ga v naslovno vrstico Raziskovalca; starejši del je launcher.1.log). Dnevniki igre so v mapi igre: odpri {1}, nato {0}. Oba sta v poročilu o težavi.</value></data>
   <data name="Referral.Title" xml:space="preserve"><value>Povabi prijatelje</value></data>
   <data name="Referral.Code" xml:space="preserve"><value>Tvoja koda za priporočilo</value></data>
   <data name="Referral.Copy" xml:space="preserve"><value>Kopiraj</value></data>
@@ -2027,28 +2027,28 @@
   <data name="GM.TabBait" xml:space="preserve"><value>Mesta za vabo</value></data>
   <data name="GM.LodgeTitle" xml:space="preserve"><value>Izbira lovske koče s trofejami</value></data>
   <data name="GM.BaitTitle" xml:space="preserve"><value>Upravljanje mest za vabo</value></data>
-  <data name="GM.NoLodges" xml:space="preserve"><value>Trenutno nimate nobene koče.</value></data>
+  <data name="GM.NoLodges" xml:space="preserve"><value>Trenutno nimaš nobene koče.</value></data>
   <data name="GM.Lock" xml:space="preserve"><value>Zakleni</value></data>
   <data name="GM.Unlock" xml:space="preserve"><value>Odkleni</value></data>
   <data name="GM.Rename" xml:space="preserve"><value>Preimenuj</value></data>
   <data name="GM.Save" xml:space="preserve"><value>Shrani</value></data>
-  <data name="GM.SaveFailed" xml:space="preserve"><value>Spremembe ni bilo mogoče shraniti. Poskusite znova.</value></data>
-  <data name="GM.NoFeeders" xml:space="preserve"><value>Trenutno nimate nobene krmilnice v svetu</value></data>
+  <data name="GM.SaveFailed" xml:space="preserve"><value>Spremembe ni bilo mogoče shraniti. Poskusi znova.</value></data>
+  <data name="GM.NoFeeders" xml:space="preserve"><value>Trenutno nimaš nobene krmilnice v svetu</value></data>
   <data name="GM.FillTo" xml:space="preserve"><value>Napolni krmilnico do:</value></data>
-  <data name="GM.Packs" xml:space="preserve"><value>V inventarju imate še {0} polnitev krmilnic (polnitev plača samo storitev, ne vabe)</value></data>
+  <data name="GM.Packs" xml:space="preserve"><value>V inventarju imaš še {0} polnitev krmilnic (polnitev plača samo storitev, ne vabe)</value></data>
   <data name="GM.Refill" xml:space="preserve"><value>Napolni</value></data>
   <data name="GM.RefillEm" xml:space="preserve"><value>Napolni za {0} em$</value></data>
   <data name="GM.RefillGm" xml:space="preserve"><value>Napolni za {0} gm$</value></data>
   <data name="GM.RefillBuy" xml:space="preserve"><value>Napolni +{0} (kupi {1} {2} za {3} gm$)</value></data>
   <data name="GM.RefillEmBuy" xml:space="preserve"><value>Napolni za {0} em$ +{1} (kupi {2} {3} za {4} em$)</value></data>
   <data name="GM.RefillGmBuy" xml:space="preserve"><value>Napolni za {0} gm$ +{1} (kupi {2} {3} za {4} gm$)</value></data>
-  <data name="GM.RefillFailed" xml:space="preserve"><value>Krmilnice ni bilo mogoče napolniti. Poskusite znova.</value></data>
+  <data name="GM.RefillFailed" xml:space="preserve"><value>Krmilnice ni bilo mogoče napolniti. Poskusi znova.</value></data>
   <data name="GM.Status.active" xml:space="preserve"><value>Aktivna</value></data>
   <data name="GM.Status.inactive" xml:space="preserve"><value>Neaktivna</value></data>
   <data name="GM.Status.penalty" xml:space="preserve"><value>Kazen</value></data>
   <data name="GM.EmptyOn" xml:space="preserve"><value>Krmilnica bo prazna {0}</value></data>
-  <data name="GM.Full" xml:space="preserve"><value>Vaša krmilnica je polna</value></data>
-  <data name="GM.AtLimit" xml:space="preserve"><value>Že vsebuje {0}; povečajte "{1}".</value></data>
+  <data name="GM.Full" xml:space="preserve"><value>Tvoja krmilnica je polna</value></data>
+  <data name="GM.AtLimit" xml:space="preserve"><value>Že vsebuje {0}; povečaj "{1}".</value></data>
   <data name="GM.ActiveFrom" xml:space="preserve"><value>Aktivna od {0}</value></data>
   <data name="GM.Bait" xml:space="preserve"><value>Vaba</value></data>
   <data name="GM.Status" xml:space="preserve"><value>Stanje</value></data>
@@ -2284,7 +2284,7 @@
   <data name="MI.KeyNext" xml:space="preserve"><value>Trenutna misija</value></data>
   <data name="MI.Agenda" xml:space="preserve"><value>Agenda</value></data>
   <data name="MI.AgendaTotal" xml:space="preserve"><value>Skupaj: {0} gm$</value></data>
-  <data name="MI.AgendaNone" xml:space="preserve"><value>Nobena od misij, ki jih opravljate, ni v tem rezervatu.</value></data>
+  <data name="MI.AgendaNone" xml:space="preserve"><value>Nobena od misij, ki jih opravljaš, ni v tem rezervatu.</value></data>
   <data name="MI.Hide" xml:space="preserve"><value>Skrij ta paket</value></data>
   <data name="MI.Hidden" xml:space="preserve"><value>Skriti paketi: {0}</value></data>
   <data name="MI.UnhideAll" xml:space="preserve"><value>Pokaži vse pakete</value></data>
@@ -2297,11 +2297,11 @@
   <data name="MI.Error" xml:space="preserve"><value>Predmetov misij ni bilo mogoče naložiti.</value></data>
   <data name="MI.Needs" xml:space="preserve"><value>Zahteva:</value></data>
   <data name="MI.GuideTitle" xml:space="preserve"><value>Navodila</value></data>
-  <data name="MI.Guide.1" xml:space="preserve"><value>Ta stran prikazuje predmete iz trgovine, ki jih zahtevajo redne misije, in koliko prinese vsak nakup, po misijah in cenah tega strežnika. Predmeti, ki jih imate, so že všteti; kliknite predmet, da ga štejete za kupljenega in vidite, kaj odklene.</value></data>
-  <data name="MI.Guide.2" xml:space="preserve"><value>Z miško se premaknite na predmet, da zasvetijo misije, ki ga uporabljajo. »Uporabe« je njihovo število. »Zaslužek« so gm$ misij, ki jih predmet zdaj sam pripravi, vključno s poznejšimi misijami paketa, ki jih je blokiral; utripa, ko je večji od cene.</value></data>
+  <data name="MI.Guide.1" xml:space="preserve"><value>Ta stran prikazuje predmete iz trgovine, ki jih zahtevajo redne misije, in koliko prinese vsak nakup, po misijah in cenah tega strežnika. Predmeti, ki jih imaš, so že všteti; klikni predmet, da ga šteješ za kupljenega in vidiš, kaj odklene.</value></data>
+  <data name="MI.Guide.2" xml:space="preserve"><value>Z miško se premakni na predmet, da zasvetijo misije, ki ga uporabljajo. »Uporabe« je njihovo število. »Zaslužek« so gm$ misij, ki jih predmet zdaj sam pripravi, vključno s poznejšimi misijami paketa, ki jih je blokiral; utripa, ko je večji od cene.</value></data>
   <data name="MI.Guide.3" xml:space="preserve"><value>Predmeti z zvezdico (*) niso nujni: uporabni so za nekatere misije, vendar je vse misije mogoče opraviti brez njih.</value></data>
-  <data name="MI.Guide.4" xml:space="preserve"><value>Vsako polje je misija z nagrado v gm$, v vrstnem redu njenega paketa. Premaknite se nanj ali kliknite, da vidite njene naloge in potrebne predmete. Opravljena misija je zatemnjena; tista, ki jo opravljate, je v vsakem paketu podčrtana.</value></data>
-  <data name="MI.Guide.5" xml:space="preserve"><value>Z miško se premaknite na ime paketa, da vidite njegove skupne gm$ in ga skrijete; skriti paketi se ne štejejo. Kliknite ime, da izberete vse predmete, ki jih paket zagotovo potrebuje; zahteve tipa »ta predmet ali oni« so prepuščene vam.</value></data>
+  <data name="MI.Guide.4" xml:space="preserve"><value>Vsako polje je misija z nagrado v gm$, v vrstnem redu njenega paketa. Premakni se nanj ali klikni, da vidiš njene naloge in potrebne predmete. Opravljena misija je zatemnjena; tista, ki jo opravljaš, je v vsakem paketu podčrtana.</value></data>
+  <data name="MI.Guide.5" xml:space="preserve"><value>Z miško se premakni na ime paketa, da vidiš njegove skupne gm$ in ga skriješ; skriti paketi se ne štejejo. Klikni ime, da izbereš vse predmete, ki jih paket zagotovo potrebuje; zahteve tipa »ta predmet ali oni« so prepuščene tebi.</value></data>
   <data name="MI.Guide.6" xml:space="preserve"><value>Misija, ki zahteva samo razred orožja (na primer katero koli sačmarico), ne navaja predmeta in je prikazana kot pripravljena.</value></data>
   <data name="MA.Normal" xml:space="preserve"><value>Običajne živali</value></data>
   <data name="MA.Event" xml:space="preserve"><value>Med dogodkom {0}</value></data>
@@ -2312,19 +2312,19 @@
   <data name="MA.PermittedOn" xml:space="preserve"><value>Dovoljeno za:</value></data>
   <data name="MA.None" xml:space="preserve"><value>nobeno</value></data>
   <data name="MA.Guide.1" xml:space="preserve"><value>Strelivo, ki ga strežnik dovoli na posamezni živali, in rezervati, v katerih posamezna žival živi. Ulov z drugim strelivom se ne šteje.</value></data>
-  <data name="MA.Guide.2" xml:space="preserve"><value>Premaknite se na rezervat, da obrobite njegove živali. Kliknite, da zatemnite druge živali.</value></data>
-  <data name="MA.Guide.3" xml:space="preserve"><value>Premaknite se na žival, da vidite njene rezervate in dovoljeno strelivo; živali z enakim dovoljenim strelivom so obrobljene. Kliknite, da poudarite njene rezervate in strelivo.</value></data>
-  <data name="MA.Guide.4" xml:space="preserve"><value>Premaknite se na strelivo, da vidite živali, na katerih je dovoljeno; strelivo, dovoljeno na istih živalih, je obrobljeno. Kliknite, da jih poudarite.</value></data>
+  <data name="MA.Guide.2" xml:space="preserve"><value>Premakni se na rezervat, da obrobiš njegove živali. Klikni, da zatemniš druge živali.</value></data>
+  <data name="MA.Guide.3" xml:space="preserve"><value>Premakni se na žival, da vidiš njene rezervate in dovoljeno strelivo; živali z enakim dovoljenim strelivom so obrobljene. Klikni, da poudariš njene rezervate in strelivo.</value></data>
+  <data name="MA.Guide.4" xml:space="preserve"><value>Premakni se na strelivo, da vidiš živali, na katerih je dovoljeno; strelivo, dovoljeno na istih živalih, je obrobljeno. Klikni, da jih poudariš.</value></data>
   <data name="MI.Active" xml:space="preserve"><value>Aktivna</value></data>
   <data name="MI.NotActive" xml:space="preserve"><value>Ni aktivirana</value></data>
   <data name="MI.Locked" xml:space="preserve"><value>Zaklenjena</value></data>
-  <data name="MI.LockedBy" xml:space="preserve"><value>Najprej dokončajte: {0}</value></data>
+  <data name="MI.LockedBy" xml:space="preserve"><value>Najprej dokončaj: {0}</value></data>
   <data name="MI.KeyActive" xml:space="preserve"><value>Aktivna (vrstica: opravljene naloge)</value></data>
   <data name="MI.KeyAvail" xml:space="preserve"><value>Ni aktivirana</value></data>
   <data name="MI.Progress" xml:space="preserve"><value>Opravljenih nalog: {0} od {1}</value></data>
   <data name="MI.NextIn" xml:space="preserve"><value>Naslednja naloga: {0}</value></data>
   <data name="MI.Anywhere" xml:space="preserve"><value>kjer koli</value></data>
-  <data name="MI.AgendaAll" xml:space="preserve"><value>Nimate aktivne misije.</value></data>
+  <data name="MI.AgendaAll" xml:space="preserve"><value>Nimaš aktivne misije.</value></data>
   <data name="MI.CollapseAll" xml:space="preserve"><value>Strni vse</value></data>
   <data name="MI.ExpandAll" xml:space="preserve"><value>Razširi vse</value></data>
   <data name="MI.AgendaWindow" xml:space="preserve"><value>Odpri na lastni strani</value></data>
@@ -2333,33 +2333,33 @@
   <data name="MI.NextMission" xml:space="preserve"><value>Naslednja misija</value></data>
   <data name="MI.Needed" xml:space="preserve"><value>Potrebno v tem rezervatu</value></data>
   <data name="MI.NeededAny" xml:space="preserve"><value>Potrebno za te misije</value></data>
-  <data name="MI.Live" xml:space="preserve"><value>Vaši predmeti in napredek misij se posodabljajo, dokler je stran odprta.</value></data>
+  <data name="MI.Live" xml:space="preserve"><value>Tvoji predmeti in napredek misij se posodabljajo, dokler je stran odprta.</value></data>
   <data name="MI.BestNext" xml:space="preserve"><value>Najboljši naslednji nakup: {0} (zasluži {1} gm$, stane {2} gm$)</value></data>
   <data name="Legacy.Title" xml:space="preserve"><value>Odstrani staro nastavitev povezave</value></data>
   <data name="LegacyNotice.Title" xml:space="preserve"><value>Odstranjevanje stare nastavitve povezave</value></data>
-  <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcher stare nastavitve povezave ne potrebuje več (vrstic v datoteki hosts sistema Windows in potrdila »Hunter Resurgence local CA«). Zdaj jih odstrani. Če vas Windows prosi za potrditev, izberite Da.</value></data>
+  <data name="LegacyNotice.Text" xml:space="preserve"><value>Launcher stare nastavitve povezave ne potrebuje več (vrstic v datoteki hosts sistema Windows in potrdila »Hunter Resurgence local CA«). Zdaj jih odstrani. Če te Windows prosi za potrditev, izberi Da.</value></data>
   <data name="Legacy.Intro" xml:space="preserve"><value>Igra se zdaj neposredno povezuje s strežnikom skupnosti, zato stara nastavitev povezave na tem računalniku ni več potrebna. Odstranitev pobriše:</value></data>
   <data name="Legacy.Hosts" xml:space="preserve"><value>imena strežnikov igre v datoteki hosts sistema Windows</value></data>
-  <data name="Legacy.Ca" xml:space="preserve"><value>overitelja potrdil Hunter Resurgence local CA z vašega seznama zaupanja v sistemu Windows</value></data>
+  <data name="Legacy.Ca" xml:space="preserve"><value>overitelja potrdil Hunter Resurgence local CA s tvojega seznama zaupanja v sistemu Windows</value></data>
   <data name="Legacy.Leaf" xml:space="preserve"><value>njegovo potrdilo in ključ ({0})</value></data>
-  <data name="Legacy.AskHosts" xml:space="preserve"><value>Windows bo zahteval skrbniško dovoljenje za urejanje datoteke hosts: izberite Da.</value></data>
-  <data name="Legacy.AskCa" xml:space="preserve"><value>Windows vas bo prosil, da potrdite brisanje potrdila: izberite Da.</value></data>
+  <data name="Legacy.AskHosts" xml:space="preserve"><value>Windows bo zahteval skrbniško dovoljenje za urejanje datoteke hosts: izberi Da.</value></data>
+  <data name="Legacy.AskCa" xml:space="preserve"><value>Windows te bo prosil, da potrdiš brisanje potrdila: izberi Da.</value></data>
   <data name="Legacy.Remove" xml:space="preserve"><value>Odstrani zdaj</value></data>
   <data name="Legacy.Done" xml:space="preserve"><value>Stara nastavitev povezave je odstranjena.</value></data>
-  <data name="Legacy.Refused" xml:space="preserve"><value>Ni odstranjeno (okno sistema Windows je bilo zavrnjeno): {0}. Ne počne več ničesar: igra teh imen ne uporablja več, overitelj potrdil pa ne more ničesar podpisati (njegov ključ je bil ob nastanku uničen) in velja le za stara imena strežnikov igre. Pozneje ga lahko odstranite v Nastavitvah.</value></data>
-  <data name="Launch.NoDirect" xml:space="preserve"><value>Strežnik skupnosti še ni pripravljen za ta launcher, zato se igra ne more zagnati. Poskusite znova pozneje.</value></data>
-  <data name="Launch.TooOld" xml:space="preserve"><value>Vaš launcher je prestar: prenesite novega.</value></data>
+  <data name="Legacy.Refused" xml:space="preserve"><value>Ni odstranjeno (okno sistema Windows je bilo zavrnjeno): {0}. Ne počne več ničesar: igra teh imen ne uporablja več, overitelj potrdil pa ne more ničesar podpisati (njegov ključ je bil ob nastanku uničen) in velja le za stara imena strežnikov igre. Pozneje ga lahko odstraniš v Nastavitvah.</value></data>
+  <data name="Launch.NoDirect" xml:space="preserve"><value>Strežnik skupnosti še ni pripravljen za ta launcher, zato se igra ne more zagnati. Poskusi znova pozneje.</value></data>
+  <data name="Launch.TooOld" xml:space="preserve"><value>Tvoj launcher je prestar: prenesi novega.</value></data>
   <data name="Update.Checking" xml:space="preserve"><value>Iskanje novejšega zaganjalnika…</value></data>
   <data name="Update.Progress" xml:space="preserve"><value>Posodabljanje zaganjalnika… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Novi zaganjalnik je prenesen.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Znova zaženi zdaj</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zaprite jo in znova pritisnite Igraj.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zapri jo in znova pritisni Igraj.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Zaganjalnik ni mogel preveriti posodobitve: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Novejši zaganjalnik še ni bil najden.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik ne more posodobiti. Zaprite jo in znova pritisnite Igraj.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik ne more posodobiti. Zapri jo in znova pritisni Igraj.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Posodobitve zaganjalnika ni bilo mogoče prenesti: {0}</value></data>
-  <data name="Update.RestartBlocked" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik zdaj ne more znova zagnati. Zaprite jo in znova pritisnite Znova zaženi zdaj.</value></data>
-  <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopija igre ni podprta: njena izvršljiva datoteka ni tista, ki jo launcher pozna. Preverite datoteke igre v Steamu in jo znova zaženite.</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik zdaj ne more znova zagnati. Zapri jo in znova pritisni Znova zaženi zdaj.</value></data>
+  <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopija igre ni podprta: njena izvršljiva datoteka ni tista, ki jo launcher pozna. Preveri datoteke igre v Steamu in jo znova zaženi.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Igra se ni mogla povezati s strežnikom skupnosti, čeprav strežnik launcherju odgovarja.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>NAGRADE</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Nagrade</value></data>
@@ -2406,7 +2406,7 @@
   <data name="Card.Pad" xml:space="preserve"><value>Notranji odmik</value></data>
   <data name="Card.Radius" xml:space="preserve"><value>Zaobljeni vogali</value></data>
   <data name="Card.Shadow" xml:space="preserve"><value>Senca besedila</value></data>
-  <data name="Card.Drag" xml:space="preserve"><value>Kartico povlecite po sliki ali jo premikajte s smernimi tipkami.</value></data>
+  <data name="Card.Drag" xml:space="preserve"><value>Kartico povleci po sliki ali jo premikaj s smernimi tipkami.</value></data>
   <data name="Card.Failed" xml:space="preserve"><value>Kartice ni bilo mogoče shraniti ali prenesti. Poskusi znova.</value></data>
   <data name="Events.AllChances" xml:space="preserve"><value>Vse možnosti</value></data>
   <data name="Events.AllComps" xml:space="preserve"><value>Vseh {0} tekmovanj</value></data>
