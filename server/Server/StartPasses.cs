@@ -27,10 +27,10 @@ public static class StartPasses
     /// <summary>The build id of the server's assembly: any change of the server's code changes it (a deterministic build keeps it for the same source), so a release that touches the code that judges runs the passes again and nobody has to remember to say so.</summary>
     public static string Build => typeof(StartPasses).Assembly.ManifestModule.ModuleVersionId.ToString("N");
 
-    /// <summary>Everything the passes read: the build of the server, the schema, the operator's rules file, the facts file, the catalogue and the achievement definitions, the settings, and how
+    /// <summary>Everything the passes read: the build of the server, the schema, the operator's rules file and shapes file, the facts file, the catalogue and the achievement definitions, the settings, and how
     /// every objective of the catalogue is read in words (the `coverage --rules` report: the reader, the weapons an objective accepts, the overrides). `build`: another build id (a test's). It takes a second or two: call it after the server listens.</summary>
-    public static string Stamp(State state, string? rulesFile, string settings, string? build = null) =>
-        $"{Store.Version}|{HashFile(rulesFile)}|{HashFile(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"))}|{Hash(state.CatalogueText())}|{Hash(string.Join('\n', state.MissionCoverage(rules: true)))}|{Hash(settings)}|{build ?? Build}";
+    public static string Stamp(State state, string? rulesFile, string settings, string? build = null, string? areasFile = null) =>
+        $"{Store.Version}|{HashFile(rulesFile)}|{HashFile(areasFile)}|{HashFile(Path.Combine(AppContext.BaseDirectory, "facts", "facts.json"))}|{Hash(state.CatalogueText())}|{Hash(string.Join('\n', state.MissionCoverage(rules: true)))}|{Hash(settings)}|{build ?? Build}";
 
     /// <summary>Did the last start's passes run to the end with this stamp?</summary>
     public static bool Done(string dataDir, string stamp) =>
@@ -39,7 +39,7 @@ public static class StartPasses
     /// <summary>The start's decision and the passes (`cfg`: the settings): skipped when the stamp is the one the last complete run left, else <see cref="Run"/>. Returns whether they ran.</summary>
     public static bool RunIfChanged(State state, string dataDir, JsonObject cfg)
     {
-        var stamp = Stamp(state, Replay.DataPath(cfg, State.MissionRulesFile), Settings(cfg));
+        var stamp = Stamp(state, Replay.DataPath(cfg, State.MissionRulesFile), Settings(cfg), areasFile: Replay.DataPath(cfg, State.MissionAreasFile));
         if (Done(dataDir, stamp))
         {
             Console.WriteLine("start passes: nothing they read changed since the last start, skipped");

@@ -213,12 +213,20 @@ public sealed partial class State
     }
 
     /// <summary>Was the player in the place `name` at the event `eventId` (a harvest: at its killing hit, the last hit on its animal `individual`)? The game sends an event 101 when the player
-    /// enters a place it names (`location_name`, `direction` enter) or leaves it; the latest one of that place in the hunt before decides.</summary>
-    static bool InPlace(Db con, string name, JsonNode? individual, long eventId, bool shot)
+    /// enters a place it names (`location_name`, `direction` enter) or leaves it; the latest one of that place in the hunt before decides. For some places it never sends an enter (#2122): with none
+    /// in the hunt before the event, the player's position at the event (a harvest: at its killing hit) decides, when the operator's `mission_areas.json` has the place's shape. An enter that comes
+    /// later is not looked at, so a stored event is judged the same at the heartbeat and at every later check.</summary>
+    bool InPlace(Db con, string name, JsonNode? individual, long eventId, bool shot)
     {
         var at = shot ? con.Scalar("SELECT MAX(id) FROM events WHERE account_id = $a AND event = 1 AND individual = ?1 AND id < ?2 AND id > " + AnimalFrom, individual, eventId) as long? : null;
-        return con.Scalar("SELECT json_extract(body, '$.direction') FROM events WHERE account_id = $a AND event = 101 AND id < ?1 AND id > " + HuntFrom
-            + " AND json_extract(body, '$.location_name') = ?3 ORDER BY id DESC LIMIT 1", at ?? eventId, eventId, name) as string == "enter";
+        const string Told = " FROM events WHERE account_id = $a AND event = 101 AND id < ?1 AND id > " + HuntFrom + " AND json_extract(body, '$.location_name') = ?3";
+        if (con.Scalar("SELECT json_extract(body, '$.direction')" + Told + " ORDER BY id DESC LIMIT 1", at ?? eventId, eventId, name) as string == "enter")
+            return true;
+        if (!missionAreas.TryGetValue(name, out var shapes) || shot && at is null  // a harvest with no hit has no killing hit to stand at
+            || con.Scalar("SELECT 1" + Told + " AND json_extract(body, '$.direction') = 'enter' LIMIT 1", at ?? eventId, eventId, name) is not null)  // the game tells of this place: the player had left it
+            return false;
+        var e = Parse(con.Scalar("SELECT body FROM events WHERE account_id = $a AND id = ?1", at ?? eventId)!);
+        return NumOf(e, "player_x") is { } x && NumOf(e, "player_z") is { } z && shapes.Any(holds => holds(x, NumOf(e, "player_y"), z));
     }
 
     // the event id after which the events of the animal `?1` of the event `?2` are: the later of its spawn (the latest event 7 before) and the first event of its hunt

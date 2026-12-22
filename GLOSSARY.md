@@ -388,6 +388,9 @@ _Avoid_: unsupported
 **Overridden rule**:
 The rule of one objective that the operator states in `mission_rules.json`, in the words `coverage --rules` prints, instead of the server's reading of its title; it is judged like any other rule.
 
+**Mission area**:
+A place the game names that a mission asks the player to be in ("east of the lodge"). The game tells when the player enters most of them; for the others the operator's `mission_areas.json` gives the shape, and the player's position at the killing hit decides.
+
 **Named animal**:
 An animal a mission objective names ("Old Mossback" at a place), which the game does not mark. With `spawn_named_animals` the community server places it with the hunt's start and only that animal meets the objective; without the setting, any animal of its species near the place does.
 

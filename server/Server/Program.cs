@@ -1622,6 +1622,8 @@ async Task Serve()
     }
     if (state?.OverriddenObjectives is > 0 and var overrides)
         Console.WriteLine($"missions: {overrides} objective rules from {State.MissionRulesFile}");
+    if (state?.MissionAreas is > 0 and var areas)
+        Console.WriteLine($"missions: {areas} shapes from {State.MissionAreasFile}");
     if (state?.FinishAllMissions is { Length: > 0 } finishAll)
         Console.WriteLine($"missions: finish_all on {string.Join(", ", finishAll)}");
     if (state is not null && (bool?)settings.Cfg["offline_mode"] == false)  // a community server

@@ -266,6 +266,7 @@ public static class Replay
         var (challengesFile, challengesJson) = DataFile<JsonArray>(cfg, "challenges.json", log, "there are no challenges");
         // the operator's rules of single objectives: read only with the catalogue, whose missions they name
         var missionRules = catalogue is not null ? DataPath(cfg, State.MissionRulesFile) : null;
+        var missionAreas = catalogue is not null ? DataPath(cfg, State.MissionAreasFile) : null;
         var sample = System.IO.Path.Combine(S(cfg, "install_dir"), "game", "json_inventory.json");  // item definitions update 10 sends
         // populations and permitted ammo per reserve: the facts file's
         var ethical = JsonNode.Parse(connect)!["ethical"] as JsonArray ?? [];
@@ -282,7 +283,8 @@ public static class Replay
             avatars: avatarsJson as JsonArray,
             challenges: challengesJson as JsonArray,
             seasonal: SeasonalEvent.Parse(cfg["event"]), missionRules: File.Exists(missionRules) ? State.ReadMissionRules(missionRules) : null,
-            spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate)
+            spawnNamedAnimals: (bool?)cfg["spawn_named_animals"] ?? false, writeNamedAnimals: !readOnly, upkeep: upkeep, recount: recount, migrate: migrate,
+            missionAreas: File.Exists(missionAreas) ? State.ReadMissionAreas(missionAreas) : null)
         {
             CatalogueFile = catalogue, AvatarsFile = avatarsFile, ChallengesFile = challengesFile, Photos = PhotoStores.Open(cfg, workDir),
             Texts = cfg["mission_texts_dir"] is JsonValue texts ? MissionTexts.Load((string)texts!, log) : MissionTexts.None,
@@ -293,6 +295,7 @@ public static class Replay
             RenameCooldownDays = (int?)cfg["rename_cooldown_days"] ?? State.DefaultRenameCooldownDays, ReadRefusePerDay = (int?)cfg["read_refuse_per_day"] ?? 0
         };
         Configure(state, cfg);
+        if (state.JudgesPlaces && !File.Exists(missionAreas)) log?.WriteLine($"{State.MissionAreasFile}: WARNING not found in data_dir, a \"place\" condition is met only where the game says the player entered");
         if (cfg["session_rules"] is JsonObject sessionRules) state.Guard.Modes = SessionRules.Of(sessionRules);
         if (cfg["harvest_checks"] is JsonObject harvestChecks) state.HarvestRules = new(harvestChecks);
         if (cfg["write_limits"] is JsonObject writeLimits) state.WriteLimits = writeLimits;
