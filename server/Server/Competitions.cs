@@ -32,7 +32,7 @@ public sealed record Competition(long Id, string Name, long From, long Until, Co
     public HashSet<long>? Included { get; init; }
     public HashSet<long> Excluded { get; init; } = [];
 
-    static readonly Regex TrophyName = new("^[a-z0-9_]{1,64}$", RegexOptions.CultureInvariant);
+    internal static readonly Regex TrophyName = new("^[a-z0-9_]{1,64}$", RegexOptions.CultureInvariant);
 
     /// <summary>`competitions` of settings.json: none for null; InvalidDataException says what is wrong, naming the competition.</summary>
     public static Competition[] Parse(JsonNode? node)

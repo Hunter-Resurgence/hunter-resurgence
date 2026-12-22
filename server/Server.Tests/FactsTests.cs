@@ -47,6 +47,13 @@ public class FactsTests
         Assert.Contains(message, e.Message);
     }
 
+    [Theory]
+    [InlineData("5")]
+    [InlineData("\"\"")]
+    [InlineData("\"christmas-2026-mission\"")]
+    public void AMissionTrophyPictureNameTheRouteCannotAnswerIsRefusedAtLoad(string image) =>
+        Assert.Contains("events.ev.mission_trophy_image", Assert.Throws<InvalidDataException>(() => Facts.Parse(Rule.Replace("\"creatures\": [2]", $"\"creatures\": [2], \"mission_trophy_image\": {image}"))).Message);
+
     // a skull never gets an accessory model (the game would look up features no type has and crash): the model's own species instead; a reindeer coat's clone model stays
     [Theory]
     [InlineData(18, 90, 62, 1062)]   // Clarice's collar model 1062
