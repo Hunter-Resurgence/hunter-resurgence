@@ -693,6 +693,7 @@
   <data name="Mis.Description" xml:space="preserve"><value>Description</value></data>
   <data name="Mis.Objectives" xml:space="preserve"><value>Objectives</value></data>
   <data name="Mis.WeaponsCount" xml:space="preserve"><value>Weapons that count:</value></data>
+  <data name="Mis.Placed" xml:space="preserve"><value>The animal for this mission is in {0}. It appears when a hunt starts there while the mission is active.</value></data>
   <data name="Mis.LockedBy" xml:space="preserve"><value>You need to complete the following missions to unlock {0}:</value></data>
   <data name="Mis.Reserves" xml:space="preserve"><value>Reserves</value></data>
   <data name="Mis.Rewards" xml:space="preserve"><value>Rewards</value></data>
