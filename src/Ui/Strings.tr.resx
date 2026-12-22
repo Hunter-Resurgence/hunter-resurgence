@@ -704,13 +704,13 @@
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Sahip olduğunuz: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Sürdürülecek bir şey yok</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ETKİNLEŞTİR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Seriniz bozuldu. Yeni bir seri başlatmak için ETKİNLEŞTİR düğmesine basın ya da son serinize devam etmek için Seriyi Sürdür öğesini SATIN ALIN/KULLANIN.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>Seriniz bozuldu. Yeni bir seri başlatmak için ETKİNLEŞTİR düğmesine basın ya da son serinize devam etmek için Seriyi Sürdür öğesinde SATIN AL/KULLAN düğmesine basın.</value></data>
   <data name="Mis.BrokenNote" xml:space="preserve"><value>* Günlük Görevler, bir seriyi etkinleştirmeyi veya sürdürmeyi seçene kadar etkin olmaz.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Etkinleştirme tamamlandı!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Hizmetin keyfini çıkarın!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Tümünü etkinleştir</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>SATIN AL</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USE</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>KULLAN</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Etkinleştirmeyi onayla</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Yeni kullanılabilir görevleri otomatik olarak etkinleştir</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Yalnızca favori görevleri otomatik olarak etkinleştir</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Başlatıcı güncelleniyor… %{0}</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Yeni başlatıcı indirildi.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Şimdi yeniden başlat</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Oyunun bir kopyası çalışıyor ({0}), bu yüzden başlatıcı güncellenemiyor. Onu kapatın, ardından Oyna'ya tekrar basın.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Oyunun bir kopyası çalışıyor ({0}), bu yüzden başlatıcı güncellenemiyor. Onu kapatın, ardından Oyunu Başlat düğmesine tekrar basın.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Başlatıcı güncelleme denetimi yapamadı: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Henüz daha yeni bir başlatıcı bulunamadı.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Oyunun bir kopyası çalışıyor, bu yüzden başlatıcı güncellenemiyor. Onu kapatın, ardından Oyna'ya tekrar basın.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Oyunun bir kopyası çalışıyor, bu yüzden başlatıcı güncellenemiyor. Onu kapatın, ardından Oyunu Başlat düğmesine tekrar basın.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Başlatıcı güncellemesi indirilemedi: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Oyunun bir kopyası çalışıyor, bu yüzden başlatıcı şimdi yeniden başlatılamıyor. Onu kapatın, ardından Şimdi yeniden başlat'a tekrar basın.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Oyunun bu kopyası desteklenmiyor: program dosyası launcher'ın tanıdığı dosya değil. Steam'de oyunun dosyalarını doğrulayın, sonra yeniden başlatın.</value></data>

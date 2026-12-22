@@ -704,13 +704,13 @@
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Vous en avez : {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Rien à reprendre</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVER</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Votre série est brisée. Appuyez sur ACTIVER pour en commencer une nouvelle, ou ACHETEZ/UTILISEZ « Reprendre la série » pour poursuivre votre dernière série.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>Votre série est brisée. Appuyez sur ACTIVER pour en commencer une nouvelle, ou sur ACHETER/UTILISER (« Reprendre la série ») pour poursuivre votre dernière série.</value></data>
   <data name="Mis.BrokenNote" xml:space="preserve"><value>* Les missions quotidiennes resteront inactives tant que vous n’aurez pas choisi d’activer ou de reprendre une série.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>Activation terminée !</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>Bonne chasse !</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Tout activer</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>ACHETER</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USE</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>UTILISER</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Confirmer l’activation</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Activer automatiquement les nouvelles missions disponibles</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Activer automatiquement uniquement les missions favorites</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Mise à jour du launcher… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Le nouveau launcher est téléchargé.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Redémarrer maintenant</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Une copie du jeu est en cours d'exécution ({0}), le launcher ne peut donc pas se mettre à jour. Fermez-la, puis appuyez de nouveau sur Jouer.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Une copie du jeu est en cours d'exécution ({0}), le launcher ne peut donc pas se mettre à jour. Fermez-la, puis appuyez de nouveau sur Démarrer la partie.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Le launcher n'a pas pu vérifier s'il existe une mise à jour : {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Aucun launcher plus récent n'a été trouvé pour l'instant.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Une copie du jeu est en cours d'exécution, le launcher ne peut donc pas se mettre à jour. Fermez-la, puis appuyez de nouveau sur Jouer.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Une copie du jeu est en cours d'exécution, le launcher ne peut donc pas se mettre à jour. Fermez-la, puis appuyez de nouveau sur Démarrer la partie.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>La mise à jour du launcher n'a pas pu être téléchargée : {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Une copie du jeu est en cours d'exécution, le launcher ne peut donc pas redémarrer maintenant. Fermez-la, puis appuyez de nouveau sur Redémarrer maintenant.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Cette copie du jeu n’est pas prise en charge : son fichier exécutable n’est pas celui que le launcher connaît. Vérifiez les fichiers du jeu dans Steam, puis relancez.</value></data>

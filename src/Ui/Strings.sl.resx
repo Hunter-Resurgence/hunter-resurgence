@@ -710,7 +710,7 @@
   <data name="Mis.Enjoy" xml:space="preserve"><value>Lep lov!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktiviraj vse</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>KUPI</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USE</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>UPORABI</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Potrdi aktivacijo</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Samodejno aktiviraj nove razpoložljive misije</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Samodejno aktiviraj samo priljubljene misije</value></data>
@@ -956,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Kako kupim em$ kot darilo za prijatelja?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>V zavihku „Kupi em$“ tega okna obkljukaj polje „Kupi kot darilo“ in nato klikni gumb „KUPI“ pri znesku valute, ki ga želiš kupiti. Odprla se bo stran s povzetkom nakupa na spletni strani Steam. Klikni gumb „Authorize“. Odprla se bo potrditvena stran (hvala za nakup). Klikni svoje stanje em$ na vrhu zaslona (kjer piše „em$ XXXX“) in preglej svojo {0}zgodovino nakupov{1}. Zadnji vnos v zgodovini nakupov se mora glasiti „Kupljeno kot darilo. Koda darila:“, ki mu sledi koda darila. Kopiraj kodo in jo pošlji prijatelju, ki mu želiš podariti em$. Prijatelj mora nato kodo unovčiti, da se darilo em$ doda na njegovo stanje.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Kako unovčim kodo darila?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Klikni gumb „Unovči kodo za popust“ v zgornjem desnem kotu tega okna, vanj prilepi svojo kodo darila in klikni gumb „OK“. Prikazalo se bo potrditveno sporočilo, v katerem klikni gumb „Klikni tukaj za unovčitev darila“. Prikazalo se bo sporočilo, ki potrjuje, da je bilo darilo dodano na tvoj račun. Klikni OK in uživaj v darilu!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Klikni gumb „Unovči kodo za popust“ v zgornjem desnem kotu tega okna, vanj prilepi svojo kodo darila in klikni gumb „OK“. Prikazalo se bo potrditveno sporočilo, v katerem klikni gumb „Klikni tukaj, da unovčiš to darilo“. Prikazalo se bo sporočilo, ki potrjuje, da je bilo darilo dodano na tvoj račun. Klikni OK in uživaj v darilu!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Akcijska cena mi je ušla – ali lahko še vedno dobim popust?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Ko akcija ali popust poteče, znižane cene ne moremo več ponuditi.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Pravilnik o vračilih</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Posodabljanje zaganjalnika… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Novi zaganjalnik je prenesen.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Znova zaženi zdaj</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zapri jo in znova pritisni Igraj.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Kopija igre je zagnana ({0}), zato se zaganjalnik ne more posodobiti. Zapri jo in znova pritisni Zaženi igro.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Zaganjalnik ni mogel preveriti posodobitve: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Novejši zaganjalnik še ni bil najden.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik ne more posodobiti. Zapri jo in znova pritisni Igraj.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik ne more posodobiti. Zapri jo in znova pritisni Zaženi igro.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Posodobitve zaganjalnika ni bilo mogoče prenesti: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Kopija igre je zagnana, zato se zaganjalnik zdaj ne more znova zagnati. Zapri jo in znova pritisni Znova zaženi zdaj.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Ta kopija igre ni podprta: njena izvršljiva datoteka ni tista, ki jo launcher pozna. Preveri datoteke igre v Steamu in jo znova zaženi.</value></data>

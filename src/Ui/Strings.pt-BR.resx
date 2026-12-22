@@ -968,7 +968,7 @@
   <data name="Bank.SteamInternal" xml:space="preserve"><value>Erro interno da Steam, tente novamente mais tarde.</value></data>
   <data name="Bank.SteamError" xml:space="preserve"><value>Ocorreu um erro ao conectar com a Steam. Tente novamente.</value></data>
   <data name="Bank.Thanks" xml:space="preserve"><value>Obrigado por usar a loja, sua conta foi atualizada com o item comprado.</value></data>
-  <data name="Bank.ThanksClose" xml:space="preserve"><value>Clique em fechar no canto superior direito para voltar ao jogo.</value></data>
+  <data name="Bank.ThanksClose" xml:space="preserve"><value>Clique em Fechar no canto superior direito para voltar ao jogo.</value></data>
   <data name="Bank.Unavailable" xml:space="preserve"><value>Algo deu errado. Por favor, tente novamente. Se o erro persistir, fale com o suporte.</value></data>
   <data name="Bank.SteamThanks" xml:space="preserve"><value>Obrigado pela sua compra!</value></data>
   <data name="Bank.SteamDone" xml:space="preserve"><value>Sua compra de {0} pela Steam foi concluída e seus itens foram adicionados à sua conta.</value></data>
@@ -1876,7 +1876,7 @@
   <data name="Exit.MoveMods" xml:space="preserve"><value>Movê-los</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Colocar de volta</value></data>
   <data name="Mods.Verify" xml:space="preserve"><value>Verificar no Steam</value></data>
-  <data name="Mods.Moved" xml:space="preserve"><value>Movidos. Você pode colocá-los de volta em Configurações.</value></data>
+  <data name="Mods.Moved" xml:space="preserve"><value>Movidos. Você pode colocá-los de volta em Ajustes.</value></data>
   <data name="Mods.Restored" xml:space="preserve"><value>Os arquivos voltaram.</value></data>
   <data name="Mods.None" xml:space="preserve"><value>Nenhum arquivo de mod para mover.</value></data>
   <data name="Mods.Locked" xml:space="preserve"><value>{0} está em uso. Feche o programa que o usa e tente de novo.</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Atualizando o launcher… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>O novo launcher foi baixado.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Reiniciar agora</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Uma cópia do jogo está em execução ({0}), então o launcher não pode se atualizar. Feche-a e pressione Jogar novamente.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Uma cópia do jogo está em execução ({0}), então o launcher não pode se atualizar. Feche-a e pressione Iniciar Jogo novamente.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>O launcher não conseguiu verificar se há uma atualização: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Ainda não foi encontrado um launcher mais recente.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Uma cópia do jogo está em execução, então o launcher não pode se atualizar. Feche-a e pressione Jogar novamente.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Uma cópia do jogo está em execução, então o launcher não pode se atualizar. Feche-a e pressione Iniciar Jogo novamente.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Não foi possível baixar a atualização do launcher: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Uma cópia do jogo está em execução, então o launcher não pode reiniciar agora. Feche-a e pressione Reiniciar agora novamente.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Esta cópia do jogo não é compatível: o arquivo executável dela não é o que o launcher conhece. Verifique os arquivos do jogo no Steam e inicie de novo.</value></data>

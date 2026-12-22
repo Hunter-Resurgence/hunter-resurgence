@@ -704,13 +704,13 @@
   <data name="Mis.ResumeOwned" xml:space="preserve"><value>Tienes: {0}</value></data>
   <data name="Mis.ResumeNothing" xml:space="preserve"><value>Nada que reanudar</value></data>
   <data name="Mis.Activate" xml:space="preserve"><value>ACTIVAR</value></data>
-  <data name="Mis.Broken" xml:space="preserve"><value>Tu racha se ha roto. Pulsa ACTIVAR para empezar una nueva o COMPRA/USA Reanudar racha para continuar con tu última racha.</value></data>
+  <data name="Mis.Broken" xml:space="preserve"><value>Tu racha se ha roto. Pulsa ACTIVAR para empezar una nueva o COMPRAR/USAR Reanudar racha para continuar con tu última racha.</value></data>
   <data name="Mis.BrokenNote" xml:space="preserve"><value>* Las misiones diarias permanecerán inactivas hasta que decidas activar o reanudar una racha.</value></data>
   <data name="Mis.ActivationDone" xml:space="preserve"><value>¡Activación completada!</value></data>
   <data name="Mis.Enjoy" xml:space="preserve"><value>¡Disfruta del servicio!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activar todas</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>COMPRAR</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USO</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>USAR</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Confirmar activación</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Activar automáticamente las nuevas misiones disponibles</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Activar automáticamente solo las misiones favoritas</value></data>
@@ -832,8 +832,8 @@
   <data name="Store.Own" xml:space="preserve"><value>Tienes:</value></data>
   <data name="Store.Owned" xml:space="preserve"><value>En propiedad</value></data>
   <data name="Store.Expires" xml:space="preserve"><value>Expira:</value></data>
-  <data name="Store.LicenseUntil" xml:space="preserve"><value>Tiene una licencia válida hasta:</value></data>
-  <data name="Store.UnlimitedLicense" xml:space="preserve"><value>Usted tiene una licencia ilimitada</value></data>
+  <data name="Store.LicenseUntil" xml:space="preserve"><value>Tienes una licencia válida hasta:</value></data>
+  <data name="Store.UnlimitedLicense" xml:space="preserve"><value>Tienes una licencia ilimitada</value></data>
   <data name="Store.UnlimitedAmmo" xml:space="preserve"><value>Munición ilimitada</value></data>
   <data name="Store.UnlimitedFuel" xml:space="preserve"><value>Combustible ilimitado</value></data>
   <data name="Store.BundleOwn" xml:space="preserve"><value>Tienes {0} de {1} elementos: {2} em$ en lugar de {3} em$</value></data>
@@ -869,7 +869,7 @@
   <data name="Store.Ethical.No" xml:space="preserve"><value>No es ético usar {0} al cazar: {1}</value></data>
   <data name="Store.EventEthical" xml:space="preserve"><value>Permitido para los animales del evento</value></data>
   <data name="Store.CantBuy" xml:space="preserve"><value>No es posible comprar este objeto</value></data>
-  <data name="Store.AlreadyOwn" xml:space="preserve"><value>Usted ya tiene este elemento</value></data>
+  <data name="Store.AlreadyOwn" xml:space="preserve"><value>Ya tienes este elemento</value></data>
   <data name="Store.MaxOwn" xml:space="preserve"><value>No es posible comprar este paquete. Has alcanzado el límite de posesión de al menos uno de los objetos incluidos</value></data>
   <data name="Store.None" xml:space="preserve"><value>No hay objetos en esta categoría</value></data>
   <data name="Store.LoadFailed" xml:space="preserve"><value>No se pudo cargar la tienda. Inténtalo de nuevo.</value></data>
@@ -1876,7 +1876,7 @@
   <data name="Exit.MoveMods" xml:space="preserve"><value>Moverlos</value></data>
   <data name="Exit.RestoreMods" xml:space="preserve"><value>Devolverlos</value></data>
   <data name="Mods.Verify" xml:space="preserve"><value>Verificar en Steam</value></data>
-  <data name="Mods.Moved" xml:space="preserve"><value>Movidos. Puedes devolverlos en Ajustes.</value></data>
+  <data name="Mods.Moved" xml:space="preserve"><value>Movidos. Puedes devolverlos en Configuración.</value></data>
   <data name="Mods.Restored" xml:space="preserve"><value>Los archivos han vuelto.</value></data>
   <data name="Mods.None" xml:space="preserve"><value>No hay archivos de mods que mover.</value></data>
   <data name="Mods.Locked" xml:space="preserve"><value>{0} está en uso. Cierra el programa que lo usa e inténtalo de nuevo.</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Actualizando el launcher… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>El nuevo launcher está descargado.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Reiniciar ahora</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Hay una copia del juego en ejecución ({0}), así que el launcher no puede actualizarse. Ciérrala y pulsa Jugar de nuevo.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Hay una copia del juego en ejecución ({0}), así que el launcher no puede actualizarse. Ciérrala y pulsa Iniciar partida de nuevo.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>El launcher no pudo comprobar si hay una actualización: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Todavía no se ha encontrado un launcher más reciente.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Hay una copia del juego en ejecución, así que el launcher no puede actualizarse. Ciérrala y pulsa Jugar de nuevo.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Hay una copia del juego en ejecución, así que el launcher no puede actualizarse. Ciérrala y pulsa Iniciar partida de nuevo.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>No se pudo descargar la actualización del launcher: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Hay una copia del juego en ejecución, así que el launcher no puede reiniciarse ahora. Ciérrala y pulsa Reiniciar ahora de nuevo.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Esta copia del juego no es compatible: su archivo ejecutable no es el que conoce el launcher. Verifica los archivos del juego en Steam y vuelve a iniciarlo.</value></data>

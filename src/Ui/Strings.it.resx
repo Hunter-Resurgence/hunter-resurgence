@@ -1058,7 +1058,7 @@
   <data name="Invite.How" xml:space="preserve"><value>Come reclutare un amico</value></data>
   <data name="Invite.Step1" xml:space="preserve"><value>Invia un invito</value></data>
   <data name="Invite.Step1Text" xml:space="preserve"><value>Clicca sul pulsante qui sotto per ottenere il tuo link di invito e invialo a un amico che vuoi invitare su Hunter Resurgence.</value></data>
-  <data name="Invite.Step2" xml:space="preserve"><value>Gioca insieme</value></data>
+  <data name="Invite.Step2" xml:space="preserve"><value>Giocate insieme</value></data>
   <data name="Invite.Step2Text" xml:space="preserve"><value>Quando il tuo amico registra un account {0}usando il tuo link{1}, riceve 200 em$, un telemetro 5x30mm, un richiamo per alce e un eliminatore di odori!</value></data>
   <data name="Invite.Step3" xml:space="preserve"><value>Fatti premiare</value></data>
   <data name="Invite.Step3Text" xml:space="preserve"><value>Se il tuo amico acquista em$, sarai ricompensato!</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Aggiornamento del launcher… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Il nuovo launcher è stato scaricato.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Riavvia ora</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Una copia del gioco è in esecuzione ({0}), quindi il launcher non può aggiornarsi. Chiudila, poi premi di nuovo Gioca.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Una copia del gioco è in esecuzione ({0}), quindi il launcher non può aggiornarsi. Chiudila, poi premi di nuovo Inizia partita.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Il launcher non ha potuto cercare un aggiornamento: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Non è ancora stato trovato un launcher più recente.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Una copia del gioco è in esecuzione, quindi il launcher non può aggiornarsi. Chiudila, poi premi di nuovo Gioca.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Una copia del gioco è in esecuzione, quindi il launcher non può aggiornarsi. Chiudila, poi premi di nuovo Inizia partita.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Non è stato possibile scaricare l'aggiornamento del launcher: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Una copia del gioco è in esecuzione, quindi il launcher non può riavviarsi ora. Chiudila, poi premi di nuovo Riavvia ora.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Questa copia del gioco non è supportata: il suo file eseguibile non è quello che il launcher conosce. Verifica i file del gioco in Steam, poi avvialo di nuovo.</value></data>

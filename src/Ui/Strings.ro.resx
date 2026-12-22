@@ -710,7 +710,7 @@
   <data name="Mis.Enjoy" xml:space="preserve"><value>Bucurați-vă de serviciu!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Activați toate</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>CUMPĂRAȚI</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USE</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>FOLOSIȚI</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Confirmați activarea</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Activați automat misiunile noi disponibile</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Activați automat doar misiunile favorite</value></data>
@@ -956,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Cum cumpăr em$ cadou pentru un prieten?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>În fila „Cumpărați em$” a acestei ferestre, bifați caseta „Cumpărați ca cadou”, apoi faceți clic pe butonul „CUMPĂRAȚI” de la suma de monedă pe care doriți să o cumpărați. Veți ajunge la un rezumat al achiziției pe site-ul Steam. Faceți clic pe butonul de autorizare („Authorize”). Veți ajunge la o pagină de confirmare (vă mulțumim pentru achiziție). Faceți clic pe soldul dvs. em$ din partea de sus a ecranului (unde scrie „em$ XXXX”) și consultați {0}Istoricul achizițiilor{1}. Cea mai recentă intrare din Istoricul achizițiilor ar trebui să fie „Achiziționat ca cadou. Cod cadou:”, urmată de codul cadou. Copiați codul și trimiteți-l prietenului căruia vreți să-i faceți cadou. Prietenul dvs. va trebui apoi să folosească codul pentru ca darul em$ să fie adăugat la soldul său.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Cum folosesc un cod cadou?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Faceți clic pe butonul „Folosiți un cod de reducere” din colțul din dreapta sus al acestei ferestre, lipiți acolo codul cadou și faceți clic pe butonul „OK”. Va apărea un mesaj de confirmare; faceți clic pe butonul „Click here to redeem this gift”. Va apărea un mesaj care confirmă că darul a fost adăugat în contul dvs. Faceți clic pe OK și bucurați-vă de cadou!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Faceți clic pe butonul „Folosiți un cod de reducere” din colțul din dreapta sus al acestei ferestre, lipiți acolo codul cadou și faceți clic pe butonul „OK”. Va apărea un mesaj de confirmare; faceți clic pe butonul „Faceți clic aici pentru a folosi acest cadou”. Va apărea un mesaj care confirmă că darul a fost adăugat în contul dvs. Faceți clic pe OK și bucurați-vă de cadou!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Am ratat un preț promoțional; mai pot primi reducerea?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>După ce o ofertă sau o reducere a expirat, nu mai putem oferi prețul redus.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Politica de rambursare</value></data>
@@ -968,7 +968,7 @@
   <data name="Bank.SteamInternal" xml:space="preserve"><value>Eroare internă Steam, încercați din nou mai târziu.</value></data>
   <data name="Bank.SteamError" xml:space="preserve"><value>A apărut o eroare la conectarea la Steam. Încercați din nou.</value></data>
   <data name="Bank.Thanks" xml:space="preserve"><value>Vă mulțumim că ați folosit magazinul, contul dvs. a fost actualizat cu articolul cumpărat.</value></data>
-  <data name="Bank.ThanksClose" xml:space="preserve"><value>Faceți clic pe Închide în colțul din dreapta sus pentru a reveni la joc.</value></data>
+  <data name="Bank.ThanksClose" xml:space="preserve"><value>Faceți clic pe Închideți în colțul din dreapta sus pentru a reveni la joc.</value></data>
   <data name="Bank.Unavailable" xml:space="preserve"><value>Ceva nu a mers. Vă rugăm să încercaţi din nou. Şi dacă tot nu funcţionează, contactaţi asistenţa</value></data>
   <data name="Bank.SteamThanks" xml:space="preserve"><value>Vă mulțumim pentru achiziție!</value></data>
   <data name="Bank.SteamDone" xml:space="preserve"><value>Achiziția dvs. de {0} prin Steam s-a finalizat, iar bunurile au fost adăugate în cont.</value></data>
@@ -1437,7 +1437,7 @@
   <data name="Term.lodge.901" xml:space="preserve"><value>Cabana a fost construită de un om care încerca să scape de lume. Interiorul de lemn al clădirii este acoperit cu sculpturi geometrice ciudate, făcute chiar de el. Sculpturile sunt în mare parte acoperite cu textile și piei de animale, deoarece dau amețeală simțurilor. A plecat de mult, dar casa a rămas ca o colibă de vânătoare pustie pentru cei destul de curajoși să vâneze pe aceste meleaguri sălbatice.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Iepure snowshoe, Vulpe polară, Urs polar, Oaie Dall, Gâscă de zăpadă</value></data>
   <data name="Term.lodge.1000" xml:space="preserve"><value>Înconjurată de sălbăticie aspră și păduri de conifere, această cabană de vânătoare aglomerată oferă priveliști de tăiat respirația și acces la unele dintre cele mai bune poteci din zonă. O alegere populară printre vânătorii de vânat mare, Everfall Lodge are câte ceva pentru toți, fie că ați venit să vânați sau să spălați aur. După apusul soarelui, ecourile bântuitoare ale urletelor lupilor vor oferi povești interesante la focul de tabără.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb catâr, Cerb wapiti, Urs grizzly, Lup cenușiu, Puma&lt;br/&gt;&lt;b&gt;Vânat rar&lt;/b&gt;&lt;br/&gt;Werewolf</value></data>
   <data name="Term.lodge.1001" xml:space="preserve"><value>Cândva casă pentru mulți exploratori, vânători de blănuri și căutători care au venit aici după comori, auzind povești despre râuri revărsate de aur, această cabană este îmbibată de istorie. Construită inițial de un trib local în anii 1850, Goldhorn Pass a rezistat timpului și timp de aproape un secol a servit drept cabană pentru vânători veniți de aproape și de departe. Acum părăsită, nu a mai rămas decât câteva lucruri prăfuite ale unor partide de vânătoare de demult și notițele bântuitoare scrise de mână ale vânătorilor care au plecat în căutarea puternicului urs grizzly și nu s-au mai întors niciodată.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb wapiti, Urs grizzly, Oaie bighorn, Ieruncă cu coada albă, Lup cenușiu, Puma&lt;br/&gt;&lt;b&gt;Vânat rar&lt;/b&gt;&lt;br/&gt;Werewolf</value></data>
-  <data name="Term.lodge.1100" xml:space="preserve"><value>Folclorul sugerează că Cicada Cove a fost cândva un loc de ancorare popular al piraților. Unii spun că rămășițele unui galion scufundat, împreună cu multe comori nedescoperite, se găsesc în larg, în adâncurile întunecate ale golfului. Astăzi, farul abandonat veghează asupra golfului cândva forfotitor, acum o destinație populară pentru pasionații de vânătoare în căutarea cerbului rusa. Fiți însă atenți: aceste păduri tropicale pot fi dese și în ele pândesc bivoli de apă și porci sălbatici.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb rusa, Bivol de apă, Porc sălbatic</value></data>
+  <data name="Term.lodge.1100" xml:space="preserve"><value>Folclorul sugerează că Cicada Cove a fost cândva un loc de ancorare popular al piraților. Unii spun că rămășițele unui galion scufundat, împreună cu multe comori nedescoperite, se găsesc în larg, în adâncurile întunecate ale golfului. Astăzi, farul abandonat veghează asupra golfului cândva forfotitor, acum o destinație populară pentru pasionații de vânătoare în căutarea cerbului rusa. Aveți însă grijă: aceste păduri tropicale pot fi dese și în ele pândesc bivoli de apă și porci sălbatici.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb rusa, Bivol de apă, Porc sălbatic</value></data>
   <data name="Term.lodge.1101" xml:space="preserve"><value>Situat pe cel mai înalt punct al golfului Piccabeen, Rooingong este un loc de vânătoare de prim rang, cu priveliști care taie respirația asupra văii și a râului. Timp de generații, sătenii din zonă și-au construit aici așezările. Abandonată de mult, zona găzduiește acum o mulțime de specii exotice, perfectă pentru vânătorii care caută o experiență unică și șansa de a vâna creaturi magnifice, de la imensul banteng și bivolul de apă până la cerbul sambar, sfios, dar regal.&lt;br/&gt;&lt;br/&gt;&lt;b&gt;Vânat obișnuit&lt;/b&gt;&lt;br/&gt;Cerb sambar, Bivol de apă, Banteng, Porc sălbatic, Gâscă semipalmată</value></data>
   <data name="Fmt.Days" xml:space="preserve"><value>{0}z</value></data>
   <data name="Fmt.Hours" xml:space="preserve"><value>{0}h</value></data>
@@ -2192,7 +2192,7 @@
   <data name="Sheet.score_elk_h4" xml:space="preserve"><value>H-4. Circumferința în cel mai îngust loc între punctele patru și cinci</value></data>
   <data name="Sheet.score_elk_crown_points" xml:space="preserve"><value>Puncte coroană</value></data>
   <data name="Sheet.score_deer_e" xml:space="preserve"><value>E. Lungimea totală a punctelor anormale</value></data>
-  <data name="Sheet.score_deer_add_abnormal" xml:space="preserve"><value>Adaugă linia E la total</value></data>
+  <data name="Sheet.score_deer_add_abnormal" xml:space="preserve"><value>Adăugați linia E la total</value></data>
   <data name="Sheet.score_number_of_points" xml:space="preserve"><value>Numărul de puncte</value></data>
   <data name="Sheet.score_moose_a" xml:space="preserve"><value>A. cea mai mare răspândire</value></data>
   <data name="Sheet.score_moose_b" xml:space="preserve"><value>B. Numărul de puncte anormale pe ambele ramuri</value></data>
@@ -2353,12 +2353,12 @@
   <data name="Update.Progress" xml:space="preserve"><value>Se actualizează launcherul… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Noul launcher a fost descărcat.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Reporniți acum</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>O copie a jocului rulează ({0}), așa că launcherul nu se poate actualiza. Închideți-o, apoi apăsați din nou Joacă.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>O copie a jocului rulează ({0}), așa că launcherul nu se poate actualiza. Închideți-o, apoi apăsați din nou Începeți jocul.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcherul nu a putut verifica dacă există o actualizare: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Încă nu a fost găsit un launcher mai nou.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu se poate actualiza. Închideți-o, apoi apăsați din nou Joacă.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu se poate actualiza. Închideți-o, apoi apăsați din nou Începeți jocul.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Actualizarea launcherului nu a putut fi descărcată: {0}</value></data>
-  <data name="Update.RestartBlocked" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu poate reporni acum. Închideți-o, apoi apăsați din nou Repornește acum.</value></data>
+  <data name="Update.RestartBlocked" xml:space="preserve"><value>O copie a jocului rulează, așa că launcherul nu poate reporni acum. Închideți-o, apoi apăsați din nou Reporniți acum.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Această copie a jocului nu este acceptată: fișierul ei executabil nu este cel pe care îl cunoaște launcherul. Verificați fișierele jocului în Steam, apoi porniți din nou.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Jocul nu s-a putut conecta la serverul comunității, deși serverul răspunde launcherului.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>RECOMPENSE</value></data>

@@ -956,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Wie kaufe ich em$ als Geschenk für einen Freund?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>Aktivieren Sie auf der Registerkarte „em$ kaufen“ dieses Fensters das Kontrollkästchen „Als Geschenk kaufen“ und klicken Sie dann beim gewünschten Betrag auf die Schaltfläche „KAUFEN“. Sie gelangen zu einer Kaufübersicht auf der Steam-Website. Klicken Sie auf die Schaltfläche „Authorize“. Sie gelangen zu einer Bestätigungsseite (Vielen Dank für Ihren Kauf). Klicken Sie oben auf dem Bildschirm auf Ihren em$-Kontostand (wo „em$ XXXX“ steht) und öffnen Sie Ihren {0}Kaufverlauf{1}. Der neueste Eintrag im Kaufverlauf sollte „Als Geschenk gekauft. Geschenkcode:“ lauten, gefolgt vom Geschenkcode. Kopieren Sie den Code und senden Sie ihn an den Freund, dem Sie ihn schenken möchten. Ihr Freund muss den Code anschließend einlösen, damit das em$-Geschenk seinem Kontostand gutgeschrieben wird.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Wie löse ich einen Geschenkcode ein?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Klicken Sie oben rechts in diesem Fenster auf die Schaltfläche „Rabattcode einlösen“, fügen Sie dort Ihren Geschenkcode ein und klicken Sie auf „OK“. Es erscheint eine Bestätigungsmeldung; klicken Sie auf die Schaltfläche „Hier klicken, um dieses Geschenk einzulösen“. Eine Meldung bestätigt, dass Ihr Geschenk Ihrem Konto hinzugefügt wurde. Klicken Sie auf „OK“ und viel Spaß mit Ihrem Geschenk!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Klicken Sie oben rechts in diesem Fenster auf die Schaltfläche „Rabattcode einlösen“, fügen Sie dort Ihren Geschenkcode ein und klicken Sie auf „OK“. Es erscheint eine Bestätigungsmeldung; klicken Sie auf die Schaltfläche „Klicken Sie hier, um dieses Geschenk einzulösen“. Eine Meldung bestätigt, dass Ihr Geschenk Ihrem Konto hinzugefügt wurde. Klicken Sie auf „OK“ und viel Spaß mit Ihrem Geschenk!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Ich habe einen Sonderpreis verpasst. Bekomme ich den Rabatt trotzdem?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Sobald ein Angebot oder ein Rabatt abgelaufen ist, können wir den ermäßigten Preis nicht mehr anbieten.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Erstattungsregeln</value></data>
@@ -1768,10 +1768,10 @@
   <data name="SignInPage.Handle.Taken" xml:space="preserve"><value>Dieser Name ist vergeben.</value></data>
   <data name="SignInPage.Handle.OldTaken" xml:space="preserve"><value>Wählen Sie einen Namen: Der alte ist vergeben.</value></data>
   <data name="SignInPage.Confirm.CodeTitle" xml:space="preserve"><value>Die App anmelden, die diesen Code zeigt?</value></data>
-  <data name="SignInPage.Confirm.CodeText" xml:space="preserve"><value>Sie sind {0}. Die Startseite des alten Launchers, die diesen Code zeigt, wird als Sie angemeldet.</value></data>
+  <data name="SignInPage.Confirm.CodeText" xml:space="preserve"><value>Sie sind {0}. Die Startseite des alten Launchers, die diesen Code zeigt, wird mit Ihrem Konto angemeldet.</value></data>
   <data name="SignInPage.Confirm.CodeNote" xml:space="preserve"><value>Bestätigen Sie nur, wenn dieser Code gerade auf Ihrem Bildschirm steht.</value></data>
   <data name="SignInPage.Confirm.AppTitle" xml:space="preserve"><value>Die App auf diesem PC anmelden?</value></data>
-  <data name="SignInPage.Confirm.AppText" xml:space="preserve"><value>Sie sind {0}. Die App, die Sie gerade auf diesem PC gestartet haben (der Launcher oder das Backup-Tool), wird als Sie angemeldet.</value></data>
+  <data name="SignInPage.Confirm.AppText" xml:space="preserve"><value>Sie sind {0}. Die App, die Sie gerade auf diesem PC gestartet haben (der Launcher oder das Backup-Tool), wird mit Ihrem Konto angemeldet.</value></data>
   <data name="SignInPage.Confirm.AppNote" xml:space="preserve"><value>Bestätigen Sie nur, wenn Sie gerade in einer von ihnen auf „{0}“ geklickt haben.</value></data>
   <data name="SignInPage.Confirm.Yes" xml:space="preserve"><value>Ja, anmelden</value></data>
   <data name="SignInPage.Done.Title" xml:space="preserve"><value>Fertig</value></data>
@@ -2353,13 +2353,13 @@
   <data name="Update.Progress" xml:space="preserve"><value>Launcher wird aktualisiert… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Der neue Launcher wurde heruntergeladen.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Jetzt neu starten</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Eine Kopie des Spiels läuft ({0}), deshalb kann sich der Launcher nicht aktualisieren. Schließen Sie sie und drücken Sie dann erneut auf Spielen.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Eine Kopie des Spiels läuft ({0}), deshalb kann sich der Launcher nicht aktualisieren. Schließen Sie sie und drücken Sie dann erneut auf Spiel starten.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Der Launcher konnte nicht nach einem Update suchen: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Es wurde noch kein neuerer Launcher gefunden.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Eine Kopie des Spiels läuft, deshalb kann sich der Launcher nicht aktualisieren. Schließen Sie sie und drücken Sie dann erneut auf Spielen.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Eine Kopie des Spiels läuft, deshalb kann sich der Launcher nicht aktualisieren. Schließen Sie sie und drücken Sie dann erneut auf Spiel starten.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Das Launcher-Update konnte nicht heruntergeladen werden: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Eine Kopie des Spiels läuft, deshalb kann der Launcher jetzt nicht neu starten. Schließen Sie sie und drücken Sie dann erneut auf Jetzt neu starten.</value></data>
-  <data name="Launch.UnknownGame" xml:space="preserve"><value>Diese Kopie des Spiels wird nicht unterstützt: Ihre Programmdatei ist nicht die, die der Launcher kennt. Überprüfen Sie die Spieldateien in Steam und starten Sie dann erneut.</value></data>
+  <data name="Launch.UnknownGame" xml:space="preserve"><value>Diese Kopie des Spiels wird nicht unterstützt: Die Programmdatei dieser Kopie ist nicht die, die der Launcher kennt. Überprüfen Sie die Spieldateien in Steam und starten Sie dann erneut.</value></data>
   <data name="Exit.NoConnect" xml:space="preserve"><value>Das Spiel konnte sich nicht mit dem Community-Server verbinden, obwohl der Server dem Launcher antwortet.</value></data>
   <data name="Menu.Rewards" xml:space="preserve"><value>BELOHNUNGEN</value></data>
   <data name="Rewards.Title" xml:space="preserve"><value>Belohnungen</value></data>

@@ -34,7 +34,7 @@
   <data name="Feed.LatestNews" xml:space="preserve"><value>ÚLTIMAS NOTÍCIAS</value></data>
   <data name="Feed.News" xml:space="preserve"><value>NOTÍCIAS</value></data>
   <data name="Footer.DevelopedBy" xml:space="preserve"><value>DESENVOLVIDO POR</value></data>
-  <data name="Footer.Follow" xml:space="preserve"><value>SEGUE</value></data>
+  <data name="Footer.Follow" xml:space="preserve"><value>SIGA</value></data>
   <data name="Menu.Label" xml:space="preserve"><value>Menu principal</value></data>
   <data name="Menu.Store" xml:space="preserve"><value>LOJA</value></data>
   <data name="Menu.Help" xml:space="preserve"><value>AJUDA</value></data>
@@ -96,7 +96,7 @@
   <data name="Steam.Restarted" xml:space="preserve"><value>O Steam está a iniciar novamente.</value></data>
   <data name="Steam.NotInstalled" xml:space="preserve"><value>Este lançador não foi instalado com o instalador (cópia de desenvolvimento ou descompactada), por isso não pode definir a opção de arranque do Steam por si.</value></data>
   <data name="Steam.Unreadable" xml:space="preserve"><value>O lançador não conseguiu ler com segurança o ficheiro de definições do Steam para este jogo e deixou-o inalterado.</value></data>
-  <data name="Steam.NoClose" xml:space="preserve"><value>O Steam não fechou a tempo. Feche-o você mesmo e tente novamente.</value></data>
+  <data name="Steam.NoClose" xml:space="preserve"><value>O Steam não fechou a tempo. Feche-o manualmente e tente novamente.</value></data>
   <data name="Steam.UninstallClose" xml:space="preserve"><value>O Steam tem de estar fechado para repor a opção de arranque do jogo. Fechar o Steam agora? Escolha Não para deixar a opção como está.</value></data>
   <data name="Settings.Language" xml:space="preserve"><value>Idioma</value></data>
   <data name="Settings.SeasonalEvents" xml:space="preserve"><value>Eventos sazonais</value></data>
@@ -125,7 +125,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>A sua posição: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Missões</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} porcos</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Cace os animais do evento em qualquer uma das suas reservas, sozinho ou com amigos. Cada abate conta para toda a comunidade. Alcance {0} abates para se qualificar para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Cace os animais do evento em qualquer uma das reservas do evento, sozinho ou com amigos. Cada abate conta para toda a comunidade. Alcance {0} abates para se qualificar para os prémios da comunidade, que são entregues quando o evento termina.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Comunidade: {0} abates · faltam {1} para o nível seguinte</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>A sua pontuação: {0} abates · faltam {1} para se qualificar</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Recompensa do nível {0}: {1} abates, {2} em$, troféu</value></data>
@@ -300,7 +300,7 @@
   <data name="Launch.Failed" xml:space="preserve"><value>Algo correu mal ao criar a sessão do seu jogo. Recarregue a lista de servidores e tente juntar-se a outro jogo.</value></data>
   <data name="Launch.AlreadyRunning" xml:space="preserve"><value>O jogo já está em execução.</value></data>
   <data name="Launch.LeftOver" xml:space="preserve"><value>Uma cópia do jogo ainda está em execução em segundo plano, sem janela, provavelmente após uma falha. Feche-a e inicie de novo.</value></data>
-  <data name="Launch.OtherGame" xml:space="preserve"><value>Está uma cópia do jogo em execução que este launcher não iniciou (outro launcher, a Steam, um atalho ou este launcher antes de ser reiniciado), ou outro launcher está a iniciar o jogo neste momento. Feche esse jogo você mesmo ou aguarde um momento e inicie de novo.</value></data>
+  <data name="Launch.OtherGame" xml:space="preserve"><value>Está uma cópia do jogo em execução que este launcher não iniciou (outro launcher, a Steam, um atalho ou este launcher antes de ser reiniciado), ou outro launcher está a iniciar o jogo neste momento. Feche esse jogo manualmente ou aguarde um momento e inicie de novo.</value></data>
   <data name="Launch.AlreadyStarting" xml:space="preserve"><value>O jogo já está a iniciar.</value></data>
   <data name="Launch.LowMemory" xml:space="preserve"><value>Não há memória livre suficiente para iniciar o jogo. Feche outros programas e tente novamente.</value></data>
   <data name="Launch.DxvkRetry" xml:space="preserve"><value>Não foi possível preparar o ficheiro do renderizador de desempenho na pasta do jogo porque outro programa o mantém aberto. O jogo não foi iniciado: aguarde um momento e tente novamente.</value></data>
@@ -710,7 +710,7 @@
   <data name="Mis.Enjoy" xml:space="preserve"><value>Aproveite o seu serviço!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Ativar todas</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>COMPRAR</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>Use</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>USAR</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Confirmar ativação</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Ativar automaticamente as novas missões disponíveis</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Ativar automaticamente apenas as missões favoritas</value></data>
@@ -836,9 +836,9 @@
   <data name="Store.UnlimitedLicense" xml:space="preserve"><value>Possui uma licença ilimitada</value></data>
   <data name="Store.UnlimitedAmmo" xml:space="preserve"><value>Munição ilimitada</value></data>
   <data name="Store.UnlimitedFuel" xml:space="preserve"><value>Combustível ilimitado</value></data>
-  <data name="Store.BundleOwn" xml:space="preserve"><value>Você tem {0} de {1} itens: {2} em$ em vez de {3} em$</value></data>
-  <data name="Store.BundleOwnCount" xml:space="preserve"><value>Você tem {0} de {1} itens</value></data>
-  <data name="Store.BundleAllOwned" xml:space="preserve"><value>Você já tem todos os itens deste pacote</value></data>
+  <data name="Store.BundleOwn" xml:space="preserve"><value>Tem {0} de {1} itens: {2} em$ em vez de {3} em$</value></data>
+  <data name="Store.BundleOwnCount" xml:space="preserve"><value>Tem {0} de {1} itens</value></data>
+  <data name="Store.BundleAllOwned" xml:space="preserve"><value>Já tem todos os itens deste pacote</value></data>
   <data name="Store.Or" xml:space="preserve"><value>ou</value></data>
   <data name="Store.Was" xml:space="preserve"><value>antes</value></data>
   <data name="Store.Days" xml:space="preserve"><value>dias</value></data>
@@ -869,7 +869,7 @@
   <data name="Store.Ethical.No" xml:space="preserve"><value>Não é ético usar {0} ao caçar: {1}</value></data>
   <data name="Store.EventEthical" xml:space="preserve"><value>Permitida para os animais do evento</value></data>
   <data name="Store.CantBuy" xml:space="preserve"><value>Não é possível comprar este item</value></data>
-  <data name="Store.AlreadyOwn" xml:space="preserve"><value>Você já tem este item</value></data>
+  <data name="Store.AlreadyOwn" xml:space="preserve"><value>Já tem este item</value></data>
   <data name="Store.MaxOwn" xml:space="preserve"><value>Não é possível comprar este pacote. Pelo menos um dos itens incluídos atingiu o limite máximo permitido.</value></data>
   <data name="Store.None" xml:space="preserve"><value>Nenhum item nesta categoria</value></data>
   <data name="Store.LoadFailed" xml:space="preserve"><value>Não foi possível carregar a loja. Tente novamente.</value></data>
@@ -921,12 +921,12 @@
   <data name="Bank.Expires" xml:space="preserve"><value>Expira em:</value></data>
   <data name="Bank.Never" xml:space="preserve"><value>Nunca</value></data>
   <data name="Bank.Redeem" xml:space="preserve"><value>Resgatar um código de desconto</value></data>
-  <data name="Bank.EnterCode" xml:space="preserve"><value>Introduz o teu código de desconto</value></data>
+  <data name="Bank.EnterCode" xml:space="preserve"><value>Introduza o seu código de desconto</value></data>
   <data name="Bank.Cancel" xml:space="preserve"><value>Cancelar</value></data>
   <data name="Bank.Back" xml:space="preserve"><value>Voltar</value></data>
   <data name="Bank.Invalid" xml:space="preserve"><value>O código de desconto introduzido é inválido ou expirou</value></data>
   <data name="Bank.Active" xml:space="preserve"><value>Código Ativado</value></data>
-  <data name="Bank.Deactivate" xml:space="preserve"><value>Desativa o código</value></data>
+  <data name="Bank.Deactivate" xml:space="preserve"><value>Desativar o código</value></data>
   <data name="Bank.RedeemTitle" xml:space="preserve"><value>Resgate a sua oferta</value></data>
   <data name="Bank.RedeemHas" xml:space="preserve"><value>Introduziu um código de oferta que contém</value></data>
   <data name="Bank.RedeemButton" xml:space="preserve"><value>Clique aqui para resgatar esta oferta</value></data>
@@ -956,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Como compro em$ como presente para um amigo?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>No separador «Comprar em$» desta janela, assinale a caixa «Comprar como presente» e depois clique no botão «COMPRAR» da quantidade de moeda que pretende adquirir. Será encaminhado para um resumo da compra no website da Steam. Clique no botão «Autorizar». Será encaminhado para uma página de confirmação (obrigado pela sua compra). Clique no seu saldo de em$ no topo do ecrã (onde diz «em$ XXXX») e consulte o seu {0}Histórico de compras{1}. A entrada mais recente do seu Histórico de compras deverá dizer «Comprado como presente. Código do presente:», seguido do código do presente. Copie o código e envie-o ao amigo a quem quer oferecer o presente. O seu amigo terá então de resgatar o código para que o presente de em$ seja adicionado ao saldo dele.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Como resgato um código de presente?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Clique no botão «Resgatar um código de desconto» no canto superior direito desta janela, cole aí o seu código de presente e clique no botão «OK». Vai aparecer uma mensagem de confirmação; clique no botão «Clique aqui para resgatar este presente». Outra mensagem vai confirmar que o seu presente foi adicionado à sua conta. Clique em OK e aproveite o presente!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Clique no botão «Resgatar um código de desconto» no canto superior direito desta janela, cole aí o seu código de presente e clique no botão «OK». Vai aparecer uma mensagem de confirmação; clique no botão «Clique aqui para resgatar esta oferta». Outra mensagem vai confirmar que o seu presente foi adicionado à sua conta. Clique em OK e aproveite o presente!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Perdi uma promoção. Ainda posso obter o desconto?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Depois de uma promoção ou desconto terminar, já não conseguimos oferecer o preço com desconto.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Política de reembolso</value></data>
@@ -968,7 +968,7 @@
   <data name="Bank.SteamInternal" xml:space="preserve"><value>Erro interno da Steam, tente novamente mais tarde.</value></data>
   <data name="Bank.SteamError" xml:space="preserve"><value>Ocorreu um erro ao ligar à Steam. Tente novamente.</value></data>
   <data name="Bank.Thanks" xml:space="preserve"><value>Obrigado por usar a loja, a sua conta foi atualizada com o item comprado.</value></data>
-  <data name="Bank.ThanksClose" xml:space="preserve"><value>Clique em fechar no canto superior direito para voltar ao jogo.</value></data>
+  <data name="Bank.ThanksClose" xml:space="preserve"><value>Clique em Fechar no canto superior direito para voltar ao jogo.</value></data>
   <data name="Bank.Unavailable" xml:space="preserve"><value>Algo correu mal. Por favor, tente novamente. E se ainda não funcionar entre em contato com o suporte</value></data>
   <data name="Bank.SteamThanks" xml:space="preserve"><value>Obrigado pela sua compra!</value></data>
   <data name="Bank.SteamDone" xml:space="preserve"><value>A sua compra de {0} através da Steam foi concluída e os seus artigos foram adicionados à sua conta.</value></data>
@@ -1022,8 +1022,8 @@
   <data name="Set.TabProfile" xml:space="preserve"><value>Definições do perfil</value></data>
   <data name="Set.AvatarTitle" xml:space="preserve"><value>Avatar do jogador</value></data>
   <data name="Set.AvatarInfo" xml:space="preserve"><value>O avatar que escolher representá-lo-á tanto no jogo como na web</value></data>
-  <data name="Set.AvatarCurrent" xml:space="preserve"><value>O teu avatar atual</value></data>
-  <data name="Set.AvatarSelect" xml:space="preserve"><value>Seleciona um novo avatar</value></data>
+  <data name="Set.AvatarCurrent" xml:space="preserve"><value>O seu avatar atual</value></data>
+  <data name="Set.AvatarSelect" xml:space="preserve"><value>Selecione um novo avatar</value></data>
   <data name="Set.AvatarUnlockable" xml:space="preserve"><value>Avatares desbloqueáveis</value></data>
   <data name="Set.AvatarLocked" xml:space="preserve"><value>Este avatar está bloqueado. Pode desbloqueá-lo ao comprá-lo na loja.</value></data>
   <data name="Set.AvatarPicture" xml:space="preserve"><value>Imagem</value></data>
@@ -1059,7 +1059,7 @@
   <data name="Invite.Step1" xml:space="preserve"><value>Envie um convite</value></data>
   <data name="Invite.Step1Text" xml:space="preserve"><value>Clique no botão abaixo para obter a sua ligação de indicação e enviá-la a um amigo que queira convidar para o Hunter Resurgence.</value></data>
   <data name="Invite.Step2" xml:space="preserve"><value>Jogar juntos</value></data>
-  <data name="Invite.Step2Text" xml:space="preserve"><value>Quando o seu amigo registar uma conta {0}através da sua ligação{1}, recebe 200 em$, um telémetro 5x30mm, um chamariz de alce e um eliminador de odores!</value></data>
+  <data name="Invite.Step2Text" xml:space="preserve"><value>Quando o seu amigo registar uma conta {0}através da sua ligação{1}, ele recebe 200 em$, um telémetro 5x30mm, um chamariz de alce e um eliminador de odores!</value></data>
   <data name="Invite.Step3" xml:space="preserve"><value>Receba a sua recompensa</value></data>
   <data name="Invite.Step3Text" xml:space="preserve"><value>Se o seu amigo comprar em$, será recompensado!</value></data>
   <data name="Invite.SeeRewards" xml:space="preserve"><value>Veja as recompensas abaixo</value></data>
@@ -1067,7 +1067,7 @@
   <data name="Invite.Rewards" xml:space="preserve"><value>Recompensas</value></data>
   <data name="Invite.Note1" xml:space="preserve"><value>* A recompensa de indicação é atribuída na primeira vez que um amigo indicado compra em$. Só será recompensado uma vez por CADA indicação.</value></data>
   <data name="Invite.Note2" xml:space="preserve"><value>** A recompensa de primeira compra é atribuída na primeira vez que QUALQUER um dos seus amigos indicados compra essa quantidade de em$. Só receberá cada uma destas recompensas uma vez, e não por compra.</value></data>
-  <data name="Invite.Purchases" xml:space="preserve"><value>Se o teu amigo comprar:</value></data>
+  <data name="Invite.Purchases" xml:space="preserve"><value>Se o seu amigo comprar:</value></data>
   <data name="Invite.YouGet" xml:space="preserve"><value>Recebe*</value></data>
   <data name="Invite.OneTime" xml:space="preserve"><value>Recompensa única**</value></data>
   <data name="Invite.Recruits" xml:space="preserve"><value>Os meus recrutas</value></data>
@@ -1261,7 +1261,7 @@
   <data name="Prof.DogUnnamed" xml:space="preserve"><value>Cãozinho</value></data>
   <data name="Prof.Delete" xml:space="preserve"><value>Eliminar</value></data>
   <data name="Prof.Share" xml:space="preserve"><value>Share</value></data>
-  <data name="Prof.ShareHeading" xml:space="preserve"><value>Partilha esta foto de troféu</value></data>
+  <data name="Prof.ShareHeading" xml:space="preserve"><value>Partilhe esta foto de troféu</value></data>
   <data name="Prof.ShareDesc" xml:space="preserve"><value>Copie o URL ou o BBCode para partilhar esta foto de troféu com os seus amigos num fórum ou nas redes sociais.</value></data>
   <data name="Prof.ImageUrl" xml:space="preserve"><value>URL da imagem</value></data>
   <data name="Prof.ShareCard" xml:space="preserve"><value>Mostrar o meu cartão de abate na imagem</value></data>
@@ -1946,7 +1946,7 @@
   <data name="Set.DevicesRevoke" xml:space="preserve"><value>Terminar sessão</value></data>
   <data name="Set.DevicesRevokeConfirm" xml:space="preserve"><value>Terminar a sessão deste dispositivo?</value></data>
   <data name="Set.DevicesAll" xml:space="preserve"><value>Terminar sessão em todo o lado</value></data>
-  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Termina todas as sessões da lista e todos os tokens de jogo da sua conta. Um jogo em curso pára no pedido seguinte e volta a iniciar sessão com a Steam.</value></data>
+  <data name="Set.DevicesAllInfo" xml:space="preserve"><value>Termina todas as sessões da lista e todos os tokens de jogo da sua conta. Um jogo em curso pára no pedido seguinte, e terá de iniciar sessão novamente com a Steam.</value></data>
   <data name="Set.DevicesAllConfirm" xml:space="preserve"><value>Terminar sessão em todo o lado? Todas as sessões e todos os tokens de jogo da sua conta terminam, e uma caçada em curso pára.</value></data>
   <data name="Prof.ReadWait" xml:space="preserve"><value>Foram lidas demasiadas páginas em pouco tempo. Espere um pouco e volte a carregar a página.</value></data>
   <data name="Set.DevicesFailed" xml:space="preserve"><value>Não resultou, nenhuma sessão foi terminada. Tente novamente.</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>A atualizar o launcher… {0}%</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>O novo launcher foi transferido.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Reiniciar agora</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Está a decorrer uma cópia do jogo ({0}), por isso o launcher não se pode atualizar. Feche-a e carregue em Jogar novamente.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Está a decorrer uma cópia do jogo ({0}), por isso o launcher não se pode atualizar. Feche-a e carregue em Iniciar jogo novamente.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>O launcher não conseguiu verificar se há uma atualização: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Ainda não foi encontrado um launcher mais recente.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Está a decorrer uma cópia do jogo, por isso o launcher não se pode atualizar. Feche-a e carregue em Jogar novamente.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Está a decorrer uma cópia do jogo, por isso o launcher não se pode atualizar. Feche-a e carregue em Iniciar jogo novamente.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Não foi possível transferir a atualização do launcher: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Está a decorrer uma cópia do jogo, por isso o launcher não pode reiniciar agora. Feche-a e carregue em Reiniciar agora novamente.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Esta cópia do jogo não é suportada: o respetivo ficheiro executável não é o que o launcher conhece. Verifique os ficheiros do jogo no Steam e inicie novamente.</value></data>

@@ -125,7 +125,7 @@
   <data name="Events.CompOwn" xml:space="preserve"><value>Vaše umístění: {0} ({1})</value></data>
   <data name="Events.Missions" xml:space="preserve"><value>Mise</value></data>
   <data name="Events.halloween.Count" xml:space="preserve"><value>{0} prasat</value></data>
-  <data name="Events.Rule" xml:space="preserve"><value>Lov zvířat události na kterékoli její rezervaci, sám nebo s přáteli: každý úlovek se počítá celé komunitě. Kdo nasbírá {0} úlovků, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
+  <data name="Events.Rule" xml:space="preserve"><value>Lovte zvířata události na kterékoli její rezervaci, sami nebo s přáteli: každý úlovek se počítá celé komunitě. Kdo nasbírá {0} úlovků, získá nárok na komunitní ceny, které se udělují na konci události.</value></data>
   <data name="Events.CommunityLine" xml:space="preserve"><value>Komunita: {0} úlovků · {1} do další úrovně</value></data>
   <data name="Events.OwnScore" xml:space="preserve"><value>Vaše skóre: {0} úlovků · {1} do kvalifikace</value></data>
   <data name="Events.TierTip" xml:space="preserve"><value>Odměna úrovně {0}: {1} úlovků, {2} em$, trofej</value></data>
@@ -710,7 +710,7 @@
   <data name="Mis.Enjoy" xml:space="preserve"><value>Lovu zdar!</value></data>
   <data name="Mis.ActivateAll" xml:space="preserve"><value>Aktivovat všechny</value></data>
   <data name="Mis.Buy" xml:space="preserve"><value>KOUPIT</value></data>
-  <data name="Mis.Use" xml:space="preserve"><value>USE</value></data>
+  <data name="Mis.Use" xml:space="preserve"><value>POUŽÍT</value></data>
   <data name="Mis.ConfirmActivation" xml:space="preserve"><value>Potvrdit aktivaci</value></data>
   <data name="Mis.Auto" xml:space="preserve"><value>Automaticky aktivovat nově dostupné mise</value></data>
   <data name="Mis.OnlyFavourite" xml:space="preserve"><value>Automaticky aktivovat pouze oblíbené mise</value></data>
@@ -956,7 +956,7 @@
   <data name="Bank.Q2" xml:space="preserve"><value>Jak koupím em$ jako dárek pro přítele?</value></data>
   <data name="Bank.A2" xml:space="preserve"><value>Na kartě „Koupit em$“ tohoto okna zaškrtněte políčko „Koupit jako dárek“ a poté klikněte na tlačítko „KOUPIT“ u částky, kterou chcete zakoupit. Zobrazí se souhrn nákupu na webu Steamu. Klikněte na tlačítko „Autorizovat“. Zobrazí se potvrzovací stránka (děkujeme za nákup). Klikněte na svůj zůstatek em$ nahoře na obrazovce (kde je napsáno „em$ XXXX“) a otevřete {0}Historii nákupů{1}. Nejnovější záznam v Historii nákupů by měl znít „Zakoupeno jako dárek. Kód dárku:“ a za ním následuje kód dárku. Zkopírujte kód a pošlete ho příteli, kterému chcete dárek věnovat. Přítel pak musí kód uplatnit, aby se dárek v em$ přičetl na jeho zůstatek.</value></data>
   <data name="Bank.Q3" xml:space="preserve"><value>Jak uplatním kód dárku?</value></data>
-  <data name="Bank.A3" xml:space="preserve"><value>Klikněte na tlačítko „Uplatnit slevový kód“ v pravém horním rohu tohoto okna, vložte tam svůj kód dárku a klikněte na tlačítko „OK“. Zobrazí se potvrzovací zpráva, klikněte na tlačítko „Klikněte sem pro uplatnění tohoto dárku“. Zobrazí se zpráva potvrzující, že byl dárek přidán na váš účet. Klikněte na OK a užijte si svůj dárek!</value></data>
+  <data name="Bank.A3" xml:space="preserve"><value>Klikněte na tlačítko „Uplatnit slevový kód“ v pravém horním rohu tohoto okna, vložte tam svůj kód dárku a klikněte na tlačítko „OK“. Zobrazí se potvrzovací zpráva, klikněte na tlačítko „Kliknutím sem tento dárek uplatníte“. Zobrazí se zpráva potvrzující, že byl dárek přidán na váš účet. Klikněte na OK a užijte si svůj dárek!</value></data>
   <data name="Bank.Q4" xml:space="preserve"><value>Minula mě sleva, mohu ji ještě získat?</value></data>
   <data name="Bank.A4" xml:space="preserve"><value>Po skončení slevy či akce už nemůžeme zvýhodněnou cenu nabídnout.</value></data>
   <data name="Bank.Q5" xml:space="preserve"><value>Zásady vrácení peněz</value></data>
@@ -2353,10 +2353,10 @@
   <data name="Update.Progress" xml:space="preserve"><value>Aktualizuji launcher… {0} %</value></data>
   <data name="Update.Ready" xml:space="preserve"><value>Nový launcher je stažen.</value></data>
   <data name="Update.RestartNow" xml:space="preserve"><value>Restartovat nyní</value></data>
-  <data name="Update.Blocked" xml:space="preserve"><value>Běží kopie hry ({0}), proto se launcher nemůže aktualizovat. Zavřete ji a pak znovu stiskněte Hrát.</value></data>
+  <data name="Update.Blocked" xml:space="preserve"><value>Běží kopie hry ({0}), proto se launcher nemůže aktualizovat. Zavřete ji a pak znovu stiskněte Spustit hru.</value></data>
   <data name="Update.Failed" xml:space="preserve"><value>Launcher nemohl zjistit, zda je k dispozici aktualizace: {0}</value></data>
   <data name="Update.None" xml:space="preserve"><value>Novější launcher zatím nebyl nalezen.</value></data>
-  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Běží kopie hry, proto se launcher nemůže aktualizovat. Zavřete ji a pak znovu stiskněte Hrát.</value></data>
+  <data name="Update.BlockedUnnamed" xml:space="preserve"><value>Běží kopie hry, proto se launcher nemůže aktualizovat. Zavřete ji a pak znovu stiskněte Spustit hru.</value></data>
   <data name="Update.DownloadFailed" xml:space="preserve"><value>Aktualizaci launcheru se nepodařilo stáhnout: {0}</value></data>
   <data name="Update.RestartBlocked" xml:space="preserve"><value>Běží kopie hry, proto se launcher teď nemůže restartovat. Zavřete ji a pak znovu stiskněte Restartovat nyní.</value></data>
   <data name="Launch.UnknownGame" xml:space="preserve"><value>Tato kopie hry není podporována: její spustitelný soubor není ten, který launcher zná. Ověřte soubory hry ve službě Steam a spusťte ji znovu.</value></data>
