@@ -177,14 +177,16 @@ public static class GameApi
                .Body<StartMpForm>(Form).Produces(200, contentType: "application/json");
             api.MapExactPost(game, LAUNCH_JOIN, r => !s.Online ? null : Own(game, r, (a, under) =>
                 {
-                    var (error, session) = s.JoinGame(a, r.Body, r, under);
-                    if (error is null && game.Tokens!.Launch(a, session, under) is { } launched) return new(200, JsonAnyOrigin(), Py.DumpBytes(launched), "state");
-                    if (error is null)  // the launch lost to a Sign out everywhere: the player leaves the host's list, the session goes
+                    // no launch language is noted: the game that sends this is already running, in the language of its own launch (POST /auth/launch), and sends none
+                    JsonObject? launched = null;
+                    var (error, _) = s.JoinGame(a, r.Body, r, under, session =>
                     {
-                        s.LeaveGame(a);
-                        s.Store.DeleteToken(session!);
-                    }
-                    return error is null or State.SignedOut ? Denied(game, r) : new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["errorCode"] = 23, ["message"] = "USER_CANT_JOIN" }), "state");
+                        launched = game.Tokens!.Launch(a, session, under);
+                        if (launched is null) s.Store.DeleteToken(session);  // the launch lost to a Sign out everywhere
+                        return launched is not null;
+                    });
+                    if (error is null) return new(200, JsonAnyOrigin(), Py.DumpBytes(launched!), "state");
+                    return error == State.SignedOut ? Denied(game, r) : new(200, JsonAnyOrigin(), Py.DumpBytes(new JsonObject { ["errorCode"] = 23, ["message"] = "USER_CANT_JOIN" }), "state");
                 }))
                .WithName("LaunchJoin").WithSummary("Join a multiplayer hunt")
                .WithDescription("Adds the caller to the session `network_id` of Network/list and opens a hunt in its reserve (at the session's time unless `time` is sent). Reply as LaunchStart; the connect of the "

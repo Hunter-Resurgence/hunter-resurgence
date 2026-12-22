@@ -405,6 +405,7 @@ public sealed class Games
         lock (gate)
             if ((error = Refused(out var g)) is null)
             {
+                g.Members.RemoveAll(m => m.Account == account);  // a second join of this session replaces the first: no failed join of the host, even when the first never connected
                 LeaveLocked(now, account);
                 g.Members.Add(new(account, Store.Hash(token), now) { HostTent = hostTent, ContentDeclared = g.Content && declared });
                 Save();
@@ -559,7 +560,7 @@ public sealed partial class State
 
     /// <summary>Launch/join: the account joins session `network_id` (form as at <see cref="HostGame"/>: `start` and `loctype` or `lodge_id`, `loadout_id`, `password`) and a hunt opens in the
     /// session's reserve, at its time unless the form has one. Error: see <see cref="Games.Join"/>, or <see cref="SignedOut"/> when <paramref name="under"/> (the credential of the request, <see cref="Store.AddTokenUnder"/>) ended meanwhile; else the session token the game will connect with.
-    /// <paramref name="opening"/> (the session token) runs once the join is accepted, before the hunt opens; false: the launch is refused, <see cref="SignedOut"/>. Refused or thrown, the join is taken back (<see cref="Games.Unjoin"/>) and no hunt opens.</summary>
+    /// <paramref name="opening"/> (the session token) runs once the join is accepted, before the hunt opens; false: the launch is refused, <see cref="SignedOut"/>, no hunt opens. Refused, or anything from there on thrown, the join is taken back (<see cref="Games.Unjoin"/>).</summary>
     public (string? Error, string? Session) JoinGame(long account, byte[] formBody, Req? from = null, Store.Credential? under = null, Func<string, bool>? opening = null)
     {
         var form = Py.ParseQs(Encoding.UTF8.GetString(formBody));
@@ -583,17 +584,22 @@ public sealed partial class State
         form["reserve"] = [joined.Reserve.ToString()];
         if (Form1(form, "time") == "") form["time"] = [joined.Time];
         var opened = false;
-        try { opened = opening?.Invoke(session!) ?? true; }
+        try
+        {
+            if (opening?.Invoke(session!) != false)
+            {
+                NoteLaunch(account, form, hostTent is not null, from);
+                opened = true;
+            }
+        }
         finally { if (!opened) games.Unjoin(account, session!); }
-        if (!opened) return (SignedOut, null);
-        NoteLaunch(account, form, hostTent is not null, from);
-        return (null, session);
+        return opened ? (null, session) : (SignedOut, null);
     }
 
     /// <summary>The error of <see cref="JoinGame"/> when the credential of the join ended meanwhile (Sign out everywhere).</summary>
     public const string SignedOut = "signed_out";
 
-    /// <summary>The account leaves the session it is in (a join whose launch lost to a Sign out everywhere).</summary>
+    /// <summary>The account leaves the session it is in.</summary>
     public void LeaveGame(long account) => games.Leave(Clock(), account);
 
     /// <summary>The connect reply's `network` for a player of a session: the host's own, or a joiner's with the host as its one client (its address as the server saw its connect, its port and network id from event 29).</summary>

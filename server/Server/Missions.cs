@@ -805,7 +805,9 @@ public sealed partial class State
     /// <summary>The game's language of each account's latest launch (`POST /auth/launch`'s `lang`, <see cref="NoteLanguage"/>), a code of <see cref="GameTokens.GameLanguages"/>: what the game started in.</summary>
     // a cache of the account's `launch_language` column, so that a restart keeps it (#2127); filled on first use
     readonly System.Collections.Concurrent.ConcurrentDictionary<long, string?> launchLanguage = new();
-    readonly Lock languageNote = new();  // two launches at once: the cache and the column end with the same language
+    // two launches at once: the cache and the column end with the same language. One lock for all accounts, held over the write: while the database is busy, other players' launches wait here too
+    // ponytail: a lock per account if that queue ever shows
+    readonly Lock languageNote = new();
 
     /// <summary>The game's language of a launch (#1320), as the launch URL carries it (en_US when missing or unknown): what the game starts in. The toasts and the game's pages (Me/me and the connect's `locale`, which the in-game pages take over the game's own language) speak it until the next launch.</summary>
     public void NoteLanguage(long account, string? lang)
