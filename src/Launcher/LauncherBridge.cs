@@ -775,7 +775,7 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
             var early = !windowless && code is not null && elapsed < (earlyWithin ?? TimeSpan.FromSeconds(20));
             var cause = windowless ? "nowindow" : code is { } exit ? early ? Cause(exit, retried) : OwnCause(exit) : null;
             string? file = null;
-            if (cause == "runtime") (cause, file) = Look(g, code!.Value, cause);
+            if (cause is "denied" or "runtime") (cause, file) = Look(g, code!.Value, cause);
             // #1253: an abort within a minute with files in the game folder that a clean install does not have (a mod's old copy of d3d9.dll aborts as the game creates its Direct3D device): they are named, whatever else is told
             var mods = !windowless && code == StackBufferOverrun && elapsed < (modsWithin ?? ModsWithin) ? FindMods(g) : null;
             if (mods is not null)
@@ -783,11 +783,6 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
                 cause = "mods";
                 log?.LogWarning("The game aborted after {Seconds} s with files in its folder that are not the game's: {Files}", (int)elapsed.TotalSeconds, string.Join(", ", mods.Extra.Concat(mods.Changed)));
             }
-            // #1466: access denied within the early time is Windows' loader refusing the game a file before any of its code ran: the file is named for the problem report (none found: something refuses the game itself). Only a
-            // log line: whatever goes wrong in it must not keep the dialog from showing
-            if (early && code == AccessDenied)
-                try { log?.LogWarning("Windows refused the game access at its start: {File}", StartFiles.Refused(g.ClientExe) ?? "every start file opened; the refusal comes from elsewhere (a security program or policy?)"); }
-                catch (Exception e) { log?.LogWarning(e, "The files of the game's start could not be checked"); }
             // the game closed while it looked for the router (#1217): the netlog is the evidence, so it wins over the clock and the display warning. Only the exits of a frozen window the player or Windows ended: 0 (closed), 1 (Task Manager's End task),
             // -805306369 (Windows ending the window that does not respond); a real crash keeps its crash advice, and a game the watch ended (no window) never is a router close
             var router = !windowless && code is 0 or 1 or HungWindow && elapsed < (routerWithin ?? TimeSpan.FromSeconds(60)) && dir is not null && GameLog.InNetworkStartup(dir, at) == true;
@@ -819,20 +814,43 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
     }
 
     /// <summary>
-    /// The exit dialog of a refused start whose game ended by itself with a code that names its cause (#1930: Windows' app control, a DLL that is missing or changed); null for any other code, the start then fails with the refusal's own
+    /// The exit dialog of a refused start whose game ended by itself with a code that names its cause (#1930: Windows' app control, access denied, a DLL that is missing or changed); null for any other code, the start then fails with the refusal's own
     /// text. The refusal itself stays one text, so refusals group by it.
     /// </summary>
     GameExit? RefusedExit(GameInstall g, int code, TimeSpan ran, string mode)
     {
         var cause = Cause(code, false);
-        if (cause is not ("blocked" or "runtime" or "dll")) return null;
+        if (cause is not ("blocked" or "denied" or "runtime" or "dll")) return null;
         (cause, var file) = Look(g, code, cause);
         return new(code, (int)ran.TotalSeconds, mode, true, cause, File: file, Refused: true);
     }
 
-    /// <summary>What the game folder adds to a start-up cause: a DLL not found or of the wrong bitness with a changed game DLL there (#1930: a replaced steam_api.dll) is that file's cause, which Steam's verify puts right.</summary>
-    (string Cause, string? File) Look(GameInstall g, int code, string cause) =>
-        cause == "runtime" && FindMods(g) is { Changed.Count: > 0 } found ? ("dll", string.Join(", ", found.Changed)) : (cause, null);
+    /// <summary>What the game folder adds to a start-up cause: access denied names the refused file (<see cref="RefusedFile"/>); a DLL not found or of the wrong bitness with a changed game DLL there (#1930: a replaced
+    /// steam_api.dll) is that file's cause, which Steam's verify puts right.</summary>
+    (string Cause, string? File) Look(GameInstall g, int code, string cause) => cause switch
+    {
+        "denied" => (cause, RefusedFile(g)),
+        "runtime" when FindMods(g) is { Changed.Count: > 0 } found => ("dll", string.Join(", ", found.Changed)),
+        _ => (cause, null),
+    };
+
+    // #1466: access denied at the start is Windows' loader refusing the game a file before any of its code ran: it is named, a file of the game folder relative to it; none found: something refuses the game itself.
+    // Whatever goes wrong here must not keep the dialog from showing
+    string? RefusedFile(GameInstall g)
+    {
+        try
+        {
+            var file = StartFiles.Refused(g.ClientExe);
+            log?.LogWarning("Windows refused the game access at its start: {File}", file ?? "every start file opened; the refusal comes from elsewhere (a security program or policy?)");
+            var folder = Path.GetDirectoryName(g.ClientExe)!;
+            return file?.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) == true ? Path.GetRelativePath(folder, file) : file;
+        }
+        catch (Exception e)
+        {
+            log?.LogWarning(e, "The files of the game's start could not be checked");
+            return null;
+        }
+    }
 
     /// <summary>
     /// How long a game started without Steam may show no window before the watch ends it. The window is there within seconds of the start (problem reports: the game's connect result, which comes after it, is read 2 to 7 s after
@@ -858,11 +876,12 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     internal const int ElevationRequired = 740;
 
-    /// <summary>The cause of a game that closed right away: steam (16010 of the no-Steam retry after a start with Steam that quit with 16010 too: both were tried), blocked (app control), runtime (a DLL not found, or of the wrong bitness), dll (a function a game file imports is missing: a file replaced), closed (exit 0), crash (anything else); and the game's own codes of <see cref="OwnCause"/> at any run time.</summary>
+    /// <summary>The cause of a game that closed right away: steam (16010 of the no-Steam retry after a start with Steam that quit with 16010 too: both were tried), blocked (app control), denied (access denied), runtime (a DLL not found, or of the wrong bitness), dll (a function a game file imports is missing: a file replaced), closed (exit 0), crash (anything else); and the game's own codes of <see cref="OwnCause"/> at any run time.</summary>
     internal static string Cause(int code, bool retried) => code switch
     {
         SteamMissing when retried => "steam",
         Blocked => "blocked",
+        AccessDenied => "denied",
         DllNotFound or BadImage => "runtime",
         EntryPointNotFound => "dll",
         0 => "closed",
@@ -871,11 +890,11 @@ public sealed class LauncherBridge(Func<GameInstall?> install, ILauncherBridge r
 
     /// <summary>
     /// Whether a game that ran on the Vulkan renderer failed in its start-up with no other known cause (#1637), so that the renderer is turned off for this PC: the launcher ended a game that showed no window, or the game crashed or gave a graphics code within the early
-    /// window. Not: the player's or the launcher's own close (<paramref name="closedByLauncher"/>, exit 1 of Task Manager's End task, Windows ending a window that does not respond), Steam missing (16010), a refusal of the loader (access denied, #1466) or
-    /// the close in the network start-up (<paramref name="router"/>, #1217); the game's other own codes and the causes of their own (blocked, runtime, dll, mods) are not <c>crash</c> or <c>graphics</c> either.
+    /// window. Not: the player's or the launcher's own close (<paramref name="closedByLauncher"/>, exit 1 of Task Manager's End task, Windows ending a window that does not respond), Steam missing (16010) or
+    /// the close in the network start-up (<paramref name="router"/>, #1217); the game's other own codes and the causes of their own (blocked, denied, runtime, dll, mods) are not <c>crash</c> or <c>graphics</c> either.
     /// </summary>
     internal static bool StartUpFailure(bool windowless, bool early, string? cause, int? code, bool router, bool closedByLauncher) =>
-        !closedByLauncher && !router && (windowless || early && cause is "crash" or "graphics" && code is not (1 or HungWindow or AccessDenied or SteamMissing));
+        !closedByLauncher && !router && (windowless || early && cause is "crash" or "graphics" && code is not (1 or HungWindow or SteamMissing));
 
     /// <summary>The cause of one of the game's own start-up exit codes (docs/launcher.md, "The game's own exit codes"), judged whatever the run time; null for any other code (16003 and 16010 included).</summary>
     internal static string? OwnCause(int code) => code switch

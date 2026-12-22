@@ -199,6 +199,7 @@ public class DirectStartTests
     [InlineData(3236495362, null, "blocked", null)]         // Windows app control
     [InlineData(3221225781, null, "runtime", null)]         // a DLL not found
     [InlineData(3221225595, null, "runtime", null)]         // a DLL of the wrong bitness
+    [InlineData(3221225506, null, "denied", null)]          // access denied, every start file opens (#1466)
     [InlineData(3221225781, "steam_api.dll", "dll", "steam_api.dll")] // with a changed game DLL: that file
     [InlineData(3221225785, null, "dll", null)]
     [InlineData(3221225477, null, null, null)]              // any other code: the refusal's own text
@@ -217,6 +218,19 @@ public class DirectStartTests
         var run = Assert.Single(pc.History.Load());
         Assert.Equal((exit, ran, "refused: " + why), (run.ExitCode, run.Ran, run.HostPatch));
         Assert.Contains("\"trigger\": \"patch\"", await pc.SentReport());
+    }
+
+    // #1466: the file Windows refuses to read and run is named in the dialog, a file of the game folder by its name there
+    [Fact]
+    public void ARefusalForAccessDeniedNamesTheRefusedFile()
+    {
+        using var pc = new Pc { Direct = () => new(null, "the game ended while hr_core ran", ExitCode: LauncherBridge.AccessDenied) };
+        var dll = Path.Combine(pc.Folder, "own.dll");
+        StartFilesTests.Pe(pc.Exe, "own.dll");
+        StartFilesTests.Pe(dll);
+        StartFilesTests.Deny(dll);
+
+        Assert.Equal(("denied", "own.dll"), pc.Bridge().StartGame("srv://x").Exit is { } exit ? (exit.Cause, exit.File) : default);
     }
 
     // a game ended because the content's species cannot be had (GameLaunch.SpeciesReport said no) fails with its own text: no problem report, no Steam retry
@@ -942,6 +956,7 @@ public class DirectStartTests
     [Theory]
     [InlineData(LauncherBridge.Blocked, "blocked")]
     [InlineData(LauncherBridge.DllNotFound, "runtime")]
+    [InlineData(LauncherBridge.AccessDenied, "denied")]
     [InlineData(LauncherBridge.BadImage, "runtime")]
     [InlineData(LauncherBridge.EntryPointNotFound, "dll")]
     [InlineData(unchecked((int)3221226505u), "crash")]

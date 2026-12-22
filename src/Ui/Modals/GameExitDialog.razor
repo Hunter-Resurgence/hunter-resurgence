@@ -10,7 +10,7 @@
         <h2 id="exit-title">@L[Exit.Early ? "Exit.Title" : "Exit.Crash"]</h2>
     </header>
     <section>
-        @if (Exit.Early || Exit.Router || Exit.Cause is not null && Exit.Direct is null) { <p class="message">@(Exit.Display is { } warned ? L.Text(warned) : Exit.Mods is { } mods ? L["Exit.Mods", mods.Named].Value : Exit.Cause == "dll" && Exit.File is { } changed ? L["Check.Dlls.Changed", changed].Value : L[message].Value)</p> }
+        @if (Exit.Early || Exit.Router || Exit.Cause is not null && Exit.Direct is null) { <p class="message">@text</p> }
         @if (how is not null) { <p class="how">@how</p> }
         @* #1637: the Vulkan renderer was on and the game closed while it started: the launcher turned it off for this PC; told once, by this dialog *@
         @if (Exit.DxvkOff) { <p class="how" id="exit-dxvk" role="status">@L["Exit.DxvkOff"]</p> }
@@ -26,7 +26,11 @@
             case "blocked":
                 <button class="btn btn-primary" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
                 break;
+            case "denied" when Exit.File is null: // #1466: nothing found: the steps above
+                <button class="btn btn-primary" id="exit-security" @onclick="@(() => Bridge.OpenExternal("windowsdefender://appbrowser"))">@L["Exit.OpenSecurity"]</button>
+                break;
             case "runtime":
+            case "denied" when Path.IsPathRooted(Exit.File): // a file outside the game folder: never deleted, the components bring theirs again
                 <button class="btn btn-primary" id="exit-runtimes" @onclick="RunRuntimes">@L["Exit.RunRuntimes"]</button>
                 break;
             case "mods": // #1253: the files of a mod are moved aside together (never a changed game DLL), and back; Steam's verify puts a changed game DLL right
@@ -37,7 +41,7 @@
                 }
                 <button class="btn @(Exit.Mods?.Extra.Count > 0 ? null : "btn-primary")" id="exit-verify" @onclick="@(() => Bridge.OpenExternal("steam://validate/{steam_app_id}"))">@L["Mods.Verify"]</button>
                 break;
-            case "dll":
+            case "dll" or "denied":
                 <button class="btn btn-primary" id="exit-verify" @onclick="@(() => Bridge.OpenExternal("steam://validate/{steam_app_id}"))">@L["Exit.Verify"]</button>
                 break;
             case "closed" or "crash" or "graphics" when Exit.Display?.Fix == "fix-display": // the display warning is the cause: its fix first
@@ -68,13 +72,21 @@
     /// <summary>The backup the files were just moved to; null before a move and after "Put them back".</summary>
     MovedFiles? moved;
 
-    string icon => Exit.Router ? "triangle-exclamation" : Exit.Cause switch { "blocked" => "shield-halved", "runtime" => "download", "closed" => Exit.ClockAhead is null ? "bug" : "clock", "crash" => "bug", _ => "triangle-exclamation" };
-    string message => Exit.Router ? "Exit.Router" : Exit.Cause switch { "steam" => "Exit.Steam", "blocked" => "Exit.Blocked", "runtime" => "Exit.Runtime", "dll" => "Exit.Dll", "closed" => "Exit.Closed", "session" => "Exit.Session", "connect" => "Exit.Connect", "launch" => "Exit.Launch", "running" => "Exit.Running", "settings" => "Exit.Settings", "graphics" => "Exit.Graphics", "nowindow" => "Exit.NoWindow", _ => "Exit.Crash" };
+    string icon => Exit.Router ? "triangle-exclamation" : Exit.Cause switch { "blocked" or "denied" => "shield-halved", "runtime" => "download", "closed" => Exit.ClockAhead is null ? "bug" : "clock", "crash" => "bug", _ => "triangle-exclamation" };
+    string message => Exit.Router ? "Exit.Router" : Exit.Cause switch { "steam" => "Exit.Steam", "blocked" => "Exit.Blocked", "denied" => "Exit.Denied", "runtime" => "Exit.Runtime", "dll" => "Exit.Dll", "closed" => "Exit.Closed", "session" => "Exit.Session", "connect" => "Exit.Connect", "launch" => "Exit.Launch", "running" => "Exit.Running", "settings" => "Exit.Settings", "graphics" => "Exit.Graphics", "nowindow" => "Exit.NoWindow", _ => "Exit.Crash" };
+    // the message: the display warning, the mod files or the file the cause is about where there is one, else the cause's text
+    string text => Exit.Display is { } warned ? L.Text(warned) : Exit.Mods is { } mods ? L["Exit.Mods", mods.Named].Value : Exit.Cause switch
+    {
+        "dll" when Exit.File is { } changed => L["Check.Dlls.Changed", changed].Value,
+        "denied" when Exit.File is { } refused => L["Exit.DeniedFile", refused].Value,
+        _ => L[message].Value,
+    };
     // a direct start that could not connect (docs/launcher.md#direct-connection): what comes next
     string? how => Exit.Direct switch { "online" => L["Exit.NoConnect"].Value, "cut" => L["Exit.DirectCut"].Value, "offline" => L["Signin.LinkFailed"].Value, _ => null }
         ?? (Exit.Display is not null || Exit.Router ? null : Exit.Cause switch
     {
         "blocked" => L["Exit.BlockedHow"].Value,
+        "denied" => L[Exit.File is null ? "Exit.DeniedSteps" : Path.IsPathRooted(Exit.File) ? "Exit.DeniedSystem" : "Exit.DeniedGame"].Value,
         "closed" when Exit.ClockAhead is { } off => L[off > TimeSpan.Zero ? "Exit.ClockAhead" : "Exit.ClockBehind", Difference(off.Duration())].Value,
         "closed" => L["Exit.ClosedReport"].Value,
         _ => null,

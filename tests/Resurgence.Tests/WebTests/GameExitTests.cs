@@ -30,6 +30,20 @@ public sealed class GameExitTests : UiContext
 
     static GameExit Early(string? cause) => new(1, 4, "steam", true, cause);
 
+    // #1466: access denied: the refused file and its one action, by where the file is; without one the four checks
+    [Theory]
+    [InlineData(null, "#exit-security", "CodeIntegrity")]
+    [InlineData("own.dll", "#exit-verify", "Delete only that file")]
+    [InlineData(@"C:\Windows\SysWOW64\msvcr100.dll", "#exit-runtimes", "Do not delete it")]
+    public void ADeniedStartSaysWhatToDoWithTheFile(string? file, string action, string how)
+    {
+        Use(null);
+        var cut = Render<GameExitDialog>(p => p.Add(x => x.Exit, Early("denied") with { File = file }));
+        if (file is not null) Assert.Contains(file, cut.Find(".message").TextContent);
+        Assert.Contains(how, cut.Find(".how").TextContent);
+        Assert.Equal([action, "#exit-ok"], cut.FindAll(".actions .btn").Select(b => "#" + b.Id));
+    }
+
     // #1930: a refused start whose game ended with a code that names its cause opens that cause's dialog, not the refusal's text; its report went out with the refusal, else it is offered
     [Theory]
     [InlineData("auto", 0)]

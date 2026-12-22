@@ -1853,6 +1853,14 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Hru se nepodařilo spustit, ani se Steamem, ani bez něj.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows hru zablokoval.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control nebo jiné pravidlo řízení aplikací ve Windows nepovolilo spustit některý soubor hry. Windows takové soubory ověřuje online a tentýž soubor může později povolit, zkuste to proto za chvíli znovu. Zda je Smart App Control zapnutý, ukazuje Zabezpečení Windows, Řízení aplikací a prohlížečů. Výjimku pro jeden program nemá: zrušit ho lze jen vypnutím pro celý počítač, a to snižuje ochranu počítače.</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows nebo bezpečnostní program odmítl samotnou hru (přístup odepřen).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Jednou spusťte hru jako správce: pokud se pak spustí, jde o oprávnění.
+2. Zabezpečení Windows, Řízení aplikací a prohlížečů, Smart App Control: poznamenejte si, zda je zapnutý.
+3. Prohlížeč událostí, Microsoft, Windows, CodeIntegrity, Operational: podívejte se na čas tohoto spuštění.
+4. Jinak soubor ukáže Process Monitor (filtr: program hry, výsledek ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows odepřel hře přístup k souboru, který potřebuje: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Smažte jen tento soubor a pak ověřte soubory hry ve Steamu: nová kopie dostane obvyklá oprávnění složky.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Nemažte ho. Obnovte jeho oprávnění, nebo znovu nainstalujte součásti hry.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Chybí součást, kterou hra potřebuje, nebo je nesprávného druhu.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Nainstalovat součásti hry</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Hra se sama zavřela dříve, než lov začal.</value></data>

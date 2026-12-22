@@ -7,7 +7,7 @@ section { display: flex; flex-direction: column; gap: 8px; margin-block-end: 24p
 p { margin: 0; font-size: 16px; line-height: 22px; color: var(--text-1); }
 .message { font-weight: 500; }
 /* the how-to or the error is a surface of its own; radius = button radius + padding as in the taxidermy rows */
-.how { padding: 12px 16px; border-inline-start: 3px solid var(--accent); border-radius: var(--r-2); background: var(--surface-6); }
+.how { white-space: pre-line; padding: 12px 16px; border-inline-start: 3px solid var(--accent); border-radius: var(--r-2); background: var(--surface-6); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .btn { box-sizing: border-box; min-height: 40px; padding: 8px 16px; font-size: 16px; font-weight: 500; transition-property: background-color, scale; transition-duration: var(--t-base); transition-timing-function: var(--ease); }
 .btn:active { transform: none; filter: none; }

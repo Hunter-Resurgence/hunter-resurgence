@@ -1853,6 +1853,14 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Spillet kunne ikke starte, verken med eller uten Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blokkerte spillet.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control eller en annen appkontrollregel i Windows lot ikke en av spillets filer kjøre. Windows sjekker slike filer på nett og kan tillate den samme filen senere, så prøv igjen om en stund. Windows-sikkerhet, App- og nettleserkontroll, viser om Smart App Control er på. Det finnes ikke unntak for ett enkelt program: det oppheves bare ved å slå det av for hele PC-en, og det svekker beskyttelsen.</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows eller et sikkerhetsprogram avviste selve spillet (ingen tilgang).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Kjør spillet som administrator én gang: starter det da, handler det om tillatelser.
+2. Windows-sikkerhet, App- og nettleserkontroll, Smart App Control: merk deg om det er på.
+3. Hendelsesliste, Microsoft, Windows, CodeIntegrity, Operational: se på tidspunktet for denne starten.
+4. Ellers viser Process Monitor filen (filter: spillets programfil, resultat ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows nektet spillet tilgang til en fil det trenger: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Slett bare den filen, og bekreft så spillfilene i Steam: den nye kopien får mappens vanlige tillatelser.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Ikke slett den. Tilbakestill tillatelsene, eller installer spillets komponenter på nytt.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>En komponent som spillet trenger, mangler eller er av feil type.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Installer spillets komponenter</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Spillet lukket seg av seg selv før jakten startet.</value></data>

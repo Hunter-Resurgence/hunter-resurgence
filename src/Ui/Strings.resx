@@ -1853,6 +1853,14 @@
   <data name="Exit.Steam" xml:space="preserve"><value>The game could not start, with or without Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows blocked the game.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control or another Windows app control rule did not let a file of the game run. Windows checks such files online and can allow the same file later, so try again after a while. Windows Security, App &amp; browser control, shows whether Smart App Control is on. It has no exception for a single program: only turning it off for the whole PC lifts it, and that lowers the PC's protection.</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows or a security program refused the game itself (access denied).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Run the game as administrator once: if it starts then, it is a matter of permissions.
+2. Windows Security, App &amp; browser control, Smart App Control: note whether it is on.
+3. Event Viewer, Microsoft, Windows, CodeIntegrity, Operational: look at the time of this start.
+4. Else Process Monitor (filter: the game's exe, result ACCESS DENIED) names the file.</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows refused the game access to a file it needs: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Delete only that file, then verify the game's files in Steam: the new copy gets the folder's usual permissions.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Do not delete it. Reset its permissions, or install the game's components again.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>A component the game needs is missing or is the wrong kind.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Install the game's components</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>The game closed by itself before the hunt started.</value></data>

@@ -1502,6 +1502,7 @@ public class LauncherBridgeTests
     [InlineData(16010, true, "steam")]
     [InlineData(16010, false, "crash")] // Steam was not both tried and retried: a start with Steam that quit after the retry window, or one that never tried Steam
     [InlineData(3236495362, true, "blocked")]
+    [InlineData(3221225506, false, "denied")] // STATUS_ACCESS_DENIED (#1466)
     [InlineData(3221225781, false, "runtime")]
     [InlineData(3221225595, false, "runtime")] // STATUS_INVALID_IMAGE_FORMAT: a runtime DLL of the wrong bitness (#2092)
     [InlineData(3221225785, false, "dll")] // STATUS_ENTRYPOINT_NOT_FOUND: a game file lacks a function another one imports

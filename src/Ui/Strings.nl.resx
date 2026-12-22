@@ -1853,6 +1853,14 @@
   <data name="Exit.Steam" xml:space="preserve"><value>Het spel kon niet starten, met of zonder Steam.</value></data>
   <data name="Exit.Blocked" xml:space="preserve"><value>Windows heeft het spel geblokkeerd.</value></data>
   <data name="Exit.BlockedHow" xml:space="preserve"><value>Smart App Control of een andere regel voor app-beheer van Windows liet een bestand van het spel niet uitvoeren. Windows controleert zulke bestanden online en kan hetzelfde bestand later toestaan, probeer het dus na een tijdje opnieuw. Windows-beveiliging, App- en browserbeheer, laat zien of Smart App Control aanstaat. Er is geen uitzondering voor één programma: alleen uitschakelen voor de hele pc heft het op, en dat verlaagt de bescherming van de pc.</value></data>
+  <data name="Exit.Denied" xml:space="preserve"><value>Windows of een beveiligingsprogramma weigerde het spel zelf (toegang geweigerd).</value></data>
+  <data name="Exit.DeniedSteps" xml:space="preserve"><value>1. Start het spel één keer als administrator: start het dan wel, dan ligt het aan machtigingen.
+2. Windows-beveiliging, App- en browserbeheer, Smart App Control: noteer of het aanstaat.
+3. Logboeken, Microsoft, Windows, CodeIntegrity, Operational: kijk op het tijdstip van deze start.
+4. Anders noemt Process Monitor het bestand (filter: het programmabestand van het spel, resultaat ACCESS DENIED).</value></data>
+  <data name="Exit.DeniedFile" xml:space="preserve"><value>Windows weigerde het spel toegang tot een bestand dat het nodig heeft: {0}</value></data>
+  <data name="Exit.DeniedGame" xml:space="preserve"><value>Verwijder alleen dat bestand en controleer daarna de spelbestanden in Steam: de nieuwe kopie krijgt de gewone machtigingen van de map.</value></data>
+  <data name="Exit.DeniedSystem" xml:space="preserve"><value>Verwijder het niet. Stel de machtigingen opnieuw in of installeer de onderdelen van het spel opnieuw.</value></data>
   <data name="Exit.Runtime" xml:space="preserve"><value>Een onderdeel dat het spel nodig heeft, ontbreekt of is van de verkeerde soort.</value></data>
   <data name="Exit.RunRuntimes" xml:space="preserve"><value>Onderdelen van het spel installeren</value></data>
   <data name="Exit.Closed" xml:space="preserve"><value>Het spel sloot uit zichzelf af voordat de jacht begon.</value></data>
