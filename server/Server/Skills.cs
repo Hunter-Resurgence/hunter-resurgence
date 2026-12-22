@@ -62,7 +62,7 @@ public static class Skills
     {
         var texts = MissionTexts.Notice(lang);
         var skill = name ?? "None";
-        if (kind != "weapon") skill = string.Format(kind == "spotting" ? texts.Spotting : texts.Tracking, skill);
+        if (kind != "weapon") skill = string.Format(System.Globalization.CultureInfo.InvariantCulture, kind == "spotting" ? texts.Spotting : texts.Tracking, skill);
         return string.Format(System.Globalization.CultureInfo.InvariantCulture, texts.LevelUp, skill, level);
     }
 }
