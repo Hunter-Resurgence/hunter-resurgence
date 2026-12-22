@@ -164,6 +164,7 @@ public class EventMissionRewardsTests : StateTestBase
 
     // the shipped Christmas mission (#1989): each reward text that names several catalogue items (the sweater, the mittens, the tents, the tripod) is the variant `mission_items` names
     [Fact]
+    [Trait("Category", "Integration")]
     public async Task TestTheShippedChristmasMissionGivesTheNamedVariantsAndTheTrophy()
     {
         string[] texts = ["Santa Hat", "Holiday Sweater", "Holiday Mittens", "Classicly Ugly Sweater", "Happy Camper Tent", "Trapper Tent", "Tripod Stand"];

@@ -212,6 +212,9 @@ public sealed class Facts
                 throw new InvalidDataException($"{at}.{where}: {unknown} is no species of `animals`");
             return [.. a.Select(Py.L)];
         }
+        // written into the trophy row when the mission completes, for good: a name the picture route does not answer is refused here
+        if (ev["mission_trophy_image"] is { } image && !(Py.IsStr(image) && Competition.TrophyName.IsMatch(Py.Str(image))))
+            throw new InvalidDataException($"{at}.mission_trophy_image: a picture name of lower-case letters, digits and _");
         if (ev["campaign"]?["coats"] is { } own && Ids(own, "campaign.coats", false).Length == 0)
             throw new InvalidDataException($"{at}.campaign.coats: empty");
         if (ev["presents"] is { } presents)
